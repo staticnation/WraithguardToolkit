@@ -572,3 +572,15 @@ person adds last, and in its mesh optimizer, which reads proven repairs first. T
 in `repair.rs`, and the corpus run (715 sound, 5 mended, 45 outside these: 40 are NIF
 4.0.0.0, 3 have block types outside Morrowind's format, and 2 are not NIFs).
 
+## 0025 world: which creature meshes are Biped
+
+OpenMW gives a creature with the Biped flag (`ESM::Creature::Biped`, bit 0 of the CREA `FLAG` word)
+`xbase_anim` as the base of its animation, its own `.kf` laid over it (`CreatureAnimation`). A Dremora
+has the humanoid skeleton and no walk, idle or attack of its own, so a viewer that reads only the `.kf`
+beside the mesh shows it standing still. The world knew the flag only on the record. 0025 keeps it on
+`ActorDef` (`biped`), collects the meshes of the Biped creatures in `World::biped_meshes` where actors
+are placed, and adds `World::is_biped_mesh(mesh)`, which takes a mesh as a record or a `__grp` request
+names it (any case, `\` or `/`, with or without `meshes/`). Nothing else changes: the field and the set
+are unread unless a caller asks. No test in these crates; Wraithguard's
+(`a_biped_creature_walks_by_the_base_and_acts_by_its_own`) covers the use. Not run on a real Dremora
+`.kf`.

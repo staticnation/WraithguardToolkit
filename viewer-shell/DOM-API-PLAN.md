@@ -1,0 +1,436 @@
+# DOM API plan: the page's markup built with calls, not strings
+
+Written 2026-11-27 for whoever does this next, a session of Claude with this repository and this file and
+nothing else. Read **Start here** and **Rules** before touching anything; the rest is looked up as you go.
+
+The page writes markup from strings in 205 places (`el.innerHTML = '<div>' + escHtml(name) + '</div>'` and the
+like). The text in them comes from mods, plugins, cells, the engine and language packs, none of which are ours.
+Every one is believed to be escaped. This plan replaces them with DOM calls (`createElement`, `textContent`),
+where text *cannot* become markup, **one view at a time, each with a test that proves the DOM it builds is the
+same as before**, so that nothing the user sees or does changes.
+
+## Start here
+
+1. Work from the **latest** repository zip Static gives you, never from one you remember. Page work needs only
+   Node: `cd viewer-shell/ui/tests && npm ci --no-audit --no-fund`. Nothing here needs `cargo`.
+2. Check the tree is as this file says. Each command below prints what is beside it (the numbers move as slices
+   land; if one is *worse*, stop and tell Static before going on):
+
+   | Command (in `viewer-shell/ui/tests`) | Expect on 2026-11-27 |
+   |---|---|
+   | `node editor/run.js` | `69 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 205 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 46 of 198` |
+   | `node sink_inventory.js` | the tables under **State of play** |
+   | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 66 (must not grow) |
+   | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
+
+3. Pick the next slice from **Next, in this order**, and do **The loop** for it. One slice, one patch.
+4. Hand off the way **Hand-off** says. Say what you did not run.
+
+**Your sandbox.** `/bin/sh` is dash: no `<( )`, no `PIPESTATUS`. A single command is cut off at 300 s: run the
+sweep with `setsid nohup sh -c '...' < /dev/null > /dev/null 2>&1 &` and poll its output file. Do not build the
+Rust workspace to "check something": a build of `viewer-shell` once filled the disk (252 GB volume, ~8 GB free),
+and nothing in this work needs it. Delete any scratch tree you make. `registry.npmjs.org` and GitHub are reachable.
+
+## Rules
+
+- **No change in behaviour.** What the user sees and what the page does stay as they are. If the old code is
+  *wrong* (a value that was never escaped), that is its own named fix, with its own failing test first (see
+  **The loop**, step 2): never fold a fix into a conversion, and never "update the golden file to go green".
+- **Cover, then convert.** A place no test reaches (`sink_inventory.js --list FILE` says `NOT`) is converted
+  only after a test that reaches it exists and passes on the *old* code.
+- **Small.** A function or a window at a time: about five places and 150 changed lines at most. If a place is
+  built by a helper whose string many callers use, convert the whole chain in one slice or not at all.
+- **Nothing new in the dependency list.** DOM calls only: no DOMPurify, no template library. The helper is ours
+  (`src/04_dom.js`, below).
+- **Keep what other code finds.** Ids, classes, `data-*` names, `title`s, element order and nesting, and the
+  whitespace that is drawn. CSS, tests, `$('#x')`, delegated clicks (`closest('[data-i]')`) and
+  `tools/page_guard` all look for them.
+- **Our parts first, Robin's with care.** Parts with `wg_` in the name are Wraithguard's. The others
+  (`03_core`, `05_text`, `09_ui`, `11_events`, `18_cellpreview`, `19_settings`, `24_ori` ...) are Robin Hjelte's
+  Gardenfell page, MIT, header and all, and `viewer-shell/GARDENFELL.md` merges his releases into `ui/src` part by
+  part with `git merge-file --diff3`. In one of his parts change the place and what it needs, nothing else: no
+  reformatting, no renames. List every such part in the hand-off so Static can send the change to him.
+- **Never edit `viewer-shell/gardenfell/`** (`VENDOR.md`: do not edit `crates/`, `page-source/`, `languages/`).
+- **Say what you did not run.** `node boot.js` needs the compiled engine (`wg-view-serve`); CI builds and runs
+  it. If you could not, the hand-off says "boot.js: not run here", not nothing.
+
+## What the risk is, and what the tools prove
+
+`innerHTML` reads a string as HTML. The page shows text that is not its own (a mod's record names, a plugin's file
+name, a cell's name, the engine's error lines, a language pack's text), in a Tauri webview whose commands can read
+and write files. The CSP (`script-src 'self'`, no `unsafe-eval`, and no inline handlers anywhere in the page's
+templates: 0 `on*="..."` attributes) stops injected script, so what an injection can do today is HTML and CSS: put
+text or controls on the page that are not ours. That is a small harm with one wall in front of the large one, and
+this plan exists to make the small one impossible instead of unlikely.
+
+- **The lint** (`html_sinks.js`: `eslint-plugin-no-unsanitized`, *no* escape function configured) counts every
+  non-literal assignment, escaped or not: that is why there are 205 and not fewer. Literals (`innerHTML = ''`,
+  a fixed template) are allowed and not counted. `html_sinks.baseline.json` holds the 205; a new one fails CI.
+- **The taint sweep** (`taint_sweep.js`, `npm run taint`) runs every Editor test again with each string the engine
+  answers ending in markup, in five forms (`tag`: a tag in text; `dq`, `sq`: a quote that ends an attribute;
+  `ent`: an entity read twice; `url`: a `javascript:` URL in an href/src), and fails if any becomes an element.
+  It reports how often the payload was on the page as plain text (a sweep that never saw it proves nothing) and
+  which of the 198 known statements a run executed (`html_sinks.coverage.json`). It found nothing on 2026-11-27.
+  **What that is worth:** only the 46 statements it reached. The rest are reached by no Editor test; `boot.js`
+  reaches some of them and is not measured (see **Next**, 0b). Not reached means *unverified*, not unsafe.
+- **`pack` mode** (a language pack's text, via `T()`) is report-only and says nothing yet: the Editor harness has a
+  stand-in `T`. The real `T()` is booted only by `boot.js`.
+- **`editor/markup_names.test.js`** is the model of a per-view test: hostile names in, the view rendered, no element
+  made of them, each name shown whole as text. It has a control (the checker must fail on a real injection; it was
+  seen to fail with the escaping removed from the plugin-row sink).
+- The harness's `escHtml` is a stand-in; `escape.test.js` pins the real one (escapes `& < > " '`). `loEsc`
+  (`59_wg_loadorder.js`) escapes the same five.
+
+**Language packs are a separate source.** A pack is a `gardenfell.<code>.toml` the user drops in. `T()` returns
+its text raw, and `{vars}` too. `data-tx` elements are set with `el.innerHTML = Text.current(k)` (`05_text.js`:
+the only sink there), and 10 places put `T()` text into a template. The built-in text is 161 keys, **one** of them
+with markup (a `<code>`), plus one `&amp;`. See D1.
+
+## The target API (Slice 1)
+
+One new part, `viewer-shell/ui/src/04_dom.js`. Everything below was run: strings that are hostile (the ten in
+`golden/hostile.js`) come out as text in an attribute and as a child, `on*`/`innerHTML`/`srcdoc` and script URLs
+throw, SVG gets its namespace, booleans and the properties `value/checked/selected` behave, and for a list of
+rows, a hint line, a `<select>` and a newline, the DOM equals the string it replaces under `golden.diff`.
+
+```js
+/* =====================================================================================
+   Wraithguard: DOM helpers - markup built with calls, so text from a mod, a plugin or a
+   language pack stays text (viewer-shell/DOM-API-PLAN.md). Nothing here reads a string as
+   HTML: a string child is a text node, a string attribute is an attribute value, and the
+   few ways a string could become code (on* handlers, innerHTML/outerHTML/srcdoc, a script URL
+   in href/src/action) throw.
+   ===================================================================================== */
+const WG_SVG_NS = 'http://www.w3.org/2000/svg';
+const WG_BOOL_ATTRS = new Set(['hidden', 'disabled', 'readonly', 'multiple', 'required', 'open', 'autofocus']);
+const WG_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
+
+/** Append children: a string or number is text, a Node is itself, an array is each of its items;
+ *  null, undefined and booleans are nothing (so `cond && wgEl(...)` works). */
+function wgKids(el, kids) {
+  for (const k of kids) {
+    if (k == null || typeof k === 'boolean') continue;
+    if (Array.isArray(k)) wgKids(el, k);
+    else if (k instanceof Node) el.appendChild(k);
+    else el.appendChild(document.createTextNode(String(k)));
+  }
+  return el;
+}
+
+/** An element. `props` (optional) are attributes: `class`, `id`, `title`, `data-x`..., `style` (a
+ *  CSS string), the booleans `hidden`/`disabled`/..., and the properties `value`, `checked`,
+ *  `selected`. A null, undefined or false value leaves the attribute off; true is an empty one.
+ *  A tag `svg:path` is in the SVG namespace. Write ids as literals (`{id: 'x'}`): the page guard
+ *  (tools/page_guard/ids.py) finds the ids the page creates by reading them. */
+function wgEl(tag, props, ...kids) {
+  const el = tag.startsWith('svg:') ? document.createElementNS(WG_SVG_NS, tag.slice(4)) : document.createElement(tag);
+  const hasProps = props != null && typeof props === 'object' && !Array.isArray(props) && !(props instanceof Node);
+  if (hasProps) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (/^on/i.test(k) || k === 'innerHTML' || k === 'outerHTML' || k === 'srcdoc') throw new Error('wgEl: ' + k + ' is not allowed');
+      if (WG_URL_ATTRS.has(k) && /^(javascript:|data:text\/html)/i.test(String(v).replace(/[\u0000-\u0020]/g, ''))) throw new Error('wgEl: a script URL in ' + k);
+      if (k === 'style') el.style.cssText = String(v);
+      else if (k === 'value' || k === 'checked' || k === 'selected') el[k] = v;
+      else if (WG_BOOL_ATTRS.has(k)) el.setAttribute(k, '');
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    return wgKids(el, kids);
+  }
+  return wgKids(el, [props, ...kids]);
+}
+
+/** Replace what `el` holds with these children (what `el.innerHTML = '...'` did). */
+function wgSet(el, ...kids) {
+  const built = document.createDocumentFragment();   // one swap, not a reflow per child
+  wgKids(built, kids);
+  el.replaceChildren(built);
+  return el;
+}
+
+/** `text` with each newline a <br> (what `escHtml(text).replace(/\n/g, '<br>')` made). */
+function wgLines(text) {
+  const f = document.createDocumentFragment();
+  String(text).split('\n').forEach((line, i) => {
+    if (i) f.appendChild(document.createElement('br'));
+    f.appendChild(document.createTextNode(line));
+  });
+  return f;
+}
+
+/** A hint line (an error, an empty list): `<div class="hint [cls]">text</div>` as the only child. */
+function wgHint(box, text, cls) {
+  return wgSet(box, wgEl('div', { class: 'hint' + (cls ? ' ' + cls : '') }, text));
+}
+
+/** A <select>'s options from a list of names (an option's value is its text), after any `first`
+ *  options ({value, label}) the select starts with. */
+function wgOptions(select, names, first) {
+  return wgSet(select, (first || []).map((o) => wgEl('option', { value: o.value }, o.label)), names.map((n) => wgEl('option', null, n)));
+}
+```
+
+To install it (Slice 1, its own patch):
+
+1. Add the file; list it in `ui/ORDER` right after `04_tx_markup.js`; add its row to `viewer-shell/MANIFEST.md`
+   (the page-modules table; copy a neighbour's wording); give it the header style of a `wg_` part.
+2. `editor/harness.js` `page()`: evaluate `src/04_dom.js` before `opts.modules` (the line is
+   `for (const m of ...) w.eval(source(m))`), so every test that loads a converted module finds `wgEl`. Without
+   this, converting any module breaks the tests that load it.
+3. `editor/dom_helpers.test.js`: the checks above, as a test. Start from the ten hostile strings and `golden.diff`
+   against the old string for the five shapes (rows with `data-*` and `title`, a hint, a `<select>`, a `<br>`,
+   an SVG). Run `python tools/page_guard/ids.py viewer-shell/ui` before and after: it reads `{id: 'x'}` as an
+   id the page creates, which is why ids are written as literals.
+4. `node boot.js` and the whole editor suite pass; the page guards do not grow. The baseline does not change in
+   this slice: no place is converted yet.
+
+## The loop
+
+For each slice. Commands are in `viewer-shell/ui/tests`.
+
+0. **Read before you cut.** `node sink_inventory.js --list FILE`. Read each whole function, its callers
+   (`grep` the name across `ui/src`), what finds the markup afterwards (`querySelector`, `closest`, `children[`,
+   `firstChild`, `dataset`, `$('#id')`), where events are wired (always after the assignment: by property or by
+   delegation), and anything that reads the markup *back* (`x.innerHTML` as a getter is not linted: grep it).
+   Write down the ids, classes and `data-*` the old code made.
+1. **Reach it.** Every place in the slice must be reached by a test. If one is not, write the flow test through the
+   harness (`page({modules, engine, ...})`; the header comment of `editor/harness.js` lists the options; models:
+   `loadorder_plain.test.js`, `markup_names.test.js`) and confirm with
+   `node taint_sweep.js --only YOURTEST --modes tag --list`: the places it reached are not in the "not reached"
+   list. A flow that needs an error (the `message` kind) is reached by making the stand-in engine fail.
+2. **Record the old DOM, on the old code.** In that test render the view with ordinary fixtures and again with each
+   string of `HOSTILE` in the names, ids and lines the view shows, and call
+   `G.check('slicename_case', G.sigOf(container, { layout: true }))` (`golden/golden.js`; `layout: true` because
+   templates are indented and a DOM built by calls has no such whitespace; use strict, the default, only when
+   the template has none). Run once with `WG_GOLDEN_UPDATE=1` to write `golden/*.json`, then again without: it
+   must pass. Also `H.inert(t, label, container, [the names])` (`golden/hostile.js`).
+   **If `inert` fails on the old code you have found a bug.** Stop, tell Static what and where, and fix it as its
+   own change (escape it or convert it first, with the failing test), with a `### Security` line in the changelog.
+3. **Convert**, by **Patterns** below. Same ids, classes, `data-*`, order. Delete a helper that built strings only
+   when nothing calls it (`grep`).
+4. **Prove it.** All of these:
+   - the golden files are **untouched** by your change (`git diff --stat` shows no `golden/*.json` you did not
+     create in step 2) and the test passes;
+   - `node editor/run.js`: all pass;
+   - `node html_sinks.js` says N places gone; run `node html_sinks.js --update`; `git diff
+     html_sinks.baseline.json` must only *remove* lines;
+   - `node taint_sweep.js --write-ledger` (background): 0 injections, and `sinks reached` does not fall except
+     for places that no longer exist; commit the new `html_sinks.coverage.json`;
+   - the page guards: ids and script keys do not grow; the names guard (`tools/page_guard/README.md`; it needs eslint 9
+     and globals 15 in a scratch folder) stays at 0, as it was at the last Gardenfell merge (not re-run when this
+     file was written);
+   - `git diff --stat` lists only the files you meant; LF line endings; no stray whitespace changes;
+   - `node boot.js`, `WG_MESH_VIEW=1 node boot.js`, `WG_SETUP=1 node boot.js`: CI runs them. If you cannot, say so.
+5. **Hand off** as below.
+
+**Stop and ask Static** when: a golden file would have to change; you cannot say where a place's data comes from;
+the result depends on inline layout you cannot check (a space between two buttons that `layout` reads one way and
+the CSS another); the old behaviour looks like a bug; or the slice needs `boot.js` to be trusted and you cannot
+run it.
+
+## Patterns
+
+Each is *the old string and the call that makes the same DOM*. `layout` golden is what says they match.
+
+1. **Clear.** `list.innerHTML = '';` becomes `list.replaceChildren();`. (A literal: not in the baseline, convert it
+   only when you are in the function anyway.)
+2. **One message in a hint.** `box.innerHTML = '<div class="hint">' + escHtml(String(e.message || e)) + '</div>';`
+   becomes `wgHint(box, String(e.message || e));`; with a class, `wgHint(box, msg, 'edBad')`.
+3. **Options.** `sel.innerHTML = '<option value="">None</option>' + list.map(n => '<option>' + escHtml(n) + '</option>').join('');`
+   becomes `wgOptions(sel, list, [{ value: '', label: 'None' }]);` Code after it that does `sel.value = was`
+   stays as it is.
+4. **Rows from a list, with attributes.**
+   `list.innerHTML = rows.map((r, i) => '<div class="it" data-i="' + i + '" title="' + escHtml(r.title || '') + '"><span class="k">' + escHtml(r.label) + '</span></div>').join('');`
+   becomes
+   `wgSet(list, rows.map((r, i) => wgEl('div', { class: 'it', 'data-i': i, title: r.title || '' }, wgEl('span', { class: 'k' }, r.label))));`
+   An empty `title=""` stays an attribute (`''` is a value); `null` and `false` leave one off.
+5. **Tables.** `wgEl('table', { class: 'edT' }, wgEl('tbody', null, rows.map(...)))`: `tr`/`td` are made directly,
+   so the parser's repairs (an unclosed `</tbody>`, a `<tr>` in a `<div>`) are *not* applied: the golden of the old
+   DOM shows what the parser had made, so match that, not the string.
+6. **Text with newlines.** `escHtml(t).replace(/\n/g, '<br>')` becomes `wgLines(t)` as a child.
+7. **Built elsewhere** (`x.innerHTML = this.render(r)`, `= h`, `= html`): convert the builder to return a Node or a
+   fragment *and* every caller, in one slice. While you do, keep the old string builder in the test as an
+   **oracle**: render the same fixtures through old and new and compare
+   `G.sigOf(parsedOldString, {layout:true})` with `G.sigOf(newNode, {layout:true})` across the fixtures and the
+   hostile strings; delete the oracle when the golden file is made from it. Never leave an adapter that accepts a
+   string and parses it: that is `innerHTML` again.
+8. **SVG built from numbers** (charts, curves): see D3. If it is converted: `wgEl('svg:svg', { viewBox: '0 0 2 2' }, wgEl('svg:path', { d: ... }))`;
+   attribute names keep their case (`viewBox`).
+9. **`T()` text in markup** (10 places, `05_text.js`'s `data-tx`): see D1; not before it is decided.
+10. **`insertAdjacentHTML` / `outerHTML`**: `el.append(node)`, `el.prepend(node)`, `el.before/after(node)`,
+    `el.replaceWith(node)`.
+
+## Traps
+
+- **Whitespace.** An indented template is full of text nodes that DOM calls do not make; between two inline things
+  (two buttons) a space is *drawn*. `layout: true` drops the first kind and keeps the second; when a space is meant
+  between two inline children, put `' '` between them in the call.
+- **`value`, `checked`, `selected` are properties.** `wgEl` sets them as properties; an `<option>` takes `selected`
+  only once it is in its `<select>`; set `select.value` after the options are in.
+- **Entities.** `&nbsp;` is `'\u00a0'`; `&middot; &times; &rarr; &hellip;` are the characters. Text that went
+  through `escHtml` *and* held an intended entity was double-handled in the old code: the old DOM (golden) says
+  what it came out as; match that.
+- **Helpers that take markup as an argument** (`this.row('Ground', '<select ...>')`): their callers change with
+  them. Do the leaves first and keep to one slice.
+- **Readers of the markup.** Code that reads `.innerHTML` back, or finds children by position (`children[2]`),
+  breaks if the structure moves. grep before.
+- **Ids.** Literal `{ id: 'x' }` only (the guard reads them). Two elements must not get one id.
+- **`title` and `data-*`.** A `title` may hold newlines; a `data-fooBar` attribute is `data-foobar` in HTML and
+  `dataset.foobar`: keep the name the reader uses.
+- **Big lists.** `wgSet` builds into a fragment and swaps once; do not append to a live node in a loop.
+- **Focus, scroll and selection** are lost on a rebuild exactly as before. Do not "improve" that here.
+- **`escHtml` stays** while anything unconverted uses it; remove an import only when `grep` says nothing does.
+- **The harness stubs** `$`, `$$`, `T`, `escHtml`, `toast` and loads only the modules a test names: a test that loads
+  a converted module needs `src/04_dom.js` (Slice 1's harness change does that for all of them).
+- **Robin's parts.** Smallest possible diff; keep his header and layout; list it in the hand-off.
+
+## Decisions for Static
+
+Until one is decided, do not do the work that depends on it.
+
+- **D1: what a language pack's text may be.** *Recommended:* **plain text everywhere.** `T()` output is set with
+  `textContent`; the one built-in key that has a `<code>` becomes two keys or a `{code}` variable the call fills
+  with an element; `data-tx` elements are set with `textContent`; a pack that has markup in it shows the markup
+  as text. The alternative is a small allow-list renderer (`b i code br`, `&amp; &lt; &gt;`) written with DOM
+  calls; it keeps packs able to bold a word and costs a parser. 161 keys, one with markup, says the first is
+  enough. *Until decided:* leave the 10 `T()` places and `05_text.js` alone.
+- **D2: names and place of the helpers.** *Recommended:* as above (`wgEl`, `wgSet`, `wgKids`, `wgLines`, `wgHint`,
+  `wgOptions` in `src/04_dom.js`).
+- **D3: places that are only numbers.** Some places build SVG or markup from numbers the page itself formats
+  (curves, bars). *Recommended:* convert everything that can carry text first; leave number-only ones for last,
+  and if kept, mark each with `// html-ok: numbers only` and list it in this file under **Left alone**, so the
+  baseline can still end at "only these, each said why".
+- **D4: Robin's parts.** *Recommended:* convert the places in them that show data, minimal diff, one patch for all
+  of his parts at the end of Phase 4, with a note per part, so Static can send it as a page-source patch.
+- **D5: `escHtml` afterwards.** *Recommended:* keep it for the few attribute values built by hand that remain;
+  rename nothing.
+
+## Next, in this order
+
+**Phase 1.** Slice 1: `04_dom.js`, the harness change and `dom_helpers.test.js` (above). **0b (optional,
+needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
+setters like `editor/harness.js` does; `boot.js` evaluates one inline script, so a stack line is a line of the
+assembled page: find each part's start offset with `html.indexOf(partText)` to turn it into a file and line), and
+merge that into the ledger. Until then `boot.js` reaches places the ledger lists as not reached.
+
+**Phase 2: our parts the tests already reach** (convert, golden and `markup_names`-style tests first):
+`55_wg_messages` (2), `67_wg_land` (4), `69_wg_keys` (1), `76_wg_physics` (1), `50_wg_editor_cells` (3),
+`50_wg_editor_objects` (2), `56_wg_workflow` (10, 7 reached), `51_wg_editor_ui` (9, 6), `50_wg_editor_build` (9, 5)
+and **`59_wg_loadorder` (11, 7: plugin names, data folders, warnings: the most mod-controlled text on the page,
+so do it early)**. `markup_names.test.js` is already there for it.
+
+**Phase 3: cover first (its own tests-only patch, passing on old code), then convert:** `60_wg_conflicts` (21, none
+reached), `52_wg_dialogue_views` (17), `61_wg_tools` (24), `48_wg_tools` (12), `73_wg_scripts` (10),
+`50_wg_editor_lua` (6), `66_wg_rulemaker`, `62_wg_help`, `63_wg_sound`, `64_wg_setup`, `46_wg_tfh`,
+`41_wg_meshview`, and the rest of `50_wg_editor_*`. These show record ids, plugin names, script text and cell
+names: after Phase 2, they matter most. A tests-only patch for one of them is a good session by itself.
+
+**Phase 4: Robin's parts (D4):** `09_ui` (3), `11_events` (5), `18_cellpreview` (6), `19_settings` (2), `24_ori` (3).
+
+**Phase 5: `T()` and `05_text.js` (D1).** The sweep's `pack` mode becomes meaningful only with the real `T()`
+(Phase 1, 0b), and should then be moved into the gate.
+
+**Phase 6: close-out.** The baseline is empty (or holds only D3's marked places), so make `html_sinks.js` fail on
+*any* non-literal sink, not just a new one; remove `escHtml` where nothing uses it; put the sweep's `pack`
+mode in its gate; move this file's "Done" into `CHANGELOG.md` and delete the plan from `TODO.md`'s list of
+open work.
+
+`node sink_inventory.js --next` suggests a file by how few of its places are unreached or built elsewhere; it is
+a guide, the order above is the plan.
+
+## Hand-off
+
+- A patch: `git diff` from the zip you were given, with a first line `Suggested-Commit: <one line>`, as
+  `tools/apply_patch.ps1` expects. Check it with `git apply --check` against a pristine copy of that zip, and that
+  its `CHANGELOG.md` hunk does not touch the lines other patches in flight touch (put the bullet at the end of a
+  section nobody else is editing).
+- A `CHANGELOG.md` bullet under the current release (bold first sentence; what changed, where, how it was checked;
+  N places leave the baseline, 205 -> M; the tests by name; **what was not run**).
+- One row in **Done** below.
+- Robin-origin parts touched, if any, by file.
+- Anything you stopped on.
+
+Commit title shape: `Page: <view> builds its markup with DOM calls (N sinks gone)`; for a tests-only slice,
+`Tests: <view> hostile names and golden DOM, before its markup is converted`.
+
+## Left alone on purpose
+
+Literal-only assignments (`innerHTML = ''`, a fixed template): the lint allows them (the sweep counts about 900
+runs of them across its six modes). `ui/assets/mermaid.min.js` (vendored). `04_tx_markup.js` (generated by
+`tests/gen_tx_markup.js`; it is data, and stays markup until D1). `ui/viewer_only.html`. Number-only places kept
+under D3 are listed here.
+
+## State of play
+
+Regenerate with `node taint_sweep.js --write-ledger` then `node sink_inventory.js`; the output below is from
+2026-11-27, before any slice.
+
+```
+known places: 205, reached by a test: 47 (23%)
+
+by kind:
+  message    19 place(s),   1 reached
+  options    15 place(s),   2 reached
+  rows       32 place(s),  10 reached
+  template   85 place(s),  23 reached
+  variable   44 place(s),  11 reached
+  t-markup   10 place(s),   0 reached
+
+by file (places, reached):
+  61_wg_tools.js             24   2
+  60_wg_conflicts.js         21   0
+  52_wg_dialogue_views.js    17   0
+  48_wg_tools.js             12   0
+  59_wg_loadorder.js         11   7
+  56_wg_workflow.js          10   7
+  73_wg_scripts.js           10   0
+  50_wg_editor_build.js       9   5
+  51_wg_editor_ui.js          9   6
+  18_cellpreview.js           6   0
+  50_wg_editor_lua.js         6   0
+  11_events.js                5   0
+  41_wg_meshview.js           5   0
+  50_wg_editor_dialogue.js    5   1
+  50_wg_editor_script.js      4   1
+  67_wg_land.js               4   4
+  09_ui.js                    3   0
+  24_ori.js                   3   0
+  46_wg_tfh.js                3   0
+  50_wg_editor_cells.js       3   3
+  50_wg_editor_qmenu.js       3   1
+  50_wg_editor_record.js      3   1
+  50_wg_editor_uses.js        3   2
+  62_wg_help.js               3   0
+  63_wg_sound.js              3   0
+  66_wg_rulemaker.js          3   0
+  19_settings.js              2   0
+  50_wg_editor_objects.js     2   2
+  50_wg_editor_ref.js         2   1
+  55_wg_messages.js           2   2
+  64_wg_setup.js              2   0
+  05_text.js                  1   0
+  39_wg_coverage.js           1   0
+  68_wg_cellgrid.js           1   0
+  69_wg_keys.js               1   1
+  70_wg_regions.js            1   0
+  71_wg_walk.js               1   0
+  76_wg_physics.js            1   1
+
+slices to take next (a file at a time; fewest places the tests do not reach, fewest built elsewhere):
+  55_wg_messages.js           2 place(s),   2 reached   template 2
+  67_wg_land.js               4 place(s),   4 reached   rows 2, template 2
+  69_wg_keys.js               1 place(s),   1 reached   variable 1
+  76_wg_physics.js            1 place(s),   1 reached   variable 1
+  50_wg_editor_cells.js       3 place(s),   3 reached   message 1, template 1, variable 1
+  39_wg_coverage.js           1 place(s),   0 reached   options 1
+  68_wg_cellgrid.js           1 place(s),   0 reached   template 1
+  70_wg_regions.js            1 place(s),   0 reached   template 1
+```
+
+## Done
+
+| Slice | Date | What | Places | Baseline |
+|---|---|---|---|---|
+| 0 | 2026-11-27 | Tooling and this plan: `taint_sweep.js` (six payload modes, sink ledger), `golden/` (DOM shape, hostile strings), `sink_inventory.js`, `editor/golden_sig.test.js`, `editor/markup_names.test.js`; CI runs the sweep | 0 | 205 |

@@ -1,6 +1,32 @@
 # Changelog
 
 
+## Unreleased
+
+### Fixed
+
+- **A creature's walk is played at its pace and keeps its feet on the ground** (`viewcore::anim`
+  `accum_root`, `velocity`, `layout`). OpenMW accumulates an actor's movement on `bip01`, else
+  `root bone` (`Animation::addAnimSource`, "bip01 is preferred"); the Preview knew only `Bip01`. A
+  creature skeleton with only `Root Bone` (the spiders, and the daedra built like them) measured no walk
+  velocity, so `playRate` held it at one speed whatever its pace - the shuffle - and its root motion was
+  left in the clip instead of being taken off. Both now follow OpenMW's order. Test:
+  `a_creature_walk_accumulates_on_root_bone_and_bip01_wins_when_both_are_there`. Not yet checked on a real
+  creature's `.kf`.
+
+- **A Biped creature animates by `xbase_anim` under its own `.kf`** (`viewcore::anim::windows_over`,
+  `layout_over`, `layered_over`, `groups_over`; `World::biped_meshes`; `anim_sources` in the viewer). OpenMW
+  gives a creature with the Biped flag the base animation (`[Models] xbaseanim`, `xbase_anim.nif` and its
+  `.kf`) as its first animation source and its own `.kf` over it, a group taken from the last source that has
+  it (`CreatureAnimation`). The Preview read only the `.kf` beside the mesh: a Dremora, which has the humanoid
+  skeleton and no walk, idle or attack of its own, did not animate at all, and a biped whose own `.kf` lacks
+  a walk (the magic archer daedra) slid at its pace. The creature's groups, their velocities and the layered
+  clips now come from both files, each bone group from the source the group is taken from; a still picture is
+  posed from the last source with an idle. `gardenfell-world` carries the flag as patch 0025
+  (`ActorDef::biped`, `World::biped_meshes`, `World::is_biped_mesh`; `gardenfell/patches/`, `VENDOR.md`,
+  written up for Robin in `NOTES-FOR-ROBIN.md`). Test: `a_biped_creature_walks_by_the_base_and_acts_by_its_own`.
+  Not run on a real Dremora: only the mesh was at hand, not its `.kf` or `xbase_anim.kf`.
+
 ## 5.0.6
 
 ### Security (the audit of 2026-11-20)
@@ -683,6 +709,24 @@
   `data` and `tempData` tables. The surface is read only when the load order has an MWSE mod. Test:
   `every_documented_mwse_call_is_defined` (every function of `tes3`, `mwse`, `tes3ui`, `event`, `timer`,
   `json`, `mge`, `lfs` and `mwse.mcm`; the constants; a reference's calls and data).
+
+- **Markup in answers is tested: a taint sweep, a golden-DOM helper, and a plan for the innerHTML strings**
+  (`ui/tests/taint_sweep.js`, `golden/`, `sink_inventory.js`, `editor/markup_names.test.js`,
+  `viewer-shell/DOM-API-PLAN.md`). `WG_TAINT=1` could only end an answer with a tag. It has six forms now
+  (`WG_TAINT_MODE`: `tag`; `dq` and `sq`, a quote that ends an attribute; `ent`, an entity read twice; `url`, a
+  script URL in an href or src; `pack`, a language pack's text through `T()`), and `npm run taint` runs every
+  Editor test under each, fails if any becomes an element, and counts how often the payload was on the page as
+  text (a run that never saw it proves nothing; `pack` did not, in the Editor harness, and says so). It also
+  records which of the 198 known innerHTML statements a run reached (`html_sinks.coverage.json`): **46**. The
+  other 152 are reached by no Editor test, so a clean run says nothing about them yet (`boot.js` reaches some;
+  it is not measured). Nothing was found in the 46. `golden/golden.js` keeps the DOM a view builds as a shape in
+  a file (tags, attributes, text, form properties, whitespace read the way the page lays it out), so a view can
+  be built another way and shown to be the same; `golden/hostile.js` is the shared set of hostile names;
+  `editor/markup_names.test.js` is the model of a per-view test, for the Load order page (seen to fail with the
+  escaping taken off the plugin rows). `sink_inventory.js` lists the places by kind and file. CI runs the sweep.
+  The plan is the rules, the loop and the order for converting the 205 places a view at a time. Tests:
+  `golden_sig.test.js`, `markup_names.test.js`; the sweep was also seen to fail, and name the sink, with one escape
+  removed.
 
 ## 5.0.5
 

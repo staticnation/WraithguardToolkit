@@ -5,7 +5,8 @@ beside its code, or in `viewer-shell/gardenfell/VENDOR.md` for the vendored crat
 Code and decisions only: what is waiting to be tried on Static's setup is not kept here
 (2026-11-09). Cleaned up 2026-11-17: finished work, its measurements and status checks left
 for `CHANGELOG.md`; a decision stays as one line where open work depends on it. Design notes that still guide open work:
-`viewer-shell/GLAM-PLAN.md`, `viewer-shell/TES3CMD-REWRITE.md`, `viewer-shell/GARDENFELL.md`.
+`viewer-shell/GLAM-PLAN.md`, `viewer-shell/TES3CMD-REWRITE.md`, `viewer-shell/GARDENFELL.md`,
+`viewer-shell/DOM-API-PLAN.md`.
 
 ## Security audit (2026-11-20, and the second of 2026-11-23)
 
@@ -26,8 +27,11 @@ or because it waits on something outside the code:
   writers read it as one first); the Editor's preview setup is written beside the openmw.cfg the page names,
   under the program's own name. Reads are not limited (the page names what to show).
 - **The innerHTML lint keeps its 205 known places** (`ui/tests/html_sinks.baseline.json`); they were read
-  as escaped or the page's own text, not proven so. A UI test that loads records named with markup is not
-  written.
+  as escaped or the page's own text, not proven so. Since 2026-11-27 `npm run taint` (`ui/tests/taint_sweep.js`)
+  runs every Editor test with markup in the answers in five forms and `editor/markup_names.test.js` does it per
+  name for the Load order page; they reach 46 of the 198 statements (`html_sinks.coverage.json`), the rest are
+  unverified. Converting them to DOM calls, a view at a time with its DOM kept as a golden file:
+  `viewer-shell/DOM-API-PLAN.md`.
 - **The Lua worker** has a time limit, not a memory one: a script's allocations in C are bounded by the
   prelude's memory check between instructions and by the worker's own cap (2 GB, `luaproc::cap_memory`).
   With LuaJIT's compiler on (2026-11-23), a compiled loop is past the hook's checks and runs until the
@@ -52,6 +56,24 @@ or because it waits on something outside the code:
   `uiActivated` for its own windows, `combatStarted` from the AI). Most of MWSE reads and writes
   Morrowind.exe's memory and can only ever be answered by type here. MWSE's source is GPL: only
   names, types and the game's constants are taken, never code.
+
+## Creature animation (Preview)
+
+- A Biped creature animates by `xbase_anim` under its own `.kf` (done, see `CHANGELOG.md`), but:
+  - the file is the default, `meshes/xbase_anim.nif` and its `.kf`; OpenMW takes it from `[Models] xbaseanim`
+    and `xbaseanimkf` in `settings.cfg`, which a mod or a user can change (`settings_cfg()` is read already for
+    the shaders). The NPC side (`viewcore::npc`) hard-codes it the same way.
+  - the collision hull of a creature (`gardenfell-world`, `kf_beside` in `read_geometry`) is still built from its
+    own `.kf` alone, so a Biped's hull is posed from its rest or its own idle while its picture is posed from the
+    base's idle: the same pose should build both.
+  - a bone's keys from the base are used only for the group taken from the base: OpenMW blends the sources'
+    tracks by node for each animation it plays, so a creature `.kf` that animates a few bones of a group the
+    base also keys gets the base's for the rest there; here the group is the one source's.
+- OpenMW takes a walk's velocity between the group's `Loop Start`/`Start` and `Loop Stop`/`Stop` text keys
+  (the last of each), interpolated; `velocity` takes the translation keys inside the window. They agree where
+  the keys sit on the group's ends, and a `.kf` whose do not is off by the keys it does not have.
+- Not tried on real data: a Dremora's, a spider's or the magic archer daedra's `.kf`. If one still shuffles or
+  slides, `cargo run --example kfdump` (`gardenfell-nif`) on its `.kf` shows the root node and the keys.
 
 ## Tools page
 

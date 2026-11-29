@@ -185,10 +185,22 @@ pub struct ActorDef {
     /// play its idle over the body.
     pub twin: Option<String>,
     pub creature: bool,
+    /// Wraithguard (0025): a creature with the **Biped** flag: OpenMW gives it `xbase_anim` as the base of its
+    /// animation (`CreatureAnimation`), its own `.kf` laid over it. A Dremora has the humanoid
+    /// skeleton and no walk of its own; it walks by the shared file.
+    pub biped: bool,
     /// None when the record uses auto-calculated stats and stores no health at all.
     pub health: Option<i32>,
     pub persistent: bool,
     pub deleted: bool,
+}
+
+impl World {
+    /// Wraithguard (0025): whether `mesh` (as a record or a `__grp` request names it) is a Biped creature's.
+    pub fn is_biped_mesh(&self, mesh: &str) -> bool {
+        let m = mesh.replace('\\', "/").to_ascii_lowercase();
+        self.biped_meshes.contains(&m) || m.strip_prefix("meshes/").is_some_and(|r| self.biped_meshes.contains(r))
+    }
 }
 
 impl ActorDef {
@@ -881,6 +893,7 @@ pub fn parse_plugin_named(
             Object::Creature(_) | Object::Npc(_) => {
                 let creature = rec.tag == *b"CREA";
                 let health = actor_health(&obj, rec.has(b"NPDT"));
+                let biped = matches!(&obj, Object::Creature(c) if c.creature_flags & 1 != 0);
                 let (id, modl) = match obj {
                     Object::Creature(c) => (c.id, c.mesh),
                     Object::Npc(n) => (n.id, n.mesh),
@@ -895,6 +908,7 @@ pub fn parse_plugin_named(
                         model: modl,
                         twin: None,
                         creature,
+                        biped,
                         health,
                         persistent: rec.flags & REC_PERSISTENT != 0,
                         deleted: has_dele || del_flag,
@@ -1156,6 +1170,9 @@ pub struct World {
     /// by an activator *and* by a static is animated for both, because the parsed mesh and
     /// its pose are cached by path on each side of the wire. No vanilla record does it.
     pub anim_meshes: std::collections::HashSet<String>,
+    /// Wraithguard (0025): the lowercased, `/`-separated meshes of creatures flagged Biped (see [`ActorDef::biped`]):
+    /// the ones that animate by `xbase_anim` where their own `.kf` has no such group.
+    pub biped_meshes: std::collections::HashSet<String>,
     /// Round 18ez: the lowercased ids whose *winning* definition is of an animated class -
     /// the per-reference half of the same question, which is the half the preview needs:
     /// a static and an activator can share one file (the activator's twin), and only the
@@ -1800,6 +1817,9 @@ impl World {
                     for m in [Some(&a.model), a.twin.as_ref()].into_iter().flatten() {
                         if !m.is_empty() {
                             w.anim_meshes.insert(m.replace('\\', "/").to_ascii_lowercase());
+                            if a.biped {
+                                w.biped_meshes.insert(m.replace('\\', "/").to_ascii_lowercase());
+                            }
                         }
                     }
                     // A later plugin replaces the definition outright, health and all,

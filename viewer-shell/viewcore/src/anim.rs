@@ -138,6 +138,19 @@ pub fn windows(kf: &KfSequence, slots: &[Slot; 4]) -> [Option<(f32, f32)>; 4] {
     w
 }
 
+/// [`windows`] over several animation sources, base first: each slot's group is taken from the
+/// *last* source that has it (OpenMW's `Animation::play`: the animation sources are searched from
+/// the most recently added), the idle where it names none or one no source has. The source's index
+/// goes with the window. A Biped creature's sources are `xbase_anim` then its own `.kf`.
+pub fn windows_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> [Option<(usize, (f32, f32))>; 4] {
+    let idle = || kfs.iter().enumerate().rev().find_map(|(i, k)| k.idle().map(|w| (i, w)));
+    let mut w: [Option<(usize, (f32, f32))>; 4] = [None; 4];
+    for (k, s) in slots.iter().enumerate() {
+        w[k] = if s.group.is_empty() { idle() } else { kfs.iter().enumerate().rev().find_map(|(i, kf)| kf.clip(&s.group).map(|w| (i, w))).or_else(idle) };
+    }
+    w
+}
+
 /// The bands for `slots` over their `windows`: each bone group's place on the time axis
 /// and the clock that starts it on its first frame at `at`.
 pub fn bands(windows: &[Option<(f32, f32)>; 4], slots: &[Slot; 4]) -> [Option<Band>; 4] {
@@ -154,6 +167,18 @@ pub fn bands(windows: &[Option<(f32, f32)>; 4], slots: &[Slot; 4]) -> [Option<Ba
 /// The node an actor's movement is accumulated on: the parent of `Bip01 NonAccum`, `Bip01`
 /// in Morrowind's skeletons (OpenMW's `mAccumRoot`).
 pub const ACCUM_ROOT: &str = "Bip01";
+
+/// The nodes a movement can be accumulated on, in OpenMW's priority (`Animation::addAnimSource`:
+/// `{ "bip01", "root bone" }`, "bip01 is preferred"): the first of them the `.kf` animates. A
+/// creature skeleton - the spiders, many a daedra - has no `Bip01`, only `Root Bone`; read for
+/// `Bip01` alone, its walk measured no velocity (so it played at one speed whatever its pace,
+/// feet shuffling) and its root motion was left in.
+pub const ACCUM_ROOTS: [&str; 2] = [ACCUM_ROOT, "Root Bone"];
+
+/// The accumulation node this `.kf` animates, if any (see [`ACCUM_ROOTS`]).
+pub fn accum_root(kf: &KfSequence) -> Option<&'static str> {
+    ACCUM_ROOTS.iter().copied().find(|name| kf.tracks.iter().any(|t| t.node.eq_ignore_ascii_case(name)))
+}
 
 /// The root motion of a group taken off, as OpenMW takes it (Animation's accumulation,
 /// `(1, 1, 0)` for actors): `Bip01`'s translation keys keep their height but stand where the
@@ -172,7 +197,8 @@ fn strip_root_motion(d: &mut KfData, start: f32) {
 /// (OpenMW's `calcAnimVelocity`): what the walk or run is played against, so its feet keep
 /// the ground at the actor's pace. 0 for a group that does not travel.
 pub fn velocity(kf: &KfSequence, a: f32, b: f32) -> f32 {
-    let Some(t) = kf.tracks.iter().find(|t| t.node.eq_ignore_ascii_case(ACCUM_ROOT)) else { return 0.0 };
+    let Some(root) = accum_root(kf) else { return 0.0 };
+    let Some(t) = kf.tracks.iter().find(|t| t.node.eq_ignore_ascii_case(root)) else { return 0.0 };
     let keys: Vec<&(f32, [f32; 3])> = t.data.trans.iter().filter(|(k, _)| *k >= a - 1e-4 && *k <= b + 1e-4).collect();
     let (Some(f), Some(l)) = (keys.first(), keys.last()) else { return 0.0 };
     let dt = l.0 - f.0;
@@ -186,18 +212,27 @@ pub fn velocity(kf: &KfSequence, a: f32, b: f32) -> f32 {
 /// into its bone group's band, the accumulation root's travel across the ground taken off
 /// ([`strip_root_motion`]). `None` when no slot plays anything.
 pub fn layout(kf: &KfSequence, windows: &[Option<(f32, f32)>; 4]) -> Option<KfSequence> {
+    layout_over(&[kf], &windows.map(|w| w.map(|w| (0, w))))
+}
+
+/// [`layout`] over several sources (see [`windows_over`]): each bone group's tracks are the chosen
+/// source's, so a Biped creature's legs can walk by `xbase_anim` while its arms play its own attack.
+pub fn layout_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4]) -> Option<KfSequence> {
     if windows.iter().all(|w| w.is_none()) {
         return None;
     }
-    let mut tracks = Vec::with_capacity(kf.tracks.len());
-    for t in &kf.tracks {
-        let k = bone_group(&t.node);
-        let Some((a, b)) = windows[k] else { continue };
-        let mut d = t.data.window(a, b);
-        if t.node.eq_ignore_ascii_case(ACCUM_ROOT) {
-            strip_root_motion(&mut d, a);
+    let mut tracks = Vec::new();
+    for (k, w) in windows.iter().enumerate() {
+        let Some((i, (a, b))) = *w else { continue };
+        let kf = kfs[i];
+        let root = accum_root(kf);
+        for t in kf.tracks.iter().filter(|t| bone_group(&t.node) == k) {
+            let mut d = t.data.window(a, b);
+            if root.is_some_and(|r| t.node.eq_ignore_ascii_case(r)) {
+                strip_root_motion(&mut d, a);
+            }
+            tracks.push(KfTrack { node: t.node.clone(), ctrl: t.ctrl.clone(), data: shifted(&d, band_start(k) - a) });
         }
-        tracks.push(KfTrack { node: t.node.clone(), ctrl: t.ctrl.clone(), data: shifted(&d, band_start(k) - a) });
     }
     let text_keys = vec![(0.0, "Idle: Start".to_string()), (band_start(4), "Idle: Stop".to_string())];
     Some(KfSequence { text_keys, tracks })
@@ -208,6 +243,12 @@ pub fn layout(kf: &KfSequence, windows: &[Option<(f32, f32)>; 4]) -> Option<KfSe
 pub fn layered(kf: &KfSequence, slots: &[Slot; 4]) -> Option<(KfSequence, [Option<Band>; 4])> {
     let w = windows(kf, slots);
     layout(kf, &w).map(|k| (k, bands(&w, slots)))
+}
+
+/// [`layered`] over several sources (see [`windows_over`]).
+pub fn layered_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> Option<(KfSequence, [Option<Band>; 4])> {
+    let w = windows_over(kfs, slots);
+    layout_over(kfs, &w).map(|k| (k, bands(&w.map(|o| o.map(|(_, x)| x)), slots)))
 }
 
 /// A spec without its times and speeds: what the laid-out clip depends on, for a cache key.
@@ -288,6 +329,23 @@ pub fn groups(kf: &KfSequence) -> Vec<(String, f32, f32)> {
                 out.push((name.to_string(), a, b));
             } else if let Some(t) = start_of(kf, name) {
                 out.push((name.to_string(), t, t));
+            }
+        }
+    }
+    out
+}
+
+/// [`groups`] of several sources, base first, each with how fast it carries the actor across the
+/// ground ([`velocity`], read from the source that has the group): a later source's group replaces
+/// an earlier one of the same name, as it does in OpenMW.
+pub fn groups_over(kfs: &[&KfSequence]) -> Vec<(String, f32, f32, f32)> {
+    let mut out: Vec<(String, f32, f32, f32)> = Vec::new();
+    for kf in kfs {
+        for (g, a, b) in groups(kf) {
+            let row = (g, a, b, velocity(kf, a, b));
+            match out.iter_mut().find(|r| r.0.eq_ignore_ascii_case(&row.0)) {
+                Some(r) => *r = row,
+                None => out.push(row),
             }
         }
     }
@@ -427,5 +485,82 @@ mod tests {
     fn groups_are_listed_with_their_windows() {
         let g = groups(&kf());
         assert_eq!(g, vec![("Idle".to_string(), 0.0, 2.0), ("Idle2".to_string(), 2.5, 4.0), ("Death1".to_string(), 6.0, 6.0)]);
+    }
+
+    /// A creature walk accumulates on `Root Bone` (no `Bip01` in its skeleton): its velocity is
+    /// measured and its root motion taken off, as for an actor; with both, `Bip01` is the one
+    /// (OpenMW's `{ "bip01", "root bone" }`), and a `.kf` with neither measures none.
+    #[test]
+    fn a_creature_walk_accumulates_on_root_bone_and_bip01_wins_when_both_are_there() {
+        let walk = |names: &[&str]| {
+            let mut k = kf();
+            k.text_keys.push((10.0, "WalkForward: Start".into()));
+            k.text_keys.push((12.0, "WalkForward: Stop".into()));
+            for (i, n) in names.iter().enumerate() {
+                let mut t = track(n, &[]);
+                let speed = 100.0 * (i as f32 + 1.0); // the second root, if any, would be 200 a second
+                t.data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (12.0, [0.0, 2.0 * speed, 0.0])];
+                k.tracks.push(t);
+            }
+            k
+        };
+        let creature = walk(&["Root Bone"]);
+        assert_eq!(accum_root(&creature), Some("Root Bone"));
+        assert!((velocity(&creature, 10.0, 12.0) - 100.0).abs() < 1e-3);
+        let (laid, _) = layered(&creature, &parse_spec("WalkForward@0").unwrap()).unwrap();
+        let t = laid.tracks.iter().find(|t| t.node == "Root Bone").unwrap();
+        assert!(t.data.trans.iter().all(|(_, v)| v[0] == 0.0 && v[1] == 0.0), "{:?}", t.data.trans);
+        // Both: Bip01 (the first, 100 a second) is the accumulation root; Root Bone keeps its travel.
+        let both = walk(&["Bip01", "Root Bone"]);
+        assert_eq!(accum_root(&both), Some("Bip01"));
+        assert!((velocity(&both, 10.0, 12.0) - 100.0).abs() < 1e-3);
+        let (laid, _) = layered(&both, &parse_spec("WalkForward@0").unwrap()).unwrap();
+        let rb = laid.tracks.iter().find(|t| t.node == "Root Bone").unwrap();
+        assert!(rb.data.trans.iter().any(|(_, v)| v[1] != 0.0));
+        // Neither: nothing to measure, nothing to strip.
+        let none = walk(&[]);
+        assert_eq!((accum_root(&none), velocity(&none, 10.0, 12.0)), (None, 0.0));
+    }
+
+    /// A Biped creature's animation is two sources, `xbase_anim` under its own `.kf`: a group is the
+    /// last source's that has it, the rest comes from the one beneath, and a group's velocity is
+    /// measured in the source it is taken from.
+    #[test]
+    fn a_biped_creature_walks_by_the_base_and_acts_by_its_own() {
+        let mut base = kf();
+        base.text_keys = vec![
+            (0.0, "Idle: Start".into()), (1.0, "Idle: Stop".into()),
+            (10.0, "WalkForward: Start".into()), (12.0, "WalkForward: Stop".into()),
+        ];
+        let mut bip = track("Bip01", &[]);
+        bip.data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (12.0, [0.0, 300.0, 0.0])];
+        base.tracks = vec![bip, track("Bip01 Spine1", &[0.0, 1.0, 10.0, 12.0])];
+        let mut own = kf();
+        own.text_keys = vec![
+            (0.0, "Idle: Start".into()), (2.0, "Idle: Stop".into()),
+            (5.0, "AttackWeapon: Start".into()), (6.0, "AttackWeapon: Stop".into()),
+        ];
+        own.tracks = vec![track("Bip01 Spine1", &[0.0, 2.0, 5.0, 6.0])];
+        let kfs = [&base, &own];
+        // The groups: the base's walk (with its velocity), its own idle over the base's, its attack.
+        let g = groups_over(&kfs);
+        let names: Vec<&str> = g.iter().map(|r| r.0.as_str()).collect();
+        assert_eq!(names, ["Idle", "WalkForward", "AttackWeapon"]);
+        assert_eq!(g[0].2, 2.0, "the creature's own Idle replaces the base's");
+        assert!((g[1].3 - 150.0).abs() < 1e-3, "the walk's velocity is the base's: {:?}", g[1]);
+        // Windows: a walk from source 0, the attack from source 1, an unknown group the top idle.
+        let w = windows_over(&kfs, &parse_spec("WalkForward").unwrap());
+        assert!(w.iter().all(|x| matches!(x, Some((0, (a, b))) if (*a, *b) == (10.0, 12.0))), "{w:?}");
+        let w = windows_over(&kfs, &parse_spec("AttackWeapon").unwrap());
+        assert!(w.iter().all(|x| matches!(x, Some((1, _)))), "{w:?}");
+        let w = windows_over(&kfs, &parse_spec("NoSuchGroup,WalkForward,AttackWeapon,").unwrap());
+        assert!(matches!(w[0], Some((1, _))), "unknown: the top source's idle: {:?}", w[0]);
+        assert!(matches!(w[1], Some((0, _))) && matches!(w[2], Some((1, _))));
+        // Laid out: the lower body's root travel (Bip01) taken off the base's walk.
+        let (laid, _) = layered_over(&kfs, &parse_spec("WalkForward").unwrap()).unwrap();
+        let bip = laid.tracks.iter().find(|t| t.node == "Bip01").unwrap();
+        assert!(bip.data.trans.iter().all(|(_, v)| v[1] == 0.0), "{:?}", bip.data.trans);
+        // One source is the old behaviour.
+        assert_eq!(layered_over(&[&base], &parse_spec("WalkForward").unwrap()).map(|r| r.0.tracks.len()), layered(&base, &parse_spec("WalkForward").unwrap()).map(|r| r.0.tracks.len()));
     }
 }

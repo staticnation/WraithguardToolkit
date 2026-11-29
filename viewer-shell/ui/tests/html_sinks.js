@@ -42,12 +42,17 @@ function sinks(){
       // The statement the sink is in, from its start: enough to tell one from another.
       const src=lines.slice(m.line-1, (m.endLine||m.line)).join(' ');
       const key=name+' | '+src.slice(Math.max(0,m.column-1)).replace(/\s+/g,' ').trim().slice(0,240);
-      (found[key]||(found[key]={count:0, at:[]})).count++;
+      (found[key]||(found[key]={count:0, at:[], ranges:[]})).count++;
       found[key].at.push(name+':'+m.line);
+      found[key].ranges.push([name, m.line, m.endLine||m.line]);   // for taint_sweep.js: which sink a run reached
     }
   }
   return found;
 }
+
+// taint_sweep.js reads the places (and which of them a run reached) without running the check.
+module.exports={sinks, BASELINE};
+if(require.main!==module) return;
 
 const found=sinks();
 if(process.argv.includes('--update')){

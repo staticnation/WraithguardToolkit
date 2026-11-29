@@ -47,14 +47,45 @@ function checkAnswer(link, ans) {
 /** The source of a module, its top-level `const X=` / `class X` made globals of the
  *  window (as one concatenated page would have them). */
 function source(rel) {
+  // The sourceURL names the file in a stack (WG_SINKS=1 says which sink ran); no line is added or
+  // dropped above it, so a line in a stack is the file's own.
   return fs.readFileSync(path.join(UI, rel), 'utf8')
     .replace(/^<script>/i, '')
     .replace(/^const (\w+)=/mg, 'var $1=')
-    .replace(/^class (\w+)/mg, 'var $1=class $1');
+    .replace(/^class (\w+)/mg, 'var $1=class $1') + '\n//# sourceURL=wg/' + rel.replace(/\\/g, '/');
 }
 
-const TAINT = '<b data-taint="1">!</b>';
+/* What WG_TAINT=1 ends an answer with, by WG_TAINT_MODE (default `tag`). Each is a way markup text
+   could get out of the place it was put: a tag in text, a quote that closes a double- or
+   single-quoted attribute, an entity read twice, a value that starts as a script URL, and (`pack`)
+   a language pack's text, which is what T() gives and is the user's to drop in. */
+const TAG = '<b data-taint="1">!</b>';
+const MODES = {
+  tag: { add: s => s + TAG, seen: 'data-taint' },
+  dq: { add: s => s + '" data-taint="1" x="', seen: 'data-taint' },
+  sq: { add: s => s + "' data-taint='1' x='", seen: 'data-taint' },
+  ent: { add: s => s + '&lt;b data-taint=&quot;1&quot;&gt;!&lt;/b&gt;', seen: 'data-taint' },
+  url: { add: s => 'javascript:void(0)//' + s, seen: 'javascript:void(0)' },
+  pack: { add: s => s, pack: s => s + TAG, seen: 'data-taint' },   // only T()'s text; the engine's answers stay as they are
+};
 const tainted = [];
+/** How many times a payload was put on the page as plain text (the page showed it and did not read it as markup): a sweep that never saw one proved nothing. */
+const shown = { n: 0 };
+/** Which sink (innerHTML, outerHTML, insertAdjacentHTML) ran, by `src/<file>:<line>`, when WG_SINKS=1. */
+const sinkHits = new Map();
+/** The elements in a subtree the payloads made: a data-taint, or a script URL in a link. */
+function bad(n) {
+  if (n.nodeType !== 1) return [];
+  const out = [];
+  for (const e of [n, ...n.querySelectorAll('*')]) {
+    if (e.hasAttribute('data-taint')) { out.push(e); continue; }
+    for (const a of ['href', 'src', 'action', 'formaction', 'xlink:href']) {
+      const v = e.getAttribute(a);
+      if (v != null && /^(javascript:|data:text\/html)/i.test(v.replace(/[\u0000-\u0020]/g, ''))) { out.push(e); break; }
+    }
+  }
+  return out;
+}
 /** Where a tainted element landed: the nearest ancestor with an id or class, and its text. */
 function where(el) {
   let p = el.parentElement;
@@ -77,15 +108,33 @@ function page(opts = {}) {
   const engine0 = opts.engine || (() => ({}));
   const answer0 = opts.answer || (() => '{}');
   const tainting = !!process.env.WG_TAINT;
-  const taint = v => typeof v === 'string' ? v + TAINT
+  const mode = MODES[process.env.WG_TAINT_MODE || 'tag'];
+  if (!mode) throw new Error('WG_TAINT_MODE=' + process.env.WG_TAINT_MODE + ' is not one of ' + Object.keys(MODES).join(', '));
+  const prefix = process.env.WG_TAINT_MODE && process.env.WG_TAINT_MODE !== 'tag' ? process.env.WG_TAINT_MODE + ' ' : '';
+  w.__packTaint = tainting && mode.pack ? mode.pack : s => s;
+  const taint = v => typeof v === 'string' ? mode.add(v)
     : Array.isArray(v) ? v.map(taint)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, taint(x)])) : v;
   w.__engine = tainting ? async (c, a) => taint(await engine0(c, a)) : engine0;
   const answer = tainting ? async (u, b) => { const r = await answer0(u, b);
     return typeof r === 'string' ? (() => { try { return JSON.stringify(taint(JSON.parse(r))); } catch (_) { return r; } })() : taint(r); } : answer0;
   if (tainting) new w.MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) {
-    const hits = n.nodeType === 1 ? (n.matches('[data-taint]') ? [n] : [...n.querySelectorAll('[data-taint]')]) : [];
-    for (const h of hits) tainted.push(where(h)); } }).observe(d, { childList: true, subtree: true });
+    for (const h of bad(n)) tainted.push(prefix + where(h));
+    if ((n.textContent || '').includes(mode.seen)) shown.n++; } }).observe(d, { childList: true, subtree: true });
+  if (process.env.WG_SINKS) {
+    const hit = () => {
+      const was = Error.stackTraceLimit; Error.stackTraceLimit = 40;
+      const m = /wg\/(src\/[^\s:()]+):(\d+):\d+/.exec(String(new Error().stack));
+      Error.stackTraceLimit = was;
+      if (m) sinkHits.set(m[1] + ':' + m[2], (sinkHits.get(m[1] + ':' + m[2]) || 0) + 1);
+    };
+    for (const name of ['innerHTML', 'outerHTML']) {
+      const desc = Object.getOwnPropertyDescriptor(w.Element.prototype, name);
+      if (desc && desc.set) Object.defineProperty(w.Element.prototype, name, { ...desc, set(v) { hit(); desc.set.call(this, v); } });
+    }
+    const adjacent = w.Element.prototype.insertAdjacentHTML;
+    w.Element.prototype.insertAdjacentHTML = function (...a) { hit(); return adjacent.apply(this, a); };
+  }
   const linkOf = {};
   for (const [name, url] of Object.entries(opts.links || {})) linkOf[url] = name;
   const native = [];
@@ -102,7 +151,7 @@ function page(opts = {}) {
     var $=(s,r)=>(r||document).querySelector(s); var $$=(s,r)=>[...(r||document).querySelectorAll(s)];
     function escHtml(s){ return String(s==null? '' : s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); }
     function toast(m){ __toasts.push(String(m)); }
-    function T(k){ return k; }
+    function T(k){ return __packTaint(k); }
     var CELL=8192; var DEFAULT_LAND_HEIGHT=-2048; function Renderer(){} function refMatrix(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0]; }
     function schedulePreview(){}
     var CellData={models:new Map(), actors:new Map()};
@@ -284,4 +333,4 @@ function sceneTables(r) {
   ]);
 }
 
-module.exports = { tainted, page, ev, EDITOR, source, CONTRACT, violations, wgtb, addTables, sceneTables };
+module.exports = { tainted, shown, MODES, sinkHits, page, ev, EDITOR, source, CONTRACT, violations, wgtb, addTables, sceneTables };

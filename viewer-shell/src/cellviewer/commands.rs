@@ -2226,8 +2226,10 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
             .or_else(|| v.resolve(model))
             .ok_or_else(|| viewcore::msg!("eng.not_in_load_order", path = model))?;
         let bytes = v.load(&p).ok_or_else(|| viewcore::msg!("eng.could_not_read", path = model))?;
-        let kf = kf_beside(v, model);
-        let laid = kf.as_ref().zip(viewcore::anim::parse_spec(spec)).and_then(|(k, s)| viewcore::anim::layered(k, &s));
+        let kfs = anim_sources(v, w, model);
+        let refs: Vec<&viewcore::nif::KfSequence> = kfs.iter().collect();
+        let laid = viewcore::anim::parse_spec(spec).and_then(|s| viewcore::anim::layered_over(&refs, &s));
+        let kf = idle_source(kfs.clone());
         let Some((lk, bands)) = laid else { return Ok(mesh_payload_of(&bytes, kf.as_ref(), None, Some(model))) };
         let Some((mut r, g)) = viewcore::nif::read_for_draw_and_geom(&bytes, Some(&lk)) else {
             return Ok(mesh_payload_of(&bytes, kf.as_ref(), None, Some(model)));
@@ -2251,7 +2253,7 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
        played through the animation system, which belongs to ACTI, CONT, DOOR, LIGH
        (OpenMW's `useAnim()`) and to actors; a STAT never gets one, even when its `model`
        names an `x` file with a `.kf` beside it. `still` is the reference's answer. */
-    let kf = if still { None } else { kf_beside(v, path) };
+    let kf = if still { None } else { idle_source(anim_sources(v, w, path)) };
     // Round 17m: and where a light hangs on it, for the LIGH records that name it.
     // Round 18cr: the parts, the particle systems and the light in one read of the file.
     Ok(mesh_payload_of(&bytes, kf.as_ref(), None, Some(path)))
@@ -2535,6 +2537,29 @@ fn kf_beside(v: &Vfs, path: &str) -> Option<viewcore::nif::KfSequence> {
     // Round 18be (G7): the engine's, so the hull the world builds and the picture this
     // command draws are posed by the same sequence.
     viewcore::world::kf_beside(v, path)
+}
+
+/// The animation sources a model plays by, base first (OpenMW's `Animation::addAnimSource`): a
+/// creature with the **Biped** flag gets `xbase_anim` as its base - a Dremora has the humanoid
+/// skeleton and no walk of its own - with its own `.kf` over it, the last source that has a group
+/// winning; any other model has its own alone. `w` is the world that knows which creature
+/// meshes are Biped.
+fn anim_sources(v: &Vfs, w: Option<&World>, model: &str) -> Vec<viewcore::nif::KfSequence> {
+    let mut out = Vec::new();
+    if w.is_some_and(|w| w.is_biped_mesh(model)) {
+        out.extend(kf_beside(v, "xbase_anim.nif"));
+    }
+    out.extend(kf_beside(v, model));
+    out
+}
+
+/// The one source a still picture of the model is posed from: the last that has an idle (its
+/// own, else the base's), else its own `.kf`, else none.
+fn idle_source(mut kfs: Vec<viewcore::nif::KfSequence>) -> Option<viewcore::nif::KfSequence> {
+    match kfs.iter().rposition(|k| k.idle().is_some()) {
+        Some(i) => Some(kfs.swap_remove(i)),
+        None => kfs.pop(),
+    }
 }
 
 #[tauri::command(async)]
@@ -3705,14 +3730,19 @@ fn script_texts(names: Vec<String>, state: State) -> Result<tauri::ipc::Response
 #[tauri::command(async)]
 fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
+    let world = { state.app().world.clone() };
     let mut out = serde_json::Map::new();
     for m in models {
         let file = if viewcore::npc::npc_id_of(&m).is_some() { "xbase_anim.nif".to_string() } else { viewcore::anim::model_of(&m).to_string() };
-        let list: Vec<serde_json::Value> = kf_beside(&v, &file)
-            // Each group's window and, fourth, how fast it carries the actor across the ground
-            // (units a second: the walk is played at the actor's pace against it).
-            .map(|k| viewcore::anim::groups(&k).into_iter().map(|(g, a, b)| { let v = viewcore::anim::velocity(&k, a, b); serde_json::json!([g, a, b, (v * 100.0).round() / 100.0]) }).collect())
-            .unwrap_or_default();
+        // The model's animation sources (a Biped creature's: `xbase_anim` under its own `.kf`).
+        let kfs = anim_sources(&v, world.as_deref(), &file);
+        let refs: Vec<&viewcore::nif::KfSequence> = kfs.iter().collect();
+        // Each group's window and, fourth, how fast it carries the actor across the ground
+        // (units a second: the walk is played at the actor's pace against it).
+        let list: Vec<serde_json::Value> = viewcore::anim::groups_over(&refs)
+            .into_iter()
+            .map(|(g, a, b, v)| serde_json::json!([g, a, b, (v * 100.0).round() / 100.0]))
+            .collect();
         out.insert(m, serde_json::Value::Array(list));
     }
     Ok(serde_json::Value::Object(out).to_string())

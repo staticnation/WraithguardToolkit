@@ -673,7 +673,7 @@ The fixtures in `tests/fixtures/` pin the crates to the answers the retired Pyth
 alters an answer fails loudly. `tools/README.md` says where each came from.
 `viewer-shell/MANIFEST.md` lists every file of the page and every engine command;
 `TODO.md` has the open work, and the design notes beside it (`viewer-shell/SOUND.md`,
-`GLAM-PLAN.md`, `TES3CMD-REWRITE.md`, `GARDENFELL.md`) the plans it follows.
+`GLAM-PLAN.md`, `TES3CMD-REWRITE.md`, `GARDENFELL.md`, `DOM-API-PLAN.md`) the plans it follows.
 
 ---
 

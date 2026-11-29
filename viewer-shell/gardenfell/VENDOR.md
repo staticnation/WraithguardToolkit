@@ -224,6 +224,16 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   and its mesh optimizer's repairs. Tests: `repair.rs` `mod tests` (five), run by CI with
   `-p gardenfell-nif --lib`. Written up for Robin in `patches/NOTES-FOR-ROBIN.md`.
 
+- `patches/0025-world-which-creature-meshes-are-biped.patch`: `ActorDef::biped` (a creature's
+  `Biped` flag, bit 0 of `creature_flags`), `World::biped_meshes` (the lowercased, `/`-separated
+  meshes of the Biped ones, filled where the actors are placed) and `World::is_biped_mesh`. OpenMW
+  gives a Biped creature `xbase_anim` as the base of its animation with its own `.kf` over it
+  (`CreatureAnimation`); a Dremora has the humanoid skeleton and no walk of its own. The viewer
+  asks which creature meshes to give the base. Nothing in these crates reads it, so a world nobody
+  asks pays one `HashSet` insert per Biped creature. Test: Wraithguard's own,
+  `a_biped_creature_walks_by_the_base_and_acts_by_its_own` (`viewcore/src/anim.rs`); none in these
+  crates. Written up for Robin in `patches/NOTES-FOR-ROBIN.md`.
+
 ## File hashes (SHA-256)
 
 ```

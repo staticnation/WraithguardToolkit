@@ -26,7 +26,7 @@ viewer (`GARDENFELL.md`). Sizes and counts are as of the last regeneration of th
 | `ui/src/` | Page modules, concatenated in `ui/ORDER` order by `build.rs` | **GPL-2.0** silo (MGE XE shader ports) |
 | `ui/assets/` | Files shipped beside the page: MGE XE's wave volume, Mermaid | GPL-2.0 silo / MIT |
 | `ui/viewer_only.html` | What the viewer hides and adds over the page; the docks' styles | GPL-2.0 silo |
-| `ui/tests/` | `boot.js` (the page against `wg-view-serve`, in cell, mesh and first-start mode; it starts whichever build of the engine is there - serve, release, debug - and fails at once without one, or after ten minutes), `editor/` (the Editor's page tests), and `html_sinks.js` (the innerHTML lint, with its baseline) | MIT |
+| `ui/tests/` | `boot.js` (the page against `wg-view-serve`, in cell, mesh and first-start mode; it starts whichever build of the engine is there - serve, release, debug - and fails at once without one, or after ten minutes), `editor/` (the Editor's page tests), `html_sinks.js` (the innerHTML lint, with its baseline), `taint_sweep.js` (every Editor test again with markup in the answers, in five forms, and which sinks a run reaches: `html_sinks.coverage.json`), `sink_inventory.js` (the sinks by kind and file), and `golden/` (the DOM a view builds, kept in a file, and the hostile strings; see `DOM-API-PLAN.md`) | MIT |
 | `check/` | Compile check of `main.rs` against a stub Tauri | MIT |
 | `check-commands/` | Compiles `commands.rs` and `commands/` without Tauri; builds `wg-view-serve`, the headless engine the page tests drive | MIT |
 | `capabilities/cellviewer.json` | Window permissions (the page's dialogs: ask, confirm and message only) | MIT |
