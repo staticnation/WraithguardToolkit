@@ -1,0 +1,4247 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edHead"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Land"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgLandDone",
+     "title": "Back to the Cell Preview"
+    },
+    "c": [
+     "Done"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandModeS"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Mode"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow",
+     "id": "wgLandModes"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-m": "height"
+      },
+      "c": [
+       "Height"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-m": "texture"
+      },
+      "c": [
+       "Texture"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "data-m": "color"
+      },
+      "c": [
+       "Color"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-m": "mask"
+      },
+      "c": [
+       "Mask"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandHeight",
+   "style": "display: none;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Tool"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "data-t": "raise",
+       "title": "Lifts the ground under the brush by the strength (units) each dab."
+      },
+      "c": [
+       "Raise"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "lower",
+       "title": "Lowers the ground under the brush by the strength (units) each dab."
+      },
+      "c": [
+       "Lower"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "smooth",
+       "title": "Pulls each vertex toward its neighbours' height (Shift smooths with any tool)."
+      },
+      "c": [
+       "Smooth"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "sharpen",
+       "title": "Pushes each vertex away from its neighbours' height: the detail the smoothing takes out."
+      },
+      "c": [
+       "Sharpen"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "flatten",
+       "title": "Levels toward a height: where the stroke began, a fixed height, the sea, or the brush's average."
+      },
+      "c": [
+       "Flatten"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "ramp",
+       "title": "A straight slope from where the stroke began to the brush, as wide as the brush."
+      },
+      "c": [
+       "Ramp"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "noise",
+       "title": "Adds fractal noise, up to the strength (units) either way."
+      },
+      "c": [
+       "Noise"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "terrace",
+       "title": "Steps the ground into flat treads of the step height."
+      },
+      "c": [
+       "Terrace"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-t": "erode",
+       "title": "Thermal erosion: slopes steeper than the talus angle slide down."
+      },
+      "c": [
+       "Erode"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandToolHint"
+    },
+    "c": [
+     "Lifts the ground under the brush by the strength (units) each dab."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "smooth",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How a vertex's neighbourhood is averaged"
+      },
+      "c": [
+       "Smoothing"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "smooth"
+        },
+        "p": {
+         "value": "average"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "average",
+           "selected": true
+          },
+          "c": [
+           "Average (its 8 neighbours)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "gauss",
+           "selected": false
+          },
+          "c": [
+           "Gaussian (5 x 5)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "wide",
+           "selected": false
+          },
+          "c": [
+           "Wide blur"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "wide",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How many vertices out the wide blur reaches"
+      },
+      "c": [
+       "Blur reach"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "wide",
+           "max": "8",
+           "min": "1",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "3",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "wide"
+          },
+          "c": [
+           "3"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "flatTarget",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The height Flatten levels toward, fixed for the stroke. Sea floor: the height of a square with no land, so an edge meets an empty neighbour without a wall"
+      },
+      "c": [
+       "Level to"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "flatTarget"
+        },
+        "p": {
+         "value": "start"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "start",
+           "selected": true
+          },
+          "c": [
+           "Where the stroke began"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "average",
+           "selected": false
+          },
+          "c": [
+           "The brush's average"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "fixed",
+           "selected": false
+          },
+          "c": [
+           "A fixed height"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "sea",
+           "selected": false
+          },
+          "c": [
+           "The sea (0)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "floor",
+           "selected": false
+          },
+          "c": [
+           "Sea floor (-2048)"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "flatHeight",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "c": [
+       "Height"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-n": "flatHeight",
+         "step": "8",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       " ",
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "id": "wgLandFlatPick",
+         "title": "Take the height under the next click"
+        },
+        "c": [
+         "Pick"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "flatOnly",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Fill hollows only, cut tops only, or both"
+      },
+      "c": [
+       "Direction"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "flatOnly"
+        },
+        "p": {
+         "value": "both"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "both",
+           "selected": true
+          },
+          "c": [
+           "Up and down"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "up",
+           "selected": false
+          },
+          "c": [
+           "Only raise toward it"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "down",
+           "selected": false
+          },
+          "c": [
+           "Only lower toward it"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "noiseScale",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The size of the noise's largest features, in units"
+      },
+      "c": [
+       "Scale"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "noiseScale",
+           "max": "8192",
+           "min": "64",
+           "step": "64",
+           "type": "range"
+          },
+          "p": {
+           "value": "1024",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "noiseScale"
+          },
+          "c": [
+           "1024 u"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "noiseOct",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Layers of finer detail"
+      },
+      "c": [
+       "Octaves"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "noiseOct",
+           "max": "8",
+           "min": "1",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "4",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "noiseOct"
+          },
+          "c": [
+           "4"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "noiseRough",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How strong each finer layer is"
+      },
+      "c": [
+       "Roughness"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "noiseRough",
+           "max": "1",
+           "min": "0",
+           "step": "0.05",
+           "type": "range"
+          },
+          "p": {
+           "value": "0.5",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "noiseRough"
+          },
+          "c": [
+           "0.5"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "noiseSeed",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "c": [
+       "Seed"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-n": "noiseSeed",
+         "step": "1",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "1",
+         "checked": false
+        }
+       },
+       " ",
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "id": "wgLandSeed",
+         "title": "Another seed"
+        },
+        "c": [
+         "Shuffle"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "terrace",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The height of each terrace, in units"
+      },
+      "c": [
+       "Step height"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "terrace",
+           "max": "1024",
+           "min": "16",
+           "step": "8",
+           "type": "range"
+          },
+          "p": {
+           "value": "128",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "terrace"
+          },
+          "c": [
+           "128 u"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "edge",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How much of each step is the slope between treads: 0 a sheer edge"
+      },
+      "c": [
+       "Riser"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "edge",
+           "max": "1",
+           "min": "0",
+           "step": "0.05",
+           "type": "range"
+          },
+          "p": {
+           "value": "0.2",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "edge"
+          },
+          "c": [
+           "0.2"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "talus",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Slopes steeper than this slide down"
+      },
+      "c": [
+       "Talus angle"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "talus",
+           "max": "80",
+           "min": "5",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "35",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "talus"
+          },
+          "c": [
+           "35°"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandTexture",
+   "style": "display: none;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Land texture"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgLandTexF",
+       "placeholder": "Filter textures",
+       "spellcheck": "false",
+       "style": "flex: 1 1 0%; min-width: 0px;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandPick",
+       "title": "Take the texture under the next click"
+      },
+      "c": [
+       "Pick"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "Painting: ",
+     {
+      "t": "b",
+      "a": {
+       "id": "wgLandTexNow"
+      },
+      "c": [
+       "Grass"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ltexList",
+     "id": "wgLandTexList"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "ltex on",
+       "data-id": "Grass"
+      },
+      "c": [
+       "Grass"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ltex",
+       "data-id": "Rock"
+      },
+      "c": [
+       "Rock"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ltex",
+       "data-id": "Sand"
+      },
+      "c": [
+       "Sand"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandColor"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Color"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "wgLandCol",
+       "type": "color"
+      },
+      "p": {
+       "value": "#806040",
+       "checked": false
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "the tint the ground's textures are multiplied by; white is none"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandColPick",
+       "title": "Take the tint under the next click"
+      },
+      "c": [
+       "Pick"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandMask"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Texture mask"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Hold the brush to the ground painted with some land textures, or keep it off them"
+      },
+      "c": [
+       "Sculpt"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgLandMaskM"
+        },
+        "p": {
+         "value": "off"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "off",
+           "selected": true
+          },
+          "c": [
+           "Everywhere"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "only",
+           "selected": false
+          },
+          "c": [
+           "Only on these textures"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "not",
+           "selected": false
+          },
+          "c": [
+           "Everywhere but these textures"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "id": "wgLandMaskEdgeR",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Where the mask ends between two textures"
+      },
+      "c": [
+       "Edge"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgLandMaskEdge"
+        },
+        "p": {
+         "value": "cell"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "cell",
+           "selected": true
+          },
+          "c": [
+           "As painted: the texture cell's own"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "drawn",
+           "selected": false
+          },
+          "c": [
+           "As drawn: the blend between textures"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow",
+     "id": "wgLandMaskBtns",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandMaskPick",
+       "title": "Add the texture under the next click"
+      },
+      "c": [
+       "Pick"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandMaskUse",
+       "title": "Add the texture the Texture brush paints with"
+      },
+      "c": [
+       "Add paint texture"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "id": "wgLandMaskClear"
+      },
+      "c": [
+       "Clear"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ltexList",
+     "id": "wgLandMaskList",
+     "style": "max-height: 96px; display: none;"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandMaskHint"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandPMask"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Painted mask"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Hold the height and color brushes inside the mask painted in the Mask mode, or keep them out of it"
+      },
+      "c": [
+       "Sculpt"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgLandPMaskM"
+        },
+        "p": {
+         "value": "off"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "off",
+           "selected": true
+          },
+          "c": [
+           "Everywhere"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "only",
+           "selected": false
+          },
+          "c": [
+           "Only inside the mask"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "not",
+           "selected": false
+          },
+          "c": [
+           "Everywhere but the mask"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Draw the mask over the ground"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgLandPMaskShow",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " Show"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandPMaskInv",
+       "title": "Masked ground becomes unmasked and the other way round, in the cells of the scene"
+      },
+      "c": [
+       "Invert"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "id": "wgLandPMaskClear"
+      },
+      "c": [
+       "Clear"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandPMaskHint"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandBrush"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Brush"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "c": [
+       "Preset"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgLandPre"
+        },
+        "p": {
+         "value": ""
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "",
+           "selected": true
+          },
+          "c": [
+           "Choose a brush…"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "standard",
+           "selected": false
+          },
+          "c": [
+           "Standard"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "gentle",
+           "selected": false
+          },
+          "c": [
+           "Gentle sculpt (layers evenly)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "airbrush",
+           "selected": false
+          },
+          "c": [
+           "Airbrush (builds while held)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "stamp",
+           "selected": false
+          },
+          "c": [
+           "Stamp (one dab a click)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "line",
+           "selected": false
+          },
+          "c": [
+           "Clean line (stabilized)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "taper",
+           "selected": false
+          },
+          "c": [
+           "Tapering stroke (fades out)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "rough",
+           "selected": false
+          },
+          "c": [
+           "Rough (scattered, uneven)"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "for": "wgLandSize",
+       "title": "[ and ] while painting"
+      },
+      "c": [
+       "Size"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgLandSize",
+           "max": "100",
+           "min": "0",
+           "type": "range"
+          },
+          "p": {
+           "value": "50",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgLandSizeV"
+          },
+          "c": [
+           "1200 u"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "id": "wgLandStrL"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "for": "wgLandStr",
+       "title": "{ and } while painting"
+      },
+      "c": [
+       "Strength"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgLandStr",
+           "max": "200",
+           "min": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "40",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgLandStrV"
+          },
+          "c": [
+           "40 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "id": "wgLandFeaL"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "for": "wgLandFea"
+      },
+      "c": [
+       "Feather"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgLandFea",
+           "max": "100",
+           "min": "0",
+           "type": "range"
+          },
+          "p": {
+           "value": "60",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgLandFeaV"
+          },
+          "c": [
+           "60 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "falloff"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How the strength fades across the feathered rim"
+      },
+      "c": [
+       "Falloff"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "falloff"
+        },
+        "p": {
+         "value": "smooth"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "smooth",
+           "selected": true
+          },
+          "c": [
+           "Smooth"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "linear",
+           "selected": false
+          },
+          "c": [
+           "Linear"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "sphere",
+           "selected": false
+          },
+          "c": [
+           "Sphere"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "sharp",
+           "selected": false
+          },
+          "c": [
+           "Sharp"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "gauss",
+           "selected": false
+          },
+          "c": [
+           "Gaussian"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "flat",
+           "selected": false
+          },
+          "c": [
+           "Flat"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "canvas",
+    "a": {
+     "height": "44",
+     "id": "wgLandCurve",
+     "style": "width: 100%; height: 44px; display: block; margin: 0px 0px 6px;",
+     "width": "240"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "shape"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The brush's outline (the ring shows its reach)"
+      },
+      "c": [
+       "Shape"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "shape"
+        },
+        "p": {
+         "value": "circle"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "circle",
+           "selected": true
+          },
+          "c": [
+           "Circle"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "square",
+           "selected": false
+          },
+          "c": [
+           "Square"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "diamond",
+           "selected": false
+          },
+          "c": [
+           "Diamond"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "aspect"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "1 round; less a narrower blade, along the angle"
+      },
+      "c": [
+       "Aspect"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "aspect",
+           "max": "1",
+           "min": "0.1",
+           "step": "0.05",
+           "type": "range"
+          },
+          "p": {
+           "value": "1",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "aspect"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "angle"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Which way a narrow or square brush is turned"
+      },
+      "c": [
+       "Angle"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "angle",
+           "max": "180",
+           "min": "0",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "angle"
+          },
+          "c": [
+           "0°"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "spacing"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How far apart a drag's dabs fall, as a share of the radius"
+      },
+      "c": [
+       "Spacing"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "spacing",
+           "max": "200",
+           "min": "1",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "25",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "spacing"
+          },
+          "c": [
+           "25 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandOv"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "lsecT",
+     "style": "cursor: pointer;"
+    },
+    "c": [
+     "Overlays"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Shading from the ground's own slope, as a relief map has it"
+      },
+      "c": [
+       "Hillshade"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgOvHill",
+           "max": "1",
+           "min": "0",
+           "step": "0.05",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgOvHillV"
+          },
+          "c": [
+           "0 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "c": [
+       "Shade"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgOvGrey"
+        },
+        "p": {
+         "value": "0"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "0",
+           "selected": true
+          },
+          "c": [
+           "Over the textures"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "1",
+           "selected": false
+          },
+          "c": [
+           "Grey relief (the old terrain view)"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The compass bearing the light comes from: 225 south-west, the old view's"
+      },
+      "c": [
+       "Azimuth"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgOvAz",
+           "max": "359",
+           "min": "0",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "225",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgOvAzV"
+          },
+          "c": [
+           "225°"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How high the light stands over the horizon"
+      },
+      "c": [
+       "Altitude"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgOvAlt",
+           "max": "85",
+           "min": "5",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "45",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgOvAltV"
+          },
+          "c": [
+           "45°"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Several lights round the compass fill the shadow side without flattening the relief; the azimuth's stays strongest"
+      },
+      "c": [
+       "Lights"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgOvLights"
+        },
+        "p": {
+         "value": "1"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "1",
+           "selected": true
+          },
+          "c": [
+           "One"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "3",
+           "selected": false
+          },
+          "c": [
+           "Three"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "6",
+           "selected": false
+          },
+          "c": [
+           "Six"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The ground colored by its height"
+      },
+      "c": [
+       "Tint"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "wgOvTint"
+        },
+        "p": {
+         "value": "none"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "none",
+           "selected": true
+          },
+          "c": [
+           "None"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "hypso",
+           "selected": false
+          },
+          "c": [
+           "Green, tan and white (hypsometric)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "rainbow",
+           "selected": false
+          },
+          "c": [
+           "Rainbow"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "grey",
+           "selected": false
+          },
+          "c": [
+           "Grey"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "c": [
+       "Tint opacity"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "wgOvTintA",
+           "max": "100",
+           "min": "0",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "55",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "id": "wgOvTintAV"
+          },
+          "c": [
+           "55 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "A line every interval of height; every fifth heavier"
+      },
+      "c": [
+       "Contours"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvCont",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "wgOvInt",
+         "min": "0",
+         "step": "8",
+         "style": "width: 80px;",
+         "title": "Units between lines; 0 picks a round one for about a dozen lines",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "hint",
+         "id": "wgOvIntV"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgOvRelief",
+       "title": "Hillshade, the green-tan-white tint and contours, as the old terrain view opened"
+      },
+      "c": [
+       "Relief map"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgOvOff"
+      },
+      "c": [
+       "Off"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandStroke"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "lsecT",
+     "style": "cursor: pointer;"
+    },
+    "c": [
+     "Stroke and dynamics"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "click"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "A single click's dab, as a share of the strength"
+      },
+      "c": [
+       "Click"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "click",
+           "max": "200",
+           "min": "0",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "100",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "click"
+          },
+          "c": [
+           "100 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "drag"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Each dab of a drag, as a share of the strength"
+      },
+      "c": [
+       "Drag"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "drag",
+           "max": "200",
+           "min": "0",
+           "step": "1",
+           "type": "range"
+          },
+          "p": {
+           "value": "100",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "drag"
+          },
+          "c": [
+           "100 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "rate"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Held still: dabs a second where the brush stands (0: nothing)"
+      },
+      "c": [
+       "Hold rate"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "rate",
+           "max": "60",
+           "min": "0",
+           "step": "0.5",
+           "type": "range"
+          },
+          "p": {
+           "value": "8",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "rate"
+          },
+          "c": [
+           "8/s"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "delay"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How long the brush stands still before the hold starts (ms)"
+      },
+      "c": [
+       "Hold delay"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "delay",
+           "max": "1000",
+           "min": "0",
+           "step": "10",
+           "type": "range"
+          },
+          "p": {
+           "value": "150",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "delay"
+          },
+          "c": [
+           "150 ms"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "attack"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Seconds the stroke takes to reach full strength"
+      },
+      "c": [
+       "Attack"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "attack",
+           "max": "3",
+           "min": "0",
+           "step": "0.05",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "attack"
+          },
+          "c": [
+           "off"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "decay"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The stroke's half-life in seconds: weaker the longer it is held (0: none)"
+      },
+      "c": [
+       "Decay"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "decay",
+           "max": "10",
+           "min": "0",
+           "step": "0.1",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "decay"
+          },
+          "c": [
+           "off"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "fadeLen"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The stroke fades out over this many units of travel (0: no fade)"
+      },
+      "c": [
+       "Fade length"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "fadeLen",
+           "max": "32768",
+           "min": "0",
+           "step": "256",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "fadeLen"
+          },
+          "c": [
+           "off"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "fadeRepeat"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "What happens after the fade length, as GIMP's paint dynamics have it"
+      },
+      "c": [
+       "Fade repeat"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "fadeRepeat"
+        },
+        "p": {
+         "value": "none"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "none",
+           "selected": true
+          },
+          "c": [
+           "None"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "loop",
+           "selected": false
+          },
+          "c": [
+           "Loop"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "saw",
+           "selected": false
+          },
+          "c": [
+           "Sawtooth"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "tri",
+           "selected": false
+          },
+          "c": [
+           "Triangle"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "velocity"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "A fast stroke stronger (+) or weaker (-)"
+      },
+      "c": [
+       "Velocity"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "velocity",
+           "max": "100",
+           "min": "-100",
+           "step": "5",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "velocity"
+          },
+          "c": [
+           "0 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "random"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How much each dab's strength varies"
+      },
+      "c": [
+       "Random"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "random",
+           "max": "100",
+           "min": "0",
+           "step": "5",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "random"
+          },
+          "c": [
+           "0 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "jitter"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How far dabs scatter from the path, as a share of the radius"
+      },
+      "c": [
+       "Jitter"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "jitter",
+           "max": "100",
+           "min": "0",
+           "step": "5",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "jitter"
+          },
+          "c": [
+           "0 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "stabilize"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The brush trails the pointer: a steadier line the higher it is"
+      },
+      "c": [
+       "Smooth stroke"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "stabilize",
+           "max": "95",
+           "min": "0",
+           "step": "5",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "stabilize"
+          },
+          "c": [
+           "0 %"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "cap"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The most any vertex moves in one stroke, in units (0: incremental, no limit)"
+      },
+      "c": [
+       "Stroke cap"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "rng"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-k": "cap",
+           "max": "1024",
+           "min": "0",
+           "step": "8",
+           "type": "range"
+          },
+          "p": {
+           "value": "0",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "val",
+           "data-v": "cap"
+          },
+          "c": [
+           "incremental"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. A click is one dab, a drag lays them along the path, and holding still builds up."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandMirror"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Mirror"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Each dab is laid again, reflected through the center"
+      },
+      "c": [
+       "Mirror"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld"
+        },
+        "p": {
+         "value": "off"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "off",
+           "selected": true
+          },
+          "c": [
+           "Off"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "x",
+           "selected": false
+          },
+          "c": [
+           "Left and right (across a north-south line)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "y",
+           "selected": false
+          },
+          "c": [
+           "Top and bottom (across an east-west line)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "xy",
+           "selected": false
+          },
+          "c": [
+           "Four ways"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow",
+     "id": "wgLandMirC",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "The mirror's center at the next click"
+      },
+      "c": [
+       "Center here"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "title": "The center of the loaded cell"
+      },
+      "c": [
+       "Cell's middle"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "the cell's middle (0, 0)"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandRoad",
+   "style": "display: none;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Road or path"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandRoadLay",
+       "title": "Clicks on the ground add the road's points (Backspace takes the last back)"
+      },
+      "c": [
+       "Lay points"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "title": "Level and paint the road along the points"
+      },
+      "c": [
+       "Build road"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "title": "Forget the points"
+      },
+      "c": [
+       "Clear"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The road's level part, in units"
+      },
+      "c": [
+       "Width"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "step": "32",
+         "style": "width: 80px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "384",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How far beyond the road the ground blends back to its own, in units"
+      },
+      "c": [
+       "Shoulder"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "step": "32",
+         "style": "width: 80px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "256",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "The steepest slope along the road, in degrees"
+      },
+      "c": [
+       "Steepest"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "step": "1",
+         "style": "width: 80px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "12",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "A smooth curve through the points, not straight lines"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " Curve"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "title": "Shape the ground to the road"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " Level the ground"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "title": "Paint the land texture along it"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " Paint the texture"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "list": "wgLandTexIds",
+       "placeholder": "Land texture id",
+       "style": "flex: 1 1 0%; min-width: 0px;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "title": "The texture the Texture brush paints with"
+      },
+      "c": [
+       "Use paint texture"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandRoadHint"
+    },
+    "c": [
+     "Lay points, then Build road. A texture cell is 512 units, so the painted strip is at least one cell wide."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandRules",
+   "style": "display: none;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Paint by rules"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "Each texture cell of the loaded land gets the first rule's texture that its ground matches; one no rule matches is left. Blank is any."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "wgLandRuleList"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "No rules yet. For example: sand below 64 near the water, rock steeper than 35°, grass the rest."
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm"
+      },
+      "c": [
+       "Add rule"
+      ]
+     },
+     {
+      "t": "select",
+      "a": {
+       "class": "fld"
+      },
+      "p": {
+       "value": "all"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "all",
+         "selected": true
+        },
+        "c": [
+         "All the loaded land"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "inside",
+         "selected": false
+        },
+        "c": [
+         "Inside the painted mask"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "outside",
+         "selected": false
+        },
+        "c": [
+         "Outside the painted mask"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "title": "Paint the loaded land by the rules"
+      },
+      "c": [
+       "Paint"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandHmap",
+   "style": "display: none;"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "lsecT",
+     "style": "cursor: pointer;"
+    },
+    "c": [
+     "Heightmap PNG"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "Save the loaded land's heights as a 16-bit grey PNG"
+      },
+      "c": [
+       "Export…"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "Put a PNG's heights onto the loaded land"
+      },
+      "c": [
+       "Import…"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "accept": ".png,image/png",
+       "style": "display: none;",
+       "type": "file"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "wgLandImp"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "Export keeps the heights' range in the file; Import reads it back, or set it. The image covers the loaded cells, north at the top."
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandHist"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "Strokes"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "wgLandHistList",
+     "style": "max-height: 180px; overflow: auto; font-size: 11px;"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "Your strokes are listed here as you make them."
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lsec",
+   "id": "wgLandPatchS"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lsecT"
+    },
+    "c": [
+     "In the patch"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandPrev",
+       "title": "Strokes wait to be kept or dropped instead of going to the patch on their own"
+      },
+      "c": [
+       "Preview first"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow",
+     "id": "wgLandWait",
+     "style": "display: none;"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "hint",
+       "id": "wgLandWaitN",
+       "style": "flex: 1 1 0%; margin: 0px;"
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "wgLandKeep",
+       "title": "Put the changes into the patch (Enter)"
+      },
+      "c": [
+       "Keep"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandDrop",
+       "title": "Put the ground back as it was before them (Esc)"
+      },
+      "c": [
+       "Drop"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandSt"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lrow"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandUndo",
+       "title": "Take back the last change to the patch (Ctrl+Z)"
+      },
+      "c": [
+       "Undo"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgLandRedo",
+       "title": "Make it again (Ctrl+Y)"
+      },
+      "c": [
+       "Redo"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lcells",
+     "id": "wgLandCells"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgLandHow"
+    },
+    "c": [
+     "Each stroke goes to the Editor's patch a moment after it ends. Take a cell out here or in the Editor's Pending and the ground goes back to the load order's."
+    ]
+   }
+  ]
+ }
+]

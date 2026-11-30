@@ -18,11 +18,11 @@ same as before**, so that nothing the user sees or does changes.
 
    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-11-27 |
    |---|---|
-   | `node editor/run.js` | `76 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 196 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 37 of 189` |
+   | `node editor/run.js` | `79 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 172 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 20 of 167` |
    | `node sink_inventory.js` | the tables under **State of play** |
-   | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 66 (must not grow) |
+   | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
 
 3. Pick the next slice from **Next, in this order**, and do **The loop** for it. One slice, one patch.
@@ -310,10 +310,11 @@ assembled page: find each part's start offset with `html.indexOf(partText)` to t
 merge that into the ledger. Until then `boot.js` reaches places the ledger lists as not reached.
 
 **Phase 2: our parts the tests already reach** (convert, golden and `markup_names`-style tests first; done:
-`55_wg_messages`, `69_wg_keys`, `76_wg_physics`, `50_wg_editor_cells`, `50_wg_editor_objects`):
-`67_wg_land` (4), `56_wg_workflow` (10, 7 reached), `51_wg_editor_ui` (9, 6), `50_wg_editor_build` (9, 5)
-and **`59_wg_loadorder` (11, 7: plugin names, data folders, warnings: the most mod-controlled text on the page,
-so do it early)**. `markup_names.test.js` is already there for it.
+`55_wg_messages`, `69_wg_keys`, `76_wg_physics`, `50_wg_editor_cells`, `50_wg_editor_objects`, `67_wg_land`,
+`56_wg_workflow`, and `59_wg_loadorder` but for its warning chips: their `data-k` is the engine's warning kind
+written unescaped, so a kind that is not a plain word reads as markup; built with calls it would be a value,
+which changes what the page does for such a kind: Static's call, see `loadorder_dom.test.js`):
+`51_wg_editor_ui` (9, 6), `50_wg_editor_build` (9, 5).
 
 **Phase 3: cover first (its own tests-only patch, passing on old code), then convert:** `60_wg_conflicts` (21, none
 reached), `52_wg_dialogue_views` (17), `61_wg_tools` (24), `48_wg_tools` (12), `73_wg_scripts` (10),
@@ -433,3 +434,4 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | 3 | 2026-11-30 | The Keys panel (`69_wg_keys.js`) and the Physics panel (`76_wg_physics.js`) built with calls; `editor/keys_dom.test.js` (three golden files) and `editor/physics_dom.test.js` (seven) | 2 | 201 |
 | 4 | 2026-11-30 | The Cell View's cell list and references (`50_wg_editor_cells.js`: `drawCells`, `loadRefs`) built with calls; `moreEl`, the "N more" row (`50_wg_editor_objects.js`), with `editor/more_dom.test.js`; `editor/cells_dom.test.js` (19 golden files) | 3 | 198 |
 | 5 | 2026-11-30 | The Object Window's tabs and table (`50_wg_editor_objects.js`: `fillTabs`, `drawRows`) built with calls; `editor/objects_dom.test.js` (13 golden files) | 2 | 196 |
+| 6 | 2026-11-30 | The Land panel (`67_wg_land.js`: the panel, texture, mask and cell lists), the Workflow panel (`56_wg_workflow.js`: conditions, who can say, the roll, completion, script references, search everything) and the Load order page (`59_wg_loadorder.js`: the layout, rows, data, ages, errors, warnings; not the chips) built with calls; `editor/land_dom.test.js` (35 golden files), `editor/workflow_dom.test.js` (28), `editor/loadorder_dom.test.js` (35); `land_qol.test.js` and `lo_qol.test.js` load `04_dom.js` | 22 | 172 |

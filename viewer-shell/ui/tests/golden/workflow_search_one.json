@@ -1,0 +1,123 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "1 field"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edSaT edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "edSaAll",
+           "title": "All of them",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Type"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "0"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "0",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Misc item"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "gold_001"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

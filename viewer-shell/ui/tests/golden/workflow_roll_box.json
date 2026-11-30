@@ -1,0 +1,52 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "k",
+   "title": "What the list gives a player of this level - lists inside it rolled too"
+  },
+  "c": [
+   "Roll at level"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "v"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edRollLv",
+     "min": "1",
+     "step": "1",
+     "style": "width: 60px;",
+     "type": "number"
+    },
+    "p": {
+     "value": "1",
+     "checked": false
+    }
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edRollGo"
+    },
+    "c": [
+     "Roll"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edRollOut"
+  }
+ }
+]

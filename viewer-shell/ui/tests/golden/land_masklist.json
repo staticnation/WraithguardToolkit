@@ -1,0 +1,24 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "Rock",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "Rock"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "Grass",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "Grass"
+  ]
+ }
+]

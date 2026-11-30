@@ -15,6 +15,7 @@ module.exports = async (t) => {
     ' anchor:{how:"after", other:"A.esp"}, masters:[{name:"Morrowind.esm", at:0},{name:"C.esp", at:3}], refused:["mlox wanted C before B"],' +
     ' rules:[{file:"mlox_base.txt", line:12, kind:"order", names:["A.esp","B.esp","C.esp"], before:["A.esp"], after:["C.esp"], broken:[]},' +
     ' {file:"my_rules.txt", line:3, kind:"order", names:["C.esp","B.esp"], before:["C.esp"], after:[], broken:["C.esp"]}]}); return null; }};');
+  w.eval(src('04_dom.js'));   // the DOM helpers the pages' markup is built with
   w.eval(src('59_wg_loadorder.js').replace(/^const WgLoadOrder=/m, 'var WgLoadOrder=').replace(/^const WgSettings=/m, 'var WgSettings='));
   w.eval(src('60_wg_conflicts.js').replace(/^const WgConflicts=/m, 'var WgConflicts='));
   w.eval(src('88_wg_lo_qol.js').replace(/^const WgLoQol=/m, 'var WgLoQol='));

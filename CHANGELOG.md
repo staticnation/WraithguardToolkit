@@ -75,6 +75,24 @@
   them. Five places leave the baseline (201 -> 196; the ledger is 37 of 189). The sweep finds nothing; names 0, ids 66, script keys 8;
   the assembled page parses. `boot.js` not run here.
 
+- **Slice 6: the Land panel, the Workflow panel and the Load order page build their markup with calls**
+  (`67_wg_land.js`: the panel, the texture, mask and cell lists; `56_wg_workflow.js`: the conditions, who can
+  say a line, the leveled-list roll, script completion, script references and search everything;
+  `59_wg_loadorder.js`: the page's layout, the plugin rows, the data folders, the rule files' ages, the error
+  lines and the warnings). The same DOM as before: `editor/land_dom.test.js` keeps every mode and tool, the
+  masks in each state and the lists with hostile texture ids and cell names (35 golden files, the Land extras
+  of `87_wg_land_qol.js` loaded); `editor/workflow_dom.test.js` keeps each box's branches and the hostile
+  strings as ids, names, words, values and error messages (28); `editor/loadorder_dom.test.js` keeps the page
+  for OpenMW, MO2 and the plain game, the rows on and off, the warnings and the full text, the three error
+  lines and the hostile strings as plugin names, folders, warnings and notes (35). Golden files made on the
+  string-built code, left as they were; a ticked plugin keeps its `checked` attribute beside the property, a
+  log starting with a newline drops it as the old `<pre>` did, and three engine counts once written unescaped
+  are text now. `land_qol.test.js` and `lo_qol.test.js` build their own pages and now load `04_dom.js`. Left
+  as it was: the warning chips' `data-k`, the engine's warning kind written unescaped (see the plan). 22 places
+  leave the baseline (196 -> 172; the ledger is 20 of 167). The sweep finds nothing; names 0, script keys 8,
+  ids 59 (the seven gone are ids the page made in template strings, now seen); the assembled page parses.
+  `boot.js` not run here.
+
 ## 5.0.6
 
 ### Security (the audit of 2026-11-20)

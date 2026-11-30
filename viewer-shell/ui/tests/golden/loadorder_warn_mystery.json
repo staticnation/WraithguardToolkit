@@ -1,0 +1,20 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mystery_kind warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "mystery_kind"
+    ]
+   },
+   "Unknown kind"
+  ]
+ }
+]

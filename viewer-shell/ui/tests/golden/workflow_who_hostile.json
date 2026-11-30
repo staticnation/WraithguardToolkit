@@ -1,0 +1,138 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "10 NPCs - not checked here, as they depend on the game: <b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;, javascript:void(0)//, line one line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edWho"
+  },
+  "c": [
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "<b data-hostile=\"1\">x</b>",
+     "href": "#",
+     "title": "Open <b data-hostile=\"1\">x</b>"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "href": "#",
+     "title": "Open <img src=x onerror=\"1\" data-hostile=\"1\">"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "\" data-hostile=\"1\" x=\"",
+     "href": "#",
+     "title": "Open \" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "' data-hostile='1' x='",
+     "href": "#",
+     "title": "Open ' data-hostile='1' x='"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "</td></tr></table></div><td data-hostile=\"1\">",
+     "href": "#",
+     "title": "Open </td></tr></table></div><td data-hostile=\"1\">"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "<script data-hostile=\"1\">1</script>",
+     "href": "#",
+     "title": "Open <script data-hostile=\"1\">1</script>"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "href": "#",
+     "title": "Open &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "a&b&amp;c&#60;",
+     "href": "#",
+     "title": "Open a&b&amp;c&#60;"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "javascript:void(0)//",
+     "href": "#",
+     "title": "Open javascript:void(0)//"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "line one\nline two",
+     "href": "#",
+     "title": "Open line one\nline two"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ }
+]

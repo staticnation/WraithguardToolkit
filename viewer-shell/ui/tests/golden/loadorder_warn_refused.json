@@ -1,0 +1,20 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "drift warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Drift"
+    ]
+   },
+   "why"
+  ]
+ }
+]

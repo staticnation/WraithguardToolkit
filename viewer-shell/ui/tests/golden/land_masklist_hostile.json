@@ -1,0 +1,112 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "<b data-hostile=\"1\">x</b>",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "\" data-hostile=\"1\" x=\"",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "' data-hostile='1' x='",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "</td></tr></table></div><td data-hostile=\"1\">",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "<script data-hostile=\"1\">1</script>",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "a&b&amp;c&#60;",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "javascript:void(0)//",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-mid": "line one\nline two",
+   "title": "Click to take it out of the mask"
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

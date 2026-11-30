@@ -1,0 +1,102 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "' data-hostile='1' x='"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex on",
+   "data-id": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "a&b&amp;c&#60;"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "javascript:void(0)//"
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ltex",
+   "data-id": "line one\nline two"
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

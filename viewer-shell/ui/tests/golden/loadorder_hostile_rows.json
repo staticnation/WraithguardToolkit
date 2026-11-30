@@ -1,0 +1,288 @@
+[
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "0",
+   "data-key": "morrowind.esm"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "Morrowind.esm"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "1",
+   "data-key": "<b data-hostile=\"1\">x</b>.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "<b data-hostile=\"1\">x</b>.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "2",
+   "data-key": "<img src=x onerror=\"1\" data-hostile=\"1\">.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "3",
+   "data-key": "\" data-hostile=\"1\" x=\".esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "\" data-hostile=\"1\" x=\".esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "4",
+   "data-key": "' data-hostile='1' x='.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "' data-hostile='1' x='.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "5",
+   "data-key": "</td></tr></table></div><td data-hostile=\"1\">.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "6",
+   "data-key": "<script data-hostile=\"1\">1</script>.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "<script data-hostile=\"1\">1</script>.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "7",
+   "data-key": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "8",
+   "data-key": "a&b&amp;c&#60;.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "a&b&amp;c&#60;.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "9",
+   "data-key": "javascript:void(0)//.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "javascript:void(0)//.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "10",
+   "data-key": "line one\nline two.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "line one line two.esp"
+    ]
+   }
+  ]
+ }
+]

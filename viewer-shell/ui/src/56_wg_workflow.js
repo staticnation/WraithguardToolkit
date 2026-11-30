@@ -154,21 +154,27 @@ const WgFlow={
     const box=document.createElement('details');
     box.className='edConds'; box.open=true;
     body.insertBefore(box, body.querySelector('details.edAllFields')||body.querySelector('.edSecBar')||null);
-    const sel=(list, cur, attr)=>'<select class="fld" '+attr+'>'+list.map(o=>'<option'+(o===cur?' selected':'')+'>'+escHtml(o)+'</option>').join('')+'</select>';
+    const sel=(list, cur, k)=>wgEl('select', {class:'fld', 'data-k':k}, list.map(o=>wgEl('option', {selected:o===cur}, o)));
     const draw=()=>{
-      box.innerHTML='<summary>Conditions ('+rows.length+')</summary>'+
+      const full=rows.length>=6;
+      wgSet(box,
+        wgEl('summary', null, 'Conditions ('+rows.length+')'),
         rows.map((r,i)=>{
           const val=r.value && typeof r.value==='object'? r.value.data : r.value;
-          return '<div class="orirow edCond" data-i="'+i+'">'+sel(C.types, r.filter_type||'None', 'data-k="filter_type"')+
-            (r.filter_type==='Function'? sel(C.functions, r.function, 'data-k="function"') : '<input class="fld" data-k="id" spellcheck="false" placeholder="id or name" value="'+escHtml(r.id||'')+'">')+
-            sel(C.comparisons, r.comparison||'Equal', 'data-k="comparison"')+
-            '<input class="fld edCondV" data-k="value" type="number" step="any" value="'+escHtml(val==null? 0 : val)+'">'+
-            '<button class="btn dim ic" data-del="'+i+'" title="Take this condition out">&#x2715;</button></div>';
-        }).join('')+
-        '<div class="orirow"><span class="v"><button class="btn sm" id="edCondAdd"'+(rows.length>=6? ' disabled title="A response has six conditions at most"' : '')+'>Add a condition</button> '+
-        '<button class="btn sm pri" id="edCondSave" title="The conditions to the patch pool">Save conditions</button> '+
-        (this.has('editWhoCanSay')? '<button class="btn sm" id="edWho" title="The load order\'s NPCs this response\'s speaker and id conditions let say it">Who can say this</button>' : '')+
-        '</span></div><div id="edWhoOut"></div>';
+          return wgEl('div', {class:'orirow edCond', 'data-i':i},
+            sel(C.types, r.filter_type||'None', 'filter_type'),
+            r.filter_type==='Function'? sel(C.functions, r.function, 'function')
+              : wgEl('input', {class:'fld', 'data-k':'id', spellcheck:'false', placeholder:'id or name', value:r.id||''}),
+            sel(C.comparisons, r.comparison||'Equal', 'comparison'),
+            wgEl('input', {class:'fld edCondV', 'data-k':'value', type:'number', step:'any', value:val==null? 0 : val}),
+            wgEl('button', {class:'btn dim ic', 'data-del':i, title:'Take this condition out'}, '\u2715'));
+        }),
+        wgEl('div', {class:'orirow'},
+          wgEl('span', {class:'v'},
+            wgEl('button', {class:'btn sm', id:'edCondAdd', disabled:full, title:full? 'A response has six conditions at most' : null}, 'Add a condition'), ' ',
+            wgEl('button', {class:'btn sm pri', id:'edCondSave', title:'The conditions to the patch pool'}, 'Save conditions'), ' ',
+            this.has('editWhoCanSay') && wgEl('button', {class:'btn sm', id:'edWho', title:"The load order's NPCs this response's speaker and id conditions let say it"}, 'Who can say this'))),
+        wgEl('div', {id:'edWhoOut'}));
       box.querySelectorAll('.edCond').forEach(row=>{
         const r=rows[+row.dataset.i];
         row.querySelectorAll('[data-k]').forEach(el=>{
@@ -205,10 +211,11 @@ const WgFlow={
     out.innerHTML='<div class="hint">Reading the load order\'s NPCs…</div>';
     let r;
     try{ r=await this.ask('editWhoCanSay', {id}); }
-    catch(e){ out.innerHTML='<div class="hint edBad">'+escHtml(this.err(e))+'</div>'; return null; }
-    out.innerHTML='<div class="hint">'+r.count+' NPC'+(r.count===1?'':'s')+(r.capped? ' (the first '+r.npcs.length+' shown)' : '')+
-      (r.unchecked.length? ' - not checked here, as they depend on the game: '+escHtml(r.unchecked.join(', ')) : '')+'</div>'+
-      '<div class="edWho">'+r.npcs.map(n=>'<a href="#" data-npc="'+escHtml(n.id)+'" title="Open '+escHtml(n.id)+'">'+escHtml(n.name||n.id)+'</a>').join(', ')+'</div>';
+    catch(e){ wgHint(out, this.err(e), 'edBad'); return null; }
+    wgSet(out,
+      wgEl('div', {class:'hint'}, r.count+' NPC'+(r.count===1?'':'s')+(r.capped? ' (the first '+r.npcs.length+' shown)' : '')+
+        (r.unchecked.length? ' - not checked here, as they depend on the game: '+r.unchecked.join(', ') : '')),
+      wgEl('div', {class:'edWho'}, r.npcs.map((n,i)=>[i? ', ' : null, wgEl('a', {href:'#', 'data-npc':n.id, title:'Open '+n.id}, n.name||n.id)])));
     out.querySelectorAll('[data-npc]').forEach(a=>a.onclick=e=>{ e.preventDefault(); WgEditor.showEntry('NPC_', a.dataset.npc); });
     return r;
   },
@@ -216,9 +223,12 @@ const WgFlow={
   rollBox(E, body, v){
     const box=document.createElement('div');
     box.className='orirow edRoll';
-    box.innerHTML='<span class="k" title="What the list gives a player of this level - lists inside it rolled too">Roll at level</span><span class="v">'+
-      '<input class="fld" id="edRollLv" type="number" min="1" step="1" value="'+(this._rollLv||1)+'" style="width:60px"> '+
-      '<button class="btn sm" id="edRollGo">Roll</button></span><div id="edRollOut"></div>';
+    wgSet(box,
+      wgEl('span', {class:'k', title:'What the list gives a player of this level - lists inside it rolled too'}, 'Roll at level'),
+      wgEl('span', {class:'v'},
+        wgEl('input', {class:'fld', id:'edRollLv', type:'number', min:'1', step:'1', value:this._rollLv||1, style:'width:60px'}), ' ',
+        wgEl('button', {class:'btn sm', id:'edRollGo'}, 'Roll')),
+      wgEl('div', {id:'edRollOut'}));
     body.insertBefore(box, body.querySelector('details.edAllFields')||body.querySelector('.edSecBar')||null);
     const go=async()=>{
       const level=Math.max(1, Math.floor(+box.querySelector('#edRollLv').value||1));
@@ -226,9 +236,12 @@ const WgFlow={
       const out=box.querySelector('#edRollOut');
       let r;
       try{ r=await this.ask('editLeveledRoll', {tag:v.tag, id:v.id, level}); }
-      catch(e){ out.innerHTML='<div class="hint edBad">'+escHtml(this.err(e))+'</div>'; return; }
-      out.innerHTML='<table class="edT edRollT"><tbody>'+r.outcomes.map(o=>'<tr><td>'+(o.id? escHtml(o.id) : '<i>nothing</i>')+'</td><td class="num">'+(o.chance*100).toFixed(o.chance<0.01? 2 : 1)+'%</td></tr>').join('')+'</tbody></table>'+
-        (r.nested.length? '<div class="from">Lists inside rolled too: '+escHtml(r.nested.join(', '))+'</div>' : '');
+      catch(e){ wgHint(out, this.err(e), 'edBad'); return; }
+      wgSet(out,
+        wgEl('table', {class:'edT edRollT'}, wgEl('tbody', null, r.outcomes.map(o=>wgEl('tr', null,
+          wgEl('td', null, o.id? o.id : wgEl('i', null, 'nothing')),
+          wgEl('td', {class:'num'}, (o.chance*100).toFixed(o.chance<0.01? 2 : 1)+'%'))))),
+        r.nested.length>0 && wgEl('div', {class:'from'}, 'Lists inside rolled too: '+r.nested.join(', ')));
     };
     box.querySelector('#edRollGo').onclick=go;
     box.querySelector('#edRollLv').onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') go(); };
@@ -268,7 +281,7 @@ const WgFlow={
       items=words.filter(w=>w.toLowerCase().startsWith(low) && w.toLowerCase()!==low).slice(0, 40);
       if(!items.length){ close(); return; }
       pick=0;
-      pop.innerHTML=items.map((w,i)=>'<div class="it'+(i===0?' on':'')+'" data-i="'+i+'">'+escHtml(w)+'</div>').join('');
+      wgSet(pop, items.map((w,i)=>wgEl('div', {class:'it'+(i===0?' on':''), 'data-i':i}, w)));
       pop.querySelectorAll('[data-i]').forEach(el=>el.onmousedown=e=>{ e.preventDefault(); pick=+el.dataset.i; accept(); });
       pop.hidden=false;
     };
@@ -328,8 +341,10 @@ const WgFlow={
     let r;
     try{ r=await this.ask('editScriptRefs', {word}); }
     catch(e){ toast(this.err(e),'err',4000); return null; }
-    out.innerHTML='<div class="hint">'+escHtml(word)+': '+r.hits.length+' line'+(r.hits.length===1?'':'s')+' in '+r.scripts+' script'+(r.scripts===1?'':'s')+(r.capped? ' (the first shown)' : '')+'</div>'+
-      '<div class="edRefs">'+r.hits.map(h=>'<div class="it" data-s="'+escHtml(h.script)+'" title="Open '+escHtml(h.script)+'"><b>'+escHtml(h.script)+'</b>:'+h.line+' <span class="mono">'+escHtml(h.text)+'</span></div>').join('')+'</div>';
+    wgSet(out,
+      wgEl('div', {class:'hint'}, word+': '+r.hits.length+' line'+(r.hits.length===1?'':'s')+' in '+r.scripts+' script'+(r.scripts===1?'':'s')+(r.capped? ' (the first shown)' : '')),
+      wgEl('div', {class:'edRefs'}, r.hits.map(h=>wgEl('div', {class:'it', 'data-s':h.script, title:'Open '+h.script},
+        wgEl('b', null, h.script), ':'+h.line+' ', wgEl('span', {class:'mono'}, h.text)))));
     out.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>WgEditor.openScript('SCPT', el.dataset.s, null));
     return r;
   },
@@ -365,15 +380,20 @@ const WgFlow={
     if(!text.trim()) return;
     out.innerHTML='<div class="hint">Searching every record…</div>';
     try{ this._sa=await this.ask('editSearchAll', {text, whole}); }
-    catch(e){ out.innerHTML='<div class="hint edBad">'+escHtml(this.err(e))+'</div>'; return null; }
+    catch(e){ wgHint(out, this.err(e), 'edBad'); return null; }
     this._saText=text; this._saWhole=whole;
     const r=this._sa;
     // How long it took over how many plugins (`took`), on hover.
-    const took=r.took? ' title="'+escHtml((+r.took.ms)+' ms over '+(+r.took.plugins)+' plugin(s); the text is in '+(+r.took.records)+' record(s)')+'"' : '';
-    out.innerHTML='<div class="hint"'+took+'>'+r.count+' field'+(r.count===1?'':'s')+(r.capped? ' (the first '+r.hits.length+' shown)' : '')+'</div>'+
-      '<table class="edT edSaT"><thead><tr><th><input type="checkbox" id="edSaAll" checked title="All of them"></th><th>Type</th><th>Record</th><th>Field</th><th>Text</th></tr></thead><tbody>'+
-      r.hits.map((h,i)=>'<tr data-i="'+i+'"><td><input type="checkbox" data-c="'+i+'" checked></td><td>'+escHtml(WgEditor.NAMES[h.tag]||h.tag)+'</td><td>'+escHtml(h.id)+'</td><td>'+escHtml(h.path)+'</td><td>'+escHtml(h.value.length>120? h.value.slice(0,120)+'…' : h.value)+'</td></tr>').join('')+
-      '</tbody></table>';
+    const took=r.took? (+r.took.ms)+' ms over '+(+r.took.plugins)+' plugin(s); the text is in '+(+r.took.records)+' record(s)' : null;
+    wgSet(out,
+      wgEl('div', {class:'hint', title:took}, r.count+' field'+(r.count===1?'':'s')+(r.capped? ' (the first '+r.hits.length+' shown)' : '')),
+      wgEl('table', {class:'edT edSaT'},
+        wgEl('thead', null, wgEl('tr', null, wgEl('th', null, wgEl('input', {type:'checkbox', id:'edSaAll', checked:true, title:'All of them'})),
+          wgEl('th', null, 'Type'), wgEl('th', null, 'Record'), wgEl('th', null, 'Field'), wgEl('th', null, 'Text'))),
+        wgEl('tbody', null, r.hits.map((h,i)=>wgEl('tr', {'data-i':i},
+          wgEl('td', null, wgEl('input', {type:'checkbox', 'data-c':i, checked:true})),
+          wgEl('td', null, WgEditor.NAMES[h.tag]||h.tag), wgEl('td', null, h.id), wgEl('td', null, h.path),
+          wgEl('td', null, h.value.length>120? h.value.slice(0,120)+'\u2026' : h.value))))));
     out.querySelector('#edSaAll').onchange=e=>out.querySelectorAll('[data-c]').forEach(c=>{ c.checked=e.target.checked; });
     out.querySelectorAll('tr[data-i]').forEach(tr=>tr.ondblclick=()=>{ const h=r.hits[+tr.dataset.i]; WgEditor.showEntry(h.tag, h.id); });
     return r;

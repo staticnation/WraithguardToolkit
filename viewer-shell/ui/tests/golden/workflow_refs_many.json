@@ -1,0 +1,94 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "myVar: 3 lines in 2 scripts (the first shown)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edRefs"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "A",
+     "title": "Open A"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "A"
+      ]
+     },
+     ":1 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "x"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "A",
+     "title": "Open A"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "A"
+      ]
+     },
+     ":9 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "y z"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "B",
+     "title": "Open B"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "B"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

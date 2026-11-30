@@ -1,0 +1,45 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "myVar: 1 line in 1 script"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edRefs"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "OtherScript",
+     "title": "Open OtherScript"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "OtherScript"
+      ]
+     },
+     ":3 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "set myVar to 1"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

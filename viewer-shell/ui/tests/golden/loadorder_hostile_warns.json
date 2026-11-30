@@ -1,0 +1,310 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "<b data-hostile=\"1\">x</b>",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "\" data-hostile=\"1\" x=\"",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "' data-hostile='1' x='",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "</td></tr></table></div><td data-hostile=\"1\">",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "<script data-hostile=\"1\">1</script>",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "a&b&amp;c&#60;",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "javascript:void(0)//",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "line one line two",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "drift warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Drift"
+    ]
+   },
+   "y"
+  ]
+ }
+]

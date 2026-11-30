@@ -1,0 +1,120 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "master warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Masters"
+    ]
+   },
+   "Line with leading newlines",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "A.esp"
+      ]
+     },
+     {
+      "t": "a",
+      "c": [
+       "B.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "drift warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Drift"
+    ]
+   },
+   "Two lines"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "Rule text",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "C.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "Another rule"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mystery_kind warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "mystery_kind"
+    ]
+   },
+   "Unknown kind"
+  ]
+ }
+]

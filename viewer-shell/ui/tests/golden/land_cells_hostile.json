@@ -1,0 +1,422 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "<b data-hostile=\"1\">x</b>",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "<b data-hostile=\"1\">x</b>",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "\" data-hostile=\"1\" x=\"",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "\" data-hostile=\"1\" x=\"",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "' data-hostile='1' x='",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "' data-hostile='1' x='",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "<script data-hostile=\"1\">1</script>",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "<script data-hostile=\"1\">1</script>",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "a&b&amp;c&#60;",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "a&b&amp;c&#60;",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "javascript:void(0)//",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "javascript:void(0)//",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "line one\nline two",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "line one\nline two",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ }
+]

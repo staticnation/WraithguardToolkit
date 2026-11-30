@@ -1,0 +1,30 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "1 NPC - not checked here, as they depend on the game: Journal MS_Q"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edWho"
+  },
+  "c": [
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "fargoth",
+     "href": "#",
+     "title": "Open fargoth"
+    },
+    "c": [
+     "Fargoth"
+    ]
+   }
+  ]
+ }
+]

@@ -281,103 +281,116 @@ const WgLand={
     d.id='wgLandDock';
     const b=this.b;
     const modes=[['height','Height'],['texture','Texture'],['color','Color'],['mask','Mask']];
-    const sec=(id, title, body)=>'<div class="lsec" id="'+id+'"><div class="lsecT">'+title+'</div>'+body+'</div>';
-    const fold=(id, title, body, open)=>'<details class="lsec" id="'+id+'"'+(open?' open':'')+'><summary class="lsecT" style="cursor:pointer">'+title+'</summary>'+body+'</details>';
-    const opt=(v, t, cur)=>'<option value="'+v+'"'+(String(cur)===String(v)?' selected':'')+'>'+escHtml(t)+'</option>';
+    // An <input> or <option> with its value, checked or selected as the property (what the page
+    // reads) and as the attribute too, as the markup had it.
+    const E=(tag, a, ...kids)=>{
+      const el=wgEl(tag, a, ...kids);
+      if(a.value!=null) el.setAttribute('value', String(a.value));
+      if(a.checked) el.setAttribute('checked', '');
+      if(a.selected) el.setAttribute('selected', '');
+      return el;
+    };
+    const sec=(attrs, title, ...body)=>wgEl('div', Object.assign({class:'lsec'}, attrs), wgEl('div', {class:'lsecT'}, title), body);
+    const fold=(attrs, title, ...body)=>wgEl('details', Object.assign({class:'lsec'}, attrs), wgEl('summary', {class:'lsecT', style:'cursor:pointer'}, title), body);
+    const opt=(v, t, cur)=>E('option', {value:v, selected:String(cur)===String(v)}, t);
+    const row=(attrs, label, ctl)=>wgEl('div', Object.assign({class:'row'}, attrs), label, wgEl('div', {class:'ctl'}, ctl));
     // A slider on the brush engine's settings (`b`): data-k names it, its value beside it.
-    const rng=(k, label, min, max, step, tip)=>'<div class="row" data-row="'+k+'"><label title="'+escHtml(tip||'')+'">'+label+'</label><div class="ctl"><div class="rng">'+
-      '<input type="range" data-k="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+Number(b[k])+'"><span class="val" data-v="'+k+'"></span></div></div></div>';
-    const sel=(k, label, list, tip)=>'<div class="row" data-row="'+k+'"><label title="'+escHtml(tip||'')+'">'+label+'</label><div class="ctl"><select class="fld" data-s="'+k+'">'+list.map(([v,t])=>opt(v,t,b[k])).join('')+'</select></div></div>';
-    d.innerHTML=
-      '<div class="edHead"><b>Land</b><span style="flex:1"></span><button class="btn sm" id="wgLandDone" title="Back to the Cell Preview">Done</button></div>'+
+    const rng=(k, label, min, max, step, tip)=>row({'data-row':k}, wgEl('label', {title:tip||''}, label),
+      wgEl('div', {class:'rng'}, E('input', {type:'range', 'data-k':k, min, max, step, value:Number(b[k])}), wgEl('span', {class:'val', 'data-v':k})));
+    const sel=(k, label, list, tip)=>row({'data-row':k}, wgEl('label', {title:tip||''}, label),
+      wgEl('select', {class:'fld', 'data-s':k}, list.map(([v,t])=>opt(v,t,b[k]))));
+    // A slider of the dock's own (a label for it, the input and its value).
+    const sld=(attrs, label, forId, tip, input, val)=>wgEl('div', Object.assign({class:'row'}, attrs), wgEl('label', {for:forId, title:tip}, label), wgEl('div', {class:'ctl'}, wgEl('div', {class:'rng'}, input, val)));
+    wgSet(d,
+      wgEl('div', {class:'edHead'}, wgEl('b', null, 'Land'), wgEl('span', {style:'flex:1'}), wgEl('button', {class:'btn sm', id:'wgLandDone', title:'Back to the Cell Preview'}, 'Done')),
       /* The page's own controls, so the theme dresses them as it dresses the rest (Static,
          2026-11-02: "our Wraithguard Land page needs to use the themes we set"): the chosen
          button lit as `.btn.pri`, the sliders in `.row`/`.rng` with their `.val`. */
-      sec('wgLandModeS','Mode','<div class="lrow" id="wgLandModes">'+modes.map(([k,t])=>'<button class="btn sm'+(this.mode===k?' pri':'')+'" data-m="'+k+'">'+t+'</button>').join('')+'</div>')+
-      sec('wgLandHeight','Tool','<div class="lrow">'+this.TOOLS.map(([k,t,tip])=>'<button class="btn sm'+(this.tool===k?' pri':'')+'" data-t="'+k+'" title="'+escHtml(tip)+'">'+t+'</button>').join('')+'</div>'+
-        '<div class="hint" id="wgLandToolHint"></div>'+
-        sel('smooth','Smoothing',[['average','Average (its 8 neighbours)'],['gauss','Gaussian (5 x 5)'],['wide','Wide blur']],'How a vertex\'s neighbourhood is averaged')+
-        rng('wide','Blur reach',1,8,1,'How many vertices out the wide blur reaches')+
-        sel('flatTarget','Level to',[['start','Where the stroke began'],['average','The brush\'s average'],['fixed','A fixed height'],['sea','The sea (0)'],['floor','Sea floor (-2048)']],'The height Flatten levels toward, fixed for the stroke. Sea floor: the height of a square with no land, so an edge meets an empty neighbour without a wall')+
-        '<div class="row" data-row="flatHeight"><label>Height</label><div class="ctl"><input class="fld" type="number" step="8" data-n="flatHeight" value="'+b.flatHeight+'" style="width:90px"> <button class="btn sm" id="wgLandFlatPick" title="Take the height under the next click">Pick</button></div></div>'+
-        sel('flatOnly','Direction',[['both','Up and down'],['up','Only raise toward it'],['down','Only lower toward it']],'Fill hollows only, cut tops only, or both')+
-        rng('noiseScale','Scale',64,8192,64,'The size of the noise\'s largest features, in units')+
-        rng('noiseOct','Octaves',1,8,1,'Layers of finer detail')+
-        rng('noiseRough','Roughness',0,1,0.05,'How strong each finer layer is')+
-        '<div class="row" data-row="noiseSeed"><label>Seed</label><div class="ctl"><input class="fld" type="number" step="1" data-n="noiseSeed" value="'+b.noiseSeed+'" style="width:90px"> <button class="btn sm" id="wgLandSeed" title="Another seed">Shuffle</button></div></div>'+
-        rng('terrace','Step height',16,1024,8,'The height of each terrace, in units')+
-        rng('edge','Riser',0,1,0.05,'How much of each step is the slope between treads: 0 a sheer edge')+
-        rng('talus','Talus angle',5,80,1,'Slopes steeper than this slide down'))+
-      sec('wgLandTexture','Land texture',
-        '<div class="lrow"><input class="fld" id="wgLandTexF" placeholder="Filter textures" spellcheck="false" style="flex:1;min-width:0">'+
-        '<button class="btn sm" id="wgLandPick" title="Take the texture under the next click">Pick</button></div>'+
-        '<div class="hint">Painting: <b id="wgLandTexNow"></b></div>'+
-        '<div class="ltexList" id="wgLandTexList"></div>')+
-      sec('wgLandColor','Color','<div class="lrow"><input type="color" id="wgLandCol" value="'+this.color+'"><span class="hint">the tint the ground\'s textures are multiplied by; white is none</span></div>')+
-      sec('wgLandMask','Texture mask',
-        '<div class="row"><label title="Hold the brush to the ground painted with some land textures, or keep it off them">Sculpt</label><div class="ctl"><select class="fld" id="wgLandMaskM">'+
-          opt('off','Everywhere',b.mask)+opt('only','Only on these textures',b.mask)+opt('not','Everywhere but these textures',b.mask)+'</select></div></div>'+
-        '<div class="row" id="wgLandMaskEdgeR"><label title="Where the mask ends between two textures">Edge</label><div class="ctl"><select class="fld" id="wgLandMaskEdge">'+
-          opt('cell','As painted: the texture cell\'s own',b.maskEdge)+opt('drawn','As drawn: the blend between textures',b.maskEdge)+'</select></div></div>'+
-        '<div class="lrow" id="wgLandMaskBtns"><button class="btn sm" id="wgLandMaskPick" title="Add the texture under the next click">Pick</button>'+
-        '<button class="btn sm" id="wgLandMaskUse" title="Add the texture the Texture brush paints with">Add paint texture</button>'+
-        '<button class="btn sm dim" id="wgLandMaskClear">Clear</button></div>'+
-        '<div class="ltexList" id="wgLandMaskList" style="max-height:96px"></div>'+
-        '<div class="hint" id="wgLandMaskHint"></div>')+
-      sec('wgLandPMask','Painted mask',
-        '<div class="row"><label title="Hold the height and color brushes inside the mask painted in the Mask mode, or keep them out of it">Sculpt</label><div class="ctl"><select class="fld" id="wgLandPMaskM">'+
-          opt('off','Everywhere',b.pmask)+opt('only','Only inside the mask',b.pmask)+opt('not','Everywhere but the mask',b.pmask)+'</select></div></div>'+
-        '<div class="lrow"><label title="Draw the mask over the ground"><input type="checkbox" id="wgLandPMaskShow"'+(b.pshow?' checked':'')+'> Show</label>'+
-        '<button class="btn sm" id="wgLandPMaskInv" title="Masked ground becomes unmasked and the other way round, in the cells of the scene">Invert</button>'+
-        '<button class="btn sm dim" id="wgLandPMaskClear">Clear</button></div>'+
-        '<div class="hint" id="wgLandPMaskHint"></div>')+
-      sec('wgLandBrush','Brush',
-        '<div class="row"><label>Preset</label><div class="ctl"><select class="fld" id="wgLandPre">'+opt('','Choose a brush…','')+
-          Object.entries(this.PRESETS).map(([k,p])=>opt(k,p.label,'')).join('')+'</select></div></div>'+
-        '<div class="row"><label for="wgLandSize" title="[ and ] while painting">Size</label><div class="ctl"><div class="rng"><input type="range" id="wgLandSize" min="0" max="100" value="'+this.sizePos+'"><span class="val" id="wgLandSizeV"></span></div></div></div>'+
-        '<div class="row" id="wgLandStrL"><label for="wgLandStr" title="{ and } while painting">Strength</label><div class="ctl"><div class="rng"><input type="range" id="wgLandStr" min="1" max="200" value="'+this.strength+'"><span class="val" id="wgLandStrV"></span></div></div></div>'+
-        '<div class="row" id="wgLandFeaL"><label for="wgLandFea">Feather</label><div class="ctl"><div class="rng"><input type="range" id="wgLandFea" min="0" max="100" value="'+this.feather+'"><span class="val" id="wgLandFeaV"></span></div></div></div>'+
-        sel('falloff','Falloff',WgLandBrush.FALLOFFS,'How the strength fades across the feathered rim')+
-        '<canvas id="wgLandCurve" width="240" height="44" style="width:100%;height:44px;display:block;margin:0 0 6px"></canvas>'+
-        sel('shape','Shape',WgLandBrush.SHAPES,'The brush\'s outline (the ring shows its reach)')+
-        rng('aspect','Aspect',0.1,1,0.05,'1 round; less a narrower blade, along the angle')+
-        rng('angle','Angle',0,180,1,'Which way a narrow or square brush is turned')+
-        rng('spacing','Spacing',1,200,1,'How far apart a drag\'s dabs fall, as a share of the radius'))+
-      fold('wgLandOv','Overlays',
-        '<div class="row"><label title="Shading from the ground\'s own slope, as a relief map has it">Hillshade</label><div class="ctl"><div class="rng"><input type="range" id="wgOvHill" min="0" max="1" step="0.05" value="'+this.ov.hill+'"><span class="val" id="wgOvHillV"></span></div></div></div>'+
-        '<div class="row"><label>Shade</label><div class="ctl"><select class="fld" id="wgOvGrey">'+opt('0','Over the textures',this.ov.hillGrey?'1':'0')+opt('1','Grey relief (the old terrain view)',this.ov.hillGrey?'1':'0')+'</select></div></div>'+
-        '<div class="row"><label title="The compass bearing the light comes from: 225 south-west, the old view\'s">Azimuth</label><div class="ctl"><div class="rng"><input type="range" id="wgOvAz" min="0" max="359" step="1" value="'+this.ov.az+'"><span class="val" id="wgOvAzV"></span></div></div></div>'+
-        '<div class="row"><label title="How high the light stands over the horizon">Altitude</label><div class="ctl"><div class="rng"><input type="range" id="wgOvAlt" min="5" max="85" step="1" value="'+this.ov.alt+'"><span class="val" id="wgOvAltV"></span></div></div></div>'+
-        '<div class="row"><label title="Several lights round the compass fill the shadow side without flattening the relief; the azimuth\'s stays strongest">Lights</label><div class="ctl"><select class="fld" id="wgOvLights">'+opt('1','One',this.ov.lights)+opt('3','Three',this.ov.lights)+opt('6','Six',this.ov.lights)+'</select></div></div>'+
-        '<div class="row"><label title="The ground colored by its height">Tint</label><div class="ctl"><select class="fld" id="wgOvTint">'+opt('none','None',this.ov.tint)+opt('hypso','Green, tan and white (hypsometric)',this.ov.tint)+opt('rainbow','Rainbow',this.ov.tint)+opt('grey','Grey',this.ov.tint)+'</select></div></div>'+
-        '<div class="row"><label>Tint opacity</label><div class="ctl"><div class="rng"><input type="range" id="wgOvTintA" min="0" max="100" step="1" value="'+this.ov.tintA+'"><span class="val" id="wgOvTintAV"></span></div></div></div>'+
-        '<div class="row"><label title="A line every interval of height; every fifth heavier">Contours</label><div class="ctl"><input type="checkbox" id="wgOvCont"'+(this.ov.contours?' checked':'')+'> <input class="fld" type="number" id="wgOvInt" min="0" step="8" value="'+this.ov.interval+'" style="width:80px" title="Units between lines; 0 picks a round one for about a dozen lines"> <span class="hint" id="wgOvIntV"></span></div></div>'+
-        '<div class="lrow"><button class="btn sm" id="wgOvRelief" title="Hillshade, the green-tan-white tint and contours, as the old terrain view opened">Relief map</button><button class="btn sm" id="wgOvOff">Off</button></div>', false)+
-      fold('wgLandStroke','Stroke and dynamics',
-        rng('click','Click',0,200,1,'A single click\'s dab, as a share of the strength')+
-        rng('drag','Drag',0,200,1,'Each dab of a drag, as a share of the strength')+
-        rng('rate','Hold rate',0,60,0.5,'Held still: dabs a second where the brush stands (0: nothing)')+
-        rng('delay','Hold delay',0,1000,10,'How long the brush stands still before the hold starts (ms)')+
-        rng('attack','Attack',0,3,0.05,'Seconds the stroke takes to reach full strength')+
-        rng('decay','Decay',0,10,0.1,'The stroke\'s half-life in seconds: weaker the longer it is held (0: none)')+
-        rng('fadeLen','Fade length',0,32768,256,'The stroke fades out over this many units of travel (0: no fade)')+
-        sel('fadeRepeat','Fade repeat',[['none','None'],['loop','Loop'],['saw','Sawtooth'],['tri','Triangle']],'What happens after the fade length, as GIMP\'s paint dynamics have it')+
-        rng('velocity','Velocity',-100,100,5,'A fast stroke stronger (+) or weaker (-)')+
-        rng('random','Random',0,100,5,'How much each dab\'s strength varies')+
-        rng('jitter','Jitter',0,100,5,'How far dabs scatter from the path, as a share of the radius')+
-        rng('stabilize','Smooth stroke',0,95,5,'The brush trails the pointer: a steadier line the higher it is')+
-        rng('cap','Stroke cap',0,1024,8,'The most any vertex moves in one stroke, in units (0: incremental, no limit)'), false)+
-      '<div class="lsec"><div class="hint">Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. A click is one dab, a drag lays them along the path, and holding still builds up.</div></div>'+
-      sec('wgLandPatchS','In the patch',
-        '<div class="lrow"><button class="btn sm'+(this.preview?' pri':'')+'" id="wgLandPrev" title="Strokes wait to be kept or dropped instead of going to the patch on their own">Preview first</button></div>'+
-        '<div class="lrow" id="wgLandWait" style="display:none"><span class="hint" id="wgLandWaitN" style="flex:1;margin:0"></span>'+
-        '<button class="btn sm pri" id="wgLandKeep" title="Put the changes into the patch (Enter)">Keep</button>'+
-        '<button class="btn sm" id="wgLandDrop" title="Put the ground back as it was before them (Esc)">Drop</button></div>'+
-        '<div class="hint" id="wgLandSt"></div>'+
-        '<div class="lrow"><button class="btn sm" id="wgLandUndo" title="Take back the last change to the patch (Ctrl+Z)">Undo</button>'+
-        '<button class="btn sm" id="wgLandRedo" title="Make it again (Ctrl+Y)">Redo</button></div>'+
-        '<div class="lcells" id="wgLandCells"></div>'+
-        '<div class="hint" id="wgLandHow"></div>');
+      sec({id:'wgLandModeS'}, 'Mode', wgEl('div', {class:'lrow', id:'wgLandModes'}, modes.map(([k,t])=>wgEl('button', {class:'btn sm'+(this.mode===k?' pri':''), 'data-m':k}, t)))),
+      sec({id:'wgLandHeight'}, 'Tool', wgEl('div', {class:'lrow'}, this.TOOLS.map(([k,t,tip])=>wgEl('button', {class:'btn sm'+(this.tool===k?' pri':''), 'data-t':k, title:tip}, t))),
+        wgEl('div', {class:'hint', id:'wgLandToolHint'}),
+        sel('smooth','Smoothing',[['average','Average (its 8 neighbours)'],['gauss','Gaussian (5 x 5)'],['wide','Wide blur']],'How a vertex\'s neighbourhood is averaged'),
+        rng('wide','Blur reach',1,8,1,'How many vertices out the wide blur reaches'),
+        sel('flatTarget','Level to',[['start','Where the stroke began'],['average','The brush\'s average'],['fixed','A fixed height'],['sea','The sea (0)'],['floor','Sea floor (-2048)']],'The height Flatten levels toward, fixed for the stroke. Sea floor: the height of a square with no land, so an edge meets an empty neighbour without a wall'),
+        row({'data-row':'flatHeight'}, wgEl('label', null, 'Height'), [E('input', {class:'fld', type:'number', step:'8', 'data-n':'flatHeight', style:'width:90px', value:String(b.flatHeight)}), ' ', wgEl('button', {class:'btn sm', id:'wgLandFlatPick', title:'Take the height under the next click'}, 'Pick')]),
+        sel('flatOnly','Direction',[['both','Up and down'],['up','Only raise toward it'],['down','Only lower toward it']],'Fill hollows only, cut tops only, or both'),
+        rng('noiseScale','Scale',64,8192,64,'The size of the noise\'s largest features, in units'),
+        rng('noiseOct','Octaves',1,8,1,'Layers of finer detail'),
+        rng('noiseRough','Roughness',0,1,0.05,'How strong each finer layer is'),
+        row({'data-row':'noiseSeed'}, wgEl('label', null, 'Seed'), [E('input', {class:'fld', type:'number', step:'1', 'data-n':'noiseSeed', style:'width:90px', value:String(b.noiseSeed)}), ' ', wgEl('button', {class:'btn sm', id:'wgLandSeed', title:'Another seed'}, 'Shuffle')]),
+        rng('terrace','Step height',16,1024,8,'The height of each terrace, in units'),
+        rng('edge','Riser',0,1,0.05,'How much of each step is the slope between treads: 0 a sheer edge'),
+        rng('talus','Talus angle',5,80,1,'Slopes steeper than this slide down')),
+      sec({id:'wgLandTexture'}, 'Land texture',
+        wgEl('div', {class:'lrow'}, wgEl('input', {class:'fld', id:'wgLandTexF', placeholder:'Filter textures', spellcheck:'false', style:'flex:1;min-width:0'}),
+          wgEl('button', {class:'btn sm', id:'wgLandPick', title:'Take the texture under the next click'}, 'Pick')),
+        wgEl('div', {class:'hint'}, 'Painting: ', wgEl('b', {id:'wgLandTexNow'})),
+        wgEl('div', {class:'ltexList', id:'wgLandTexList'})),
+      sec({id:'wgLandColor'}, 'Color', wgEl('div', {class:'lrow'}, E('input', {type:'color', id:'wgLandCol', value:String(this.color)}), wgEl('span', {class:'hint'}, 'the tint the ground\'s textures are multiplied by; white is none'))),
+      sec({id:'wgLandMask'}, 'Texture mask',
+        row(null, wgEl('label', {title:'Hold the brush to the ground painted with some land textures, or keep it off them'}, 'Sculpt'),
+          wgEl('select', {class:'fld', id:'wgLandMaskM'}, opt('off','Everywhere',b.mask), opt('only','Only on these textures',b.mask), opt('not','Everywhere but these textures',b.mask))),
+        row({id:'wgLandMaskEdgeR'}, wgEl('label', {title:'Where the mask ends between two textures'}, 'Edge'),
+          wgEl('select', {class:'fld', id:'wgLandMaskEdge'}, opt('cell','As painted: the texture cell\'s own',b.maskEdge), opt('drawn','As drawn: the blend between textures',b.maskEdge))),
+        wgEl('div', {class:'lrow', id:'wgLandMaskBtns'}, wgEl('button', {class:'btn sm', id:'wgLandMaskPick', title:'Add the texture under the next click'}, 'Pick'),
+          wgEl('button', {class:'btn sm', id:'wgLandMaskUse', title:'Add the texture the Texture brush paints with'}, 'Add paint texture'),
+          wgEl('button', {class:'btn sm dim', id:'wgLandMaskClear'}, 'Clear')),
+        wgEl('div', {class:'ltexList', id:'wgLandMaskList', style:'max-height:96px'}),
+        wgEl('div', {class:'hint', id:'wgLandMaskHint'})),
+      sec({id:'wgLandPMask'}, 'Painted mask',
+        row(null, wgEl('label', {title:'Hold the height and color brushes inside the mask painted in the Mask mode, or keep them out of it'}, 'Sculpt'),
+          wgEl('select', {class:'fld', id:'wgLandPMaskM'}, opt('off','Everywhere',b.pmask), opt('only','Only inside the mask',b.pmask), opt('not','Everywhere but the mask',b.pmask))),
+        wgEl('div', {class:'lrow'}, wgEl('label', {title:'Draw the mask over the ground'}, E('input', {type:'checkbox', id:'wgLandPMaskShow', checked:!!b.pshow}), ' Show'),
+          wgEl('button', {class:'btn sm', id:'wgLandPMaskInv', title:'Masked ground becomes unmasked and the other way round, in the cells of the scene'}, 'Invert'),
+          wgEl('button', {class:'btn sm dim', id:'wgLandPMaskClear'}, 'Clear')),
+        wgEl('div', {class:'hint', id:'wgLandPMaskHint'})),
+      sec({id:'wgLandBrush'}, 'Brush',
+        row(null, wgEl('label', null, 'Preset'), wgEl('select', {class:'fld', id:'wgLandPre'}, opt('','Choose a brush…',''), Object.entries(this.PRESETS).map(([k,p])=>opt(k,p.label,'')))),
+        sld(null, 'Size', 'wgLandSize', '[ and ] while painting', E('input', {type:'range', id:'wgLandSize', min:'0', max:'100', value:String(this.sizePos)}), wgEl('span', {class:'val', id:'wgLandSizeV'})),
+        sld({id:'wgLandStrL'}, 'Strength', 'wgLandStr', '{ and } while painting', E('input', {type:'range', id:'wgLandStr', min:'1', max:'200', value:String(this.strength)}), wgEl('span', {class:'val', id:'wgLandStrV'})),
+        sld({id:'wgLandFeaL'}, 'Feather', 'wgLandFea', null, E('input', {type:'range', id:'wgLandFea', min:'0', max:'100', value:String(this.feather)}), wgEl('span', {class:'val', id:'wgLandFeaV'})),
+        sel('falloff','Falloff',WgLandBrush.FALLOFFS,'How the strength fades across the feathered rim'),
+        wgEl('canvas', {id:'wgLandCurve', width:'240', height:'44', style:'width:100%;height:44px;display:block;margin:0 0 6px'}),
+        sel('shape','Shape',WgLandBrush.SHAPES,'The brush\'s outline (the ring shows its reach)'),
+        rng('aspect','Aspect',0.1,1,0.05,'1 round; less a narrower blade, along the angle'),
+        rng('angle','Angle',0,180,1,'Which way a narrow or square brush is turned'),
+        rng('spacing','Spacing',1,200,1,'How far apart a drag\'s dabs fall, as a share of the radius')),
+      fold({id:'wgLandOv'}, 'Overlays',
+        row(null, wgEl('label', {title:'Shading from the ground\'s own slope, as a relief map has it'}, 'Hillshade'), wgEl('div', {class:'rng'}, E('input', {type:'range', id:'wgOvHill', min:'0', max:'1', step:'0.05', value:String(this.ov.hill)}), wgEl('span', {class:'val', id:'wgOvHillV'}))),
+        row(null, wgEl('label', null, 'Shade'), wgEl('select', {class:'fld', id:'wgOvGrey'}, opt('0','Over the textures',this.ov.hillGrey?'1':'0'), opt('1','Grey relief (the old terrain view)',this.ov.hillGrey?'1':'0'))),
+        row(null, wgEl('label', {title:'The compass bearing the light comes from: 225 south-west, the old view\'s'}, 'Azimuth'), wgEl('div', {class:'rng'}, E('input', {type:'range', id:'wgOvAz', min:'0', max:'359', step:'1', value:String(this.ov.az)}), wgEl('span', {class:'val', id:'wgOvAzV'}))),
+        row(null, wgEl('label', {title:'How high the light stands over the horizon'}, 'Altitude'), wgEl('div', {class:'rng'}, E('input', {type:'range', id:'wgOvAlt', min:'5', max:'85', step:'1', value:String(this.ov.alt)}), wgEl('span', {class:'val', id:'wgOvAltV'}))),
+        row(null, wgEl('label', {title:'Several lights round the compass fill the shadow side without flattening the relief; the azimuth\'s stays strongest'}, 'Lights'), wgEl('select', {class:'fld', id:'wgOvLights'}, opt('1','One',this.ov.lights), opt('3','Three',this.ov.lights), opt('6','Six',this.ov.lights))),
+        row(null, wgEl('label', {title:'The ground colored by its height'}, 'Tint'), wgEl('select', {class:'fld', id:'wgOvTint'}, opt('none','None',this.ov.tint), opt('hypso','Green, tan and white (hypsometric)',this.ov.tint), opt('rainbow','Rainbow',this.ov.tint), opt('grey','Grey',this.ov.tint))),
+        row(null, wgEl('label', null, 'Tint opacity'), wgEl('div', {class:'rng'}, E('input', {type:'range', id:'wgOvTintA', min:'0', max:'100', step:'1', value:String(this.ov.tintA)}), wgEl('span', {class:'val', id:'wgOvTintAV'}))),
+        row(null, wgEl('label', {title:'A line every interval of height; every fifth heavier'}, 'Contours'), [E('input', {type:'checkbox', id:'wgOvCont', checked:!!this.ov.contours}), ' ',
+          E('input', {class:'fld', type:'number', id:'wgOvInt', min:'0', step:'8', style:'width:80px', title:'Units between lines; 0 picks a round one for about a dozen lines', value:String(this.ov.interval)}), ' ', wgEl('span', {class:'hint', id:'wgOvIntV'})]),
+        wgEl('div', {class:'lrow'}, wgEl('button', {class:'btn sm', id:'wgOvRelief', title:'Hillshade, the green-tan-white tint and contours, as the old terrain view opened'}, 'Relief map'), wgEl('button', {class:'btn sm', id:'wgOvOff'}, 'Off'))),
+      fold({id:'wgLandStroke'}, 'Stroke and dynamics',
+        rng('click','Click',0,200,1,'A single click\'s dab, as a share of the strength'),
+        rng('drag','Drag',0,200,1,'Each dab of a drag, as a share of the strength'),
+        rng('rate','Hold rate',0,60,0.5,'Held still: dabs a second where the brush stands (0: nothing)'),
+        rng('delay','Hold delay',0,1000,10,'How long the brush stands still before the hold starts (ms)'),
+        rng('attack','Attack',0,3,0.05,'Seconds the stroke takes to reach full strength'),
+        rng('decay','Decay',0,10,0.1,'The stroke\'s half-life in seconds: weaker the longer it is held (0: none)'),
+        rng('fadeLen','Fade length',0,32768,256,'The stroke fades out over this many units of travel (0: no fade)'),
+        sel('fadeRepeat','Fade repeat',[['none','None'],['loop','Loop'],['saw','Sawtooth'],['tri','Triangle']],'What happens after the fade length, as GIMP\'s paint dynamics have it'),
+        rng('velocity','Velocity',-100,100,5,'A fast stroke stronger (+) or weaker (-)'),
+        rng('random','Random',0,100,5,'How much each dab\'s strength varies'),
+        rng('jitter','Jitter',0,100,5,'How far dabs scatter from the path, as a share of the radius'),
+        rng('stabilize','Smooth stroke',0,95,5,'The brush trails the pointer: a steadier line the higher it is'),
+        rng('cap','Stroke cap',0,1024,8,'The most any vertex moves in one stroke, in units (0: incremental, no limit)')),
+      wgEl('div', {class:'lsec'}, wgEl('div', {class:'hint'}, 'Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. A click is one dab, a drag lays them along the path, and holding still builds up.')),
+      sec({id:'wgLandPatchS'}, 'In the patch',
+        wgEl('div', {class:'lrow'}, wgEl('button', {class:'btn sm'+(this.preview?' pri':''), id:'wgLandPrev', title:'Strokes wait to be kept or dropped instead of going to the patch on their own'}, 'Preview first')),
+        wgEl('div', {class:'lrow', id:'wgLandWait', style:'display:none'}, wgEl('span', {class:'hint', id:'wgLandWaitN', style:'flex:1;margin:0'}),
+          wgEl('button', {class:'btn sm pri', id:'wgLandKeep', title:'Put the changes into the patch (Enter)'}, 'Keep'),
+          wgEl('button', {class:'btn sm', id:'wgLandDrop', title:'Put the ground back as it was before them (Esc)'}, 'Drop')),
+        wgEl('div', {class:'hint', id:'wgLandSt'}),
+        wgEl('div', {class:'lrow'}, wgEl('button', {class:'btn sm', id:'wgLandUndo', title:'Take back the last change to the patch (Ctrl+Z)'}, 'Undo'),
+          wgEl('button', {class:'btn sm', id:'wgLandRedo', title:'Make it again (Ctrl+Y)'}, 'Redo')),
+        wgEl('div', {class:'lcells', id:'wgLandCells'}),
+        wgEl('div', {class:'hint', id:'wgLandHow'})));
     const main=$('#main')||document.body;
     main.insertBefore(d, main.firstChild);
     this._el=d;
@@ -385,8 +398,8 @@ const WgLand={
       const f=($('#wgLandTexF').value||'').toLowerCase();
       const ids=this.textureIds().filter(id=>!f || id.toLowerCase().includes(f)).slice(0,400);
       this.texTip(null);
-      $('#wgLandTexList').innerHTML=ids.map(id=>'<div class="ltex'+(id===this.texture?' on':'')+'" data-id="'+escHtml(id)+'">'+escHtml(id)+'</div>').join('')||
-        '<div class="hint">No land texture matches.</div>';
+      wgSet($('#wgLandTexList'), ids.length? ids.map(id=>wgEl('div', {class:'ltex'+(id===this.texture?' on':''), 'data-id':id}, id))
+        : wgEl('div', {class:'hint'}, 'No land texture matches.'));
       $('#wgLandTexList').querySelectorAll('[data-id]').forEach(r=>{
         r.onclick=()=>{ this.texture=r.dataset.id; this._picking=false; drawTex(); show(); };
         r.onmouseenter=()=>this.texTip(r);
@@ -411,7 +424,7 @@ const WgLand={
         $('#wgLandMaskEdge').value=this.b.maskEdge||'cell';
         $('#wgLandMaskList').style.display=on && ids.length? '' : 'none';
         $('#wgLandMaskPick').classList.toggle('pri', this._picking==='mask');
-        $('#wgLandMaskList').innerHTML=ids.map(id=>'<div class="ltex on" data-mid="'+escHtml(id)+'" title="Click to take it out of the mask">'+escHtml(id)+'</div>').join('');
+        wgSet($('#wgLandMaskList'), ids.map(id=>wgEl('div', {class:'ltex on', 'data-mid':id, title:'Click to take it out of the mask'}, id)));
         $('#wgLandMaskList').querySelectorAll('[data-mid]').forEach(r=>{ r.onclick=()=>{ this.b.maskTex=(this.b.maskTex||[]).filter(x=>x!==r.dataset.mid); show(); }; });
         $('#wgLandMaskHint').textContent=!on? '' : !ids.length? 'Pick a texture off the ground: until one is named the brush works everywhere.'
           : m==='only'? 'The brush moves only ground painted with '+(ids.length===1? 'this texture' : 'these textures')+'.' : 'The brush leaves ground painted with '+(ids.length===1? 'this texture' : 'these textures')+' alone.'; }
@@ -518,10 +531,10 @@ const WgLand={
     const box=this._el && $('#wgLandCells'); if(!box) return;
     if(!list){ try{ list=await WgEditor.ask('editLandPending',{}); }catch(_){ list=[]; } }
     const cells=(Array.isArray(list)? list : []).map(e=>String(e.cell||'')).filter(Boolean);
-    box.innerHTML=cells.length? cells.map(c=>'<div class="lcell"><span>'+escHtml(c)+'</span><span style="flex:1"></span>'+
-      '<button class="btn dim sm" data-go="'+escHtml(c)+'" title="Show this cell">Go</button>'+
-      '<button class="btn dim sm" data-out="'+escHtml(c)+'" title="Take this cell\'s land changes out of the patch">✕</button></div>').join('')
-      : '<div class="hint">No land changes in the patch yet.</div>';
+    wgSet(box, cells.length? cells.map(c=>wgEl('div', {class:'lcell'}, wgEl('span', null, c), wgEl('span', {style:'flex:1'}),
+      wgEl('button', {class:'btn dim sm', 'data-go':c, title:'Show this cell'}, 'Go'),
+      wgEl('button', {class:'btn dim sm', 'data-out':c, title:'Take this cell\'s land changes out of the patch'}, '✕')))
+      : wgEl('div', {class:'hint'}, 'No land changes in the patch yet.'));
     box.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{
       try{ await WgEditor.ask('editRevert',{tag:'LAND', id:b.dataset.out}); }
       catch(e){ return toast(String(e.message||e),'err',5000); }

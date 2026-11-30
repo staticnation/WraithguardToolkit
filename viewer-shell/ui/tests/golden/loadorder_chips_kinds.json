@@ -1,0 +1,52 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip on",
+   "data-k": "all"
+  },
+  "c": [
+   "All (5)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "master"
+  },
+  "c": [
+   "Masters (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "drift"
+  },
+  "c": [
+   "Drift (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "rule"
+  },
+  "c": [
+   "Rule warnings (2)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "mystery_kind"
+  },
+  "c": [
+   "mystery_kind (1)"
+  ]
+ }
+]

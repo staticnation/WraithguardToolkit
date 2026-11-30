@@ -1,0 +1,279 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>: 10 lines in 3 scripts"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edRefs"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "<b data-hostile=\"1\">x</b>",
+     "title": "Open <b data-hostile=\"1\">x</b>"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "Open <img src=x onerror=\"1\" data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "\" data-hostile=\"1\" x=\"",
+     "title": "Open \" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "' data-hostile='1' x='",
+     "title": "Open ' data-hostile='1' x='"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "Open </td></tr></table></div><td data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "<script data-hostile=\"1\">1</script>",
+     "title": "Open <script data-hostile=\"1\">1</script>"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "Open &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "a&b&amp;c&#60;",
+     "title": "Open a&b&amp;c&#60;"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "javascript:void(0)//",
+     "title": "Open javascript:void(0)//"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-s": "line one\nline two",
+     "title": "Open line one\nline two"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "line one line two"
+      ]
+     },
+     ":2 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "mono"
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

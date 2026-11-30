@@ -1,0 +1,22 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip on",
+   "data-k": "all"
+  },
+  "c": [
+   "All (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "rule_conflict"
+  },
+  "c": [
+   "Rules not applied (1)"
+  ]
+ }
+]

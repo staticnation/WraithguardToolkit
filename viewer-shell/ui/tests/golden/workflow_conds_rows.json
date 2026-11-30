@@ -1,0 +1,595 @@
+[
+ {
+  "t": "summary",
+  "c": [
+   "Conditions (4)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "0"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "0",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "1"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "Function"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": true
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": false
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "Reputation"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "PcLevel",
+       "selected": false
+      },
+      "c": [
+       "PcLevel"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Reputation",
+       "selected": true
+      },
+      "c": [
+       "Reputation"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Greater"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": false
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": true
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "2.5",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "1",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "2"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "Item"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": false
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": true
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "ALCH APPA ARMO BOOK CLOT INGR LIGH LOCK MISC PROB REPA WEAP",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "7",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "2",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "3"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": false
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "3",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCondAdd"
+      },
+      "c": [
+       "Add a condition"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edCondSave",
+       "title": "The conditions to the patch pool"
+      },
+      "c": [
+       "Save conditions"
+      ]
+     },
+     " "
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edWhoOut"
+  }
+ }
+]

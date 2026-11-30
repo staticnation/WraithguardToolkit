@@ -1,0 +1,31 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "rule warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rule warnings"
+    ]
+   },
+   "About line one line two",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

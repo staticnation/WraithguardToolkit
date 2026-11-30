@@ -1,0 +1,74 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "title": "9 ms over 2 plugin(s); the text is in 0 record(s)"
+  },
+  "c": [
+   "0 fields"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edSaT edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "edSaAll",
+           "title": "All of them",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Type"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody"
+   }
+  ]
+ }
+]

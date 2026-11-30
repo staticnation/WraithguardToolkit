@@ -1,0 +1,8 @@
+[
+ {
+  "t": "pre",
+  "c": [
+   "======================================================================\n Sorted by the mlox rules (openmw.cfg; no MOMW list): 2 of 3 plugin(s) move\n======================================================================\nB.esp: 3 -> 2\nA.esp: 2 -> 3\n\n--- Rules not applied (they would close a cycle) ---\nA.esp before B.esp\n\n--- data= folders that move (1): they follow their plugins ---\n/g/b: 3 -> 2"
+  ]
+ }
+]

@@ -1,0 +1,3366 @@
+[
+ {
+  "t": "summary",
+  "c": [
+   "Conditions (10)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "0"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "<b data-hostile=\"1\">x</b>"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": true
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "<b data-hostile=\"1\">x</b>",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "<b data-hostile=\"1\">x</b>"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": true
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "0",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "1"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": true
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": true
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "1",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "1",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "2"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "\" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": true
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "\" data-hostile=\"1\" x=\"",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "\" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": true
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "2",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "2",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "3"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "' data-hostile='1' x='"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": true
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "' data-hostile='1' x='"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": true
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "3",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "3",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "4"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "</td></tr></table></div><td data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": true
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "</td></tr></table></div><td data-hostile=\"1\">",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "</td></tr></table></div><td data-hostile=\"1\">"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": true
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "4",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "4",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "5"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "<script data-hostile=\"1\">1</script>"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": true
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "<script data-hostile=\"1\">1</script>"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": true
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "5",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "5",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "6"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": true
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": true
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "6",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "6",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "7"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "a&b&amp;c&#60;"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": true
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "a&b&amp;c&#60;"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": true
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "7",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "7",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "8"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "javascript:void(0)//"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": true
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "javascript:void(0)//",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "javascript:void(0)//"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": true
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "8",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "8",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "9"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "None"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": true
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "function"
+    },
+    "p": {
+     "value": "line one line two"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": true
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "line one line two"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one line two",
+       "selected": true
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "9",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "9",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "disabled": "",
+       "id": "edCondAdd",
+       "title": "A response has six conditions at most"
+      },
+      "c": [
+       "Add a condition"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edCondSave",
+       "title": "The conditions to the patch pool"
+      },
+      "c": [
+       "Save conditions"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edWho",
+       "title": "The load order's NPCs this response's speaker and id conditions let say it"
+      },
+      "c": [
+       "Who can say this"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edWhoOut"
+  }
+ }
+]

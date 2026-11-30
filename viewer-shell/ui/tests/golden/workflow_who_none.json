@@ -1,0 +1,17 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "0 NPCs"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edWho"
+  }
+ }
+]

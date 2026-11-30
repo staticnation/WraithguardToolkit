@@ -1,0 +1,37 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "rule_conflict warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Rules not applied"
+    ]
+   },
+   "A.esp before B.esp",
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "a",
+      "c": [
+       "A.esp"
+      ]
+     },
+     {
+      "t": "a",
+      "c": [
+       "B.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

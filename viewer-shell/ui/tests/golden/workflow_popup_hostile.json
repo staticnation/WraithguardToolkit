@@ -1,0 +1,102 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "it on",
+   "data-i": "0"
+  },
+  "c": [
+   "Q<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "1"
+  },
+  "c": [
+   "Q<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "2"
+  },
+  "c": [
+   "Q\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "3"
+  },
+  "c": [
+   "Q' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "4"
+  },
+  "c": [
+   "Q</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "5"
+  },
+  "c": [
+   "Q<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "6"
+  },
+  "c": [
+   "Q&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "7"
+  },
+  "c": [
+   "Qa&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "8"
+  },
+  "c": [
+   "Qjavascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-i": "9"
+  },
+  "c": [
+   "Qline one line two"
+  ]
+ }
+]

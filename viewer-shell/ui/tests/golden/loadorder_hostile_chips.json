@@ -1,0 +1,32 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip on",
+   "data-k": "all"
+  },
+  "c": [
+   "All (11)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "rule"
+  },
+  "c": [
+   "Rule warnings (10)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "drift"
+  },
+  "c": [
+   "Drift (1)"
+  ]
+ }
+]

@@ -1,0 +1,80 @@
+[
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "0",
+   "data-key": "morrowind.esm"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "Morrowind.esm"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "1",
+   "data-key": "b.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "B.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "2",
+   "data-key": "a.esp"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "A.esp"
+    ]
+   }
+  ]
+ }
+]

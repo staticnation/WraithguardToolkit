@@ -1,0 +1,54 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "300 NPCs (the first 3 shown) - not checked here, as they depend on the game: Dead x, Item y"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edWho"
+  },
+  "c": [
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "a_1",
+     "href": "#",
+     "title": "Open a_1"
+    },
+    "c": [
+     "a_1"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "b_2",
+     "href": "#",
+     "title": "Open b_2"
+    },
+    "c": [
+     "Bee"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "data-npc": "c_3",
+     "href": "#",
+     "title": "Open c_3"
+    },
+    "c": [
+     "c_3"
+    ]
+   }
+  ]
+ }
+]

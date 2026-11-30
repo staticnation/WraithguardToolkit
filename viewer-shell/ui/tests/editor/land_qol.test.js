@@ -13,6 +13,7 @@ module.exports = async (t) => {
   for (const k of ['CompressionStream', 'DecompressionStream', 'Response', 'Blob', 'TextEncoder', 'TextDecoder']) w[k] = globalThis[k];
   w.eval('var toast=()=>{}; var $=s=>document.querySelector(s); var escHtml=s=>String(s); var DEFAULT_LTEX="_land_default"; var DEFAULT_LAND_HEIGHT=-2048;' +
     'var BrushSize={pos:()=>50, radius:()=>300}; var GameData={ltex:new Map()}; var App={};');
+  w.eval(src('04_dom.js'));   // the panel is built with wgEl and wgSet
   w.eval(src('72_wg_landbrush.js').replace(/^const WgLandBrush=/m, 'var WgLandBrush='));
   w.eval(src('67_wg_land.js').replace(/^const WgLand=/m, 'var WgLand='));
   w.eval(src('87_wg_land_qol.js').replace(/^const WgLandQol=/m, 'var WgLandQol='));

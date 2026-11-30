@@ -1,0 +1,8 @@
+[
+ {
+  "t": "pre",
+  "c": [
+   "<b data-hostile=\"1\">x</b>\n<img src=x onerror=\"1\" data-hostile=\"1\">\n\" data-hostile=\"1\" x=\"\n' data-hostile='1' x='\n</td></tr></table></div><td data-hostile=\"1\">\n<script data-hostile=\"1\">1</script>\n&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;\na&b&amp;c&#60;\njavascript:void(0)//\nline one\nline two\ny"
+  ]
+ }
+]

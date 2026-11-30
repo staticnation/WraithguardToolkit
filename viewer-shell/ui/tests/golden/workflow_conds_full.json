@@ -1,0 +1,852 @@
+[
+ {
+  "t": "summary",
+  "c": [
+   "Conditions (6)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "0"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "0",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "1"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "1",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "2"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "2",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "3"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "3",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "4"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "4",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edCond orirow",
+   "data-i": "5"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "filter_type"
+    },
+    "p": {
+     "value": "NotRace"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "None",
+       "selected": false
+      },
+      "c": [
+       "None"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Function",
+       "selected": false
+      },
+      "c": [
+       "Function"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "NotRace",
+       "selected": true
+      },
+      "c": [
+       "NotRace"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Item",
+       "selected": false
+      },
+      "c": [
+       "Item"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "data-ids": "RACE",
+     "data-k": "id",
+     "placeholder": "id or name",
+     "spellcheck": "false"
+    },
+    "p": {
+     "value": "Khajiit",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "data-k": "comparison"
+    },
+    "p": {
+     "value": "Equal"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Equal",
+       "selected": true
+      },
+      "c": [
+       "Equal"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Greater",
+       "selected": false
+      },
+      "c": [
+       "Greater"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "edCondV fld",
+     "data-k": "value",
+     "step": "any",
+     "type": "number"
+    },
+    "p": {
+     "value": "0",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-del": "5",
+     "title": "Take this condition out"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "disabled": "",
+       "id": "edCondAdd",
+       "title": "A response has six conditions at most"
+      },
+      "c": [
+       "Add a condition"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edCondSave",
+       "title": "The conditions to the patch pool"
+      },
+      "c": [
+       "Save conditions"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edWho",
+       "title": "The load order's NPCs this response's speaker and id conditions let say it"
+      },
+      "c": [
+       "Who can say this"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edWhoOut"
+  }
+ }
+]

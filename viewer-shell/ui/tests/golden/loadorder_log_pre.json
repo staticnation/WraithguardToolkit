@@ -1,0 +1,8 @@
+[
+ {
+  "t": "pre",
+  "c": [
+   "======================================================================\n Sorted\n======================================================================\n\n--- Sub ---\n\n\nLine with leading newlines\nTwo\nlines\nRule text\nAnother rule\nUnknown kind\nplain line"
+  ]
+ }
+]

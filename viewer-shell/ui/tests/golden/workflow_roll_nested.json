@@ -1,0 +1,44 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edRollT edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "gold_001"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "100.0%"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from"
+  },
+  "c": [
+   "Lists inside rolled too: l_inner, l_other"
+  ]
+ }
+]

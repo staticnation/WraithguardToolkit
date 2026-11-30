@@ -1,0 +1,64 @@
+[
+ {
+  "t": "summary",
+  "c": [
+   "Conditions (0)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCondAdd"
+      },
+      "c": [
+       "Add a condition"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edCondSave",
+       "title": "The conditions to the patch pool"
+      },
+      "c": [
+       "Save conditions"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edWho",
+       "title": "The load order's NPCs this response's speaker and id conditions let say it"
+      },
+      "c": [
+       "Who can say this"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edWhoOut"
+  }
+ }
+]

@@ -1,0 +1,217 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "title": "12 ms over 3 plugin(s); the text is in 40 record(s)"
+  },
+  "c": [
+   "5000 fields (the first 3 shown)"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edSaT edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "edSaAll",
+           "title": "All of them",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Type"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "0"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "0",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Misc item"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "gold_001"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "1"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "1",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "ZZZZ"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "x"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "p"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg…"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "2"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "2",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Misc item"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "e"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "q"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

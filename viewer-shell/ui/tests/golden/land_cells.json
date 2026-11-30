@@ -1,0 +1,128 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "(0, 0)"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "(0, 0)",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "(0, 0)",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "(-3, 4)"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "(-3, 4)",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "(-3, 4)",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lcell"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "Balmora, Temple"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-go": "Balmora, Temple",
+     "title": "Show this cell"
+    },
+    "c": [
+     "Go"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim sm",
+     "data-out": "Balmora, Temple",
+     "title": "Take this cell's land changes out of the patch"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ }
+]

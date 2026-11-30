@@ -214,29 +214,47 @@ const WgLoadOrder={
 
     const el=document.createElement('div');
     el.id='wgLO'; el.hidden=true;
-    const pick=(k,kind)=> kind==='plain'||kind==='text' ? '' : `<button class="btn dim" data-pick="${k}" data-kind="${kind}">…</button>`;
-    const field=([k,label,kind])=> `<div data-f="${k}"><label class="f" for="lo_${k}">${label}</label><div class="row">${
-      kind==='text' ? `<textarea id="lo_${k}"></textarea>` : `<input type="text" id="lo_${k}">`}${pick(k,kind)}</div></div>`;
-    el.innerHTML=`
-<div class="lo-col"><h3>Inputs</h3><div class="lo-scroll">
-  ${this.FIELDS.map(field).join('')}
-  <div class="flags">${this.FLAGS.map(([k,l])=>`<label data-f="${k}"><input type="checkbox" id="lo_${k}"> ${l}</label>`).join('')}</div>
-  <div id="loMode" class="empty" hidden></div>
-  <label class="f">Rule files</label><div id="loAges" class="empty">-</div>
-  <div class="row" style="margin-top:4px;flex-wrap:wrap">
-    <button class="btn dim" id="loUpRules" title="Download the managed rule files again (each old one kept as a .bak)">Update rules</button>
-    <button class="btn dim" id="loUpYml" title="Download MOMW's plugin-order.yml to the path above">Update plugin-order.yml</button>
-    <button class="btn dim" id="loUpData" title="Fetch the list's data-path order to the data-paths cache above">Fetch data paths</button>
-  </div>
-  <label class="f">Rules of your own</label>
-  <div class="row"><button class="btn dim" id="loRuleOpen" title="Write an mlox rule - every kind the guidelines describe - checked as you write it, and add it to your rule file">Rule maker...</button></div>
-</div><div class="acts"><button class="btn" id="loSort">Sort</button><button class="btn" id="loExport" disabled>Export</button><button class="btn dim" id="loRestore" hidden title="Put back the plugin dates the last Export set (the Morrowind.ini.dates-*.json it kept beside the Morrowind.ini)">Restore dates</button></div></div>
-<div class="orders">
-  <div class="lo-col"><h3>content= <span class="sp"></span><input type="text" class="lo-q" id="loQcontent" placeholder="Find...  (Enter: next)" spellcheck="false" title="Lights the plugins whose name has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears."><span class="qn" id="loQncontent"></span><span id="loCount"></span></h3><div class="lo-scroll"><ol id="loContent"><li class="empty">Sort to see the order.</li></ol></div></div>
-  <div class="lo-col"><h3>data= <span class="sp"></span><input type="text" class="lo-q" id="loQdata" placeholder="Find...  (Enter: next)" spellcheck="false" title="Lights the data folders whose line has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears."><span class="qn" id="loQndata"></span></h3><div class="lo-scroll"><ol id="loData"></ol></div></div>
-</div>
-<div class="lo-col"><h3>Warnings <span class="sp"></span><label><input type="checkbox" id="loText"> Full text</label></h3>
-  <div class="chips" id="loChips"></div><div class="lo-scroll" id="loWarn"><div class="empty">-</div></div></div>`;
+    const pick=(k,kind)=> kind==='plain'||kind==='text' ? null : wgEl('button',{class:'btn dim','data-pick':k,'data-kind':kind},'…');
+    const field=([k,label,kind])=> wgEl('div',{'data-f':k},
+      wgEl('label',{class:'f',for:'lo_'+k},label),
+      wgEl('div',{class:'row'}, kind==='text' ? wgEl('textarea',{id:'lo_'+k}) : wgEl('input',{type:'text',id:'lo_'+k}), pick(k,kind)));
+    // Whitespace beside a block is not drawn and is not kept; the space between the inline buttons
+    // and inside a heading is (the old template's indentation became these text nodes).
+    wgSet(el,
+      wgEl('div',{class:'lo-col'},
+        wgEl('h3',null,'Inputs'),
+        wgEl('div',{class:'lo-scroll'},
+          this.FIELDS.map(field),
+          wgEl('div',{class:'flags'}, this.FLAGS.map(([k,l])=>wgEl('label',{'data-f':k}, wgEl('input',{type:'checkbox',id:'lo_'+k}), ' '+l))),
+          wgEl('div',{id:'loMode',class:'empty',hidden:true}),
+          wgEl('label',{class:'f'},'Rule files'), wgEl('div',{id:'loAges',class:'empty'},'-'),
+          wgEl('div',{class:'row',style:'margin-top:4px;flex-wrap:wrap'},
+            wgEl('button',{class:'btn dim',id:'loUpRules',title:'Download the managed rule files again (each old one kept as a .bak)'},'Update rules'),
+            '\n    ',
+            wgEl('button',{class:'btn dim',id:'loUpYml',title:"Download MOMW's plugin-order.yml to the path above"},'Update plugin-order.yml'),
+            '\n    ',
+            wgEl('button',{class:'btn dim',id:'loUpData',title:"Fetch the list's data-path order to the data-paths cache above"},'Fetch data paths')),
+          wgEl('label',{class:'f'},'Rules of your own'),
+          wgEl('div',{class:'row'}, wgEl('button',{class:'btn dim',id:'loRuleOpen',title:'Write an mlox rule - every kind the guidelines describe - checked as you write it, and add it to your rule file'},'Rule maker...'))),
+        wgEl('div',{class:'acts'},
+          wgEl('button',{class:'btn',id:'loSort'},'Sort'),
+          wgEl('button',{class:'btn',id:'loExport',disabled:true},'Export'),
+          wgEl('button',{class:'btn dim',id:'loRestore',hidden:true,title:'Put back the plugin dates the last Export set (the Morrowind.ini.dates-*.json it kept beside the Morrowind.ini)'},'Restore dates'))),
+      wgEl('div',{class:'orders'},
+        wgEl('div',{class:'lo-col'},
+          wgEl('h3',null,'content= ', wgEl('span',{class:'sp'}),
+            wgEl('input',{type:'text',class:'lo-q',id:'loQcontent',placeholder:'Find...  (Enter: next)',spellcheck:'false',title:'Lights the plugins whose name has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears.'}),
+            wgEl('span',{class:'qn',id:'loQncontent'}), wgEl('span',{id:'loCount'})),
+          wgEl('div',{class:'lo-scroll'}, wgEl('ol',{id:'loContent'}, wgEl('li',{class:'empty'},'Sort to see the order.')))),
+        wgEl('div',{class:'lo-col'},
+          wgEl('h3',null,'data= ', wgEl('span',{class:'sp'}),
+            wgEl('input',{type:'text',class:'lo-q',id:'loQdata',placeholder:'Find...  (Enter: next)',spellcheck:'false',title:'Lights the data folders whose line has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears.'}),
+            wgEl('span',{class:'qn',id:'loQndata'})),
+          wgEl('div',{class:'lo-scroll'}, wgEl('ol',{id:'loData'})))),
+      wgEl('div',{class:'lo-col'},
+        wgEl('h3',null,'Warnings ', wgEl('span',{class:'sp'}), wgEl('label',null, wgEl('input',{type:'checkbox',id:'loText'}), ' Full text')),
+        wgEl('div',{class:'chips',id:'loChips'}),
+        wgEl('div',{class:'lo-scroll',id:'loWarn'}, wgEl('div',{class:'empty'},'-'))));
     document.body.appendChild(el);
     // The inputs, the orders and the warnings, resized by the bars between them.
     if(typeof WgSplit==='object'){
@@ -311,7 +329,7 @@ const WgLoadOrder={
     if(!rules.length){ box.textContent='-'; return; }
     try{
       const got=await Engine.call('loadorder_rule_ages',{rules});
-      box.innerHTML=got.map(([n,a])=>`<div>${loEsc(n)}: ${a==null? 'missing' : a+' day'+(a===1?'':'s')+' old'}</div>`).join('');
+      wgSet(box, got.map(([n,a])=>wgEl('div',null, n+': '+(a==null? 'missing' : a+' day'+(a===1?'':'s')+' old'))));
     }catch(e){ box.textContent=String(e.message||e); }
   },
 
@@ -397,18 +415,18 @@ const WgLoadOrder={
     for(const t of got.notes||[]) items.push({kind:'log', text:t});
     this.report=items;
     this.load({plain:got.kind, finalOrder:got.order, subset:[], masterProblems:[], dataOrder:got.data||[], dataResult:null});
-    if(got.kind!=='openmw') $('#loData').innerHTML='<li class="empty">'+(got.kind==='mo2'? 'MO2 orders the data folders: its mods by priority, the game\'s Data Files lowest.' : 'The game reads its one Data Files folder.')+'</li>';
+    if(got.kind!=='openmw') wgSet($('#loData'), wgEl('li',{class:'empty'}, got.kind==='mo2'? 'MO2 orders the data folders: its mods by priority, the game\'s Data Files lowest.' : 'The game reads its one Data Files folder.'));
     this.drawWarnings();
   },
 
   async sort(){
     const btn=$('#loSort'); btn.disabled=true;
-    $('#loContent').innerHTML='<li class="empty">Sorting...</li>';
+    wgSet($('#loContent'), wgEl('li',{class:'empty'},'Sorting...'));
     if(this.plainSetup()){
       try{ await this.sortPlain(); }
       catch(e){
         toast(String(e.message||e),'err',6000);
-        $('#loContent').innerHTML='<li class="empty">'+loEsc(String(e.message||e))+'</li>';
+        wgSet($('#loContent'), wgEl('li',{class:'empty'}, String(e.message||e)));
       }
       finally{ btn.disabled=false; }
       return;
@@ -425,13 +443,13 @@ const WgLoadOrder={
       this.report=got.report||[];
       if(got.refused){
         this.plan=null; toast(got.refused,'err',6000);
-        $('#loContent').innerHTML='<li class="empty">'+loEsc(got.refused)+'</li>';
+        wgSet($('#loContent'), wgEl('li',{class:'empty'}, String(got.refused)));
       }
       else this.load(got.plan);
       this.drawWarnings();
     }catch(e){
       toast(String(e.message||e),'err',6000);
-      $('#loContent').innerHTML='<li class="empty">'+loEsc(String(e.message||e))+'</li>';
+      wgSet($('#loContent'), wgEl('li',{class:'empty'}, String(e.message||e)));
     }
     finally{ btn.disabled=false; }
   },
@@ -492,7 +510,9 @@ const WgLoadOrder={
       const li=document.createElement('li');
       li.className=(r.on?'':'off')+cls(r)+(r.sel?' hit':'');
       li.dataset.i=i; li.dataset.key=text(r).toLowerCase();
-      li.innerHTML=`<input type="checkbox" ${r.on?'checked':''}><span>${loEsc(text(r))}</span>`;
+      const box=wgEl('input',{type:'checkbox'});
+      if(r.on) box.setAttribute('checked','');   // the attribute the template made, beside the property
+      wgSet(li, box, wgEl('span',null,text(r)));
       li.firstChild.onchange=e=>{ r.on=e.target.checked; this.drawOrders(); };
       li.addEventListener('pointerdown', e=>{
         if(e.target.tagName==='INPUT' || e.button!==0) return;
@@ -680,17 +700,18 @@ const WgLoadOrder={
     const box=$('#loWarn');
     if(this.showText){
       const rule='='.repeat(70);
-      box.innerHTML='<pre>'+loEsc(items.filter(i=>i.kind!=='log' && i.kind!=='scans' && i.kind!=='preview').map(i=>
-        i.kind==='section' ? '\n'+rule+'\n '+i.text+'\n'+rule : i.kind==='subsection' ? '\n--- '+i.text+' ---' : i.text).join('\n'))+'</pre>';
+      wgSet(box, wgEl('pre',null, // (an HTML parser drops one newline at the start of a <pre>: so did the old string)
+      items.filter(i=>i.kind!=='log' && i.kind!=='scans' && i.kind!=='preview').map(i=>
+        i.kind==='section' ? '\n'+rule+'\n '+i.text+'\n'+rule : i.kind==='subsection' ? '\n--- '+i.text+' ---' : i.text).join('\n').replace(/^\n/,'')));
       return;
     }
     const shown=warns.filter(w=>this.filter==='all' || w.warning===this.filter);
-    if(!shown.length){ box.innerHTML='<div class="empty">'+(items.length? 'No warnings.' : '-')+'</div>'; return; }
+    if(!shown.length){ wgSet(box, wgEl('div',{class:'empty'}, items.length? 'No warnings.' : '-')); return; }
     box.innerHTML='';
     for(const w of shown){
       const d=document.createElement('div');
       d.className='warn '+w.warning;
-      d.innerHTML=`<span class="kind">${loEsc(this.KINDS[w.warning]||w.warning)}</span>${loEsc(w.text.replace(/^\n+/,''))}`;
+      wgSet(d, wgEl('span',{class:'kind'}, this.KINDS[w.warning]||w.warning), w.text.replace(/^\n+/,''));
       if(w.names && w.names.length){
         const links=document.createElement('div');
         for(const n of w.names){

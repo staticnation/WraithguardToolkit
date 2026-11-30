@@ -1,0 +1,1022 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "lo-col"
+  },
+  "c": [
+   {
+    "t": "h3",
+    "c": [
+     "Inputs"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lo-scroll"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "data-f": "cfg"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_cfg"
+        },
+        "c": [
+         "openmw.cfg"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_cfg",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "file",
+           "data-pick": "cfg"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "customizations"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_customizations"
+        },
+        "c": [
+         "customizations.toml"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_customizations",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "file",
+           "data-pick": "customizations"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "subsetFile"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_subsetFile"
+        },
+        "c": [
+         "Subset file"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_subsetFile",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "file",
+           "data-pick": "subsetFile"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "scanDir"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_scanDir"
+        },
+        "c": [
+         "Mods folder (scanned into the sort)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_scanDir",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "dir",
+           "data-pick": "scanDir"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "rules"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_rules"
+        },
+        "c": [
+         "Rule files (one a line, mlox_base.txt first)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "textarea",
+          "a": {
+           "id": "lo_rules"
+          },
+          "p": {
+           "value": ""
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "pluginOrderYml"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_pluginOrderYml"
+        },
+        "c": [
+         "plugin-order.yml"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_pluginOrderYml",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "file",
+           "data-pick": "pluginOrderYml"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "listName"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_listName"
+        },
+        "c": [
+         "List name"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_listName",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "dataPathsCache"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_dataPathsCache"
+        },
+        "c": [
+         "Data-paths cache"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_dataPathsCache",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "file",
+           "data-pick": "dataPathsCache"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "groundcover"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_groundcover"
+        },
+        "c": [
+         "Groundcover (one a line)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "textarea",
+          "a": {
+           "id": "lo_groundcover"
+          },
+          "p": {
+           "value": ""
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "emitToml"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_emitToml"
+        },
+        "c": [
+         "Write customizations to (empty: back into customizations.toml)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_emitToml",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "save",
+           "data-pick": "emitToml"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "data-f": "userRules"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "class": "f",
+         "for": "lo_userRules"
+        },
+        "c": [
+         "Your rule file (the rule maker writes here)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "row"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_userRules",
+           "type": "text"
+          },
+          "p": {
+           "value": "",
+           "checked": false
+          }
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "data-kind": "save",
+           "data-pick": "userRules"
+          },
+          "c": [
+           "…"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "flags"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "data-f": "sortDataPaths"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_sortDataPaths",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " Sort data paths"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "subsetFromCfg"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_subsetFromCfg",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " Pull unmanaged entries from the cfg"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "noPredicateWarnings"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_noPredicateWarnings",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " No rule warnings"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "verbose"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_verbose",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " List every missing data path"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "writeCfg"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_writeCfg",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " Write openmw.cfg"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "dryRun"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_dryRun",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " Dry run"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "noBackup"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_noBackup",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " No backup"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "data-f": "plainMlox"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "lo_plainMlox",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         " Plain mlox: the whole load order by the rules, no MOMW list"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "empty",
+       "hidden": "",
+       "id": "loMode"
+      }
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "f"
+      },
+      "c": [
+       "Rule files"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "empty",
+       "id": "loAges"
+      },
+      "c": [
+       "-"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 4px; flex-wrap: wrap;"
+      },
+      "c": [
+       {
+        "t": "button",
+        "a": {
+         "class": "btn dim",
+         "id": "loUpRules",
+         "title": "Download the managed rule files again (each old one kept as a .bak)"
+        },
+        "c": [
+         "Update rules"
+        ]
+       },
+       " ",
+       {
+        "t": "button",
+        "a": {
+         "class": "btn dim",
+         "id": "loUpYml",
+         "title": "Download MOMW's plugin-order.yml to the path above"
+        },
+        "c": [
+         "Update plugin-order.yml"
+        ]
+       },
+       " ",
+       {
+        "t": "button",
+        "a": {
+         "class": "btn dim",
+         "id": "loUpData",
+         "title": "Fetch the list's data-path order to the data-paths cache above"
+        },
+        "c": [
+         "Fetch data paths"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "f"
+      },
+      "c": [
+       "Rules of your own"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row"
+      },
+      "c": [
+       {
+        "t": "button",
+        "a": {
+         "class": "btn dim",
+         "id": "loRuleOpen",
+         "title": "Write an mlox rule - every kind the guidelines describe - checked as you write it, and add it to your rule file"
+        },
+        "c": [
+         "Rule maker..."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "acts"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "id": "loSort"
+      },
+      "c": [
+       "Sort"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "disabled": "",
+       "id": "loExport"
+      },
+      "c": [
+       "Export"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim",
+       "hidden": "",
+       "id": "loRestore",
+       "title": "Put back the plugin dates the last Export set (the Morrowind.ini.dates-*.json it kept beside the Morrowind.ini)"
+      },
+      "c": [
+       "Restore dates"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orders"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "lo-col"
+    },
+    "c": [
+     {
+      "t": "h3",
+      "c": [
+       "content= ",
+       {
+        "t": "span",
+        "a": {
+         "class": "sp"
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "lo-q",
+         "id": "loQcontent",
+         "placeholder": "Find...  (Enter: next)",
+         "spellcheck": "false",
+         "title": "Lights the plugins whose name has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears.",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "qn",
+         "id": "loQncontent"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "id": "loCount"
+        }
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "lo-scroll"
+      },
+      "c": [
+       {
+        "t": "ol",
+        "a": {
+         "id": "loContent"
+        },
+        "c": [
+         {
+          "t": "li",
+          "a": {
+           "class": "empty"
+          },
+          "c": [
+           "Sort to see the order."
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lo-col"
+    },
+    "c": [
+     {
+      "t": "h3",
+      "c": [
+       "data= ",
+       {
+        "t": "span",
+        "a": {
+         "class": "sp"
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "lo-q",
+         "id": "loQdata",
+         "placeholder": "Find...  (Enter: next)",
+         "spellcheck": "false",
+         "title": "Lights the data folders whose line has this text. Enter goes to the next, Shift+Enter to the one before, Esc clears.",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "qn",
+         "id": "loQndata"
+        }
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "lo-scroll"
+      },
+      "c": [
+       {
+        "t": "ol",
+        "a": {
+         "id": "loData"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lo-col"
+  },
+  "c": [
+   {
+    "t": "h3",
+    "c": [
+     "Warnings ",
+     {
+      "t": "span",
+      "a": {
+       "class": "sp"
+      }
+     },
+     {
+      "t": "label",
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "loText",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Full text"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "chips",
+     "id": "loChips"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "lo-scroll",
+     "id": "loWarn"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "empty"
+      },
+      "c": [
+       "-"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

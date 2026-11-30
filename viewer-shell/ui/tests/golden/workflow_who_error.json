@@ -1,0 +1,11 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edBad hint"
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

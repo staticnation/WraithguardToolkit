@@ -1,0 +1,80 @@
+[
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "0",
+   "data-key": "/g/base"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "/g/base"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "1",
+   "data-key": "/g/b"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "/g/b"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "li",
+  "a": {
+   "class": "",
+   "data-i": "2",
+   "data-key": "/g/a"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "c": [
+     "/g/a"
+    ]
+   }
+  ]
+ }
+]
