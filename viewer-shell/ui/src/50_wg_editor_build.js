@@ -127,10 +127,14 @@ Object.assign(WgEditor, {
       if(t && typeof WgLog==='object' && WgLog.add)
         WgLog.add('Verify: reading the load order '+(t.read_ms/1000).toFixed(1)+' s, waiting for the Editor '+(t.lock_ms/1000).toFixed(1)+' s, checking '+(t.check_ms/1000).toFixed(1)+' s'+(t.parts?' (reading: waited '+(t.parts.wait_ms/1000).toFixed(1)+' s, ids '+(t.parts.ids_ms/1000).toFixed(1)+' s, settings '+(t.parts.settings_ms/1000).toFixed(1)+' s, dialogue '+(t.parts.dialogue_ms/1000).toFixed(1)+' s'+(t.cache?'; cache '+t.cache.mb+' MB, dropped '+t.cache.drops+'x':'')+')':''), 'warn');
     }
-    catch(e){ body.innerHTML='<div class="hint edBad">'+escHtml(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''))+'</div>'; return null; }
+    catch(e){ wgHint(body, String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''), 'edBad'); return null; }
     const sel=d.querySelector('#edVerCheck'), was=sel.value;
     const checks=[...new Set(this._verify.findings.map(f=>f.check))].sort();
-    sel.innerHTML='<option value="">Every check</option>'+checks.map(c=>'<option'+(c===was?' selected':'')+'>'+escHtml(c)+'</option>').join('');
+    wgSet(sel, wgEl('option', {value:''}, 'Every check'), checks.map(c=>{
+      const o=wgEl('option', null, c==null? '' : String(c));
+      if(c===was){ o.selected=true; o.setAttribute('selected',''); }
+      return o;
+    }));
     this.drawVerify();
     return this._verify;
   },
@@ -140,17 +144,26 @@ Object.assign(WgEditor, {
     const rows=v.findings.filter(f=>!only || f.check===only);
     const errs=v.findings.filter(f=>f.level==='error').length;
     // A placed copy or a new record is not checked, so a patch of only those has none to check.
-    const head='<div class="hint">'+(v.checked? v.checked+' record'+(v.checked===1?'':'s')+' checked' : 'No edited records to check (placed copies and new records are not checked)')+': '+
-      (v.findings.length? errs+' error'+(errs===1?'':'s')+', '+(v.findings.length-errs)+' warning'+(v.findings.length-errs===1?'':'s') : 'nothing found')+'</div>';
+    const tx=x=>x==null? '' : String(x);   // what escHtml(x) showed: nothing for a missing value
+    const headText=(v.checked? v.checked+' record'+(v.checked===1?'':'s')+' checked' : 'No edited records to check (placed copies and new records are not checked)')+': '+
+      (v.findings.length? errs+' error'+(errs===1?'':'s')+', '+(v.findings.length-errs)+' warning'+(v.findings.length-errs===1?'':'s') : 'nothing found');
     // A land border the patch opened can be mended: the cell takes its neighbour's border
     // (`editLandMend`).
     const torn=f=>f.tag==='LAND' && /^the border with /.test(String(f.message||''));
     const cells=[...new Set(v.findings.filter(torn).map(f=>f.id))];
-    const mendAll=cells.length>1? ' <button class="btn sm" id="edVerMendAll" title="Every cell with a torn border takes its neighbours\' border">Mend all borders ('+cells.length+')</button>' : '';
-    body.innerHTML=head.replace(/<\/div>$/, mendAll+'</div>')+(rows.length? '<table class="edVerTable"><thead><tr><th></th><th>Check</th><th>Record</th><th>Field</th><th>What is wrong</th></tr></thead><tbody>'+
-      rows.map((f,i)=>'<tr data-i="'+i+'" class="'+escHtml(f.level)+'" title="Double-click: open '+escHtml(f.id)+'"><td>'+(f.level==='error'? '✖' : '⚠')+'</td><td>'+escHtml(f.check)+'</td><td>'+escHtml((this.NAMES[f.tag]||f.tag)+' '+f.id)+'</td><td>'+escHtml(f.path)+'</td><td>'+escHtml(f.message)+
-        (torn(f)? ' <button class="btn sm" data-mend="'+i+'" title="This cell takes its neighbours\' border where the patch tore it">Mend</button>' : '')+'</td></tr>').join('')+
-      '</tbody></table>' : '');
+    // The mend-all control sits inside the head line, last.
+    const head=wgEl('div', {class:'hint'}, headText,
+      cells.length>1 && [' ', wgEl('button', {class:'btn sm', id:'edVerMendAll', title:'Every cell with a torn border takes its neighbours\' border'}, 'Mend all borders ('+cells.length+')')]);
+    wgSet(body, head, rows.length>0 &&
+      wgEl('table', {class:'edVerTable'},
+        wgEl('thead', null, wgEl('tr', null, wgEl('th'), wgEl('th', null, 'Check'), wgEl('th', null, 'Record'), wgEl('th', null, 'Field'), wgEl('th', null, 'What is wrong'))),
+        wgEl('tbody', null, rows.map((f,i)=>wgEl('tr', {'data-i':i, class:tx(f.level), title:'Double-click: open '+tx(f.id)},
+          wgEl('td', null, f.level==='error'? '✖' : '⚠'),
+          wgEl('td', null, tx(f.check)),
+          wgEl('td', null, (this.NAMES[f.tag]||f.tag)+' '+f.id),
+          wgEl('td', null, tx(f.path)),
+          wgEl('td', null, tx(f.message),
+            torn(f) && [' ', wgEl('button', {class:'btn sm', 'data-mend':i, title:'This cell takes its neighbours\' border where the patch tore it'}, 'Mend')]))))));
     body.querySelectorAll('button[data-mend]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); this.mendLand([rows[+b.dataset.mend].id]); });
     const ma=body.querySelector('#edVerMendAll'); if(ma) ma.onclick=()=>this.mendLand(cells);
     body.querySelectorAll('tr[data-i]').forEach(tr=>tr.ondblclick=()=>{
@@ -207,16 +220,27 @@ Object.assign(WgEditor, {
     let cur=pick!=null? pick : (r.use || names[0] || '');
     const draw=()=>{
       const s=r.setups[cur]||{content:[], script:''};
-      body.innerHTML=
-        '<div class="orirow"><span class="k">Setup</span><span class="v"><select id="edSetPick">'+
-          names.map(n=>'<option'+(n===cur?' selected':'')+'>'+escHtml(n)+'</option>').join('')+
-          '<option value=""'+(cur===''? ' selected' : '')+'>New setup…</option></select></span></div>'+
-        '<div class="orirow"><span class="k">Name</span><span class="v"><input id="edSetName" value="'+escHtml(cur)+'" placeholder="e.g. With my test mods"></span></div>'+
-        '<div class="orirow"><span class="k" title="Loaded before the test plugin, in this order; from the load order\'s data folders">Content files</span><span class="v"><textarea id="edSetContent" rows="4" placeholder="One plugin per line, e.g. Test Helpers.esp">'+escHtml(s.content.join('\n'))+'</textarea></span></div>'+
-        '<div class="orirow"><span class="k" title="Console commands, one per line, run once the game is in the cell">Start script</span><span class="v"><textarea id="edSetScript" rows="4" placeholder="e.g. tgm&#10;player->additem gold_001 1000">'+escHtml(s.script)+'</textarea></span></div>'+
-        '<div class="orirow"><span class="v"><label class="from"><input type="checkbox" id="edSetUse"'+(cur && r.use===cur? ' checked' : '')+'> Test in OpenMW uses it</label> '+
-          '<button class="btn sm" id="edSetSave">Save</button> '+
-          (cur? '<button class="btn sm dim" id="edSetDel">Delete</button>' : '')+'</span></div>';
+      // A textarea's text as markup made it: line breaks are LF, and one leading LF is dropped.
+      const ta=x=>String(x).replace(/\r\n?/g,'\n').replace(/^\n/,'');
+      const sels=(o,on)=>{ if(on){ o.selected=true; o.setAttribute('selected',''); } return o; };
+      const nameIn=wgEl('input', {id:'edSetName', value:cur, placeholder:'e.g. With my test mods'});
+      nameIn.setAttribute('value', cur);
+      const useIn=wgEl('input', {type:'checkbox', id:'edSetUse', checked:!!(cur && r.use===cur)});
+      if(cur && r.use===cur) useIn.setAttribute('checked','');
+      wgSet(body,
+        wgEl('div', {class:'orirow'}, wgEl('span', {class:'k'}, 'Setup'), wgEl('span', {class:'v'},
+          wgEl('select', {id:'edSetPick'},
+            names.map(n=>sels(wgEl('option', null, n), n===cur)),
+            sels(wgEl('option', {value:''}, 'New setup…'), cur==='')))),
+        wgEl('div', {class:'orirow'}, wgEl('span', {class:'k'}, 'Name'), wgEl('span', {class:'v'}, nameIn)),
+        wgEl('div', {class:'orirow'}, wgEl('span', {class:'k', title:'Loaded before the test plugin, in this order; from the load order\'s data folders'}, 'Content files'),
+          wgEl('span', {class:'v'}, wgEl('textarea', {id:'edSetContent', rows:'4', placeholder:'One plugin per line, e.g. Test Helpers.esp'}, ta(s.content.join('\n'))))),
+        wgEl('div', {class:'orirow'}, wgEl('span', {class:'k', title:'Console commands, one per line, run once the game is in the cell'}, 'Start script'),
+          wgEl('span', {class:'v'}, wgEl('textarea', {id:'edSetScript', rows:'4', placeholder:'e.g. tgm\nplayer->additem gold_001 1000'}, ta(s.script)))),
+        wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'},
+          wgEl('label', {class:'from'}, useIn, ' Test in OpenMW uses it'), ' ',
+          wgEl('button', {class:'btn sm', id:'edSetSave'}, 'Save'), ' ',
+          !!cur && wgEl('button', {class:'btn sm dim', id:'edSetDel'}, 'Delete'))));
       body.querySelector('#edSetPick').onchange=e=>{ cur=e.target.value; draw(); };
       body.querySelector('#edSetSave').onclick=async()=>{
         const name=body.querySelector('#edSetName').value.trim();
@@ -292,22 +316,24 @@ Object.assign(WgEditor, {
 
   drawPending(list){
     const body=this.pend && this.pend.querySelector('#edPendBody'); if(!body) return;
-    let h='<div class="hint">Wraithguard\'s patch pool: these changes and the conflict viewer\'s choices, written together from its Patch Builder. '+
-      'Saved as you go - a crash loses none of them.</div>';
-    if(!list.length) h+='<div class="hint">Nothing waiting.</div>';
+    const tx=x=>x==null? '' : String(x);   // what escHtml(x) showed: nothing for a missing value
+    const kids=[wgEl('div', {class:'hint'}, 'Wraithguard\'s patch pool: these changes and the conflict viewer\'s choices, written together from its Patch Builder. '+
+      'Saved as you go - a crash loses none of them.')];
+    if(!list.length) kids.push(wgEl('div', {class:'hint'}, 'Nothing waiting.'));
     for(const p of list){
-      h+='<div class="orisec">'+escHtml((this.NAMES[p.tag]||p.tag||p.type)+' - '+p.id)+'</div>';
-      if(p.whole) h+='<div class="orirow"><span class="v">the whole record from '+escHtml(p.whole)+'</span></div>';
+      kids.push(wgEl('div', {class:'orisec'}, (this.NAMES[p.tag]||p.tag||p.type)+' - '+p.id));
+      if(p.whole) kids.push(wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'}, 'the whole record from '+p.whole)));
       for(const c of p.changes.filter(c=>!(p.new && c.value==null)))
-        h+='<div class="orirow"><span class="k">'+escHtml(c.path)+'</span><span class="v">'+
-          escHtml('value' in c? JSON.stringify(c.value) : 'from '+c.plugin)+'</span></div>';
-      if(p.tag) h+='<div class="orirow"><span class="v"><button class="btn sm" data-open="'+escHtml(p.tag)+'" data-id="'+escHtml(p.id)+'">Open</button></span></div>';
-      else if(p.ref) h+='<div class="orirow"><span class="v"><button class="btn sm" data-ref="'+escHtml(JSON.stringify(p.ref))+'">Open</button></span></div>';
-      else if(p.new) h+='<div class="orirow"><span class="v"><button class="btn sm" data-ref="'+escHtml(JSON.stringify({cell:p.new.cell, uid:p.new.uid}))+'">Open</button></span></div>';
+        kids.push(wgEl('div', {class:'orirow'}, wgEl('span', {class:'k'}, tx(c.path)), wgEl('span', {class:'v'},
+          tx('value' in c? JSON.stringify(c.value) : 'from '+c.plugin))));
+      const open=attrs=>wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'}, wgEl('button', Object.assign({class:'btn sm'}, attrs), 'Open')));
+      if(p.tag) kids.push(open({'data-open':tx(p.tag), 'data-id':tx(p.id)}));
+      else if(p.ref) kids.push(open({'data-ref':JSON.stringify(p.ref)}));
+      else if(p.new) kids.push(open({'data-ref':JSON.stringify({cell:p.new.cell, uid:p.new.uid})}));
     }
-    h+='<div class="orirow" style="margin-top:8px"><span class="v">'+
-      '<button class="btn sm pri" id="edBuildHere" title="Write the patch from here: where it goes, Append or Replace, and the build\'s report">Build patch…</button></span></div>';
-    body.innerHTML=h;
+    kids.push(wgEl('div', {class:'orirow', style:'margin-top:8px'}, wgEl('span', {class:'v'},
+      wgEl('button', {class:'btn sm pri', id:'edBuildHere', title:'Write the patch from here: where it goes, Append or Replace, and the build\'s report'}, 'Build patch…'))));
+    wgSet(body, kids);
     body.querySelector('#edBuildHere').onclick=()=>this.showBuild();
     body.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>this.openRecord(b.dataset.open, b.dataset.id, null));
     body.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>this.openRef(JSON.parse(b.dataset.ref)));
@@ -340,7 +366,7 @@ Object.assign(WgEditor, {
     body.innerHTML='<div class="hint">Reading the pool…</div>';
     let info, list;
     try{ [info, list]=await Promise.all([this.ask('editBuildInfo', {}), this.refreshPending()]); }
-    catch(e){ body.innerHTML='<div class="hint">'+escHtml(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''))+'</div>'; return null; }
+    catch(e){ wgHint(body, String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''), null); return null; }
     this._buildInfo=info;
     this.drawBuild(info, list||[]);
     return info;
@@ -547,15 +573,17 @@ Object.assign(WgEditor, {
     if(!st || st.state!=='done'){
       go.disabled=false;
       const msg=st && st.error? st.error : 'The build did not finish';
-      done.innerHTML='<div class="hint edBad">'+escHtml(msg)+'</div>';
+      wgHint(done, msg, 'edBad');
       toast('The patch was not written: '+msg,'err',8000);
       return st;
     }
     const r=st.result;
-    done.innerHTML='<div class="hint edGood">'+escHtml(r.note).replace(/\n/g,'<br>')+'</div>'+
-      '<div class="orirow"><span class="v"><button class="btn sm" id="edBuildPreview" title="A new Cell Preview with the patch loaded last, on the cells it changes">Preview it in a new Cell Preview</button> '+
-      '<button class="btn sm" id="edBuildCopy" title="The patch\'s path, to the clipboard">Copy the path</button>'+
-      (r.backup? ' <button class="btn sm" id="edBuildReload" title="The viewer still draws the plugin as it was read: read the load order again, with the plugin as it is now (as long as a first load)">Read the load order again</button>' : '')+'</span></div>';
+    wgSet(done,
+      wgEl('div', {class:'hint edGood'}, wgLines(r.note==null? '' : r.note)),
+      wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'},
+        wgEl('button', {class:'btn sm', id:'edBuildPreview', title:'A new Cell Preview with the patch loaded last, on the cells it changes'}, 'Preview it in a new Cell Preview'), ' ',
+        wgEl('button', {class:'btn sm', id:'edBuildCopy', title:'The patch\'s path, to the clipboard'}, 'Copy the path'),
+        !!r.backup && [' ', wgEl('button', {class:'btn sm', id:'edBuildReload', title:'The viewer still draws the plugin as it was read: read the load order again, with the plugin as it is now (as long as a first load)'}, 'Read the load order again')])));
     const again=done.querySelector('#edBuildReload');
     if(again) again.onclick=async()=>{
       const cfg=String((window.__WG_VIEW__||{}).cfg||'');

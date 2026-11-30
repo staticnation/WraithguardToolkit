@@ -1,0 +1,32 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "Every check"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Leveled list",
+   "selected": false
+  },
+  "c": [
+   "Leveled list"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Missing ID",
+   "selected": false
+  },
+  "c": [
+   "Missing ID"
+  ]
+ }
+]

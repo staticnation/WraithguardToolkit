@@ -1,0 +1,85 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edPrevCard"
+  },
+  "c": [
+   {
+    "t": "canvas",
+    "a": {
+     "class": "edPrevCv none",
+     "height": "140",
+     "title": "\" data-hostile=\"1\" x=\"",
+     "width": "140"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edPrevInfo"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "div",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Weapon · placed 3×"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edWrap from"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edWrap from",
+       "title": "' data-hostile='1' x=' > Mod.esp"
+      },
+      "c": [
+       "' data-hostile='1' x=' › Mod.esp"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edDotTxt"
+      },
+      "c": [
+       "● changes waiting in the patch"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Double-click to open it; drag it into the render window to place one."
+  ]
+ }
+]

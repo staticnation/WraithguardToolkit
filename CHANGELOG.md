@@ -87,11 +87,27 @@
   lines and the hostile strings as plugin names, folders, warnings and notes (35). Golden files made on the
   string-built code, left as they were; a ticked plugin keeps its `checked` attribute beside the property, a
   log starting with a newline drops it as the old `<pre>` did, and three engine counts once written unescaped
-  are text now. `land_qol.test.js` and `lo_qol.test.js` build their own pages and now load `04_dom.js`. Left
-  as it was: the warning chips' `data-k`, the engine's warning kind written unescaped (see the plan). 22 places
+  are text now. `land_qol.test.js` and `lo_qol.test.js` build their own pages and now load `04_dom.js`. The
+  warning chips were left for slice 7. 22 places
   leave the baseline (196 -> 172; the ledger is 20 of 167). The sweep finds nothing; names 0, script keys 8,
   ids 59 (the seven gone are ids the page made in template strings, now seen); the assembled page parses.
   `boot.js` not run here.
+
+- **Slice 7: the Editor's menus, toolbar and preview cards and the build panels build their markup with calls,
+  and a Load order warning chip keeps its kind** (`51_wg_editor_ui.js`: menu items, the keys sheet, a list's
+  names to pick from, a popped-out window, the toolbar, the preview cards (`previewEl` replaces `previewHtml`)
+  and the placing banner; `50_wg_editor_build.js`: the Verify checks and results with Mend all, the launch
+  setups, the pending changes and the build's notes and errors; `59_wg_loadorder.js`: the warning chips). The
+  same DOM as before: `editor/editor_ui_dom.test.js` (17 golden files) and `editor/build_dom.test.js` (42), made
+  on the string-built code and left as they were, with the hostile strings as labels, ids, names, models,
+  plugins, setups, scripts, notes and errors; a note's lines and a setup script's first newline are drawn as
+  before. Fixed: a warning chip wrote the engine's warning kind into its `data-k` unescaped, so a kind with a
+  quote, `<` or `&` became markup or came back changed and its chip filtered nothing; the kind is a value now
+  (`loadorder_dom.test.js`: the ten hostile strings as kinds, each shown as text and filtering to itself; it
+  fails nine times on the old chip). The chips of ordinary kinds are as they were. Left: the drag thumbnail's
+  `src` (the page's own image URLs) and the build summary (`WgUI.sectionsHtml`). 17 places leave the baseline
+  (172 -> 155; the ledger is 11 of 151). The sweep finds nothing; names 0, ids 59, script keys 8; the
+  assembled page parses. `boot.js` not run here.
 
 ## 5.0.6
 

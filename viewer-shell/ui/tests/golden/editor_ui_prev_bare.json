@@ -1,0 +1,94 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edPrevCard"
+  },
+  "c": [
+   {
+    "t": "canvas",
+    "a": {
+     "class": "edPrevCv none",
+     "height": "96",
+     "title": "",
+     "width": "96"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edPrevInfo"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "bare_one"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "XXXX"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edPrevBtns"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-pv": "open",
+     "title": "Open the record (double-click the row does the same)"
+    },
+    "c": [
+     "Open"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-pv": "place",
+     "title": "A new reference of it at the view's pivot (drag the picture into the render window to put it where you let go)"
+    },
+    "c": [
+     "Place"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-pv": "uses",
+     "title": "Every record that names it, and the cells it is placed in"
+    },
+    "c": [
+     "Use Report"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-pv": "x",
+     "title": "Close the preview"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ }
+]

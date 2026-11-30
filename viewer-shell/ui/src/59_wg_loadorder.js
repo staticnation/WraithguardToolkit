@@ -694,8 +694,9 @@ const WgLoadOrder={
     const counts={};
     for(const w of warns) counts[w.warning]=(counts[w.warning]||0)+1;
     const chips=$('#loChips');
-    chips.innerHTML=['all',...Object.keys(counts)].map(k=>
-      `<span class="chip${this.filter===k?' on':''}" data-k="${k}">${k==='all'?'All ('+warns.length+')':loEsc(this.KINDS[k]||k)+' ('+counts[k]+')'}</span>`).join('');
+    // The kind is the engine's tag: a value, so the filter gets back the kind it was given.
+    wgSet(chips, ['all',...Object.keys(counts)].map(k=>
+      wgEl('span',{class:'chip'+(this.filter===k?' on':''),'data-k':k}, k==='all'?'All ('+warns.length+')':(this.KINDS[k]||k)+' ('+counts[k]+')')));
     for(const c of chips.querySelectorAll('.chip')) c.onclick=()=>{ this.filter=c.dataset.k; this.drawWarnings(); };
     const box=$('#loWarn');
     if(this.showText){

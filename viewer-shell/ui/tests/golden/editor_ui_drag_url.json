@@ -1,0 +1,15 @@
+[
+ {
+  "t": "img",
+  "a": {
+   "alt": "",
+   "src": "data:image/png;base64,AAAA"
+  }
+ },
+ {
+  "t": "span",
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ }
+]

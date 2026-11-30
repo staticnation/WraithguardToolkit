@@ -1,0 +1,163 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "1 record checked: 0 errors, 2 warnings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edVerTable"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "c": [
+         "Check"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "What is wrong"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "0",
+       "title": "Double-click: open (1, 2)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Land"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "LAND (1, 2)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "heights"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "the border with the east ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-mend": "0",
+           "title": "This cell takes its neighbours' border where the patch tore it"
+          },
+          "c": [
+           "Mend"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "1",
+       "title": "Double-click: open (1, 2)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Land"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "LAND (1, 2)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "heights"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "the border with the north ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-mend": "1",
+           "title": "This cell takes its neighbours' border where the patch tore it"
+          },
+          "c": [
+           "Mend"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,141 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "3 records checked: 1 error, 1 warning"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edVerTable"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "c": [
+         "Check"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "What is wrong"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "0",
+       "title": "Double-click: open fargoth"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Missing ID"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "NPC fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "script"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "names NoSuch"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "1",
+       "title": "Double-click: open l_gold"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Leveled list"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "ZZZZ l_gold"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "items"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "empty"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

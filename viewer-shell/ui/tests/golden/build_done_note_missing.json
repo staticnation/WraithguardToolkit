@@ -1,0 +1,47 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edGood hint"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildPreview",
+       "title": "A new Cell Preview with the patch loaded last, on the cells it changes"
+      },
+      "c": [
+       "Preview it in a new Cell Preview"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildCopy",
+       "title": "The patch's path, to the clipboard"
+      },
+      "c": [
+       "Copy the path"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,73 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edGood hint"
+  },
+  "c": [
+   "Appended to the file.",
+   {
+    "t": "br"
+   },
+   "Two records were new.",
+   {
+    "t": "br"
+   },
+   {
+    "t": "br"
+   },
+   "Backup kept."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildPreview",
+       "title": "A new Cell Preview with the patch loaded last, on the cells it changes"
+      },
+      "c": [
+       "Preview it in a new Cell Preview"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildCopy",
+       "title": "The patch's path, to the clipboard"
+      },
+      "c": [
+       "Copy the path"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildReload",
+       "title": "The viewer still draws the plugin as it was read: read the load order again, with the plugin as it is now (as long as a first load)"
+      },
+      "c": [
+       "Read the load order again"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

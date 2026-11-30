@@ -1,0 +1,389 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Wraithguard's patch pool: these changes and the conflict viewer's choices, written together from its Patch Builder. Saved as you go - a crash loses none of them."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> - <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"<b data-hostile=\\\"1\\\">x</b>\",\"origin\":\"<b data-hostile=\\\"1\\\">x</b>\",\"refr\":0}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\"> - <img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"<img src=x onerror=\\\"1\\\" data-hostile=\\\"1\\\">\",\"origin\":\"<img src=x onerror=\\\"1\\\" data-hostile=\\\"1\\\">\",\"refr\":1}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\" - \" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"\\\" data-hostile=\\\"1\\\" x=\\\"\",\"origin\":\"\\\" data-hostile=\\\"1\\\" x=\\\"\",\"refr\":2}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "' data-hostile='1' x=' - ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"' data-hostile='1' x='\",\"origin\":\"' data-hostile='1' x='\",\"refr\":3}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\"> - </td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"</td></tr></table></div><td data-hostile=\\\"1\\\">\",\"origin\":\"</td></tr></table></div><td data-hostile=\\\"1\\\">\",\"refr\":4}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script> - <script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"<script data-hostile=\\\"1\\\">1</script>\",\"origin\":\"<script data-hostile=\\\"1\\\">1</script>\",\"refr\":5}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;\",\"origin\":\"&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;\",\"refr\":6}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "a&b&amp;c&#60; - a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"a&b&amp;c&#60;\",\"origin\":\"a&b&amp;c&#60;\",\"refr\":7}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "javascript:void(0)// - javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"javascript:void(0)//\",\"origin\":\"javascript:void(0)//\",\"refr\":8}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "line one line two - line one line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-ref": "{\"cell\":\"line one\\nline two\",\"origin\":\"line one\\nline two\",\"refr\":9}"
+      },
+      "c": [
+       "Open"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow",
+   "style": "margin-top: 8px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edBuildHere",
+       "title": "Write the patch from here: where it goes, Append or Replace, and the build's report"
+      },
+      "c": [
+       "Build patch…"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

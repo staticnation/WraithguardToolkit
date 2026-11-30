@@ -170,6 +170,14 @@ module.exports = async (t) => {
     p.L.report = [{ kind: 'line', text: 'x', warning: 'k' + h.text.replace(/[^\w]/g, ''), names: [] }];
     p.L.filter = 'all'; p.L.drawWarnings();
     H.inert(t, 'warning kind (word chars), ' + h.id, p.$('#wgLO'));
+    // The kind itself, whatever it holds: a value on its chip, and the chip filters to it (the
+    // string-built chip read it as markup: a quote ended the attribute, an entity came back decoded).
+    p.L.report = [{ kind: 'line', text: 'odd kind', warning: h.text, names: [] }, { kind: 'line', text: 'a rule', warning: 'rule', names: [] }];
+    p.L.filter = 'all'; p.L.drawWarnings();
+    H.inert(t, 'warning kind, ' + h.id, p.$('#wgLO'), [h.text]);
+    const chip = [...p.$('#loChips').querySelectorAll('.chip')].find((c) => c.dataset.k === h.text);
+    t.ok(!!chip, 'the chip holds the kind whole: ' + h.id);
+    if (chip) { chip.onclick(); t.ok(p.L.filter === h.text && p.$('#loWarn').textContent.includes('odd kind') && !p.$('#loWarn').textContent.includes('a rule'), 'and filters to it: ' + h.id); }
     // the engine's own error line
     const e = mk(null, { loadorder_plain_sort: () => { throw new Error(h.text); } });
     e.set('#lo_cfg', 'mo2:C:/MO2|Main');

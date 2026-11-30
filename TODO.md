@@ -26,12 +26,31 @@ or because it waits on something outside the code:
 - **F5's edges:** a plugin written over in place is accepted when it exists and is named as a plugin (the
   writers read it as one first); the Editor's preview setup is written beside the openmw.cfg the page names,
   under the program's own name. Reads are not limited (the page names what to show).
-- **The innerHTML lint keeps its 205 known places** (`ui/tests/html_sinks.baseline.json`); they were read
-  as escaped or the page's own text, not proven so. Since 2026-11-27 `npm run taint` (`ui/tests/taint_sweep.js`)
-  runs every Editor test with markup in the answers in five forms and `editor/markup_names.test.js` does it per
-  name for the Load order page; they reach 46 of the 198 statements (`html_sinks.coverage.json`), the rest are
-  unverified. Converting them to DOM calls, a view at a time with its DOM kept as a golden file:
-  `viewer-shell/DOM-API-PLAN.md`.
+- **The innerHTML lint keeps 155 known places** (`ui/tests/html_sinks.baseline.json`; 205 before the DOM API
+  slices); they were read as escaped or the page's own text, not proven so. `npm run taint`
+  (`ui/tests/taint_sweep.js`) runs every Editor test with markup in the answers in five forms; it reaches 11 of
+  the 151 places it knows (`html_sinks.coverage.json`), the rest are unverified. Converting them to DOM calls, a
+  view at a time with its DOM kept as a golden file: `viewer-shell/DOM-API-PLAN.md` (slices 1-7 done on
+  2026-11-30, Phase 2 with them: `CHANGELOG.md`, Unreleased). Open from those slices:
+  - **The drag thumbnail's `src`** (`51_wg_editor_ui.js` `dragStart`): `'<img src="'+url+'">'`, the url
+    unescaped. The urls are the page's own (`canvas.toDataURL()`, a texture's blob or data URL), so nothing a
+    mod names reaches it today; `wgEl('img', {src:url, alt:''})` draws the same (the goldens for both cases are
+    in `editor_ui_dom.test.js`) and makes it a value. Left because it changes the old code's behavior for an
+    odd url: Static's call, not blocking.
+  - **The build summary** (`50_wg_editor_build.js` `drawBuild`, `body.innerHTML=h`) is built by
+    `WgUI.sectionsHtml`, which other views use too: convert it with those views.
+  - **`boot.js` not run** for slices 1-7: the page's start-up in the app, which the tests do not load.
+  - **Not driven by the new tests:** the Load order page after a successful MOMW (non-plain) sort; Workflow's
+    engine counts (`r.count`, `r.scripts`, a script line) and the Editor preview's placed count as hostile strings (they were written unescaped and
+    are text now: numbers from the engine either way).
+  - **`moreHtml`** (`50_wg_editor_objects.js`) stays for the Dialogue topics list; take it out when that list
+    is built with calls (`moreEl` is its twin, `editor/more_dom.test.js`).
+  - **A `style` given to `wgEl`** goes through `cssText`, so the attribute's text is the browser's form of it
+    (`margin-top: 4px; flex-wrap: wrap;`), not the literal the string had. The goldens compare `cssText` and it
+    draws the same; a selector on a `style` attribute's text would notice (none: the page's two `[style]` selectors only
+    ask that it is there).
+  - **Left as literals** (the lint allows them, the page's own text): Land's texture tip card, the Load order
+    hint and clears, Workflow's "Reading..." and "Searching every record..." lines and its search shell.
 - **The Lua worker** has a time limit, not a memory one: a script's allocations in C are bounded by the
   prelude's memory check between instructions and by the worker's own cap (2 GB, `luaproc::cap_memory`).
   With LuaJIT's compiler on (2026-11-23), a compiled loop is past the hook's checks and runs until the

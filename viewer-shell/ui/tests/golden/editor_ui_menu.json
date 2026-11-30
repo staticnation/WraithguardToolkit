@@ -1,0 +1,491 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edFlyHead"
+  },
+  "c": [
+   "Heading"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Plain"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Plain with a key"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "Ctrl+K"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-checked": "true",
+   "class": "it",
+   "role": "menuitemcheckbox"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    },
+    "c": [
+     "✓"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Checked box"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-checked": "false",
+   "class": "it",
+   "role": "menuitemcheckbox"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Unchecked box"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-checked": "true",
+   "class": "it",
+   "role": "menuitemradio"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    },
+    "c": [
+     "●"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Radio on"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-checked": "false",
+   "class": "it",
+   "role": "menuitemradio"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Radio off"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "hr",
+  "a": {
+   "class": "edQsep"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it off",
+   "title": "Why it is off"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Off"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "info it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Info line"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "F1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it sub"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "Sub"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "ar"
+    },
+    "c": [
+     "▸"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edFly edFlySub ori"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "it"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "ck"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "lb"
+        },
+        "c": [
+         "Inner"
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "kb"
+        },
+        "c": [
+         "X"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "aria-checked": "true",
+       "class": "it",
+       "role": "menuitemcheckbox"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "ck"
+        },
+        "c": [
+         "✓"
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "lb"
+        },
+        "c": [
+         "Inner checked"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "title": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-checked": "true",
+   "class": "it",
+   "role": "menuitemradio"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    },
+    "c": [
+     "●"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "ck"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "lb"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "kb"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ }
+]

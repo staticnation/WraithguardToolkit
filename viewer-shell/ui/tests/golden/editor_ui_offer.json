@@ -1,0 +1,86 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "alpha",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "beta",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<b data-hostile=\"1\">x</b>",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "\" data-hostile=\"1\" x=\"",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "' data-hostile='1' x='",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "</td></tr></table></div><td data-hostile=\"1\">",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<script data-hostile=\"1\">1</script>",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "a&b&amp;c&#60;",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "javascript:void(0)//",
+   "selected": false
+  }
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "line one\nline two",
+   "selected": false
+  }
+ }
+]

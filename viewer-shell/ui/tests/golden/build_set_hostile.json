@@ -1,0 +1,316 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Setup"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "id": "edSetPick"
+      },
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "\" data-hostile=\"1\" x=\"",
+         "selected": true
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "selected": false
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "' data-hostile='1' x='",
+         "selected": false
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "</td></tr></table></div><td data-hostile=\"1\">",
+         "selected": false
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<b data-hostile=\"1\">x</b>",
+         "selected": false
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "selected": false
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<script data-hostile=\"1\">1</script>",
+         "selected": false
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "a&b&amp;c&#60;",
+         "selected": false
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "javascript:void(0)//",
+         "selected": false
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "line one line two",
+         "selected": false
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": false
+        },
+        "c": [
+         "New setup…"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Name"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "edSetName",
+       "placeholder": "e.g. With my test mods"
+      },
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "Loaded before the test plugin, in this order; from the load order's data folders"
+    },
+    "c": [
+     "Content files"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "textarea",
+      "a": {
+       "id": "edSetContent",
+       "placeholder": "One plugin per line, e.g. Test Helpers.esp",
+       "rows": "4"
+      },
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"\n' data-hostile='1' x='"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "Console commands, one per line, run once the game is in the cell"
+    },
+    "c": [
+     "Start script"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "textarea",
+      "a": {
+       "id": "edSetScript",
+       "placeholder": "e.g. tgm\nplayer->additem gold_001 1000",
+       "rows": "4"
+      },
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\""
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "edSetUse",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " Test in OpenMW uses it"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edSetSave"
+      },
+      "c": [
+       "Save"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "id": "edSetDel"
+      },
+      "c": [
+       "Delete"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

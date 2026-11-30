@@ -1,0 +1,66 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edGood hint"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> | <img src=x onerror=\"1\" data-hostile=\"1\"> | \" data-hostile=\"1\" x=\" | ' data-hostile='1' x=' | </td></tr></table></div><td data-hostile=\"1\"> | <script data-hostile=\"1\">1</script> | &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; | a&b&amp;c&#60; | javascript:void(0)// | line one",
+   {
+    "t": "br"
+   },
+   "line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildPreview",
+       "title": "A new Cell Preview with the patch loaded last, on the cells it changes"
+      },
+      "c": [
+       "Preview it in a new Cell Preview"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildCopy",
+       "title": "The patch's path, to the clipboard"
+      },
+      "c": [
+       "Copy the path"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildReload",
+       "title": "The viewer still draws the plugin as it was read: read the load order again, with the plugin as it is now (as long as a first load)"
+      },
+      "c": [
+       "Read the load order again"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,69 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDragBar orihead"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edPanTools"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-pan": "fold",
+       "title": "Fold the panel to its title bar, or open it again (double-click the title bar does the same)"
+      },
+      "c": [
+       "▾"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-pan": "dock",
+       "title": "Where the panel sits: over the render window, or docked in a column beside it. Drag the title bar to move it; let go on the window's right edge, or on the Object Window column's edge, to dock it"
+      },
+      "c": [
+       "⧉"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-popback": "1",
+     "title": "Put it back in the column"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "oribody"
+  }
+ }
+]

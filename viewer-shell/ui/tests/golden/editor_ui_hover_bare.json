@@ -1,0 +1,51 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edPrevCard"
+  },
+  "c": [
+   {
+    "t": "canvas",
+    "a": {
+     "class": "edPrevCv none",
+     "height": "140",
+     "title": "",
+     "width": "140"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edPrevInfo"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "bare_one"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "XXXX"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Double-click to open it."
+  ]
+ }
+]

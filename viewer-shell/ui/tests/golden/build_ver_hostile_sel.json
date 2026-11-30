@@ -1,0 +1,122 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "Every check"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "\" data-hostile=\"1\" x=\"",
+   "selected": false
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   "selected": false
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "' data-hostile='1' x='",
+   "selected": false
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "</td></tr></table></div><td data-hostile=\"1\">",
+   "selected": false
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<b data-hostile=\"1\">x</b>",
+   "selected": false
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   "selected": false
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "<script data-hostile=\"1\">1</script>",
+   "selected": false
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Land",
+   "selected": false
+  },
+  "c": [
+   "Land"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "a&b&amp;c&#60;",
+   "selected": false
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "javascript:void(0)//",
+   "selected": false
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "line one line two",
+   "selected": false
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

@@ -1,0 +1,236 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Setup"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "id": "edSetPick"
+      },
+      "p": {
+       "value": "Alpha"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "Alpha",
+         "selected": true
+        },
+        "c": [
+         "Alpha"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "Zed",
+         "selected": false
+        },
+        "c": [
+         "Zed"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": false
+        },
+        "c": [
+         "New setup…"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Name"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "edSetName",
+       "placeholder": "e.g. With my test mods"
+      },
+      "p": {
+       "value": "Alpha",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "Loaded before the test plugin, in this order; from the load order's data folders"
+    },
+    "c": [
+     "Content files"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "textarea",
+      "a": {
+       "id": "edSetContent",
+       "placeholder": "One plugin per line, e.g. Test Helpers.esp",
+       "rows": "4"
+      },
+      "p": {
+       "value": ""
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "Console commands, one per line, run once the game is in the cell"
+    },
+    "c": [
+     "Start script"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "textarea",
+      "a": {
+       "id": "edSetScript",
+       "placeholder": "e.g. tgm\nplayer->additem gold_001 1000",
+       "rows": "4"
+      },
+      "p": {
+       "value": ""
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "edSetUse",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Test in OpenMW uses it"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edSetSave"
+      },
+      "c": [
+       "Save"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "id": "edSetDel"
+      },
+      "c": [
+       "Delete"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

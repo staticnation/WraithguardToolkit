@@ -1,0 +1,29 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "Every check"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "C",
+   "selected": false
+  },
+  "c": [
+   "C"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": false
+  }
+ }
+]

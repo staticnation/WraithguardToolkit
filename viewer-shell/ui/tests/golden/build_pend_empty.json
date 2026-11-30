@@ -1,0 +1,48 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Wraithguard's patch pool: these changes and the conflict viewer's choices, written together from its Patch Builder. Saved as you go - a crash loses none of them."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Nothing waiting."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow",
+   "style": "margin-top: 8px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri sm",
+       "id": "edBuildHere",
+       "title": "Write the patch from here: where it goes, Append or Replace, and the build's report"
+      },
+      "c": [
+       "Build patch…"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

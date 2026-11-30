@@ -1,0 +1,574 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "10 records checked: 5 errors, 7 warnings ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edVerMendAll",
+     "title": "Every cell with a torn border takes its neighbours' border"
+    },
+    "c": [
+     "Mend all borders (2)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edVerTable"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "c": [
+         "Check"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "What is wrong"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "0",
+       "title": "Double-click: open <b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b> <b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "<img data-hostile=\"1\"> onerror=\"1\" src=x",
+       "data-i": "1",
+       "title": "Double-click: open <img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\"> <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "2",
+       "title": "Double-click: open \" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\" \" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "' data-hostile='1' x='",
+       "data-i": "3",
+       "title": "Double-click: open ' data-hostile='1' x='"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x=' ' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "4",
+       "title": "Double-click: open </td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\"> </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "<script data-hostile=\"1\">1</script>",
+       "data-i": "5",
+       "title": "Double-click: open <script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script> <script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "6",
+       "title": "Double-click: open &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "a&b&amp;c&#60;",
+       "data-i": "7",
+       "title": "Double-click: open a&b&amp;c&#60;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60; a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "8",
+       "title": "Double-click: open javascript:void(0)//"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)// javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "line one two",
+       "data-i": "9",
+       "title": "Double-click: open line one\nline two"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "10",
+       "title": "Double-click: open <b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Land"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "LAND <b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "heights"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "the border with <img src=x onerror=\"1\" data-hostile=\"1\"> ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-mend": "10",
+           "title": "This cell takes its neighbours' border where the patch tore it"
+          },
+          "c": [
+           "Mend"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "11",
+       "title": "Double-click: open <img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Land"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "LAND <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "heights"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "the border with \" data-hostile=\"1\" x=\" ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-mend": "11",
+           "title": "This cell takes its neighbours' border where the patch tore it"
+          },
+          "c": [
+           "Mend"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

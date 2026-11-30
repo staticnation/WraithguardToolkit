@@ -1,0 +1,157 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "2 records checked: 1 error, 2 warnings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edVerTable"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "c": [
+         "Check"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Record"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "What is wrong"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-i": "0",
+       "title": "Double-click: open x"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "c": [
+         "NPC x"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "error",
+       "data-i": "1",
+       "title": "Double-click: open y"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "✖"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "C"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "undefined y"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "warning",
+       "data-i": "2",
+       "title": "Double-click: open "
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "⚠"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "c": [
+         "undefined undefined"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

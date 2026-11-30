@@ -185,8 +185,8 @@ const WgUI={
       el.className='it'+(it.info? ' info' : it.disabled? ' off' : '')+(it.sub? ' sub' : '');
       if(it.title) el.title=it.title;
       if(it.checked!==undefined){ el.setAttribute('role', it.radio? 'menuitemradio' : 'menuitemcheckbox'); el.setAttribute('aria-checked', it.checked? 'true' : 'false'); }
-      el.innerHTML='<span class="ck">'+(it.checked? (it.radio? '●' : '✓') : '')+'</span><span class="lb">'+escHtml(it.label)+'</span>'+
-        (it.key? '<span class="kb">'+escHtml(it.key)+'</span>' : '')+(it.sub? '<span class="ar">▸</span>' : '');
+      wgSet(el, wgEl('span', {class:'ck'}, it.checked? (it.radio? '●' : '✓') : ''), wgEl('span', {class:'lb'}, it.label),
+        it.key? wgEl('span', {class:'kb'}, it.key) : null, it.sub? wgEl('span', {class:'ar'}, '▸') : null);
       if(it.sub){
         const sub=this.menuEl(it.sub);
         sub.classList.add('edFlySub');
@@ -215,10 +215,9 @@ const WgUI={
     }
     const m=document.createElement('div');
     m.className='edFly ori edFlyRoot edKeys';
-    m.innerHTML='<div class="edKeysTop"><input class="fld" type="search" placeholder="Filter the keys" spellcheck="false"></div>'+
-      '<div class="edKeysCols">'+secs.map(s=>'<section class="edKeysSec"><div class="edFlyHead">'+escHtml(s.head)+'</div>'+
-        s.items.map(it=>'<div class="it info"><span class="lb">'+escHtml(it.label)+'</span><span class="kb">'+escHtml(it.key||'')+'</span></div>').join('')+
-        '</section>').join('')+'</div>';
+    wgSet(m, wgEl('div', {class:'edKeysTop'}, wgEl('input', {class:'fld', type:'search', placeholder:'Filter the keys', spellcheck:'false'})),
+      wgEl('div', {class:'edKeysCols'}, secs.map(s=>wgEl('section', {class:'edKeysSec'}, wgEl('div', {class:'edFlyHead'}, s.head),
+        s.items.map(it=>wgEl('div', {class:'it info'}, wgEl('span', {class:'lb'}, it.label), wgEl('span', {class:'kb'}, it.key||'')))))));
     const opener=document.activeElement;
     m._wgReturn=opener && opener!==document.body? opener : null;
     document.body.appendChild(m);
@@ -278,7 +277,7 @@ const WgUI={
       inp.setAttribute('list', dl.id);
       inp._offer=dl;
     }
-    dl.innerHTML=[...new Set(list)].slice(0, 2000).map(v=>'<option value="'+escHtml(v)+'">').join('');
+    wgSet(dl, [...new Set(list)].slice(0, 2000).map(v=>wgEl('option', {value:String(v==null? '' : v)})));
     return dl;
   },
 
@@ -598,8 +597,8 @@ const WgUI={
         w=document.createElement('div');
         w.id=id; w.className='ori edPopout';
         const title=(p.querySelector('.edHead b')||{}).textContent||'Pane';
-        w.innerHTML='<div class="orihead"><b>'+escHtml(title)+'</b><span style="flex:1"></span>'+
-          '<button class="btn dim ic" data-popback="1" title="Put it back in the column">&#x2715;</button></div><div class="oribody"></div>';
+        wgSet(w, wgEl('div', {class:'orihead'}, wgEl('b', null, title), wgEl('span', {style:'flex:1'}),
+          wgEl('button', {class:'btn dim ic', 'data-popback':'1', title:'Put it back in the column'}, '\u2715')), wgEl('div', {class:'oribody'}));
         w.querySelector('[data-popback]').onclick=()=>this.popPane(p, false);
         this.mount(w);
       }
@@ -700,33 +699,33 @@ const WgUI={
     if(!host) return null;
     const t=document.createElement('div');
     t.id='edTools';
-    const b=(id, glyph, label, title)=>'<button class="btn sm edTb" data-tb="'+id+'" title="'+escHtml(title)+'"><span class="g">'+glyph+'</span><span class="l">'+escHtml(label)+'</span></button>';
-    t.innerHTML=
-      '<span class="edTbGrip" title="Drag to move the toolbar; double-click to put it back across the top of the window; right-click for where it docks">⋮⋮</span>'+
-      '<span class="grp" data-g="win"></span><span class="sepv"></span>'+
-      '<span class="grp" data-g="sel">'+
-        b('record', '✎', 'Record', 'Edit the selected object\'s base record (F2)')+
-        b('ref', '⌖', 'Reference', 'Edit the selected placed object: where it stands, owner, lock, trap (F3)')+
-        b('uses', '⇶', 'Uses', 'The selected object\'s record: every record that names it, and the cells it is placed in (Use Report)')+
-        b('drop', '⤓', 'Drop', 'Drop the selected object onto what is under it (F)')+
-        b('phys', '☄', 'Physics', 'Physics: drop, blast, throw or scatter objects and let them come to rest on what is around them, then keep where they landed')+
-        b('dup', '⧉', 'Duplicate', 'A new reference of the same record beside the selected one')+
-        b('hide', '◌', 'Hide', 'Hide the selected object (layer "Hidden"; Layers brings it back)')+
-        b('del', '✕', 'Delete', 'Delete the selected reference (one the patch made is taken back out of it)')+
-      '</span><span class="sepv"></span>'+
-      '<span class="grp" data-g="snap">'+
-        b('undo', '↶', 'Undo', 'Take back the last change to the patch pool - a field, a move, a path grid, a placed or deleted object, a moved response (Ctrl+Z)')+
-        b('redo', '↷', 'Redo', 'Make it again (Ctrl+Y)')+
-        b('grid', '#', 'Grid', 'Snap to grid: moves and placing land on the grid (G). The size is in Transform')+
-        b('angle', '∠', 'Angle', 'Snap to angle: turns go in steps (Shift+G). The step is in Transform')+
-      '</span><span class="sepv"></span>'+
-      '<span class="grp" data-g="fly">'+
-        b('xform', '⟲', 'Transform ▾', 'How drags move and turn objects, and how far a nudge goes')+
-        b('view', '◐', 'View ▾', 'The render window: landscape, hidden objects, layers, QuickStart')+
-        b('ori', 'ⓘ', 'ORI', 'Show or hide the inspector (ORI) when you pick an object (I). Picking still selects')+
-        b('tfh', '☷', 'Full help', 'Show or hide the full help panel (TFH) beside it (Shift+I)')+
-        b('help', '?', 'Keys', 'The Editor\'s keys and mouse')+
-      '</span>';
+    const b=(id, glyph, label, title)=>wgEl('button', {class:'btn sm edTb', 'data-tb':id, title}, wgEl('span', {class:'g'}, glyph), wgEl('span', {class:'l'}, label));
+    wgSet(t,
+      wgEl('span', {class:'edTbGrip', title:'Drag to move the toolbar; double-click to put it back across the top of the window; right-click for where it docks'}, '⋮⋮'),
+      wgEl('span', {class:'grp', 'data-g':'win'}), wgEl('span', {class:'sepv'}),
+      wgEl('span', {class:'grp', 'data-g':'sel'},
+        b('record', '✎', 'Record', 'Edit the selected object\'s base record (F2)'),
+        b('ref', '⌖', 'Reference', 'Edit the selected placed object: where it stands, owner, lock, trap (F3)'),
+        b('uses', '⇶', 'Uses', 'The selected object\'s record: every record that names it, and the cells it is placed in (Use Report)'),
+        b('drop', '⤓', 'Drop', 'Drop the selected object onto what is under it (F)'),
+        b('phys', '☄', 'Physics', 'Physics: drop, blast, throw or scatter objects and let them come to rest on what is around them, then keep where they landed'),
+        b('dup', '⧉', 'Duplicate', 'A new reference of the same record beside the selected one'),
+        b('hide', '◌', 'Hide', 'Hide the selected object (layer "Hidden"; Layers brings it back)'),
+        b('del', '✕', 'Delete', 'Delete the selected reference (one the patch made is taken back out of it)'),
+      ), wgEl('span', {class:'sepv'}),
+      wgEl('span', {class:'grp', 'data-g':'snap'},
+        b('undo', '↶', 'Undo', 'Take back the last change to the patch pool - a field, a move, a path grid, a placed or deleted object, a moved response (Ctrl+Z)'),
+        b('redo', '↷', 'Redo', 'Make it again (Ctrl+Y)'),
+        b('grid', '#', 'Grid', 'Snap to grid: moves and placing land on the grid (G). The size is in Transform'),
+        b('angle', '∠', 'Angle', 'Snap to angle: turns go in steps (Shift+G). The step is in Transform'),
+      ), wgEl('span', {class:'sepv'}),
+      wgEl('span', {class:'grp', 'data-g':'fly'},
+        b('xform', '⟲', 'Transform ▾', 'How drags move and turn objects, and how far a nudge goes'),
+        b('view', '◐', 'View ▾', 'The render window: landscape, hidden objects, layers, QuickStart'),
+        b('ori', 'ⓘ', 'ORI', 'Show or hide the inspector (ORI) when you pick an object (I). Picking still selects'),
+        b('tfh', '☷', 'Full help', 'Show or hide the full help panel (TFH) beside it (Shift+I)'),
+        b('help', '?', 'Keys', 'The Editor\'s keys and mouse'),
+      ));
     host.appendChild(t);
     this.tb=t;
     t.querySelectorAll('[data-tb]').forEach(el=>el.onclick=e=>this.tbAction(el.dataset.tb, el, e));
@@ -1257,7 +1256,7 @@ const WgUI={
       this.hideHover();
       const c=document.createElement('div');
       c.id='edHover'; c.className='ori';
-      c.innerHTML=this.previewHtml(rec, 140)+'<div class="hint">Double-click to open it'+(WgEditor.placeable(rec.tag)? '; drag it into the render window to place one' : '')+'.</div>';
+      wgSet(c, this.previewEl(rec, 140), wgEl('div', {class:'hint'}, 'Double-click to open it'+(WgEditor.placeable(rec.tag)? '; drag it into the render window to place one' : '')+'.'));
       document.body.appendChild(c);
       const r=tr.getBoundingClientRect(), dk=$('#edDock');
       const right=dk && dk.classList.contains('onRight');
@@ -1274,14 +1273,15 @@ const WgUI={
     const c=$('#edHover'); if(c) c.remove();
   },
 
-  previewHtml(rec, size){
+  /** The preview card's nodes: the canvas the mesh turns in, and what the record is. */
+  previewEl(rec, size){
     const defs=rec.defined||[];
-    return '<div class="edPrevCard"><canvas width="'+size+'" height="'+size+'" class="edPrevCv" title="'+escHtml(rec.model||'')+'"></canvas>'+
-      '<div class="edPrevInfo"><b>'+escHtml(rec.id)+'</b>'+(rec.name? '<div>'+escHtml(rec.name)+'</div>' : '')+
-      '<div class="from">'+escHtml(WgEditor.NAMES[rec.tag]||rec.tag)+(rec.placed!=null? ' · placed '+rec.placed+'×' : '')+'</div>'+
-      (rec.model? '<div class="from edWrap">'+escHtml(rec.model)+'</div>' : '')+
-      (defs.length? '<div class="from edWrap" title="'+escHtml(defs.join(' > '))+'">'+escHtml(defs.join(' › '))+'</div>' : '')+
-      (rec.edited? '<div class="edDotTxt">● changes waiting in the patch</div>' : '')+'</div></div>';
+    return wgEl('div', {class:'edPrevCard'}, wgEl('canvas', {width:size, height:size, class:'edPrevCv', title:rec.model||''}),
+      wgEl('div', {class:'edPrevInfo'}, wgEl('b', null, rec.id), rec.name? wgEl('div', null, rec.name) : null,
+        wgEl('div', {class:'from'}, (WgEditor.NAMES[rec.tag]||rec.tag)+(rec.placed!=null? ' · placed '+rec.placed+'×' : '')),
+        rec.model? wgEl('div', {class:'from edWrap'}, rec.model) : null,
+        defs.length? wgEl('div', {class:'from edWrap', title:defs.join(' > ')}, defs.join(' › ')) : null,
+        rec.edited? wgEl('div', {class:'edDotTxt'}, '● changes waiting in the patch') : null));
   },
 
   /** The selected record, under the Object Window's list: its mesh turning, what it is,
@@ -1291,11 +1291,11 @@ const WgUI={
     if(this._selSpin){ this._selSpin.stop(); this._selSpin=null; }
     if(!rec){ box.hidden=true; box.innerHTML=''; return; }
     box.hidden=false;
-    box.innerHTML=this.previewHtml(rec, 96)+
-      '<div class="edPrevBtns"><button class="btn sm" data-pv="open" title="Open the record (double-click the row does the same)">Open</button>'+
-      '<button class="btn sm" data-pv="place" title="A new reference of it at the view\'s pivot (drag the picture into the render window to put it where you let go)">Place</button>'+
-      '<button class="btn sm" data-pv="uses" title="Every record that names it, and the cells it is placed in">Use Report</button>'+
-      '<button class="btn dim ic" data-pv="x" title="Close the preview">&#x2715;</button></div>';
+    wgSet(box, this.previewEl(rec, 96), wgEl('div', {class:'edPrevBtns'},
+      wgEl('button', {class:'btn sm', 'data-pv':'open', title:'Open the record (double-click the row does the same)'}, 'Open'),
+      wgEl('button', {class:'btn sm', 'data-pv':'place', title:'A new reference of it at the view\'s pivot (drag the picture into the render window to put it where you let go)'}, 'Place'),
+      wgEl('button', {class:'btn sm', 'data-pv':'uses', title:'Every record that names it, and the cells it is placed in'}, 'Use Report'),
+      wgEl('button', {class:'btn dim ic', 'data-pv':'x', title:'Close the preview'}, '\u2715')));
     const cv=box.querySelector('canvas');
     this._selSpin=this.spinner(cv, rec);
     box._wgDragRec=rec;
@@ -1445,8 +1445,8 @@ const WgUI={
     const rec=this._dragRec||{};
     const w=at && at.world;
     const cell=w && typeof CELL==='number'? ' · cell '+Math.floor(w[0]/CELL)+', '+Math.floor(w[1]/CELL) : '';
-    m.innerHTML='<span class="x"></span><span class="t">Place <b>'+escHtml(rec.id||'')+'</b>'+
-      (w? '<span class="from"> at '+w.map(n=>Math.round(n)).join(', ')+cell+'</span>' : '')+'</span>';
+    wgSet(m, wgEl('span', {class:'x'}), wgEl('span', {class:'t'}, 'Place ', wgEl('b', null, rec.id||''),
+      w? wgEl('span', {class:'from'}, ' at '+w.map(n=>Math.round(n)).join(', ')+cell) : null));
   },
 };
 
