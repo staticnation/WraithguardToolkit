@@ -273,6 +273,9 @@ function page(opts = {}) {
     return JSON.stringify([...new Set([...fromEngine, ...hosted])]);
   };
   w.__WG_VIEW__ = { extra: opts.editor ? { editor: opts.editor } : {} };
+  // The DOM helpers (src/04_dom.js) before any module: a module whose markup is built with calls
+  // finds wgEl (DOM-API-PLAN.md, slice 1).
+  w.eval(source('src/04_dom.js'));
   for (const m of opts.modules || []) w.eval(source(m));
   // The links a test stands in for are there from the start, as an Editor already opened
   // has them (`nativeLinks` names the engine's beside them when it runs).

@@ -92,37 +92,41 @@ const WgPhysics={
   draw(){
     const box=this._el && this._el.querySelector('#wgPhysBody'); if(!box) return;
     const s=this.st, r=this.run, mode=s.mode;
-    const rng=(k, label, min, max, step, tip)=>'<div class="row"><label title="'+escHtml(tip)+'">'+label+'</label><div class="ctl"><div class="rng">'+
-      '<input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+s[k]+'" data-k="'+k+'"><span class="val" data-v="'+k+'">'+this.shown(k)+'</span></div></div></div>';
-    let h='<div class="lrow" style="display:flex;gap:4px;flex-wrap:wrap;margin:0 0 6px">'+
-      this.MODES.map(([k, l, tip])=>'<button class="btn sm'+(mode===k? ' pri' : '')+'" data-mode="'+k+'" title="'+escHtml(tip)+'">'+l+'</button>').join('')+'</div>';
-    if(mode==='blast') h+=rng('radius', 'Reach', 50, 2000, 10, 'How far the blast reaches, in units (about 70 to the meter)')+
-      rng('strength', 'Strength', 100, 5000, 50, 'How fast it throws a body at its middle, units a second; it falls off to nothing at the edge, and lighter things go further');
-    if(mode==='throw') h+=rng('speed', 'Speed', 100, 3000, 50, 'How fast the selected objects leave, units a second, the way the camera faces (a little upward)');
-    if(mode==='scatter') h+=rng('count', 'Copies', 1, 60, 1, 'How many copies fall')+
-      rng('spread', 'Spread', 16, 2000, 8, 'The circle they fall over, its radius in units')+
-      rng('height', 'Height', 0, 1000, 10, 'How high above the point they start');
-    h+=rng('gravity', 'Gravity', 0.1, 3, 0.05, 'How hard they fall, as a part of the world\'s (1 is 9.81 m/s², about 690 units a second each second)')+
-      rng('friction', 'Friction', 0, 1.5, 0.05, 'How much they grip what they land on: low slides, high sticks')+
-      rng('bounce', 'Bounce', 0, 0.9, 0.05, 'How much of a fall comes back as a bounce')+
-      rng('seconds', 'Time limit', 1, 20, 1, 'The most seconds to let them move; they stop sooner when they come to rest');
-    h+='<div class="lrow" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+
-      '<button class="btn sm'+(s.all? ' pri' : '')+'" id="wgPhysAll" title="Off: only the selected objects (or the copies) move. On: the objects around move too when struck, unless the blacklist holds them">Struck objects move too</button>'+
-      '<button class="btn sm'+(s.dropOnly? ' pri' : '')+'" id="wgPhysOnly" title="Only fall: they keep their turn and do not tip over">Drop only</button>'+
-      '<button class="btn sm'+(s.hollow? ' pri' : '')+'" id="wgPhysHollow" title="Keep their hollows: a bowl or a cart is split into convex parts, so things can land inside it. Off, each is one hull round all of it (faster)">Hollow shapes</button></div>';
+    // Built with calls (DOM API slice 3). A range's bounds go before its value, which they clamp.
+    const rng=(k, label, min, max, step, tip)=>wgEl('div',{class:'row'},wgEl('label',{title:tip},label),wgEl('div',{class:'ctl'},wgEl('div',{class:'rng'},
+      wgEl('input',{type:'range',min,max,step,'data-k':k,value:s[k]}),wgEl('span',{class:'val','data-v':k},this.shown(k)))));
+    const parts=[wgEl('div',{class:'lrow',style:'display:flex;gap:4px;flex-wrap:wrap;margin:0 0 6px'},
+      this.MODES.map(([k, l, tip])=>wgEl('button',{class:'btn sm'+(mode===k? ' pri' : ''),'data-mode':k,title:tip},l)))];
+    if(mode==='blast') parts.push(rng('radius', 'Reach', 50, 2000, 10, 'How far the blast reaches, in units (about 70 to the meter)'),
+      rng('strength', 'Strength', 100, 5000, 50, 'How fast it throws a body at its middle, units a second; it falls off to nothing at the edge, and lighter things go further'));
+    if(mode==='throw') parts.push(rng('speed', 'Speed', 100, 3000, 50, 'How fast the selected objects leave, units a second, the way the camera faces (a little upward)'));
+    if(mode==='scatter') parts.push(rng('count', 'Copies', 1, 60, 1, 'How many copies fall'),
+      rng('spread', 'Spread', 16, 2000, 8, 'The circle they fall over, its radius in units'),
+      rng('height', 'Height', 0, 1000, 10, 'How high above the point they start'));
+    parts.push(rng('gravity', 'Gravity', 0.1, 3, 0.05, 'How hard they fall, as a part of the world\'s (1 is 9.81 m/s², about 690 units a second each second)'),
+      rng('friction', 'Friction', 0, 1.5, 0.05, 'How much they grip what they land on: low slides, high sticks'),
+      rng('bounce', 'Bounce', 0, 0.9, 0.05, 'How much of a fall comes back as a bounce'),
+      rng('seconds', 'Time limit', 1, 20, 1, 'The most seconds to let them move; they stop sooner when they come to rest'));
+    parts.push(wgEl('div',{class:'lrow',style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0'},
+      wgEl('button',{class:'btn sm'+(s.all? ' pri' : ''),id:'wgPhysAll',title:'Off: only the selected objects (or the copies) move. On: the objects around move too when struck, unless the blacklist holds them'},'Struck objects move too'),
+      wgEl('button',{class:'btn sm'+(s.dropOnly? ' pri' : ''),id:'wgPhysOnly',title:'Only fall: they keep their turn and do not tip over'},'Drop only'),
+      wgEl('button',{class:'btn sm'+(s.hollow? ' pri' : ''),id:'wgPhysHollow',title:'Keep their hollows: a bowl or a cart is split into convex parts, so things can land inside it. Off, each is one hull round all of it (faster)'},'Hollow shapes')));
     const bl=s.blacklist||this.BLACKLIST;
-    h+='<details id="wgPhysBl"'+(this._blOpen? ' open' : '')+'><summary title="What never moves, though it still collides">Never moves</summary>'+
-      '<div class="row"><label title="Mesh paths from meshes/ on, one a line: * any run, ? one character, case and slash direction ignored">Meshes</label><div class="ctl"><textarea class="fld" id="wgPhysBlPat" rows="4" style="width:100%">'+escHtml((bl.patterns||[]).join('\n'))+'</textarea></div></div>'+
-      '<div class="row"><label title="Record types, comma separated: STAT, DOOR, NPC_, CREA, CONT, MISC...">Record types</label><div class="ctl"><input class="fld" id="wgPhysBlTag" value="'+escHtml((bl.tags||[]).join(', '))+'"></div></div>'+
-      '<div class="row"><label title="Anything wider than this many units never moves (0: no limit). 512 is about 7 m: a house, a big rock">Wider than</label><div class="ctl"><input class="fld" type="number" min="0" step="16" id="wgPhysBlSize" value="'+(+bl.size||0)+'" style="width:90px"></div></div>'+
-      '<button class="btn sm" id="wgPhysBlReset" title="The blacklist as it ships: Morrowind\'s buildings, walls, docks, bridges, rocks and trees; doors and actors; wider than 512">Defaults</button></details>';
+    parts.push(wgEl('details',{id:'wgPhysBl',open:!!this._blOpen},wgEl('summary',{title:'What never moves, though it still collides'},'Never moves'),
+      wgEl('div',{class:'row'},wgEl('label',{title:'Mesh paths from meshes/ on, one a line: * any run, ? one character, case and slash direction ignored'},'Meshes'),
+        wgEl('div',{class:'ctl'},wgEl('textarea',{class:'fld',id:'wgPhysBlPat',rows:'4',style:'width:100%',value:(bl.patterns||[]).join('\n')}))),
+      wgEl('div',{class:'row'},wgEl('label',{title:'Record types, comma separated: STAT, DOOR, NPC_, CREA, CONT, MISC...'},'Record types'),
+        wgEl('div',{class:'ctl'},wgEl('input',{class:'fld',id:'wgPhysBlTag',value:(bl.tags||[]).join(', ')}))),
+      wgEl('div',{class:'row'},wgEl('label',{title:'Anything wider than this many units never moves (0: no limit). 512 is about 7 m: a house, a big rock'},'Wider than'),
+        wgEl('div',{class:'ctl'},wgEl('input',{class:'fld',type:'number',min:'0',step:'16',id:'wgPhysBlSize',style:'width:90px',value:String(+bl.size||0)}))),
+      wgEl('button',{class:'btn sm',id:'wgPhysBlReset',title:'The blacklist as it ships: Morrowind\'s buildings, walls, docks, bridges, rocks and trees; doors and actors; wider than 512'},'Defaults')));
     const verb=mode==='blast' || mode==='scatter'? 'Run, then click' : 'Run';
-    h+='<div class="lrow" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+
-      '<button class="btn sm pri" id="wgPhysRun" title="'+escHtml(this.MODES.find(m=>m[0]===mode)[2])+'"'+(r && r.busy? ' disabled' : '')+'>'+verb+'</button>'+
-      '<button class="btn sm" id="wgPhysKeep" title="Put them where they came to rest: one step, one Ctrl+Z"'+(r && r.frames? '' : ' disabled')+'>Keep</button>'+
-      '<button class="btn sm" id="wgPhysDrop" title="Throw the run away; everything stays as it was"'+(r? '' : ' disabled')+'>Drop</button></div>';
-    h+='<div class="hint" id="wgPhysSay">'+escHtml(this.say||this.hintFor(mode))+'</div>';
-    box.innerHTML=h;
+    parts.push(wgEl('div',{class:'lrow',style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0'},
+      wgEl('button',{class:'btn sm pri',id:'wgPhysRun',title:this.MODES.find(m=>m[0]===mode)[2],disabled:!!(r && r.busy)},verb),
+      wgEl('button',{class:'btn sm',id:'wgPhysKeep',title:'Put them where they came to rest: one step, one Ctrl+Z',disabled:!(r && r.frames)},'Keep'),
+      wgEl('button',{class:'btn sm',id:'wgPhysDrop',title:'Throw the run away; everything stays as it was',disabled:!r},'Drop')),
+      wgEl('div',{class:'hint',id:'wgPhysSay'},this.say||this.hintFor(mode)));
+    wgSet(box, parts);
     box.querySelectorAll('input[data-k]').forEach(el=>el.oninput=()=>{
       s[el.dataset.k]=+el.value; this.keep();
       const v=box.querySelector('[data-v="'+el.dataset.k+'"]'); if(v) v.textContent=this.shown(el.dataset.k);

@@ -1,0 +1,4036 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Click a key to press a new one in its place. A key two actions share is marked, and the first in the list wins."
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT",
+   "style": "width: 100%;"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Editing"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Undo the last change"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm warn",
+           "data-a": "undo",
+           "data-i": "0",
+           "style": "border-color: var(--warn); color: var(--warn);",
+           "title": "Another action has this key too"
+          },
+          "c": [
+           "Ctrl+Z"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "undo",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "undo",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Redo it"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm warn",
+           "data-a": "redo",
+           "data-i": "0",
+           "style": "border-color: var(--warn); color: var(--warn);",
+           "title": "Another action has this key too"
+          },
+          "c": [
+           "Ctrl+Z"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "redo",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "redo",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-def": "redo",
+           "title": "Back to Ctrl+Y / Ctrl+Shift+Z"
+          },
+          "c": [
+           "Reset"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Copy the selected object"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "copy",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-def": "copy",
+           "title": "Back to Ctrl+C"
+          },
+          "c": [
+           "Reset"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Paste it"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "paste",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+V"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "paste",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "paste",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Duplicate it beside itself"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "duplicate",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+D"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "duplicate",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "duplicate",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Delete the selected object"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "delete",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Delete"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "delete",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "delete",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Drop it to the ground"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "drop",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "F"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "drop",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "drop",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Quick menu under the pointer"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "quick",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Q"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "quick",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "quick",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Transform by numbers"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "transform",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+T"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "transform",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "transform",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Snapping"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Snap to grid on or off"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "grid",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "G"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "grid",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "grid",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Snap to angle on or off"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "angle",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Shift+G"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "angle",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "angle",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "View"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Centre the view on the selection"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "frame",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "C"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "frame",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "frame",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Hide the selection"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "hide",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "H"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "hide",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "hide",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Show only the selection (again: all)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "isolate",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Shift+H"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "isolate",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "isolate",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Inspector (ORI) on or off"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "ori",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "I"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "ori",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "ori",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Full help (TFH) on or off"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "tfh",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Shift+I"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "tfh",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "tfh",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Windows"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Messages"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "messages",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+Shift+M"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "messages",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "messages",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Filter the Object Window"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "filter",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+F"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "filter",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "filter",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Search everything, and replace"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "searchAll",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+Shift+F"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "searchAll",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "searchAll",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Edit the record shown in ORI"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "record",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "F2"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "record",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "record",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Edit the selected reference"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "reference",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "F3"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "reference",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "reference",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Patch"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Verify what the patch carries"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "verify",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+Shift+V"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "verify",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "verify",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Test in OpenMW"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "testRun",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+F5"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "testRun",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "testRun",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Windows"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Command palette: find an action, tool, cell or record"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "palette",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+P"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "palette",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "palette",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Back to the record opened before"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "histBack",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Alt+ArrowLeft"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "histBack",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "histBack",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Forward again"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "histFwd",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Alt+ArrowRight"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "histFwd",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "histFwd",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Patch"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Prefabs under the pointer"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "prefab",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+Shift+P"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "prefab",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "prefab",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 12px; font-weight: 600;"
+  },
+  "c": [
+   "Controller"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Each of the pad's functions on the button you choose (a standard, Xbox-style layout; the Steam Deck reports its own that way)."
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT",
+   "style": "width: 100%;"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Switch FLY / CURSOR"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "0"
+          },
+          "p": {
+           "value": "3"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": true
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Escape (CURSOR)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "1"
+          },
+          "p": {
+           "value": "1"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": true
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Shift+click (CURSOR)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "2"
+          },
+          "p": {
+           "value": "2"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": true
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Orbit / WASD (FLY)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "3"
+          },
+          "p": {
+           "value": "3"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": true
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Zoom out / slower (FLY)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "4"
+          },
+          "p": {
+           "value": "4"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": true
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Zoom in / faster (FLY)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "5"
+          },
+          "p": {
+           "value": "5"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": true
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Down (FLY) / right click (CURSOR)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "6"
+          },
+          "p": {
+           "value": "6"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": true
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Up (FLY) / left click (CURSOR)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "7"
+          },
+          "p": {
+           "value": "7"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": true
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "North cell / list up"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "12"
+          },
+          "p": {
+           "value": "12"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": true
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "South cell / list down"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "13"
+          },
+          "p": {
+           "value": "13"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": true
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "West cell / slider down"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "14"
+          },
+          "p": {
+           "value": "14"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": true
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "East cell / slider up"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "15"
+          },
+          "p": {
+           "value": "15"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": true
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "margin-top: 8px;"
+  },
+  "c": [
+   "Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+1-9), the layers (Ctrl+Shift+1-9), Esc, and the path grid mode's keys."
+  ]
+ }
+]

@@ -18,9 +18,9 @@ same as before**, so that nothing the user sees or does changes.
 
    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-11-27 |
    |---|---|
-   | `node editor/run.js` | `69 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 205 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 46 of 198` |
+   | `node editor/run.js` | `73 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 201 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 42 of 194` |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 66 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
@@ -172,19 +172,13 @@ function wgOptions(select, names, first) {
 }
 ```
 
-To install it (Slice 1, its own patch):
-
-1. Add the file; list it in `ui/ORDER` right after `04_tx_markup.js`; add its row to `viewer-shell/MANIFEST.md`
-   (the page-modules table; copy a neighbour's wording); give it the header style of a `wg_` part.
-2. `editor/harness.js` `page()`: evaluate `src/04_dom.js` before `opts.modules` (the line is
-   `for (const m of ...) w.eval(source(m))`), so every test that loads a converted module finds `wgEl`. Without
-   this, converting any module breaks the tests that load it.
-3. `editor/dom_helpers.test.js`: the checks above, as a test. Start from the ten hostile strings and `golden.diff`
-   against the old string for the five shapes (rows with `data-*` and `title`, a hint, a `<select>`, a `<br>`,
-   an SVG). Run `python tools/page_guard/ids.py viewer-shell/ui` before and after: it reads `{id: 'x'}` as an
-   id the page creates, which is why ids are written as literals.
-4. `node boot.js` and the whole editor suite pass; the page guards do not grow. The baseline does not change in
-   this slice: no place is converted yet.
+**Slice 1 is in (2026-11-30).** `src/04_dom.js` holds the code above, listed in `ui/ORDER` after
+`04_tx_markup.js` and in `MANIFEST.md`; `editor/harness.js` `page()` evaluates it before `opts.modules`, so every
+test that loads a converted module finds `wgEl`; `editor/dom_helpers.test.js` checks it (the ten hostile strings as
+text, as values, in a hint, in lines and in options; `on*`, `innerHTML`, `outerHTML`, `srcdoc` and script URLs
+throw; properties, booleans, SVG, one swap in `wgSet`; the DOM of each shape equals the string it replaces). The file
+is the truth if it and the copy above ever differ. Write ids as literals (`{ id: 'x' }`): `tools/page_guard/ids.py`
+reads them so.
 
 ## The loop
 
@@ -309,14 +303,15 @@ Until one is decided, do not do the work that depends on it.
 
 ## Next, in this order
 
-**Phase 1.** Slice 1: `04_dom.js`, the harness change and `dom_helpers.test.js` (above). **0b (optional,
+**Phase 1.** Slice 1 is done (above). **0b (optional,
 needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
 setters like `editor/harness.js` does; `boot.js` evaluates one inline script, so a stack line is a line of the
 assembled page: find each part's start offset with `html.indexOf(partText)` to turn it into a file and line), and
 merge that into the ledger. Until then `boot.js` reaches places the ledger lists as not reached.
 
-**Phase 2: our parts the tests already reach** (convert, golden and `markup_names`-style tests first):
-`55_wg_messages` (2), `67_wg_land` (4), `69_wg_keys` (1), `76_wg_physics` (1), `50_wg_editor_cells` (3),
+**Phase 2: our parts the tests already reach** (convert, golden and `markup_names`-style tests first; done:
+`55_wg_messages`, `69_wg_keys`, `76_wg_physics`):
+`67_wg_land` (4), `50_wg_editor_cells` (3),
 `50_wg_editor_objects` (2), `56_wg_workflow` (10, 7 reached), `51_wg_editor_ui` (9, 6), `50_wg_editor_build` (9, 5)
 and **`59_wg_loadorder` (11, 7: plugin names, data folders, warnings: the most mod-controlled text on the page,
 so do it early)**. `markup_names.test.js` is already there for it.
@@ -434,3 +429,6 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | Slice | Date | What | Places | Baseline |
 |---|---|---|---|---|
 | 0 | 2026-11-27 | Tooling and this plan: `taint_sweep.js` (six payload modes, sink ledger), `golden/` (DOM shape, hostile strings), `sink_inventory.js`, `editor/golden_sig.test.js`, `editor/markup_names.test.js`; CI runs the sweep | 0 | 205 |
+| 1 | 2026-11-30 | `src/04_dom.js` (`wgEl`, `wgSet`, `wgKids`, `wgLines`, `wgHint`, `wgOptions`), the harness loads it, `editor/dom_helpers.test.js` | 0 | 205 |
+| 2 | 2026-11-30 | The Messages panel (`55_wg_messages.js`): head and rows built with calls; `editor/messages_dom.test.js` with five golden files | 2 | 203 |
+| 3 | 2026-11-30 | The Keys panel (`69_wg_keys.js`) and the Physics panel (`76_wg_physics.js`) built with calls; `editor/keys_dom.test.js` (three golden files) and `editor/physics_dom.test.js` (seven) | 2 | 201 |

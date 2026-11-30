@@ -1,0 +1,132 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edMsg ok"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgT"
+    },
+    "c": [
+     "03:04:05"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgM"
+    },
+    "c": [
+     "Saved iron sword"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edMsg err"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgT"
+    },
+    "c": [
+     "03:04:06"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgM"
+    },
+    "c": [
+     "Wraithguard answered 400: no such record"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edMsg warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgT"
+    },
+    "c": [
+     "03:04:07"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgM"
+    },
+    "c": [
+     "Nothing to undo"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edMsg info"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgT"
+    },
+    "c": [
+     "03:04:08"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgM"
+    },
+    "c": [
+     "Loaded 3 plugins"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edMsg mystery"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgT"
+    },
+    "c": [
+     "03:04:09"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edMsgM"
+    },
+    "c": [
+     "a kind with no box"
+    ]
+   }
+  ]
+ }
+]

@@ -15,16 +15,18 @@ const WgMessages={
     if(this.el) return this.el;
     const d=document.createElement('div');
     d.id='edMsgPanel'; d.className='ori'; d.hidden=true;
-    d.innerHTML='<div class="orihead"><b>Messages</b><span style="flex:1"></span>'+
-      '<span id="edMsgKinds">'+
-        [['err','Errors'],['warn','Warnings'],['ok','Done'],['info','Notes']].map(([k,l])=>
-          '<label class="from" title="Show '+l.toLowerCase()+'"><input type="checkbox" data-k="'+k+'" checked> '+l+'</label> ').join('')+
-      '</span>'+
-      '<input type="search" id="edMsgFind" placeholder="Filter" title="Only the messages with this text" style="width:9em"> '+
-      '<button class="btn sm" id="edMsgCopy" title="The messages shown, as text (time, kind, message), for a bug report">Copy</button> '+
-      '<button class="btn sm" id="edMsgClear" title="Forget every message">Clear</button> '+
-      '<button class="btn dim ic" id="edMsgX" title="Close">&#x2715;</button></div>'+
-      '<div class="oribody" id="edMsgBody"></div>';
+    wgSet(d,
+      wgEl('div',{class:'orihead'},
+        wgEl('b',null,'Messages'), wgEl('span',{style:'flex:1'}),
+        wgEl('span',{id:'edMsgKinds'},
+          [['err','Errors'],['warn','Warnings'],['ok','Done'],['info','Notes']].map(([k,l])=>[
+            wgEl('label',{class:'from',title:'Show '+l.toLowerCase()},
+              wgEl('input',{type:'checkbox','data-k':k,checked:true}), ' '+l), ' '])),
+        wgEl('input',{type:'search',id:'edMsgFind',placeholder:'Filter',title:'Only the messages with this text',style:'width:9em'}), ' ',
+        wgEl('button',{class:'btn sm',id:'edMsgCopy',title:'The messages shown, as text (time, kind, message), for a bug report'},'Copy'), ' ',
+        wgEl('button',{class:'btn sm',id:'edMsgClear',title:'Forget every message'},'Clear'), ' ',
+        wgEl('button',{class:'btn dim ic',id:'edMsgX',title:'Close'},'\u2715')),
+      wgEl('div',{class:'oribody',id:'edMsgBody'}));
     if(typeof WgUI==='object' && WgUI.mount) WgUI.mount(d); else document.body.appendChild(d);
     d.querySelector('#edMsgX').onclick=()=>{ d.hidden=true; };
     d.querySelector('#edMsgClear').onclick=()=>WgLog.clear();
@@ -63,10 +65,10 @@ const WgMessages={
     const atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-4;
     const rows=this.shown();
     const p=n=>String(n).padStart(2,'0');
-    body.innerHTML=rows.length? rows.map(e=>
-      '<div class="edMsg '+escHtml(e.kind)+'"><span class="edMsgT">'+p(e.t.getHours())+':'+p(e.t.getMinutes())+':'+p(e.t.getSeconds())+'</span>'+
-      '<span class="edMsgM">'+escHtml(e.msg)+'</span></div>').join('')
-      : '<div class="hint">'+(WgLog.items.length? 'No message passes the filter.' : 'No messages yet. Results, warnings and errors are kept here after their toast goes.')+'</div>';
+    if(rows.length) wgSet(body, rows.map(e=>wgEl('div',{class:'edMsg '+e.kind},
+      wgEl('span',{class:'edMsgT'},p(e.t.getHours())+':'+p(e.t.getMinutes())+':'+p(e.t.getSeconds())),
+      wgEl('span',{class:'edMsgM'},e.msg))));
+    else wgHint(body, WgLog.items.length? 'No message passes the filter.' : 'No messages yet. Results, warnings and errors are kept here after their toast goes.');
     if(atEnd) body.scrollTop=body.scrollHeight;
     this.badge();
   },

@@ -1,0 +1,183 @@
+{
+ "t": "div",
+ "a": {
+  "class": "ori",
+  "hidden": "",
+  "id": "edMsgPanel"
+ },
+ "c": [
+  {
+   "t": "div",
+   "a": {
+    "class": "orihead"
+   },
+   "c": [
+    {
+     "t": "b",
+     "c": [
+      "Messages"
+     ]
+    },
+    {
+     "t": "span",
+     "a": {
+      "style": "flex: 1 1 0%;"
+     }
+    },
+    {
+     "t": "span",
+     "a": {
+      "id": "edMsgKinds"
+     },
+     "c": [
+      {
+       "t": "label",
+       "a": {
+        "class": "from",
+        "title": "Show errors"
+       },
+       "c": [
+        {
+         "t": "input",
+         "a": {
+          "data-k": "err",
+          "type": "checkbox"
+         },
+         "p": {
+          "value": "on",
+          "checked": true
+         }
+        },
+        " Errors"
+       ]
+      },
+      " ",
+      {
+       "t": "label",
+       "a": {
+        "class": "from",
+        "title": "Show warnings"
+       },
+       "c": [
+        {
+         "t": "input",
+         "a": {
+          "data-k": "warn",
+          "type": "checkbox"
+         },
+         "p": {
+          "value": "on",
+          "checked": true
+         }
+        },
+        " Warnings"
+       ]
+      },
+      " ",
+      {
+       "t": "label",
+       "a": {
+        "class": "from",
+        "title": "Show done"
+       },
+       "c": [
+        {
+         "t": "input",
+         "a": {
+          "data-k": "ok",
+          "type": "checkbox"
+         },
+         "p": {
+          "value": "on",
+          "checked": true
+         }
+        },
+        " Done"
+       ]
+      },
+      " ",
+      {
+       "t": "label",
+       "a": {
+        "class": "from",
+        "title": "Show notes"
+       },
+       "c": [
+        {
+         "t": "input",
+         "a": {
+          "data-k": "info",
+          "type": "checkbox"
+         },
+         "p": {
+          "value": "on",
+          "checked": true
+         }
+        },
+        " Notes"
+       ]
+      },
+      " "
+     ]
+    },
+    {
+     "t": "input",
+     "a": {
+      "id": "edMsgFind",
+      "placeholder": "Filter",
+      "style": "width: 9em;",
+      "title": "Only the messages with this text",
+      "type": "search"
+     },
+     "p": {
+      "value": "",
+      "checked": false
+     }
+    },
+    " ",
+    {
+     "t": "button",
+     "a": {
+      "class": "btn sm",
+      "id": "edMsgCopy",
+      "title": "The messages shown, as text (time, kind, message), for a bug report"
+     },
+     "c": [
+      "Copy"
+     ]
+    },
+    " ",
+    {
+     "t": "button",
+     "a": {
+      "class": "btn sm",
+      "id": "edMsgClear",
+      "title": "Forget every message"
+     },
+     "c": [
+      "Clear"
+     ]
+    },
+    " ",
+    {
+     "t": "button",
+     "a": {
+      "class": "btn dim ic",
+      "id": "edMsgX",
+      "title": "Close"
+     },
+     "c": [
+      "✕"
+     ]
+    }
+   ]
+  },
+  {
+   "t": "div",
+   "a": {
+    "class": "oribody",
+    "id": "edMsgBody"
+   }
+  }
+ ]
+}

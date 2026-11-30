@@ -102,8 +102,6 @@
  "52_wg_dialogue_views.js | dl.innerHTML=this._npcs.slice(0, 5000).map(([id, name])=>'<option value=\"'+escHtml(id)+'\">'+escHtml(name||'')+'</option>').join('');": 0,
  "52_wg_dialogue_views.js | lst.innerHTML=draw(fi.value); wireRows(); };": 0,
  "52_wg_dialogue_views.js | seg.innerHTML=views.map(([k,l,t])=>'<button class=\"btn sm'+(k===this.view? ' on' : '')+'\" data-dview=\"'+k+'\" title=\"'+escHtml(t)+'\">'+l+'</button>').join('');": 0,
- "55_wg_messages.js | body.innerHTML=rows.length? rows.map(e=> '<div class=\"edMsg '+escHtml(e.kind)+'\"><span class=\"edMsgT\">'+p(e.t.getHours())+':'+p(e.t.getMinutes())+':'+p(e.t.getSeconds())+'</span>'+ '<span class=\"edMsgM\">'+escHtml(e.msg)+'</span></div>').joi": 30,
- "55_wg_messages.js | d.innerHTML='<div class=\"orihead\"><b>Messages</b><span style=\"flex:1\"></span>'+ '<span id=\"edMsgKinds\">'+ [['err','Errors'],['warn','Warnings'],['ok','Done'],['info','Notes']].map(([k,l])=> '<label class=\"from\" title=\"Show '+l.toLowerCase()": 6,
  "56_wg_workflow.js | box.innerHTML='<span class=\"k\" title=\"What the list gives a player of this level - lists inside it rolled too\">Roll at level</span><span class=\"v\">'+ '<input class=\"fld\" id=\"edRollLv\" type=\"number\" min=\"1\" step=\"1\" value=\"'+(this._rollLv||1": 6,
  "56_wg_workflow.js | box.innerHTML='<summary>Conditions ('+rows.length+')</summary>'+ rows.map((r,i)=>{ const val=r.value && typeof r.value==='object'? r.value.data : r.value; return '<div class=\"orirow edCond\" data-i=\"'+i+'\">'+sel(C.types, r.filter_type||'None": 12,
  "56_wg_workflow.js | out.innerHTML='<div class=\"hint edBad\">'+escHtml(this.err(e))+'</div>'; return null; }": 0,
@@ -184,7 +182,6 @@
  "67_wg_land.js | box.innerHTML=cells.length? cells.map(c=>'<div class=\"lcell\"><span>'+escHtml(c)+'</span><span style=\"flex:1\"></span>'+ '<button class=\"btn dim sm\" data-go=\"'+escHtml(c)+'\" title=\"Show this cell\">Go</button>'+ '<button class=\"btn dim sm\" dat": 36,
  "67_wg_land.js | d.innerHTML= '<div class=\"edHead\"><b>Land</b><span style=\"flex:1\"></span><button class=\"btn sm\" id=\"wgLandDone\" title=\"Back to the Cell Preview\">Done</button></div>'+ /* The page's own controls, so the theme dresses them as it dresses the r": 12,
  "68_wg_cellgrid.js | el.innerHTML=(named? '<b>'+escHtml(named)+'</b> ' : '')+'<span>('+c.gx+', '+c.gy+')</span>'+ (c.region? '<div class=\"r\">'+escHtml(c.region)+'</div>' : '');": 0,
- "69_wg_keys.js | body.innerHTML=h;": 12,
  "70_wg_regions.js | b.innerHTML= '<span class=\"seg\" id=\"cellRegionTools\">'+ [['look','Look'],['paint','Paint region'],['box','Make exteriors']].map(([k,t])=> '<button class=\"btn sm'+(this.tool===k? ' pri' : '')+'\" data-tool=\"'+k+'\"'+(k!=='look' && !can? ' disa": 0,
  "71_wg_walk.js | box.innerHTML=h;": 0,
  "73_wg_scripts.js | ab.innerHTML=rows.join('')||'None yet: an actor is listed once a script asks about it.';": 0,
@@ -195,6 +192,5 @@
  "73_wg_scripts.js | box.innerHTML=(this.inst.size+' object'+(this.inst.size===1?'':'s')+' with scripts, '+this.globalRun.size+' global script'+(this.globalRun.size===1?'':'s')+ ' ('+escHtml([...this.globalRun.keys()].slice(0, 8).join(', '))+(this.globalRun.siz": 0,
  "73_wg_scripts.js | box.innerHTML=h;": 0,
  "73_wg_scripts.js | box.innerHTML=this.log.slice(-200).reverse().map(l=>'<div style=\"'+(col[l.kind]||'')+'\">'+escHtml(l.script)+': '+escHtml(l.text)+(l.n>1? ' <span class=\"hint\">×'+l.n+'</span>' : '')+'</div>').join('');": 0,
- "73_wg_scripts.js | g.innerHTML=list.map(([k,v])=>'<div class=\"orirow\"><span class=\"k\" title=\"'+(v.kind==='f'? 'float' : v.kind==='l'? 'long' : 'short')+'\">'+escHtml(v.name)+'</span><span class=\"v\"><input class=\"fld\" type=\"number\" step=\"any\" data-g=\"'+escHtml(": 0,
- "76_wg_physics.js | box.innerHTML=h;": 141
+ "73_wg_scripts.js | g.innerHTML=list.map(([k,v])=>'<div class=\"orirow\"><span class=\"k\" title=\"'+(v.kind==='f'? 'float' : v.kind==='l'? 'long' : 'short')+'\">'+escHtml(v.name)+'</span><span class=\"v\"><input class=\"fld\" type=\"number\" step=\"any\" data-g=\"'+escHtml(": 0
 }

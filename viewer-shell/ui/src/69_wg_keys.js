@@ -136,29 +136,34 @@ const WgKeys={
     const body=this.el && this.el.querySelector('#wgKeysBody'); if(!body) return;
     const m=this.map(), uses=new Map();
     for(const a of this.ACTIONS) for(const ch of m[a.id]) uses.set(ch, (uses.get(ch)||0)+1);
-    let h='<div class="hint">Click a key to press a new one in its place. A key two actions share is marked, and the first in the list wins.</div>';
-    let group='';
-    h+='<table class="edT" style="width:100%">';
+    // Built with calls (DOM API slice 3): a key's name is text, whatever it holds. Each table has
+    // the <tbody> the parser made of the string the page used to write.
+    const rows=[]; let group='';
     for(const a of this.ACTIONS){
-      if(a.group!==group){ group=a.group; h+='<tr><th colspan="3" style="text-align:left;padding-top:8px">'+escHtml(group)+'</th></tr>'; }
-      const keys=m[a.id].map((ch,i)=>'<button class="btn sm'+(uses.get(ch)>1? ' warn' : '')+'" data-a="'+a.id+'" data-i="'+i+'" title="'+(uses.get(ch)>1? 'Another action has this key too' : 'Press a new key for this')+'"'+
-        (uses.get(ch)>1? ' style="border-color:var(--warn);color:var(--warn)"' : '')+'>'+escHtml(ch)+'</button>'+
-        '<button class="btn dim ic" data-x="'+a.id+'" data-i="'+i+'" title="Take this key away">&#x2715;</button>').join(' ');
+      if(a.group!==group){ group=a.group; rows.push(wgEl('tr',null,wgEl('th',{colspan:'3',style:'text-align:left;padding-top:8px'},group))); }
+      const keys=m[a.id].map((ch,i)=>{
+        const dup=uses.get(ch)>1;
+        return [i? ' ' : null,
+          wgEl('button',{class:'btn sm'+(dup? ' warn' : ''),'data-a':a.id,'data-i':i,title:dup? 'Another action has this key too' : 'Press a new key for this',
+            style:dup? 'border-color:var(--warn);color:var(--warn)' : null},ch),
+          wgEl('button',{class:'btn dim ic','data-x':a.id,'data-i':i,title:'Take this key away'},'\u2715')];
+      });
       const changed=m[a.id].join('|')!==a.def.join('|');
-      h+='<tr><td>'+escHtml(a.label)+'</td><td>'+keys+' <button class="btn dim sm" data-add="'+a.id+'" title="Another key for this">+</button></td>'+
-        '<td>'+(changed? '<button class="btn dim sm" data-def="'+a.id+'" title="Back to '+escHtml(a.def.join(' / '))+'">Reset</button>' : '')+'</td></tr>';
+      rows.push(wgEl('tr',null,
+        wgEl('td',null,a.label),
+        wgEl('td',null,keys,' ',wgEl('button',{class:'btn dim sm','data-add':a.id,title:'Another key for this'},'+')),
+        wgEl('td',null,changed && wgEl('button',{class:'btn dim sm','data-def':a.id,title:'Back to '+a.def.join(' / ')},'Reset'))));
     }
-    h+='</table>';
-    h+='<div style="margin-top:12px;font-weight:600">Controller</div><div class="hint">Each of the pad\'s functions on the button you choose (a standard, Xbox-style layout; the Steam Deck reports its own that way).</div>';
-    h+='<table class="edT" style="width:100%">';
     const pm=this.pad();
-    for(const p of this.PAD){
-      h+='<tr><td>'+escHtml(p.label)+'</td><td><select class="fld" data-pad="'+p.slot+'">'+
-        this.BUTTONS.map((b,i)=>'<option value="'+i+'"'+(pm[p.slot]===i? ' selected' : '')+'>'+escHtml(b)+'</option>').join('')+'</select></td></tr>';
-    }
-    h+='</table>';
-    h+='<div class="hint" style="margin-top:8px">Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+1-9), the layers (Ctrl+Shift+1-9), Esc, and the path grid mode\'s keys.</div>';
-    body.innerHTML=h;
+    wgSet(body,
+      wgEl('div',{class:'hint'},'Click a key to press a new one in its place. A key two actions share is marked, and the first in the list wins.'),
+      wgEl('table',{class:'edT',style:'width:100%'},wgEl('tbody',null,rows)),
+      wgEl('div',{style:'margin-top:12px;font-weight:600'},'Controller'),
+      wgEl('div',{class:'hint'},'Each of the pad\'s functions on the button you choose (a standard, Xbox-style layout; the Steam Deck reports its own that way).'),
+      wgEl('table',{class:'edT',style:'width:100%'},wgEl('tbody',null,this.PAD.map(p=>wgEl('tr',null,
+        wgEl('td',null,p.label),
+        wgEl('td',null,wgEl('select',{class:'fld','data-pad':p.slot},this.BUTTONS.map((bn,i)=>wgEl('option',{value:i,selected:pm[p.slot]===i},bn)))))))),
+      wgEl('div',{class:'hint',style:'margin-top:8px'},'Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+1-9), the layers (Ctrl+Shift+1-9), Esc, and the path grid mode\'s keys.'));
     body.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.a, +b.dataset.i));
     body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.add, -1));
     body.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ m[b.dataset.x].splice(+b.dataset.i, 1); this.save(); this.draw(); });

@@ -27,6 +27,40 @@
   written up for Robin in `NOTES-FOR-ROBIN.md`). Test: `a_biped_creature_walks_by_the_base_and_acts_by_its_own`.
   Not run on a real Dremora: only the mesh was at hand, not its `.kf` or `xbase_anim.kf`.
 
+### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
+
+- **Slice 1: markup built with calls** (`ui/src/04_dom.js`, listed in `ui/ORDER` after `04_tx_markup.js`;
+  `editor/harness.js` loads it for every test page; `editor/dom_helpers.test.js`). `wgEl` makes an element
+  from a tag, attributes and children, `wgSet` replaces what an element holds (one swap, through a fragment),
+  and `wgLines`, `wgHint` and `wgOptions` are the three shapes the page writes most as strings (text with
+  newlines, a hint line, a `<select>`'s options). Nothing in them reads a string as HTML: a string child is a
+  text node, a string attribute is a value, and the ways a string could become code throw (`on*`,
+  `innerHTML`, `outerHTML`, `srcdoc`, a `javascript:` or `data:text/html` URL in an href, src, action or
+  formaction). No place is converted yet (205 in `html_sinks.baseline.json`). The test builds the ten hostile
+  strings of `golden/hostile.js` as text, as attribute values, in a hint, in lines and in options, and checks
+  that each shape is the DOM of the string it replaces (`golden/golden.js`); with the `on*` check taken out,
+  string children read as HTML, or `wgSet` appending child by child, it fails. The page guards are as before
+  (names 0, ids 66, script keys 8); the assembled page parses. `boot.js` not run here.
+
+- **Slice 2: the Messages panel builds its markup with calls** (`55_wg_messages.js`: `panel`, `draw`).
+  The same DOM as before: `editor/messages_dom.test.js` keeps the panel's head and controls, the rows of
+  every kind (and a kind the panel has no box for), the two hints and the ten hostile strings as golden
+  files made on the string-built code, and the change leaves them as they were. The old code was already safe
+  (nothing found); the strings are shown as text, as messages and as kinds. The test fails if a layout space,
+  a glyph or a message is changed (seen with each). Two places leave the baseline (205 -> 203; the ledger is
+  44 of 196 reached, the two that went). The sweep finds nothing in any mode; names 0, ids 66, script keys 8.
+  `boot.js` not run here.
+
+- **Slice 3: the Keys and Physics panels build their markup with calls** (`69_wg_keys.js` `draw`,
+  `76_wg_physics.js` `draw`). The same DOM as before: `editor/keys_dom.test.js` keeps the default keys, a
+  changed and a shared key, and the hostile strings as key names; `editor/physics_dom.test.js` keeps each
+  mode's sliders, a run in progress and one done (the disabled buttons), and the hostile strings in the
+  blacklist's meshes, record types and the status line. Golden files made on the string-built code, left as
+  they were. A range's bounds are set before its value, which they clamp (the test fails the other way round:
+  Reach shows 100, not 300), and a dropped table body or layout space fails it too. Two places leave the
+  baseline (203 -> 201; the ledger is 42 of 194). The sweep finds nothing; names 0, ids 66, script keys 8;
+  the assembled page parses. `boot.js` not run here.
+
 ## 5.0.6
 
 ### Security (the audit of 2026-11-20)
