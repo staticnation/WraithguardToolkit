@@ -163,7 +163,7 @@ const WgFlow={
           const val=r.value && typeof r.value==='object'? r.value.data : r.value;
           return wgEl('div', {class:'orirow edCond', 'data-i':i},
             sel(C.types, r.filter_type||'None', 'filter_type'),
-            r.filter_type==='Function'? sel(C.functions, r.function, 'function')
+            r.filter_type==='Function'? sel(C.functions.includes(r.function) || !r.function? C.functions : C.functions.concat([r.function]), r.function, 'function')
               : wgEl('input', {class:'fld', 'data-k':'id', spellcheck:'false', placeholder:'id or name', value:r.id||''}),
             sel(C.comparisons, r.comparison||'Equal', 'comparison'),
             wgEl('input', {class:'fld edCondV', 'data-k':'value', type:'number', step:'any', value:val==null? 0 : val}),

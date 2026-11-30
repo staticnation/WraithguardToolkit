@@ -118,6 +118,10 @@ fn cs_refuses(code: &str, name: &str) -> Option<String> {
             let t = literal(args.get(1))?;
             (!(t > 0.0 && t <= 10.0)).then(|| format!("a fade time of {t}: the Construction Set will not compile one that is not above 0 and at most 10"))
         }
+        "placeatpc" | "placeatme" => {
+            let d = literal(args.get(3))?;
+            (!(0.0..=3.0).contains(&d) || d.fract() != 0.0).then(|| format!("a direction of {d}: the Construction Set takes 0, 1, 2 or 3 (front, back, left, right)"))
+        }
         "modregion" => {
             let chances: Vec<f64> = args.iter().skip(1).filter_map(|a| a.parse::<f64>().ok()).collect();
             let all_literal = chances.len() + 1 == args.len() && !chances.is_empty();
@@ -126,6 +130,40 @@ fn cs_refuses(code: &str, name: &str) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// GetPos, GetAngle and their kin in an expression: the Construction Set wants an axis, x, y or z.
+fn cs_axis(code: &str) -> Vec<String> {
+    static AXIS: OnceLock<Regex> = OnceLock::new();
+    let re = AXIS.get_or_init(|| Regex::new(r"(?i)\b(getpos|getangle|getstartingpos|getstartingangle)\b[\s,]*([A-Za-z0-9_.\x22]*)").expect("pattern"));
+    re.captures_iter(&unquoted(code))
+        .filter(|c| !matches!(c[2].to_ascii_lowercase().as_str(), "x" | "y" | "z"))
+        .map(|c| format!("{} {}: the Construction Set wants an axis, X, Y or Z", &c[1], if c[2].is_empty() { "with no axis" } else { &c[2] }))
+        .chain(cs_effect_number(code))
+        .collect()
+}
+
+/// GetEffect with a number: the Construction Set takes only the effect's name (sEffect...).
+fn cs_effect_number(code: &str) -> Vec<String> {
+    static EFFECT: OnceLock<Regex> = OnceLock::new();
+    let re = EFFECT.get_or_init(|| Regex::new(r"(?i)\bgeteffect\b[\s,]*(-?\d+)\b").expect("pattern"));
+    re.captures_iter(&unquoted(code))
+        .map(|c| format!("GetEffect {}: the Construction Set takes the effect's name (sEffect...), not its number", &c[1]))
+        .collect()
+}
+
+/// A quoted id that is also one of this script's locals: the Construction Set reads the local first.
+fn cs_local_shadows(code: &str, local: &HashMap<String, usize>) -> Vec<String> {
+    static QUOTED: OnceLock<Regex> = OnceLock::new();
+    let re = QUOTED.get_or_init(|| Regex::new(r#""([^"]+)""#).expect("pattern"));
+    let first = code.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    if first == "messagebox" || first == "say" || first == "choice" {
+        return Vec::new();
+    }
+    re.captures_iter(code)
+        .filter(|c| local.contains_key(&c[1].to_lowercase()))
+        .map(|c| format!("\"{}\" is also a local variable here: the Construction Set reads the local, not the record", &c[1]))
+        .collect()
 }
 
 /// How many `elseif`s in one chain before the game may fail on a late branch.
@@ -304,6 +342,12 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
         for message in quirks(code, first) {
             found.push((n, "warning", message));
         }
+        for message in cs_axis(code) {
+            found.push((n, "warning", message));
+        }
+        for message in cs_local_shadows(code, &local) {
+            found.push((n, "warning", message));
+        }
         match first {
             "if" | "while" => {
                 let kind = if first == "if" { "if" } else { "while" };
@@ -391,7 +435,7 @@ mod tests {
     #[test]
     fn what_the_construction_set_refuses() {
         let w = |body: &str| -> Vec<String> {
-            msgs(&format!("begin x\nshort a\n{body}\nend")).into_iter().filter(|f| f.2.contains("Construction Set will not")).map(|f| f.2).collect()
+            msgs(&format!("begin x\nshort a\n{body}\nend")).into_iter().filter(|f| f.2.contains("Construction Set")).map(|f| f.2).collect()
         };
         // Nesting: nine of each is fine, a tenth is not; ifs and whiles are counted apart.
         let nest = |kind: &str, end: &str, n: usize| format!("{}{}", format!("{kind} ( a == 0 )\n").repeat(n), format!("{end}\n").repeat(n));
@@ -416,6 +460,15 @@ mod tests {
         assert!(w("ModRegion \"Bitter Coast Region\" 10 10 10 10 10 10 10 10 10 10").is_empty());
         assert_eq!(w("ModRegion, \"Bitter Coast Region\", 10, 10, 10, 10, 10, 10, 10, 10, 10, 20").len(), 1);
         assert!(w("ModRegion \"Bitter Coast Region\" a 10 10 10 10 10 10 10 10 10").is_empty());
+        assert!(w("PlaceAtPC \"gold_001\" 1 128 0").is_empty());
+        assert_eq!(w("PlaceAtPC \"gold_001\" 1 128 4").len(), 1);
+        assert!(w("if ( GetEffect sEffectWaterWalking == 1 )\nendif").is_empty());
+        assert_eq!(w("if ( GetEffect 27 == 1 )\nendif").len(), 1);
+        assert!(w("if ( GetPos z > 10 )\nendif").is_empty());
+        assert_eq!(w("if ( GetPos w > 10 )\nendif").len(), 1);
+        assert_eq!(w("set a to GetAngle").len(), 1);
+        let shadow = msgs("begin x\nshort drink\nif ( GetSoundPlaying \"Drink\" == 1 )\nendif\nMessageBox \"drink\"\nend");
+        assert_eq!(shadow.iter().filter(|f| f.2.contains("is also a local variable")).count(), 1, "{shadow:?}");
     }
 
     #[test]

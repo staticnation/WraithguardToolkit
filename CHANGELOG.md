@@ -40,8 +40,9 @@
   as before.
 - **Snap to Grid and Snap to Angle start at 64 units and 45 degrees**, the Construction Set's defaults (were 16
   and 15). Saved preferences keep what they hold.
-- **A response's text past 512 characters gets a warning**: the Construction Set keeps the first 512 and cuts the
-  rest when it loads the plugin. The change still goes to the patch.
+- **A response's text past 512 characters gets a warning**: the game reads all of it, but the Construction Set warns
+  past 512 when it loads the plugin and cuts it to 512 if the response is edited there. The change still goes to the
+  patch.
 - Test: `editor/cs_align.test.js`. Checked and already the same: new land at -2048 (128 units between
   vertices), the Cell View's columns (name, grid, reference count, path, in that order; a grid shown `x, y`; an
   unnamed exterior "Wilderness"), the references' Object ID, Type and Ownership (the Editor adds From), and a
@@ -70,10 +71,27 @@
   goldens gain the Blend row.
 - **Verify says what the Construction Set repairs or refuses on load** (`editcore::verify`, `record_checks`;
   read from the Construction Set, 2026-11-30): an item count of 0 in an NPC's, a creature's or a container's
-  inventory ("Count of 0 not allowed on items"), a script on an arrow or a bolt ("Script is not allowed on
-  Ammo"), a response over 512 characters (it keeps the first 512), an NPC's or a creature's name over 23
-  characters and a book's text over 29000 (it warns), and a spell, enchantment or potion effect whose maximum
-  magnitude is below its minimum (an error). Test: `what_the_construction_set_repairs_on_load`.
+  inventory ("Count of 0 not allowed on items"), a script on an arrow, a bolt or a thrown weapon ("Script is
+  not allowed on Ammo"), a response over 512 characters (it warns; the game reads it all), an NPC's or a
+  creature's id over 23 characters (its dialogs hold 23; the load warning says "name" but means the id), a book's
+  text over 29000 (it warns), and a spell, enchantment or potion effect whose maximum magnitude is below its
+  minimum (an error). Test: `what_the_construction_set_repairs_on_load`.
+- **More of the Construction Set's own rules, answered from it in Ghidra** (2026-11-30, four research passes;
+  facts only). Verify: an item's enchantment must suit it, or the Construction Set clears the link on load (armor
+  and clothing: cast when used or constant; a book: cast once, and only a scroll; a weapon: never cast once, and an
+  arrow, bolt or thrown weapon only on strike; `cast_fits`); a constant effect enchantment's effects are set to Self
+  and 21 effects that cannot be constant (Lock, Open, Charm, Calm, Frenzy, Demoralize, Rally, Soul Trap, the Absorbs,
+  Turn Undead, the Commands, Extra Spell) are removed on load; an empty path grid, and one past 2000 points.
+  Script Edit: a compiled script over 16383 bytes (the Construction Set's MAX_SCRIPT_SIZE; the game runs it),
+  `PlaceAtPC`/`PlaceAtMe` with a direction other than 0 to 3, `GetPos`/`GetAngle` without an axis X, Y or Z,
+  `GetEffect` with a number instead of the effect's name, and a quoted id that is also one of the script's
+  locals (the Construction Set reads the local). Dialogue conditions offer the 74 functions the Construction Set
+  has (codes 00-73; it resets a higher one to Reaction Low on load; the codec's other names belong to the other
+  condition types), keep showing a higher one a record already has, and the engine refuses a seventh condition.
+  The Editor's id box holds 23 characters for an NPC, a creature or a container, 31 for the rest. MWSE's and
+  MW-Enhanced's extended script functions (`customfunctions.dat`) are untouched. Tests:
+  `what_the_construction_set_refuses`, `what_the_construction_set_repairs_on_load`; `link_cases.json` and
+  `search_cases.json` expect the 74.
 - **The render window's keys follow the Construction Set's** (its help file; Static's choices, 2026-11-30):
   Ctrl+Shift+V pastes in place, where the copy was taken (Verify moved to Ctrl+Alt+V); Ctrl+D duplicates on top
   of the original, as the Construction Set does (was 64 units beside it); D deselects; T looks straight down on the

@@ -527,7 +527,7 @@ Object.assign(WgEditor, {
             : '<button class="btn sm" id="edRevertAll" title="Drop every change waiting for this record">Revert record</button>')+
       (flags && !v.new? ' <button class="btn sm" id="edDelete" title="'+(deleted? 'Take the deleted flag off again' : 'Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag')+'">'+(deleted? 'Undelete' : 'Delete record')+'</button>' : '')+
       '</span></div>'+
-      '<div class="orirow"><span class="v edVec"><input class="fld" id="edCopyId" placeholder="New id" spellcheck="false" maxlength="31">'+
+      '<div class="orirow"><span class="v edVec"><input class="fld" id="edCopyId" placeholder="New id" spellcheck="false" maxlength="'+this.idMax(v.tag)+'">'+
       '<button class="btn sm" id="edCopy" title="A copy of this record under a new id, made by the patch - the Construction Set\'s way of making a record">Make a copy as</button>'+
       (v.new? '' : '<button class="btn sm" id="edRename" title="A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it">Rename to</button>')+'</span></div>';
     this._lists={};
@@ -673,12 +673,16 @@ Object.assign(WgEditor, {
     'misc_soulgem_greater','misc_soulgem_grand','misc_soulgem_azura','vfx_defaultcast','vfx_defaultbolt','vfx_defaulthit',
     'vfx_defaultarea','lootbag']),
   isDefaultObject(id){ return this.DEFAULT_OBJECTS.has(String(id||'').toLowerCase()); },
-  /** The most of a response's text the Construction Set keeps: it cuts the rest when it loads one. */
+  /** The longest id the Construction Set's dialog holds for a record type: 23 for an NPC, a creature
+   *  or a container, 31 for the rest. */
+  idMax(tag){ return (tag==='NPC_' || tag==='CREA' || tag==='CONT')? 23 : 31; },
+  /** The longest response the Construction Set takes without a warning (it warns on load, and cuts to it
+   *  when the response is edited there; the game reads the whole text). */
   INFO_TEXT_MAX:512,
 
   async change(link, extra, el){
     if(this.record && this.record.tag==='INFO' && extra && extra.path==='text' && String(extra.value==null? '' : extra.value).length>this.INFO_TEXT_MAX)
-      toast('This response is '+String(extra.value).length+' characters: the Construction Set keeps the first '+this.INFO_TEXT_MAX+' and cuts the rest when it loads the plugin','warn',7000);
+      toast('This response is '+String(extra.value).length+' characters: the game reads all of it, but the Construction Set warns past '+this.INFO_TEXT_MAX+' when it loads the plugin and cuts it to '+this.INFO_TEXT_MAX+' if the response is edited there','warn',7000);
     try{
       const v=await this.ask(link, this.req(extra));
       // Removing a record the patch made leaves nothing to show.

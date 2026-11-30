@@ -18,31 +18,35 @@ page scripts: `search_strings`, `get_xrefs_to`, `get_assembly_context` (POST), `
 one name (its address as four little-endian bytes); a big function's decompile can take 20 s. Nothing is written
 to the project. Facts only: no code from either program goes into Wraithguard.
 
-**Questions it can answer next** (most useful first):
-1. **What Build patch writes beside what the Construction Set saves.** The header is the same (answered
-   2026-11-30, its writer at 0x4f62b0): `HEDR` of 300 bytes (version 1.3, file type, a 32-byte author, a 256-byte
-   description, the record count), then each master as `MAST` (the name and its NUL) and an 8-byte `DATA` (the
-   master's size); `build_header` and `inplace::header_bytes` write the same. Open: the order of records, which
-   subrecords each type gets and in what order, what a deleted record keeps (its save strings: "Begin Saving...",
-   "Problem encountered saving form").
-2. **The record dialogs' limits per type**: id and name lengths, the ranges its fields are clamped to (weight,
-   value, level, AI ratings, enchant points), the flags each type has, beside `53_wg_record_forms.js`.
-3. **Dialogue**: its condition functions (the dialogue window's list) and their limits (six conditions), beside
-   `56_wg_workflow.js`; what it does with a response over 512 characters on load (it cuts it) and what the game does
-   with one (`Morrowind.exe`: does it read past 512?); its "Matching IDs" warning on rename.
-4. **The script keywords below 0x1000** (`if`, `set`, `return`...) and each function's arguments, against
-   `editcore::mwscript::data` (the compiler: 0x560b80 looks names up, 0x55fb60 compiles expressions).
-5. **Morrowind.exe at run time**: what an interpreter limit stops (its script size, the local variables, the
-   stack), what a script's error does (the "RunFunction" errors), how it reads land with no LAND record, where it
-   looks for a mesh, a texture, a sound - to tell Lint and Verify what the game itself refuses.
-6. **Load and items** (answered 2026-11-30; Verify now checks: a count of 0, a script on ammunition, a response
-   over 512, a name over 23, a book over 29000, a maximum magnitude below the minimum). Its other load messages,
-   not yet checks: a weapon, armor, clothing, creature or apparatus type out of range (the tes3 crate may refuse
-   those first), an enchantment effect that must be Self, an enchantment's cast type the object cannot carry, a
-   race with two default body parts for one part, an NPC placed twice, a trap spell that is not a trap, a soul
-   that is not a creature, a path grid's bad points, book text with characters it calls invalid.
-7. The column names' case ("Cell Name", "Ref Count"; changes `cells_dom.test.js`'s goldens) and the path grid mode's
-   keys and limits.
+**Answered 2026-11-30** (four research passes; their notes, with every address, are in
+`viewer-shell/cs-ghidra/`; done items in `CHANGELOG.md`, Unreleased). Open from them, most useful first:
+1. **Saving** (`q1_save.md`): the header matches. Not like the Construction Set, all harmless to the game: records
+   are not grouped by type (its order: GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL, MGEF, SCPT, REGN, BSGN, SSCR, LTEX,
+   spells and objects, each CELL with its LAND and PGRD, SNDG, then DIAL with its INFOs, journals first); a
+   cell's DELE comes after AMBI; a deleted record keeps its body (the CS writes a stub: NAME and DELE, INFO its
+   INAM/PNAM/NNAM/NAME); record flags are written unmasked (the CS writes only 0x20, 0x400, 0x2000: a change to the
+   vendored codec, `gardenfell-tes3` `Out::finish`, with a VENDOR.md entry); QST* comes before SCVR. Responses'
+   PNAM/NNAM: `move_response` re-links both neighbours already.
+2. **Record dialogs** (`q2_q7_limits.md`): names and script fields hold 31, icons 31, paths under 32; numbers are
+   clamped silently (an NPC's level 0-65535, its other numbers and AI 0-255, a faction reaction -128 to 128,
+   others 0 to 2^31-1). `53_wg_record_forms.js` has no ranges yet.
+3. **Load checks still to add** (`q3_q6_dialogue_load.md`): a trap spell must have effects, all on Touch, no Absorb;
+   a trapped soul must be a creature with a soul value; a race with two default Skin parts for one part (by race,
+   sex, vampire; not Head or Hair; ids with ".1st" left out: a cross-record pass); a weapon type above 13 (forced to
+   0); an NPC placed twice (its rule not confirmed); constant effects' magnitude and duration forced to 1 for
+   effects with none.
+4. **Scripts** (`q4_q5_script_runtime.md`): the keywords' opcodes match. Not checked: the "was not found" ids
+   (a sound, region, spell, item, topic, cell the load order lacks; Script Edit has the records through the
+   compiler, `check.rs` does not); a variable where the CS wants a literal (likely refused, not tried).
+5. **The game at run time**: it has the same compiler (console) and limits; a script error stops that script
+   ("The script will not run anymore"); land with no LAND is at -2048 (as the Editor has it); it reads a whole
+   response, book and name (the 512 and 29000 are the Construction Set's).
+6. **Path grid mode**: its keys were not recovered (its render window procedure, 0x45a3f0, is too big to decompile
+   in time); its "Fix invalid points" raises an exterior point under the land to land + 5 (the Editor's margin is
+   16), and removes an interior point under water, a duplicate and an unlinked one.
+7. **Column titles**: the Cell View's are "Cell Name", "Ref Count" (the Editor's are lowercase; changes
+   `cells_dom.test.js`'s goldens); the Object Window's differ in spelling and in its split damage columns
+   (`q2_q7_limits.md` lists them).
 
 `TES Construction Set.exe` in Ghidra (Static's `TES CS` project; read over its HTTP server from the built-in
 browser: the bridge's analysis tools do not reach this session). Done: `CHANGELOG.md`, Unreleased, Changed.

@@ -72,10 +72,16 @@ pub fn enum_options(path: &str) -> &'static [String] {
 
 /// What a dialogue condition can be: `{types, functions, comparisons}`, by name
 /// (`workflow.filter_choices`, from the Python port's enums).
+/// How many filter functions the Construction Set offers (codes 00-73).
+pub const CS_FILTER_FUNCTIONS: usize = 74;
+
 pub fn filter_choices() -> Value {
     let t = &tables().filter_choices;
     // In the Python's order (the tables file sorts its keys).
-    serde_json::json!({"types": t["types"], "functions": t["functions"], "comparisons": t["comparisons"]})
+    // The Construction Set offers the first 74 (codes 00-73) and resets a higher code to Reaction Low on
+    // load; the rest of the codec's list names the other filter types, not functions.
+    let functions: Vec<Value> = t["functions"].as_array().map(|a| a.iter().take(CS_FILTER_FUNCTIONS).cloned().collect()).unwrap_or_default();
+    serde_json::json!({"types": t["types"], "functions": functions, "comparisons": t["comparisons"]})
 }
 
 #[cfg(test)]

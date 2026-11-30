@@ -24,6 +24,31 @@ pub const ITEM_TAGS: [&str; 13] = ["ALCH", "APPA", "ARMO", "BOOK", "CLOT", "INGR
 /// Records a leveled creature list may name.
 pub const ACTOR_TAGS: [&str; 3] = ["CREA", "NPC_", "LEVC"];
 
+/// The effects a constant effect enchantment cannot hold (the Construction Set removes them on load).
+const NOT_CONSTANT: [&str; 21] = [
+    "Lock", "Open", "Charm", "CalmHumanoid", "CalmCreature", "FrenzyHumanoid", "FrenzyCreature", "DemoralizeHumanoid",
+    "DemoralizeCreature", "RallyHumanoid", "RallyCreature", "SoulTrap", "AbsorbAttribute", "AbsorbHealth", "AbsorbMagicka",
+    "AbsorbFatigue", "AbsorbSkill", "TurnUndead", "CommandCreature", "CommandHumanoid", "ExtraSpell",
+];
+
+/// Whether an item of `tag` may carry an enchantment cast `cast` (the Construction Set's rule; it clears
+/// the item's enchantment otherwise): armor and clothing only when used or constant; a book only once,
+/// and only a scroll; a weapon never once, and an arrow, a bolt or a thrown weapon only on strike.
+pub fn cast_fits(tag: &str, item: &Value, cast: &str) -> Result<(), &'static str> {
+    let data = item.get("data");
+    let kind = |k: &str| data.and_then(|d| d.get(k)).map(str_of).unwrap_or_default();
+    match tag {
+        "ARMO" | "CLOT" if !matches!(cast, "CastWhenUsed" | "ConstantEffect") => Err("armor and clothing take an enchantment cast when used or a constant effect"),
+        "BOOK" if cast != "CastOnce" => Err("a book takes only a cast-once enchantment"),
+        "BOOK" if kind("book_type") != "Scroll" => Err("only a scroll takes an enchantment"),
+        "WEAP" if cast == "CastOnce" => Err("a weapon does not take a cast-once enchantment"),
+        "WEAP" if matches!(kind("weapon_type").as_str(), "MarksmanThrown" | "Arrow" | "Bolt") && cast != "CastOnStrike" => {
+            Err("an arrow, a bolt or a thrown weapon takes only a cast-on-strike enchantment")
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Records that can be placed in a cell.
 pub fn object_tags() -> Vec<&'static str> {
     let mut v: Vec<&str> = ITEM_TAGS.to_vec();
@@ -224,6 +249,12 @@ fn num(v: &Value) -> f64 {
 /// it does not have.
 pub fn path_grid(tag: &str, key: &str, points: &[Value], edges: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
+    // The Construction Set's own notes on a grid ("PathGrid now EMPTY!!", "PathGrid contains %i points!!").
+    if points.is_empty() {
+        out.push(finding("warning", "Path grid", tag, key, "points", "the path grid is empty".into()));
+    } else if points.len() > 2000 {
+        out.push(finding("warning", "Path grid", tag, key, "points", format!("{} points: the Construction Set warns past 2000", points.len())));
+    }
     let mut seen: Vec<([u64; 3], usize)> = Vec::new();
     for (i, p) in points.iter().enumerate() {
         let c: Vec<f64> = p.as_array().into_iter().flatten().take(3).map(num).collect();
@@ -399,13 +430,27 @@ pub fn record_checks(
             }
         }
     }
-    if record_type == "Weapon" && matches!(text(data.get("weapon_type")).as_str(), "Arrow" | "Bolt") && !txt("script").is_empty() {
-        add("warning", "script", "a script on ammunition: the Construction Set does not allow one (\"Script is not allowed on Ammo\")".into());
+    if record_type == "Weapon" && matches!(text(data.get("weapon_type")).as_str(), "MarksmanThrown" | "Arrow" | "Bolt") && !txt("script").is_empty() {
+        add("warning", "script", "a script on ammunition (an arrow, a bolt or a thrown weapon): the Construction Set does not allow one (\"Script is not allowed on Ammo\")".into());
     }
+    // The Construction Set's NPC and creature dialogs hold an id of 23 characters, and it warns on load
+    // past that ("The name for NPC '%s' exceeds 23 characters", which names the id).
     if matches!(record_type, "Npc" | "Creature") {
-        let n = txt("name").chars().count();
+        let n = txt("id").chars().count();
         if n > 23 {
-            add("warning", "name", format!("the name is {n} characters: the Construction Set warns past 23"));
+            add("warning", "id", format!("the id is {n} characters: the Construction Set holds 23 for an NPC or a creature, and warns past it"));
+        }
+    }
+    // A constant effect enchantment: the Construction Set sets each effect's range to Self and removes the
+    // effects that cannot be constant (its post-load fix, "invalid forced Self range").
+    if record_type == "Enchanting" && text(data.get("enchant_type")) == "ConstantEffect" {
+        for (k, e) in record.get("effects").and_then(Value::as_array).into_iter().flatten().enumerate() {
+            let effect = text(e.get("magic_effect"));
+            if NOT_CONSTANT.contains(&effect.as_str()) {
+                add("warning", &format!("effects.{k}"), format!("{effect} cannot be a constant effect: the Construction Set removes it on load"));
+            } else if !matches!(text(e.get("range")).as_str(), "" | "OnSelf") {
+                add("warning", &format!("effects.{k}.range"), format!("{effect} on a constant effect is not on Self: the Construction Set sets it to Self on load"));
+            }
         }
     }
     if record_type == "Book" {
@@ -427,7 +472,7 @@ pub fn record_checks(
     if record_type == "DialogueInfo" {
         let n = txt("text").chars().count();
         if n > 512 {
-            add("warning", "text", format!("the response is {n} characters: the Construction Set keeps the first 512 when it loads the plugin"));
+            add("warning", "text", format!("the response is {n} characters: the game reads all of it, but the Construction Set warns past 512 on load and cuts it to 512 if the response is edited there"));
         }
     }
     match record_type {
@@ -693,6 +738,12 @@ impl Editor {
         value
     }
 
+    /// How the enchantment an item names is cast, as the patch leaves it.
+    fn enchant_cast(&self, record: &Value) -> Option<String> {
+        let found = self.find("ENCH", text(record.get("enchanting")).trim(), None)?;
+        self.as_written(&found).get("data").and_then(|d| d.get("enchant_type")).map(str_of)
+    }
+
     /// The cost of the enchantment an item names, as the patch leaves it.
     fn enchant_cost(&self, record: &Value) -> Option<i64> {
         let found = self.find("ENCH", text(record.get("enchanting")).trim(), None)?;
@@ -924,6 +975,11 @@ impl Editor {
             }
             if !text(record.get("enchanting")).trim().is_empty() {
                 findings.extend(enchant_capacity(tag, key, &record, self.enchant_cost(&record), self.gmst("fEnchantmentMult")));
+                if let Some(cast) = self.enchant_cast(&record)
+                    && let Err(why) = cast_fits(tag, &record, &cast)
+                {
+                    findings.push(finding("error", "Enchantment", tag, key, "enchanting", format!("{why}; {} is cast {cast}: the Construction Set clears it on load", text(record.get("enchanting")).trim())));
+                }
             }
             let changes_text = entry.get("whole").is_some_and(truthy)
                 || entry.get("made").is_some_and(truthy)
@@ -1054,9 +1110,26 @@ mod sound_tests {
         let sword = json!({"name": "S", "script": "boom", "data": {"weapon_type": "LongBladeOneHand"}});
         assert!(!messages(&record_checks("WEAP", "s", "Weapon", &sword, None, None)).iter().any(|m| m.contains("ammunition")));
         let long = json!({"text": "x".repeat(513), "data": {"dialogue_type": "Topic"}});
-        assert_eq!(messages(&record_checks("INFO", "1", "DialogueInfo", &long, None, None)), vec!["warning the response is 513 characters: the Construction Set keeps the first 512 when it loads the plugin".to_string()]);
-        let named = json!({"name": "A very long name for an NPC"});
-        assert!(messages(&record_checks("NPC_", "n2", "Npc", &named, None, None)).iter().any(|m| m.contains("warns past 23")));
+        assert_eq!(messages(&record_checks("INFO", "1", "DialogueInfo", &long, None, None)), vec!["warning the response is 513 characters: the game reads all of it, but the Construction Set warns past 512 on load and cuts it to 512 if the response is edited there".to_string()]);
+        let named = json!({"id": "a_very_long_id_for_an_npc", "name": "N"});
+        assert!(messages(&record_checks("NPC_", "n2", "Npc", &named, None, None)).iter().any(|m| m.contains("holds 23")));
+        let short = json!({"id": "fargoth", "name": "A very long name that is fine"});
+        assert!(!messages(&record_checks("NPC_", "n3", "Npc", &short, None, None)).iter().any(|m| m.contains("23")));
+        let thrown = json!({"name": "T", "script": "boom", "data": {"weapon_type": "MarksmanThrown"}});
+        assert!(messages(&record_checks("WEAP", "t", "Weapon", &thrown, None, None)).iter().any(|m| m.contains("script on ammunition")));
+        let fx = |m: &str, r: &str| json!({"magic_effect": m, "range": r, "min_magnitude": 1, "max_magnitude": 1});
+        let ench = json!({"data": {"enchant_type": "ConstantEffect"}, "effects": [fx("FortifyHealth", "OnSelf"), fx("SoulTrap", "OnSelf"), fx("Shield", "OnTouch")]});
+        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None));
+        assert!(found.iter().any(|m| m.contains("SoulTrap cannot be a constant effect")) && found.iter().any(|m| m.contains("Shield on a constant effect is not on Self")), "{found:?}");
+        assert_eq!(cast_fits("ARMO", &json!({}), "CastOnce"), Err("armor and clothing take an enchantment cast when used or a constant effect"));
+        assert!(cast_fits("CLOT", &json!({}), "ConstantEffect").is_ok());
+        assert!(cast_fits("BOOK", &json!({"data": {"book_type": "Scroll"}}), "CastOnce").is_ok());
+        assert!(cast_fits("BOOK", &json!({"data": {"book_type": "Book"}}), "CastOnce").is_err());
+        assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "LongBladeOneHand"}}), "CastWhenUsed").is_ok());
+        assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "Arrow"}}), "CastWhenUsed").is_err());
+        assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "Arrow"}}), "CastOnStrike").is_ok());
+        assert!(cast_fits("WEAP", &json!({}), "CastOnce").is_err());
+        assert!(path_grid("PGRD", "c", &[], &[]).iter().any(|f| str_of(&f["message"]) == "the path grid is empty"));
         let book = json!({"name": "B", "text": "y".repeat(29001)});
         assert!(messages(&record_checks("BOOK", "b", "Book", &book, None, None)).iter().any(|m| m.contains("over 29000")));
         let spell = json!({"name": "S", "effects": [{"min_magnitude": 10, "max_magnitude": 5}, {"min_magnitude": 1, "max_magnitude": 1}]});

@@ -94,6 +94,8 @@ const MAX_MSGARGS: i32 = 9;
 const MAX_IFSTATEMENTS: i32 = 255;
 const MAX_IFEXPRESSIONS: i32 = 255;
 const DATA_SIZE: usize = 65535;
+/// The largest compiled script the Construction Set keeps (its MAX_SCRIPT_SIZE check).
+pub const CS_MAX_SCRIPT_SIZE: usize = 0x3FFF;
 const MAX_LOCALVARS: usize = 255;
 const VAR_MAXLENGTH: usize = 32;
 const SPECIAL_LOCAL_INDEX: usize = 33;
@@ -818,6 +820,11 @@ impl<'r> Compiler<'r> {
         self.token_parsed = true;
         let result = self.parse_table(data::MAIN_BLOCK);
         let size = self.size;
+        // The Construction Set refuses a script whose compiled data passes 0x3FFF bytes
+        // ("MAX_SCRIPT_SIZE breached"); the game runs it. A warning, the bytes unchanged.
+        if result >= 0 && size > CS_MAX_SCRIPT_SIZE {
+            self.record("warning", format!("The compiled script is {size} bytes: the Construction Set will not compile more than {CS_MAX_SCRIPT_SIZE}!"));
+        }
         CompileResult {
             ok: result >= 0,
             name: std::mem::take(&mut self.name),

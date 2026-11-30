@@ -4331,20 +4331,7 @@
        "Flee",
        "ShouldAttack",
        "Werewolf",
-       "WerewolfKills",
-       "NotClass",
-       "DeadType",
-       "NotFaction",
-       "ItemType",
-       "JournalType",
-       "NotCell",
-       "NotRace",
-       "NotIdType",
-       "Global",
-       "PcGold",
-       "CompareGlobal",
-       "CompareLocal",
-       "VariableCompare"
+       "WerewolfKills"
       ],
       "comparisons": [
        "Equal",

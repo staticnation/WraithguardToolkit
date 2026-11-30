@@ -32,6 +32,7 @@ Object.assign(WgEditor, {
         this.NAMES[tag]||tag, changed[tag]? [' ', wgEl('span',{class:'from'},String(changed[tag]))] : null)));
     t.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{
       this.tag=b.dataset.tag; this.resetLimit('objects'); this._fromTab=true;
+      { const nb=this.part('edNewId'); if(nb && this.idMax) nb.maxLength=this.idMax(this.tag); }
       t.querySelectorAll('.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
       this._search=null;
       // CSSE's clear_filter_on_tab_switch (default on): the filter text goes with the tab.

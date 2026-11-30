@@ -39,6 +39,9 @@ pub const MAX_ID: usize = 31;
 
 /// A change the Editor refuses, with the reason to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// The most conditions a dialogue response holds.
+pub const MAX_FILTERS: usize = 6;
+
 pub struct EditError(pub String);
 
 impl std::fmt::Display for EditError {
@@ -328,6 +331,10 @@ impl Editor {
             return err(format!("{} has no field {path}", found.key));
         };
         let value = coerce(current, &raw, field_kind(&found.record_type, path))?;
+        // A response holds six conditions (the Construction Set saves six slots and no more).
+        if found.record_type == "DialogueInfo" && path == "filters" && value.as_array().is_some_and(|f| f.len() > MAX_FILTERS) {
+            return err(format!("a response has {MAX_FILTERS} conditions at most"));
+        }
         if found.new {
             // The patch's own record: the change is the record.
             let Some(made) = self.queue.new_record(&found.record_type, &found.key).cloned() else {

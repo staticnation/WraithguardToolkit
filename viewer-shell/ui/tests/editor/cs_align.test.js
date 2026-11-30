@@ -71,9 +71,9 @@ module.exports = async (t) => {
   await E.change('editSet', { path: 'text', value: 'x'.repeat(512) });
   t.ok(p.toasts.length === before, '512 characters: no warning');
   await E.change('editSet', { path: 'text', value: 'x'.repeat(513) });
-  t.ok(p.toasts.slice(before).some((m) => /513 characters/.test(m) && /first 512/.test(m)), 'past it: a warning: ' + JSON.stringify(p.toasts.slice(before)));
+  t.ok(p.toasts.slice(before).some((m) => /513 characters/.test(m) && /warns past 512/.test(m) && /game reads all of it/.test(m)), 'past it: a warning: ' + JSON.stringify(p.toasts.slice(before)));
   t.ok(sets().length === 4, 'and both went to the patch');
-  const warned = () => p.toasts.filter((m) => /characters: the Construction Set/.test(m)).length;
+  const warned = () => p.toasts.filter((m) => /characters: the game reads all of it/.test(m)).length;
   const n = warned();
   E.record = { tag: 'BOOK', id: 'bk' };
   await E.change('editSet', { path: 'text', value: 'x'.repeat(2000) });
