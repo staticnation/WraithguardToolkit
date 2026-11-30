@@ -65,7 +65,9 @@ module.exports = async (t) => {
   // by the same matrix as each object's own rotation (the group stays as it was built).
   t.ok(JSON.stringify(at) === '[[50,50,0],[50,-50,0]]', 'turned about the middle: ' + JSON.stringify(at));
   t.ok(plan.every(([, c]) => c.some(x => x[0] === 'rotation' && Math.abs(Math.abs(x[1][2]) - Math.PI / 2) < 1e-6)), 'each turned too');
+  E.scaleTogether = true;                              // CSSE's group scaling (off by default)
   const scaled = E.transformPlan(group, [0, 0, 10], [0, 0, 0], 2);
+  E.scaleTogether = false;
   t.ok(JSON.stringify(scaled[1][1]) === '[["translation",[150,0,10]],["scale",2]]', 'scaled about the middle, moved: ' + JSON.stringify(scaled[1][1]));
   await E.sendRefs(plan);
   const refs = p.posts.find(x => x[0] === 'refs');

@@ -1014,7 +1014,7 @@
       "a": {
        "class": "btn sm",
        "id": "wgLandPick",
-       "title": "Take the texture under the next click"
+       "title": "Take the texture under the next click (or Ctrl+right-click the ground at any time)"
       },
       "c": [
        "Pick"
@@ -1133,6 +1133,137 @@
       },
       "c": [
        "Pick"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row",
+     "data-row": "blend"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "How the brush color meets the color already on the ground"
+      },
+      "c": [
+       "Blend"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "ctl"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "data-s": "blend",
+         "id": "wgLandBlend",
+         "title": "Mix, Darken, Lighten, Multiply, Screen, Add or Subtract; the strength and feather weigh each dab"
+        },
+        "p": {
+         "value": "mix"
+        },
+        "c": [
+         {
+          "t": "option",
+          "a": {
+           "title": "The brush color replaces the ground's, by the strength"
+          },
+          "p": {
+           "value": "mix",
+           "selected": true
+          },
+          "c": [
+           "Mix"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "The darker of the two"
+          },
+          "p": {
+           "value": "darken",
+           "selected": false
+          },
+          "c": [
+           "Darken"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "The lighter of the two"
+          },
+          "p": {
+           "value": "lighten",
+           "selected": false
+          },
+          "c": [
+           "Lighten"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "Both multiplied: always darker, white changes nothing"
+          },
+          "p": {
+           "value": "multiply",
+           "selected": false
+          },
+          "c": [
+           "Multiply"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "Both inverted, multiplied, inverted again: always lighter, black changes nothing"
+          },
+          "p": {
+           "value": "screen",
+           "selected": false
+          },
+          "c": [
+           "Screen"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "The two summed, up to white"
+          },
+          "p": {
+           "value": "add",
+           "selected": false
+          },
+          "c": [
+           "Add"
+          ]
+         },
+         {
+          "t": "option",
+          "a": {
+           "title": "The brush color taken off the ground's, down to black"
+          },
+          "p": {
+           "value": "subtract",
+           "selected": false
+          },
+          "c": [
+           "Subtract"
+          ]
+         }
+        ]
+       }
       ]
      }
     ]
@@ -3471,7 +3602,7 @@
      "class": "hint"
     },
     "c": [
-     "Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. A click is one dab, a drag lays them along the path, and holding still builds up."
+     "Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. F picks the Flatten tool and S the Smooth tool (they take over from the Editor's F while this view is open). Ctrl+right-click on the ground takes its texture to paint with. A click is one dab, a drag lays them along the path, and holding still builds up."
     ]
    }
   ]

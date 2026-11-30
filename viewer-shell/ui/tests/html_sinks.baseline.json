@@ -52,7 +52,6 @@
  "50_wg_editor_lua.js | body.innerHTML=h;": 1,
  "50_wg_editor_lua.js | body.innerHTML=svg;": 1,
  "50_wg_editor_lua.js | d.querySelector('#edLuaSrcBody').innerHTML=lines.map((l,i)=>{ const fs=at[i+1]||[]; const mark=fs.length? (fs.some(f=>f.severity==='error')? 'bad' : 'from') : ''; return '<div class=\"'+mark+'\" id=\"edLuaL'+(i+1)+'\"'+(fs.length? ' style=\"back": 1,
- "50_wg_editor_qmenu.js | body.innerHTML=h;": 1,
  "50_wg_editor_qmenu.js | d.innerHTML='<div class=\"orihead\"><b>Transform</b><span style=\"flex:1\"></span><span class=\"from\" id=\"edTrWhat\"></span> '+ '<button class=\"btn dim ic\" id=\"edTrX\" title=\"Close\">&#x2715;</button></div><div class=\"oribody\">'+ row('mv', 'Move by": 1,
  "50_wg_editor_qmenu.js | m.innerHTML='<div class=\"oribody\">'+render(items)+'</div>';": 1,
  "50_wg_editor_record.js | body.innerHTML='<div class=\"hint\">'+escHtml(String(e.message||e))+'</div>'; }": 1,

@@ -43,11 +43,15 @@ Object.assign(WgEditor, {
       const sel=this.selected(); this.quickAction('del', sel, this.selectedRecord(sel)); return true;
     }
     if(plain && K('frame') && this.transformTargets().length) return this.frameSel();
-    // Selection sets (Ctrl+1..9 keeps, 1..9 recalls), hide (H), isolate (Shift+H), Ctrl+T.
-    if(plain && !e.shiftKey && /^Digit[1-9]$/.test(e.code||'')){
-      const n=+e.code.slice(5);
-      if(e.ctrlKey||e.metaKey) return this.keepSet(n);
-      return this.recallSet(n);
+    // Digits. Plain 1..9 recalls selection set N, Ctrl+Alt+1..9 keeps it. Layers, as CSSE's:
+    // Ctrl+digit shows or hides layer N (Ctrl+Shift+digit too, the old binding), Shift+digit
+    // tints it; two digits within 400 ms are one number (layer 10 and up).
+    if(!typing && /^Digit[0-9]$/.test(e.code||'')){
+      const d=+e.code.slice(5), ctrl=e.ctrlKey||e.metaKey;
+      if(ctrl && e.altKey && !e.shiftKey){ if(plain && d>=1) return this.keepSet(d); }
+      else if(ctrl && !e.altKey) return this.layerDigit('vis', d);
+      else if(e.shiftKey && !ctrl && !e.altKey) return this.layerDigit('tint', d);
+      else if(plain && !ctrl && !e.shiftKey && d>=1) return this.recallSet(d);
     }
     if(plain && K('hide')) return this.hideSel();
     if(plain && K('isolate')) return this.isolateSel();
@@ -58,12 +62,6 @@ Object.assign(WgEditor, {
     if(K('testRun') && this.links().editTestRun){ this.testRun(); return true; }
     if(plain && K('verify') && this.links().editVerify){ this.showVerify(); return true; }
     if(e.key==='Escape' && !typing && this._group.length){ this.clearGroup(); return true; }
-    // Layers: Ctrl+Shift+1..9 shows or hides layer N (the Layers panel numbers them).
-    if(!typing && (e.ctrlKey||e.metaKey) && e.shiftKey && /^Digit[1-9]$/.test(e.code||'')){
-      const L=this.layers(), l=L[+e.code.slice(5)-1];
-      if(l){ l.visible=!l.visible; this.layersChanged(); toast('Layer '+l.name+(l.visible? ' shown' : ' hidden'),'ok',1500); }
-      return true;
-    }
     if(plain && K('prefab') && typeof WgFlow==='object'){ WgFlow.prefabMenu(this._pointer && this._pointer[0], this._pointer && this._pointer[1]); return true; }
     if(K('searchAll') && this.links().editSearchAll && typeof WgFlow==='object'){ WgFlow.showSearch(); return true; }
     if(K('filter')){

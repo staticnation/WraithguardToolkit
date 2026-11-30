@@ -4052,7 +4052,7 @@
    "style": "margin-top: 8px;"
   },
   "c": [
-   "Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+1-9), the layers (Ctrl+Shift+1-9), Esc, and the path grid mode's keys."
+   "Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys."
   ]
  }
 ]

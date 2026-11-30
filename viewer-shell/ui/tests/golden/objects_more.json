@@ -125,10 +125,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "",
+       "class": "edMod",
        "data-id": "arrille",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "Modified: a master defines it and a later plugin changes it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -199,10 +199,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "edited_one",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {

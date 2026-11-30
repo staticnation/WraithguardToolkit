@@ -125,10 +125,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "\" data-hostile=\"1\" x=\"",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -193,10 +193,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -261,10 +261,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "' data-hostile='1' x='",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -329,10 +329,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "</td></tr></table></div><td data-hostile=\"1\">",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -397,10 +397,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "<b data-hostile=\"1\">x</b>",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -465,10 +465,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "<img src=x onerror=\"1\" data-hostile=\"1\">",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -533,10 +533,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "<script data-hostile=\"1\">1</script>",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -601,10 +601,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "a&b&amp;c&#60;",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -669,10 +669,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "javascript:void(0)//",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {
@@ -737,10 +737,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "edited",
+       "class": "edNew edited",
        "data-id": "line one\nline two",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {

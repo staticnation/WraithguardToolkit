@@ -19,15 +19,22 @@ Object.assign(WgEditor, {
         if(typeof p.angleOn==='boolean') this.angleOn=p.angleOn;
         if(Number.isFinite(p.grid) && p.grid>0) this.grid=p.grid;
         if(Number.isFinite(p.angle) && p.angle>0) this.angle=p.angle;
+        if(typeof p.snapAll==='boolean') this.snapAll=p.snapAll;
         if(typeof p.showOri==='boolean') this.showOri=p.showOri;
         if(typeof p.showTfh==='boolean') this.showTfh=p.showTfh;
+        if(typeof p.scaleTogether==='boolean') this.scaleTogether=p.scaleTogether;
+        if(typeof p.filterCase==='boolean') this.filterCase=p.filterCase;
+        if(typeof p.filterRegex==='boolean') this.filterRegex=p.filterRegex;
+        if(typeof p.modOnly==='boolean') this.modOnly=p.modOnly;
+        if(typeof p.clearOnTab==='boolean') this.clearOnTab=p.clearOnTab;
       }
     }catch(_){ }
   },
   savePrefs(){
     try{ localStorage.setItem('wgEditorPrefs', JSON.stringify({snapAxis:this.snapAxis, rotWorld:this.rotWorld,
-      gridOn:this.gridOn, grid:this.grid, angleOn:this.angleOn, angle:this.angle,
-      showOri:this.showOri!==false, showTfh:this.showTfh!==false})); }catch(_){ }
+      gridOn:this.gridOn, grid:this.grid, angleOn:this.angleOn, angle:this.angle, snapAll:this.snapAll!==false,
+      showOri:this.showOri!==false, showTfh:this.showTfh!==false, scaleTogether:!!this.scaleTogether,
+      filterCase:!!this.filterCase, filterRegex:!!this.filterRegex, modOnly:!!this.modOnly, clearOnTab:this.clearOnTab!==false})); }catch(_){ }
   },
 
   /** The inspector (ORI) and the full help (TFH) shown or not while editing - picking
@@ -68,7 +75,22 @@ Object.assign(WgEditor, {
     let L=null;
     try{ L=JSON.parse(localStorage.getItem('wgEditorLayers')||'null'); }catch(_){ }
     this._layers=Array.isArray(L)? L.filter(l=>l && typeof l.name==='string' && Array.isArray(l.keys)) : [];
+    // CSSE's "Hidden" layer always exists (and cannot be removed): the first, and not numbered.
+    if(!this._layers.some(l=>l.name===this.HIDDEN)) this._layers.unshift({name:this.HIDDEN, visible:true, keys:[]});
     return this._layers;
+  },
+  HIDDEN:'Hidden',
+  /** The layers the digit keys and the panel number, 1 on: every one but Hidden (so the
+   *  numbers stay what they were before Hidden was always there). */
+  numbered(){ return this.layers().filter(l=>l.name!==this.HIDDEN); },
+  /** Removes a layer (its references are shown again); "Hidden" is CSSE's own and stays. */
+  removeLayer(l){
+    if(!l || l.name===this.HIDDEN){ toast('The Hidden layer cannot be removed (it can be emptied)','warn',2500); return false; }
+    const L=this.layers(), i=L.indexOf(l);
+    if(i<0) return false;
+    L.splice(i, 1);
+    this.layersChanged();
+    return true;
   },
   saveLayers(){
     try{ localStorage.setItem('wgEditorLayers', JSON.stringify(this._layers||[])); }catch(_){ }
@@ -127,6 +149,43 @@ Object.assign(WgEditor, {
     return l;
   },
 
+  /** The tints a layer is given when Shift+N turns its overlay on and it has no color yet
+   *  (the Nth numbered layer takes the Nth, round). */
+  // The digits only: the page guard reads a quoted hash string as an element id; the hash goes on where a tint is picked.
+  LAYER_TINTS:['ff5252','ffb300','ffee58','66bb6a','26c6da','3fa7ff','7e57c2','ec407a'],
+  /** One digit-key step on a layer: `vis` shows or hides it, `tint` turns its overlay on or
+   *  off. Returns the toast's words. */
+  layerStep(mode, l, n){
+    if(mode==='tint'){
+      if(l.tint) l.tint=null;
+      else{ l.tint=l.lastTint || '#'+this.LAYER_TINTS[(n-1)%this.LAYER_TINTS.length]; l.lastTint=l.tint; }
+      this.saveLayers(); this.applyTints();
+      if(this.lay && !this.lay.hidden) this.drawLayers();
+      return 'Layer '+l.name+(l.tint? ' tinted' : ' tint off');
+    }
+    l.visible=!l.visible; this.layersChanged();
+    return 'Layer '+l.name+(l.visible? ' shown' : ' hidden');
+  },
+  digitNow(){ return Date.now(); },
+  /** CSSE's layer keys: Ctrl+digit shows or hides layer N, Shift+digit tints it; two digits
+   *  pressed within 400 ms are one number (12 is layer 12, from 10 on). The first digit acts at
+   *  once; the second takes that back when the two-digit layer exists. */
+  layerDigit(mode, d){
+    const L=this.numbered(), now=this.digitNow(), p=this._dg;
+    let num=d;
+    if(p && p.mode===mode && now-p.at<=400){
+      const n2=p.num*10+d;
+      if(L[n2-1]){ if(p.did && L[p.num-1]) this.layerStep(mode, L[p.num-1], p.num); num=n2; }
+    }
+    this._dg={mode, num, at:now, did:false};
+    if(!num) return false;
+    const l=L[num-1];
+    if(!l){ toast('No layer '+num+' (the Layers panel numbers them)','warn',1800); return true; }
+    this._dg.did=true;
+    toast(this.layerStep(mode, l, num),'ok',1500);
+    return true;
+  },
+
   showLayers(){
     if(!this.lay){
       const d=document.createElement('div');
@@ -143,18 +202,25 @@ Object.assign(WgEditor, {
 
   drawLayers(){
     const body=this.lay.querySelector('#edLayersBody'), L=this.layers();
-    let h='<div class="hint">Groups of references, shown or hidden in the render window. Q on an object puts it on one; '+
-      'Ctrl+Shift+1 to 9 shows or hides the layer of that number; the color box tints its objects. A view only: nothing here is written to the patch.</div>';
-    if(!L.length) h+='<div class="hint">No layers yet.</div>';
-    h+='<table class="edT"><tbody>'+L.map((l,i)=>
-      '<tr><td class="num" title="Ctrl+Shift+'+(i+1)+'">'+(i<9? i+1 : '')+'</td><td><input type="checkbox" data-lvis="'+i+'"'+(l.visible?' checked':'')+' title="Shown"></td>'+
-      '<td><input class="fld" data-lname="'+i+'" value="'+escHtml(l.name)+'" spellcheck="false"></td>'+
-      '<td class="num">'+l.keys.length+'</td>'+
-      '<td><input type="checkbox" data-ltint="'+i+'"'+(l.tint?' checked':'')+' title="Tint its objects"> <input type="color" data-lcol="'+i+'" value="'+escHtml(l.tint||l.lastTint||'#3fa7ff')+'" title="The tint"></td>'+
-      '<td><button class="btn dim ic" data-ldrop="'+i+'" title="Remove the layer (its references are shown again)">&#x2715;</button></td></tr>').join('')+'</tbody></table>'+
-      '<div class="orirow"><span class="v"><button class="btn sm" id="edLayerNew">New layer</button> '+
-      '<button class="btn sm" id="edLayerAll" title="Every layer shown">Show all</button></span></div>';
-    body.innerHTML=h;
+    let n=0;
+    const rows=L.map((l,i)=>{
+      const hid=l.name===this.HIDDEN, num=hid? 0 : ++n;
+      return wgEl('tr',null,
+        wgEl('td',{class:'num',title:hid? 'The Hidden layer is always there' : 'Ctrl+'+num+' shows or hides it, Shift+'+num+' tints it'},hid? '' : num),
+        wgEl('td',null,wgEl('input',{type:'checkbox','data-lvis':i,checked:l.visible,title:'Shown'})),
+        wgEl('td',null,wgEl('input',{class:'fld','data-lname':i,value:l.name,spellcheck:'false',readonly:hid})),
+        wgEl('td',{class:'num'},l.keys.length),
+        wgEl('td',null,wgEl('input',{type:'checkbox','data-ltint':i,checked:!!l.tint,title:'Tint its objects'}),' ',
+          wgEl('input',{type:'color','data-lcol':i,value:l.tint||l.lastTint||'#3fa7ff',title:'The tint'})),
+        wgEl('td',null,hid? null : wgEl('button',{class:'btn dim ic','data-ldrop':i,title:'Remove the layer (its references are shown again)'},'\u2715')));
+    });
+    wgSet(body,
+      wgEl('div',{class:'hint'},'Groups of references, shown or hidden in the render window. Q on an object puts it on one; '+
+        'Ctrl+1 to 9 shows or hides the layer of that number, Shift+1 to 9 tints it (two digits pressed quickly: layer 10 and up); the color box sets its tint. '+
+        'The Hidden layer is always there. A view only: nothing here is written to the patch.'),
+      wgEl('table',{class:'edT'},wgEl('tbody',null,rows)),
+      wgEl('div',{class:'orirow'},wgEl('span',{class:'v'},wgEl('button',{class:'btn sm',id:'edLayerNew'},'New layer'),' ',
+        wgEl('button',{class:'btn sm',id:'edLayerAll',title:'Every layer shown'},'Show all'))));
     body.querySelectorAll('[data-lvis]').forEach(c=>c.onchange=()=>{ L[+c.dataset.lvis].visible=c.checked; this.layersChanged(); });
     body.querySelectorAll('[data-ltint]').forEach(c=>c.onchange=()=>{
       const l=L[+c.dataset.ltint], col=body.querySelector('[data-lcol="'+c.dataset.ltint+'"]');
@@ -167,13 +233,16 @@ Object.assign(WgEditor, {
       if(l.tint){ l.tint=c.value; this.saveLayers(); this.applyTints(); }
     });
     body.querySelectorAll('[data-lname]').forEach(c=>{
-      c.onchange=()=>{ const v=c.value.trim(); if(v && !L.some((l,j)=>j!==+c.dataset.lname && l.name===v)){ L[+c.dataset.lname].name=v; this.saveLayers(); } else this.drawLayers(); };
+      c.onchange=()=>{
+        const l=L[+c.dataset.lname], v=c.value.trim();
+        if(l.name!==this.HIDDEN && v && v!==this.HIDDEN && !L.some((x,j)=>j!==+c.dataset.lname && x.name===v)){ l.name=v; this.saveLayers(); } else this.drawLayers();
+      };
       c.onkeydown=e=>{ if(e.key==='Enter') c.blur(); e.stopPropagation(); };
     });
-    body.querySelectorAll('[data-ldrop]').forEach(b=>b.onclick=()=>{ L.splice(+b.dataset.ldrop, 1); this.layersChanged(); });
+    body.querySelectorAll('[data-ldrop]').forEach(b=>b.onclick=()=>this.removeLayer(L[+b.dataset.ldrop]));
     body.querySelector('#edLayerNew').onclick=()=>{
-      let n=1; while(L.some(l=>l.name==='Layer '+n)) n++;
-      L.push({name:'Layer '+n, visible:true, keys:[]}); this.layersChanged();
+      let k=1; while(L.some(l=>l.name==='Layer '+k)) k++;
+      L.push({name:'Layer '+k, visible:true, keys:[]}); this.layersChanged();
     };
     body.querySelector('#edLayerAll').onclick=()=>{ L.forEach(l=>{ l.visible=true; }); this.layersChanged(); };
   },
@@ -246,6 +315,7 @@ Object.assign(WgEditor, {
       ['-'],
       ['rot0', 'Reset rotation'],
       ['scl1', 'Reset scale'],
+      ['scaletog', 'Scale together: '+(this.scaleTogether? 'on' : 'off')],
       ['drop', 'Drop each to the ground'],
       ['phys', 'Physics…'],
       ['hide', 'Hide (layer "Hidden")'],
@@ -263,6 +333,7 @@ Object.assign(WgEditor, {
     // Every reference's change in one step (sendRefs), as a group's drag sends it.
     const each=async(fn)=>this.sendRefs((a==='pos'||a==='rot'||a==='scl'? rest : group).map(g=>[g.ref, fn(g)]));
     if(a==='clear') return this.clearGroup();
+    if(a==='scaletog') return this.toggleScaleTogether();
     if(a==='transform') return this.showTransform();
     if(a==='prefab') return WgFlow.keepPrefab();
     if(a==='hide'){
@@ -291,7 +362,7 @@ Object.assign(WgEditor, {
 
   /* ---- selection sets, isolate, hide, frame ------------------------------------------ */
 
-  /** Ctrl+1..9: the selection kept as set N (this session's; by reference, so it
+  /** Ctrl+Alt+1..9: the selection kept as set N (this session's; by reference, so it
    *  survives the cells being drawn again). */
   keepSet(n){
     const items=this.transformTargets();
@@ -304,7 +375,7 @@ Object.assign(WgEditor, {
   /** 1..9: set N selected again (those of it the loaded cells have), and framed. */
   recallSet(n){
     const set=(this._sets||{})[n];
-    if(!set) return toast('No set '+n+' - Ctrl+'+n+' keeps the selection as it','warn',2000);
+    if(!set) return toast('No set '+n+' - Ctrl+Alt+'+n+' keeps the selection as it','warn',2000);
     const byKey=new Map(((App.R||{}).pickables||[]).map(p=>[String(p.refKey||'').toLowerCase(), p]));
     const found=set.map(s=>({hit:byKey.get(s.key), ref:s.ref})).filter(g=>g.hit);
     if(!found.length) return toast('Set '+n+' is not in the loaded cells','warn',2500);
@@ -382,6 +453,15 @@ Object.assign(WgEditor, {
     return ok;
   },
 
+  /** CSSE's "group scaling": on, scaling several scales them together about their middle (the
+   *  spacing scales too); off (the default), each scales in place. */
+  toggleScaleTogether(){
+    this.scaleTogether=!this.scaleTogether; this.savePrefs();
+    if(this.trEl) this.trWhat();
+    toast('Scale together '+(this.scaleTogether? 'on: several scale about their middle' : 'off: each scales in place'),'ok',2500);
+    return true;
+  },
+
   /** The middle of a group (the mean of their positions). */
   middleOf(group){
     const m=[0,0,0];
@@ -393,11 +473,13 @@ Object.assign(WgEditor, {
    *  about the group's middle, and a scale by `f` about it - what `transformBy` sends. */
   transformPlan(group, d, deg, f){
     const mid=this.middleOf(group);
+    // Several, and "Scale together" off: each scales in place; on: the positions spread about the middle too.
+    const fp=(group.length>1 && !this.scaleTogether)? 1 : f;
     const turn=[0,0,0].map((_, k)=>(deg[k]||0)*Math.PI/180);
     const T=EdMath.mul(EdMath.mul(EdMath.mat([0,0,turn[2]]), EdMath.mat([0,turn[1],0])), EdMath.mat([turn[0],0,0]));
     return group.map(g=>{
       const h=g.hit, p=h.wpos;
-      const rel=[0,1,2].map(k=>(p[k]-mid[k])*f);
+      const rel=[0,1,2].map(k=>(p[k]-mid[k])*fp);
       const moved=[0,1,2].map(k=>mid[k]+T[k][0]*rel[0]+T[k][1]*rel[1]+T[k][2]*rel[2]+(d[k]||0));
       let rot=(h.rot||[0,0,0]).slice();
       for(const k of [0,1,2]) if(turn[k]) rot=EdMath.turnWorld(rot, k, turn[k]);
@@ -428,11 +510,14 @@ Object.assign(WgEditor, {
         '<button class="btn dim ic" id="edTrX" title="Close">&#x2715;</button></div><div class="oribody">'+
         row('mv', 'Move by', 'Units along the world\'s axes', 1)+
         row('tn', 'Turn by', 'Degrees about the world\'s axes, about their middle (one object: about itself)', 1)+
-        '<div class="orirow" title="Scale about their middle: the positions spread, each one\'s scale times this (kept within 0.5 - 2)"><span class="k">Scale by</span><span class="v"><input class="fld edTrN" id="edTrS" type="number" step="0.05" min="0.1" value="1"></span></div>'+
+        '<div class="orirow" title="Each one\'s scale times this (kept within 0.5 - 2). With Scale together on, several scale about their middle too: the positions spread"><span class="k">Scale by</span><span class="v"><input class="fld edTrN" id="edTrS" type="number" step="0.05" min="0.1" value="1"></span></div>'+
         '<div class="orirow"><span class="v"><button class="btn sm pri" id="edTrGo">Apply</button> <button class="btn sm dim" id="edTrZero">Reset</button></span></div>'+
         '<div class="orirow" title="Ctrl+click the objects, the one to snap to last"><span class="k">Snap to the last picked</span><span class="v">'+
           '<button class="btn sm" data-snap="pos">Position</button> <button class="btn sm" data-snap="rot">Rotation</button> <button class="btn sm" data-snap="scl">Scale</button></span></div>'+
         '</div>';
+      d.querySelector('.oribody').appendChild(wgEl('div',{class:'orirow',title:'On: several scale about their middle, the spacing too. Off: each scales in place'},
+        wgEl('span',{class:'k'},'Scale together'),wgEl('span',{class:'v'},wgEl('input',{type:'checkbox',id:'edTrTog',checked:!!this.scaleTogether}))));
+      d.querySelector('#edTrTog').onchange=e=>{ this.scaleTogether=e.target.checked; this.savePrefs(); };
       WgUI.mount(d);
       d.querySelector('#edTrX').onclick=()=>{ d.hidden=true; };
       const nums=k=>['X','Y','Z'].map(a=>+(d.querySelector('[data-'+k+'="'+a+'"]').value)||0);
@@ -453,6 +538,7 @@ Object.assign(WgEditor, {
   trWhat(){
     if(!this.trEl) return;
     const n=this.transformTargets().length;
+    const tg=this.trEl.querySelector('#edTrTog'); if(tg) tg.checked=!!this.scaleTogether;
     this.trEl.querySelector('#edTrWhat').textContent=n? (n===1? 'the selected object' : n+' objects') : 'nothing selected';
   },
 
@@ -493,6 +579,7 @@ Object.assign(WgEditor, {
       ].filter(Boolean)],
       ['>', 'Render window', [
         ['snap', 'Alt-drag snap axis: '+(this.snapAxis||'keep the turn')],
+        ['scaletog', 'Scale together: '+(this.scaleTogether? 'on' : 'off')],
         ['rotmode', 'Shift-drag turns on the '+(this.rotWorld? 'world' : 'object\'s own')+' axes'],
         ['land', (App.R && App.R.opts && App.R.opts.ground===false)? 'Show landscape' : 'Hide landscape'],
         ['qs', 'QuickStart: open this cell and view at start'],
@@ -566,6 +653,7 @@ Object.assign(WgEditor, {
       this.savePrefs();
       return toast('Alt-drag: '+(this.snapAxis? 'the object\'s '+this.snapAxis+' axis turned out of the surface' : 'onto the surface, the turn kept'),'ok',3000);
     }
+    if(a==='scaletog') return this.toggleScaleTogether();
     if(a==='rotmode'){
       this.rotWorld=!this.rotWorld; this.savePrefs();
       return toast('Shift-drag turns about the '+(this.rotWorld? 'world\'s' : 'object\'s own')+' axes','ok',3000);

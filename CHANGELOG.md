@@ -47,6 +47,28 @@
   unnamed exterior "Wilderness"), the references' Object ID, Type and Ownership (the Editor adds From), and a
   door's and travel service's markers as drawn markers, not references one can select.
 
+### Added (as CSSE, MWSE's Construction Set extender, has them: from its source, facts only)
+
+- **The Object Window's filter** has Aa (case) and .* (regular expression) switches (an invalid expression
+  matches nothing and says why on the field), matches the type's own column values too (script, enchantment,
+  icon, faction...) once they are read, and is cleared on a tab change unless that is turned off (the Transform
+  menu's Object Window part). Book text, effects and training are still for "All fields". Rows are tinted: changed
+  from a master (amber), new to the load order (green), deleted (red), with "Modified only" beside "Patch only";
+  a response more than one plugin defines is marked in the dialogue lists. `editor/objects_filter.test.js`.
+- **Layers by number, as CSSE:** Ctrl+N shows or hides layer N, Shift+N tints it, and two digits quickly reach
+  layer 10 and on; Ctrl+Shift+N still shows or hides. Selection sets moved to Ctrl+Alt+N (N recalls, as before).
+  The Hidden layer is always there and cannot be removed or renamed. `editor/layers_keys.test.js`.
+- **Scale together** (Quick Menu, Transform panel; off by default, as CSSE): several selected objects scale about
+  their middle, keeping their spacing. Off, each scales in place - before this, the Transform panel always scaled
+  a group about its middle.
+- **Snapping:** "Snap every axis" (on by default, CSSE's default) snaps x, y and z after a drag, not only the
+  axes moved; Ctrl held while dragging snaps with snapping off; Ctrl+wheel over the render window steps the grid
+  (8 to 512) and Ctrl+Shift+wheel, or the wheel during a turn, the angle (5 to 90). With the Editor on, that
+  Ctrl+wheel no longer moves the camera's pivot. `editor/snap_modes.test.js`.
+- **Land:** F picks Flatten and S Smooth; Ctrl+right-click on the ground takes its texture to paint with; the color
+  brush blends: Mix, Darken, Lighten, Multiply, Screen, Add, Subtract. `editor/land_csse.test.js`; the Land panel's
+  goldens gain the Blend row.
+
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
 
 - **Slice 1: markup built with calls** (`ui/src/04_dom.js`, listed in `ui/ORDER` after `04_tx_markup.js`;

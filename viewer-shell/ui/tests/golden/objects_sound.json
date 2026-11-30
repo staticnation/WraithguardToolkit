@@ -200,10 +200,10 @@
      {
       "t": "tr",
       "a": {
-       "class": "",
+       "class": "edNew",
        "data-id": "snd_b",
        "draggable": "false",
-       "title": "Double-click: open the record. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+       "title": "New: no master has it. Double-click: open the record. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
       },
       "c": [
        {

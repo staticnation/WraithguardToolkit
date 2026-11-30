@@ -55,7 +55,27 @@ const WgLand={
         land textures ('only'), or kept off it ('not'). `maskTex` the texture ids. */
      mask:'off', maskTex:[], maskEdge:'cell',
      /* The painted mask (the Mask mode paints it): the same two ways. `pshow` draws it. */
-     pmask:'off', pshow:true},
+     pmask:'off', pshow:true,
+     // The color brush's blend: how the brush color meets the color already on the ground (BLENDS).
+     blend:'mix'},
+  /* The color brush's blend modes, per channel in 0..255 (o the ground's, c the brush's), as the
+     CSSE's vertex color brush has them. Mix lays the brush color over. */
+  BLENDS:[['mix','Mix','The brush color replaces the ground\'s, by the strength'],
+    ['darken','Darken','The darker of the two'], ['lighten','Lighten','The lighter of the two'],
+    ['multiply','Multiply','Both multiplied: always darker, white changes nothing'],
+    ['screen','Screen','Both inverted, multiplied, inverted again: always lighter, black changes nothing'],
+    ['add','Add','The two summed, up to white'], ['subtract','Subtract','The brush color taken off the ground\'s, down to black']],
+  blendChannel(mode, o, c){
+    switch(mode){
+      case 'darken': return Math.min(o,c);
+      case 'lighten': return Math.max(o,c);
+      case 'multiply': return o*c/255;
+      case 'screen': return 255-(255-o)*(255-c)/255;
+      case 'add': return Math.min(255,o+c);
+      case 'subtract': return Math.max(0,o-c);
+      default: return c;
+    }
+  },
   pmaskCells:new Map(),  // "gx,gy" -> Uint8Array(65 x 65): the painted mask, 0 to 255, kept for the session
   _stroke:null, _mods:{shift:false, alt:false}, _pressed:false, _raf:0, _lastT:0,
   /* The map overlays over the ground while the Land view is on (06_gl.js's ground shader),
@@ -151,6 +171,17 @@ const WgLand={
     window.addEventListener('keydown', this._mod); window.addEventListener('keyup', this._mod);
     this._keys=e=>{
       const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
+      /* F selects Flatten and S Smooth, as in the CSSE's landscape editing (switching to the
+         height mode if need be). The Editor's own F (drop to the ground) is off while this view
+         is open, so Land has it. Not with a modifier, and not while the camera walks or flies
+         (S is then "back"). */
+      if(!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key==='f' || e.key==='F' || e.key==='s' || e.key==='S')){
+        const R=App.R;
+        if(R && ((R.fly && R.fly.active) || R.walk)) return;
+        e.preventDefault();
+        this.selectTool(e.key.toLowerCase()==='f'? 'flatten' : 'smooth');
+        return;
+      }
       // [ and ] the size, { and } the strength, as paint programs have them.
       if(!e.ctrlKey && !e.metaKey && !e.altKey && (e.key==='[' || e.key===']' || e.key==='{' || e.key==='}')){
         e.preventDefault();
@@ -172,6 +203,17 @@ const WgLand={
       else if(k==='y' || (k==='z' && e.shiftKey)){ e.preventDefault(); this.step('redo'); }
     };
     window.addEventListener('keydown', this._keys);
+    /* Ctrl+right-click on the ground takes its texture as the paint texture (the Pick button
+       without the two steps). In capture, so the camera's own right-button press does not
+       start; the context menu is already off on the canvas and the page. */
+    this._pickDown=e=>{
+      if(e.button!==2 || !(e.ctrlKey||e.metaKey)) return;
+      e.preventDefault(); e.stopPropagation();
+      this.pickAt(e.clientX, e.clientY);
+    };
+    this._pickMenu=e=>{ if(e.ctrlKey||e.metaKey) e.preventDefault(); };
+    R.gl.canvas.addEventListener('pointerdown', this._pickDown, true);
+    R.gl.canvas.addEventListener('contextmenu', this._pickMenu, true);
     if(App.syncVpHint) App.syncVpHint();
     R.dirty=true;
     // The renderer's size follows the dock taking the left column's place.
@@ -193,6 +235,8 @@ const WgLand={
       R.setBrush(null);
       R.gl.canvas.removeEventListener('pointerdown', this._down);
       R.gl.canvas.removeEventListener('pointerup', this._up);
+      R.gl.canvas.removeEventListener('pointerdown', this._pickDown, true);
+      R.gl.canvas.removeEventListener('contextmenu', this._pickMenu, true);
       R.dirty=true;
     }
     this.on=false;
@@ -323,10 +367,12 @@ const WgLand={
         rng('talus','Talus angle',5,80,1,'Slopes steeper than this slide down')),
       sec({id:'wgLandTexture'}, 'Land texture',
         wgEl('div', {class:'lrow'}, wgEl('input', {class:'fld', id:'wgLandTexF', placeholder:'Filter textures', spellcheck:'false', style:'flex:1;min-width:0'}),
-          wgEl('button', {class:'btn sm', id:'wgLandPick', title:'Take the texture under the next click'}, 'Pick')),
+          wgEl('button', {class:'btn sm', id:'wgLandPick', title:'Take the texture under the next click (or Ctrl+right-click the ground at any time)'}, 'Pick')),
         wgEl('div', {class:'hint'}, 'Painting: ', wgEl('b', {id:'wgLandTexNow'})),
         wgEl('div', {class:'ltexList', id:'wgLandTexList'})),
-      sec({id:'wgLandColor'}, 'Color', wgEl('div', {class:'lrow'}, E('input', {type:'color', id:'wgLandCol', value:String(this.color)}), wgEl('span', {class:'hint'}, 'the tint the ground\'s textures are multiplied by; white is none'))),
+      sec({id:'wgLandColor'}, 'Color', wgEl('div', {class:'lrow'}, E('input', {type:'color', id:'wgLandCol', value:String(this.color)}), wgEl('span', {class:'hint'}, 'the tint the ground\'s textures are multiplied by; white is none')),
+        row({'data-row':'blend'}, wgEl('label', {title:'How the brush color meets the color already on the ground'}, 'Blend'),
+          wgEl('select', {class:'fld', 'data-s':'blend', id:'wgLandBlend', title:'Mix, Darken, Lighten, Multiply, Screen, Add or Subtract; the strength and feather weigh each dab'}, this.BLENDS.map(([v,t,tip])=>E('option', {value:v, title:tip, selected:String(b.blend||'mix')===v}, t))))),
       sec({id:'wgLandMask'}, 'Texture mask',
         row(null, wgEl('label', {title:'Hold the brush to the ground painted with some land textures, or keep it off them'}, 'Sculpt'),
           wgEl('select', {class:'fld', id:'wgLandMaskM'}, opt('off','Everywhere',b.mask), opt('only','Only on these textures',b.mask), opt('not','Everywhere but these textures',b.mask))),
@@ -380,7 +426,7 @@ const WgLand={
         rng('jitter','Jitter',0,100,5,'How far dabs scatter from the path, as a share of the radius'),
         rng('stabilize','Smooth stroke',0,95,5,'The brush trails the pointer: a steadier line the higher it is'),
         rng('cap','Stroke cap',0,1024,8,'The most any vertex moves in one stroke, in units (0: incremental, no limit)')),
-      wgEl('div', {class:'lsec'}, wgEl('div', {class:'hint'}, 'Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. A click is one dab, a drag lays them along the path, and holding still builds up.')),
+      wgEl('div', {class:'lsec'}, wgEl('div', {class:'hint'}, 'Shift smooths, Alt inverts (raise and lower, smooth and sharpen), [ ] the size, { } the strength. F picks the Flatten tool and S the Smooth tool (they take over from the Editor\'s F while this view is open). Ctrl+right-click on the ground takes its texture to paint with. A click is one dab, a drag lays them along the path, and holding still builds up.')),
       sec({id:'wgLandPatchS'}, 'In the patch',
         wgEl('div', {class:'lrow'}, wgEl('button', {class:'btn sm'+(this.preview?' pri':''), id:'wgLandPrev', title:'Strokes wait to be kept or dropped instead of going to the patch on their own'}, 'Preview first')),
         wgEl('div', {class:'lrow', id:'wgLandWait', style:'display:none'}, wgEl('span', {class:'hint', id:'wgLandWaitN', style:'flex:1;margin:0'}),
@@ -1178,12 +1224,12 @@ const WgLand={
 
   dabColor(cells, wx, wy, touched, mult){
     const hex=this.color.replace('#',''), rgb=[0,2,4].map(i=>parseInt(hex.substr(i,2),16));
-    const k=Math.min(1,this.strength/100*(mult==null? 1 : mult)), vs=this.masked(cells, this.vertices(wx,wy));
+    const mode=this.b.blend||'mix', k=Math.min(1,this.strength/100*(mult==null? 1 : mult)), vs=this.masked(cells, this.vertices(wx,wy));
     for(let i=0;i<vs.length;i+=3) for(const h of this.holders(cells,vs[i],vs[i+1])){
       const c=h.c;
       this.original(c);
       if(!c.colours || c.colours.length<this.N*this.N*3){ c.colours=new Uint8Array(this.N*this.N*3).fill(255); }
-      for(let j=0;j<3;j++){ const o=h.k*3+j, v=c.colours[o]; c.colours[o]=Math.round(v+(rgb[j]-v)*vs[i+2]*k); }
+      for(let j=0;j<3;j++){ const o=h.k*3+j, v=c.colours[o]; c.colours[o]=Math.max(0, Math.min(255, Math.round(v+(this.blendChannel(mode, v, rgb[j])-v)*vs[i+2]*k))); }
       touched.add(h.key); this.mark(h.key,'c');
     }
   },
@@ -1213,6 +1259,28 @@ const WgLand={
       // read its edge) are made again when next asked.
       for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++){ const n=cells.get((gx+dx)+','+(gy+dy)); if(n) n._drawnLayers=null; }
     }
+  },
+
+  /** F and S: the height tool `tool` (the Height mode first, if the panel was in another). */
+  selectTool(tool){
+    this.tool=tool;
+    if(this.mode!=='height'){ this.mode='height'; this._picking=false; }
+    if(this._el) this.panel();
+    if(this._show) this._show();
+    const R=App.R; if(R && R._ptr) this.brushMove({clientX:R._ptr[0], clientY:R._ptr[1]});
+  },
+
+  /** Ctrl+right-click: the texture under the cursor becomes the paint texture, and the mode
+   *  the Texture brush's (taking a texture is for painting with it). */
+  pickAt(clientX, clientY){
+    const R=App.R, sc=App._scene; if(!R || !sc || !sc.origin) return false;
+    const g=R.groundAt(clientX, clientY); if(!g) return false;
+    const was=this._picking;
+    this._picking=false;
+    this.pickTexture(this.cells(), g[0]+sc.origin[0], g[1]+sc.origin[1]);
+    if(this.mode!=='texture' && !was){ this.mode='texture'; if(this._el) this.panel(); }
+    if(this.texture) this.status('Painting with '+this.texture);
+    return true;
   },
 
   pickTexture(cells, wx, wy){

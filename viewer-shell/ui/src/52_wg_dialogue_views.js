@@ -171,7 +171,7 @@ const WgDial={
       return c.length? '<div class="edChips">'+c.join('')+'</div>' : '';
     };
     const card=(r, depth)=>{
-      let h='<div class="edDCard'+(r.orphan? ' orphan' : '')+(this.E.isEditedInfo(r.id)? ' edited' : '')+'" data-rid="'+escHtml(r.id)+'">'+
+      let h='<div class="edDCard'+(r.orphan? ' orphan' : '')+(this.E.isEditedInfo(r.id)? ' edited' : '')+(this.E.infoModified(r)? ' edMod' : '')+'" data-rid="'+escHtml(r.id)+'">'+
         '<div class="edDHead"><b>#'+r.n+'</b><span class="from">'+escHtml(r.speaker)+'</span>'+
         (r.gate!=null? '<span class="edChip gate" title="Said only after this choice">Choice '+r.gate+'</span>' : '')+
         (r.orphan? '<span class="bad" title="Its predecessor is not in the topic: the engine reads it last">read last</span>' : '')+

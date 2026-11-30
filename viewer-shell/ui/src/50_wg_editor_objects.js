@@ -34,6 +34,10 @@ Object.assign(WgEditor, {
       this.tag=b.dataset.tag; this.resetLimit('objects'); this._fromTab=true;
       t.querySelectorAll('.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
       this._search=null;
+      // CSSE's clear_filter_on_tab_switch (default on): the filter text goes with the tab.
+      if(this.clearOnTab!==false && this.filter){
+        this.filter=''; const fi=this.part('edFilter'); if(fi) fi.value='';
+      }
       this.loadTag(this.tag).then(()=>{ if(this.filterAll && this.filter.trim()) this.searchSoon(); });
     });
     // "+ Type": a record type the load order has none of yet (the first of it is made here).
@@ -253,6 +257,55 @@ Object.assign(WgEditor, {
     return cols;
   },
 
+  /** Master plugins by file name: .esm and OpenMW's .omwgame (the page cannot see the header flag). */
+  isMaster(name){ return /\.(esm|omwgame)$/i.test(String(name||'')); },
+
+  /** How a row differs from the masters, from the plugins that define it (`defs`): 'mod' when a
+   *  master defines it and a later plugin does too, 'new' when no master has it (only plugins,
+   *  or only the patch), else null. Deleted is `gone`, apart. */
+  rowMark(r){
+    const defs=(r[3]||[]).map(i=>this.plugins[i]||'');
+    if(!defs.length) return 'new';
+    const m=defs.findIndex(n=>this.isMaster(n));
+    if(m<0) return 'new';
+    return defs.length>1? 'mod' : null;
+  },
+
+  /** The plain filter as a test on a row: {test(r), error}. Matches the id, name and model, and the
+   *  values of the type's own columns when read (`editColumns`; numbers and flags left out). Not what the
+   *  page cannot see (book text, effects, training): "All fields" asks the engine for those. */
+  filterTest(q){
+    const cs=!!this.filterCase;
+    let re=null;
+    if(this.filterRegex){
+      try{ re=new RegExp(q, cs? '' : 'i'); }
+      catch(e){ return {test:()=>false, error:String(e && e.message || e)}; }
+    }
+    const needle=cs? q : q.toLowerCase();
+    const own=(this._cols||{})[this.tag], have=own && own.columns && own.columns.length;
+    const keep=[];
+    if(have) own.columns.forEach((c,i)=>{ if(c.kind!=='num' && c.kind!=='bool') keep.push(i); });
+    const hit=v=>{
+      if(v==null || v==='') return false;
+      const t=String(v);
+      return re? re.test(t) : (cs? t : t.toLowerCase()).includes(needle);
+    };
+    return {error:null, test:r=>{
+      if(hit(r[0]) || hit(r[1]) || hit(r[2])) return true;
+      if(!have) return false;
+      const row=own.rows[String(r[0]).toLowerCase()];
+      return !!row && keep.some(i=>hit(row[i]));
+    }};
+  },
+
+  /** The filter box marked when its pattern does not parse. */
+  markFilter(error){
+    const fi=this.part('edFilter'); if(!fi) return;
+    fi.classList.toggle('bad', !!error);
+    fi.title=error? 'Not a regular expression: '+error : 'Matches the id, name and model, and the values of the type\'s own columns once they are read (script, enchantment, icon, faction...). Not the fields the list does not have (book text, effects, training skills): tick All fields for those';
+    for(const id of ['edFilterCase','edFilterRegex']){ const b=this.part(id); if(b) b.disabled=!!this.filterAll; }
+  },
+
   /** The Object Window's table: filtered, sorted, capped (the filter narrows it). */
   drawRows(){
     const box=this.part('edTable'); if(!box) return;
@@ -261,9 +314,17 @@ Object.assign(WgEditor, {
     const mine=this.made.filter(p=>p.tag===this.tag).map(p=>[p.id, p.made.name||'', p.made.mesh||'', [], 0]);
     let rows=mine.length? this.rows.concat(mine) : this.rows;
     if(this.patchOnly) rows=rows.filter(r=>this.isEdited(r[0]));
+    // The records the load order deletes (`editColumns`' `deleted`): listed, and marked D.
+    const gone=new Set((((this._cols||{})[this.tag]||{}).deleted)||[]);
+    if(this.modOnly) rows=rows.filter(r=>gone.has(r[0].toLowerCase()) || this.rowMark(r));
     const S=this.filterAll && f && this._search && this._search.tag===this.tag? this._search : null;
     if(S) rows=rows.filter(r=>S.hits[r[0].toLowerCase()]!=null);
-    else if(f && !this.filterAll) rows=rows.filter(r=>r[0].toLowerCase().includes(f) || r[1].toLowerCase().includes(f) || r[2].toLowerCase().includes(f));
+    let badRe=null;
+    if(!S && this.filter.trim() && !this.filterAll){
+      const ft=this.filterTest(this.filter.trim()); badRe=ft.error;
+      rows=rows.filter(ft.test);
+    }
+    this.markFilter(badRe);
     const cols=this.objColumns();
     // What matched, beside the ID, while searching every field.
     if(S) cols.splice(1, 0, {label:'Matched', kind:'text', get:r=>S.hits[r[0].toLowerCase()]||'', title:'The first field that matched the search'});
@@ -276,8 +337,6 @@ Object.assign(WgEditor, {
     // A Sound record's row plays its file (SOUND.md step 1: the player in the lists).
     const snd=this.tag==='SOUN' && typeof WgSound==='object' && this.canEdit();
     const head=wgEl('tr',null, cols.map((t,k)=>wgEl('th',{'data-col':k, title:t.title||null}, t.label+(k===c? (dir>0?' ▲':' ▼') : ''))));
-    // The records the load order deletes (`editColumns`' `deleted`): listed, and marked D.
-    const gone=new Set((((this._cols||{})[this.tag]||{}).deleted)||[]);
     // The records the plugin being edited has itself (`editColumns`' `own`): marked.
     const ownIds=new Set((((this._cols||{})[this.tag]||{}).own)||[]), ownOf=this.activePlugin();
     const txt=x=>x==null || x===''? null : String(x);   // nothing for null or '' (no empty text node, as in the old markup)
@@ -298,8 +357,8 @@ Object.assign(WgEditor, {
     if(this._rowsSel){ const there=new Set(rows.map(r=>r[0])); for(const id of [...this._rowsSel]) if(!there.has(id)) this._rowsSel.delete(id); }
     const body=[];
     for(const r of rows.slice(0,this.limit('objects'))){
-      const ed=this.isEdited(r[0]);
-      body.push(wgEl('tr',{class:(ed?'edited':'')+(gone.has(r[0].toLowerCase())?' gone':''), 'data-id':r[0]}, cols.map(t=>cell(t, r))));
+      const ed=this.isEdited(r[0]), mk=this.rowMark(r);
+      body.push(wgEl('tr',{class:(ed?'edited':'')+(gone.has(r[0].toLowerCase())?' gone':'')+(mk==='mod'?' edMod':mk==='new'?' edNew':''), 'data-id':r[0]}, cols.map(t=>cell(t, r))));
     }
     const P=this._rowsProblem && this._rowsProblem.tag===this.tag && !this.rows.length? this._rowsProblem : null;
     const keep=box.scrollTop;
@@ -321,7 +380,8 @@ Object.assign(WgEditor, {
       // What the preview and a drag say about it.
       const card=()=>{ const p=placing(), r=row(); return p? Object.assign(p, {name:r[1], placed:r[4], edited:this.isEdited(r[0])}) : null; };
       const canPlace=this.placeable(this.tag);
-      tr.title=(canPlace? 'Double-click: open the record. Drag into the render window, or right-click, to place one' : 'Double-click: open the record')+
+      const mkT=tr.classList.contains('gone')? 'Deleted by the last plugin that has it. ' : tr.classList.contains('edMod')? 'Modified: a master defines it and a later plugin changes it. ' : tr.classList.contains('edNew')? 'New: no master has it. ' : '';
+      tr.title=mkT+(canPlace? 'Double-click: open the record. Drag into the render window, or right-click, to place one' : 'Double-click: open the record')+
         '. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)';
       WgUI.armDrag(tr, card);
       tr.oncontextmenu=e=>{

@@ -57,6 +57,7 @@ Object.assign(WgEditor, {
     return {
       move:ev=>{
         const mode=modeOf(ev);
+        this._dragMode=mode;
         if(mode!==st.mode) rebase(ev, mode);
         if(mode==='surface'){
           // CSSE's Alt-drag: onto the surface under the pointer, the chosen axis turned
@@ -64,7 +65,7 @@ Object.assign(WgEditor, {
           const at=this.surfaceUnder(ev.clientX, ev.clientY, hit);
           if(!at) return;
           st.cur=at.p.slice(); st.moved=true;
-          st.cur=this.snapPos(st.cur, off, [true, true, false]);
+          st.cur=this.snapPos(st.cur, off, [true, true, false], ev.ctrlKey);
           if(this.snapAxis){
             st.rot=EdMath.alignAxis(st.rotBase, this.snapAxis, at.n);
             st.turned=true;
@@ -72,7 +73,7 @@ Object.assign(WgEditor, {
         } else if(mode.startsWith('turn')){
           const k=+mode.slice(4);
           let a=(ev.clientX-st.x0)*this.TURN;
-          const step=this.angleOn? this.angle*Math.PI/180 : 0;
+          const step=(this.angleOn || ev.ctrlKey)? this.angle*Math.PI/180 : 0;
           if(this.rotWorld){ if(step) a=Math.round(a/step)*step; st.rot=EdMath.turnWorld(st.rotBase, k, a); }
           else{ st.rot[k]=st.rotBase[k]+a; if(step) st.rot[k]=Math.round(st.rot[k]/step)*step; }
           st.turned=true;
@@ -81,19 +82,20 @@ Object.assign(WgEditor, {
           const dist=Math.hypot(ray.eye[0]-st.base[0], ray.eye[1]-st.base[1], ray.eye[2]-st.base[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
           const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
-          st.cur=this.snapPos([st.base[0], st.base[1], st.base[2]-(ev.clientY-st.y0)*perPx], off, [false, false, true]);
+          st.cur=this.snapPos([st.base[0], st.base[1], st.base[2]-(ev.clientY-st.y0)*perPx], off, [false, false, true], ev.ctrlKey);
           st.moved=true;
         } else {
           const p=this.onPlane(R.rayAt(ev.clientX,ev.clientY), st.base[2]);
           if(!p || !st.p0) return;
           let dx=p[0]-st.p0[0], dy=p[1]-st.p0[1];
           if(mode==='x') dy=0; else if(mode==='y') dx=0;
-          st.cur=this.snapPos([st.base[0]+dx, st.base[1]+dy, st.base[2]], off, [mode!=='y', mode!=='x', false]);
+          st.cur=this.snapPos([st.base[0]+dx, st.base[1]+dy, st.base[2]], off, [mode!=='y', mode!=='x', false], ev.ctrlKey);
           st.moved=true;
         }
         ghost();
       },
       end:()=>{
+        this._dragMode=null;
         R.setStaticHighlight([hit]);
         const world=st.cur.map((v,i)=>v+off[i]);
         const sends=[];
@@ -101,7 +103,7 @@ Object.assign(WgEditor, {
         if(st.turned) sends.push(['rotation', st.rot.slice()]);
         this.sendRef(sel.ref, sends);
       },
-      cancel:()=>R.setStaticHighlight([hit]),
+      cancel:()=>{ this._dragMode=null; R.setStaticHighlight([hit]); },
       state:st,
     };
   },
@@ -135,12 +137,13 @@ Object.assign(WgEditor, {
           if(this.held.has('x')) d[1]=0; else if(this.held.has('y')) d[0]=0;
         }
         // On the grid: the lead object lands on it, the rest keep their spacing.
-        const snapped=this.snapPos([base[0]+d[0], base[1]+d[1], base[2]+d[2]], lead.off, [true, true, this.held.has('z')]);
+        const snapped=this.snapPos([base[0]+d[0], base[1]+d[1], base[2]+d[2]], lead.off, [true, true, this.held.has('z')], ev.ctrlKey);
         d=[snapped[0]-base[0], snapped[1]-base[1], snapped[2]-base[2]];
         moved=true;
         ghost();
       },
       end:async()=>{
+        this._dragMode=null;
         R.setStaticHighlight(items.map(it=>it.g.hit));
         if(!moved) return;
         // One step for the whole group (`editRefsSet`): one at a time, each followed by the
@@ -148,7 +151,7 @@ Object.assign(WgEditor, {
         const ok=await this.sendRefs(items.map(it=>{ const w=it.g.hit.wpos; return [it.g.ref, [['translation', [w[0]+d[0], w[1]+d[1], w[2]+d[2]]]]]; }));
         if(ok!==false) toast(items.length+' moved','ok',1500);
       },
-      cancel:()=>R.setStaticHighlight(items.map(it=>it.g.hit)),
+      cancel:()=>{ this._dragMode=null; R.setStaticHighlight(items.map(it=>it.g.hit)); },
       state:{group:true},
     };
   },
@@ -335,10 +338,35 @@ Object.assign(WgEditor, {
 
   /** A position snapped to the grid (the world's coordinates, not the scene's: `off` is
    *  the scene's offset), on the axes `which` says - unchanged with Snap to Grid off. */
-  snapPos(p, off, which){
-    if(!this.gridOn || !(this.grid>0)) return p;
-    const g=this.grid;
-    return p.map((v,i)=> which[i]? Math.round((v+off[i])/g)*g-off[i] : v);
+  snapPos(p, off, which, force){
+    if(!(this.gridOn || force) || !(this.grid>0)) return p;
+    const g=this.grid, all=this.snapAll!==false;   // CSSE's legacy mode: every axis of the result
+    return p.map((v,i)=> (all || which[i])? Math.round((v+off[i])/g)*g-off[i] : v);
+  },
+
+  /** CSSE's snap sizes, stepped with Ctrl+wheel (the grid) and Ctrl+Shift+wheel (the angle). */
+  GRID_STEPS:[8, 16, 32, 64, 128, 256, 512],
+  ANGLE_STEPS:[5, 15, 30, 45, 90],
+  /** The next step from `cur` in direction `dir` (+1 / -1): a value between steps goes to the
+   *  nearest step that way, and the ends hold. */
+  stepFrom(steps, cur, dir){
+    if(dir>0) return steps.find(s=>s>cur) || steps[steps.length-1];
+    return [...steps].reverse().find(s=>s<cur) || steps[0];
+  },
+  /** The wheel over the render window with Ctrl held, the Editor on: the snap size steps and
+   *  the camera does not zoom (or move its pivot). Ctrl+Shift, or a turn in the middle of a
+   *  drag, steps the angle; otherwise the grid. True when taken. */
+  snapWheel(e){
+    if(!this.on || !e.ctrlKey || !e.deltaY) return false;
+    const R=(typeof App==='object')? App.R : null;
+    if(!R || !R.cv || e.target!==R.cv) return false;
+    const dir=e.deltaY<0? 1 : -1;
+    const angle=e.shiftKey || (this._dragMode && String(this._dragMode).startsWith('turn'));
+    if(angle){ this.angle=this.stepFrom(this.ANGLE_STEPS, this.angle, dir); toast('Angle: '+this.angle,'ok',1200); }
+    else{ this.grid=this.stepFrom(this.GRID_STEPS, this.grid, dir); toast('Grid: '+this.grid,'ok',1200); }
+    this.savePrefs();
+    if(typeof WgUI==='object' && WgUI.refresh) WgUI.refresh();
+    return true;
   },
 
   /** The values a change to a reference replaces, read off the object the render window
@@ -498,3 +526,6 @@ Object.assign(WgEditor, {
     return true;
   },
 });
+// Before the camera's own wheel handler (on the canvas) sees it.
+if(typeof window==='object' && window.addEventListener)
+  window.addEventListener('wheel', e=>{ if(WgEditor.snapWheel(e)){ e.preventDefault(); e.stopImmediatePropagation(); } }, {capture:true, passive:false});

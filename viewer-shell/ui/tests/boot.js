@@ -554,8 +554,9 @@ async function quick(w, E, R, lamp, fail, sleep){
   if(!L || L.visible || !L.keys.includes(key)) fail('hiding did not make a hidden layer with it: '+JSON.stringify(E.layers()));
   d.getElementById('edLayerAll').onclick();
   if(!(await has())) fail('Show all did not bring the reference back');
-  d.querySelector('[data-ldrop="0"]').onclick();
-  if(E.layers().length) fail('removing the layer left it');
+  if(d.querySelector('[data-ldrop="0"]')) fail('the Hidden layer has a remove button');
+  E.removeLayer(E.layers().find(l=>l.name==='Hidden'));
+  if(!E.layers().some(l=>l.name==='Hidden')) fail('the Hidden layer was removed');
   d.getElementById('edLayers').hidden=true;
   // Duplicate: a new reference of the same record, 64 units along X.
   for(let i=0;i<200 && !E.selected();i++){ const p=(R.pickables||[]).find(x=>x.refKey===lamp.refKey); if(p) await Ori.show(p); await sleep(30); }

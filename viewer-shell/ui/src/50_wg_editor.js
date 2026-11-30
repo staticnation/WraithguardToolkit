@@ -54,7 +54,7 @@
      Alt-drag turns out of the surface it snaps onto, world or local turns, the landscape
      hidden, and QuickStart (the cell and view the viewer opens on when launched without
      one). Layers (the dock's "Layers") are named groups of references shown or hidden in
-     the render window, Ctrl+Shift+1-9 for the first nine - a view, kept in this viewer,
+     the render window, Ctrl+1-9 (Shift+1-9 tints) for the first nine - a view, kept in this viewer,
      never written to the patch; a layer can be tinted a colour of its own, as CSSE's are.
    - Placing: drag a record from the Object Window into the render window (or right-click
      it: at the view's pivot) for a new reference, the patch's own (`editPlace`); it opens
@@ -243,6 +243,10 @@ const WgEditor={
   edited:new Set(),          // "TAG:id lower" with changes waiting in the pool
   made:[],                   // records the patch makes ("Make a copy as"), from the pool
   patchOnly:false,           // the Object Window shows only what the patch changes or makes
+  filterCase:false,          // "Aa": the plain filter is case-sensitive (a pref)
+  filterRegex:false,         // ".*": the plain filter is a regular expression (a pref)
+  modOnly:false,             // "Modified only": rows modified, new or deleted (a pref)
+  clearOnTab:true,           // the filter text is cleared when the record-type tab changes (a pref, CSSE's default)
   editedCells:new Set(),     // cell keys (lower) whose references the patch changes or adds
   record:null,               // the dialog's {tag, id, plugins}
   refRec:null,               // or, for a placed object, {cell, origin, refr, plugins}
@@ -255,8 +259,10 @@ const WgEditor={
   held:new Set(),            // Z, X, Y held: the drag's axis keys
   TURN:0.01,                 // radians a pixel of Shift-drag turns
   snapAxis:'+z',             // Alt-drag onto a surface: the object's axis turned to its normal ('' keeps the turn)
+  scaleTogether:false,       // CSSE's group scaling (Q menu): several scale about their middle, not each in place
   rotWorld:true,             // Shift-drag turns about the world's axes (CSSE's default) or the object's own
   gridOn:false, grid:64,     // the Construction Set's Snap to Grid: moves land on a multiple of `grid` units (G); 64 is its default
+  snapAll:true,              // CSSE's legacy snap: a free drag with snap on snaps x, y and z of the result, not only the axes moved (off: only those)
   angleOn:false, angle:45,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G); 45 is its default
   _undo:[], _redo:[],        // reference changes made here, to take back (Ctrl+Z) and make again (Ctrl+Y)
   _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale}, placed by Ctrl+V
@@ -356,10 +362,13 @@ const WgEditor={
           '<button class="btn sm" id="edPendBtn" title="The changes waiting in Wraithguard\'s patch pool">Pending</button></div>'+
         '<div class="edTabs" id="edTabs"></div>'+
         '<div class="edTabsMore"><button class="btn dim sm" id="edTabsAll" title="Every record type, or the first rows of them">▾ All types</button></div>'+
-        '<div class="edBar"><input class="fld" id="edFilter" placeholder="Filter: id, name or model (Ctrl+F)" spellcheck="false">'+
+        '<div class="edBar"><input class="fld" id="edFilter" placeholder="Filter: id, name, model, columns (Ctrl+F)" spellcheck="false">'+
+          '<button class="btn dim ic" id="edFilterCase" title="Match case (Aa): the filter tells upper and lower case apart. Off by default. Plain filter only; not used by All fields">Aa</button>'+
+          '<button class="btn dim ic" id="edFilterRegex" title="Regular expression (.*): the filter is a pattern (it still honors Aa). Off by default. A pattern that does not parse matches nothing. Plain filter only; not used by All fields">.*</button>'+
           '<label class="from" title="Search every field of the records, as CSSE\'s filter does - the words must all match:\n  text - any field contains it\n  path:text - a field whose path has \'path\' contains it (script:, data.weight:5; path: alone - it is set)\n  path=value, path!=value - equal or not\n  path>n, path<n, path>=n, path<=n - a number compared\nQuote a phrase with spaces in it."><input type="checkbox" id="edFilterAll"> All fields</label>'+
           '<button class="btn dim ic" id="edSaved" title="Saved searches (OpenMW-CS\'s named filters): keep this one under a name, or run one">★</button>'+
           '<label class="from" title="Only the records the patch changes or makes - the active file"><input type="checkbox" id="edPatchOnly"> Patch only</label>'+
+          '<label class="from" title="Only the records that differ from the masters:\n  modified - defined by a master and changed by a later plugin\n  new - not in any master\n  deleted - the last plugin that has it deletes it (D)\nRows are tinted the same way: amber modified, green new, red deleted"><input type="checkbox" id="edModOnly"> Modified only</label>'+
           '<input class="fld" id="edNewId" placeholder="New id" spellcheck="false" maxlength="31" style="width:110px;margin-left:6px">'+
           '<button class="btn sm" id="edNew" title="A blank record of this type under that id, made by the patch (Insert)">New</button>'+
           '<button class="btn dim ic edWrapBtn" id="edWrapObj" title="Wrap long names and paths onto more lines, or keep each row to one line">↵</button>'+
@@ -380,12 +389,19 @@ const WgEditor={
     d.querySelector('#edFilter').oninput=e=>{ this.filter=e.target.value; this.resetLimit('objects'); if(this.filterAll) this.searchSoon(); else this.drawRows(); };
     d.querySelector('#edFilterAll').onchange=e=>{
       this.filterAll=e.target.checked;
-      d.querySelector('#edFilter').placeholder=this.filterAll? 'Search every field: text, path:text, path=value, path>n (Ctrl+F)' : 'Filter: id, name or model (Ctrl+F)';
+      d.querySelector('#edFilter').placeholder=this.filterAll? 'Search every field: text, path:text, path=value, path>n (Ctrl+F)' : 'Filter: id, name, model, columns (Ctrl+F)';
       if(this.filterAll && !this.canEdit()){ toast('Searching every field needs the Editor open on an OpenMW setup (see Messages)','warn',4000); }
       this._search=null; this.resetLimit('objects');
       if(this.filterAll) this.searchSoon(); else this.drawRows();
     };
     d.querySelector('#edPatchOnly').onchange=e=>{ this.patchOnly=e.target.checked; this.drawRows(); };
+    this.loadPrefs();
+    const modOnly=d.querySelector('#edModOnly'); modOnly.checked=!!this.modOnly;
+    modOnly.onchange=e=>{ this.modOnly=e.target.checked; this.savePrefs(); this.resetLimit('objects'); this.drawRows(); };
+    for(const [id, key] of [['#edFilterCase','filterCase'],['#edFilterRegex','filterRegex']]){
+      const b=d.querySelector(id); b.classList.toggle('on', !!this[key]);
+      b.onclick=()=>{ this[key]=!this[key]; b.classList.toggle('on', this[key]); this.savePrefs(); this.resetLimit('objects'); this.drawRows(); };
+    }
     d.querySelector('#edSaved').onclick=e=>this.savedMenu(e);
     d.querySelector('#edNewId').onkeydown=e=>{ if(e.key==='Enter') this.insertRecord(); e.stopPropagation(); };
     d.querySelector('#edNew').onclick=()=>this.insertRecord();

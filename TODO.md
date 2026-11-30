@@ -26,28 +26,30 @@ Facts only, no code taken. Open:
   (`SetWerewolfAcrobatics`, `GetPCInJail`; the compiler ignores case), and its own entry is
   `GetPlayerViewSwitch,` with a comma. Not compared yet: each function's arguments and flags (the compiler
   reads the table at 0x560b98-0x560daf: start there), the keywords below 0x1000 and the error messages.
-- **CSSE** (MWSE's Construction Set extender, `CSSE.dll` of 2026-11-10; its source is `subset sort\MWSE-master\CSSE`,
-  MIT: read it for facts, take no code; settings in `csse.toml`, defaults in `Settings.h`). Compared 2026-11-30.
-  Already the same: world-axis turns by default, Alt-drag onto a surface with a snap axis, texture painting over
-  the brush's radius, `[`/`]` for the brush size, Ctrl+F to the filter, a Hidden layer and Restore. The Editor
-  has more: search every field with path syntax and Replace, the land tools of `87_wg_land_qol.js`, Physics and
-  prefabs in the Quick Menu. Static's calls, most useful first:
-  1. The Object Window's plain filter searches id, name and model; CSSE's searches script, enchantment, icon,
-     book text, NPC factions, effects and training too, with case and regex switches, and clears on a tab change.
-  2. Layers: CSSE's Ctrl+N shows or hides layer N and Shift+N lights it, two digits quickly for layer 10 and on;
-     the Editor's Ctrl+N keeps selection set N, N recalls it, Ctrl+Shift+N shows or hides layer N, no lighting key.
-     CSSE's Hidden layer cannot be removed; the Editor's layer panel removes it like any other.
-  3. Grid snap: CSSE's default snaps x, y and z on a free drag (its newer mode only the axes moved, as the Editor
-     does); Ctrl held snaps, and the wheel steps the grid (8-512) and the angle (5, 15, 30, 45, 90).
-  4. Scaling a selection together, keeping its spacing (CSSE's Quick Menu switch, off by default).
-  5. Marks: CSSE tells modified from a master, new and deleted apart, in the Object Window and the dialogue, with
-     a "modified only" filter; the Editor marks the patch's own changes and the deleted.
-  6. Land: F and S for flatten and smooth, Ctrl+right-click takes the texture under the cursor, the color brush's
-     blend modes (mix, darken, lighten, multiply, screen, add, subtract).
-  Also in CSSE: the Quick Menu's hide water, align, randomize turns and scale, test from the camera; QuickStart
-  keeps the data files and the active file; a dark theme; icon overrides; crash dumps; a resizable dialogue
-  window that keeps its column widths; F1 Use Report and Ctrl+F2 to a door's marker. Its field of view (53.13)
-  and the Editor's (48 degrees vertical) may not be the same measure: check the axis before comparing.
+- **CSSE** (`subset sort\MWSE-master\CSSE`, MIT: facts only). Its six differences were built on 2026-11-30
+  (`CHANGELOG.md`, Unreleased, Added). Open from them:
+  - Needs the engine: a deleted flag on `editTopic`'s responses (to mark deleted responses red), a plugin's master
+    flag (masters are told by `.esm`/`.omwgame` now), new responses in the dialogue lists.
+  - The render window's hints still say "CTRL+Wheel to move pivot" (`02_body.html` `vp.orbit_*2`): true with
+    the Editor off; with it on, Ctrl+wheel steps the snap.
+  - Ctrl+Alt+N keeps a selection set: on some Windows layouts AltGr is Ctrl+Alt (check on Static's).
+  - Placing and pasting snap only x and y (`50_wg_editor_place.js`), not every axis.
+  - `tests/boot.js` changed for the Hidden layer (no remove button) and was not run here (no `wg-view-serve`).
+  - Not done: the Quick Menu's hide water, align, randomize turns and scale, test from the camera; QuickStart
+    keeping the data files; a dark theme; icon overrides; F1 Use Report, Ctrl+F2 to a door's marker. Its field of
+    view (53.13) and the Editor's (48 degrees vertical) may not be the same measure.
+- **The Construction Set's own help** (`TES_Construction_Set.chm`, Static's copy; 128 pages, about 40 of them
+  script functions: too few to check the compiler's arguments by). Its render window keys beside the Editor's:
+  the same: F drops, C centres, Delete, Ctrl+C / Ctrl+V / Ctrl+D, Z held lifts, X held keeps to an axis.
+  Static's calls:
+  - Ctrl+Shift+V is the Construction Set's paste in place (in the cell being viewed, at the copied
+    coordinates); the Editor's Verify has it.
+  - Ctrl+D: the Construction Set duplicates on top of the originals; the Editor beside them (64 units).
+  - Missing: D deselects, T a close top-down view of the selection, the arrow keys move the camera half a cell.
+  - Turning: the Construction Set turns with the right button held (X held: about x; Z held: about y, as its
+    help says, on purpose); the Editor with Shift (X, Y held for those axes).
+  - Its Preferences: movement and camera speeds (1.00 each by default), the view distance, an autosave every
+    so many minutes to `AutoSave.bak`.
 
 ## Security audit (2026-11-20, and the second of 2026-11-23)
 

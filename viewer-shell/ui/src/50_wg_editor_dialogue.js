@@ -79,7 +79,7 @@ Object.assign(WgEditor, {
       '<input class="fld" id="edTopicCopyId" placeholder="New topic name" spellcheck="false">'+
       '<button class="btn sm" id="edTopicCopy" title="This topic and its responses, in their order, under a new name - made by the patch">Copy topic as</button></span></div>'+
       '<table class="edT"><thead><tr><th>#</th><th>'+(journal? 'Index' : 'Who')+'</th><th>Text</th><th>From</th><th></th></tr></thead><tbody>'+
-      t.responses.map((r,i)=>'<tr data-r="'+i+'"'+(this.isEditedInfo(r.id)? ' class="edited"' : '')+' title="'+escHtml(r.text)+'">'+
+      t.responses.map((r,i)=>'<tr data-r="'+i+'"'+(this.isEditedInfo(r.id) || this.infoModified(r)? ' class="'+(this.isEditedInfo(r.id)? 'edited' : '')+(this.infoModified(r)? ' edMod' : '')+'"' : '')+' title="'+escHtml((this.infoModified(r)? 'Defined by more than one plugin: modified. ' : '')+r.text)+'">'+
         '<td class="num">'+(i+1)+(r.orphan? ' <span class="bad" title="Its predecessor is not in the topic: it is read last">!</span>' : '')+'</td>'+
         '<td>'+escHtml(journal? String(r.disposition==null? '' : r.disposition) : r.speaker)+
           (journal && r.quest? ' <span class="from" title="'+escHtml(r.quest==='Name'? 'The quest\'s name in the journal' : r.quest==='Finished'? 'This stage ends the quest' : 'This stage restarts the quest')+'">'+escHtml(r.quest)+'</span>' : '')+'</td>'+
@@ -143,6 +143,9 @@ Object.assign(WgEditor, {
     });
   },
 
+  /** A response more than one plugin defines (`editTopic`'s `plugins`): modified, as the CSSE marks it. The
+   *  answer says nothing of a deleted response, so none is marked deleted here (needs the backend). */
+  infoModified(r){ return !!r && Array.isArray(r.plugins) && r.plugins.filter(n=>n!=='(this patch)').length>1; },
   isEditedInfo(id){ return this.edited.has('INFO:'+String(id).toLowerCase()); },
 
   /** "Copy topic as": the topic and its responses under a new name, made by the patch;
