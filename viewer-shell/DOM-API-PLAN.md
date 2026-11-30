@@ -19,8 +19,8 @@ same as before**, so that nothing the user sees or does changes.
    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-11-27 |
    |---|---|
    | `node editor/run.js` | `81 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 155 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 11 of 151`; 5 flows throw in each mode (a test's own flow, broken by the payload: `build_dom` is the fifth) |
+   | `node html_sinks.js` | `html sinks: 154 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 10 of 150`; 5 flows throw in each mode (a test's own flow, broken by the payload: `build_dom` is the fifth) |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
@@ -312,9 +312,8 @@ merge that into the ledger. Until then `boot.js` reaches places the ledger lists
 **Phase 2: our parts the tests already reach** (convert, golden and `markup_names`-style tests first): done on
 2026-11-30, slices 2-7: `55_wg_messages`, `69_wg_keys`, `76_wg_physics`, `50_wg_editor_cells`,
 `50_wg_editor_objects`, `67_wg_land`, `56_wg_workflow`, `59_wg_loadorder` (its warning chips too, slice 7, Static's
-call: the kind is a value now), `51_wg_editor_ui` and `50_wg_editor_build`. Left in them: the drag thumbnail in
-`51_wg_editor_ui.js` `dragStart` (its `src` is written unescaped; the URLs are the page's own data/blob URLs:
-`TODO.md`) and `50_wg_editor_build.js` `drawBuild` (built by `WgUI.sectionsHtml`, which other views use too).
+call: the kind is a value now), `51_wg_editor_ui` and `50_wg_editor_build`. The drag thumbnail followed (slice 8).
+Left in them: `50_wg_editor_build.js` `drawBuild` (built by `WgUI.sectionsHtml`, which other views use too).
 
 **Phase 3: cover first (its own tests-only patch, passing on old code), then convert:** `60_wg_conflicts` (21, none
 reached), `52_wg_dialogue_views` (17), `61_wg_tools` (24), `48_wg_tools` (12), `73_wg_scripts` (10),
@@ -436,3 +435,4 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | 5 | 2026-11-30 | The Object Window's tabs and table (`50_wg_editor_objects.js`: `fillTabs`, `drawRows`) built with calls; `editor/objects_dom.test.js` (13 golden files) | 2 | 196 |
 | 6 | 2026-11-30 | The Land panel (`67_wg_land.js`: the panel, texture, mask and cell lists), the Workflow panel (`56_wg_workflow.js`: conditions, who can say, the roll, completion, script references, search everything) and the Load order page (`59_wg_loadorder.js`: the layout, rows, data, ages, errors, warnings; not the chips) built with calls; `editor/land_dom.test.js` (35 golden files), `editor/workflow_dom.test.js` (28), `editor/loadorder_dom.test.js` (35); `land_qol.test.js` and `lo_qol.test.js` load `04_dom.js` | 22 | 172 |
 | 7 | 2026-11-30 | The Editor's menus, keys sheet, toolbar, popped-out windows, name lists, preview cards and placing banner (`51_wg_editor_ui.js`; `previewEl` replaces `previewHtml`), the Verify, setups, pending and build panels (`50_wg_editor_build.js`), and the Load order warning chips; `editor/editor_ui_dom.test.js` (17 golden files), `editor/build_dom.test.js` (42), the chips' hostile kinds in `loadorder_dom.test.js` | 17 | 155 |
+| 8 | 2026-11-30 | The drag thumbnail (`51_wg_editor_ui.js` `dragStart`): its url a value; hostile strings as the thumbnail url, the preview's placed count and Workflow's engine counts | 1 | 154 |

@@ -124,6 +124,11 @@ module.exports = async (t) => {
   U.selectedPreview(zero);
   golden('editor_ui_prev_zero', G.sigOf(box, L));
   t.ok(/placed 0×/.test(box.textContent), 'preview: placed 0 is shown');
+  // The placed count is the object table's number; whatever it holds is text.
+  for (const h of H.HOSTILE) {
+    U.selectedPreview({ tag: 'NPC_', id: 'npc_odd', placed: h.text, defined: [] });
+    H.inert(t, 'preview placed count, ' + h.id, box, ['placed ' + h.text + '×']);
+  }
   const texture = { tag: 'LTEX', id: 'tx', model: 'textures\\a.dds', edited: false };
   U.selectedPreview(texture);
   golden('editor_ui_prev_texture', G.sigOf(box, L));
@@ -170,6 +175,14 @@ module.exports = async (t) => {
   U._thumbs.set('meshes\\d.nif', 'data:image/jpeg;base64,/9j/AA==');
   U.dragStart({ tag: 'STAT', id: 'dd', model: 'd.nif' });
   t.ok(img.querySelector('img[src="data:image/jpeg;base64,/9j/AA=="]'), 'drag: a data:image URL is shown');
+  // A url is a value whatever it holds; one that is a script URL is no picture (the placeholder).
+  for (const h of H.HOSTILE) {
+    U._thumbs.set('meshes\\odd.nif', h.text);
+    U.dragStart({ tag: 'STAT', id: 'odd', model: 'odd.nif' });
+    H.inert(t, 'drag thumbnail url, ' + h.id, img);
+    const pic = img.querySelector('img');
+    t.ok(h.id === 'url' ? !pic && !!img.querySelector('.ph') : !!pic && pic.getAttribute('src') === h.text, 'drag: the url as a value, ' + h.id);
+  }
 
   // ---- the placing banner ----
   w.CELL = 8192;

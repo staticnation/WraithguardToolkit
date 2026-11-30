@@ -538,6 +538,14 @@ Object.assign(WgEditor, {
     if(a==='phys') return WgPhysics.toggle();
     if(a==='del'){
       if(sel.ref.uid){ this.refRec=Object.assign({}, sel.ref); return this.refChange('editRefRevert', {}); }
+      // What the Construction Set will not delete: a door's or a travel service's marker, and a blocked reference.
+      const base=String(rec && rec.id || '').toLowerCase();
+      if(base==='doormarker' || base==='travelmarker') return toast('A '+(base==='doormarker'? 'door' : 'travel')+' marker goes with its '+(base==='doormarker'? 'door\'s teleport' : 'owner\'s travel service')+': change that instead (the Construction Set will not delete the marker)','err',6000);
+      try{
+        const v=await this.ask('editRef', this.refBody(sel.ref));
+        const b=(v && v.fields || []).find(f=>f.path==='blocked');
+        if(b && +b.value) return toast('This reference is blocked: take the Blocked flag off in its dialog first (the Construction Set will not delete a blocked reference)','err',6000);
+      }catch(_){ /* not read: the delete goes ahead, as before */ }
       return this.sendRef(sel.ref, [['deleted', true]]);
     }
     if(a==='dup'){

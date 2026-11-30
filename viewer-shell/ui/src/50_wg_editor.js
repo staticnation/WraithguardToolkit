@@ -256,8 +256,8 @@ const WgEditor={
   TURN:0.01,                 // radians a pixel of Shift-drag turns
   snapAxis:'+z',             // Alt-drag onto a surface: the object's axis turned to its normal ('' keeps the turn)
   rotWorld:true,             // Shift-drag turns about the world's axes (CSSE's default) or the object's own
-  gridOn:false, grid:16,     // the Construction Set's Snap to Grid: moves land on a multiple of `grid` units (G)
-  angleOn:false, angle:15,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G)
+  gridOn:false, grid:64,     // the Construction Set's Snap to Grid: moves land on a multiple of `grid` units (G); 64 is its default
+  angleOn:false, angle:45,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G); 45 is its default
   _undo:[], _redo:[],        // reference changes made here, to take back (Ctrl+Z) and make again (Ctrl+Y)
   _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale}, placed by Ctrl+V
   ROW_CAP:600,

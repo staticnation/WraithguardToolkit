@@ -1372,7 +1372,10 @@ const WgUI={
     let g=$('#edDragImg');
     if(!g){ g=document.createElement('div'); g.id='edDragImg'; document.body.appendChild(g); }
     const url=this._thumbs.get((this.modelPath(rec)||String(rec.model||'')).toLowerCase())||'';
-    g.innerHTML=(url? '<img src="'+url+'" alt="">' : '<span class="ph"></span>')+'<span>'+escHtml(rec.id)+'</span>';
+    // The url is a value (the page's own data: or blob: image); one wgEl refuses (a script URL) is no picture.
+    let pic=null;
+    if(url){ try{ pic=wgEl('img', {src:url, alt:''}); }catch(_){ pic=null; } }
+    wgSet(g, pic||wgEl('span', {class:'ph'}), wgEl('span', null, rec.id));
     g.classList.add('live');
   },
   /** The render window's canvas when the pointer is over it with nothing of the

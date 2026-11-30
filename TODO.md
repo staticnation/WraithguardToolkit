@@ -8,6 +8,28 @@ for `CHANGELOG.md`; a decision stays as one line where open work depends on it. 
 `viewer-shell/GLAM-PLAN.md`, `viewer-shell/TES3CMD-REWRITE.md`, `viewer-shell/GARDENFELL.md`,
 `viewer-shell/DOM-API-PLAN.md`.
 
+## The Editor beside the Construction Set (checked in Ghidra, 2026-11-30)
+
+`TES Construction Set.exe` in Ghidra (Static's `TES CS` project; read over its HTTP server from the built-in
+browser: the bridge's analysis tools do not reach this session). Done: `CHANGELOG.md`, Unreleased, Changed.
+Facts only, no code taken. Open:
+
+- **Column names' case:** the Construction Set writes "Cell Name" and "Ref Count"; the Editor "Cell name" and
+  "Ref count" (`50_wg_editor_cells.js`). Changing them changes `cells_dom.test.js`'s goldens.
+- **A count of 0 on an item:** the Construction Set refuses it on load and asks to fix it ("Count of 0 not
+  allowed on items"); whether the Editor and Verify say so is not checked.
+- **Not compared yet:** the record dialogs' fields and limits per type, the script compiler's errors, what
+  saving writes (the header, the order of records), the path grid mode, and Matching IDs on rename.
+- **CSSE** (MWSE's Construction Set extender, `CSSE.dll` of 2026-11-10, Static's copy; its settings are
+  `csse.toml`, its manual https://mwse.github.io/MWSE/references/general/csse/). The Editor already has its
+  layers with a Hidden layer that is not deleted, the Quick Menu's move-to-layer, QuickStart and world or local
+  turns. Different, Static's call: CSSE's Ctrl+N shows or hides layer N and Shift+N lights it; the Editor's
+  Ctrl+N keeps selection set N, N recalls it and Ctrl+Shift+N shows or hides layer N (`50_wg_editor_keys.js`).
+  Not compared yet: CSSE's Object Window filters (regex, case, and which fields are searched), its marking of
+  modified objects and INFOs, grid snapping on all axes or only the moved ones, scaling a selection together,
+  texture painting over the brush's radius, the render window's field of view (about 53 by default), and its
+  dark theme. Its source is in the MWSE repository: read it for facts, take no code.
+
 ## Security audit (2026-11-20, and the second of 2026-11-23)
 
 Done in 5.0.6: every finding of both audits (see `CHANGELOG.md`): F1-F9, the second audit's 1-6 and its F5
@@ -26,23 +48,16 @@ or because it waits on something outside the code:
 - **F5's edges:** a plugin written over in place is accepted when it exists and is named as a plugin (the
   writers read it as one first); the Editor's preview setup is written beside the openmw.cfg the page names,
   under the program's own name. Reads are not limited (the page names what to show).
-- **The innerHTML lint keeps 155 known places** (`ui/tests/html_sinks.baseline.json`; 205 before the DOM API
+- **The innerHTML lint keeps 154 known places** (`ui/tests/html_sinks.baseline.json`; 205 before the DOM API
   slices); they were read as escaped or the page's own text, not proven so. `npm run taint`
-  (`ui/tests/taint_sweep.js`) runs every Editor test with markup in the answers in five forms; it reaches 11 of
-  the 151 places it knows (`html_sinks.coverage.json`), the rest are unverified. Converting them to DOM calls, a
+  (`ui/tests/taint_sweep.js`) runs every Editor test with markup in the answers in five forms; it reaches 10 of
+  the 150 places it knows (`html_sinks.coverage.json`), the rest are unverified. Converting them to DOM calls, a
   view at a time with its DOM kept as a golden file: `viewer-shell/DOM-API-PLAN.md` (slices 1-7 done on
   2026-11-30, Phase 2 with them: `CHANGELOG.md`, Unreleased). Open from those slices:
-  - **The drag thumbnail's `src`** (`51_wg_editor_ui.js` `dragStart`): `'<img src="'+url+'">'`, the url
-    unescaped. The urls are the page's own (`canvas.toDataURL()`, a texture's blob or data URL), so nothing a
-    mod names reaches it today; `wgEl('img', {src:url, alt:''})` draws the same (the goldens for both cases are
-    in `editor_ui_dom.test.js`) and makes it a value. Left because it changes the old code's behavior for an
-    odd url: Static's call, not blocking.
   - **The build summary** (`50_wg_editor_build.js` `drawBuild`, `body.innerHTML=h`) is built by
-    `WgUI.sectionsHtml`, which other views use too: convert it with those views.
+    `WgUI.sectionsHtml`, which other views use too: convert it with those views (Static, 2026-11-30).
   - **`boot.js` not run** for slices 1-7: the page's start-up in the app, which the tests do not load.
-  - **Not driven by the new tests:** the Load order page after a successful MOMW (non-plain) sort; Workflow's
-    engine counts (`r.count`, `r.scripts`, a script line) and the Editor preview's placed count as hostile strings (they were written unescaped and
-    are text now: numbers from the engine either way).
+  - **Not driven by the new tests:** the Load order page after a successful MOMW (non-plain) sort.
   - **`moreHtml`** (`50_wg_editor_objects.js`) stays for the Dialogue topics list; take it out when that list
     is built with calls (`moreEl` is its twin, `editor/more_dom.test.js`).
   - **A `style` given to `wgEl`** goes through `cssText`, so the attribute's text is the browser's form of it

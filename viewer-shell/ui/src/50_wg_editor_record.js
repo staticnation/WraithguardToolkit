@@ -554,6 +554,8 @@ Object.assign(WgEditor, {
     if(sh) sh.onclick=()=>{ if(typeof WgNav==='object') WgNav.go('find:'+v.tag+':'+v.id); };
     const del=body.querySelector('#edDelete');
     if(del) del.onclick=()=>{
+      if(!deleted && this.isDefaultObject(v.id)){ toast(v.id+' is one of the Construction Set\'s default objects: it will not delete one, and the game needs it','err',6000); return; }
+      if(!deleted && String(v.id).toLowerCase()==='player' && !confirm('Deleting the player can crash the game. Mark it deleted anyway?')) return;
       const parts=flagsNow.split('|').map(x=>x.trim()).filter(x=>x && x!=='DELETED');
       if(!deleted) parts.push('DELETED');
       this.change('editSet', {path:'flags', value:parts.join(' | ')});
@@ -665,7 +667,18 @@ Object.assign(WgEditor, {
     }
   },
 
+  /** The records the Construction Set makes itself and will not delete (its default objects). */
+  DEFAULT_OBJECTS:new Set(['doormarker','travelmarker','northmarker','prisonmarker','templemarker','divinemarker',
+    'gold_001','gold_005','gold_010','gold_025','gold_100','misc_soulgem_petty','misc_soulgem_lesser','misc_soulgem_common',
+    'misc_soulgem_greater','misc_soulgem_grand','misc_soulgem_azura','vfx_defaultcast','vfx_defaultbolt','vfx_defaulthit',
+    'vfx_defaultarea','lootbag']),
+  isDefaultObject(id){ return this.DEFAULT_OBJECTS.has(String(id||'').toLowerCase()); },
+  /** The most of a response's text the Construction Set keeps: it cuts the rest when it loads one. */
+  INFO_TEXT_MAX:512,
+
   async change(link, extra, el){
+    if(this.record && this.record.tag==='INFO' && extra && extra.path==='text' && String(extra.value==null? '' : extra.value).length>this.INFO_TEXT_MAX)
+      toast('This response is '+String(extra.value).length+' characters: the Construction Set keeps the first '+this.INFO_TEXT_MAX+' and cuts the rest when it loads the plugin','warn',7000);
     try{
       const v=await this.ask(link, this.req(extra));
       // Removing a record the patch made leaves nothing to show.

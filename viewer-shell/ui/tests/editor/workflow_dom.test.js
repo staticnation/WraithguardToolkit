@@ -156,6 +156,14 @@ module.exports = async (t) => {
     H.inert(t, 'refs, ' + h.id, find, [h.text]);
     t.ok(find.querySelector('[data-s]').dataset.s === h.text && find.querySelector('[data-s]').title === 'Open ' + h.text, 'refs, ' + h.id + ': held whole');
   }
+  // The engine's counts and a script's line number: numbers from the engine, text whatever they hold
+  // (the string-built boxes wrote them as they came).
+  for (const h of H.HOSTILE) {
+    await who({ npcs: [], count: h.text, capped: false, unchecked: [] });
+    H.inert(t, 'who count, ' + h.id, out, [h.text + ' NPCs']);
+    await refs('w', { word: 'w', hits: [{ script: 'S', line: h.text, text: 'x' }], scripts: h.text, capped: false });
+    H.inert(t, 'refs counts, ' + h.id, find, ['in ' + h.text + ' scripts', ':' + h.text + ' ']);
+  }
   golden('workflow_refs_hostile', await refs(hostile[0], { word: hostile[0], hits: hostile.map((x) => ({ script: x, line: 2, text: x })), scripts: 3, capped: false }));
 
   // ---- Search everything -------------------------------------------------------------------------
@@ -163,6 +171,10 @@ module.exports = async (t) => {
   const sout = d.querySelector('#edSaOut');
   const search = async (r) => { A.sa = r; A.fail = null; d.querySelector('#edSaText').value = 'Gold'; await F.runSearch(); return G.sigOf(sout, L); };
   golden('workflow_search_one', await search({ hits: [{ tag: 'MISC', id: 'gold_001', path: 'name', value: 'Gold' }], count: 1, capped: false }));
+  for (const h of H.HOSTILE) {
+    await search({ hits: [], count: h.text, capped: false });
+    H.inert(t, 'search count, ' + h.id, sout, [h.text + ' fields']);
+  }
   golden('workflow_search_many', await search({ hits: [{ tag: 'MISC', id: 'gold_001', path: 'name', value: 'Gold' }, { tag: 'ZZZZ', id: 'x', path: 'p', value: 'g'.repeat(130) }, { tag: 'MISC', id: 'e', path: 'q', value: '' }],
     count: 5000, capped: true, took: { ms: 12, plugins: 3, records: 40 } }));
   const hint = sout.querySelector('.hint');

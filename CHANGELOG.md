@@ -27,6 +27,26 @@
   written up for Robin in `NOTES-FOR-ROBIN.md`). Test: `a_biped_creature_walks_by_the_base_and_acts_by_its_own`.
   Not run on a real Dremora: only the mesh was at hand, not its `.kf` or `xbase_anim.kf`.
 
+### Changed (as the Construction Set does: checked against `TES Construction Set.exe` in Ghidra, 2026-11-30)
+
+- **The Editor will not delete what the Construction Set will not** (`50_wg_editor_record.js` `isDefaultObject`,
+  `50_wg_editor_qmenu.js`). A record's Delete refuses the Construction Set's default objects, the records it
+  makes itself at start-up: the six markers (`DoorMarker`, `TravelMarker`, `NorthMarker`, `PrisonMarker`,
+  `TempleMarker`, `DivineMarker`), the gold (`Gold_001` to `Gold_100`), the six soul gems, the four default spell
+  effects (`VFX_DefaultCast`, `Bolt`, `Hit`, `Area`) and `LootBag`. The player is marked deleted only after a
+  yes, as the Construction Set warns it can crash the game. Deleting a reference refuses a blocked one (take
+  the flag off in its dialog first) and one of a door's or a travel service's marker (change the door or the
+  service instead); the reference is read for its flag first, and when it cannot be read the delete goes ahead
+  as before.
+- **Snap to Grid and Snap to Angle start at 64 units and 45 degrees**, the Construction Set's defaults (were 16
+  and 15). Saved preferences keep what they hold.
+- **A response's text past 512 characters gets a warning**: the Construction Set keeps the first 512 and cuts the
+  rest when it loads the plugin. The change still goes to the patch.
+- Test: `editor/cs_align.test.js`. Checked and already the same: new land at -2048 (128 units between
+  vertices), the Cell View's columns (name, grid, reference count, path, in that order; a grid shown `x, y`; an
+  unnamed exterior "Wilderness"), the references' Object ID, Type and Ownership (the Editor adds From), and a
+  door's and travel service's markers as drawn markers, not references one can select.
+
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
 
 - **Slice 1: markup built with calls** (`ui/src/04_dom.js`, listed in `ui/ORDER` after `04_tx_markup.js`;
@@ -104,10 +124,18 @@
   before. Fixed: a warning chip wrote the engine's warning kind into its `data-k` unescaped, so a kind with a
   quote, `<` or `&` became markup or came back changed and its chip filtered nothing; the kind is a value now
   (`loadorder_dom.test.js`: the ten hostile strings as kinds, each shown as text and filtering to itself; it
-  fails nine times on the old chip). The chips of ordinary kinds are as they were. Left: the drag thumbnail's
-  `src` (the page's own image URLs) and the build summary (`WgUI.sectionsHtml`). 17 places leave the baseline
+  fails nine times on the old chip). The chips of ordinary kinds are as they were. Left: the build summary
+  (`WgUI.sectionsHtml`, with the views that share it). 17 places leave the baseline
   (172 -> 155; the ledger is 11 of 151). The sweep finds nothing; names 0, ids 59, script keys 8; the
   assembled page parses. `boot.js` not run here.
+
+- **Slice 8: the Editor's drag thumbnail takes its picture as a value** (`51_wg_editor_ui.js` `dragStart`). Its
+  `<img src>` was written into the markup unescaped; the urls are the page's own (a drawn canvas, a texture's
+  data: or blob: url), and those draw as before. Built with calls the url is a value, and one `wgEl` refuses
+  (a script URL) shows the placeholder, not a picture. Tested with the ten hostile strings as the url
+  (`editor_ui_dom.test.js`; eleven failures on the old code), and with them as the preview card's placed count
+  and as Workflow's engine counts and script line (`workflow_dom.test.js`; 33 failures on the string-built boxes),
+  which slices 6 and 7 made text. One place leaves the baseline (155 -> 154; the ledger is 10 of 150).
 
 ## 5.0.6
 
