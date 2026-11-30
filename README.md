@@ -688,7 +688,7 @@ The fixtures in `tests/fixtures/` pin the crates to the answers the retired Pyth
 (the command line, the sort, the Configurator simulation, Merged Lands), so a change that
 alters an answer fails loudly. `tools/README.md` says where each came from.
 `viewer-shell/MANIFEST.md` lists every file of the page and every engine command;
-`TODO.md` has the open work, and the design notes beside it (`viewer-shell/SOUND.md`,
+`TODO.md` has the open work, `DECISIONS.md` the choices made on purpose, and the design notes beside it (`viewer-shell/SOUND.md`,
 `GLAM-PLAN.md`, `TES3CMD-REWRITE.md`, `GARDENFELL.md`, `DOM-API-PLAN.md`) the plans it follows.
 
 ---
