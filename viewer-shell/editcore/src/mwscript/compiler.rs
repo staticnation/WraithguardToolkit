@@ -265,6 +265,9 @@ impl Levels {
                 Weak => n,
                 _ => w,
             },
+            // A function that runs in the game but the Construction Set cannot compile
+            // (GetPlayerViewSwitch): compiled at every level, the warning kept for the CS.
+            "WARNING_CSONLYFAILS" => w,
             "WARNING_BADFUNCTION" => match self {
                 Weak => n,
                 Strong => e,
@@ -295,7 +298,7 @@ impl Levels {
 fn bad_function_message(fname: &str) -> String {
     match fname.to_ascii_lowercase().as_str() {
         "cellupdate" => format!("The function '{fname}' does not work in Morrowind: the game has no code for it, and a script that runs it is stopped for good!"),
-        "getplayerviewswitch" => format!("The function '{fname}' runs in Morrowind, but the Construction Set will not compile it (its own table spells it '{fname},')!"),
+        "getplayerviewswitch" => format!("The function '{fname}' runs in Morrowind and is compiled here, but the Construction Set will not compile it (its own table spells it '{fname},'): opened there, this script will not compile!"),
         _ => format!("The function '{fname}' is known to not work in Morrowind!"),
     }
 }
@@ -2194,7 +2197,7 @@ impl<'r> Compiler<'r> {
         }
         let fname = text(func.name);
         if func.flags & F_BAD != 0
-            && !self.add_message("WARNING_BADFUNCTION", bad_function_message(&fname))
+            && !self.add_message(if fname.eq_ignore_ascii_case("GetPlayerViewSwitch") { "WARNING_CSONLYFAILS" } else { "WARNING_BADFUNCTION" }, bad_function_message(&fname))
         {
             self.cur_func = None;
             return ERROR;

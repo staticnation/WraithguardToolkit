@@ -244,6 +244,15 @@ mod tests {
         assert!(ok && w.iter().any(|m| m.contains("the game has no code for it")), "{w:?}");
         let (ok, w) = said(b"begin b\nshort s\nset s to GetPlayerViewSwitch\nend\n");
         assert!(ok && w.iter().any(|m| m.contains("its own table spells it 'GetPlayerViewSwitch,'")), "{w:?}");
+        // It works in the game: compiled at every level (opcode 0x10E4), the warning kept, never an error.
+        for level in [Levels::Weak, Levels::Default, Levels::Strong] {
+            let r = compile(b"begin b\nshort s\nset s to GetPlayerViewSwitch\nend\n", &index, level, true, true);
+            assert!(r.ok && r.data.windows(2).any(|p| p == [0xE4, 0x10]), "{level:?}: {:?}", r.messages);
+            assert!(r.messages.iter().any(|m| m.level == "warning" && m.text.contains("GetPlayerViewSwitch,")) && !r.messages.iter().any(|m| m.level == "error"));
+        }
+        // CellUpdate does not work in the game: the strong level refuses it.
+        let r = compile(b"begin a\nCellUpdate\nend\n", &index, Levels::Strong, true, true);
+        assert!(!r.ok && r.messages.iter().any(|m| m.level == "error" && m.text.contains("no code for it")));
     }
 
     #[test]

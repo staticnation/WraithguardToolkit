@@ -88,7 +88,9 @@
   it is stopped for good (its "Need to add RunFunction code"); it is the only one of the 445 functions without.
   `GetPlayerViewSwitch`: it runs, but both programs' own tables spell it `GetPlayerViewSwitch,`, so neither the
   Construction Set nor the console compiles the name. The two tables are the same, function for function.
-  Test: `the_bad_functions_say_why`.
+  `GetPlayerViewSwitch` is compiled at every message level (opcode 0x10E4, which the game runs), its warning kept
+  for whoever opens the plugin in the Construction Set (`WARNING_CSONLYFAILS`, never an error); `CellUpdate`
+  stays an error at the strong level. Test: `the_bad_functions_say_why`.
 - **The render window's hint says the Editor's mouse keys while the Editor is open** (`vp.editor`: select, move
   with Z to lift, Shift to turn, Q, and Ctrl+wheel stepping the snap, which no longer moves the pivot there).
 
