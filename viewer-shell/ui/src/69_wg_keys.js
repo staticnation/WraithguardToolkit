@@ -171,7 +171,7 @@ const WgKeys={
       wgEl('table',{class:'edT',style:'width:100%'},wgEl('tbody',null,this.PAD.map(p=>wgEl('tr',null,
         wgEl('td',null,p.label),
         wgEl('td',null,wgEl('select',{class:'fld','data-pad':p.slot},this.BUTTONS.map((bn,i)=>wgEl('option',{value:i,selected:pm[p.slot]===i},bn)))))))),
-      wgEl('div',{class:'hint',style:'margin-top:8px'},'Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode\'s keys.'));
+      wgEl('div',{class:'hint',style:'margin-top:8px'},'Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode\'s keys (the Construction Set\'s - click, Ctrl+click, right-click, drag with X / Y / Z, Delete - and the Editor\'s own extras, listed in the Editor\'s keys sheet).'));
     body.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.a, +b.dataset.i));
     body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.add, -1));
     body.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ m[b.dataset.x].splice(+b.dataset.i, 1); this.save(); this.draw(); });

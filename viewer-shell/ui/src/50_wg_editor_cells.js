@@ -96,9 +96,9 @@ Object.assign(WgEditor, {
     const edOf=c=>c.pending || this.editedCells.has(c.kind==='int'? CellKey.foldName(c.name) : CellKey.pool(c));
     if(this.cellsModOnly) list=list.filter(edOf);
     // The Construction Set's columns: name, grid, references, pathgrid; sortable.
-    const CS=[['Cell name', c=>c.kind==='int'? c.name : (c.name||'Wilderness')],
+    const CS=[['Cell Name', c=>c.kind==='int'? c.name : (c.name||'Wilderness')],
               ['Grid', c=>c.kind==='int'? '' : c.x+', '+c.y],
-              ['Ref count', c=>c.refs==null? '' : c.refs],
+              ['Ref Count', c=>c.refs==null? '' : c.refs],
               ['Path', c=>c.path==null? '' : (c.path? 'Y' : 'N')]];
     const sc=this.cellSort||{col:-1, dir:1};
     if(sc.col>=0){

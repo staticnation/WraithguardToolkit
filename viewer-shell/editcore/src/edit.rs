@@ -37,11 +37,11 @@ pub const UNCOPYABLE: [&str; 12] = [
 /// The longest id the game reads (32 bytes with the terminator).
 pub const MAX_ID: usize = 31;
 
-/// A change the Editor refuses, with the reason to show.
-#[derive(Clone, Debug, PartialEq, Eq)]
 /// The most conditions a dialogue response holds.
 pub const MAX_FILTERS: usize = 6;
 
+/// A change the Editor refuses, with the reason to show.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditError(pub String);
 
 impl std::fmt::Display for EditError {

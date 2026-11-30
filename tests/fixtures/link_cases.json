@@ -3162,7 +3162,7 @@
         "path": "data.rank"
        },
        {
-        "label": "Autocalc",
+        "label": "AutoCalc",
         "kind": "bool",
         "title": "",
         "path": null

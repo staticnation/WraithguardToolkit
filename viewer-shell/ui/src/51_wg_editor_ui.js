@@ -827,7 +827,7 @@ const WgUI={
     if(!t.querySelector('#edPathBtn')){
       const b=document.createElement('button');
       b.className='btn sm edTb'; b.id='edPathBtn'; b.dataset.glyph='⋰'; b.textContent='Path grid';
-      b.title='Path grid mode: the loaded cells\' path grids drawn and edited here - click a point to select, drag to move, Shift+click the ground to add, Ctrl+click to link or unlink, Ctrl+drag from a point to draw a link (or a new linked point), drag on the ground to box-select, J / U, Delete. Right-click: drop the queued grids of these cells';
+      b.title='Path grid mode: the loaded cells\' path grids drawn and edited here - as the Construction Set has it - click a point to select, drag to move (X / Y / Z held), right-click the ground to add a point, Ctrl+click to link or unlink, Delete; the Editor own extras - Shift+click the ground (add and link), Ctrl+drag from a point, drag on the ground to box-select, J / U. Right-click this button: drop the queued grids of these cells';
       b.onclick=()=>WgPath.toggle();
       b.oncontextmenu=ev=>{ ev.preventDefault(); this.menu({x:ev.clientX, y:ev.clientY}, [
         {head:'Path grid'},
@@ -1035,11 +1035,16 @@ const WgUI={
       k('Search everything (every record type), and replace', K('searchAll','Ctrl+Shift+F')),
       k('Prefabs: place one under the pointer, or keep the selection as one', K('prefab','Ctrl+Shift+P')),
       k('Script Edit: complete the word / open what it names', 'Ctrl+Space / Ctrl+click'),
-      {head:'Path grid mode (toolbar: Path grid)'},
-      k('Select a point / add one to the selection', 'Click / Shift+click'), k('Move it', 'Drag (Z: up and down, Alt: onto the surface)'),
-      k('A new point, linked to the selected one', 'Shift+click the ground'), k('Link or unlink two points', 'Ctrl+click'),
+      {head:'Path grid mode (toolbar: Path grid) - the Construction Set\'s'},
+      k('Select a point', 'Click'), k('Move it', 'Drag (X / Y: along that axis, Z: up and down)'),
+      k('Link or unlink the selected point and another (it stays selected)', 'Ctrl+click'),
+      k('A new point under the pointer, not linked, selected (a right-drag still orbits)', 'Right-click the ground'),
+      k('Delete the selected point and its links (Shift+Delete: nothing)', 'Delete'),
+      {head:'Path grid mode - Wraithguard\'s own (the Editor\'s, not the Construction Set\'s)'},
+      k('Add a point to the selection', 'Shift+click'), k('Move a point onto the surface', 'Drag with Alt'),
+      k('A new point, linked to the selected one', 'Shift+click the ground'),
       k('Draw a link out to a point, or to a new point', 'Ctrl+drag from a point'), k('Select the points in a box (Shift: add)', 'Drag on the ground'),
-      k('Link the selected in a chain / unlink them', 'J / U'), k('Delete the selected points', 'Delete'),
+      k('Link the selected in a chain / unlink them', 'J / U'), k('Delete as Delete does', 'Backspace'),
       k('Undo / redo', 'Ctrl+Z / Ctrl+Y'), k('Let go / leave the mode', 'Esc'),
       {head:'Windows'},
       k('Edit record', K('record','F2')), k('Edit reference', K('reference','F3')), k('Filter the Object Window', K('filter','Ctrl+F')),

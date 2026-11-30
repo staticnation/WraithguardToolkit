@@ -4,18 +4,28 @@
    The Construction Set's path grid mode, over the loaded cells: each cell's PGRD points
    drawn with their links, and edited where they stand.
 
-     Click a point            select it (Shift+click: add it to the selection)
-     Drag a point             move it (Z held: up and down; Alt: onto the surface under
-                              the pointer; the grid snap applies)
+   The Construction Set's own bindings (from its executable, in this order):
+     Click a point            select it (the old one lets go); click elsewhere: deselect
+     Ctrl+click a point       link it to the selected point, or unlink the two; the selected
+                              point stays the one it was
+     Drag a point             move it, the links following (X or Y held: along that axis;
+                              Z held: up and down; the grid snap applies)
+     Right-click the ground   a new point on the surface under the pointer (with nothing there,
+                              500 units out along the view), not linked to anything, and
+                              selected. A right-DRAG still orbits the camera
+     Delete                   delete the selected point and its links (Shift+Delete: nothing)
+
+   Wraithguard's own extras (the Editor's, not the Construction Set's):
+     Shift+click a point      add it to the selection (and again: take it out)
+     Alt while dragging       the point onto the surface under the pointer
      Shift+click the ground   a new point there, linked to the one selected
-     Ctrl+click a point       link it to the selected point, or unlink the two
      Ctrl+drag from a point   a connection dragged out (OpenMW-CS's way): let go on a point
                               to link the two (again: unlink), on the ground for a new point
                               there, linked
      Drag on the ground       a box: the points inside it selected (Shift: added), in a
                               path from the first so J joins them in a sensible chain
      J / U                    link the selected points in a chain / unlink them
-     Delete                   delete the selected points and their links
+     Backspace                delete, as Delete does
      Ctrl+Z / Ctrl+Y          undo / redo (path grid changes only, while the mode is on)
      (right-click the button) points from the navmesh: one per walkable polygon of the
                               cell on screen, linked as the mesh joins them
@@ -49,7 +59,7 @@ const WgPath={
     this.hook();
     this.button();
     await this.load();
-    toast('Path grid: click a point to select, drag to move, Shift+click the ground to add, Ctrl+drag from a point to link, drag on the ground to box-select (Keys lists the rest)','ok',5000);
+    toast('Path grid (as the Construction Set): click a point to select, drag to move (X / Y / Z held), right-click the ground to add, Ctrl+click to link or unlink, Delete. Wraithguard\'s own: Shift+click the ground (add and link), Ctrl+drag, box select, J / U (Keys lists them)','ok',7000);
   },
 
   stop(){
@@ -186,14 +196,13 @@ const WgPath={
     const hit=this.pointAt(e.clientX, e.clientY);
     if(hit && (e.ctrlKey||e.metaKey)){
       const last=this.sel[this.sel.length-1];
-      if(!last) { this.sel=[hit]; return this.draw(); }
+      if(!last) return;                  // nothing selected: nothing (as the Construction Set)
       if(last.spec!==hit.spec) return toast('A link joins two points of one cell\'s path grid','warn',3000);
       if(last.i===hit.i) return;
       const g=this.grids.get(hit.spec);
       this.remember(hit.spec);
       this.link(g, last.i, hit.i, !this.linked(g, last.i, hit.i));
-      this.sel=[hit];
-      return this.send(hit.spec);
+      return this.send(hit.spec);          // the selected point stays the one it was (as the Construction Set)
     }
     if(hit){
       if(e.shiftKey){ if(this.isSel(hit.spec,hit.i)) this.sel=this.sel.filter(s=>!(s.spec===hit.spec && s.i===hit.i)); else this.sel.push(hit); }
@@ -204,9 +213,27 @@ const WgPath={
     this.sel=[]; this.draw();
   },
 
-  /** A new point on the surface under the pointer, linked to the one point selected. */
-  async add(x, y){
-    const E=this.E(), at=E.placePoint(x, y); if(!at) return;
+  /** The right button on the ground, as the Construction Set's: a point at the surface under
+   *  the pointer (500 units out along the view with none), not linked, and selected. */
+  rightClick(e){ return this.add(e.clientX, e.clientY, {link:false, ray:500}); },
+
+  /** The surface (an object's or the ground's, the nearer) under the pointer, else `far`
+   *  units out along the view ray: `{local, world}` or null. */
+  surfaceOr(x, y, far){
+    const R=App.R, sc=App._scene; if(!R || !sc || !sc.origin) return null;
+    const s=R.surfaceAt? R.surfaceAt(x, y) : null, g=R.groundAt? R.groundAt(x, y) : null;
+    const eye=R.cameraEye? R.cameraEye() : (R.rayAt? R.rayAt(x, y).eye : [0,0,0]);
+    const d=q=>q? Math.hypot(q[0]-eye[0], q[1]-eye[1], q[2]-eye[2]) : Infinity;
+    let p=(s && s.p && d(s.p)<=d(g))? s.p : g;
+    if(!p){ const r=R.rayAt(x, y); p=[r.eye[0]+r.dir[0]*far, r.eye[1]+r.dir[1]*far, r.eye[2]+r.dir[2]*far]; }
+    return {local:p.slice(), world:[p[0]+sc.origin[0], p[1]+sc.origin[1], p[2]]};
+  },
+
+  /** A new point on the surface under the pointer, linked to the one point selected
+   *  (`opts.link` false: not linked; `opts.ray`: with no surface, that far along the view). */
+  async add(x, y, opts){
+    opts=opts||{};
+    const E=this.E(), at=opts.ray? this.surfaceOr(x, y, opts.ray) : E.placePoint(x, y); if(!at) return;
     const o=this.origin();
     let w=at.world.slice();
     if(E.gridOn){ const s=E.snapPos([at.local[0], at.local[1], at.local[2]], [o[0],o[1],0], [true,true,false]); w=[s[0]+o[0], s[1]+o[1], s[2]]; }
@@ -216,7 +243,7 @@ const WgPath={
     g.pts.push(w);
     const i=g.pts.length-1;
     const one=this.sel.length===1 && this.sel[0].spec===g.spec? this.sel[0].i : null;
-    if(one!=null) this.link(g, one, i, true);
+    if(one!=null && opts.link!==false) this.link(g, one, i, true);
     this.sel=[{spec:g.spec, i}];
     await this.send(g.spec);
   },
@@ -253,6 +280,8 @@ const WgPath={
   /** The renderer's `onGrab` while the mode is on: a press on a point drags it. */
   grab(e){
     const R=App.R, E=this.E(); if(!R) return null;
+    // The right button keeps orbiting; a press that stays still adds a point (the viewport's `orbit` grab).
+    if(e.button===2) return {orbit:true, click:ev=>this.rightClick(ev)};
     const hit0=this.pointAt(e.clientX, e.clientY);
     if((e.ctrlKey || e.metaKey) && hit0) return this.connectDrag(e, hit0);
     if(!hit0 && !e.ctrlKey && !e.metaKey && !e.altKey) return this.boxDrag(e);
@@ -277,7 +306,10 @@ const WgPath={
         }else{
           const p=E.onPlane(R.rayAt(ev.clientX,ev.clientY), local[2]);
           if(!p || !st.start) return;
-          st.cur=E.snapPos([local[0]+p[0]-st.start[0], local[1]+p[1]-st.start[1], local[2]], off, [true,true,false]);
+          // X or Y held: only along that axis (as the Construction Set).
+          const ax=E.held.has('x'), ay=E.held.has('y');
+          const mx=(ay && !ax)? 0 : 1, my=(ax && !ay)? 0 : 1;
+          st.cur=E.snapPos([local[0]+(p[0]-st.start[0])*mx, local[1]+(p[1]-st.start[1])*my, local[2]], off, [true,true,false]);
         }
         st.moved=true;
         g.pts[hit.i]=[st.cur[0]+o[0], st.cur[1]+o[1], st.cur[2]];
@@ -382,7 +414,7 @@ const WgPath={
     if(mod && k==='z'){ if(pool){ if(e.shiftKey) this.E().redo(); else this.E().undo(); } else if(e.shiftKey) this.restore(this.redoStack, this.undoStack); else this.restore(this.undoStack, this.redoStack); return true; }
     if(mod && k==='y'){ if(pool) this.E().redo(); else this.restore(this.redoStack, this.undoStack); return true; }
     if(mod) return false;
-    if(e.key==='Delete' || e.key==='Backspace'){ this.remove(); return true; }
+    if(e.key==='Delete' || e.key==='Backspace'){ if(e.shiftKey && e.key==='Delete') return true; this.remove(); return true; }   // Shift+Delete: nothing (the Construction Set's)
     if(k==='j'){ this.chain(true); return true; }
     if(k==='u'){ this.chain(false); return true; }
     if(e.key==='Escape'){ if(this.sel.length){ this.sel=[]; this.draw(); } else this.stop(); return true; }

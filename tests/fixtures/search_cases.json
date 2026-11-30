@@ -743,7 +743,7 @@
         "path": "enchanting"
        },
        {
-        "label": "Ench. pts",
+        "label": "Enchantment",
         "kind": "num",
         "title": "Enchantment capacity",
         "path": "data.enchantment"
@@ -785,13 +785,13 @@
         "path": "icon"
        },
        {
-        "label": "Ignores resist",
+        "label": "Ignores Resist",
         "kind": "bool",
         "title": "Ignores normal weapon resistance",
         "path": null
        },
        {
-        "label": "Silver",
+        "label": "Silver Weapon",
         "kind": "bool",
         "title": "",
         "path": null
@@ -879,7 +879,7 @@
         "path": "enchanting"
        },
        {
-        "label": "Ench. pts",
+        "label": "Enchantment",
         "kind": "num",
         "title": "Enchantment capacity",
         "path": "data.enchantment"
@@ -921,13 +921,13 @@
         "path": "icon"
        },
        {
-        "label": "Ignores resist",
+        "label": "Ignores Resist",
         "kind": "bool",
         "title": "Ignores normal weapon resistance",
         "path": null
        },
        {
-        "label": "Silver",
+        "label": "Silver Weapon",
         "kind": "bool",
         "title": "",
         "path": null
@@ -1014,7 +1014,7 @@
         "path": "enchanting"
        },
        {
-        "label": "Ench. pts",
+        "label": "Enchantment",
         "kind": "num",
         "title": "Enchantment capacity",
         "path": "data.enchantment"
@@ -1056,13 +1056,13 @@
         "path": "icon"
        },
        {
-        "label": "Ignores resist",
+        "label": "Ignores Resist",
         "kind": "bool",
         "title": "Ignores normal weapon resistance",
         "path": null
        },
        {
-        "label": "Silver",
+        "label": "Silver Weapon",
         "kind": "bool",
         "title": "",
         "path": null
@@ -1154,7 +1154,7 @@
         "path": "data.rank"
        },
        {
-        "label": "Autocalc",
+        "label": "AutoCalc",
         "kind": "bool",
         "title": "",
         "path": null
@@ -1212,7 +1212,7 @@
      {
       "columns": [
        {
-        "label": "All levels",
+        "label": "All <= PC",
         "kind": "bool",
         "title": "Calculate from all levels <= the player's",
         "path": null
@@ -1230,7 +1230,7 @@
         "path": "chance_none"
        },
        {
-        "label": "Item list",
+        "label": "Item List",
         "kind": "text",
         "title": "",
         "path": null
@@ -1403,7 +1403,7 @@
         "path": "enchanting"
        },
        {
-        "label": "Ench. pts",
+        "label": "Enchantment",
         "kind": "num",
         "title": "Enchantment capacity",
         "path": "data.enchantment"
@@ -1543,7 +1543,7 @@
         "path": "enchanting"
        },
        {
-        "label": "Ench. pts",
+        "label": "Enchantment",
         "kind": "num",
         "title": "Enchantment capacity",
         "path": "data.enchantment"
@@ -1641,7 +1641,7 @@
         "path": null
        },
        {
-        "label": "Movement",
+        "label": "Movement Type",
         "kind": "text",
         "title": "",
         "path": null
@@ -1653,7 +1653,7 @@
         "path": null
        },
        {
-        "label": "Biped",
+        "label": "Biped Anim",
         "kind": "bool",
         "title": "",
         "path": null

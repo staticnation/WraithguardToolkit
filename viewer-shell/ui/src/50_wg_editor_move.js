@@ -31,8 +31,8 @@ Object.assign(WgEditor, {
     const right=e.button===2;
     // The right button: the Construction Set's turn - a press on the selected object (nothing
     // else held) turns it; anywhere else the camera's own orbit keeps the button.
-    if(right && ((typeof WgPath==='object' && WgPath.on) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey)) return null;
-    if(typeof WgPath==='object' && WgPath.on) return WgPath.grab(e);
+    if(typeof WgPath==='object' && WgPath.on) return WgPath.grab(e);   // its right button adds a point and still orbits
+    if(right && (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey)) return null;
     const sel=this.selected(), R=App.R;
     if(!R) return null;
     if(right && !(sel && R.pickAt(e.clientX,e.clientY)===sel.hit)) return null;

@@ -49,6 +49,25 @@ pub fn cast_fits(tag: &str, item: &Value, cast: &str) -> Result<(), &'static str
     }
 }
 
+/// A Skin body part's slot for the Construction Set's one default per race, sex, vampire and part (Head
+/// and Hair, a deleted part and first-person ".1st" parts are not counted).
+pub fn skin_slot(key: &str, record: &Value) -> Option<(String, bool, bool, String)> {
+    let data = record.get("data")?;
+    let part = text(data.get("part"));
+    if text(data.get("bodypart_type")) != "Skin" || matches!(part.as_str(), "Head" | "Hair") || key.to_lowercase().contains(".1st") {
+        return None;
+    }
+    if text(record.get("flags")).contains("DELETED") {
+        return None;
+    }
+    let race = text(record.get("race")).trim().to_lowercase();
+    if race.is_empty() {
+        return None;
+    }
+    let female = text(data.get("flags")).to_lowercase().contains("female");
+    Some((race, female, data.get("vampire").is_some_and(truthy), part))
+}
+
 /// Records that can be placed in a cell.
 pub fn object_tags() -> Vec<&'static str> {
     let mut v: Vec<&str> = ITEM_TAGS.to_vec();
@@ -738,6 +757,41 @@ impl Editor {
         value
     }
 
+    /// A reference's trap and trapped soul, as the Construction Set checks them on load: a trap is a spell
+    /// with effects, all on Touch, none an Absorb ("is invalid trap"); a soul is a creature with a soul
+    /// ("Invalid trapped soul cleared").
+    fn trap_and_soul(&self, cell: &str, at: &str, field: impl Fn(&str) -> String) -> Vec<Value> {
+        let mut out = Vec::new();
+        let trap = field("trap");
+        if !trap.trim().is_empty()
+            && let Some(found) = self.find("SPEL", trap.trim(), None)
+        {
+            let spell = self.as_written(&found);
+            let effects: Vec<&Value> = spell.get("effects").and_then(Value::as_array).into_iter().flatten().collect();
+            let why = if effects.is_empty() {
+                Some("has no effects")
+            } else if effects.iter().any(|e| text(e.get("range")) != "OnTouch") {
+                Some("has an effect that is not on Touch")
+            } else if effects.iter().any(|e| text(e.get("magic_effect")).starts_with("Absorb")) {
+                Some("has an Absorb effect")
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                out.push(finding("warning", "Reference", "CELL", cell, at, format!("its trap {} {why}: the Construction Set calls it an invalid trap", trap.trim())));
+            }
+        }
+        let soul = field("soul");
+        if !soul.trim().is_empty() {
+            match self.find("CREA", soul.trim(), None) {
+                Some(found) if self.as_written(&found).get("data").and_then(|d| d.get("soul")).and_then(Value::as_f64).unwrap_or(0.0) > 0.0 => {}
+                Some(_) => out.push(finding("warning", "Reference", "CELL", cell, at, format!("its trapped soul {} is a creature with no soul: the Construction Set clears it on load", soul.trim()))),
+                None => out.push(finding("warning", "Reference", "CELL", cell, at, format!("its trapped soul {} is not a creature: the Construction Set clears it on load", soul.trim()))),
+            }
+        }
+        out
+    }
+
     /// How the enchantment an item names is cast, as the patch leaves it.
     fn enchant_cast(&self, record: &Value) -> Option<String> {
         let found = self.find("ENCH", text(record.get("enchanting")).trim(), None)?;
@@ -947,6 +1001,8 @@ impl Editor {
         };
         let mut findings = required_ids(&exists);
         let mut checked = 0;
+        // Skin parts by (race, sex, vampire, part), for the Construction Set's one default each.
+        let mut skins: HashMap<(String, bool, bool, String), String> = HashMap::new();
         let mut infos: Vec<String> = Vec::new();
         let mut journals: BTreeSet<String> = BTreeSet::new();
         for entry in self.pending() {
@@ -960,6 +1016,15 @@ impl Editor {
             findings.extend(missing_ids(tag, key, rtype, &record, &exists));
             findings.extend(leveled(tag, key, rtype, &record));
             findings.extend(record_checks(tag, key, rtype, &record, file_exists, sound_problem));
+            if tag == "BODY"
+                && let Some(slot) = skin_slot(key, &record)
+            {
+                if let Some(first) = skins.get(&slot) {
+                    findings.push(finding("warning", rtype, tag, key, "data.part", format!("{first} is already the {} default {} part for {}: the Construction Set keeps one (\"already has a default body part\"), this later one", if slot.1 { "female" } else { "male" }, slot.3, slot.0)));
+                } else {
+                    skins.insert(slot, key.to_string());
+                }
+            }
             if object_tags().contains(&tag) {
                 for (other, place) in self.other_types(tag, key) {
                     let name = crate::key::type_of(&other).unwrap_or(&other);
@@ -1022,12 +1087,14 @@ impl Editor {
             if !name.is_empty() && !exists(&objects, &name) {
                 findings.push(finding("error", "Reference", "CELL", &new.cell, &new.uid, format!("places {name}, which no plugin defines")));
             }
+            findings.extend(self.trap_and_soul(&new.cell, &new.uid, |f| new.fields.get(&f.to_string()).map(|v| text(Some(v))).unwrap_or_default()));
         }
         for edit in self.queue.ref_edits() {
             let name = edit.changes.get(&"id".to_string()).map(|v| text(Some(v))).unwrap_or_default();
             if !name.is_empty() && !exists(&objects, &name) {
                 findings.push(finding("error", "Reference", "CELL", &edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), format!("becomes {name}, which no plugin defines")));
             }
+            findings.extend(self.trap_and_soul(&edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), |f| edit.changes.get(&f.to_string()).map(|v| text(Some(v))).unwrap_or_default()));
             // A deletion sticks (`ordercore::refs`): the patch's record edits a hidden object.
             if !edit.changes.get(&"deleted".to_string()).is_some_and(truthy)
                 && let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None)
@@ -1130,6 +1197,11 @@ mod sound_tests {
         assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "Arrow"}}), "CastOnStrike").is_ok());
         assert!(cast_fits("WEAP", &json!({}), "CastOnce").is_err());
         assert!(path_grid("PGRD", "c", &[], &[]).iter().any(|f| str_of(&f["message"]) == "the path grid is empty"));
+        let body = |race: &str, part: &str, flags: &str| json!({"race": race, "flags": "", "data": {"part": part, "bodypart_type": "Skin", "vampire": false, "flags": flags}});
+        assert_eq!(skin_slot("b_n_dark elf_m_neck", &body("Dark Elf", "Neck", "")), Some(("dark elf".into(), false, false, "Neck".into())));
+        assert_eq!(skin_slot("b_n_dark elf_f_neck", &body("Dark Elf", "Neck", "FEMALE")).map(|s| s.1), Some(true));
+        assert!(skin_slot("b_n_dark elf_m_head_01", &body("Dark Elf", "Head", "")).is_none());
+        assert!(skin_slot("b_n_dark elf_m_hand.1st", &body("Dark Elf", "Hand", "")).is_none());
         let book = json!({"name": "B", "text": "y".repeat(29001)});
         assert!(messages(&record_checks("BOOK", "b", "Book", &book, None, None)).iter().any(|m| m.contains("over 29000")));
         let spell = json!({"name": "S", "effects": [{"min_magnitude": 10, "max_magnitude": 5}, {"min_magnitude": 1, "max_magnitude": 1}]});

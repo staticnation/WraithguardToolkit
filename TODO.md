@@ -20,33 +20,21 @@ to the project. Facts only: no code from either program goes into Wraithguard.
 
 **Answered 2026-11-30** (four research passes; their notes, with every address, are in
 `viewer-shell/cs-ghidra/`; done items in `CHANGELOG.md`, Unreleased). Open from them, most useful first:
-1. **Saving** (`q1_save.md`): the header matches. Not like the Construction Set, all harmless to the game: records
-   are not grouped by type (its order: GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL, MGEF, SCPT, REGN, BSGN, SSCR, LTEX,
-   spells and objects, each CELL with its LAND and PGRD, SNDG, then DIAL with its INFOs, journals first); a
-   cell's DELE comes after AMBI; a deleted record keeps its body (the CS writes a stub: NAME and DELE, INFO its
-   INAM/PNAM/NNAM/NAME); record flags are written unmasked (the CS writes only 0x20, 0x400, 0x2000: a change to the
-   vendored codec, `gardenfell-tes3` `Out::finish`, with a VENDOR.md entry); QST* comes before SCVR. Responses'
-   PNAM/NNAM: `move_response` re-links both neighbours already.
-2. **Record dialogs** (`q2_q7_limits.md`): names and script fields hold 31, icons 31, paths under 32; numbers are
-   clamped silently (an NPC's level 0-65535, its other numbers and AI 0-255, a faction reaction -128 to 128,
-   others 0 to 2^31-1). `53_wg_record_forms.js` has no ranges yet.
-3. **Load checks still to add** (`q3_q6_dialogue_load.md`): a trap spell must have effects, all on Touch, no Absorb;
-   a trapped soul must be a creature with a soul value; a race with two default Skin parts for one part (by race,
-   sex, vampire; not Head or Hair; ids with ".1st" left out: a cross-record pass); a weapon type above 13 (forced to
-   0); an NPC placed twice (its rule not confirmed); constant effects' magnitude and duration forced to 1 for
-   effects with none.
-4. **Scripts** (`q4_q5_script_runtime.md`): the keywords' opcodes match. Not checked: the "was not found" ids
-   (a sound, region, spell, item, topic, cell the load order lacks; Script Edit has the records through the
-   compiler, `check.rs` does not); a variable where the CS wants a literal (likely refused, not tried).
-5. **The game at run time**: it has the same compiler (console) and limits; a script error stops that script
-   ("The script will not run anymore"); land with no LAND is at -2048 (as the Editor has it); it reads a whole
+1. **Saving** (`q1_save.md`): done (order, flags, cell DELE, QST*). Left: a deleted record keeps its body (the
+   CS writes a stub); a stub would lose the body of a record deleted and undeleted before saving. The vendored
+   `gardenfell-tes3` still writes the old order and flags, but only its own round-trip check uses it.
+2. **Load checks**: done but two. A weapon type above 13 (the CS forces it to 0) cannot reach a check: the
+   `tes3` crate's weapon type list ends at 13, so such a plugin fails to load (strict) and needs a crate change
+   to read. An NPC placed twice: its rule is not confirmed. Constant effects' magnitude and duration forced to
+   1 for effects with none: not done.
+3. **Scripts** (`q4_q5_script_runtime.md`): ids the load order lacks are already errors in the compiler
+   (`ERROR_BADID`, Default and Strong; a warning at Weak). Not tried: a variable where the CS wants a literal.
+4. **The game at run time**: same compiler and limits; a script error stops that script; it reads a whole
    response, book and name (the 512 and 29000 are the Construction Set's).
-6. **Path grid mode**: its keys were not recovered (its render window procedure, 0x45a3f0, is too big to decompile
-   in time); its "Fix invalid points" raises an exterior point under the land to land + 5 (the Editor's margin is
-   16), and removes an interior point under water, a duplicate and an unlinked one.
-7. **Column titles**: the Cell View's are "Cell Name", "Ref Count" (the Editor's are lowercase; changes
-   `cells_dom.test.js`'s goldens); the Object Window's differ in spelling and in its split damage columns
-   (`q2_q7_limits.md` lists them).
+5. **Path grid mode**: keys done. Its "Fix invalid points" raises an exterior point under the land to land + 5
+   (the Editor's margin is 16), and removes an interior point under water, a duplicate and an unlinked one.
+6. **Object Window**: titles done; its split damage columns (`q2_q7_limits.md`) are not.
+7. **Record forms**: a creature's level and gold have no range in the CS; left unmarked.
 
 `TES Construction Set.exe` in Ghidra (Static's `TES CS` project; read over its HTTP server from the built-in
 browser: the bridge's analysis tools do not reach this session). Done: `CHANGELOG.md`, Unreleased, Changed.

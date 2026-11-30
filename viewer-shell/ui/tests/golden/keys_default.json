@@ -4452,7 +4452,7 @@
    "style": "margin-top: 8px;"
   },
   "c": [
-   "Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys."
+   "Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys (the Construction Set's - click, Ctrl+click, right-click, drag with X / Y / Z, Delete - and the Editor's own extras, listed in the Editor's keys sheet)."
   ]
  }
 ]

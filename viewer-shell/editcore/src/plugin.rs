@@ -126,6 +126,70 @@ fn subrecords(record: &[u8]) -> Option<Vec<([u8; 4], &[u8])>> {
     Some(out)
 }
 
+/// The header flags the Construction Set writes: deleted (0x20), persistent (0x400) and
+/// blocked (0x2000). It drops every other bit of a record's flags when it saves.
+pub const CS_FLAGS: u32 = 0x0020 | 0x0400 | 0x2000;
+
+/// One record's bytes as the Construction Set lays them out, where the layout is the
+/// Construction Set's to choose and the reader (tag-driven) does not mind:
+/// - the flags masked to [`CS_FLAGS`] (the TES3 header's own are kept);
+/// - a cell's own `DELE` right after its `NAME` (the crate writes it after `AMBI`);
+/// - a dialogue response's `QSTN`/`QSTF`/`QSTR` after its conditions and `BNAM` (the crate
+///   writes them before), ahead of its `DELE`.
+///
+/// The subrecords themselves are not touched, and a record this cannot split comes back
+/// as it was.
+pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
+    if record.len() < 16 {
+        return record;
+    }
+    let tag: [u8; 4] = record[0..4].try_into().unwrap();
+    if tag != *b"TES3" {
+        let flags = u32::from_le_bytes(record[12..16].try_into().unwrap()) & CS_FLAGS;
+        record[12..16].copy_from_slice(&flags.to_le_bytes());
+    }
+    if tag != *b"CELL" && tag != *b"INFO" {
+        return record;
+    }
+    let Some(subs) = subrecords(&record) else { return record };
+    let order: Vec<usize> = if tag == *b"CELL" {
+        // The cell's own DELE is the one before its first reference run (a reference's
+        // DELE stands in for its DATA, after its FRMR).
+        let own_end = subs.iter().position(|(t, _)| matches!(t, b"MVRF" | b"FRMR" | b"NAM0")).unwrap_or(subs.len());
+        let (Some(name), Some(dele)) = (subs.iter().position(|(t, _)| t == b"NAME"), subs[..own_end].iter().position(|(t, _)| t == b"DELE")) else {
+            return record;
+        };
+        if dele <= name + 1 {
+            return record;
+        }
+        let mut o: Vec<usize> = (0..subs.len()).filter(|&i| i != dele).collect();
+        o.insert(o.iter().position(|&i| i == name).unwrap() + 1, dele);
+        o
+    } else {
+        let is_state = |t: &[u8; 4]| matches!(t, b"QSTN" | b"QSTF" | b"QSTR");
+        let mut o: Vec<usize> = (0..subs.len()).filter(|&i| !is_state(&subs[i].0)).collect();
+        let at = o.iter().position(|&i| &subs[i].0 == b"DELE").unwrap_or(o.len());
+        let states: Vec<usize> = (0..subs.len()).filter(|&i| is_state(&subs[i].0)).collect();
+        if states.is_empty() {
+            return record;
+        }
+        for (k, i) in states.into_iter().enumerate() {
+            o.insert(at + k, i);
+        }
+        o
+    };
+    if order.iter().enumerate().all(|(k, &i)| k == i) {
+        return record;
+    }
+    let mut out = record[..16].to_vec();
+    for i in order {
+        out.extend_from_slice(&subs[i].0);
+        out.extend_from_slice(&(subs[i].1.len() as u32).to_le_bytes());
+        out.extend_from_slice(subs[i].1);
+    }
+    out
+}
+
 /// One kept subrecord: its tag, the subrecord it follows (`after`, `nth`), its data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Kept {
@@ -471,9 +535,13 @@ pub fn records_bytes(json: &str) -> io::Result<Vec<u8>> {
                 Some(u) => {
                     let b = with_unknown(&obj, &u).map_err(|e| bad(format!("record {i} ({kind}): {e}")))?;
                     use std::io::Write as _;
-                    w.cursor.write_all(&b)?;
+                    w.cursor.write_all(&cs_layout(b))?;
                 }
-                None => guarded(|| w.save(&obj))?,
+                None => {
+                    let mut one = writer();
+                    guarded(|| one.save(&obj))?;
+                    w.cursor.write_all(&cs_layout(one.cursor.into_inner()))?;
+                }
             }
         }
     }
@@ -846,5 +914,70 @@ mod tests {
         let with = read(&bytes).unwrap().objects.len();
         let without = read(&std::fs::read(LAMP).unwrap()).unwrap().objects.len();
         assert_eq!(with, without);
+    }
+
+    /// The tags of a record's subrecords, from its bytes.
+    fn tags_of(record: &[u8]) -> Vec<String> {
+        subrecords(record).unwrap().iter().map(|(t, _)| String::from_utf8_lossy(t).to_string()).collect()
+    }
+
+    fn written(v: serde_json::Value) -> Vec<u8> {
+        records_bytes(&serde_json::Value::Array(vec![v]).to_string()).unwrap()
+    }
+
+    fn blank(o: tes3::esp::TES3Object) -> serde_json::Value {
+        serde_json::to_value(o).unwrap()
+    }
+
+    #[test]
+    fn a_deleted_cell_writes_its_dele_right_after_its_name() {
+        use tes3::esp::TES3Object;
+        let mut cell = blank(TES3Object::Cell(Default::default()));
+        cell["flags"] = "DELETED".into();
+        cell["name"] = "Seyda Neen, Census".into();
+        cell["data"]["flags"] = "IS_INTERIOR".into();
+        cell["atmosphere_data"] = serde_json::json!({"ambient_color": [1, 2, 3, 0], "sunlight_color": [1, 2, 3, 0], "fog_color": [1, 2, 3, 0], "fog_density": 1.0});
+        let bytes = written(cell);
+        let tags = tags_of(&bytes);
+        assert_eq!(&tags[..4], ["NAME", "DELE", "DATA", "AMBI"], "{tags:?}");
+        assert_eq!(tags.iter().filter(|t| *t == "DELE").count(), 1);
+        // It reads back deleted, and writing it again changes nothing.
+        let again = records_bytes(&records_json(&bytes, None).unwrap()).unwrap();
+        assert_eq!(again, bytes);
+        assert!(records_json(&bytes, None).unwrap().contains("DELETED"));
+    }
+
+    #[test]
+    fn a_response_writes_its_quest_flag_after_its_result_script() {
+        use tes3::esp::TES3Object;
+        let mut info = blank(TES3Object::DialogueInfo(Default::default()));
+        info["id"] = "123".into();
+        info["text"] = "Hello.".into();
+        info["quest_state"] = "Finished".into();
+        info["script_text"] = "Journal A 10".into();
+        let tags = tags_of(&written(info.clone()));
+        let at = |t: &str| tags.iter().position(|x| x == t).unwrap_or_else(|| panic!("{t} in {tags:?}"));
+        assert!(at("NAME") < at("BNAM") && at("BNAM") < at("QSTF"), "{tags:?}");
+        assert_eq!(tags.last().unwrap(), "QSTF");
+        // A deleted one: the quest flag still ahead of the DELE, which stays last.
+        info["flags"] = "DELETED".into();
+        let tags = tags_of(&written(info));
+        assert_eq!(&tags[tags.len() - 2..], ["QSTF", "DELE"], "{tags:?}");
+    }
+
+    #[test]
+    fn a_record_is_written_with_only_the_flags_the_construction_set_writes() {
+        use tes3::esp::TES3Object;
+        let flags_at = |b: &[u8]| u32::from_le_bytes(b[12..16].try_into().unwrap());
+        let mut stat = blank(TES3Object::Static(Default::default()));
+        stat["id"] = "rock".into();
+        stat["flags"] = "MODIFIED | PERSISTENT | IGNORED | BLOCKED".into();
+        assert_eq!(flags_at(&written(stat.clone())), 0x400 | 0x2000);
+        stat["flags"] = "MODIFIED | DELETED".into();
+        assert_eq!(flags_at(&written(stat)), 0x20);
+        // The TES3 header's own are kept.
+        let mut header = blank(TES3Object::Header(Default::default()));
+        header["flags"] = "MODIFIED".into();
+        assert_eq!(flags_at(&written(header)), 0x2);
     }
 }

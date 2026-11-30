@@ -50,14 +50,14 @@ const ICON: Column = ("Inventory", Get::At("icon"), "text", "Its inventory icon"
 const PERSISTS: Column = ("Persists", Get::Flag("flags", "PERSISTENT"), "bool", "References persist (always loaded)");
 const BLOCKED: Column = ("Blocked", Get::Flag("flags", "BLOCKED"), "bool", "Blocked: the Construction Set will not change it");
 const ENCHANTING: Column = ("Enchanting", Get::At("enchanting"), "text", "Its enchantment");
-const ENCH_PTS: Column = ("Ench. pts", Get::At("data.enchantment"), "num", "Enchantment capacity");
+const ENCH_PTS: Column = ("Enchantment", Get::At("data.enchantment"), "num", "Enchantment capacity");
 const USE_ITEM: [Column; 7] = [NAME, SCRIPT, WEIGHT, VALUE, ("Uses", Get::At("data.uses"), "num", ""), ("Quality", Get::At("data.quality"), "num", ""), ICON];
 
 /// Each tag's own columns, between the engine's id/count and its model and flags.
 fn columns(tag: &str) -> Option<Vec<Column>> {
     Some(match tag {
         "ACTI" => vec![NAME, SCRIPT],
-        "ALCH" => vec![NAME, SCRIPT, WEIGHT, VALUE, ("Autocalc", Get::Flag("data.flags", "AUTO_CALCULATE"), "bool", ""), ICON],
+        "ALCH" => vec![NAME, SCRIPT, WEIGHT, VALUE, ("AutoCalc", Get::Flag("data.flags", "AUTO_CALCULATE"), "bool", ""), ICON],
         "APPA" => vec![("Type", Get::Enum("data.apparatus_type"), "text", ""), NAME, SCRIPT, WEIGHT, VALUE, ("Quality", Get::At("data.quality"), "num", ""), ICON],
         "ARMO" => vec![
             ("Type", Get::Enum("data.armor_type"), "text", ""),
@@ -96,7 +96,7 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ("Weight", Get::At("encumbrance"), "num", "How much it holds"),
             ("Organic", Get::Flag("container_flags", "ORGANIC"), "bool", ""),
             ("Respawns", Get::Flag("container_flags", "RESPAWNS"), "bool", ""),
-            ("Item list", Get::Names("inventory"), "text", ""),
+            ("Item List", Get::Names("inventory"), "text", ""),
         ],
         "DOOR" => vec![NAME, SCRIPT, ("Open sound", Get::At("open_sound"), "text", ""), ("Close sound", Get::At("close_sound"), "text", "")],
         "INGR" => vec![
@@ -138,8 +138,8 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ("Slash", Get::Span("data.slash_min", "data.slash_max"), "text", "Slash damage, min-max"),
             ("Thrust", Get::Span("data.thrust_min", "data.thrust_max"), "text", "Thrust damage, min-max"),
             ICON,
-            ("Ignores resist", Get::Flag("data.flags", "IGNORES_NORMAL_WEAPON_RESISTANCE"), "bool", "Ignores normal weapon resistance"),
-            ("Silver", Get::Flag("data.flags", "SILVER"), "bool", ""),
+            ("Ignores Resist", Get::Flag("data.flags", "IGNORES_NORMAL_WEAPON_RESISTANCE"), "bool", "Ignores normal weapon resistance"),
+            ("Silver Weapon", Get::Flag("data.flags", "SILVER"), "bool", ""),
         ],
         "NPC_" => vec![
             NAME,
@@ -150,7 +150,7 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ("Class", Get::At("class"), "text", ""),
             ("Faction", Get::At("faction"), "text", ""),
             ("Rank", Get::At("data.rank"), "num", ""),
-            ("Autocalc", Get::Flag("npc_flags", "AUTO_CALCULATE"), "bool", ""),
+            ("AutoCalc", Get::Flag("npc_flags", "AUTO_CALCULATE"), "bool", ""),
             ("Essential", Get::Flag("npc_flags", "ESSENTIAL"), "bool", ""),
             ("Respawns", Get::Flag("npc_flags", "RESPAWN"), "bool", ""),
             ("Fight", Get::At("ai_data.fight"), "num", ""),
@@ -163,35 +163,35 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ("Level", Get::At("data.level"), "num", ""),
             ("Essential", Get::Flag("creature_flags", "ESSENTIAL"), "bool", ""),
             ("Respawns", Get::Flag("creature_flags", "RESPAWN"), "bool", ""),
-            ("Movement", Get::Movement, "text", ""),
+            ("Movement Type", Get::Movement, "text", ""),
             ("Weapon & shield", Get::Flag("creature_flags", "WEAPON_AND_SHIELD"), "bool", ""),
-            ("Biped", Get::Flag("creature_flags", "BIPED"), "bool", ""),
+            ("Biped Anim", Get::Flag("creature_flags", "BIPED"), "bool", ""),
             ("Soul", Get::At("data.soul"), "num", ""),
         ],
         "LEVC" => vec![
-            ("All levels", Get::Flag("leveled_creature_flags", "CALCULATE_FROM_ALL_LEVELS"), "bool", "Calculate from all levels <= the player's"),
+            ("All <= PC", Get::Flag("leveled_creature_flags", "CALCULATE_FROM_ALL_LEVELS"), "bool", "Calculate from all levels <= the player's"),
             ("Chance none", Get::At("chance_none"), "num", ""),
-            ("Creature list", Get::Names("creatures"), "text", ""),
+            ("Creature List", Get::Names("creatures"), "text", ""),
         ],
         "LEVI" => vec![
-            ("All levels", Get::Flag("leveled_item_flags", "CALCULATE_FROM_ALL_LEVELS"), "bool", "Calculate from all levels <= the player's"),
+            ("All <= PC", Get::Flag("leveled_item_flags", "CALCULATE_FROM_ALL_LEVELS"), "bool", "Calculate from all levels <= the player's"),
             ("Each item", Get::Flag("leveled_item_flags", "CALCULATE_FOR_EACH_ITEM"), "bool", "Calculate for each item"),
             ("Chance none", Get::At("chance_none"), "num", ""),
-            ("Item list", Get::Names("items"), "text", ""),
+            ("Item List", Get::Names("items"), "text", ""),
         ],
         "SPEL" => vec![
             NAME,
             ("Type", Get::Enum("data.spell_type"), "text", ""),
             ("Cost", Get::At("data.cost"), "num", ""),
             ("Range", Get::FirstEffect("range"), "text", "Its first effect's range"),
-            ("Autocalc", Get::Flag("data.flags", "AUTO_CALCULATE"), "bool", ""),
-            ("PC start", Get::Flag("data.flags", "PC_START_SPELL"), "bool", ""),
+            ("AutoCalc", Get::Flag("data.flags", "AUTO_CALCULATE"), "bool", ""),
+            ("PC Start Spell", Get::Flag("data.flags", "PC_START_SPELL"), "bool", ""),
         ],
         "ENCH" => vec![
             ("Charge", Get::At("data.max_charge"), "num", ""),
             ("Type", Get::Enum("data.enchant_type"), "text", ""),
             ("Cost", Get::At("data.cost"), "num", ""),
-            ("Autocalc", Get::Truthy("data.flags"), "bool", ""),
+            ("AutoCalc", Get::Truthy("data.flags"), "bool", ""),
         ],
         _ => return None,
     })

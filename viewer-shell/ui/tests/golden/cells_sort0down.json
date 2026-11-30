@@ -18,7 +18,7 @@
          "style": "position: sticky;"
         },
         "c": [
-         "Cell name ▼",
+         "Cell Name ▼",
          {
           "t": "span",
           "a": {
@@ -52,7 +52,7 @@
          "style": "position: sticky;"
         },
         "c": [
-         "Ref count",
+         "Ref Count",
          {
           "t": "span",
           "a": {

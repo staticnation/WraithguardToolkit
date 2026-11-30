@@ -558,7 +558,7 @@ async function quick(w, E, R, lamp, fail, sleep){
   E.removeLayer(E.layers().find(l=>l.name==='Hidden'));
   if(!E.layers().some(l=>l.name==='Hidden')) fail('the Hidden layer was removed');
   d.getElementById('edLayers').hidden=true;
-  // Duplicate: a new reference of the same record, 64 units along X.
+  // Duplicate: a new reference of the same record, on top of it (the Construction Set's Ctrl+D).
   for(let i=0;i<200 && !E.selected();i++){ const p=(R.pickables||[]).find(x=>x.refKey===lamp.refKey); if(p) await Ori.show(p); await sleep(30); }
   const sel=E.selected();
   if(!sel){ fail('the lamp is not selected again'); return; }
@@ -568,7 +568,7 @@ async function quick(w, E, R, lamp, fail, sleep){
   item('dup').onclick();
   for(let i=0;i<100 && !fakeWg.posts.slice(n0).some(p=>p[0]==='editPlace');i++) await sleep(30);
   const pl=fakeWg.posts.slice(n0).find(p=>p[0]==='editPlace');
-  if(!pl || pl[1].id!==lamp.id || Math.abs(pl[1].translation[0]-(sel.hit.wpos[0]+64))>0.05) fail('Duplicate did not place one beside it: '+JSON.stringify(pl&&pl[1]));
+  if(!pl || pl[1].id!==lamp.id || [0,1,2].some(k=>Math.abs(pl[1].translation[k]-sel.hit.wpos[k])>0.05)) fail('Duplicate did not place one on top of it: '+JSON.stringify(pl&&pl[1])+' at '+JSON.stringify(sel.hit.wpos));
   for(let i=0;i<100 && !E.refRec;i++) await sleep(30);
   await sleep(100);
   for(const uid of [...fakeWg.news.keys()]) await E.ask('editNewRemove', {cell:'(9, 9)', uid});

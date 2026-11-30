@@ -1112,8 +1112,106 @@ pub fn build_records(
     if !missing.is_empty() {
         return fail(format!("cannot measure {}. A master's size goes in the header, and a wrong one makes the plugin look corrupt.", missing.join(", ")));
     }
+    // A fresh patch is written as the Construction Set writes a plugin, by type; one edited
+    // in place keeps the file's own order.
+    if kept.is_none() {
+        records = cs_order(records);
+    }
     let result = PatchResult { output: None, records: records.len(), carried: carried_count, masters, remapped, lines, backup: None };
     Ok((records, result))
+}
+
+/// Where a record of this type stands among the Construction Set's groups: the header,
+/// then the game settings, globals, classes, factions, races, sounds, skills, magic
+/// effects, scripts, regions, birthsigns, start scripts, land textures and spells, then
+/// every object type (one group: the records keep their relative order), then the cells
+/// with their landscape and path grid, the sound generators and the dialogue.
+fn cs_rank(kind: &str) -> usize {
+    const FIRST: [&str; 15] = [
+        "Header", "GameSetting", "GlobalVariable", "Class", "Faction", "Race", "Sound", "Skill", "MagicEffect", "Script", "Region", "Birthsign",
+        "StartScript", "LandscapeTexture", "Spell",
+    ];
+    match kind {
+        "Cell" | "Landscape" | "PathGrid" => FIRST.len() + 1,
+        "SoundGen" => FIRST.len() + 2,
+        "Dialogue" | "DialogueInfo" => FIRST.len() + 3,
+        _ => FIRST.iter().position(|t| *t == kind).unwrap_or(FIRST.len()),
+    }
+}
+
+/// A fresh patch's records in the order the Construction Set saves them ([`cs_rank`]): a
+/// stable sort, so records of one type keep their relative order. Each cell is followed
+/// by its landscape and path grid (those with no cell in the patch come after the last
+/// cell), and each topic by its responses, the journal topics first. A topic's responses
+/// stay in the order they are in: each response's `PNAM`/`NNAM` chain depends on it.
+pub fn cs_order(records: Vec<Value>) -> Vec<Value> {
+    let kinds: Vec<String> = records.iter().map(|r| rtype(r).to_string()).collect();
+    let rank: Vec<usize> = kinds.iter().map(|k| cs_rank(k)).collect();
+    let cell_rank = cs_rank("Cell");
+    let dial_rank = cs_rank("Dialogue");
+    // A landscape (by grid) and a path grid (by its cell's key) stand behind their cell.
+    let mut cell_of: HashMap<(bool, String), usize> = HashMap::new();
+    for (i, r) in records.iter().enumerate().filter(|(i, _)| kinds[*i] == "Cell") {
+        cell_of.entry((crate::key::is_interior(r), record_key(r).to_lowercase())).or_insert(i);
+    }
+    let mut behind: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut placed = vec![false; records.len()];
+    for (i, r) in records.iter().enumerate() {
+        let home = match kinds[i].as_str() {
+            "Landscape" => cell_of.get(&(false, record_key(r).to_lowercase())),
+            "PathGrid" => {
+                let key = record_key(r).to_lowercase();
+                cell_of.get(&(true, key.clone())).or_else(|| cell_of.get(&(false, key)))
+            }
+            _ => None,
+        };
+        if let Some(&c) = home {
+            behind.entry(c).or_default().push(i);
+            placed[i] = true;
+        }
+    }
+    // A topic's block: the topic and the responses after it. A response with no topic
+    // before it stands in the block before.
+    let mut blocks: Vec<Vec<usize>> = Vec::new();
+    let mut block_of: Vec<Option<usize>> = vec![None; records.len()];
+    for (i, k) in kinds.iter().enumerate() {
+        if k == "Dialogue" || (k == "DialogueInfo" && blocks.is_empty()) {
+            blocks.push(Vec::new());
+        }
+        if k == "Dialogue" || k == "DialogueInfo" {
+            let b = blocks.len() - 1;
+            blocks[b].push(i);
+            block_of[i] = Some(b);
+        }
+    }
+    let journal = |b: &Vec<usize>| {
+        let r = &records[b[0]];
+        rtype(r) == "Dialogue"
+            && r.get("dialogue_type").or_else(|| r.get("data").and_then(|d| d.get("dialogue_type"))).and_then(Value::as_str).is_some_and(|t| t == "Journal")
+    };
+    let mut at: Vec<usize> = (0..records.len()).filter(|&i| !placed[i] && block_of[i].is_none_or(|b| blocks[b][0] == i)).collect();
+    // Stable: the group first; inside the dialogue group the journal topics first.
+    at.sort_by_key(|&i| (rank[i], rank[i] == dial_rank && block_of[i].is_some_and(|b| !journal(&blocks[b]))));
+    // Landscapes and path grids with no cell: after the last cell, in the order they were.
+    let mut out: Vec<usize> = Vec::with_capacity(records.len());
+    let mut orphans: Vec<usize> = Vec::new();
+    for &i in &at {
+        if rank[i] == cell_rank && kinds[i] != "Cell" {
+            orphans.push(i);
+            continue;
+        }
+        if !orphans.is_empty() && rank[i] > cell_rank {
+            out.append(&mut orphans);
+        }
+        out.push(i);
+        out.extend(behind.get(&i).into_iter().flatten().copied());
+        if let Some(b) = block_of[i] {
+            out.extend(blocks[b].iter().copied().filter(|&j| j != i));
+        }
+    }
+    out.append(&mut orphans);
+    let mut slots: Vec<Option<Value>> = records.into_iter().map(Some).collect();
+    out.into_iter().filter_map(|i| slots[i].take()).collect()
 }
 
 /// A reference's fields the crate cannot do without, given as the Python writer gives
@@ -1479,4 +1577,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+
+    #[test]
+    fn a_fresh_patch_is_in_the_construction_sets_order_with_each_topics_responses_kept() {
+        let cell = |name: &str, g: [i32; 2], interior: bool| json!({"type": "Cell", "name": name, "data": {"flags": if interior { "IS_INTERIOR" } else { "" }, "grid": g}});
+        let info = |id: &str| json!({"type": "DialogueInfo", "id": id});
+        let topic = |id: &str, kind: &str| json!({"type": "Dialogue", "id": id, "dialogue_type": kind});
+        let records = vec![
+            topic("greeting 0", "Greeting"),
+            info("2"),
+            info("1"),
+            json!({"type": "Static", "id": "rock"}),
+            json!({"type": "Landscape", "grid": [3, 4]}),
+            cell("Arena", [0, 0], true),
+            json!({"type": "SoundGen", "id": "sg"}),
+            json!({"type": "PathGrid", "cell": "Arena", "data": {"grid": [0, 0]}}),
+            topic("a1", "Journal"),
+            info("9"),
+            json!({"type": "Door", "id": "door"}),
+            cell("", [3, 4], false),
+            json!({"type": "Spell", "id": "zap"}),
+            json!({"type": "Landscape", "grid": [8, 8]}),
+            json!({"type": "GameSetting", "id": "sX"}),
+            json!({"type": "Class", "id": "c"}),
+            json!({"type": "GlobalVariable", "id": "g"}),
+        ];
+        let out = cs_order(records);
+        let seq: Vec<String> = out
+            .iter()
+            .map(|r| match rtype(r) {
+                "Landscape" | "PathGrid" | "Cell" => format!("{}{}", rtype(r), record_key(r)),
+                t => format!("{t} {}", r.get("id").and_then(Value::as_str).unwrap_or("")),
+            })
+            .collect();
+        assert_eq!(
+            seq,
+            [
+                "GameSetting sX", "GlobalVariable g", "Class c", "Spell zap", "Static rock", "Door door", "CellArena", "PathGridArena", "Cell(3, 4)", "Landscape(3, 4)",
+                "Landscape(8, 8)", "SoundGen sg", "Dialogue a1", "DialogueInfo 9", "Dialogue greeting 0", "DialogueInfo 2", "DialogueInfo 1",
+            ]
+        );
+    }
 }

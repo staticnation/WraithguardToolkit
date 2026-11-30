@@ -7478,9 +7478,12 @@ class Renderer{
       /* Wraithguard: a left press on the object the editor has selected may become a drag
          that moves it (50_wg_editor.js). Still a click until the pointer moves. */
       if((mode==='click' || mode==='orbit') && this.onGrab) drag.grab=this.onGrab(e)||null;
+      /* A grab with `orbit` is a right press that is a click if it stays still (`click(e)` on
+         release) and the camera's orbit once it moves 5 px: nothing hides or parks until then. */
+      if(drag.grab && drag.grab.orbit){ drag.pending=drag.grab; drag.grab=null; }
       // Round 18q: a click is still a point at something; orbiting and panning are not.
       // Round 18gp: and neither is a place for the brush ring, as in the WASD look above.
-      if(mode!=='click'){ dropHover(); this.setBrush(null); }
+      if(mode!=='click' && !drag.pending){ dropHover(); this.setBrush(null); }
       /* Wraithguard, Static 2026-11-16: "in orbit mode it would be nice to have infinite
          scroll". An orbit or a pan stopped where the pointer met the edge of the screen. It
          now does what the WASD look does (`_park`, above): the pointer is hidden where it
@@ -7488,7 +7491,7 @@ class Renderer{
          drag never runs out of desk; let go, it comes back where it was pressed and only
          then shows. Only with the shell to move it: in a browser nothing is hidden and the
          drag has its edge as before. */
-      if(mode!=='click' && this.onCursor && !drag.grab){
+      if(mode!=='click' && this.onCursor && !drag.grab && !drag.pending){
         drag.home=[e.clientX, e.clientY];
         cv.classList.add('nocursor');
         this._lookPark=null;
@@ -7562,6 +7565,11 @@ class Renderer{
       if(!drag) return;
       const p=pos(e), dx=p.x-drag.x, dy=p.y-drag.y; drag.x=p.x; drag.y=p.y;
       const c=this.cam;
+      if(drag.pending){
+        if(Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0)<5) return;
+        drag.pending=null; dropHover(); this.setBrush(null);      // it is an orbit after all
+        if(this.onCursor){ drag.home=[drag.x0, drag.y0]; cv.classList.add('nocursor'); this._lookPark=null; this._park(false, null); return; }
+      }
       if(drag.grab){
         if(!drag.grabbing && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0)>=5){ drag.grabbing=true; dropHover(); }
         if(drag.grabbing){ drag.grab.move(e); this.dirty=true; }
@@ -7683,8 +7691,10 @@ class Renderer{
       const wasCamera=drag.mode!=='click';
       try{cv.releasePointerCapture(e.pointerId);}catch(_){ }
       const grabbed=drag.grabbing? drag.grab : null;
+      const pend=drag.pending;
       if(drag.home) endDragPark(drag.home);
       drag=null;
+      if(pend){ if(still && e.type!=='pointercancel') pend.click(e); return; }
       if(grabbed){ if(e.type==='pointercancel') grabbed.cancel(); else grabbed.end(e); return; }
       // Round 17h: a still left click is the pick, in both schemes.
       if(still && e.button===0){

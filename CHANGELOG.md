@@ -47,6 +47,34 @@
   vertices), the Cell View's columns (name, grid, reference count, path, in that order; a grid shown `x, y`; an
   unnamed exterior "Wilderness"), the references' Object ID, Type and Ownership (the Editor adds From), and a
   door's and travel service's markers as drawn markers, not references one can select.
+- **A patch is saved as the Construction Set saves a plugin** (`editcore` `plugin.rs` `cs_layout`, `build.rs`
+  `cs_order`; `q1_save.md`). A fresh patch's records come in its order: GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL,
+  MGEF, SCPT, REGN, BSGN, SSCR, LTEX, SPEL, the objects, each CELL with its LAND and PGRD, SNDG, then each topic
+  with its responses (journals first; a topic's responses keep their order, so PNAM/NNAM are untouched). A plugin
+  edited in place keeps its own order. Each record's flags are written masked to the three the Construction Set
+  writes (0x20, 0x400, 0x2000; the header keeps its own); a deleted cell's DELE comes right after its NAME; a
+  response's QSTN/QSTF/QSTR come after its BNAM. None of this changes what the game reads. A deleted record still
+  keeps its body (the Construction Set writes a stub), so undeleting it before saving loses nothing. Tests:
+  `build_cases.json`'s two fresh-patch cases now expect Npc, Npc, Cell (was Npc, Cell, Npc).
+- **The record dialogs mark a number outside the Construction Set's range** (`50_wg_editor_record.js` `CS_RANGES`,
+  `csRange`). An NPC's level 0-65535 and its other numbers and AI 0-255, a creature's stats, soul and skills 0-255,
+  a faction's reaction -128 to 128, an object's, spell's or enchantment's other whole numbers 0 to 2^31-1; names,
+  scripts and icons hold 31 characters. The Construction Set clamps silently on save; the Editor marks the field
+  and keeps the value. Test: `editor/record_ranges.test.js`.
+- **More load checks** (`editcore` `verify.rs`; `q3_q6_dialogue_load.md`): a trap spell with no effects, one not on
+  Touch, or an Absorb effect; a trapped soul that is not a creature with a soul value; two default Skin body parts
+  for one race, sex, vampire and part (not Head or Hair; ids with ".1st" left out).
+- **Path grid mode takes the Construction Set's keys** (`54_wg_pathgrid_edit.js`, `06_gl.js`, `50_wg_editor_move.js`;
+  `q7_pathgrid_keys.md`). A still right-click adds a point at the surface under the cursor, unlinked, and selects it
+  (500 units out along the view with nothing under it); a right-drag still turns the camera (past 5 pixels; not
+  under the WASD scheme, where the right button already looks). Ctrl+click links or unlinks the clicked point and
+  keeps the previous one selected (it selected the clicked one). X or Y held while dragging a point keeps it on
+  that axis. Shift+Delete does nothing. The Editor's own extras stay, listed apart in the keys sheet and the Keys
+  panel. Test: `editor/pathgrid_cs.test.js`; the three Keys panel goldens (its hint).
+- **Column titles as the Construction Set's**: the Cell View's "Cell Name" and "Ref Count"; the Object Window's
+  AutoCalc, Ignores Resist, Silver Weapon, PC Start Spell, All <= PC, Item List, Creature List, Movement Type,
+  Biped Anim, Enchantment (`editcore` `columns.rs`). Tests: the 13 `cells_*` goldens, `search_cases.json`,
+  `link_cases.json` (titles only).
 
 ### Added (as CSSE, MWSE's Construction Set extender, has them: from its source, facts only)
 

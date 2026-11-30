@@ -355,10 +355,65 @@ Object.assign(WgEditor, {
         ' spellcheck="'+(mono? 'false' : 'true')+'" title="Ctrl+Enter, or leaving the box, sends the change">'+escHtml(cur==null? '' : String(cur))+'</textarea>';
     }
     const list=String(f.kind).startsWith('flags:') && f.options.length? ' list="edFlags_'+escHtml(f.path)+'"' : '';
-    let h='<input class="fld" type="'+(num?'number':'text')+'"'+(num && Number.isInteger(f.value)? ' step="1"' : num? ' step="any"' : '')+
+    const tag=this.record && this.record.tag;
+    const rg=num? this.csRange(tag, f.path, f.kind) : null;
+    const lim=!num? this.csTextMax(tag, f.path) : 0;
+    const bad=rg && typeof cur==='number' && this.outOfRange(cur, rg);
+    let h='<input class="fld'+(bad? ' bad' : '')+'" type="'+(num?'number':'text')+'"'+(num && Number.isInteger(f.value)? ' step="1"' : num? ' step="any"' : '')+
+      (rg? ' min="'+rg[0]+'" max="'+rg[1]+'" title="'+escHtml(this.rangeTitle(rg, bad))+'"' : '')+(lim? ' maxlength="'+lim+'"' : '')+
       ' data-path="'+escHtml(f.path)+'" value="'+escHtml(cur==null?'':String(cur))+'"'+list+dis+' spellcheck="false">';
     if(list) h+='<datalist id="edFlags_'+escHtml(f.path)+'">'+f.options.map(o=>'<option value="'+escHtml(o)+'">').join('')+'</datalist>';
     return h;
+  },
+
+  /* ---- the Construction Set's limits on a record's fields --------------------------- */
+
+  /** What the Construction Set's record dialogs keep a number between (its dialogs clamp
+   *  silently on save), by record type then field path: [lowest, highest]. An NPC's level
+   *  goes to 65535 and its other numbers to 255, a creature's stats to 255, a faction's
+   *  reaction (a list's column, `list.column`) from -128 to 128. */
+  CS_INT_MAX:2147483647,
+  CS_RANGES:{
+    NPC_:{'data.level':[0,65535],
+      'data.disposition':[0,255], 'data.reputation':[0,255], 'data.rank':[0,255], 'data.gold':[0,255],
+      'data.strength':[0,255], 'data.intelligence':[0,255], 'data.willpower':[0,255], 'data.agility':[0,255], 'data.speed':[0,255],
+      'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255],
+      'data.health':[0,255], 'data.magicka':[0,255], 'data.fatigue':[0,255],
+      'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
+    CREA:{'data.strength':[0,255], 'data.intelligence':[0,255], 'data.willpower':[0,255], 'data.agility':[0,255], 'data.speed':[0,255],
+      'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255],
+      'data.health':[0,255], 'data.magicka':[0,255], 'data.fatigue':[0,255], 'data.soul':[0,255],
+      'data.combat':[0,255], 'data.magic':[0,255], 'data.stealth':[0,255],
+      'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
+    FACT:{'reactions.reaction':[-128,128]},
+  },
+  /** Objects, spells and enchantments: every other whole-number field is 0 to 2^31-1. */
+  CS_INT_TAGS:new Set(['ACTI','ALCH','APPA','ARMO','BOOK','CLOT','CONT','DOOR','INGR','LIGH','LOCK','MISC','PROB','REPA','STAT','WEAP','SPEL','ENCH']),
+  /** Records whose name, script and icon the dialogs hold to 31 characters. */
+  CS_TEXT_TAGS:new Set(['ACTI','ALCH','APPA','ARMO','BOOK','CLOT','CONT','CREA','DOOR','INGR','LIGH','LOCK','MISC','NPC_','PROB','REPA','SPEL','STAT','WEAP','ENCH','FACT']),
+  CS_TEXT_MAX:31,
+  /** [lowest, highest] for a number field, or null where the Construction Set sets none here. */
+  csRange(tag, path, kind){
+    const t=this.CS_RANGES[tag];
+    if(t && Object.prototype.hasOwnProperty.call(t, path)) return t[path];
+    if(this.CS_INT_TAGS.has(tag) && /^int:/.test(String(kind||''))) return [0, this.CS_INT_MAX];
+    return null;
+  },
+  /** 31 for a name, script or icon text field of a record the dialogs limit, else 0. */
+  csTextMax(tag, path){
+    return this.CS_TEXT_TAGS.has(tag) && /^(name|script|icon)$/.test(String(path))? this.CS_TEXT_MAX : 0;
+  },
+  outOfRange(v, rg){ return typeof v==='number' && Number.isFinite(v) && (v<rg[0] || v>rg[1]); },
+  rangeTitle(rg, bad){
+    return (bad? 'Out of range: the Construction Set keeps this between ' : 'The Construction Set keeps this between ')+rg[0]+' and '+rg[1]+
+      (bad? ' and changes it when it saves' : '');
+  },
+  /** Marks (or clears) a number input that is out of the Construction Set's range, with its title. Leaves the value alone. */
+  markRange(el, rg){
+    if(!rg || el.type!=='number' || el.value==='') { if(rg){ el.classList.remove('bad'); el.title=this.rangeTitle(rg, false); } return; }
+    const bad=this.outOfRange(Number(el.value), rg);
+    el.classList.toggle('bad', bad);
+    el.title=this.rangeTitle(rg, bad);
   },
 
   /** Text that wants room: a book's, a response's, a description, a script - or anything
@@ -419,7 +474,10 @@ Object.assign(WgEditor, {
     const dis=f.editable? '' : ' disabled', P=escHtml(f.path);
     const cell=(v, r, c, like)=>{
       const num=typeof like==='number';
-      return '<input class="fld" type="'+(num?'number':'text')+'"'+(num? (Number.isInteger(like)?' step="1"':' step="any"') : '')+
+      const rg=num && typeof c==='string'? this.csRange(this.record && this.record.tag, f.path+'.'+c, '') : null;
+      const bad=rg && typeof v==='number' && this.outOfRange(v, rg);
+      return '<input class="fld'+(bad? ' bad' : '')+'" type="'+(num?'number':'text')+'"'+(num? (Number.isInteger(like)?' step="1"':' step="any"') : '')+
+        (rg? ' min="'+rg[0]+'" max="'+rg[1]+'" title="'+escHtml(this.rangeTitle(rg, bad))+'"' : '')+
         ' data-lpath="'+P+'" data-r="'+r+'"'+(c!=null? ' data-c="'+c+'"' : '')+' value="'+escHtml(v==null? '' : (typeof v==='object'? JSON.stringify(v) : String(v)))+'"'+dis+' spellcheck="false">';
     };
     // A group per entry (a dialogue condition, an AI package): a column per field.
@@ -463,6 +521,7 @@ Object.assign(WgEditor, {
   wireLists(body){
     const send=(path, list)=>this.change('editSet', {path, value:list});
     body.querySelectorAll('[data-lpath]').forEach(el=>{
+      if(el.type==='number' && el.min!=='' && el.max!==''){ const rg=[Number(el.min), Number(el.max)]; el.addEventListener('input', ()=>this.markRange(el, rg)); }
       el.onchange=()=>send(el.dataset.lpath, this.readList(body, el.dataset.lpath));
       el.onkeydown=e=>{ if(e.key==='Enter') el.blur(); e.stopPropagation(); };
     });
@@ -583,6 +642,7 @@ Object.assign(WgEditor, {
     body.querySelectorAll('[data-revert]').forEach(b=>b.onclick=()=>this.change('editRevert', {path:b.dataset.revert}));
     this.wireLists(body);
     body.querySelectorAll('[data-path]').forEach(el=>{
+      if(el.type==='number' && el.min!=='' && el.max!==''){ const rg=[Number(el.min), Number(el.max)]; el.addEventListener('input', ()=>this.markRange(el, rg)); }
       el.onchange=()=>{
         const value = el.type==='checkbox'? el.checked : el.type==='number'? (el.value===''? '' : Number(el.value)) : el.value;
         this.change('editSet', {path:el.dataset.path, value}, el);
