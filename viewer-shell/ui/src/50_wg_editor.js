@@ -31,7 +31,7 @@
    - The render window moves the selected object as the Construction Set does: drag it
      (left button) across the ground plane at its height; hold Z to lift and lower it,
      X or Y to keep to that axis; Alt-drag puts it on the surface under the pointer
-     (CSSE's); Shift-drag turns it (about Z, or X/Y held; the world's axes, or its own -
+     (CSSE's); Shift-drag turns it, and so does a right-drag that starts on it, as the Construction Set's (about Z, or X/Y held - right-drag: X held is X, Z held is Y; the world's axes, or its own -
      the Q menu says which); F drops it
      onto what is under it. A gold copy follows the pointer and the change goes to the
      pool on release (`grab`, over the renderer's `onGrab`).
@@ -265,7 +265,7 @@ const WgEditor={
   snapAll:true,              // CSSE's legacy snap: a free drag with snap on snaps x, y and z of the result, not only the axes moved (off: only those)
   angleOn:false, angle:45,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G); 45 is its default
   _undo:[], _redo:[],        // reference changes made here, to take back (Ctrl+Z) and make again (Ctrl+Y)
-  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale}, placed by Ctrl+V
+  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale, world}, placed by Ctrl+V (under the pointer) or Ctrl+Shift+V (at `world`, as it was)
   ROW_CAP:600,
 
   /** The tags' names, for the tabs; anything else shows as its tag. */

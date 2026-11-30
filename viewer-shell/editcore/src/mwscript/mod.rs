@@ -231,6 +231,21 @@ mod tests {
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
+    /// Morrowind.exe has no code for CellUpdate; GetPlayerViewSwitch runs but the Construction Set
+    /// cannot compile its name. Each says which, and both still compile here (warnings).
+    #[test]
+    fn the_bad_functions_say_why() {
+        let index = RecordIndex::default();
+        let said = |src: &[u8]| {
+            let r = compile(src, &index, Levels::Default, true, true);
+            (r.ok, r.messages.iter().filter(|m| m.level == "warning").map(|m| m.text.clone()).collect::<Vec<_>>())
+        };
+        let (ok, w) = said(b"begin a\nCellUpdate\nend\n");
+        assert!(ok && w.iter().any(|m| m.contains("the game has no code for it")), "{w:?}");
+        let (ok, w) = said(b"begin b\nshort s\nset s to GetPlayerViewSwitch\nend\n");
+        assert!(ok && w.iter().any(|m| m.contains("its own table spells it 'GetPlayerViewSwitch,'")), "{w:?}");
+    }
+
     #[test]
     fn return_choice_and_globals() {
         let mut index = RecordIndex::default();

@@ -287,6 +287,19 @@ impl Levels {
     }
 }
 
+/// Why a function MWEdit marks bad does not work, as Morrowind.exe and the Construction Set show it
+/// (both read 2026-11-30): the game's interpreter has no code for `CellUpdate` (a script that runs it
+/// is stopped, "Need to add RunFunction code"); `GetPlayerViewSwitch` runs, but both programs' own
+/// function tables spell it `GetPlayerViewSwitch,`, so neither the Construction Set nor the console
+/// compiles the name.
+fn bad_function_message(fname: &str) -> String {
+    match fname.to_ascii_lowercase().as_str() {
+        "cellupdate" => format!("The function '{fname}' does not work in Morrowind: the game has no code for it, and a script that runs it is stopped for good!"),
+        "getplayerviewswitch" => format!("The function '{fname}' runs in Morrowind, but the Construction Set will not compile it (its own table spells it '{fname},')!"),
+        _ => format!("The function '{fname}' is known to not work in Morrowind!"),
+    }
+}
+
 // --- Function table ----------------------------------------------------------------
 
 /// One built-in function (MWEdit's `esmscrfuncinfo_t`).
@@ -2181,7 +2194,7 @@ impl<'r> Compiler<'r> {
         }
         let fname = text(func.name);
         if func.flags & F_BAD != 0
-            && !self.add_message("WARNING_BADFUNCTION", format!("The function '{fname}' is known to not work in Morrowind!"))
+            && !self.add_message("WARNING_BADFUNCTION", bad_function_message(&fname))
         {
             self.cur_func = None;
             return ERROR;

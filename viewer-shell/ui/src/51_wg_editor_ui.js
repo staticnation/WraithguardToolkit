@@ -709,7 +709,7 @@ const WgUI={
         b('uses', '⇶', 'Uses', 'The selected object\'s record: every record that names it, and the cells it is placed in (Use Report)'),
         b('drop', '⤓', 'Drop', 'Drop the selected object onto what is under it (F)'),
         b('phys', '☄', 'Physics', 'Physics: drop, blast, throw or scatter objects and let them come to rest on what is around them, then keep where they landed'),
-        b('dup', '⧉', 'Duplicate', 'A new reference of the same record beside the selected one'),
+        b('dup', '⧉', 'Duplicate', 'A new reference of the same record on top of the selected one, same position and turn (Ctrl+D)'),
         b('hide', '◌', 'Hide', 'Hide the selected object (layer "Hidden"; Layers brings it back)'),
         b('del', '✕', 'Delete', 'Delete the selected reference (one the patch made is taken back out of it)'),
       ), wgEl('span', {class:'sepv'}),
@@ -776,7 +776,7 @@ const WgUI={
     if(!t.querySelector('#edVerifyBtn') && WgEditor.links().editVerify){
       const b=document.createElement('button');
       b.className='btn sm edTb'; b.id='edVerifyBtn'; b.dataset.glyph='✔'; b.textContent='Verify';
-      b.title='Verify (Ctrl+Shift+V): what the patch carries, checked as it would be written - IDs named but defined nowhere, leveled list entries, scripts that do not compile, dialogue order, path grids. The number is the errors found';
+      b.title='Verify (Ctrl+Alt+V): what the patch carries, checked as it would be written - IDs named but defined nowhere, leveled list entries, scripts that do not compile, dialogue order, path grids. The number is the errors found';
       b.onclick=()=>WgEditor.showVerify();
       g.appendChild(b);
     }
@@ -1013,11 +1013,14 @@ const WgUI={
       k('Move everything selected', 'Drag one of them'),
       k('Let them go', 'Esc'),
       k('Move on the ground plane', 'Drag'), k('Lift / lower', 'Z + drag'), k('Keep to an axis', 'X / Y + drag'),
-      k('Onto the surface under the pointer', 'Alt + drag'), k('Turn', 'Shift + drag'), k('Drop to the ground', K('drop','F')),
+      k('Onto the surface under the pointer', 'Alt + drag'), k('Turn (about Z; X held: X; Z held: Y)', 'Shift + drag, or right-drag on it'), k('Drop to the ground', K('drop','F')),
       k('What can be done to it', 'Q'),
       k('Centre the view on it (the middle of several)', K('frame','C')), k('Delete it', K('delete','Delete')),
-      k('Copy it / place a copy under the pointer', K('copy','Ctrl+C')+' / '+K('paste','Ctrl+V')),
-      k('Duplicate it beside itself', K('duplicate','Ctrl+D')),
+      k('Copy it / place a copy under the pointer / place it in place, where it was copied from', K('copy','Ctrl+C')+' / '+K('paste','Ctrl+V')+' / '+K('pasteHere','Ctrl+Shift+V')),
+      k('Duplicate it in place (on top of itself, same position and turn)', K('duplicate','Ctrl+D')),
+      k('Deselect everything', K('deselect','D')),
+      k('Top-down view of the selection', K('viewTop','T')),
+      k('Move the camera half a cell along the world\'s x and y', K('camLeft','ArrowLeft')+' '+K('camRight','ArrowRight')+' '+K('camUp','ArrowUp')+' '+K('camDown','ArrowDown')),
       k('Undo / redo the last change - any of them: a field, a move, a path grid, a placed or deleted object, a moved response', K('undo','Ctrl+Z')+' / '+K('redo','Ctrl+Y')),
       k('Snap to grid / to angle', K('grid','G')+' / '+K('angle','Shift+G')),
       k('Inspector (ORI) / full help (TFH) on or off', K('ori','I')+' / '+K('tfh','Shift+I')),
@@ -1028,7 +1031,7 @@ const WgUI={
       k('Hide the selection / show only it (again: everything)', K('hide','H')+' / '+K('isolate','Shift+H')),
       k('Transform by numbers: move, turn and scale, one object or several', K('transform','Ctrl+T')),
       k('Test in OpenMW: the pool as a scratch plugin, the game started in the cell on screen', K('testRun','Ctrl+F5')),
-      k('Verify what the patch carries', K('verify','Ctrl+Shift+V')),
+      k('Verify what the patch carries', K('verify','Ctrl+Alt+V')),
       k('Search everything (every record type), and replace', K('searchAll','Ctrl+Shift+F')),
       k('Prefabs: place one under the pointer, or keep the selection as one', K('prefab','Ctrl+Shift+P')),
       k('Script Edit: complete the word / open what it names', 'Ctrl+Space / Ctrl+click'),

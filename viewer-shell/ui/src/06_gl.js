@@ -7477,7 +7477,7 @@ class Renderer{
       drag={...pos(e), mode, btn:e.button, x0:e.clientX, y0:e.clientY};
       /* Wraithguard: a left press on the object the editor has selected may become a drag
          that moves it (50_wg_editor.js). Still a click until the pointer moves. */
-      if(mode==='click' && this.onGrab) drag.grab=this.onGrab(e)||null;
+      if((mode==='click' || mode==='orbit') && this.onGrab) drag.grab=this.onGrab(e)||null;
       // Round 18q: a click is still a point at something; orbiting and panning are not.
       // Round 18gp: and neither is a place for the brush ring, as in the WASD look above.
       if(mode!=='click'){ dropHover(); this.setBrush(null); }
@@ -7488,7 +7488,7 @@ class Renderer{
          drag never runs out of desk; let go, it comes back where it was pressed and only
          then shows. Only with the shell to move it: in a browser nothing is hidden and the
          drag has its edge as before. */
-      if(mode!=='click' && this.onCursor){
+      if(mode!=='click' && this.onCursor && !drag.grab){
         drag.home=[e.clientX, e.clientY];
         cv.classList.add('nocursor');
         this._lookPark=null;

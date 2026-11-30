@@ -229,7 +229,7 @@
        {
         "t": "td",
         "c": [
-         "Paste it"
+         "Paste it under the pointer"
         ]
        },
        {
@@ -284,7 +284,62 @@
        {
         "t": "td",
         "c": [
-         "Duplicate it beside itself"
+         "Paste it in place (where it was copied from)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "pasteHere",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+Shift+V"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "pasteHere",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "pasteHere",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Duplicate it in place (on top of itself)"
         ]
        },
        {
@@ -688,6 +743,76 @@
          "style": "text-align: left; padding-top: 8px;"
         },
         "c": [
+         "Editing"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Deselect everything"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "deselect",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "D"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "deselect",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "deselect",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
          "View"
         ]
        }
@@ -735,6 +860,281 @@
           "a": {
            "class": "btn dim sm",
            "data-add": "frame",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Top-down view of the selection"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "viewTop",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "T"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "viewTop",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "viewTop",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Move the camera half a cell west (-x)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "camLeft",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "ArrowLeft"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "camLeft",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "camLeft",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Move the camera half a cell east (+x)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "camRight",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "ArrowRight"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "camRight",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "camRight",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Move the camera half a cell north (+y)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "camUp",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "ArrowUp"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "camUp",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "camUp",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Move the camera half a cell south (-y)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "camDown",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "ArrowDown"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "camDown",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "camDown",
            "title": "Another key for this"
           },
           "c": [
@@ -1294,7 +1694,7 @@
            "title": "Press a new key for this"
           },
           "c": [
-           "Ctrl+Shift+V"
+           "Ctrl+Alt+V"
           ]
          },
          {
@@ -4052,7 +4452,7 @@
    "style": "margin-top: 8px;"
   },
   "c": [
-   "Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys."
+   "Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys."
   ]
  }
 ]

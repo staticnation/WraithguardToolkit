@@ -68,6 +68,27 @@
 - **Land:** F picks Flatten and S Smooth; Ctrl+right-click on the ground takes its texture to paint with; the color
   brush blends: Mix, Darken, Lighten, Multiply, Screen, Add, Subtract. `editor/land_csse.test.js`; the Land panel's
   goldens gain the Blend row.
+- **The render window's keys follow the Construction Set's** (its help file; Static's choices, 2026-11-30):
+  Ctrl+Shift+V pastes in place, where the copy was taken (Verify moved to Ctrl+Alt+V); Ctrl+D duplicates on top
+  of the original, as the Construction Set does (was 64 units beside it); D deselects; T looks straight down on the
+  selection from close by; the arrow keys move the camera half a cell (4096 units) along the world's axes; a
+  right-drag that starts on the selected object turns it (about z, x with X held, y with Z held, as the
+  Construction Set has it), a right-drag anywhere else still orbits, and Shift-drag still turns. All but the
+  right-drag can be changed in the Keys panel. `editor/cs_keys.test.js`; `verify.test.js` presses Ctrl+Alt+V.
+- **Script Edit warns where the Construction Set's compiler would refuse a line** (`editcore::mwscript::check`,
+  `cs_refuses`; read from the Construction Set itself, 2026-11-30). The Editor's compiler (MWEdit's, held byte for
+  byte to MWEdit's test plugin) compiles these; the Construction Set does not, so the plugin's script would not
+  compile when opened there: `if` or `while` nested ten deep (each counted apart), MessageBox text over 511 bytes,
+  a literal sound volume outside 0 to 1 (`PlaySoundVP`, `PlaySound3DVP`, `PlayLoopSound3DVP`), a fade time not
+  above 0 and at most 10 (`FadeIn`, `FadeOut`, `FadeTo`), a `FadeTo` alpha outside 0 to 100, and `ModRegion`
+  weather chances that do not total 100. Warnings, not errors; a variable in their place is not checked. Test:
+  `what_the_construction_set_refuses`.
+- **The two functions MWEdit marks bad say why** (`compiler::bad_function_message`; read from Morrowind.exe and
+  the Construction Set, 2026-11-30). `CellUpdate`: the game's interpreter has no code for it, so a script that runs
+  it is stopped for good (its "Need to add RunFunction code"); it is the only one of the 445 functions without.
+  `GetPlayerViewSwitch`: it runs, but both programs' own tables spell it `GetPlayerViewSwitch,`, so neither the
+  Construction Set nor the console compiles the name. The two tables are the same, function for function.
+  Test: `the_bad_functions_say_why`.
 - **The render window's hint says the Editor's mouse keys while the Editor is open** (`vp.editor`: select, move
   with Z to lift, Shift to turn, Q, and Ctrl+wheel stepping the snap, which no longer moves the pivot there).
 

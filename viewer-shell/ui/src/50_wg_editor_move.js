@@ -28,14 +28,19 @@ Object.assign(WgEditor, {
    *  turns it, or null to leave the press to the viewport. Positions here are the scene's
    *  (the renderer's origin); `off` takes them back to the world's. */
   grab(e){
+    const right=e.button===2;
+    // The right button: the Construction Set's turn - a press on the selected object (nothing
+    // else held) turns it; anywhere else the camera's own orbit keeps the button.
+    if(right && ((typeof WgPath==='object' && WgPath.on) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey)) return null;
     if(typeof WgPath==='object' && WgPath.on) return WgPath.grab(e);
     const sel=this.selected(), R=App.R;
     if(!R) return null;
+    if(right && !(sel && R.pickAt(e.clientX,e.clientY)===sel.hit)) return null;
     // A press on one of several selected moves them all; anywhere but on the selected
     // object draws a selection box.
     const under=R.pickAt(e.clientX,e.clientY);
     const group=this.group();
-    if(group.length>1 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && group.some(g=>g.hit===under))
+    if(!right && group.length>1 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && group.some(g=>g.hit===under))
       return this.grabGroup(e, group);
     const onSel=sel && !e.ctrlKey && !e.metaKey && under===sel.hit;
     if(!onSel) return (this.on && this.canEdit() && !e.altKey)? this.boxSelect(e) : null;
@@ -44,7 +49,10 @@ Object.assign(WgEditor, {
     const off=[hit.wpos[0]-local[0], hit.wpos[1]-local[1], hit.wpos[2]-local[2]];
     const st={sel, off, cur:local.slice(), rot:(hit.rot||[0,0,0]).slice(), scale:hit.scale||1,
               mode:null, base:null, rotBase:null, x0:0, y0:0, p0:null, moved:false, turned:false};
-    const modeOf=ev=> ev.altKey? 'surface'
+    // Right-drag, as the Construction Set's own help has it: about Z; X held, about X; Z held,
+    // about Y (deliberate there, and so here). Y held is Y too, as Shift-drag has it.
+    const modeOf=ev=> right? 'turn'+(this.held.has('x')? 0 : (this.held.has('z') || this.held.has('y'))? 1 : 2)
+      : ev.altKey? 'surface'
       : ev.shiftKey? 'turn'+(this.held.has('x')? 0 : this.held.has('y')? 1 : 2)
       : this.held.has('z')? 'lift' : this.held.has('x')? 'x' : this.held.has('y')? 'y' : 'slide';
     const rebase=(ev, mode)=>{
@@ -446,19 +454,66 @@ Object.assign(WgEditor, {
     const sel=this.selected(); if(!sel) return false;
     const rec=this.selectedRecord(sel);
     if(!rec.tag) return toast('The selected object\'s record is not known yet','warn',2500), true;
-    this._clip={tag:rec.tag, id:rec.id, model:rec.model, rotation:(sel.hit.rot||[0,0,0]).slice(), scale:sel.hit.scale||1};
-    toast('Copied '+rec.id+' - Ctrl+V places one under the pointer','ok',2500);
+    this._clip={tag:rec.tag, id:rec.id, model:rec.model, rotation:(sel.hit.rot||[0,0,0]).slice(), scale:sel.hit.scale||1,
+                world:sel.hit.wpos? sel.hit.wpos.slice() : null};
+    toast('Copied '+rec.id+' - Ctrl+V places one under the pointer, Ctrl+Shift+V where it stands','ok',2500);
     return true;
   },
   /** Ctrl+V: a new reference of the copied object, under the pointer (on the grid when
-   *  Snap to Grid is on), turned as the original was. */
-  async paste(){
+   *  Snap to Grid is on), turned as the original was. `inPlace` (Ctrl+Shift+V, the
+   *  Construction Set's): at the world position and turn it was copied from, not snapped. */
+  async paste(inPlace){
     const c=this._clip; if(!c) return toast('Nothing copied (select an object, Ctrl+C)','warn',2500);
     const pt=this._pointer, R=App.R;
-    const over=pt && R && R.cv && R.cv.getBoundingClientRect && (r=>pt[0]>=r.left && pt[0]<=r.right && pt[1]>=r.top && pt[1]<=r.bottom)(R.cv.getBoundingClientRect());
-    const v=await this.placeAt(c, over? pt[0] : null, over? pt[1] : null, null, c.rotation);
+    const over=!inPlace && pt && R && R.cv && R.cv.getBoundingClientRect && (r=>pt[0]>=r.left && pt[0]<=r.right && pt[1]>=r.top && pt[1]<=r.bottom)(R.cv.getBoundingClientRect());
+    const v=await this.placeAt(c, over? pt[0] : null, over? pt[1] : null, inPlace && c.world? c.world.slice() : null, c.rotation);
     if(v && c.scale!==1) await this.sendRef({cell:v.cell, uid:v.uid}, [['scale', c.scale]], {noUndo:true});
     return v;
+  },
+
+  /** D: let go of the selection (the one picked and the Ctrl+click group). */
+  deselect(){
+    this._group=[]; this._sel=null;
+    this.syncSel();
+    if(App.R && App.R.setStaticHighlight) App.R.setStaticHighlight(null);
+    return true;
+  },
+
+  /** T: the camera looks straight down at the selection (the middle of several) from close
+   *  above - near enough to fill the view with it, as C frames it from the side. */
+  viewTop(){
+    const items=this.transformTargets(), R=App.R;
+    if(!items.length || !R || !R.cam) return false;
+    const lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9];
+    for(const g of items){
+      const h=g.hit, a=h.aabb;
+      const b=a && a.x0!=null? [a.x0,a.y0,a.z0,a.x1,a.y1,a.z1] : [h.m[3],h.m[7],h.m[11],h.m[3],h.m[7],h.m[11]];
+      for(let i=0;i<3;i++){ lo[i]=Math.min(lo[i],b[i]); hi[i]=Math.max(hi[i],b[i+3]); }
+    }
+    const c=R.cam, size=Math.max(hi[0]-lo[0], hi[1]-lo[1], 64);
+    c.tx=(lo[0]+hi[0])/2; c.ty=(lo[1]+hi[1])/2; c.tz=(lo[2]+hi[2])/2;
+    c.el=1.553;                                   // the camera's own top stop: straight down
+    c.dist=Math.min(Math.max(size*1.6, 300), 12000);
+    c.vs=1;
+    if(R._turn){ R._turn.az=0; R._turn.el=0; }
+    R.dirty=true;
+    return true;
+  },
+
+  /** The arrows: the camera half a cell (4096 units) along the world's x or y - the
+   *  Construction Set's, the world's axes whichever way the camera faces. Only when the
+   *  render window has the keyboard (nothing focused but the page or the canvas). */
+  CAM_STEP:4096,
+  camStep(e, K){
+    const dir=K('camLeft')? [-1,0] : K('camRight')? [1,0] : K('camUp')? [0,1] : K('camDown')? [0,-1] : null;
+    if(!dir) return false;
+    const R=App.R, ae=document.activeElement;
+    if(!R || !R.cam) return false;
+    if(ae && ae!==document.body && ae.tagName!=='CANVAS') return false;
+    if(this.qm && !this.qm.hidden) return false;
+    R.cam.tx+=dir[0]*this.CAM_STEP; R.cam.ty+=dir[1]*this.CAM_STEP;
+    R.dirty=true;
+    return true;
   },
 
   /** C: the view's pivot onto the selected object, so the camera turns about it. */

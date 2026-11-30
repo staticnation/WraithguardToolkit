@@ -56,6 +56,78 @@ static TOKEN_SPLIT: OnceLock<Regex> = OnceLock::new();
 static GETDEADCOUNT: OnceLock<Regex> = OnceLock::new();
 static STRAY_TO: OnceLock<Regex> = OnceLock::new();
 
+/// The Construction Set's own checks (its compiler, read 2026-11-30), where the Editor's compiler
+/// (MWEdit's) lets a line through: a script the Editor saves that the Construction Set will not compile
+/// when the plugin is opened there. Warnings: the game may run it; the Construction Set will not keep it.
+pub const CS_MAX_NESTING: usize = 10;
+/// The longest MessageBox text the Construction Set compiles, in bytes (it refuses 512 and over).
+pub const CS_MAX_MESSAGE: usize = 511;
+
+/// A statement's arguments after its function's name: quoted strings whole, commas and spaces apart.
+fn args_after<'a>(code: &'a str, name: &str) -> Vec<&'a str> {
+    let low = code.to_lowercase();
+    let start = match low.find("->") { Some(i) => i + 2, None => 0 };
+    let Some(at) = low[start..].find(name).map(|i| start + i + name.len()) else { return Vec::new() };
+    let rest = &code[at..];
+    let mut out = Vec::new();
+    let bytes = rest.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if c == b'"' {
+            let end = rest[i + 1..].find('"').map_or(rest.len(), |j| i + 1 + j + 1);
+            out.push(&rest[i..end]);
+            i = end;
+        } else if c == b',' || c.is_ascii_whitespace() {
+            i += 1;
+        } else {
+            let end = rest[i..].find(|ch: char| ch == ',' || ch.is_ascii_whitespace() || ch == '"').map_or(rest.len(), |j| i + j);
+            out.push(&rest[i..end]);
+            i = end;
+        }
+    }
+    out
+}
+
+/// A literal number argument (a variable is not checked).
+fn literal(arg: Option<&&str>) -> Option<f64> {
+    arg.and_then(|a| a.parse::<f64>().ok())
+}
+
+/// What the Construction Set's compiler refuses on this statement, if anything.
+fn cs_refuses(code: &str, name: &str) -> Option<String> {
+    let args = args_after(code, name);
+    match name {
+        "messagebox" => {
+            let text = args.first().filter(|a| a.starts_with('"'))?;
+            let len = text.trim_matches('"').len();
+            (len > CS_MAX_MESSAGE).then(|| format!("the MessageBox text is {len} bytes: the Construction Set will not compile more than {CS_MAX_MESSAGE}"))
+        }
+        "playsoundvp" | "playsound3dvp" | "playloopsound3dvp" => {
+            let v = literal(args.get(1))?;
+            (!(0.0..=1.0).contains(&v)).then(|| format!("a volume of {v}: the Construction Set will not compile one outside 0 to 1"))
+        }
+        "fadein" | "fadeout" => {
+            let t = literal(args.first())?;
+            (!(t > 0.0 && t <= 10.0)).then(|| format!("a fade time of {t}: the Construction Set will not compile one that is not above 0 and at most 10"))
+        }
+        "fadeto" => {
+            if let Some(a) = literal(args.first()).filter(|a| !(0.0..=100.0).contains(a)) {
+                return Some(format!("a fade alpha of {a}: the Construction Set will not compile one outside 0 to 100"));
+            }
+            let t = literal(args.get(1))?;
+            (!(t > 0.0 && t <= 10.0)).then(|| format!("a fade time of {t}: the Construction Set will not compile one that is not above 0 and at most 10"))
+        }
+        "modregion" => {
+            let chances: Vec<f64> = args.iter().skip(1).filter_map(|a| a.parse::<f64>().ok()).collect();
+            let all_literal = chances.len() + 1 == args.len() && !chances.is_empty();
+            let total: f64 = chances.iter().sum();
+            (all_literal && (total - 100.0).abs() > 1e-6).then(|| format!("the weather chances total {total}: the Construction Set will not compile them unless they total 100"))
+        }
+        _ => None,
+    }
+}
+
 /// How many `elseif`s in one chain before the game may fail on a late branch.
 pub const ELSEIF_CHAIN: usize = 20;
 
@@ -234,7 +306,12 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
         }
         match first {
             "if" | "while" => {
-                stack.push((if first == "if" { "if" } else { "while" }, n, false, 0));
+                let kind = if first == "if" { "if" } else { "while" };
+                // The Construction Set refuses a tenth level of either (its "Max nesting of 10").
+                if stack.iter().filter(|b| b.0 == kind).count() + 1 >= CS_MAX_NESTING {
+                    found.push((n, "warning", format!("'{kind}' {CS_MAX_NESTING} deep: the Construction Set will not compile more than {} nested", CS_MAX_NESTING - 1)));
+                }
+                stack.push((kind, n, false, 0));
                 continue;
             }
             "elseif" | "else" => {
@@ -287,6 +364,9 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
         if !name.is_empty() && !known().contains(&name) && !KEYWORDS.contains(&name.as_str()) && !local.contains_key(&name) {
             found.push((n, "warning", format!("{name} is not a function the game knows")));
         }
+        if let Some(message) = cs_refuses(code, &name) {
+            found.push((n, "warning", message));
+        }
     }
     if !began {
         found.push((1, "error", "the script is empty".into()));
@@ -306,6 +386,36 @@ mod tests {
 
     fn msgs(text: &str) -> Vec<(usize, String, String)> {
         check_script(text, "", &[]).into_iter().map(|(n, l, m)| (n, l.to_string(), m)).collect()
+    }
+
+    #[test]
+    fn what_the_construction_set_refuses() {
+        let w = |body: &str| -> Vec<String> {
+            msgs(&format!("begin x\nshort a\n{body}\nend")).into_iter().filter(|f| f.2.contains("Construction Set will not")).map(|f| f.2).collect()
+        };
+        // Nesting: nine of each is fine, a tenth is not; ifs and whiles are counted apart.
+        let nest = |kind: &str, end: &str, n: usize| format!("{}{}", format!("{kind} ( a == 0 )\n").repeat(n), format!("{end}\n").repeat(n));
+        assert!(w(&nest("if", "endif", 9)).is_empty());
+        assert_eq!(w(&nest("if", "endif", 10)), vec!["'if' 10 deep: the Construction Set will not compile more than 9 nested".to_string()]);
+        assert!(w(&format!("{}{}", nest("if", "endif", 9).replace("endif\n", ""), "while ( a == 0 )\nendwhile\n".to_string() + &"endif\n".repeat(9))).is_empty());
+        assert_eq!(w(&nest("while", "endwhile", 10)).len(), 1);
+        // MessageBox text: 511 bytes compile, 512 do not.
+        assert!(w(&format!("MessageBox \"{}\"", "x".repeat(511))).is_empty());
+        assert_eq!(w(&format!("MessageBox \"{}\" \"OK\"", "x".repeat(512))).len(), 1);
+        // Volume, fades, weather; variables are not checked.
+        assert!(w("PlaySoundVP \"Door\", 1.0, 1.5").is_empty());
+        assert_eq!(w("PlaySound3DVP \"Door\" 1.5 1.0").len(), 1);
+        assert_eq!(w("player->PlayLoopSound3DVP, \"Door\", -0.5, 1").len(), 1);
+        assert!(w("PlaySoundVP \"Door\" a 1").is_empty());
+        assert!(w("FadeOut 2").is_empty() && w("FadeIn 10").is_empty());
+        assert_eq!(w("FadeOut 0").len(), 1);
+        assert_eq!(w("FadeIn 11").len(), 1);
+        assert!(w("FadeTo 50 2").is_empty());
+        assert_eq!(w("FadeTo 150 2"), vec!["a fade alpha of 150: the Construction Set will not compile one outside 0 to 100".to_string()]);
+        assert_eq!(w("FadeTo 50 20").len(), 1);
+        assert!(w("ModRegion \"Bitter Coast Region\" 10 10 10 10 10 10 10 10 10 10").is_empty());
+        assert_eq!(w("ModRegion, \"Bitter Coast Region\", 10, 10, 10, 10, 10, 10, 10, 10, 10, 20").len(), 1);
+        assert!(w("ModRegion \"Bitter Coast Region\" a 10 10 10 10 10 10 10 10 10").is_empty());
     }
 
     #[test]

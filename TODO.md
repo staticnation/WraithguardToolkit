@@ -27,7 +27,9 @@ Facts only, no code taken. Open:
   `GetPlayerViewSwitch,` with a comma. Not compared yet: each function's arguments and flags (the compiler
   reads the table at 0x560b98-0x560daf: start there), the keywords below 0x1000 and the error messages.
   The Construction Set looks a name up exactly (case aside), so with that comma it cannot compile
-  `GetPlayerViewSwitch` at all; the Editor's compiler warns it does not work and compiles it (`F_BAD`).
+  `GetPlayerViewSwitch` at all; the Editor's compiler compiles it with a warning that says so. Morrowind.exe's
+  table (0x7a9540) is the same as the Construction Set's, entry for entry; its interpreter (0x505770, jump table
+  0x50d648) has code for every function but `CellUpdate` (done 2026-11-30: the warnings say which).
 - **What the Construction Set's compiler refuses that the Editor's compiles** (its error messages, 147, read
   2026-11-30; arguments are checked by hand per function in its expression compiler at 0x55fb60, so the
   messages stand for the checks). The same: 9 MessageBox variables and 9 buttons at most (it counts the quoted
@@ -35,8 +37,9 @@ Facts only, no code taken. Open:
   Construction Set refuses: `if` or `while` nested 10 deep (9 is the most); MessageBox text over 512 bytes; a
   sound's volume outside 0 to 1; FadeTo's alpha outside 0 to 100 and a fade time outside 0 to 10; weather
   chances that do not total 100. A script with any of these saves from the Editor but the Construction Set
-  will not compile it when the plugin is opened there. Static's call: warnings in `editcore::mwscript`
-  (the MWEdit test plugin is held byte for byte, so warnings, not errors).
+  will not compile it when the plugin is opened there. Done 2026-11-30 as Script Edit warnings
+  (`check::cs_refuses`); left: the other per-function argument checks of its 147 messages (ids of the right
+  type, a direction, an axis), most of which the Editor's compiler already makes.
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT: facts only). Its six differences were built on 2026-11-30
   (`CHANGELOG.md`, Unreleased, Added). Open from them:
   - Needs the engine: a deleted flag on `editTopic`'s responses (to mark deleted responses red), a plugin's master
@@ -52,13 +55,9 @@ Facts only, no code taken. Open:
 - **The Construction Set's own help** (`TES_Construction_Set.chm`, Static's copy; 128 pages, about 40 of them
   script functions: too few to check the compiler's arguments by). Its render window keys beside the Editor's:
   the same: F drops, C centres, Delete, Ctrl+C / Ctrl+V / Ctrl+D, Z held lifts, X held keeps to an axis.
-  Static's calls:
-  - Ctrl+Shift+V is the Construction Set's paste in place (in the cell being viewed, at the copied
-    coordinates); the Editor's Verify has it.
-  - Ctrl+D: the Construction Set duplicates on top of the originals; the Editor beside them (64 units).
-  - Missing: D deselects, T a close top-down view of the selection, the arrow keys move the camera half a cell.
-  - Turning: the Construction Set turns with the right button held (X held: about x; Z held: about y, as its
-    help says, on purpose); the Editor with Shift (X, Y held for those axes).
+  Static's choices, built 2026-11-30 (`CHANGELOG.md`): paste in place on Ctrl+Shift+V, Ctrl+D on top, D, T,
+  the arrows, right-drag turning. Open: copy and paste take one object (a Ctrl+click group is not copied whole);
+  the right-drag turn is tested only in the page tests, not with a real mouse in the app.
   - Its Preferences: movement and camera speeds (1.00 each by default), the view distance, an autosave every
     so many minutes to `AutoSave.bak`.
 

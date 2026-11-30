@@ -11,7 +11,8 @@
    Kept in this browser's storage (`wgKeys`, `wgPadMap`); Reset puts the defaults back.
 
    Fixed, and listed as such in the Keys help: the held axis keys (Z, X, Y while
-   dragging), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Escape,
+   dragging; a right-drag on the selected object turns it about Z, X held: X, Z held: Y, as the
+   Construction Set's), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Escape,
    and the path grid mode's own keys.
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
@@ -20,15 +21,22 @@ const WgKeys={
     {id:'undo',      group:'Editing',  label:'Undo the last change',                    def:['Ctrl+Z']},
     {id:'redo',      group:'Editing',  label:'Redo it',                                 def:['Ctrl+Y','Ctrl+Shift+Z']},
     {id:'copy',      group:'Editing',  label:'Copy the selected object',                def:['Ctrl+C']},
-    {id:'paste',     group:'Editing',  label:'Paste it',                                def:['Ctrl+V']},
-    {id:'duplicate', group:'Editing',  label:'Duplicate it beside itself',              def:['Ctrl+D']},
+    {id:'paste',     group:'Editing',  label:'Paste it under the pointer',              def:['Ctrl+V']},
+    {id:'pasteHere', group:'Editing',  label:'Paste it in place (where it was copied from)', def:['Ctrl+Shift+V']},
+    {id:'duplicate', group:'Editing',  label:'Duplicate it in place (on top of itself)', def:['Ctrl+D']},
     {id:'delete',    group:'Editing',  label:'Delete the selected object',              def:['Delete']},
     {id:'drop',      group:'Editing',  label:'Drop it to the ground',                   def:['F']},
     {id:'quick',     group:'Editing',  label:'Quick menu under the pointer',            def:['Q']},
     {id:'transform', group:'Editing',  label:'Transform by numbers',                    def:['Ctrl+T']},
     {id:'grid',      group:'Snapping', label:'Snap to grid on or off',                  def:['G']},
     {id:'angle',     group:'Snapping', label:'Snap to angle on or off',                 def:['Shift+G']},
+    {id:'deselect',  group:'Editing',  label:'Deselect everything',                     def:['D']},
     {id:'frame',     group:'View',     label:'Centre the view on the selection',        def:['C']},
+    {id:'viewTop',   group:'View',     label:'Top-down view of the selection',          def:['T']},
+    {id:'camLeft',   group:'View',     label:'Move the camera half a cell west (-x)',   def:['ArrowLeft']},
+    {id:'camRight',  group:'View',     label:'Move the camera half a cell east (+x)',   def:['ArrowRight']},
+    {id:'camUp',     group:'View',     label:'Move the camera half a cell north (+y)',  def:['ArrowUp']},
+    {id:'camDown',   group:'View',     label:'Move the camera half a cell south (-y)',  def:['ArrowDown']},
     {id:'hide',      group:'View',     label:'Hide the selection',                      def:['H']},
     {id:'isolate',   group:'View',     label:'Show only the selection (again: all)',    def:['Shift+H']},
     {id:'ori',       group:'View',     label:'Inspector (ORI) on or off',               def:['I']},
@@ -38,7 +46,7 @@ const WgKeys={
     {id:'searchAll', group:'Windows',  label:'Search everything, and replace',          def:['Ctrl+Shift+F']},
     {id:'record',    group:'Windows',  label:'Edit the record shown in ORI',            def:['F2']},
     {id:'reference', group:'Windows',  label:'Edit the selected reference',             def:['F3']},
-    {id:'verify',    group:'Patch',    label:'Verify what the patch carries',           def:['Ctrl+Shift+V']},
+    {id:'verify',    group:'Patch',    label:'Verify what the patch carries',           def:['Ctrl+Alt+V']},
     {id:'testRun',   group:'Patch',    label:'Test in OpenMW',                          def:['Ctrl+F5']},
     {id:'palette',   group:'Windows',  label:'Command palette: find an action, tool, cell or record', def:['Ctrl+P']},
     {id:'histBack',  group:'Windows',  label:'Back to the record opened before',         def:['Alt+ArrowLeft']},
@@ -163,7 +171,7 @@ const WgKeys={
       wgEl('table',{class:'edT',style:'width:100%'},wgEl('tbody',null,this.PAD.map(p=>wgEl('tr',null,
         wgEl('td',null,p.label),
         wgEl('td',null,wgEl('select',{class:'fld','data-pad':p.slot},this.BUTTONS.map((bn,i)=>wgEl('option',{value:i,selected:pm[p.slot]===i},bn)))))))),
-      wgEl('div',{class:'hint',style:'margin-top:8px'},'Fixed: Z, X and Y held while dragging, the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode\'s keys.'));
+      wgEl('div',{class:'hint',style:'margin-top:8px'},'Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode\'s keys.'));
     body.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.a, +b.dataset.i));
     body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>this.capture(b, b.dataset.add, -1));
     body.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ m[b.dataset.x].splice(+b.dataset.i, 1); this.save(); this.draw(); });

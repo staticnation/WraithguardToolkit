@@ -566,7 +566,7 @@ Object.assign(WgEditor, {
       ['-'],
       ['drop', 'Drop to ground', 'F'],
       ['phys', 'Physics…'],
-      rec.tag? ['dup', 'Duplicate'] : null,
+      rec.tag? ['dup', 'Duplicate in place', typeof WgKeys==='object'? WgKeys.label('duplicate') : 'Ctrl+D'] : null,
       ['rot0', 'Reset rotation'],
       ['scale1', 'Reset scale'],
       ['del', sel.ref.uid? 'Remove from the patch' : 'Delete reference'],
@@ -636,9 +636,9 @@ Object.assign(WgEditor, {
       return this.sendRef(sel.ref, [['deleted', true]]);
     }
     if(a==='dup'){
-      // Beside it, turned the same way: a new reference of the same record.
+      // On top of it, as the Construction Set's: the same position, turned the same way.
       const p=sel.hit.wpos;
-      return this.placeAt({tag:rec.tag, id:rec.id, model:rec.model}, null, null, [p[0]+64, p[1], p[2]], (sel.hit.rot||[0,0,0]).slice());
+      return this.placeAt({tag:rec.tag, id:rec.id, model:rec.model}, null, null, [p[0], p[1], p[2]], (sel.hit.rot||[0,0,0]).slice());
     }
     if(a==='rot0') return this.sendRef(sel.ref, [['rotation', [0,0,0]]]);
     if(a==='scale1') return this.sendRef(sel.ref, [['scale', 1]]);

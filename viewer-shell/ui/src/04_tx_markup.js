@@ -137,7 +137,7 @@ const TX_MARKUP = {
   "vp.arrows_title": "Show the four arrows that step the view one cell in each direction",
   "vp.busy": "Working…",
   "vp.cull_title": "Shades what surfaces cull grass due to the steepest-slope and ground-height limits for the currently selected rule. Click cycles: off, terrain only, terrain and statics.",
-  "vp.editor": "Editor: click to select · drag to move (Z lifts) · Shift-drag to turn · Q quick menu · right-drag to orbit · middle-drag to pan · wheel to zoom · Ctrl+wheel steps the snap",
+  "vp.editor": "Editor: click to select · drag to move (Z lifts) · Shift-drag or right-drag on it to turn (X: x, Z: y) · Q quick menu · D deselect · T top view · arrows move the camera · right-drag elsewhere to orbit · middle-drag to pan · wheel to zoom · Ctrl+wheel steps the snap",
   "vp.empty": "Empty positions",
   "vp.empty_title": "Show a marker at every position an empty/placeholder or object-ID grass slot won",
   "vp.grid": "Grid",

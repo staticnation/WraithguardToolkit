@@ -35,6 +35,8 @@ Object.assign(WgEditor, {
     if(plain && K('redo')){ this.redo(); return true; }
     if(plain && K('copy') && this.selected()) return this.copySel();
     if(plain && K('paste') && this._clip){ this.paste(); return true; }
+    // Ctrl+Shift+V, as the Construction Set's: the copy where it was copied from.
+    if(plain && K('pasteHere') && this._clip){ this.paste(true); return true; }
     if(plain && K('duplicate') && this.selected()){
       const sel=this.selected(), rec=this.selectedRecord(sel);
       if(rec.tag){ this.quickAction('dup', sel, rec); return true; }
@@ -43,6 +45,13 @@ Object.assign(WgEditor, {
       const sel=this.selected(); this.quickAction('del', sel, this.selectedRecord(sel)); return true;
     }
     if(plain && K('frame') && this.transformTargets().length) return this.frameSel();
+    // The Construction Set's own view keys: D lets go of the selection, T looks down at it,
+    // the arrows move the camera half a cell along the world's axes (nothing else in the
+    // Editor uses them: the nudge steps are the dialog's buttons). The arrows only when
+    // the render window has the keyboard, so a list or a menu keeps its own.
+    if(plain && K('deselect') && (this._sel || this._group.length)) return this.deselect();
+    if(plain && K('viewTop') && this.transformTargets().length) return this.viewTop();
+    if(plain && (this.camStep(e, K)) ) return true;
     // Digits. Plain 1..9 recalls selection set N, Ctrl+Alt+1..9 keeps it. Layers, as CSSE's:
     // Ctrl+digit shows or hides layer N (Ctrl+Shift+digit too, the old binding), Shift+digit
     // tints it; two digits within 400 ms are one number (layer 10 and up).
