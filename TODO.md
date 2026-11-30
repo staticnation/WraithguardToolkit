@@ -19,10 +19,12 @@ one name (its address as four little-endian bytes); a big function's decompile c
 to the project. Facts only: no code from either program goes into Wraithguard.
 
 **Questions it can answer next** (most useful first):
-1. **What Build patch writes beside what the Construction Set saves**: the TES3 header (version, author and
-   description lengths, the master list), the order of records, which subrecords each record type gets and in
-   what order, what a deleted record keeps. Start from its save strings ("Begin Saving...", "Problem encountered
-   saving form").
+1. **What Build patch writes beside what the Construction Set saves.** The header is the same (answered
+   2026-11-30, its writer at 0x4f62b0): `HEDR` of 300 bytes (version 1.3, file type, a 32-byte author, a 256-byte
+   description, the record count), then each master as `MAST` (the name and its NUL) and an 8-byte `DATA` (the
+   master's size); `build_header` and `inplace::header_bytes` write the same. Open: the order of records, which
+   subrecords each type gets and in what order, what a deleted record keeps (its save strings: "Begin Saving...",
+   "Problem encountered saving form").
 2. **The record dialogs' limits per type**: id and name lengths, the ranges its fields are clamped to (weight,
    value, level, AI ratings, enchant points), the flags each type has, beside `53_wg_record_forms.js`.
 3. **Dialogue**: its condition functions (the dialogue window's list) and their limits (six conditions), beside
@@ -33,8 +35,12 @@ to the project. Facts only: no code from either program goes into Wraithguard.
 5. **Morrowind.exe at run time**: what an interpreter limit stops (its script size, the local variables, the
    stack), what a script's error does (the "RunFunction" errors), how it reads land with no LAND record, where it
    looks for a mesh, a texture, a sound - to tell Lint and Verify what the game itself refuses.
-6. **Load and items**: the Construction Set fixes a count of 0 on load ("Count of 0 not allowed on items"); its
-   other load-time repairs (its "Fix the..." strings) are each a Verify check the Editor could make.
+6. **Load and items** (answered 2026-11-30; Verify now checks: a count of 0, a script on ammunition, a response
+   over 512, a name over 23, a book over 29000, a maximum magnitude below the minimum). Its other load messages,
+   not yet checks: a weapon, armor, clothing, creature or apparatus type out of range (the tes3 crate may refuse
+   those first), an enchantment effect that must be Self, an enchantment's cast type the object cannot carry, a
+   race with two default body parts for one part, an NPC placed twice, a trap spell that is not a trap, a soul
+   that is not a creature, a path grid's bad points, book text with characters it calls invalid.
 7. The column names' case ("Cell Name", "Ref Count"; changes `cells_dom.test.js`'s goldens) and the path grid mode's
    keys and limits.
 

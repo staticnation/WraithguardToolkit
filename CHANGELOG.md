@@ -68,6 +68,12 @@
 - **Land:** F picks Flatten and S Smooth; Ctrl+right-click on the ground takes its texture to paint with; the color
   brush blends: Mix, Darken, Lighten, Multiply, Screen, Add, Subtract. `editor/land_csse.test.js`; the Land panel's
   goldens gain the Blend row.
+- **Verify says what the Construction Set repairs or refuses on load** (`editcore::verify`, `record_checks`;
+  read from the Construction Set, 2026-11-30): an item count of 0 in an NPC's, a creature's or a container's
+  inventory ("Count of 0 not allowed on items"), a script on an arrow or a bolt ("Script is not allowed on
+  Ammo"), a response over 512 characters (it keeps the first 512), an NPC's or a creature's name over 23
+  characters and a book's text over 29000 (it warns), and a spell, enchantment or potion effect whose maximum
+  magnitude is below its minimum (an error). Test: `what_the_construction_set_repairs_on_load`.
 - **The render window's keys follow the Construction Set's** (its help file; Static's choices, 2026-11-30):
   Ctrl+Shift+V pastes in place, where the copy was taken (Verify moved to Ctrl+Alt+V); Ctrl+D duplicates on top
   of the original, as the Construction Set does (was 64 units beside it); D deselects; T looks straight down on the

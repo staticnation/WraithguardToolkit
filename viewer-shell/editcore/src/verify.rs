@@ -389,6 +389,47 @@ pub fn record_checks(
     if ["Class", "Faction", "Race", "Region", "Birthsign", "Spell"].contains(&record_type) && txt("name").is_empty() {
         add("warning", "name", "the name is missing".into());
     }
+    // What the Construction Set repairs or refuses when it loads a plugin (read from it,
+    // 2026-11-30): a plugin with these loads in the game, but not unchanged in the CS.
+    if matches!(record_type, "Npc" | "Creature" | "Container") {
+        for (k, entry) in record.get("inventory").and_then(Value::as_array).into_iter().flatten().enumerate() {
+            if entry.get(0).and_then(Value::as_i64) == Some(0) {
+                let id = entry.get(1).map(|v| text(Some(v))).unwrap_or_default();
+                add("warning", &format!("inventory.{k}.0"), format!("{id} has a count of 0: the Construction Set refuses it on load (\"Count of 0 not allowed on items\")"));
+            }
+        }
+    }
+    if record_type == "Weapon" && matches!(text(data.get("weapon_type")).as_str(), "Arrow" | "Bolt") && !txt("script").is_empty() {
+        add("warning", "script", "a script on ammunition: the Construction Set does not allow one (\"Script is not allowed on Ammo\")".into());
+    }
+    if matches!(record_type, "Npc" | "Creature") {
+        let n = txt("name").chars().count();
+        if n > 23 {
+            add("warning", "name", format!("the name is {n} characters: the Construction Set warns past 23"));
+        }
+    }
+    if record_type == "Book" {
+        let n = txt("text").chars().count();
+        if n > 29000 {
+            add("warning", "text", format!("the book's text is {n} characters: the Construction Set warns over 29000"));
+        }
+    }
+    if matches!(record_type, "Spell" | "Enchanting" | "Alchemy") {
+        for (k, e) in record.get("effects").and_then(Value::as_array).into_iter().flatten().enumerate() {
+            let (lo, hi) = (e.get("min_magnitude").and_then(Value::as_i64), e.get("max_magnitude").and_then(Value::as_i64));
+            if let (Some(lo), Some(hi)) = (lo, hi)
+                && hi < lo
+            {
+                add("error", &format!("effects.{k}"), format!("the maximum magnitude {hi} is below the minimum {lo}: the Construction Set refuses it"));
+            }
+        }
+    }
+    if record_type == "DialogueInfo" {
+        let n = txt("text").chars().count();
+        if n > 512 {
+            add("warning", "text", format!("the response is {n} characters: the Construction Set keeps the first 512 when it loads the plugin"));
+        }
+    }
     match record_type {
         "Class" => {
             if same(data.get("attribute1"), data.get("attribute2")) {
@@ -998,5 +1039,30 @@ mod sound_tests {
         assert_eq!(found, vec!["warning a voice response with no file".to_string()]);
         let topic = json!({"data": {"dialogue_type": "Topic"}});
         assert!(record_checks("INFO", "2", "DialogueInfo", &topic, None, None).is_empty());
+    }
+
+    /// What the Construction Set repairs or refuses on load: an item count of 0, a script on
+    /// ammunition, a response over 512 characters.
+    #[test]
+    fn what_the_construction_set_repairs_on_load() {
+        let npc = json!({"name": "N", "inventory": [[0, "gold_001"], [-3, "iron dagger"], [2, "bread"]]});
+        let found = messages(&record_checks("NPC_", "n", "Npc", &npc, None, None));
+        assert_eq!(found.iter().filter(|m| m.contains("count of 0")).count(), 1, "{found:?}");
+        assert!(found.iter().any(|m| m.contains("gold_001 has a count of 0")));
+        let arrow = json!({"name": "A", "script": "boom", "data": {"weapon_type": "Arrow"}});
+        assert!(messages(&record_checks("WEAP", "a", "Weapon", &arrow, None, None)).iter().any(|m| m.contains("script on ammunition")));
+        let sword = json!({"name": "S", "script": "boom", "data": {"weapon_type": "LongBladeOneHand"}});
+        assert!(!messages(&record_checks("WEAP", "s", "Weapon", &sword, None, None)).iter().any(|m| m.contains("ammunition")));
+        let long = json!({"text": "x".repeat(513), "data": {"dialogue_type": "Topic"}});
+        assert_eq!(messages(&record_checks("INFO", "1", "DialogueInfo", &long, None, None)), vec!["warning the response is 513 characters: the Construction Set keeps the first 512 when it loads the plugin".to_string()]);
+        let named = json!({"name": "A very long name for an NPC"});
+        assert!(messages(&record_checks("NPC_", "n2", "Npc", &named, None, None)).iter().any(|m| m.contains("warns past 23")));
+        let book = json!({"name": "B", "text": "y".repeat(29001)});
+        assert!(messages(&record_checks("BOOK", "b", "Book", &book, None, None)).iter().any(|m| m.contains("over 29000")));
+        let spell = json!({"name": "S", "effects": [{"min_magnitude": 10, "max_magnitude": 5}, {"min_magnitude": 1, "max_magnitude": 1}]});
+        let found = messages(&record_checks("SPEL", "s", "Spell", &spell, None, None));
+        assert_eq!(found.iter().filter(|m| m.contains("below the minimum")).count(), 1, "{found:?}");
+        let ok = json!({"text": "x".repeat(512), "data": {"dialogue_type": "Topic"}});
+        assert!(record_checks("INFO", "2", "DialogueInfo", &ok, None, None).is_empty());
     }
 }
