@@ -1,0 +1,371 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "data-ccol": "0",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Cell name",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-ccol": "1",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Grid",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-ccol": "2",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Ref count",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-ccol": "3",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Path ▲",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-cell": "int:No Data Room"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "No Data Room"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-cell": "int:Patch Room",
+       "title": "A cell of the patch's own: no plugin of the load order has it"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Patch Room"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "N"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-cell": "int:Ald-ruhn, Inn",
+       "title": "The patch changes or adds references here"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Ald-ruhn, Inn"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "N"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-cell": "-1,2"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Wilderness"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "-1, 2"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "5"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "N"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-cell": "7,8",
+       "title": "A cell of the patch's own: no plugin of the load order has it"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Wilderness"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "7, 8"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "N"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "sel",
+       "data-cell": "int:Balmora, Temple"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Balmora, Temple"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "12"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "Y"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-cell": "0,0",
+       "title": "The patch changes or adds references here"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Seyda Neen"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "0, 0"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "Y"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

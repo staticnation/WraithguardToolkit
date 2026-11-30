@@ -1,0 +1,809 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edObj edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "data-col": "0",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "ID ▲",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "1",
+         "style": "position: sticky;",
+         "title": "How many are placed in the world"
+        },
+        "c": [
+         "Count",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "2",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Name",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "3",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Model",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "4",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Defined in",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "5",
+         "style": "position: sticky;",
+         "title": "Changes waiting in the patch"
+        },
+        "c": [
+         "Modified",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "\" data-hostile=\"1\" x=\"",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "6"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "' data-hostile='1' x='",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "</td></tr></table></div><td data-hostile=\"1\">",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "<b data-hostile=\"1\">x</b>",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "<script data-hostile=\"1\">1</script>",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "5"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "a&b&amp;c&#60;",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "7"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "javascript:void(0)//",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "8"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "line one\nline two",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "9"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "line one\nline two"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -107,19 +107,21 @@ Object.assign(WgEditor, {
       list=list.slice().sort((a,b)=>{ const x=key(a), y=key(b); return (x<y?-1:x>y?1:0)*sc.dir; });
     }
     this._cellKeys=list.map(c=>CellKey.spec(c));   // for revealCell
-    let h='<table class="edT"><thead><tr>'+CS.map(([l],k)=>'<th data-ccol="'+k+'">'+l+(k===sc.col? (sc.dir>0?' ▲':' ▼') : '')+'</th>').join('')+'</tr></thead><tbody>';
-    for(const c of list.slice(0,this.limit('cells'))){
+    const rows=list.slice(0,this.limit('cells')).map(c=>{
       const k=CellKey.spec(c);
       const ed=edOf(c);
       const cls=[this.cellSel===k? 'sel' : '', ed? 'edited' : ''].filter(Boolean).join(' ');
-      h+='<tr data-cell="'+escHtml(k)+'"'+(cls? ' class="'+cls+'"' : '')+(c.pending? ' title="A cell of the patch\'s own: no plugin of the load order has it"' : ed? ' title="The patch changes or adds references here"' : '')+'>'+
-        '<td>'+escHtml(CS[0][1](c))+'</td><td class="ctr">'+escHtml(CS[1][1](c))+'</td><td class="num">'+escHtml(String(CS[2][1](c)))+'</td>'+
-        '<td class="ctr'+(c.path? ' yes' : '')+'">'+CS[3][1](c)+'</td></tr>';
-    }
-    h+='</tbody></table>';
-    h+=this.moreHtml(list.length, 'cells');
+      const title=c.pending? 'A cell of the patch\'s own: no plugin of the load order has it' : ed? 'The patch changes or adds references here' : '';
+      return wgEl('tr', {'data-cell':k, class:cls||null, title:title||null},
+        wgEl('td', null, CS[0][1](c)), wgEl('td', {class:'ctr'}, CS[1][1](c)), wgEl('td', {class:'num'}, String(CS[2][1](c))),
+        wgEl('td', {class:'ctr'+(c.path? ' yes' : '')}, CS[3][1](c)));
+    });
     const keep=box.scrollTop;
-    box.innerHTML=h;
+    wgSet(box,
+      wgEl('table', {class:'edT'},
+        wgEl('thead', null, wgEl('tr', null, CS.map(([l],k)=>wgEl('th', {'data-ccol':k}, l+(k===sc.col? (sc.dir>0?' ▲':' ▼') : ''))))),
+        wgEl('tbody', null, rows)),
+      this.moreEl(list.length, 'cells'));
     box.scrollTop=keep;
     WgUI.sizeColumns(box.querySelector('table'), 'cells');
     this.wireMore(box, 'cells', list.length, ()=>this.drawCells());
@@ -157,7 +159,7 @@ Object.assign(WgEditor, {
   async loadRefs(cell){
     const box=this.part('edRefList'); if(!box) return;
     const mine=this._refsN=(this._refsN||0)+1;   // only the latest cell asked for may draw
-    box.innerHTML='<div class="hint">…</div>';
+    wgHint(box, '…');
     let r;
     const fresh=this.pendingCell(cell);
     if(fresh){
@@ -168,19 +170,21 @@ Object.assign(WgEditor, {
         .map(a=>['new:'+a.uid, a.fields.id||'', a.tag||'', (a.fields.translation||[0,0,0]).slice(), '(this patch)', ''])};
     }
     else try{ r=await listCellRefs(cell); }
-    catch(e){ if(mine===this._refsN) box.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return; }
+    catch(e){ if(mine===this._refsN) wgHint(box, String(e.message||e)); return; }
     if(mine!==this._refsN) return;
     this.refs=r.rows||[];
     const refCell=r.refCell||'', cellPlugins=r.plugins||null;
     const nm=this.part('edCellName'); if(nm) nm.textContent=(r.name||cell)+' - '+this.refs.length+' references';
     // The Construction Set's columns, Ownership among them (an NPC, or a faction and rank).
-    let h='<table class="edT"><thead><tr><th>Object ID</th><th>Type</th><th>Ownership</th><th>From</th></tr></thead><tbody>';
-    this.refs.forEach((x,i)=>{
+    const refRows=this.refs.map((x,i)=>{
       const ic=this.ICONS[x[2]]||'';
-      h+='<tr data-i="'+i+'"><td>'+(ic? '<span class="edIco">'+ic+'</span>' : '')+escHtml(x[1])+'</td><td>'+escHtml(this.NAMES[x[2]]||x[2])+'</td>'+
-        '<td title="'+escHtml(x[5]||'')+'">'+escHtml(x[5]||'')+'</td><td class="from">'+escHtml(x[4])+'</td></tr>';
+      return wgEl('tr', {'data-i':i},
+        wgEl('td', null, ic? wgEl('span', {class:'edIco'}, ic) : null, x[1]), wgEl('td', null, this.NAMES[x[2]]||x[2]),
+        wgEl('td', {title:x[5]||''}, x[5]||''), wgEl('td', {class:'from'}, x[4]));
     });
-    box.innerHTML=h+'</tbody></table>';
+    wgSet(box, wgEl('table', {class:'edT'},
+      wgEl('thead', null, wgEl('tr', null, wgEl('th', null, 'Object ID'), wgEl('th', null, 'Type'), wgEl('th', null, 'Ownership'), wgEl('th', null, 'From'))),
+      wgEl('tbody', null, refRows)));
     WgUI.sizeColumns(box.querySelector('table'), 'refs4');
     box.querySelectorAll('tr[data-i]').forEach(tr=>{
       const x=this.refs[+tr.dataset.i];

@@ -1,0 +1,273 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edObj edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "data-col": "0",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "ID ▲",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "1",
+         "style": "position: sticky;",
+         "title": "How many are placed in the world"
+        },
+        "c": [
+         "Count",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "2",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Name",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "3",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Model",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "4",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Defined in",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "5",
+         "style": "position: sticky;",
+         "title": "Changes waiting in the patch"
+        },
+        "c": [
+         "Modified",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-id": "snd_a",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🔊"
+          ]
+         },
+         "snd_a ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim edSndRow sm",
+           "title": "Play it (again: stop)"
+          },
+          "c": [
+           "▶"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "A sound"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-id": "snd_b",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🔊"
+          ]
+         },
+         "snd_b ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim edSndRow sm",
+           "title": "Play it (again: stop)"
+          },
+          "c": [
+           "▶"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": ""
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

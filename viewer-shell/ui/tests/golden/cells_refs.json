@@ -1,0 +1,221 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Object ID",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Type",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Ownership",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "From",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "0",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "door_ex"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "fargoth"
+        },
+        "c": [
+         "fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "1",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🏛"
+          ]
+         },
+         "plain_thing"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Static"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": ""
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "2",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "odd_thing"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "ZZZZ"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a faction (rank 2)"
+        },
+        "c": [
+         "a faction (rank 2)"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Patch.esp"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

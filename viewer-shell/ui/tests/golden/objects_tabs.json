@@ -1,0 +1,64 @@
+[
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "MISC",
+   "title": "MISC - none in the load order"
+  },
+  "c": [
+   "Misc item"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn edited on sm",
+   "data-tag": "NPC_",
+   "title": "NPC_ - 3 records, 1 in the patch"
+  },
+  "c": [
+   "NPC ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "SOUN",
+   "title": "SOUN - 1 records"
+  },
+  "c": [
+   "Sound"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn edited sm",
+   "data-tag": "WEAP",
+   "title": "WEAP - 2 records, 2 in the patch"
+  },
+  "c": [
+   "Weapon ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ }
+]

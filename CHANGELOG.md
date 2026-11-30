@@ -61,6 +61,20 @@
   baseline (203 -> 201; the ledger is 42 of 194). The sweep finds nothing; names 0, ids 66, script keys 8;
   the assembled page parses. `boot.js` not run here.
 
+- **Slices 4 and 5: the Cell View's lists and the Object Window build their markup with calls**
+  (`50_wg_editor_cells.js` `drawCells` and `loadRefs`; `50_wg_editor_objects.js` `fillTabs` and `drawRows`).
+  The "N more" row under a long list has a twin built with calls, `moreEl`; `editor/more_dom.test.js` checks it
+  is `moreHtml`'s DOM in each case (`moreHtml` stays for the lists not converted yet). The same DOM as before:
+  `editor/cells_dom.test.js` keeps interiors and exteriors, the selected, edited and patch-own cells and their
+  titles, each column sorted both ways, the references with and without an icon or an owner, the waiting and
+  error hints, and the hostile strings as cell names, object ids, owners and plugins (19 golden files);
+  `editor/objects_dom.test.js` keeps the type tabs and their counts, the table with and without a type's own
+  columns, the deleted, own and edited marks, the Sound play button, the search's Matched column, the load
+  error and the hostile strings as ids, names, models, plugins and column titles (13). Golden files made on the
+  string-built code, left as they were; a dropped table body, a layout space or an empty `class` on a row fails
+  them. Five places leave the baseline (201 -> 196; the ledger is 37 of 189). The sweep finds nothing; names 0, ids 66, script keys 8;
+  the assembled page parses. `boot.js` not run here.
+
 ## 5.0.6
 
 ### Security (the audit of 2026-11-20)

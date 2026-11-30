@@ -26,9 +26,10 @@ Object.assign(WgEditor, {
     const changed={};
     for(const k of this.edited){ const tag=k.slice(0,4); changed[tag]=(changed[tag]||0)+1; }
     const tabs=this.allTabs();
-    t.innerHTML=tabs.map(([tag,n])=>
-      '<button class="btn sm'+(tag===this.tag?' on':'')+(changed[tag]?' edited':'')+'" data-tag="'+escHtml(tag)+'" title="'+escHtml(tag)+' - '+(n? n+' records' : 'none in the load order')+(changed[tag]? ', '+changed[tag]+' in the patch' : '')+'">'+
-      escHtml(this.NAMES[tag]||tag)+(changed[tag]? ' <span class="from">'+changed[tag]+'</span>' : '')+'</button>').join('');
+    wgSet(t, tabs.map(([tag,n])=>
+      wgEl('button',{class:'btn sm'+(tag===this.tag?' on':'')+(changed[tag]?' edited':''), 'data-tag':tag,
+        title:tag+' - '+(n? n+' records' : 'none in the load order')+(changed[tag]? ', '+changed[tag]+' in the patch' : '')},
+        this.NAMES[tag]||tag, changed[tag]? [' ', wgEl('span',{class:'from'},String(changed[tag]))] : null)));
     t.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{
       this.tag=b.dataset.tag; this.resetLimit('objects'); this._fromTab=true;
       t.querySelectorAll('.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
@@ -274,37 +275,38 @@ Object.assign(WgEditor, {
     const icon=this.ICONS[this.tag]||'';
     // A Sound record's row plays its file (SOUND.md step 1: the player in the lists).
     const snd=this.tag==='SOUN' && typeof WgSound==='object' && this.canEdit();
-    let h='<table class="edT edObj"><thead><tr>'+cols.map((t,k)=>
-      '<th data-col="'+k+'"'+(t.title? ' title="'+escHtml(t.title)+'"' : '')+'>'+escHtml(t.label)+(k===c? (dir>0?' ▲':' ▼') : '')+'</th>').join('')+'</tr></thead><tbody>';
+    const head=wgEl('tr',null, cols.map((t,k)=>wgEl('th',{'data-col':k, title:t.title||null}, t.label+(k===c? (dir>0?' ▲':' ▼') : ''))));
     // The records the load order deletes (`editColumns`' `deleted`): listed, and marked D.
     const gone=new Set((((this._cols||{})[this.tag]||{}).deleted)||[]);
     // The records the plugin being edited has itself (`editColumns`' `own`): marked.
     const ownIds=new Set((((this._cols||{})[this.tag]||{}).own)||[]), ownOf=this.activePlugin();
+    const txt=x=>x==null || x===''? null : String(x);   // nothing for null or '' (no empty text node, as in the old markup)
     const cell=(t, r)=>{
       const v=t.get(r);
-      if(t.kind==='id') return '<td>'+(icon? '<span class="edIco">'+icon+'</span>' : '')+escHtml(v)+
-        (ownIds.has(String(v).toLowerCase())? ' <span class="edOwn" title="'+escHtml(ownOf)+' has this record: the plugin being edited">●</span>' : '')+
-        (gone.has(String(v).toLowerCase())? ' <span class="edGone" title="Deleted: the last plugin that has it deletes it (the Construction Set\'s D)">D</span>' : '')+
-        (snd? ' <button class="btn sm dim edSndRow" title="Play it (again: stop)">▶</button>' : '')+'</td>';
-      if(t.kind==='defs') return '<td title="'+escHtml(v.join(' > '))+'">'+escHtml(v[v.length-1]||'')+(v.length>1? ' <span class="from">+'+(v.length-1)+'</span>' : '')+'</td>';
-      if(t.kind==='num') return '<td class="num">'+escHtml(v==null? '' : String(v))+'</td>';
-      if(t.kind==='bool' || t.kind==='mod') return '<td class="ctr'+(v==='yes'? ' yes' : '')+'">'+escHtml(v)+'</td>';
-      if(t.kind==='path') return '<td class="from">'+escHtml(v)+'</td>';
-      return '<td>'+escHtml(v==null? '' : String(v))+'</td>';
+      if(t.kind==='id') return wgEl('td',null, icon? wgEl('span',{class:'edIco'},icon) : null, txt(v),
+        ownIds.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edOwn', title:(ownOf==null? '' : ownOf)+' has this record: the plugin being edited'},'●')] : null,
+        gone.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edGone', title:'Deleted: the last plugin that has it deletes it (the Construction Set\'s D)'},'D')] : null,
+        snd? [' ', wgEl('button',{class:'btn sm dim edSndRow', title:'Play it (again: stop)'},'▶')] : null);
+      if(t.kind==='defs') return wgEl('td',{title:v.join(' > ')}, txt(v[v.length-1]||''), v.length>1? [' ', wgEl('span',{class:'from'},'+'+(v.length-1))] : null);
+      if(t.kind==='num') return wgEl('td',{class:'num'}, txt(v==null? '' : String(v)));
+      if(t.kind==='bool' || t.kind==='mod') return wgEl('td',{class:'ctr'+(v==='yes'? ' yes' : '')}, txt(v));
+      if(t.kind==='path') return wgEl('td',{class:'from'}, txt(v));
+      return wgEl('td',null, txt(v==null? '' : String(v)));
     };
     // The rows in the order shown: a Shift+click selects the run between two.
     this._shown=rows.slice(0,this.limit('objects')).map(r=>r[0]);
     if(this._rowsSel){ const there=new Set(rows.map(r=>r[0])); for(const id of [...this._rowsSel]) if(!there.has(id)) this._rowsSel.delete(id); }
+    const body=[];
     for(const r of rows.slice(0,this.limit('objects'))){
       const ed=this.isEdited(r[0]);
-      h+='<tr class="'+(ed?'edited':'')+(gone.has(r[0].toLowerCase())?' gone':'')+'" data-id="'+escHtml(r[0])+'">'+cols.map(t=>cell(t, r)).join('')+'</tr>';
+      body.push(wgEl('tr',{class:(ed?'edited':'')+(gone.has(r[0].toLowerCase())?' gone':''), 'data-id':r[0]}, cols.map(t=>cell(t, r))));
     }
-    h+='</tbody></table>';
     const P=this._rowsProblem && this._rowsProblem.tag===this.tag && !this.rows.length? this._rowsProblem : null;
-    if(P) h+='<div class="edEmpty err" style="padding:8px 10px;color:var(--err,#e06c6c)">The list did not load: '+escHtml(P.text)+' <button class="btn sm" data-reload>Reload</button></div>';
-    h+=this.moreHtml(rows.length, 'objects');
     const keep=box.scrollTop;
-    box.innerHTML=h;
+    wgSet(box,
+      wgEl('table',{class:'edT edObj'}, wgEl('thead',null,head), wgEl('tbody',null,body)),
+      P? wgEl('div',{class:'edEmpty err', style:'padding:8px 10px;color:var(--err,#e06c6c)'}, 'The list did not load: '+P.text+' ', wgEl('button',{class:'btn sm','data-reload':true},'Reload')) : null,
+      this.moreEl(rows.length, 'objects'));
     box.scrollTop=keep;
     WgUI.sizeColumns(box.querySelector('table'), 'objects:'+this.tag+':'+cols.length);
     this.wireMore(box, 'objects', rows.length, ()=>this.drawRows());
@@ -523,6 +525,16 @@ Object.assign(WgEditor, {
       '<button class="btn sm" data-more="'+key+'" title="The next '+step+' (scrolling to the bottom does the same)">Show '+step+' more</button>'+
       '<button class="btn dim sm" data-moreall="'+key+'" title="Every one of them - a long list is slower to draw; the filter narrows it">Show all '+total+'</button>'+
       '<span class="from">or type in the filter</span></div>';
+  },
+  /** `moreHtml` built with calls (DOM API slices): the same row, or null when all are shown. */
+  moreEl(total, key){
+    const shown=this.limit(key);
+    if(total<=shown) return null;
+    const rest=total-shown, step=Math.min(rest, this.ROW_CAP);
+    return wgEl('div',{class:'edMore'},wgEl('span',{class:'from'},rest+' more'),
+      wgEl('button',{class:'btn sm','data-more':key,title:'The next '+step+' (scrolling to the bottom does the same)'},'Show '+step+' more'),
+      wgEl('button',{class:'btn dim sm','data-moreall':key,title:'Every one of them - a long list is slower to draw; the filter narrows it'},'Show all '+total),
+      wgEl('span',{class:'from'},'or type in the filter'));
   },
   /** The buttons, and scrolling to the bottom loading the next page. */
   wireMore(box, key, total, redraw){

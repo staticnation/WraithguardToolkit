@@ -1,0 +1,720 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edObj edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "data-col": "0",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "ID ▲",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "1",
+         "style": "position: sticky;",
+         "title": "How many are placed in the world"
+        },
+        "c": [
+         "Count",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "2",
+         "style": "position: sticky;",
+         "title": "The name"
+        },
+        "c": [
+         "Name",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "3",
+         "style": "position: sticky;",
+         "title": "How heavy"
+        },
+        "c": [
+         "Weight",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "4",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Icon",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "5",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Model",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "6",
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Defined in",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "7",
+         "style": "position: sticky;",
+         "title": "Persists after death"
+        },
+        "c": [
+         "Persists",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "8",
+         "style": "position: sticky;",
+         "title": "Blocked"
+        },
+        "c": [
+         "Blocked",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "data-col": "9",
+         "style": "position: sticky;",
+         "title": "Changes waiting in the patch"
+        },
+        "c": [
+         "Modified",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-id": "arrille",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "arrille"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Arrille"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "Morrowind.esm > Tribunal.esm > Mod.esp"
+        },
+        "c": [
+         "Mod.esp ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "+2"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edited",
+       "data-id": "edited_one",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "edited_one"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "12"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Edited"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "m\\ed.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "Mod.esp"
+        },
+        "c": [
+         "Mod.esp"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-id": "fargoth",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "fargoth ",
+         {
+          "t": "span",
+          "a": {
+           "class": "edOwn",
+           "title": "Mod.esp has this record: the plugin being edited"
+          },
+          "c": [
+           "●"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1.5"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "icons\\f.tga"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "m\\fargoth.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "gone",
+       "data-id": "gone_one",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "gone_one ",
+         {
+          "t": "span",
+          "a": {
+           "class": "edGone",
+           "title": "Deleted: the last plugin that has it deletes it (the Construction Set's D)"
+          },
+          "c": [
+           "D"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Removed"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "icons\\g.tga"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "m\\gone.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "Tribunal.esm"
+        },
+        "c": [
+         "Tribunal.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr yes"
+        },
+        "c": [
+         "yes"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "",
+       "data-id": "zed",
+       "draggable": "false",
+       "title": "Double-click: open the record. Drag into the render window, or right-click, to place one. Drag onto a field of a record to fill it. Ctrl+click or Shift+click for several (right-click: set a field on them all)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "👤"
+          ]
+         },
+         "zed"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "m\\z.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": ""
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "ctr"
+        },
+        "c": [
+         "no"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

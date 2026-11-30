@@ -1,0 +1,132 @@
+[
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "\" data-hostile=\"1\" x=\"",
+   "title": "\" data-hostile=\"1\" x=\" - 1 records"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - 1 records"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "' data-hostile='1' x='",
+   "title": "' data-hostile='1' x=' - 1 records"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "</td></tr></table></div><td data-hostile=\"1\">",
+   "title": "</td></tr></table></div><td data-hostile=\"1\"> - 1 records"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "<b data-hostile=\"1\">x</b>",
+   "title": "<b data-hostile=\"1\">x</b> - 1 records"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> - 1 records"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "<script data-hostile=\"1\">1</script>",
+   "title": "<script data-hostile=\"1\">1</script> - 1 records"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn edited on sm",
+   "data-tag": "NPC_",
+   "title": "NPC_ - 1 records, 10 in the patch"
+  },
+  "c": [
+   "NPC ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "10"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "a&b&amp;c&#60;",
+   "title": "a&b&amp;c&#60; - 1 records"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "javascript:void(0)//",
+   "title": "javascript:void(0)// - 1 records"
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-tag": "line one\nline two",
+   "title": "line one\nline two - 1 records"
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

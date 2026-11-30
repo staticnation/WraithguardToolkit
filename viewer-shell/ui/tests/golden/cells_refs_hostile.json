@@ -1,0 +1,524 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Object ID",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Type",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "Ownership",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "position: sticky;"
+        },
+        "c": [
+         "From",
+         {
+          "t": "span",
+          "a": {
+           "class": "edColGrip",
+           "title": "Drag to widen or narrow this column; double-click to fit them all again"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "0",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "1",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "2",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "3",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "4",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "5",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "6",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "7",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "8",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-i": "9",
+       "title": "Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edIco"
+          },
+          "c": [
+           "🚪"
+          ]
+         },
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Door"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "line one\nline two"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
