@@ -314,9 +314,12 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
 `name.preedit.bak`. Plugins are read and written in the install's code page (OpenMW's
 `encoding=`, or the game's edition), so Russian and Polish names come out right.
 
-- **The Object Window.** Every record of the load order by type, with a filter (Ctrl+F),
-  search by any field, sortable columns (id, name, model, the plugins that define it, how
-  many are placed) and new records. **Patch only** narrows it to what the patch changes.
+- **The Object Window.** Every record of the load order by type, with a filter (Ctrl+F; it
+  matches the type's own columns too, with **Aa** for case and **.\*** for a regular
+  expression, and clears on a tab change unless you turn that off), search by any field,
+  sortable columns (id, name, model, the plugins that define it, how many are placed) and
+  new records. Rows are tinted: changed from a master, new to the load order, deleted.
+  **Patch only** narrows it to what the patch changes, **Modified only** to the tinted rows.
   **Set a field on all of them** takes a value, or an amount: `+10`, `-10`, `*1.25`, `+20%`
   change each record from its own value (whole numbers stay whole), one undo step for all.
 - **Ctrl+P, the command palette.** Type to find a page, a tool, a key action, a button on
@@ -334,7 +337,10 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
     lock, key, trap, door.
   - F2 and F3 open them for whatever is selected.
 - **In the render window:**
-  - Drag to move, Alt+drag onto a surface, Shift+drag to turn, F to drop to the ground.
+  - Drag to move (Z held lifts), Alt+drag onto a surface, Shift+drag or a right-drag on the
+    selection to turn (as the Construction Set: X held turns about x, Z about y), F to drop
+    to the ground, D to deselect, C to center on the selection, T to look down on it, the
+    arrow keys to move the camera half a cell.
   - **Physics** sets things moving and lets them come to rest on what is around them, hollows
     kept, then **Keep** or **Drop**:
     - **Drop:** the selection falls.
@@ -346,7 +352,14 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
     With **Struck objects move too**, the objects around scatter when hit. A blacklist you can
     edit keeps buildings, walls, rocks, doors, actors and anything big from moving: mesh
     patterns, record types and a size.
-  - Grid and angle snaps, box select, copy and paste, layers, selection sets.
+  - Grid and angle snaps (64 units and 45° to begin with, as the Construction Set; every axis
+    after a drag; Ctrl held snaps, Ctrl+wheel steps the grid, Ctrl+Shift+wheel the angle).
+  - Box select, copy and paste (Ctrl+Shift+V pastes where the copy was taken), Ctrl+D
+    duplicates in place, **Scale together** for several at once.
+  - Layers (Ctrl+1–9 shows or hides one, Shift+1–9 tints it, two digits quickly for 10 and
+    on; the Hidden layer is always there) and selection sets (Ctrl+Alt+1–9 keeps, 1–9 recalls).
+  - The Editor will not delete what the Construction Set will not: its default objects (the
+    markers, the gold, the soul gems...), a blocked reference, a door's or a travel marker.
   - The **Q** menu for what to do with the selection.
   - Drag a record from the Object Window to place it, or keep a group as a **prefab**.
   - Undo and redo (Ctrl+Z, Ctrl+Y) cover everything.
@@ -368,7 +381,8 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
     or from a save, with conditions you didn't set listed as assumed.
 - **Scripts and Lua.**
   - **Script Edit** checks MWScript as you type and compiles it the way the Construction
-    Set does. Ctrl+Space completes a record id or one of the script's variables, and
+    Set does, and says where the Construction Set itself would refuse a line (ifs nested ten
+    deep, MessageBox text over 511 bytes, a volume, fade or weather chance out of its range). Ctrl+Space completes a record id or one of the script's variables, and
     **Where is it set?** lists every script line that sets the variable under the caret.
   - **The Lua panel** checks the load order's OpenMW Lua (Teal included), with charts of
     each script.
@@ -378,7 +392,7 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
 - **Keys.** Every shortcut is listed under **Keys**, and **Change the keys…** remaps them,
   along with a game controller's buttons.
 - **Finishing.**
-  - **Verify** checks what the patch carries: matching ids, sounds, and land borders the
+  - **Verify** (Ctrl+Alt+V) checks what the patch carries: matching ids, sounds, and land borders the
     patch opens with a neighboring cell.
   - **Test in OpenMW** writes it to a scratch plugin and starts the game in the cell you're
     looking at.
@@ -396,7 +410,9 @@ patch a moment after each stroke. With **Preview first** on, strokes wait for **
   height, the sea or the brush's average), ramp, noise, terrace and erode.
 - **Texture**: paint a land texture onto the ground's texture cells. Hovering a texture's
   name shows its picture.
-- **Color**: blend the vertex colors the game tints the ground by.
+- **Color**: blend the vertex colors the game tints the ground by: mix, darken, lighten,
+  multiply, screen, add or subtract.
+- F picks Flatten and S Smooth; Ctrl+right-click on the ground takes its texture to paint with.
 - **Mask**: paint a mask onto the ground (Alt rubs it out), then hold the height and color
   brushes inside it or out of it. The **Texture mask** does the same by what is painted on
   the ground: "only on these textures" levels a road without moving the grass beside it.

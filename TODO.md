@@ -10,16 +10,38 @@ for `CHANGELOG.md`; a decision stays as one line where open work depends on it. 
 
 ## The Editor beside the Construction Set (checked in Ghidra, 2026-11-30)
 
+**How to ask Ghidra.** Static's Ghidra project `TES CS` holds `TES Construction Set.exe` and `Morrowind.exe`, both
+analyzed. The bridge's analysis tools do not reach a cloud session, so they are read over Ghidra's own HTTP server
+(`http://127.0.0.1:8089`, the endpoints of `/mcp/schema`, `program=` naming the file) from the built-in browser's
+page scripts: `search_strings`, `get_xrefs_to`, `get_assembly_context` (POST), `get_functions` (with
+`decompiled_code`), `read_memory`, `search_byte_patterns`. A table of names is found by searching for a pointer to
+one name (its address as four little-endian bytes); a big function's decompile can take 20 s. Nothing is written
+to the project. Facts only: no code from either program goes into Wraithguard.
+
+**Questions it can answer next** (most useful first):
+1. **What Build patch writes beside what the Construction Set saves**: the TES3 header (version, author and
+   description lengths, the master list), the order of records, which subrecords each record type gets and in
+   what order, what a deleted record keeps. Start from its save strings ("Begin Saving...", "Problem encountered
+   saving form").
+2. **The record dialogs' limits per type**: id and name lengths, the ranges its fields are clamped to (weight,
+   value, level, AI ratings, enchant points), the flags each type has, beside `53_wg_record_forms.js`.
+3. **Dialogue**: its condition functions (the dialogue window's list) and their limits (six conditions), beside
+   `56_wg_workflow.js`; what it does with a response over 512 characters on load (it cuts it) and what the game does
+   with one (`Morrowind.exe`: does it read past 512?); its "Matching IDs" warning on rename.
+4. **The script keywords below 0x1000** (`if`, `set`, `return`...) and each function's arguments, against
+   `editcore::mwscript::data` (the compiler: 0x560b80 looks names up, 0x55fb60 compiles expressions).
+5. **Morrowind.exe at run time**: what an interpreter limit stops (its script size, the local variables, the
+   stack), what a script's error does (the "RunFunction" errors), how it reads land with no LAND record, where it
+   looks for a mesh, a texture, a sound - to tell Lint and Verify what the game itself refuses.
+6. **Load and items**: the Construction Set fixes a count of 0 on load ("Count of 0 not allowed on items"); its
+   other load-time repairs (its "Fix the..." strings) are each a Verify check the Editor could make.
+7. The column names' case ("Cell Name", "Ref Count"; changes `cells_dom.test.js`'s goldens) and the path grid mode's
+   keys and limits.
+
 `TES Construction Set.exe` in Ghidra (Static's `TES CS` project; read over its HTTP server from the built-in
 browser: the bridge's analysis tools do not reach this session). Done: `CHANGELOG.md`, Unreleased, Changed.
 Facts only, no code taken. Open:
 
-- **Column names' case:** the Construction Set writes "Cell Name" and "Ref Count"; the Editor "Cell name" and
-  "Ref count" (`50_wg_editor_cells.js`). Changing them changes `cells_dom.test.js`'s goldens.
-- **A count of 0 on an item:** the Construction Set refuses it on load and asks to fix it ("Count of 0 not
-  allowed on items"); whether the Editor and Verify say so is not checked.
-- **Not compared yet:** the record dialogs' fields and limits per type, the script compiler's errors, what
-  saving writes (the header, the order of records), the path grid mode, and Matching IDs on rename.
 - **The script compiler's functions** (`editcore::mwscript::data`, MWEdit's table) against the Construction Set's
   own (its table of 445, opcodes 0x1000-0x11BC, ended by an "add new functions before this one" entry): every
   opcode and name matches, the aliases (`COC`, `COE`, `GetLOS`) too. Its spellings differ in case only
@@ -356,11 +378,13 @@ tes3 and merge_to_master come from `staticnation/tes3` and `staticnation/merge_t
 (`editcore::mwscript`) after running both on `MwEditScriptTest.esp`. PT, TR and OAAB still use
 the vanilla CS, so then:
 
-- Warn in Script Edit when a script would not round-trip through TESCS; mark the scripts a
-  patch recompiled; never recompile one it did not change.
+- Warn in Script Edit when a script would not round-trip through TESCS: started 2026-11-30
+  (`check::cs_refuses`: nesting, MessageBox length, volume, fades, weather; `GetPlayerViewSwitch`).
+  Left: mark the scripts a patch recompiled; never recompile one it did not change.
 - Tests: TESCS resolves an id against every script's locals first (`GetSoundPlaying "Drink"`
-  vs `bittercup`'s `drink`); a comma in the wrong place breaks silently in the CS. A corpus
-  where TESCS and MWEdit disagree (ask on the MMC).
+  vs `bittercup`'s `drink`); a comma in the wrong place breaks silently in the CS. Both can now be
+  read from `TES Construction Set.exe` in Ghidra (its expression compiler, 0x55fb60) instead of
+  waiting for a corpus; a corpus where TESCS and MWEdit disagree is still worth asking the MMC for.
 - Checker warnings (morromod.htm): `set x to x + 1` without parentheses; a local another
   script declares but this one does not; `SetHealth`/`Mod*` on a remote variable or missing
   `mycompanion.`; `StopScript ItsOwnName`; MWEdit's misses (`RemoteLocalVar` in targeted
