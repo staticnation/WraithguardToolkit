@@ -20,15 +20,34 @@ Facts only, no code taken. Open:
   allowed on items"); whether the Editor and Verify say so is not checked.
 - **Not compared yet:** the record dialogs' fields and limits per type, the script compiler's errors, what
   saving writes (the header, the order of records), the path grid mode, and Matching IDs on rename.
-- **CSSE** (MWSE's Construction Set extender, `CSSE.dll` of 2026-11-10, Static's copy; its settings are
-  `csse.toml`, its manual https://mwse.github.io/MWSE/references/general/csse/). The Editor already has its
-  layers with a Hidden layer that is not deleted, the Quick Menu's move-to-layer, QuickStart and world or local
-  turns. Different, Static's call: CSSE's Ctrl+N shows or hides layer N and Shift+N lights it; the Editor's
-  Ctrl+N keeps selection set N, N recalls it and Ctrl+Shift+N shows or hides layer N (`50_wg_editor_keys.js`).
-  Not compared yet: CSSE's Object Window filters (regex, case, and which fields are searched), its marking of
-  modified objects and INFOs, grid snapping on all axes or only the moved ones, scaling a selection together,
-  texture painting over the brush's radius, the render window's field of view (about 53 by default), and its
-  dark theme. Its source is in the MWSE repository: read it for facts, take no code.
+- **The script compiler's functions** (`editcore::mwscript::data`, MWEdit's table) against the Construction Set's
+  own (its table of 445, opcodes 0x1000-0x11BC, ended by an "add new functions before this one" entry): every
+  opcode and name matches, the aliases (`COC`, `COE`, `GetLOS`) too. Its spellings differ in case only
+  (`SetWerewolfAcrobatics`, `GetPCInJail`; the compiler ignores case), and its own entry is
+  `GetPlayerViewSwitch,` with a comma. Not compared yet: each function's arguments and flags (the compiler
+  reads the table at 0x560b98-0x560daf: start there), the keywords below 0x1000 and the error messages.
+- **CSSE** (MWSE's Construction Set extender, `CSSE.dll` of 2026-11-10; its source is `subset sort\MWSE-master\CSSE`,
+  MIT: read it for facts, take no code; settings in `csse.toml`, defaults in `Settings.h`). Compared 2026-11-30.
+  Already the same: world-axis turns by default, Alt-drag onto a surface with a snap axis, texture painting over
+  the brush's radius, `[`/`]` for the brush size, Ctrl+F to the filter, a Hidden layer and Restore. The Editor
+  has more: search every field with path syntax and Replace, the land tools of `87_wg_land_qol.js`, Physics and
+  prefabs in the Quick Menu. Static's calls, most useful first:
+  1. The Object Window's plain filter searches id, name and model; CSSE's searches script, enchantment, icon,
+     book text, NPC factions, effects and training too, with case and regex switches, and clears on a tab change.
+  2. Layers: CSSE's Ctrl+N shows or hides layer N and Shift+N lights it, two digits quickly for layer 10 and on;
+     the Editor's Ctrl+N keeps selection set N, N recalls it, Ctrl+Shift+N shows or hides layer N, no lighting key.
+     CSSE's Hidden layer cannot be removed; the Editor's layer panel removes it like any other.
+  3. Grid snap: CSSE's default snaps x, y and z on a free drag (its newer mode only the axes moved, as the Editor
+     does); Ctrl held snaps, and the wheel steps the grid (8-512) and the angle (5, 15, 30, 45, 90).
+  4. Scaling a selection together, keeping its spacing (CSSE's Quick Menu switch, off by default).
+  5. Marks: CSSE tells modified from a master, new and deleted apart, in the Object Window and the dialogue, with
+     a "modified only" filter; the Editor marks the patch's own changes and the deleted.
+  6. Land: F and S for flatten and smooth, Ctrl+right-click takes the texture under the cursor, the color brush's
+     blend modes (mix, darken, lighten, multiply, screen, add, subtract).
+  Also in CSSE: the Quick Menu's hide water, align, randomize turns and scale, test from the camera; QuickStart
+  keeps the data files and the active file; a dark theme; icon overrides; crash dumps; a resizable dialogue
+  window that keeps its column widths; F1 Use Report and Ctrl+F2 to a door's marker. Its field of view (53.13)
+  and the Editor's (48 degrees vertical) may not be the same measure: check the axis before comparing.
 
 ## Security audit (2026-11-20, and the second of 2026-11-23)
 
