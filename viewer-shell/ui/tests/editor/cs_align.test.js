@@ -21,7 +21,9 @@ module.exports = async (t) => {
   });
   const { w, d } = p;
   const E = w.WgEditor;
+  let hints = 0; w.App.syncVpHint = () => { hints++; };
   await E.enter();
+  t.ok(hints === 1, 'entering the Editor sets the render window\'s hint (its own: Ctrl+wheel steps the snap)');
 
   // The snap defaults (no saved preferences here).
   t.ok(E.grid === 64 && E.angle === 45, 'snap defaults are the Construction Set\'s: ' + E.grid + ' units, ' + E.angle + ' degrees');
@@ -76,4 +78,6 @@ module.exports = async (t) => {
   E.record = { tag: 'BOOK', id: 'bk' };
   await E.change('editSet', { path: 'text', value: 'x'.repeat(2000) });
   t.ok(warned() === n, 'a book\'s text is not a response');
+  E.leave();
+  t.ok(hints === 2, 'and leaving it sets it back');
 };

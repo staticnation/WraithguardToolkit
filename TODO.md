@@ -26,6 +26,17 @@ Facts only, no code taken. Open:
   (`SetWerewolfAcrobatics`, `GetPCInJail`; the compiler ignores case), and its own entry is
   `GetPlayerViewSwitch,` with a comma. Not compared yet: each function's arguments and flags (the compiler
   reads the table at 0x560b98-0x560daf: start there), the keywords below 0x1000 and the error messages.
+  The Construction Set looks a name up exactly (case aside), so with that comma it cannot compile
+  `GetPlayerViewSwitch` at all; the Editor's compiler warns it does not work and compiles it (`F_BAD`).
+- **What the Construction Set's compiler refuses that the Editor's compiles** (its error messages, 147, read
+  2026-11-30; arguments are checked by hand per function in its expression compiler at 0x55fb60, so the
+  messages stand for the checks). The same: 9 MessageBox variables and 9 buttons at most (it counts the quoted
+  strings with the message), 255 local variables. The Editor's compiler (MWEdit's) does not check, and the
+  Construction Set refuses: `if` or `while` nested 10 deep (9 is the most); MessageBox text over 512 bytes; a
+  sound's volume outside 0 to 1; FadeTo's alpha outside 0 to 100 and a fade time outside 0 to 10; weather
+  chances that do not total 100. A script with any of these saves from the Editor but the Construction Set
+  will not compile it when the plugin is opened there. Static's call: warnings in `editcore::mwscript`
+  (the MWEdit test plugin is held byte for byte, so warnings, not errors).
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT: facts only). Its six differences were built on 2026-11-30
   (`CHANGELOG.md`, Unreleased, Added). Open from them:
   - Needs the engine: a deleted flag on `editTopic`'s responses (to mark deleted responses red), a plugin's master

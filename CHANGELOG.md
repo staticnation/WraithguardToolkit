@@ -68,6 +68,8 @@
 - **Land:** F picks Flatten and S Smooth; Ctrl+right-click on the ground takes its texture to paint with; the color
   brush blends: Mix, Darken, Lighten, Multiply, Screen, Add, Subtract. `editor/land_csse.test.js`; the Land panel's
   goldens gain the Blend row.
+- **The render window's hint says the Editor's mouse keys while the Editor is open** (`vp.editor`: select, move
+  with Z to lift, Shift to turn, Q, and Ctrl+wheel stepping the snap, which no longer moves the pivot there).
 
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
 

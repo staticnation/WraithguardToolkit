@@ -899,6 +899,8 @@ function boot(){
     const wasd=App.R && App.R.nav==='wasd';
     const walk=App.R && App.R.walk;
     const src = (typeof WgLand==='object' && WgLand.on) ? $('#vphintLand')
+      // The Editor's own (its Ctrl+wheel steps the snap, not the pivot).
+      : (typeof WgEditor==='object' && WgEditor.on && !walk) ? $('#vphintEditor')
       : walk && !App.paintMode ? $('#vphintWalk')
       : wasd
       ? (App._flying ? $('#vphintWasdFly')

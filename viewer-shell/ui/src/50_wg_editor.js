@@ -309,6 +309,7 @@ const WgEditor={
     // One view mode at a time: the Land view's last stroke goes to the patch first.
     if(typeof WgLand==='object' && WgLand.on) await WgLand.leave();
     this.on=true;
+    if(App.syncVpHint) App.syncVpHint();
     this.loadPrefs();
     this.hookTints();
     document.body.classList.add('wgEditMode');
@@ -333,6 +334,7 @@ const WgEditor={
 
   leave(){
     this.on=false;
+    if(App.syncVpHint) App.syncVpHint();
     this.stopPoll();
     if(typeof WgPath==='object' && WgPath.on) WgPath.stop();
     if(App.R && App.R.setSelection) App.R.setSelection(null);
