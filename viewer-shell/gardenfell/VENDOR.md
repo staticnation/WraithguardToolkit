@@ -19,6 +19,7 @@ What this folder is, so nobody edits it by accident.
 - **Updating**: replace the seven crates and the two data files from his new source,
   re-apply `patches/`, regenerate the hashes below
   (`find . -type f ! -name VENDOR.md ! -name Cargo.toml ! -name Cargo.lock ! -path './target/*' ! -path './fixture/*' ! -path './patches/*' -print0 | sort -z | xargs -0 sha256sum`).
+  `patches/check_series.sh` checks the series: every patch reverses cleanly, newest first, forward again gives `crates/` byte for byte, and the hash list below matches the tree.
 
 ## Tests
 
@@ -31,8 +32,8 @@ these crates.
 
 ## Patches carried
 
-Applied to the files under `crates/` (the hashes below are upstream's originals, so these
-files differ from their hash on purpose). With neither hook set, his engine reads exactly
+Applied to the files under `crates/` (the hashes below are of the files as they stand here,
+patches in; a file no patch touches is upstream's, byte for byte). With neither hook set, his engine reads exactly
 as before (his tests: all pass, as unpatched).
 
 - `patches/0001-world-record-typer-hook.patch`: `gardenfell_world::world::set_record_typer`,
@@ -111,7 +112,7 @@ Greatness7's `tes3` crate reads, and Robin's code runs on what it read.
   room for one (`RefHistory::supplied`). The first timers and the sizings went in with
   4.5.0's merge work (2026-10-18) without a patch, which is why 0006 stopped reversing
   cleanly: the sizing sits inside 0006's lines. Made against the file as of commit
-  1a21c43 (this list's hash); the series 0001-0014 now reverses to it exactly (checked
+  1a21c43 (its hash then); the series 0001-0014 now reverses to it exactly (checked
   2026-10-19). What the merge does is unchanged. Tests: the boot check
   (`ui/tests/boot.js`, the parts named).
 
@@ -149,9 +150,6 @@ Greatness7's `tes3` crate reads, and Robin's code runs on what it read.
   rule (`patch -R`), the file is gone from `patches/`, and `ordercore::refs`, the Editor's
   warnings and `ref_cases.json`/`move_cases.json` follow it again. 0017 is not a number to reuse.
 
-- `patches/0008-followup-preserve-part-tracks.patch` is already inside 0008 (and sorts
-  before it, so a `for p in patches/0*.patch` would stop on it): delete it.
-
 0001-0011 are offered to Robin (0012-0016 and 0018 onward not yet; 0017 withdrawn; the 2026-10-19 zip has 0001-0014), with `patches/NOTES-FOR-ROBIN.md` saying why each.
 Applied in order to his 18hu source they give exactly the files here (checked); his
 tests: 503 pass with his fixture (his 491 and 12 of ours). Only 0006 and 0009 add
@@ -187,10 +185,12 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   (`nif.rs`, `omw_shader`): OpenMW draws no colour for it, it bends the scene behind by the
   texture, a normal map; painted as a surface it was a sheet of rainbow. Test:
   `crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs` with the mesh in
-  `tests/fixtures/tr_water_sqstat512.nif` and `oaab_ripples.nif` (OAAB's ripples: `Circle` +
-  `Distortion`).
+  `tests/fixtures/tr_water_sqstat512.nif`. The patch also carries `tests/fixtures/oaab_ripples.nif`
+  (OAAB's ripples: `Circle` + `Distortion`), which 0022's `autoplay_tests` read. The two
+  fixtures are binary files in the patch (`git apply`, not `patch`).
 
-- `patches/0021-creature-controllers-follow-the-kf-clip.patch`: `bind_kf` also re-times the file's
+- `patches/0021-creature-controllers-follow-the-kf-clip.patch` (carries its two fixtures as binary
+  files, `git apply`, not `patch`): `bind_kf` also re-times the file's
   own `NiVisController`s and `NiGeomMorpherController`s that span the idle clip (`follow_clip`):
   the clip's window, looping, or the still instant when nothing loops - what the `.kf`'s timings
   say, for every creature (TR's bonelord: hood on 0.07-18.5 s, robe 18.4-20.6 s, idle 0.083-3.333 s,
@@ -252,6 +252,13 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `crates/gardenfell-world/tests/wraithguard.rs` `the_hull_pose_hook_is_asked_whether_the_mesh_is_biped`; Wraithguard's own,
   `a_biped_hull_is_posed_by_the_base_idle_and_any_other_by_its_own_kf` (`viewcore/src/models.rs`). Not offered to Robin yet.
 
+- `patches/0027-tes3-forged-leveled-list-count.patch`: `LeveledItem` and `LeveledCreature` read `INDX`
+  (the entry count) as at most the number of subrecords in the record when they size the list
+  (`.min(rec.subs.len())`); a forged `0xFFFFFFFF` asked `reserve` for 137 GB and a refused
+  allocation aborts the process (the audit of 2026-11-23). The entries read, and the count written
+  back, are the same. Test: `forged_count` in `leveleditem.rs`. It went into the files directly on
+  2026-11-23 and was not a patch until now. Not offered to Robin yet.
+
 ## File hashes (SHA-256)
 
 ```
@@ -286,7 +293,7 @@ d39192e12e1fd61c62c2637b670c19fb1fd49feeb923428637e9da2390068cc6  ./crates/garde
 44090c2228c2b37006b9a84569e90ce2efb4309b17ad94eacc9ea80e7dedb944  ./crates/gardenfell-install/src/mge.rs
 b6f34ad9a75666467c6a5450ae8c416ec99eceb8bfd68f6012c51e8e274f6c48  ./crates/gardenfell-install/src/plugins.rs
 5a0c042bdfd4bf170db1424378e5822859e5697f2ac5bbb1fe705aa9aa61eaaf  ./crates/gardenfell-install/src/renderer.rs
-c5030f338d1a95b67a239466bf9c27aa94c3aafbbca35288f8c06cd7831e298a  ./crates/gardenfell-install/src/vfs.rs
+80a5c91950973850c0822c809bf5eb85f05ceb6b9544f981008dcdd7c73033db  ./crates/gardenfell-install/src/vfs.rs
 98ed3a80d6edeec714e56938683a334bfe8ae98544e13cff82565661dfaba7e6  ./crates/gardenfell-install/src/weather.rs
 ed605b6e092197c3c157b9c688fc51dbe02ca51bed132c27044fbb7a921cef3d  ./crates/gardenfell-install/tests/layout.rs
 d2f5c3a7cd38a47edcdf4998e4f2cdd52d210b386dde300ef99f1473a53b5915  ./crates/gardenfell-install/tests/mge.rs
@@ -314,8 +321,9 @@ df3d99199e54c912ea8d8caa1fc75b773b4657144a1cc5ab3fc3b353a7c94f0d  ./crates/garde
 9ea419cae64f17920b0351bedd8fad4981de144cdbc4d6dfe797059e4c271fd3  ./crates/gardenfell-nif/src/lib.rs
 63e76a149f847f232ea7676eab9485fcc9ca48de0a0676b71d0c3fa2b913c9e1  ./crates/gardenfell-nif/src/meshscan.rs
 c657bf8dab46486df8c840c32d58ab2f2ece0fc5bfaf21f2c88562e3e8fb32b6  ./crates/gardenfell-nif/src/netimmerse/check.rs
-548ac5f0f708d61ca582ce6019d92f85ac603b267314bd32e91fd7552ebcaaef  ./crates/gardenfell-nif/src/netimmerse/mod.rs
-71df4465c9527dc32b8a3fd0647368e3b84c717230bf6c4a0f70b5055062235b  ./crates/gardenfell-nif/src/netimmerse/stream.rs
+8e24d06dbdbe3164957687d2ccfb8b6d3a838d1834b9b71c9ca5c5fc85509bc3  ./crates/gardenfell-nif/src/netimmerse/mod.rs
+2e2fbdb63e3ad22b0953833f77ce7ead0025af33a3208e42c9aeb88fd44a7f2b  ./crates/gardenfell-nif/src/netimmerse/repair.rs
+f359edbff017e4ea348cf13c72ebae1cc8889c58d5e020a1ce4978a0ab74f341  ./crates/gardenfell-nif/src/netimmerse/stream.rs
 d4f5768b1f63f7b7f1077491f5184cbb4fc85f069a3ac3c14b6078ed53eea90c  ./crates/gardenfell-nif/src/netimmerse/types/avoidnode.rs
 71474df93de31ecd91baa1892f6e156cc28e3c7ab0d0a94eae6c7f3bc3807c6f  ./crates/gardenfell-nif/src/netimmerse/types/brickniextradata.rs
 21f4716c8bbcc2ecd4775e9eb48c1231cd0de596046ebfb9bfbab34243d8a147  ./crates/gardenfell-nif/src/netimmerse/types/bsmirrorednode.rs
@@ -357,7 +365,7 @@ f2ae5526cd4842f23bffe26ccbe032204b1eb653ab3b6aa32851a13563434819  ./crates/garde
 dd68de7b95f7ce14be29a156fa57cf56861f4ba1c4560ae44cfc1a024cf8ee9d  ./crates/gardenfell-nif/src/netimmerse/types/nifltanimationnode.rs
 373f30af2e379980fca66be33912e9f81db41bfee0b1b4963a7975c35ce5b23c  ./crates/gardenfell-nif/src/netimmerse/types/nifogproperty.rs
 a2ea832e5715b0cef51f60866b164be74439f91c09d60c7bace64f69bfb5b572  ./crates/gardenfell-nif/src/netimmerse/types/nigeometry.rs
-e9d07a08f75f6f4fa34c1fedf29430f3e7cadc3de26540bc43163cca64b5434a  ./crates/gardenfell-nif/src/netimmerse/types/nigeometrydata.rs
+fe4b88f37031f2698fe3bf28a80b18e29a9667908e78bbe3e013cd917736bb35  ./crates/gardenfell-nif/src/netimmerse/types/nigeometrydata.rs
 6a801e4eeaab7cd4abd563a8a2cfead953b9eb3828c3551f3f76ab308f9bbb38  ./crates/gardenfell-nif/src/netimmerse/types/nigeommorphercontroller.rs
 1d2afcb9402017d0472618224888eaf706ec7bd0761b6b8d7d7f1b0763b7a93f  ./crates/gardenfell-nif/src/netimmerse/types/nigravity.rs
 828d881924d8783261d0156f6ca3f6ddd3d1b3863a4989ea0697eee351adc1a3  ./crates/gardenfell-nif/src/netimmerse/types/nikeyframecontroller.rs
@@ -442,21 +450,29 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-f72acf566a941f7bf147d97afb844958e2a471972cc409d96dba9ce357dd0e18  ./crates/gardenfell-nif/src/nif.rs
-6289a8312ff16f8d76eed033a619c8e9ddc5ab1b6c430f9e13f48ceed75d0cd3  ./crates/gardenfell-nif/src/nif/skeleton.rs
-0818c83e4e4db50f37e22fac46b1f365cf6585863b4c93c176f0419ec1e986ad  ./crates/gardenfell-nif/src/triorder.rs
+5a4b6c8275866ed3e7b79486902262cbd12b4e3c3421eaf1f6a6c99b93f1609f  ./crates/gardenfell-nif/src/nif.rs
+757908c400f837c36284f7d14e65e10b01ea652b3bb1fd89bbd2e229ad38dbe5  ./crates/gardenfell-nif/src/nif/skeleton.rs
+5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
 d8a59cde33051f5d7d47fb4dcebe2be9bdfd1ef794d0afb614ebef7dcb0d2121  ./crates/gardenfell-nif/tests/detail.rs
+5f32b05bc56bf7cf0e1ccc813619b4b3288e864456e641471603124188c8b4a1  ./crates/gardenfell-nif/tests/fixtures/oaab_ripples.nif
+033bc93dfa233d9d8710239a13a471fdc5bfa70a4c4201a18a4ac6a5cc1dc06f  ./crates/gardenfell-nif/tests/fixtures/tr_water_sqstat512.nif
+074978c3b61c26c0578df39fdf59b0390f076ed927828d9f645f09fbebecc672  ./crates/gardenfell-nif/tests/fixtures/xtr_cr_bonelord_grt_01.kf
+b1caa15d442b363682bdbde29c7bc6ffcbcf0f64b9ca2db9f39365355873c653  ./crates/gardenfell-nif/tests/fixtures/xtr_cr_bonelord_grt_01.nif
 e30c116ff6bd7cb1f4618a3da8110e70e0c62a5518fddef28fc31ea2fef57f80  ./crates/gardenfell-nif/tests/round18bg.rs
 6378b38ff801afdaf4b1ce4e16e8ce60b09d25cf4d6f5ec7dac95d012db492ac  ./crates/gardenfell-nif/tests/round18bh_scan.rs
 69d0ead8975448745bbb6db10323914764456f3852bcf461912d62b2f0c675f0  ./crates/gardenfell-nif/tests/round18gi.rs
 fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/gardenfell-nif/tests/round18r.rs
 29d43a0c27579ca3d68ec8c5f8b4c4eeb38ac50c24a700918aa0a84867609a5b  ./crates/gardenfell-nif/tests/triorder.rs
+1791007233a0f0cfa2d0f8d1ec2548d9c0e305c61328d1ca528d09b7e0f73312  ./crates/gardenfell-nif/tests/wraithguard_glam_face.rs
+1e5d2a5689516eee7b633f9b02669eda13465a380dc9649e947bbf5a9bb8b1d7  ./crates/gardenfell-nif/tests/wraithguard_kf_clock.rs
+4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
+153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE
 bc925898405c1ecb288d5573e4780a5f386e3797a7924bc37cae5da6f0543d7a  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
-286141f551d83bdee639f1d318bca437fafdb8488519044921be46e1be612f31  ./crates/gardenfell-tes3/src/land.rs
+d6bec0e973996b1a711ec4cdbe66dbe80328392627745288cc7d58a0d11994ff  ./crates/gardenfell-tes3/src/land.rs
 39c2358f6ff69ab48aafb4aa0bd652e669dd3129ec1fcda7ea2ab2579adea056  ./crates/gardenfell-tes3/src/lib.rs
 5beff5ae80301e70811968b2c9cdb9502c71060693b3c48a5a68751061cd71a0  ./crates/gardenfell-tes3/src/records.rs
 ba9c1e867f546093ef0496e0618a0ef2e163ba3a0309098f05817a6a797f938a  ./crates/gardenfell-tes3/src/tes3/bytes.rs
@@ -491,8 +507,8 @@ fa3ea66b80c4500b9f832a5c21e8cd1648ede58bb35135c57dc3f49b1075a8f5  ./crates/garde
 b5e48f93c9125fe89f7aa6372163daa91ca2640392364a660b090a455c767581  ./crates/gardenfell-tes3/src/tes3/types/ingredient.rs
 b698c5ff979ddd4a7e191c467caa4616d48f8e978f927c173ab2dcf40d1dae82  ./crates/gardenfell-tes3/src/tes3/types/landscape.rs
 b435fa72a24d64f8d917f1d014488e92292193b9289b087b3a0def03572ceecc  ./crates/gardenfell-tes3/src/tes3/types/landscapetexture.rs
-45907f30a36f963b5914379c6ea5784bddb9b3fc49343484e8c76d8145a2feaf  ./crates/gardenfell-tes3/src/tes3/types/leveledcreature.rs
-1634ac043dd44a5963d3772bcd1b771706fd74d0cc46395aa808e340efc74237  ./crates/gardenfell-tes3/src/tes3/types/leveleditem.rs
+b7f24f7470e8bf3744e169a1dba9e09c6cee4200d96760090e9a786843724dd1  ./crates/gardenfell-tes3/src/tes3/types/leveledcreature.rs
+447feaab3c0d43aeed8567d63de5230a87fc5e8074d894710b5eae37f19df38a  ./crates/gardenfell-tes3/src/tes3/types/leveleditem.rs
 06530da5673b6f91985b11eb30ce8099f31d6eea74c5b34ead69b3f4221ce4c8  ./crates/gardenfell-tes3/src/tes3/types/light.rs
 80e80e1e874c47ee963b1b30848513043121e54f1f1c05d3a6c31512a61f9122  ./crates/gardenfell-tes3/src/tes3/types/lockpick.rs
 1176befb3abbe73c58b0e93c126bef338ede1149cff7b83c159c91a977745e93  ./crates/gardenfell-tes3/src/tes3/types/magiceffect.rs
@@ -532,7 +548,7 @@ cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/garde
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-38f017fbb33e28106633719a7d567e96409443e07e1239945f51c4ce347a1687  ./crates/gardenfell-world/src/world.rs
+38772cb784f8843c7ed9d65cd7de7044cd030727bcb731f64c3aa5bf261871fb  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs
@@ -548,7 +564,7 @@ a7fbe4eecdb2298060d17ac03539c673a438adb3cf3d7b28af8583c33473fb8e  ./crates/garde
 8bf071b88842c9fe562d11e3abb13bbf214be1566a47a75d3e50d0c02589fdbd  ./crates/gardenfell-world/tests/round18gn.rs
 4cea276da50fd634788dd807a8d03bd81e56c388f109dc183f2230aa8b05ae26  ./crates/gardenfell-world/tests/round18gq.rs
 409e6b9ad6a2cfc4697d65409c70ae41f4052d5ddbb547bd178d311b919a3eb2  ./crates/gardenfell-world/tests/skin.rs
-591d301c56fb5630febb263bcba2a3611385cd34b20e0e678c0c52ce10c5ce8e  ./crates/gardenfell-world/tests/wraithguard.rs
+0fdd8269ad79d81bb5b93151941599c03d89f352f862da0ad119b095a312c4a9  ./crates/gardenfell-world/tests/wraithguard.rs
 056e4236cf6e5edd09264f3049149a9b093a13c47943d48d921a8fa443b366f5  ./languages/gardenfell.en.toml
 f78d123dedd626ccace2be6b542c185a094618f1d9dc9404d1b2a4910452ab94  ./page-source/catalog.json
 ```
