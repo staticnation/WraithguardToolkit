@@ -20,7 +20,13 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   Preferences dialog, Fix invalid points, copy and paste of a selection, Use Report.
 - `r3.md` (R3): the deleted topic's stub, spell and ingredient effect forcing, the render window's field of view,
   its keys, Test/Fix all path grids, weapon types 128 to 255.
-- `r4.md` (R4): a reference moved by one plugin and edited by a later one (Phase 2b); interior cell names match
-  whatever their case (Phase 2c).
+- `r4.md` (R4): a reference moved by one plugin and edited by a later one (Phase 2b; its duplicate-copy case for an
+  interior or far destination is corrected by r5); interior cell names match whatever their case (Phase 2c).
 - `r5.md` (R5): which cell record carries a move on save and when two copies arise, weapon types 128 to 255 in the
   game, and the game's camera field of view.
+- `r6.md` (R6): which NIF versions the game reads, two roots in one file, and the walk velocity.
+- `r7.md` (R7): how `GetFactionReaction` compiles (opcode 0x1153) in the Construction Set and how the game reads it.
+- `r8.md` (R8): the game's NPC AI rules: greeting, fleeing, starting a fight, wander and idle.
+- `r9.md` (R9): actor movement speed, how the Hello voice line is picked, and head tracking.
+- `r10.md` (R10): the female base animation, `GetEffect` and `Cast`, the combat core (hit chance, block, damage,
+  fatigue), a Choice in a dialogue result, and Set/Mod on another reference.
