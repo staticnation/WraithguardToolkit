@@ -1055,7 +1055,7 @@ const WgUI={
       k('Link the selected in a chain / unlink them', 'J / U'), k('Delete as Delete does', 'Backspace'),
       k('Undo / redo', 'Ctrl+Z / Ctrl+Y'), k('Let go / leave the mode', 'Esc'),
       {head:'Windows'},
-      k('Edit record', K('record','F2')), k('Edit reference', K('reference','F3')), k('Filter the Object Window', K('filter','Ctrl+F')),
+      k('Edit record', K('record','F2')), k('Edit reference', K('reference','F3')), k('Use Report of the selected object or record', K('uses','F1')), k('Filter the Object Window', K('filter','Ctrl+F')),
       k('Show / hide layer N', 'Ctrl+Shift+N'), k('Close the dialog or menu', 'Esc'),
       {head:'Placing'},
       k('Drag a record into the render window', 'Drag'), k('At the view\'s pivot', 'Right-click a record'),

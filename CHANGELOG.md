@@ -129,6 +129,13 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **F1 opens the Use Report** for the selected object, or the Object Window's selected record, as CSSE's (remappable,
+  Keys panel). Test: `cs_keys.test.js`; the Keys panel goldens.
+- **Verify: a weapon type the game cannot handle** (`r5.md` 2), read from the record's own bytes, which the reader
+  hides: 14 to 127 are forced to ShortBladeOneHand by the game and the Construction Set; 128 and up are read as
+  negative and index the game's tables out of range, likely a crash when the weapon hits.
+- **Script Edit's statement-form id checks compared with the Construction Set's** (`r1_compiler.md`, "Wraithguard
+  compared"): the compiler already refuses every missing id the CS does; its leveled-list warnings now quote the CS.
 - **The clipboard keys are the Construction Set's** (Static, 2026-11-30; `r3.md` 4): Ctrl+C copies the selected
   references, Ctrl+X cuts (a door or travel marker or a blocked reference is copied, not deleted), Ctrl+V pastes them
   all in front of the camera (where the view's center meets the scene), Ctrl+Shift+V pastes the first, Ctrl+D copies

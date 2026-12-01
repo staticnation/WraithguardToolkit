@@ -761,6 +761,19 @@ pub fn record_checks(
     out
 }
 
+/// A weapon whose raw type word (`WPDT` offset 8) is above 13. The `tes3` crate reads such a type as 0, so the
+/// record cannot show it: this takes the file's own. 14 to 127 the game and the Construction Set reset to
+/// ShortBladeOneHand with a message; a byte of 128 or more passes their signed check as a negative number and
+/// indexes tables unchecked (`cs-ghidra/r5.md` 2, `r2_load_prefs.md` 2).
+pub fn weapon_type(key: &str, raw: u16) -> Option<Value> {
+    let why = match raw {
+        0..=13 => return None,
+        14..=127 => "the game and the Construction Set force it to ShortBladeOneHand",
+        _ => "the game reads it as a negative type and indexes its tables out of range: likely a crash when it hits",
+    };
+    Some(finding("warning", "Weapon", "WEAP", key, "data.weapon_type", format!("weapon type {raw}: {why}")))
+}
+
 /// An item whose enchantment costs more than the item can carry (its enchantment points
 /// times `fEnchantmentMult`).
 pub fn enchant_capacity(tag: &str, key: &str, record: &Value, cost: Option<i64>, mult: Option<f64>) -> Vec<Value> {
@@ -1477,6 +1490,17 @@ impl Editor {
     }
 
     /// A script's compile errors and Script Edit's errors, as findings.
+    /// The raw type word of a weapon the patch carries, from the file of the plugin whose version the game
+    /// uses (`files` holds each plugin's weapons, read once); `None` for a weapon only the patch makes.
+    fn raw_weapon_type(&self, found: &Found, files: &mut HashMap<String, Option<HashMap<String, u16>>>) -> Option<u16> {
+        if found.new || !found.key.is_ascii() {
+            return None;
+        }
+        let plugin = found.winner();
+        let types = files.entry(plugin.to_lowercase()).or_insert_with(|| self.session.weapon_types(plugin));
+        types.as_ref()?.get(&found.key.to_lowercase()).copied()
+    }
+
     fn script_findings(&self, found: &Found, record: &Value) -> Vec<Value> {
         match self.script_view(found, Some(&text(record.get("text")))) {
             Err(e) => vec![finding("warning", "Script", &found.tag, &found.key, "text", format!("not checked: {}", e.0))],
@@ -1515,6 +1539,7 @@ impl Editor {
         let effect_lookup = |name: &str| bits.get_or_init(|| self.effect_bits_of_order()).get(name).copied();
         // Skin parts by (race, sex, vampire, part), for the Construction Set's one default each.
         let mut skins: HashMap<(String, bool, bool, String), String> = HashMap::new();
+        let mut weapon_files: HashMap<String, Option<HashMap<String, u16>>> = HashMap::new();
         let mut infos: Vec<String> = Vec::new();
         let mut journals: BTreeSet<String> = BTreeSet::new();
         for entry in self.pending() {
@@ -1528,6 +1553,11 @@ impl Editor {
             findings.extend(missing_ids(tag, key, rtype, &record, &exists));
             findings.extend(leveled(tag, key, rtype, &record));
             findings.extend(record_checks(tag, key, rtype, &record, file_exists, sound_problem, Some(&effect_lookup)));
+            if tag == "WEAP"
+                && let Some(raw) = self.raw_weapon_type(&found, &mut weapon_files)
+            {
+                findings.extend(weapon_type(key, raw));
+            }
             if tag == "BODY"
                 && let Some(slot) = skin_slot(key, &record)
             {
@@ -1850,6 +1880,73 @@ mod world_tests {
         assert!(said.iter().any(|m| m.starts_with("the NPC ghosted is placed 2 times (in Balmora, Elsewhere)")), "{said:?}");
         assert!(found.iter().all(|f| f["tag"] == "NPC_" && f["level"] == "warning"));
         assert_eq!(ed.verify(None)["findings"].as_array().unwrap().iter().filter(|f| f["tag"] == "NPC_").count(), 3);
+    }
+
+    /// One `WEAP` record's bytes: its id and a 32-byte `WPDT` with the type word at offset 8.
+    fn weap_bytes(id: &str, kind: u16) -> Vec<u8> {
+        let mut name = id.as_bytes().to_vec();
+        name.push(0);
+        let mut wpdt = vec![0u8; 32];
+        wpdt[8..10].copy_from_slice(&kind.to_le_bytes());
+        let mut body = Vec::new();
+        for (tag, data) in [(b"NAME", name), (b"WPDT", wpdt)] {
+            body.extend_from_slice(tag);
+            body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            body.extend_from_slice(&data);
+        }
+        let mut out = b"WEAP".to_vec();
+        out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        out.extend_from_slice(&[0u8; 8]);
+        out.extend_from_slice(&body);
+        out
+    }
+
+    #[test]
+    fn a_weapon_type_the_game_cannot_handle_is_read_from_the_file_and_warned_of() {
+        let dir = std::env::temp_dir().join(format!("wg_weapon_types_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("Weapons.esp");
+        let kinds = [("w_ok", 5u16), ("w_forced", 20), ("w_crash", 200), ("w_wide", 300)];
+        std::fs::write(&path, kinds.iter().flat_map(|(id, k)| weap_bytes(id, *k)).collect::<Vec<u8>>()).unwrap();
+        // The typed record reads every one of them as a type the crate knows (0 for what it cannot name).
+        let records: Vec<Value> = kinds.iter().map(|(id, _)| json!({"type": "Weapon", "id": id, "name": id, "data": {"weapon_type": "ShortBladeOneHand"}})).collect();
+        let session = Session::with_reader(
+            vec![("Weapons.esp".to_string(), path.clone())],
+            Box::new(move |_, tag| {
+                if tag == "TES3" {
+                    return Ok(vec![json!({"type": "Header", "masters": []})]);
+                }
+                Ok(if tag == "WEAP" { records.clone() } else { Vec::new() })
+            }),
+        );
+        let mut queue = PatchQueue::new();
+        for (id, _) in kinds {
+            queue.add_whole(crate::queue::Selection { plugin: "Weapons.esp".into(), record_type: "Weapon".into(), key: id.into() });
+        }
+        let ed = Editor::new(session, queue, None);
+        let report = ed.verify(None);
+        let found: Vec<&Value> = report["findings"].as_array().unwrap().iter().filter(|f| str_of(&f["message"]).starts_with("weapon type")).collect();
+        let said = |id: &str| found.iter().find(|f| f["id"] == id).map(|f| str_of(&f["message"]));
+        assert_eq!(said("w_ok"), None, "{found:?}");
+        assert_eq!(said("w_forced").as_deref(), Some("weapon type 20: the game and the Construction Set force it to ShortBladeOneHand"));
+        let crash = "the game reads it as a negative type and indexes its tables out of range: likely a crash when it hits";
+        assert_eq!(said("w_crash"), Some(format!("weapon type 200: {crash}")));
+        assert_eq!(said("w_wide"), Some(format!("weapon type 300: {crash}")));
+        assert!(found.iter().all(|f| f["level"] == "warning" && f["tag"] == "WEAP"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_raw_weapon_type_is_the_word_at_offset_8_of_wpdt() {
+        let mut file = weap_bytes("a", 13);
+        file.extend(weap_bytes("B", 14));
+        file.extend(weap_bytes("a", 127));
+        let types = crate::session::weapon_types_of(&file);
+        assert_eq!((types["a"], types["b"]), (127, 14), "the last of an id counts, ids in lower case");
+        assert!(weapon_type("x", 13).is_none() && weapon_type("x", 0).is_none());
+        assert!(str_of(&weapon_type("x", 14).unwrap()["message"]).ends_with("force it to ShortBladeOneHand"));
+        assert!(str_of(&weapon_type("x", 127).unwrap()["message"]).ends_with("force it to ShortBladeOneHand"));
+        assert!(str_of(&weapon_type("x", 128).unwrap()["message"]).contains("likely a crash"));
     }
 
     #[test]

@@ -88,6 +88,15 @@ Object.assign(WgEditor, {
       const r=this._oriRecord;
       if(r && Ori.el && !Ori.el.hidden){ this.openRecord(r.tag, r.id, r.plugins); return true; }
     }
+    // F1, the Construction Set's Use Report: the object selected in the render window, else the Object Window's selected record.
+    if(K('uses') && !typing){
+      const sel=this.selected(), rec=sel? this.selectedRecord(sel) : null;
+      if(rec && rec.tag){ this.showUses(rec.tag, rec.id, null); return true; }
+      const rows=this.selectedRows? this.selectedRows() : [];
+      if(this.tag && rows.length){ this.showUses(this.tag, rows[rows.length-1], null); return true; }
+      toast('Select an object in the render window, or a record in the Object Window, first','warn',2500);
+      return true;
+    }
     if(K('reference') && !typing){
       const r=this._sel && this._sel.ref;
       if(r){ this.openRef(r); return true; }

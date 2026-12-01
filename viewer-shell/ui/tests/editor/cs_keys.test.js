@@ -161,5 +161,16 @@ module.exports = async (t) => {
   t.ok(R.cam.el === 0.3, 'T no longer, once remapped');
   key('KeyY', { key: 'y' });
   t.ok(R.cam.el > 1.5, 'the new key does it');
+
+  // F1: the Use Report of the selected object, else of the Object Window's selected record.
+  const used = []; E.showUses = (tag, id) => { used.push([tag, id]); return null; };
+  t.ok(w.WgKeys.label('uses') === 'F1' && w.WgKeys.ACTIONS.some((a) => a.id === 'uses'), 'F1 is in the Keys panel');
+  t.ok(key('F1', { key: 'F1' }) && used.length === 1 && used[0][0] === 'MISC' && used[0][1] === 'chair', 'F1: the Use Report of the selected object');
+  E._sel = null; E.tag = 'WEAP'; E._rowsSel = new Set(['iron dagger']); E._shown = ['iron dagger'];
+  t.ok(key('F1', { key: 'F1' }) && used.length === 2 && used[1][0] === 'WEAP' && used[1][1] === 'iron dagger', 'F1: the Object Window\'s selected record');
+  E._rowsSel = new Set();
+  t.ok(key('F1', { key: 'F1' }) && used.length === 2, 'F1 with nothing selected opens nothing');
+  w.WgKeys.map().uses = ['F4']; key('F1', { key: 'F1' });
+  t.ok(used.length === 2, 'F1 no longer, once remapped');
   E.leave();
 };

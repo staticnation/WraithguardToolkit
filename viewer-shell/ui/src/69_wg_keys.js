@@ -47,6 +47,7 @@ const WgKeys={
     {id:'searchAll', group:'Windows',  label:'Search everything, and replace',          def:['Ctrl+Shift+F']},
     {id:'record',    group:'Windows',  label:'Edit the record shown in ORI',            def:['F2']},
     {id:'reference', group:'Windows',  label:'Edit the selected reference',             def:['F3']},
+    {id:'uses',      group:'Windows',  label:'Use Report of the selected object or record', def:['F1']},
     {id:'verify',    group:'Patch',    label:'Verify what the patch carries',           def:['Ctrl+Alt+V']},
     {id:'toDoor',    group:'View',     label:'Camera to a door\'s marker (or a marker\'s door)', def:['Ctrl+F2']},
     {id:'testRun',   group:'Patch',    label:'Test in OpenMW',                          def:['Ctrl+F5']},

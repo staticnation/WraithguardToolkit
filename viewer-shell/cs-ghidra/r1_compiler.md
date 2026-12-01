@@ -144,3 +144,43 @@ So `if GetSoundPlaying "Drink"` compiles the second word as a variable, never as
 
 Columns: opcode, name, alias (CS table), statement_args, ref_prefix (always "any": no function check), basis (handler group gN in FUN_00559f30 at 0x559f30, "if" = reached by the range tests ahead of the switch, "inferred", "plain" = falls to the generic emit).
 Tokens (statement form, in order): `-` none; `val` number literal (first char below ':') or LOCAL variable; `float`, `int` number read by atof/atoi (names read as 0); `int?` `flag?` optional; `int*` any number of; `axis` first letter only; `refid` "Player" or an object with a placed reference; `id:item|spell|object|script|sound|topic|faction|region|race|cell|levc|levi` must exist in the loaded data (for `object` and `item` any record kind passes unless a kind is shown); `id:faction?` optional and unchecked; `cellname`, `filename` free text, not looked up; `qstr` quoted text; `restofline` the whole remainder; `animgroup` one of the 150 animation group names; `effectname` an sEffect GMST name; `dir0-3` integer 0..3; `float0-1`, `float(0,10]`, `int0-100` range-checked; `0/1` SetDelete; `int*10(sum=100)` ModRegion chances.
+
+## Wraithguard compared (2026-12-01)
+
+Statement-form id slots in `r1_signatures.tsv` against `editcore/src/mwscript/` (the compiler, a port of MWEdit's, and the checker in `check.rs`). Method: every slot was compiled in a probe with an id that exists in the right kind, an id nothing defines, and an id of another kind (a throwaway test, not kept), at the default message level.
+
+Result: Wraithguard's compiler already ERRORS on an id that does not exist, for every slot the CS looks up. No slot is left that the CS checks for existence and Wraithguard lets through, so no new existence warning was added. (At the "weak" message level the compiler reports the same as a warning.) What differs is the kind each side wants.
+
+| CS slot (statement form) | CS check and message | Wraithguard | Status |
+|---|---|---|---|
+| topic: AddTopic | DIAL record: "Dialogue topic %s was not found" | error "The object ID '%s' is not valid!" / "not a Topic type" | same |
+| topic: Journal, SetJournalIndex, GetJournalIndex | DIAL record (any dialogue type) | error unless the DIAL is a Journal type | Wraithguard stricter, kept |
+| script: StartScript, StopScript, ScriptRunning | SCPT: "Script %s was not found" | error, SCPT | same |
+| sound: PlaySound, PlaySound3D, PlayLoopSound3D, the VP forms, StopSound, GetSoundPlaying | SOUN: 0x6c7190 | error, SOUN | same |
+| item (any record): AddItem, Drop, PlaceAtPC, PlaceAtMe, PlaceItem, PlaceItemCell | any record: "Item %s was not found" | error when no record; any kind passes | same |
+| item (any record): RemoveItem, GetItemCount, Equip, HasItemEquipped, RepairedOnMe, HitOnMe, HitAttemptOnMe | any record | error unless the record is carryable | Wraithguard stricter, kept |
+| HasSoulGem, RemoveSoulGem, DropSoulGem, GetDeadCount | any record | error unless a creature (GetDeadCount: NPC or creature) | Wraithguard stricter, kept (the argument is an actor in the game) |
+| AddSoulGem | two ids, any record | first must be a `misc_soulgem_` MISC, second a creature | Wraithguard stricter, kept |
+| spell: AddSpell, RemoveSpell, GetSpell, RemoveSpellEffects, GetSpellEffects, ExplodeSpell, Cast (first) | any record: "Spell %s was not found" | error unless a SPEL | Wraithguard stricter, kept |
+| Cast target | any record: "Target ID %s was not found" | error unless NPC or creature | Wraithguard stricter, kept |
+| faction: SetFactionReaction, ModFactionReaction, GetFactionReaction | both must exist | error unless a FACT | same |
+| faction, optional: PCExpelled, PCRaiseRank, PCLowerRank, PCExpell, PCClearExpelled, PCJoinFaction, GetPCRank, GetPCFacRep, SetPCFacRep, ModPCFacRep | NO check, word copied as is | error when an id is given that no record has; the faction-typed ones (GetPCRank, GetPCFacRep, SetPCFacRep, ModPCFacRep) also error on a record that is not a FACT | CS does not check; Wraithguard errors, kept |
+| region: ChangeWeather, ModRegion | REGN: 0x6c58c0 | error, REGN | same |
+| race: GetRace | RACE: 0x6c54a0 | error, RACE | same |
+| cell: AIEscortCell, AIFollowCell, PlaceItemCell | CELL must exist: "Cell %s was not found" | error, CELL | same |
+| cellname: CenterOnCell, PositionCell | NOT looked up | error when no cell has the name | CS does not check; Wraithguard errors, kept |
+| cellname: GetPCCell, ShowMap | NOT looked up | no check (the argument takes any text) | same |
+| Say file | NOT looked up | the file must be a quoted string (an unquoted word is "does not accept a symbol"); the file is not looked up | CS does not check; Wraithguard errors, kept |
+| PlayBink, StreamMusic file | NOT looked up | PlayBink needs a quoted file; StreamMusic any | CS does not check; kept |
+| levc: AddToLevCreature, RemoveFromLevCreature, first | must be a LEVC: "Object %s on line %d must be a LeveledCreature" / "LeveledCreature %s was not found" | error unless a LEVC; the checker also names the CS's message | same |
+| AddToLevCreature, RemoveFromLevCreature, second | CREA, NPC_ or LEVC | error unless CREA or NPC_ (a LEVC inside a LEVC is refused) | Wraithguard stricter, kept |
+| levi: AddToLevItem, RemoveFromLevItem, first | must be a LEVI | error unless a LEVI | same |
+| AddToLevItem, second | any record except DOOR, ENCH, CREA, LEVC, ACTI, SPEL, BODY, STAT, CONT, NPC_: "Object %s on line %d is invalid type" | compiler passes any record that exists; the checker warns by kind ("the Construction Set refuses this: Object %s is invalid type") when the id's kind is known | the one kind rule the CS has and the compiler lacks: covered by the Script Edit warning (`cs_levlist`) |
+| RemoveFromLevItem, second | the same refused list | error unless carryable (stricter); the checker also warns by kind | covered |
+
+Left as they are, and not warnings:
+- **Placed reference** (not in the task's list): the CS wants the refid argument of StartCombat, GetDistance, AIActivate, AIEscort..., and the id before `->`, to be "Player" or an object with a placed reference ("NPC/Creature %s was not found", "Line %d function reference object "%s" not found"). Wraithguard checks that a record of the right kind exists, not that anything places it; a base object nothing places compiles in Wraithguard and is refused by the CS. Not warned: the compiler has no reference index (the Editor's session has one; wiring it in is separate work).
+- **GetFactionReaction amount**: the CS reads and requires a third word, an amount ("You need to enter an amount"), for all three of the faction-reaction functions. Wraithguard's grammar (MWEdit's) takes two ids for the Get form and refuses a third word, so no warning could be satisfied by Wraithguard's own compiler; not added.
+- Weak and strong message levels change only whether the compiler's id errors are warnings; the table is for the default level.
+
+What changed in code: only the wording of the leveled-list warnings in `check.rs` (`cs_levlist`) now follows "the Construction Set refuses this: <its message>" where the CS's text is known (invalid type; must be a LeveledCreature). Compiler output is untouched.

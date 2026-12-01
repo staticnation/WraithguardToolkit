@@ -11,19 +11,15 @@ not kept here, unless it is the only way an item gets closed.
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
-- **Weapon type above 13:** the `tes3` crate reads it as type 0 with no error (as the CS forces it), so the
-  original value cannot be seen to warn about; it would need the raw WPDT bytes.
-- **Script compiler:** the CS's statement-form id checks (topic, script, sound, item, spell, faction, region, race,
-  cell must exist) are mostly the Editor compiler's errors already; not compared one by one (`r1_signatures.tsv`).
-  Stray words after a statement's arguments are ignored by the CS (no check of the line's end).
+- **Script compiler:** stray words after a statement's arguments are ignored by the CS (no check of the line's end).
+  The id-slot comparison is done (`cs-ghidra/r1_compiler.md`, "Wraithguard compared"); left open there: the CS
+  wants a placed reference for a refid argument, and a third word for `GetFactionReaction`.
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Needs the engine: a deleted flag on `editTopic`'s responses (to mark them red), a plugin's master flag
     (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
     starts OpenMW in a cell, not at a position and facing).
-  - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report.
-- **Weapon types 128-255** are undefined behavior in the game (`r5.md` 2: unchecked tables; a likely crash on the
-  player's first hit for most). The `tes3` crate reads such a type as 0, so Verify can't see it without the raw
-  WPDT byte.
+  - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
+    via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
 - The game's own field of view is 75 degrees horizontal, hard-coded (`r5.md` 3); the Settings toggle offers the CS's
   53.13 degrees.
 - **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed

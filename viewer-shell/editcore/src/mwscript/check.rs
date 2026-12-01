@@ -331,12 +331,13 @@ fn cs_levlist(code: &str, name: &str, kinds: KindOf) -> Vec<String> {
     };
     let mut out = Vec::new();
     if let Some((id, kind)) = words.first().and_then(kind_of).filter(|(_, k)| k != want) {
-        out.push(format!("{id} is a {} record: the Construction Set wants {label} first in {name}", String::from_utf8_lossy(&kind)));
+        let said = if want == b"LEVC" { format!("refuses this: Object {id} must be a LeveledCreature") } else { "refuses it".to_string() };
+        out.push(format!("{id} is a {} record, and {name} wants {label} first: the Construction Set {said}", String::from_utf8_lossy(&kind)));
     }
     if want == b"LEVI"
         && let Some((id, kind)) = words.get(1).and_then(kind_of).filter(|(_, k)| REFUSED.contains(&k))
     {
-        out.push(format!("{id} is a {} record: the Construction Set refuses it in {name} (invalid type)", String::from_utf8_lossy(&kind)));
+        out.push(format!("{id} is a {} record: the Construction Set refuses this: Object {id} is invalid type", String::from_utf8_lossy(&kind)));
     }
     out
 }

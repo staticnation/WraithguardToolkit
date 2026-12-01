@@ -651,6 +651,14 @@ impl Session {
         with_file_bytes(path, |bytes| Ok(cell_name_of(bytes, want))).ok().flatten()
     }
 
+    /// The type word of each weapon a plugin defines, as the file spells it (lower-cased id to the raw
+    /// u16 at offset 8 of `WPDT`), from the file framing alone: the `tes3` crate reads any type it has no
+    /// name for (14 and up) as 0, so the typed record cannot show it. `None` when the file cannot be read.
+    pub fn weapon_types(&self, plugin: &str) -> Option<HashMap<String, u16>> {
+        let (_, path) = self.paths.get(&plugin.to_lowercase())?;
+        with_file_bytes(path, |bytes| Ok(weapon_types_of(bytes))).ok()
+    }
+
     /// Whether a tag's record keys are known for every plugin (`warm_ids` has finished, wherever it
     /// ran, or the key index on disk has them all as the plugins now are).
     pub fn ids_ready(&self, tag: &str) -> bool {
@@ -1272,6 +1280,30 @@ pub(crate) fn cell_name_of(raw: &[u8], want: &str) -> Option<String> {
         }
     }
     found
+}
+
+/// Each `WEAP` record's raw type in a plugin's bytes (lower-cased id to the u16 at offset 8 of `WPDT`: weight
+/// f32, value i32, type u16). The last record with an id counts; a record with no `NAME` or a short `WPDT` is
+/// left out.
+pub(crate) fn weapon_types_of(raw: &[u8]) -> HashMap<String, u16> {
+    let mut out = HashMap::new();
+    for (tag, body) in crate::frames::records(raw) {
+        if tag != b"WEAP" {
+            continue;
+        }
+        let (mut name, mut kind): (Option<&[u8]>, Option<u16>) = (None, None);
+        for (sub, bytes) in crate::frames::subrecords(body) {
+            match sub {
+                b"NAME" if name.is_none() => name = Some(bytes),
+                b"WPDT" if kind.is_none() && bytes.len() >= 10 => kind = Some(u16::from_le_bytes([bytes[8], bytes[9]])),
+                _ => {}
+            }
+        }
+        if let (Some(n), Some(k)) = (name, kind) {
+            out.insert(crate::frames::zstr(n).to_lowercase(), k);
+        }
+    }
+    out
 }
 
 /// An interior's water in a plugin's bytes, from framing alone: the last interior cell named `want` (lower
