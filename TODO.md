@@ -23,8 +23,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
 - **The innerHTML lint's 150 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them.
-  - The taint sweep reports 9 flows that throw where the plan's table says 5 (`build_dom` and `ref_dom` among them, by design): find the others.
+  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them (146 distinct lines).
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
   - Left as literals for now: Land's texture tip card, the Load order hint and clears, Workflow's "Reading..."
@@ -105,8 +104,10 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   `addVfx` is not drawn.
 - MWSE-Lua for Morrowind.ini and MO2 setups: `mwse.*`, `tes3.*`, `event.register` on the same scene layer. Not
   started.
-- AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn; fleeing, greeting and keeping
-  room are approximations (no disposition, greeting voice or actor collision).
+- AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
+  (`cs-ghidra/r8.md`): no disposition (base disposition is not read, 50 is used), no "Hello" Voice line (`onHello`
+  hook, nothing plays it), no player invisibility/Chameleon, crime or werewolves, no fight start by proximity, and
+  actors keep room by a fixed radius, not collision.
 - MWScript not run: a spell's effects (GetEffect); combat has no weapons, armor or fatigue.
 
 ## MWScript compiler

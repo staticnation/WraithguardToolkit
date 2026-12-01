@@ -113,6 +113,7 @@ function page(opts = {}) {
   const prefix = process.env.WG_TAINT_MODE && process.env.WG_TAINT_MODE !== 'tag' ? process.env.WG_TAINT_MODE + ' ' : '';
   w.__packTaint = tainting && mode.pack ? mode.pack : s => s;
   const taint = v => typeof v === 'string' ? mode.add(v)
+    : v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? v            // bytes (a navmesh, a cell) are not text: leave them whole
     : Array.isArray(v) ? v.map(taint)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, taint(x)])) : v;
   w.__engine = tainting ? async (c, a) => taint(await engine0(c, a)) : engine0;

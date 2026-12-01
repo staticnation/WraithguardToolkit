@@ -1,0 +1,94 @@
+/* The Preview AI's rules from Morrowind.exe (viewer-shell/cs-ghidra/r8.md, 77_wg_ai.js): the
+   GMST table, the greeting's distance and re-arm, the flee and fight scores and their
+   thresholds, and the wander idle pick with a seeded random. */
+'use strict';
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const src = f => fs.readFileSync(path.join(__dirname, '..', '..', 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+
+module.exports = async (t) => {
+  const played = [], said = [];
+  const player = [0, 0, 0];
+  const turned = [];
+  const ctx = {
+    console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite,
+    App: { _scene: { cells: [] }, R: null }, localStorage: { getItem: () => null },
+    Engine: { call: async () => ({ ai: { iGreetDistanceMultiplier: 6, fFleeDistance: null }, move: {} }), bytes: async () => { throw new Error('none'); } },
+    WgScripts: {
+      posOf: t => t.player ? player.slice() : t.pos.slice(), rotOf: t => (t.rot || (t.rot = [0, 0, 0])).slice(),
+      place(t, o) { if (o.rot) { t.rot = o.rot; turned.push(o.rot[2]); } },
+      say: (id, k, txt) => said.push(txt),
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src('77_wg_ai.js'), ctx);
+  const W = ctx.WgAI;
+  const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
+
+  // The table: the exe's defaults (r8), the load order's where it sets one (null leaves the default).
+  t.ok(W.gs.ai.iGreetDistanceMultiplier === 10 && W.gs.ai.iGreetDuration === 3 && W.gs.ai.fGreetDistanceReset === 512 && W.gs.ai.fFleeDistance === 3000 && W.gs.ai.iFightDistanceBase === 20 && W.gs.ai.fFightDistanceMultiplier === 0.005 && W.gs.ai.fAIFleeHealthMult === 10, 'the exe\'s defaults');
+  W._for = 'x'; await W.load();
+  t.ok(W.gs.ai.iGreetDistanceMultiplier === 6 && W.FLEE === 3000, 'the load order\'s GMST replaces the default; a null keeps it ' + W.gs.ai.iGreetDistanceMultiplier + ' ' + W.FLEE);
+  W.gs.ai.iGreetDistanceMultiplier = 10;
+
+  // Greeting: Hello 30 x 10 = 300, 3D, no disposition; armed once, again past 600.
+  const A = { key: 'n1', id: 'guard', rates: [30, 0, 0, 0], t: { pos: [0, 0, 0] }, ai: null };
+  const at = (x, y, z) => { player[0] = x; player[1] = y; player[2] = z; };
+  at(300, 0, 0); t.ok(!W.greet(A, 0.1) && !said.length, 'exactly Hello x mult away: not yet (less than)');
+  at(0, 0, 299); t.ok(W.greet(A, 0.1) && said.length === 1, 'within it in 3D (straight above): it greets');
+  at(0, 0, 100); for (let i = 0; i < 40; i++) W.greet(A, 0.1);   // 4 s: past iGreetDuration
+  t.ok(!W.greet(A, 0.1) && said.length === 1, 'done after 3 s, and not again with the player still there');
+  at(500, 0, 0); W.greet(A, 0.1); at(100, 0, 0); W.greet(A, 0.1);
+  t.ok(said.length === 1, 'out to 500 (inside twice the reach, 600): still not re-armed');
+  at(601, 0, 0); W.greet(A, 0.1); t.ok(A._greet.armed, 'past 2 x 300: re-armed');
+  at(100, 0, 0); t.ok(W.greet(A, 0.1) && said.length === 2, 'and it greets again');
+  // Its turn is cancelled when the player goes past fGreetDistanceReset (512).
+  A._greet.left = 3; at(513, 0, 0); t.ok(!W.greet(A, 0.1) && A._greet.left === 0, 'turn cancelled past fGreetDistanceReset');
+  // Only the player; Hello 0; follow, escort and activate packages.
+  const B = { key: 'player', rates: [30, 0, 0, 0], t: { pos: [0, 0, 0] } };
+  at(10, 0, 0); t.ok(!W.greet(B, 0.1), 'the player is not greeted by itself');
+  const C = { key: 'n2', id: 'x', rates: [0, 0, 0, 0], t: { pos: [0, 0, 0] }, ai: null };
+  t.ok(!W.greet(C, 0.1), 'Hello 0 says nothing');
+  for (const kind of ['follow', 'escort', 'activate']) { const D = { key: 'n3', id: 'x', rates: [30, 0, 0, 0], t: { pos: [0, 0, 0] }, ai: { kind, done: false } }; t.ok(!W.greet(D, 0.1) && !D._greet.left, kind + ' package: no greeting'); }
+  // The Hello Voice hook is called once at the start, when set.
+  const hooked = []; W.onHello = a => hooked.push(a.id);
+  const E = { key: 'n4', id: 'e', rates: [30, 0, 0, 0], t: { pos: [0, 0, 0] }, ai: null };
+  at(50, 0, 0); W.greet(E, 0.1); W.greet(E, 0.1);
+  t.ok(hooked.join() === 'e', 'the Hello voice hook runs once'); W.onHello = null;
+  // The turn: 15 degrees a step, snapping within 15.
+  const F = { pos: [0, 0, 0], rot: [0, 0, 0] }; turned.length = 0;
+  W.turnTo(F, [-100, 0, 0]);   // facing -x is yaw -90 degrees
+  t.ok(near(turned[0], -Math.PI / 12), 'a step of 15 degrees');
+  F.rot = [0, 0, -Math.PI / 2 + 0.1]; W.turnTo(F, [-100, 0, 0]);
+  t.ok(near(F.rot[2], -Math.PI / 2), 'within 15: onto it');
+
+  // Flee score: Flee < 100: 1 x Flee + (1 - health) x 10; score = 20 - 0.005 d + value; counts at 100.
+  t.ok(near(W.fleeScore(60, 0.5, 200), 20 - 1 + 60 + 5), 'Flee 60, half health, 200 away: ' + W.fleeScore(60, 0.5, 200));
+  t.ok(near(W.fleeScore(100, 1, 0), 120) && near(W.fleeScore(250, 0, 0), 270), 'Flee 100 and up is used itself');
+  t.ok(W.fleeScore(0, 1, 100) === 0, 'no value, no score');
+  const R = (flee, fight, hp) => ({ rates: [0, fight, flee, 0], hp, max: [100, 0, 0], tag: 'CREA' });
+  t.ok(!W.flees(R(80, 0, 100), 100) && W.flees(R(80, 0, 50), 100), 'Flee 80: 99.5 unhurt does not count, 104.5 at half health does');
+  t.ok(W.flees(R(80, 0, 50), 100) && !W.flees(R(80, 0, 50), 1300), 'and the score falls with distance (below 100 past 1000 away)');
+  t.ok(!W.flees(R(80, 90, 50), 100), 'flee wins only when higher than the fight score (104.5 < 90 + 19.5)');
+  t.ok(W.flees(R(100, 90, 50), 100) === (120 - 0.5 > 90 + 19.5), 'Flee 100 against Fight 90: ' + W.flees(R(100, 90, 50), 100));
+
+  // Fight score: Fight + [20 - 0.005 d only when Fight > 0] + [1 x (50 - disposition), NPCs only].
+  t.ok(near(W.fightScore(70, 1000, 30, true), 70 + 20 - 5 + 20), 'Fight 70, 1000 away, disposition 30: 105');
+  t.ok(near(W.fightScore(70, 1000, 80, true), 70 + 20 - 5 - 30), 'a liked NPC counts less');
+  t.ok(near(W.fightScore(0, 1000, 30, true), 20) && near(W.fightScore(0, 1000, 30, false), 0), 'Fight 0: no distance term; a creature has no disposition term');
+  t.ok(near(W.fightScore(70, 0, null, true), 90), 'no known disposition: 50, no term');
+  t.ok(W.fightStarts(80, 1000, 40, true) && !W.fightStarts(80, 1000, 60, true), 'at 100 it attacks (80 + 15 + 10 = 105; 80 + 15 - 10 = 85)');
+  t.ok(!W.fightStarts(200, 7169, 50, false) && W.fightStarts(200, 7168, 50, false), 'only within 7168 units');
+
+  // Wander idles: 8 slots each roll rand % 100 against int(fIdleChanceMultiplier x chance); highest roll wins.
+  const seq = rolls => { const q = rolls.slice(); return () => (q.shift() + 0.5) / 100; };
+  t.ok(W.pickIdle([50, 50, 50, 0, 0, 0, 0, 0], seq([10, 40, 30, 99, 99, 99, 99, 99])) === 'Idle3', 'slot 2 rolled highest below its threshold: Idle3');
+  t.ok(W.pickIdle([50, 50, 50, 0, 0, 0, 0, 0], seq([60, 70, 80, 99, 99, 99, 99, 99])) === null, 'no roll below its chance: none, it walks on');
+  t.ok(W.pickIdle([100, 0, 0, 0, 0, 0, 0, 100], seq([5, 0, 0, 0, 0, 0, 0, 90])) === 'Idle9', 'the highest roll, not the highest chance');
+  t.ok(W.pickIdle([100, 0, 0, 0, 0, 0, 0, 0], seq([0, 0, 0, 0, 0, 0, 0, 0])) === null, 'a roll of 0 never wins');
+  W.gs.ai.fIdleChanceMultiplier = 0.5;
+  t.ok(W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([25, 0, 0, 0, 0, 0, 0, 0])) === null && W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([15, 0, 0, 0, 0, 0, 0, 0])) === 'Idle2', 'the threshold is int(multiplier x chance): 20');
+  W.gs.ai.fIdleChanceMultiplier = 1;
+};

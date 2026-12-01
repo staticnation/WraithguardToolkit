@@ -3593,6 +3593,7 @@ fn game_settings(state: State) -> Result<String, String> {
     // The first-person body's movement (06_gl.js, 71_wg_walk.js): OpenMW's formulas over
     // these, each the game's default where the load order sets none.
     let movement: serde_json::Map<String, serde_json::Value> = MOVEMENT_GMSTS.iter().map(|(k, d)| (k.to_string(), serde_json::json!(g(&k.to_ascii_lowercase(), *d)))).collect();
+    let ai: serde_json::Map<String, serde_json::Value> = AI_GMSTS.iter().map(|k| (k.to_string(), serde_json::json!(w.gmst.get(&k.to_ascii_lowercase()).copied()))).collect();
     Ok(serde_json::json!({
         "activate": g("imaxactivatedist", 192.0),
         "greetMult": g("igreetdistancemultiplier", 6.0),
@@ -3600,9 +3601,27 @@ fn game_settings(state: State) -> Result<String, String> {
         "greetDuration": g("igreetduration", 4.0),
         "greetReset": g("fgreetdistancereset", 512.0),
         "move": movement,
+        // The AI's game settings (77_wg_ai.js `AI_GMSTS`): a number where the load order sets
+        // one, null where it does not (the page then uses the exe's own default).
+        "ai": ai,
     })
     .to_string())
 }
+
+/// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md): greeting, fleeing, fight
+/// start and wander idles. Sent as the load order has them, or null (the page holds the exe's defaults).
+const AI_GMSTS: [&str; 10] = [
+    "iGreetDistanceMultiplier",
+    "iGreetDuration",
+    "fGreetDistanceReset",
+    "fAIFleeFleeMult",
+    "fAIFleeHealthMult",
+    "fFleeDistance",
+    "iFightDistanceBase",
+    "fFightDistanceMultiplier",
+    "fFightDispMult",
+    "fIdleChanceMultiplier",
+];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
 const MOVEMENT_GMSTS: [(&str, f32); 20] = [

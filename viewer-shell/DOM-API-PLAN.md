@@ -20,10 +20,24 @@ same as before**, so that nothing the user sees or does changes.
    |---|---|
    | `node editor/run.js` | `103 test file(s), 0 failed` (about 20 s) |
    | `node html_sinks.js` | `html sinks: 150 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 10 of 150`; 5 flows throw in each mode (a test's own flow, broken by the payload: `build_dom` is the fifth) |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 486 times in `tag dq sq ent`, 546 in `url`; `sinks reached: 8 of 146 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
+
+   **The 8 flows that throw under the payload** (checked 2026-12-01, each one's test and stack read; none is the page
+   failing on a hostile string, so the sweep has no expected list and this is it). The sweep taints every string the
+   stand-in engine answers, including ones the page compares with what it asked for or reads as a fixed word, which
+   a real answer cannot carry; the flow's own lookup then finds nothing and the test dereferences `null`:
+   `build_dom` (a finding's `check` is `Land`, which the Mend buttons key on), `ref_dom` (a field's `kind` is `vec3`),
+   `record_ranges` and `undelete` (the answer's `tag` and `id` no longer equal the record asked for, so `drawRecord`
+   drops it as a late answer; `kind` too), `cs_align` (the same drop, through `openRecord`), `editing_many`
+   (rows are looked up by the clean `data-id` the test wrote), `new_cell_view` and `new_cell_load` (the patch's
+   cell is named with the payload, the test asks for the clean name, so no cell matches; `loadCell` then asks the
+   engine, whose stand-in throws "no such cell", which is right). The ninth, `navmesh_pathgrid`, was the harness:
+   it tainted the engine's *bytes* too and `readNav` was handed a mangled object; `harness.js` now leaves
+   `ArrayBuffer`s and typed arrays whole, and it passes. If a new flow throws, read its stack: a `TypeError` in the
+   test file on a `null` element is the first kind; one inside `src/` is a page bug.
 
 3. Pick the next slice from **Next, in this order**, and do **The loop** for it. One slice, one patch.
 4. Hand off the way **Hand-off** says. Say what you did not run.

@@ -136,6 +136,13 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **The Preview's AI follows the game's rules** (`77_wg_ai.js`; read in Ghidra, `cs-ghidra/r8.md`): a greeting at Hello x
+  iGreetDistanceMultiplier from the player (no disposition), armed once and again past twice that, the NPC turning to
+  face for iGreetDuration; fleeing by the game's flee score (Flee, health, distance) to a path grid node or straight
+  away, until fFleeDistance; the fight score with disposition; wander idles picked as the game rolls them. The game
+  settings come from the load order (`game_settings` `ai`), else the game's own defaults. Test: `ai_rules.test.js`.
+- **The taint sweep's throwing flows are explained** (DOM-API-PLAN): eight test stubs that cannot match a hostile
+  answer, none a page bug; the harness keeps binary answers whole (`navmesh_pathgrid` no longer throws).
 - **Test from the camera** (Quick Menu, Render window; CSSE's): the test run starts OpenMW with the player at the
   camera's position and heading (`editTestRun` `position`, `rotation`; a startup script of `PositionCell` in an
   interior, `coe` and `Position` outdoors). Test: `test_run.test.js`, `testrun.rs`.

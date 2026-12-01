@@ -14,13 +14,19 @@
      border. With neither, a straight line;
    - the record's own pace: walk and run from its Speed and Athletics by the game's settings
      (fMinWalkSpeed ... fBaseRunMultiplier; a creature's fMinWalkSpeedCreature ...);
-   - greetings: an actor with Hello stops and turns to the player within Hello x
-     iGreetDistanceMultiplier units, as the game's do, once each time the player comes near;
-   - fleeing: in a fight, one whose Flee and lost health come to 100 runs from its foe, and
-     stops once it is clear;
+   - greetings (Morrowind.exe, viewer-shell/cs-ghidra/r8.md): only the player; within Hello x
+     iGreetDistanceMultiplier units (3D, no disposition), armed once and again only past twice
+     that; the actor turns to the player for iGreetDuration seconds, cancelled past
+     fGreetDistanceReset; not for a follow, escort or activate package. The "Hello" Voice line
+     has a hook (`onHello`), nothing plays it yet;
+   - fleeing: the exe's flee score against its fight score (`fleeScore`, `fightScore`), at 100
+     it runs - to a random pathgrid node, else straight away - until fFleeDistance from its foe;
+   - fight start: `fightScore` / `fightStarts` (Fight, the distance and, for an NPC, its
+     disposition), at 100 within 7168 units; flee wins when its score is higher;
    - room: a moving actor keeps out of another's;
-   - wander: a grid point within the package's distance of where it began, walked to, then a
-     wait with an idle played by the package's idle chances (Idle2 ... Idle9);
+   - wander: a grid point within the package's distance of where it began, walked to; when no
+     idle plays each of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its
+     chance), the highest roll below its threshold winning (`pickIdle`), else it walks on;
    - the walk: `WalkForward` (`RunForward` when it runs) on the actor's mesh while it moves,
      its idle when it stops (73_wg_scripts.js `playAnim`, `by: 'AI'`). A group a script plays
      on it wins: the AI's walk stands aside until it ends.
@@ -28,6 +34,15 @@
    The actors still step rather than glide (the scene is rebuilt a few times a second; TODO,
    The viewer). Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
+/** The AI's game settings with Morrowind.exe's own defaults (viewer-shell/cs-ghidra/r8.md, the
+ *  exe's GMST table read in Ghidra); the load order's replace them (`game_settings`' `ai`; the
+ *  ESM may override some of these, r8 did not verify which). */
+const AI_GMSTS={
+  iGreetDistanceMultiplier:10, iGreetDuration:3, fGreetDistanceReset:512,
+  fAIFleeFleeMult:1.0, fAIFleeHealthMult:10.0, fFleeDistance:3000,
+  iFightDistanceBase:20, fFightDistanceMultiplier:0.005, fFightDispMult:1.0,
+  fIdleChanceMultiplier:1.0,
+};
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
   _for:'', _busy:null, _busyFor:'',
@@ -37,13 +52,20 @@ const WgAI={
   JOIN:384,
   /** The navmesh as a graph, when one was chosen and read: {polys:[{v, c}], adj:[[[j, mid]...]]}. */
   nav:null, _navFor:'',
-  /** The game's settings the walk and the greeting are worked out by (`game_settings`). */
-  gs:{greetMult:6, move:{fMinWalkSpeed:100, fMaxWalkSpeed:200, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300, fBaseRunMultiplier:1.75, fAthleticsRunBonus:1}},
+  /** The game's settings the walk and the AI are worked out by (`game_settings`): `ai` starts as
+   *  the exe's defaults (`AI_GMSTS`) and takes the load order's where it sets them. */
+  gs:{ai:Object.assign({}, AI_GMSTS), move:{fMinWalkSpeed:100, fMaxWalkSpeed:200, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300, fBaseRunMultiplier:1.75, fAthleticsRunBonus:1}},
   _gsRead:false,
   /** How far apart two actors keep. */
   ROOM:56,
-  /** How far a fleeing actor runs from its foe before it stops. */
-  FLEE:2048,
+  /** How far an actor notices another to fight (FUN_00530750). */
+  FIGHT_RANGE:7168,
+  /** How far a fleeing actor runs from its foe before it stops (fFleeDistance). */
+  get FLEE(){ return this.gs.ai.fFleeDistance; },
+  /** Called with the actor when its greeting starts: plays its "Hello" Voice line. The Preview
+   *  has no Voice-topic lookup (INFO choice by filters, then the line's sound file) to play it
+   *  with, so this is unset; whoever builds that sets it. */
+  onHello:null,
 
   /** The loaded cells' pathgrids as one graph, read when the cells change. */
   async load(){
@@ -67,7 +89,7 @@ const WgAI={
       await this.loadNav(specs, key);
       if(!this._gsRead){
         this._gsRead=true;
-        try{ const g=await Engine.call('game_settings'); if(g){ if(g.greetMult!=null) this.gs.greetMult=+g.greetMult; if(g.greetReset!=null) this.gs.greetReset=+g.greetReset; if(g.greetDuration!=null) this.gs.greetDuration=+g.greetDuration; Object.assign(this.gs.move, g.move||{}); } }catch(_){ }
+        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null && k in this.gs.ai) this.gs.ai[k]=+v; Object.assign(this.gs.move, g.move||{}); } }catch(_){ }
       }
       this._for=key; this._busy=null;
       return this.grid;
@@ -204,41 +226,87 @@ const WgAI={
     const run=m.creature? walk*g.fBaseRunMultiplier : walk*(0.01*Math.max(0, +m.athletics||0)*g.fAthleticsRunBonus+g.fBaseRunMultiplier);
     return {walk:Math.max(1, walk), run:Math.max(1, run)};
   },
-  /** Whether a fighter runs: its Flee and the share of its health lost come to 100. */
-  flees(A){
+  /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
+   *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
+   *  100 up, else fAIFleeFleeMult x Flee + (1 - health fraction) x fAIFleeHealthMult. (Left out:
+   *  an NPC fleeing a werewolf - the Preview has none.) */
+  fleeScore(flee, hpFrac, dist){
+    const g=this.gs.ai, f=+flee||0;
+    const v=f>=100? f : g.fAIFleeFleeMult*f+(1-Math.min(1, Math.max(0, hpFrac)))*g.fAIFleeHealthMult;
+    return v===0? 0 : g.iFightDistanceBase-g.fFightDistanceMultiplier*dist+v;
+  },
+  /** The exe's fight score against a target `dist` away (FUN_00530a20): Fight, plus the distance
+   *  term when Fight is above 0, plus fFightDispMult x (50 - disposition) for an NPC (`disp`: the
+   *  live disposition, else its base; unknown is 50, no term). Attacks at 100 (`fightStarts`).
+   *  (Left out: werewolves, crime and witnesses, guards' special cases, flyers' vertical.) */
+  fightScore(fight, dist, disp, npc){
+    const g=this.gs.ai, f=+fight||0;
+    let s=f;
+    if(f>0) s+=g.iFightDistanceBase-g.fFightDistanceMultiplier*dist;
+    if(npc) s+=g.fFightDispMult*(50-(disp==null? 50 : +disp));
+    return s;
+  },
+  /** Whether an actor starts a fight: score at 100 and the other within 7168 units. */
+  fightStarts(fight, dist, disp, npc){
+    return dist<=this.FIGHT_RANGE && this.fightScore(fight, dist, disp, npc)>=100;
+  },
+  /** Whether a fighter runs from a foe `dist` away: its flee score counts at 100 and wins when
+   *  it is higher than its fight score. */
+  flees(A, dist){
     const flee=(A.rates && A.rates[2])||0, max=(A.max && A.max[0])||100;
     if(!flee || !(max>0)) return false;
-    return flee+(1-Math.max(0, A.hp)/max)*100>=100;
+    const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist);
+    if(fs<100) return false;
+    return fs>this.fightScore((A.rates && A.rates[1])||0, dist, A.disp, A.tag==='NPC_');
   },
-  /** Where a fleeing actor runs to: straight away from its foe, the flee distance off. */
+  /** Where a fleeing actor runs first: a random pathgrid node (the exe takes rand % count of
+   *  its cell's; here the loaded grid's within a cell's reach of it), or null with none. */
+  fleeNode(p, rnd){
+    const G=this.grid; if(!G) return null;
+    const c=G.pts.filter(q=>Math.hypot(q[0]-p[0], q[1]-p[1])<=8192);
+    return c.length? c[Math.floor((rnd? rnd() : Math.random())*c.length)].slice() : null;
+  },
+  /** With no node to run to: straight away from the foe, fFleeDistance off. */
   fleePoint(p, foe){
     let dx=p[0]-foe[0], dy=p[1]-foe[1], d=Math.hypot(dx, dy);
     if(d<1e-3){ dx=1; dy=0; d=1; }
     return [p[0]+dx/d*this.FLEE, p[1]+dy/d*this.FLEE, p[2]];
   },
-  /** The greeting, as OpenMW's `Actors::updateGreetingState` has it: an actor with Hello and
-   *  no fight on, the player within Hello x iGreetDistanceMultiplier for two of its quarter-second
-   *  updates, greets - turns to the player and plays Idle2 for iGreetDuration seconds - and is
-   *  done: it goes back to what it was doing though the player is still there, and greets again
-   *  only once the player has been past fGreetDistanceReset. True while it greets (a wanderer
-   *  stands for it). */
+  /** One turn of the exe's turn-to-point (FUN_005268f0): within 15 degrees the heading is set
+   *  on the point, else it turns 15 degrees toward it. True once within 45 degrees. */
+  turnTo(t, at){
+    const S=WgScripts, p=S.posOf(t), r=S.rotOf(t), z=Math.atan2(at[0]-p[0], at[1]-p[1]);
+    let e=z-r[2]; e=Math.atan2(Math.sin(e), Math.cos(e));
+    const step=Math.PI/12;
+    r[2]=Math.abs(e)<=step? z : r[2]+Math.sign(e)*step;
+    S.place(t, {rot:r});
+    return Math.abs(e)<=Math.PI/4;
+  },
+  /** The greeting, as Morrowind.exe has it (r8.md section 1): only the player is greeted, at
+   *  less than Hello x iGreetDistanceMultiplier (3D, no disposition check). Armed once: after it
+   *  starts it does not again until the player has been past twice that distance. For
+   *  iGreetDuration seconds the actor turns to the player, cancelled once the player is past
+   *  fGreetDistanceReset. Not for a follow, escort or activate package. True while it greets (a
+   *  wanderer stands for it). Not known to the Preview, so left out: the player's invisibility
+   *  and Chameleon above 74. */
   greet(A, dt){
-    const hello=(A.rates && A.rates[0])||0, S=WgScripts;
+    const hello=(A.rates && A.rates[0])||0, S=WgScripts, g=this.gs.ai;
     if(!hello || A.key==='player') return false;
-    const g=A._greet||(A._greet={state:'none', timer:0, t:0});
+    const gr=A._greet||(A._greet={armed:true, left:0});
+    if(A.ai && !A.ai.done && ['follow', 'escort', 'activate'].includes(A.ai.kind)){ gr.left=0; return false; }
     const p=S.posOf(A.t), pl=S.posOf({player:true}), d=Math.hypot(pl[0]-p[0], pl[1]-p[1], pl[2]-p[2]);
-    const reset=+(this.gs.greetReset||512), duration=+(this.gs.greetDuration||4);
-    if(g.state!=='none' && d>=reset){ g.state='none'; g.timer=0; }
-    if(g.state==='none'){
-      g.t+=dt||0;
-      if(g.t>=0.25){ g.t=0; if(d<=hello*this.gs.greetMult) g.timer++; }
-      if(g.timer>=2){ g.state='in'; g.timer=0; g.left=duration; S.say(A.id, 'do', A.id+' greets the player'); this.idle(A.key, 'Idle2'); }
+    const reach=hello*g.iGreetDistanceMultiplier;
+    if(!gr.armed && d>2*reach) gr.armed=true;
+    if(gr.armed && d<reach){
+      gr.armed=false; gr.left=g.iGreetDuration;
+      S.say(A.id, 'do', A.id+' greets the player');
+      if(typeof this.onHello==='function') this.onHello(A);
     }
-    if(g.state==='in'){
-      S.face(A.t, pl);
-      g.left-=dt||0;
-      if(g.left<=0) g.state='done';
-      return g.state==='in';
+    if(gr.left>0){
+      if(d>g.fGreetDistanceReset){ gr.left=0; return false; }
+      this.turnTo(A.t, pl);
+      gr.left-=dt||0;
+      return true;
     }
     return false;
   },
@@ -353,18 +421,18 @@ const WgAI={
     const r=Math.random()*range, th=Math.random()*Math.PI*2;
     return [home[0]+r*Math.cos(th), home[1]+r*Math.sin(th), home[2]];
   },
-  /** The idle a wanderer plays while it waits, by the package's chances (Idle2 ... Idle9,
-   *  each 0-100): one of them, weighted by its chance, when a roll of 100 falls inside their
-   *  sum; else none and it just stands. */
-  pickIdle(chances, roll){
-    const c=(chances||[]).map(x=>Math.max(0, +x||0));
-    const sum=c.reduce((a,b)=>a+b, 0);
-    if(!sum) return null;
-    const r=(roll==null? Math.random() : roll)*Math.max(100, sum);
-    if(r>=sum) return null;
-    let acc=0;
-    for(let i=0;i<c.length;i++){ acc+=c[i]; if(r<acc) return 'Idle'+(i+2); }
-    return null;
+  /** The idle a wanderer plays when none is playing (FUN_00533be0): each of the package's 8
+   *  idle slots (Idle2 ... Idle9) rolls rand % 100 (`rand`: a function giving [0, 1), else
+   *  Math.random) and is a candidate when the roll is below int(fIdleChanceMultiplier x its
+   *  chance); the highest roll wins (a roll of 0 never does), else null and it walks on. */
+  pickIdle(chances, rand){
+    const m=this.gs.ai.fIdleChanceMultiplier, rn=rand||Math.random;
+    let best=null, top=0;
+    for(let i=0;i<8;i++){
+      const roll=Math.floor(rn()*100)%100, thr=Math.trunc(m*Math.max(0, +(chances||[])[i]||0));
+      if(roll<thr && roll>top){ top=roll; best='Idle'+(i+2); }
+    }
+    return best;
   },
 
   /* ---- the walk ------------------------------------------------------------------------- */

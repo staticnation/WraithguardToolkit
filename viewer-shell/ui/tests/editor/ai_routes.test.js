@@ -74,7 +74,9 @@ module.exports = async (t) => {
   // Wander: a grid point within range of home; the idle by the chances.
   for (let i = 0; i < 20; i++) { const p = W.wanderPoint([100, 100, 0], 3000); t.ok(Math.hypot(p[0] - 100, p[1] - 100) <= 3000 && [100, 2000].includes(p[0]), 'a grid point in range'); if (i > 2) break; }
   t.ok(W.pickIdle([0, 0, 0, 0, 0, 0, 0, 0]) === null, 'no chances, no idle');
-  t.ok(W.pickIdle([60, 0, 20, 0, 0, 0, 0, 0], 0.5) === 'Idle2' && W.pickIdle([60, 0, 20, 0, 0, 0, 0, 0], 0.7) === 'Idle4' && W.pickIdle([60, 0, 20, 0, 0, 0, 0, 0], 0.9) === null, 'weighted by chance, a roll past their sum stands');
+  { const q = [0.5, 0.1, 0.7, 0, 0, 0, 0, 0]; const seq = () => q.shift() ?? 0.99;
+    // The exe's pick (r8): slot 1 rolls 50 < 60, slot 3 rolls 70 < 20 is not; the highest roll below its threshold wins.
+    t.ok(W.pickIdle([60, 0, 20, 0, 0, 0, 0, 0], seq) === 'Idle2', 'each slot rolls on its own; a candidate is a roll below its chance'); }
 
   // Travel by the grid: the guard walks the U, with its walk playing; at the end, its idle.
   const guard = { key: 'n1', id: 'guard_b' };
@@ -155,39 +157,46 @@ module.exports = async (t) => {
   // Fleeing: Flee 40 runs once it has lost 60 of every 100 health, and stops once clear.
   ctx.App._liveRefs = new Map();
   const R2 = S.actorOf(rat);
-  R2.rates = [0, 80, 40, 0]; R2.max = [100, 0, 0]; R2.hp = 50; R2.ai = null;
+  R2.rates = [0, 0, 80, 0]; R2.max = [100, 0, 0]; R2.hp = 50; R2.ai = null;
   R2.combat = guard; S.place(rat, { pos: [500, 500, 0] }); S.place(guard, { pos: [400, 500, 0] }); A.ai = null; A.combat = null;
-  t.ok(!W.flees(R2), 'half its health: it fights on');
-  R2.hp = 39;
-  t.ok(W.flees(R2), 'past sixty lost: it runs');
+  R2.hp = 100;
+  t.ok(!W.flees(R2, 100), 'unhurt: 99.5, it fights on');
+  R2.hp = 40;
+  S.place(rat, { pos: [500, 500, 0] });
+  t.ok(W.flees(R2, 100), 'Flee 80 and half its health gone: the exe\'s score 20 - 0.005 x 100 + 80 + 5 passes 100, it runs');
   S.actorsFrame(0.1);
-  const rp = S.posOf(rat);
-  t.ok(R2._fleeing && R2._fleeTo[0] > 2000 && S.log.some(l => /rat flees from guard_b/.test(l.text)), 'it runs for a point away from its foe (by the grid) ' + JSON.stringify(R2._fleeTo));
+  t.ok(R2._fleeing && !R2._fleeAway && W.grid.pts.some(q => q[0] === R2._fleeTo[0] && q[1] === R2._fleeTo[1]) && S.log.some(l => /rat flees from guard_b/.test(l.text)), 'it runs for a pathgrid node ' + JSON.stringify(R2._fleeTo));
+  // The score falls with distance (Flee 80 stops fleeing near 1200 units, a fight again); Flee 100 holds to fFleeDistance.
+  R2.rates[2] = 100;
+  const keepGrid = W.grid; W.grid = null; R2._fleeTo = null;   // no grid: straight away from its foe
+  S.actorsFrame(0.1);
+  t.ok(R2._fleeAway && R2._fleeTo[0] > 3000, 'with no node, straight away from its foe ' + JSON.stringify(R2._fleeTo));
   for (let i = 0; i < 2000 && R2.combat; i++) S.actorsFrame(0.1);
-  t.ok(!R2.combat && !R2._fleeing && S.log.some(l => /rat stops fleeing/.test(l.text)) && S.dist(rat, guard) >= W.FLEE - 1, 'and stops once clear ' + S.dist(rat, guard));
+  t.ok(!R2.combat && !R2._fleeing && S.log.some(l => /rat stops fleeing/.test(l.text)) && S.dist(rat, guard) >= W.FLEE - 1 && W.FLEE === 3000, 'and stops at fFleeDistance ' + S.dist(rat, guard));
+  W.grid = keepGrid;
 
-  // A greeting, as OpenMW's: Hello 30 within 30 x 6 of the player for two quarter-second
-  // updates, then four seconds turned to the player, then on with its wander while the player
-  // is still there; not again until the player has been past 512.
+  // A greeting, as Morrowind.exe's (r8): Hello 30 within 30 x 10 of the player, then three
+  // seconds (iGreetDuration) turned to the player, then on with its wander while the player is
+  // still there; again only once the player has been past twice that reach.
   ctx.App.R.cam = { tx: 1000, ty: 1000, tz: 116, dist: 0.0001, az: 0, el: 0 };
   A.rates = [30, 30, 0, 0]; A.combat = null; A._greet = null;
   S.place(guard, { pos: [1100, 1000, 0], rot: [0, 0, 0] });
   S.ai(guard, 'wander', [2000, 0, 0], {});
   const said = () => S.log.filter(l => /guard_b greets the player/.test(l.text)).reduce((n, l) => n + (l.n || 1), 0);
   const before = said();
-  for (let i = 0; i < 6; i++) S.actorsFrame(0.1);   // 0.6 s: greeted
+  for (let i = 0; i < 2; i++) S.actorsFrame(0.1);   // greeted at once: no two-update wait
   const at0 = S.posOf(guard);
-  for (let i = 0; i < 20; i++) S.actorsFrame(0.1);   // 2 s into the greeting
+  for (let i = 0; i < 10; i++) S.actorsFrame(0.1);   // 1.2 s into the greeting
   const at1 = S.posOf(guard);
   t.ok(said() === before + 1 && Math.hypot(at1[0] - at0[0], at1[1] - at0[1]) < 1e-6, 'greeted once, standing while it greets');
-  t.ok(Math.abs(S.rotOf(guard)[2] - Math.atan2(-100, 0)) < 0.02 || A._greet.state === 'in', 'facing the player');
-  for (let i = 0; i < 40; i++){ now += 100; S.animsFrame(); S.actorsFrame(0.1); await tick(); }   // past the four seconds
-  t.ok(A._greet.state === 'done', 'done after iGreetDuration: ' + A._greet.state);
+  t.ok(Math.abs(S.rotOf(guard)[2] - Math.atan2(-100, 0)) < 0.02, 'facing the player');
+  for (let i = 0; i < 30; i++){ now += 100; S.animsFrame(); S.actorsFrame(0.1); await tick(); }   // past the three seconds
+  t.ok(A._greet.left <= 0 && !A._greet.armed, 'done after iGreetDuration, not armed again: ' + JSON.stringify(A._greet));
   let walked = false; const at2 = S.posOf(guard);
   for (let i = 0; i < 200 && !walked; i++){ now += 100; S.animsFrame(); S.actorsFrame(0.1); await tick(); const q = S.posOf(guard); walked = Math.hypot(q[0] - at2[0], q[1] - at2[1]) > 1; }
   t.ok(walked && said() === before + 1, 'and wanders on, the player still near, without greeting again');
   ctx.App.R.cam.tx = 5000; S.actorsFrame(0.1);
-  t.ok(A._greet.state === 'none', 'the player past 512: it may greet again');
+  t.ok(A._greet.armed === true, 'the player past twice the reach: it may greet again');
 
   // Room: a moving actor keeps out of another's.
   A.ai = null; S.place(guard, { pos: [3000, 3000, 0] }); S.place(rat, { pos: [3000, 3100, 0] }); R2.combat = null; R2.ai = null;

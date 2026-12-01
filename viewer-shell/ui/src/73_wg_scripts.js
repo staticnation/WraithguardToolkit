@@ -770,14 +770,19 @@ const WgScripts={
       if(!fa || fa.dead){ A.combat=null; A._route=null; A._fleeing=false; return; }
       const d=this.dist(A.t, foe);
       // Fleeing: its Flee and its lost health come to 100 - it runs, and stops once clear.
-      if(W && W.flees(A)){
-        if(!A._fleeing){ A._fleeing=true; A._route=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
-        if(d>=W.FLEE){ A.combat=null; A._fleeing=false; A._route=null; this.say(A.id, 'do', A.id+' stops fleeing'); return; }
+      if(W && W.flees(A, d)){
+        if(!A._fleeing){ A._fleeing=true; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
+        if(d>=W.FLEE){ A.combat=null; A._fleeing=false; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' stops fleeing'); return; }
         A._running=true;
-        if(!A._fleeTo || (A._fleeAge=(A._fleeAge||0)+dt)>2){ A._fleeTo=W.fleePoint(this.posOf(A.t), this.posOf(foe)); A._fleeAge=0; }
-        this.go(A, A._fleeTo, run, 64, dt, false);
+        // A random pathgrid node, else straight away from the foe (planned again every two seconds).
+        if(!A._fleeTo || (A._fleeAway && (A._fleeAge=(A._fleeAge||0)+dt)>2)){
+          const n=W.fleeNode(this.posOf(A.t));
+          A._fleeAway=!n; A._fleeTo=n||W.fleePoint(this.posOf(A.t), this.posOf(foe)); A._fleeAge=0;
+        }
+        if(this.go(A, A._fleeTo, run, 64, dt, false)) A._fleeTo=null;
         return;
       }
+      A._fleeing=false;
       if(d>120){ A._running=true; this.go(A, this.posOf(foe), run, 100, dt, true); }
       else{
         this.face(A.t, this.posOf(foe));
@@ -798,10 +803,15 @@ const WgScripts={
         // A wait, with the idle it chose playing out; then the next grid point in its range.
         const own=W && W.own(A.key);
         if(ai.wait>0 || (own && own.loops!==Infinity)){ ai.wait-=dt; A._state='waiting'; break; }
-        if(!ai.range) { ai.wait=4+Math.random()*4; if(W) W.idle(A.key, W.pickIdle(ai.idle)); break; }
+        if(!ai.range){ ai.wait=4+Math.random()*4; if(W) W.idle(A.key, W.pickIdle(ai.idle)); break; }
         if(!ai.goal) ai.goal=W? W.wanderPoint(ai.home, ai.range) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
         A._state='walking';
-        if(this.go(A, ai.goal, walk, 32, dt, false)){ ai.goal=null; ai.wait=2+Math.random()*4; if(W) W.idle(A.key, W.pickIdle(ai.idle)); }
+        if(this.go(A, ai.goal, walk, 32, dt, false)){
+          // At the point no idle is playing: roll for one (it stands while it plays); with none it walks on.
+          ai.goal=null;
+          const idle=W? W.pickIdle(ai.idle) : null;
+          if(idle){ ai.wait=2+Math.random()*4; W.idle(A.key, idle); }
+        }
         break;
       }
       case 'follow': case 'escort': {
