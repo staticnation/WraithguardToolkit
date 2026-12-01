@@ -41,9 +41,11 @@ const CellKey={
     if(!k) return null;
     return k.kind==='int'? {kind:'int', name:k.name, label:k.name} : {kind:'ext', x:k.x, y:k.y, name:'', label:k.x+', '+k.y};
   },
-  /** The key a door's aim (`App._doorAim.key`) is matched by when the cell is framed
-   *  (18_cellpreview.js): `i:` and the name as written, or `x,y`. */
-  doorKey(spec){ const k=this.parse(spec); return !k? '' : k.kind==='int'? 'i:'+k.name : k.x+','+k.y; },
+  /** The viewer's one scene key for a cell (`App._doorAim.key`, the visit history, the
+   *  scene cache, the picker's favourites): `i:` and the folded name, or `x,y`. Two
+   *  spellings of an interior's name give one key (the game's `_stricmp`); the name's own
+   *  spelling stays on the cell (`target`, `label`) for display. '' for no cell. */
+  doorKey(spec){ const k=this.parse(spec); return !k? '' : k.kind==='int'? 'i:'+this.foldName(k.name) : k.x+','+k.y; },
   /** Whether two spellings name one cell. */
   same(a,b){ const x=this.fold(a); return x!=null && x===this.fold(b); },
   /** An interior's name without regard to case (`ordercore::cells::fold_name`). */

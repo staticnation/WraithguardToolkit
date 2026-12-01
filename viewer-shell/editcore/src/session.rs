@@ -1041,6 +1041,43 @@ impl Session {
     /// versions: the last version stands, but after a deletion only another deletion takes
     /// over (`ordercore::refs`, `refedit.winning_reference`).
     pub fn winning_reference(&self, cells: &[(String, Value)], origin_name: &str, refr_index: i64) -> Option<(String, Value)> {
+        let mut mine = self.versions_of(cells, origin_name, refr_index);
+        let versions: Vec<Version> = mine
+            .iter()
+            .enumerate()
+            .map(|(i, (_, r))| Version { plugin: i, deleted: r.get("deleted").is_some_and(truthy) })
+            .collect();
+        let w = winner(&versions)?;
+        // A plain record after a move edits the reference where the move put it.
+        if let Some((_, cell)) = cells.first() {
+            crate::build::carry_move(cell, &mut mine, w.at);
+        }
+        Some(mine.swap_remove(w.at))
+    }
+
+    /// Every reference that stands for `(origin, refr_index)` over a cell's versions: one, except
+    /// where a plain record follows a move the load-time lookup does not reach (an interior, or
+    /// a cell more than one away), which makes a new reference at home beside the moved one
+    /// (`ordercore::refs::standing`). `(plugin, reference, cell)`, `cell` the exterior grid it
+    /// stands in when it is not at home.
+    pub fn standing_references(&self, cells: &[(String, Value)], origin_name: &str, refr_index: i64) -> Vec<(String, Value, Option<(i64, i64)>)> {
+        let mine = self.versions_of(cells, origin_name, refr_index);
+        let moves: Vec<_> = mine.iter().map(|(_, r)| crate::build::move_of(r)).collect();
+        let home = cells.first().and_then(|(_, c)| crate::build::home_grid(c));
+        ordercore::refs::standing(home, &moves)
+            .into_iter()
+            .map(|s| {
+                let (plugin, mut r) = mine[s.at].clone();
+                if let Some((x, y)) = s.cell {
+                    r["moved_cell"] = serde_json::json!([x, y]);
+                }
+                (plugin, r, s.cell)
+            })
+            .collect()
+    }
+
+    /// The versions of `(origin, refr_index)` in a cell's records, in load order.
+    fn versions_of(&self, cells: &[(String, Value)], origin_name: &str, refr_index: i64) -> Vec<(String, Value)> {
         let mut mine: Vec<(String, Value)> = Vec::new();
         for (plugin, rec) in cells {
             let masters = self.masters_of(plugin);
@@ -1054,13 +1091,7 @@ impl Session {
                 }
             }
         }
-        let versions: Vec<Version> = mine
-            .iter()
-            .enumerate()
-            .map(|(i, (_, r))| Version { plugin: i, deleted: r.get("deleted").is_some_and(truthy) })
-            .collect();
-        let w = winner(&versions)?;
-        Some(mine.swap_remove(w.at))
+        mine
     }
 
     /// The exterior cell whose records hold a reference: the first plugin in load order

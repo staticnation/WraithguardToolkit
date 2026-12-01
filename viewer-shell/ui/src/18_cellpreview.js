@@ -507,7 +507,7 @@ function goThroughDoor(hit){
      on it instead of on the cell's middle (see `doorAim` in buildCellPreview). */
   App._doorAim={pos:[+hit.door.pos[0]||0, +hit.door.pos[1]||0, +hit.door.pos[2]||0],
                 rot:(hit.door.rot && +hit.door.rot[2])||0,
-                key:target.kind==='int'? 'i:'+(target.name||'') : target.x+','+target.y};
+                key:CellKey.doorKey(target)};
   /* Round 18cy: for the visit history - the door being used, seen from where the
      eye is now (the step back looks at it from there), and the marker the step
      forward lands on again. */
@@ -697,7 +697,7 @@ function why(e){
  *  can be told the same or not (round 18hh). */
 function sceneKeyOf(c){
   if(!c) return '';
-  return c.kind==='int'? 'i:'+(c.name||'') : (c.kind||'ext')+':'+(c.x!=null? c.x : c.gx)+','+(c.y!=null? c.y : c.gy);
+  return c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : (c.kind||'ext')+':'+(c.x!=null? c.x : c.gx)+','+(c.y!=null? c.y : c.gy);
 }
 
 function rebuildCellPreview(raw){
@@ -795,7 +795,7 @@ async function _rebuildCellPreview(){
      and take the interface with it, so it is cached against the things it actually
      depends on and skipped whenever those are unchanged. */
   const sceneKey=JSON.stringify([
-    target.kind, target.x, target.y, target.name||'',
+    target.kind, target.x, target.y, target.kind==='int'? CellKey.foldName(target.name||'') : (target.name||''),
     App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightHour(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
     GameData.sig||'',
@@ -1010,7 +1010,7 @@ async function _rebuildCellPreview(){
      cell the origin was anchored on. */
   const aim = centre.kind==='int'? interiorCentre(centre) : cellOffsetFrom(origin,centre);
   App._frameInfo={span,cz,aim};
-  const tkey=(target.kind==='int'? 'i:'+(target.name||'') : target.x+','+target.y);
+  const tkey=(target.kind==='int'? (CellKey.doorKey({kind:'int', name:target.name||''})||'i:') : target.x+','+target.y);
   const fkey=tkey+'|'+targets.length+'|'+span;
   /* Round 18a: a cell opened through a door is framed on the door's marker, not on the
      cell's middle. Robin: "Make the camera focus on the location the (invisible) door
@@ -3006,7 +3006,7 @@ function syncCellButton(){
  *  interior has no grid, so it goes by name.
  */
 function cellFavKey(c){
-  return c.kind==='int' ? 'i:'+(c.name||'') : c.x+','+c.y;
+  return c.kind==='int' ? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.x+','+c.y;
 }
 
 /** Whether a picker cell answers the filter text and the kind button — one predicate for

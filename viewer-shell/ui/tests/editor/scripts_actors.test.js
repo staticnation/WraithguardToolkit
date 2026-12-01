@@ -137,6 +137,7 @@ module.exports = async (t) => {
   };
   vm.createContext(ctx);
   addTables(ctx);
+  vm.runInContext(src('38_wg_cellkey.js'), ctx);
   vm.runInContext(src('73_wg_scripts.js'), ctx);
   const S = ctx.WgScripts;
   S.on = true;

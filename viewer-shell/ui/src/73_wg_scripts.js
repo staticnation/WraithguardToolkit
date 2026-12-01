@@ -1380,7 +1380,7 @@ const WgScripts={
   async gather(){
     const sc=App._scene; if(!sc) return;
     this._sceneSeen=sc;
-    this._sceneKey=(sc.cells||[]).map(c=>c.kind==='int'? 'i:'+c.name : c.gx+','+c.gy).join(';');
+    this._sceneKey=(sc.cells||[]).map(c=>c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.gx+','+c.gy).join(';');
     const refs=[];
     for(const c of sc.cells||[]) for(const r of c.refs||[]) if(r && r.id && !r.gc) refs.push([c, r]);
     // Only the ids not asked about yet (the scene is built again often while scripts move things).

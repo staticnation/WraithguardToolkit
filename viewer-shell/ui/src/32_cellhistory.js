@@ -54,9 +54,9 @@ const CellHistory={
   index:-1,
   pending:false,     // a step's load is on its way: the arrows wait for it
 
-  keyOf(c){ return c? (c.kind==='int'? 'i:'+(c.name||'') : c.x+','+c.y) : ''; },
+  keyOf(c){ return c? (c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.x+','+c.y) : ''; },
   /** The key of the cell a built scene is centred on. */
-  sceneKey(sc){ const c=sc&&sc.centre; return c? (c.kind==='int'? 'i:'+(c.name||'') : c.gx+','+c.gy) : ''; },
+  sceneKey(sc){ const c=sc&&sc.centre; return c? (c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.gx+','+c.gy) : ''; },
   /** Whether the scene on the renderer is the cell the current entry names. */
   onEntry(){ const e=this.entries[this.index]; return !!(e && App._scene && this.sceneKey(App._scene)===e.key); },
   labelOf(c){ return c.label || c.name || (c.kind==='ext'? '('+c.x+', '+c.y+')' : ''); },

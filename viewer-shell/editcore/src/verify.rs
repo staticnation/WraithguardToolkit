@@ -1178,7 +1178,7 @@ impl Editor {
             }
         }
         // (origin lower case, index) -> (origin as spelled, versions: (version, id, cell)), in order of first sight.
-        type Slot = (String, Vec<(Version, String, String)>);
+        type Slot = (String, Vec<(Version, String, String, Option<(i64, i64)>)>, Option<(i64, i64)>);
         let mut slots: indexmap::IndexMap<(String, i64), Slot> = indexmap::IndexMap::new();
         for (&n, wanted) in &cells {
             let Some(plugin) = self.session.order().get(n) else { continue };
@@ -1195,25 +1195,34 @@ impl Editor {
                     if !npcs.contains(&id.trim().to_lowercase()) && !slots.contains_key(&slot) {
                         continue;
                     }
-                    let at = match r.get("moved_cell").and_then(Value::as_array).map(Vec::as_slice) {
-                        Some([x, y]) => format!("({}, {})", str_of(x), str_of(y)),
-                        _ => cell_key.clone(),
-                    };
+                    let moved = crate::build::move_of(r).1;
                     let spelled = self.session.spelled(from).to_string();
-                    slots.entry(slot).or_insert_with(|| (spelled, Vec::new())).1.push((Version { plugin: n, deleted: r.get("deleted").is_some_and(truthy) }, id.trim().to_string(), at));
+                    let home = crate::build::home_grid(cell);
+                    slots.entry(slot).or_insert_with(|| (spelled, Vec::new(), home)).1.push((Version { plugin: n, deleted: r.get("deleted").is_some_and(truthy) }, id.trim().to_string(), cell_key.clone(), moved));
                 }
             }
         }
         let edits: HashMap<(String, i64), &crate::queue::RefEdit> = self.queue.ref_edits().map(|e| ((e.origin.to_lowercase(), e.refr_index), e)).collect();
         let mut out = Vec::new();
-        for (slot, (from, versions)) in &slots {
-            let plain: Vec<Version> = versions.iter().map(|(v, _, _)| v.clone()).collect();
+        for (slot, (from, versions, home)) in &slots {
+            let plain: Vec<Version> = versions.iter().map(|(v, _, _, _)| v.clone()).collect();
             let Some(w) = winner(&plain) else { continue };
             if w.deleted {
                 continue;
             }
-            let (_, id, cell) = &versions[w.at];
+            // A plain record after a move edits the reference where the move put it, and where the
+            // lookup misses there are two (`ordercore::refs::standing`); each is placed.
+            let moves: Vec<(bool, Option<(i64, i64)>)> = versions.iter().map(|(v, _, _, m)| (v.deleted, *m)).collect();
+            let mut stands: Vec<(usize, Option<(i64, i64)>)> = ordercore::refs::standing(*home, &moves).into_iter().map(|s| (s.at, s.cell)).collect();
+            if stands.is_empty() {
+                stands.push((w.at, None));
+            }
+            for (at, moved) in stands {
+            let (_, id, cell, own_move) = &versions[at];
             let (mut id, mut cell) = (id.clone(), cell.clone());
+            if let Some((x, y)) = moved.or(*own_move) {
+                cell = format!("({x}, {y})");
+            }
             if let Some(edit) = edits.get(slot) {
                 if edit.changes.get(&"deleted".to_string()).is_some_and(truthy) {
                     continue;
@@ -1228,6 +1237,7 @@ impl Editor {
             }
             if npcs.contains(&id.to_lowercase()) {
                 out.push(PlacedNpc { id, cell, at: format!("{from}#{}", slot.1) });
+            }
             }
         }
         // An edit that makes a reference of another object one of these NPCs: its cell was not read.

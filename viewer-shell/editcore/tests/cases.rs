@@ -128,7 +128,7 @@ fn move_cases_stand_where_the_python_editor_says() {
         }
         let s = session(&names, records);
         let found = s.find_ref("(1, 1)", "A.esm", 1, None);
-        let got: Vec<Value> = match found {
+        let mut got: Vec<Value> = match found {
             Some(f) if !f.reference["deleted"].as_bool().unwrap_or(false) => {
                 vec![match &f.reference["moved_cell"] {
                     Value::Null => json!([1, 1]),
@@ -137,13 +137,24 @@ fn move_cases_stand_where_the_python_editor_says() {
             }
             _ => vec![],
         };
+        // Where a plain record after a move misses the moved reference, there are two.
+        if !got.is_empty() {
+            let cells: Vec<(String, Value)> = names.iter().filter_map(|n| s.records(n, "CELL").get(&ordercore::cells::CellKey::parse("(1, 1)").unwrap().pool_key()).cloned().map(|r| (n.clone(), r))).collect();
+            let mut all: Vec<Value> = s
+                .standing_references(&cells, "A.esm", 1)
+                .into_iter()
+                .map(|(_, r, _)| match &r["moved_cell"] { Value::Null => json!([1, 1]), m => m.clone() })
+                .collect();
+            all.sort_by_key(|v| (v[0].as_i64(), v[1].as_i64()));
+            got = all;
+        }
         // An open case pins each side's answer apart: this is the Editor's.
         let want = case["expect"].get("editor").unwrap_or(&case["expect"]).clone();
         if Value::Array(got.clone()) != want {
             failed.push(format!("{}: got {got:?}, want {want}", case["name"]));
         }
         // From the cell it was moved to, it is found in the cell it left.
-        if let Some(m) = got.first().filter(|m| **m != json!([1, 1])) {
+        for m in got.iter().filter(|m| **m != json!([1, 1])) {
             let there = format!("{},{}", m[0], m[1]);
             if s.find_ref(&there, "a.esm", 1, None).map(|f| f.cell) != Some("(1, 1)".into()) {
                 failed.push(format!("{}: not found from {there}", case["name"]));
@@ -1438,4 +1449,39 @@ fn link_cases_answer_as_wraithguard_does() {
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// B moves A's rock out of its home cell and C has a plain record for it there (Phase 2b,
+/// `cs-ghidra/r4.md`): next door it is one reference, in B's cell, with C's scale and position;
+/// far away the lookup misses and C's record is a second reference at home.
+#[test]
+fn a_plain_record_after_a_move_stands_where_the_move_put_it() {
+    let run = |to: [i64; 2]| {
+        let rock = |moved: Value, scale: f64, at: [f64; 3]| {
+            let mut r = json!({"mast_index": 1, "refr_index": 1, "id": "rock", "scale": scale, "translation": at, "deleted": false});
+            r["moved_cell"] = moved;
+            r
+        };
+        let plugins = [("A.esm", vec![], json!({"mast_index": 0, "refr_index": 1, "id": "rock", "scale": 1.0, "translation": [10.0, 10.0, 0.0], "deleted": false, "moved_cell": null})),
+            ("B.esp", vec!["A.esm"], rock(json!(to), 1.0, [8200.0, 0.0, 0.0])),
+            ("C.esp", vec!["A.esm"], rock(Value::Null, 2.5, [500.0, 700.0, 0.0]))];
+        let names: Vec<String> = plugins.iter().map(|p| p.0.to_string()).collect();
+        let mut records: HashMap<String, HashMap<String, Vec<Value>>> = HashMap::new();
+        for (name, masters, r) in &plugins {
+            let cell = json!({"type": "Cell", "name": "", "data": {"flags": 2, "grid": [0, 0]}, "references": [r]});
+            let t = records.entry(name.to_string()).or_default();
+            t.insert("CELL".into(), vec![cell]);
+            t.insert("TES3".into(), vec![header(&json!(masters))]);
+        }
+        let s = session(&names, records);
+        let found = s.find_ref("(0, 0)", "A.esm", 1, None).unwrap();
+        let all = s.standing_references(&names.iter().filter_map(|n| s.records(n, "CELL").get(&ordercore::cells::CellKey::parse("(0, 0)").unwrap().pool_key()).cloned().map(|r| (n.clone(), r))).collect::<Vec<_>>(), "A.esm", 1);
+        (found, all)
+    };
+    let (found, all) = run([1, 0]);
+    assert_eq!((found.winner.as_str(), &found.reference["moved_cell"], &found.reference["scale"], &found.reference["translation"]), ("C.esp", &json!([1, 0]), &json!(2.5), &json!([500.0, 700.0, 0.0])));
+    assert_eq!(all.len(), 1);
+    let (found, all) = run([4, 0]);
+    assert_eq!(found.reference["moved_cell"], Value::Null);
+    assert_eq!(all.iter().map(|a| (a.0.as_str(), a.2)).collect::<Vec<_>>(), vec![("B.esp", Some((4, 0))), ("C.esp", None)]);
 }

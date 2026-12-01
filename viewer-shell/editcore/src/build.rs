@@ -594,9 +594,44 @@ pub fn cell_versions(cell: &str, sources: &Sources, load_order: &[String]) -> Ve
         .collect()
 }
 
+/// The exterior grid of a cell's record (`None` for an interior or a record with no key).
+pub(crate) fn home_grid(cell: &Value) -> Option<(i64, i64)> {
+    let (x, y) = ordercore::cells::CellKey::parse(&record_key(cell))?.grid()?;
+    Some((i64::from(x), i64::from(y)))
+}
+
+/// `(deleted, move)` of one version of a reference, as [`ordercore::refs::standing`] reads it.
+pub(crate) fn move_of(r: &Value) -> (bool, Option<(i64, i64)>) {
+    let to = match r.get("moved_cell").and_then(Value::as_array).map(Vec::as_slice) {
+        Some([x, y]) => x.as_i64().zip(y.as_i64()),
+        _ => None,
+    };
+    (r.get("deleted").is_some_and(truthy), to)
+}
+
+/// The version that stands for a reference, with where it stands: a plain record for a
+/// reference an earlier plugin moved is applied to it where it stands (the Construction Set
+/// and Morrowind.exe, `cs-ghidra/r4.md` Phase 2b), so the last version's `moved_cell` is the
+/// earlier move's when the lookup from the home cell reaches it. `mine` are the versions in
+/// load order, all from the home cell `cell` (a CELL record); `at` the winner among them.
+pub(crate) fn carry_move(cell: &Value, mine: &mut [(String, Value)], at: usize) {
+    let versions: Vec<(bool, Option<(i64, i64)>)> = mine.iter().map(|(_, r)| move_of(r)).collect();
+    if versions[at].0 || versions[at].1.is_some() {
+        return;
+    }
+    let home = home_grid(cell);
+    if let Some(s) = ordercore::refs::standing(home, &versions).iter().find(|s| s.at == at)
+        && let Some((x, y)) = s.cell
+    {
+        mine[at].1["moved_cell"] = json!([x, y]);
+    }
+}
+
 /// The reference `(origin, refr_index)` as the load order resolves it over a cell's
-/// versions (`ordercore::refs`): `(plugin, reference)`.
+/// versions (`ordercore::refs`): `(plugin, reference)`. A plain record after a move stands where
+/// the move put it (`carry_move`).
 pub fn winning_reference(versions: &[(String, Value)], masters_of: &HashMap<String, Vec<String>>, origin_name: &str, refr_index: i64) -> Option<(String, Value)> {
+    let first_cell = versions.first().map(|(_, c)| c);
     let mut mine: Vec<(String, Value)> = Vec::new();
     for (plugin, rec) in versions {
         let masters = masters_of.get(plugin).cloned().unwrap_or_default();
@@ -612,6 +647,9 @@ pub fn winning_reference(versions: &[(String, Value)], masters_of: &HashMap<Stri
     }
     let versions: Vec<ordercore::refs::Version> = mine.iter().enumerate().map(|(i, (_, r))| ordercore::refs::Version { plugin: i, deleted: r.get("deleted").is_some_and(truthy) }).collect();
     let w = ordercore::refs::winner(&versions)?;
+    if let Some(cell) = first_cell {
+        carry_move(cell, &mut mine, w.at);
+    }
     Some(mine.swap_remove(w.at))
 }
 

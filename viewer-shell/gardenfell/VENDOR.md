@@ -206,14 +206,21 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `nif.rs` `mod autoplay_tests` (the bonelord waits; OAAB's ripples and TR's water free-run) and
   `with_no_kf_the_controllers_stand_at_time_zero` in `wraithguard_kf_clock.rs`.
 
-- `patches/0023-a-plain-record-un-moves-a-moved-reference.patch`: a plain record (no MVRF, not
-  deleted) for a reference an earlier plugin moved away is the reference from then on: it
-  stands in the cell the record sits in and is taken out of the cell the move put it in
-  (`world.rs`, `leave()` before the insert, in the exterior and the interior branch; it stood
-  in both cells). As the Construction Set reads a later plugin's record (Static, 2026-11-09),
-  and what the Editor already answered. Only looked up once a reference has moved, so a load
-  order with no moves pays nothing. Test: `tests/fixtures/move_cases.json`, "moved, then a plain
-  record in its home cell" (`viewcore/tests/ref_moves.rs`), one answer for both sides now.
+- `patches/0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch` (reworked 2026-12-01; it first
+  made a plain record "un-move" the reference, 2026-11-09, the opposite): a plain record (no MVRF, not
+  deleted) for a reference an earlier plugin moved away is applied to that same reference where the move put
+  it, as the Construction Set and Morrowind.exe load it (`cs-ghidra/r4.md`, Phase 2b, both read in Ghidra):
+  they find the reference by its index in the cell the record sits in and that cell's 3x3 neighbors, apply the
+  record to it, and carry the move out after every plugin has loaded. One reference, in the cell it was moved
+  to, with the later record's fields, its position included (`world.rs`, `lookup_reaches` and `edits`, in the
+  exterior branch; the plain record is no longer inserted at home, and the earlier `leave()` call is gone).
+  Only when the lookup misses (the move went to more than one cell away from the record's cell, or the
+  record is in a room, which has no neighbors) is the record a new reference at home, beside the moved one.
+  A record replaces the reference whole (`CellRef` has no "this field was present"), so a field the later
+  record leaves out reads as its default (scale 1.0), not as the earlier plugin's. Only looked up once a
+  reference has moved, so a load order with no moves pays nothing. Tests: `tests/fixtures/move_cases.json`
+  (`viewcore/tests/ref_moves.rs`: the shared cases, and `a_plain_record_after_a_move_to_the_next_cell_*`,
+  `..._far_away_makes_two_references`).
 
 - `patches/0024-nif-uv-sets-by-count-and-repairs.patch`: `NiGeometryData` reads its UV sets
   by `Num UV Sets` (low six bits, as nif.xml sizes them), whatever the `Has UV` word says. Some

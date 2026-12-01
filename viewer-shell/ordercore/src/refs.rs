@@ -25,6 +25,14 @@
 //! temporary) is the next check, and if it shows the section matters this rule has to know
 //! which section a reference is in (Gardenfell carries `CellRef.temporary`).
 //! Cases: `tests/fixtures/ref_cases.json`, run here and by `tests/test_ref_cases.py`.
+//!
+//! **Where a moved reference stands ([`standing`])**: plugin B moves a reference out of its home
+//! cell (MVRF/CNDT) and a later plugin C has a plain record for it in the home cell. The
+//! Construction Set and Morrowind.exe find the reference by its index in the home cell and its
+//! 3x3 neighbors, apply C's record to it field by field, and carry B's move out after every
+//! plugin has loaded (`cs-ghidra/r4.md`, Phase 2b): one reference, in B's cell, with C's fields.
+//! Only when the lookup misses (a move to an interior, or to an exterior more than one cell away)
+//! does C's record become a second, new reference at home beside B's moved one.
 
 /// The plugin a reference's master index names, read in the plugin it is in: `0` the
 /// plugin itself, `n` its `n`th master; `None` for an index its list does not reach.
@@ -70,9 +78,81 @@ pub fn winner(versions: &[Version]) -> Option<Winner> {
     Some(Winner { at: first, deleted: true, ignored })
 }
 
+/// One reference standing in the world: the version whose fields it has, and the exterior grid
+/// it stands in (`None`: its home cell).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Standing {
+    pub at: usize,
+    pub cell: Option<(i64, i64)>,
+}
+
+/// Whether the load-time lookup for a record in the cell `home` reaches a reference standing in
+/// `at`: the Construction Set and the game search the cell and its 3x3 neighbors.
+pub fn in_reach(home: (i64, i64), at: (i64, i64)) -> bool {
+    (home.0 - at.0).abs() <= 1 && (home.1 - at.1).abs() <= 1
+}
+
+/// The references that stand for one reference's versions (all in its home cell's records, in
+/// load order), each version `(deleted, move)` with `move` the exterior grid its MVRF/CNDT sends
+/// it to. `home` is the home cell's grid, `None` for an interior (no neighbors are searched
+/// there). Usually one, sorted by version. A deletion sticks and leaves none. A move takes the
+/// reference out of the cell it stood in (a move to its own home cell is home). A plain record
+/// edits the reference where it stands when the lookup reaches it ([`in_reach`]); otherwise it is
+/// a new reference at home, beside the moved one.
+pub fn standing(home: Option<(i64, i64)>, versions: &[(bool, Option<(i64, i64)>)]) -> Vec<Standing> {
+    let mut at_home: Option<usize> = None;
+    let mut away: Option<Standing> = None;
+    for (i, (deleted, to)) in versions.iter().enumerate() {
+        if *deleted {
+            return Vec::new();
+        }
+        match to {
+            Some(t) if Some(*t) == home => {
+                away = None;
+                at_home = Some(i);
+            }
+            Some(t) => {
+                at_home = None;
+                away = Some(Standing { at: i, cell: Some(*t) });
+            }
+            None => match &away {
+                Some(m) if at_home.is_none() && matches!((home, m.cell), (Some(h), Some(c)) if in_reach(h, c)) => {
+                    away = Some(Standing { at: i, cell: m.cell });
+                }
+                _ => at_home = Some(i),
+            },
+        }
+    }
+    let mut out: Vec<Standing> = away.into_iter().collect();
+    out.extend(at_home.map(|at| Standing { at, cell: None }));
+    out.sort_by_key(|s| s.at);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plain_record_edits_a_moved_reference_where_it_stands() {
+        let h = Some((1, 1));
+        // Moved next door, then a plain record at home: one reference, there, C's fields.
+        let got = standing(h, &[(false, None), (false, Some((2, 1))), (false, None)]);
+        assert_eq!(got, vec![Standing { at: 2, cell: Some((2, 1)) }]);
+        // Moved far: the lookup misses, two references.
+        let got = standing(h, &[(false, None), (false, Some((4, 1))), (false, None)]);
+        assert_eq!(got, vec![Standing { at: 1, cell: Some((4, 1)) }, Standing { at: 2, cell: None }]);
+        // An interior home searches no neighbors.
+        assert_eq!(standing(None, &[(false, None), (false, Some((2, 1))), (false, None)]).len(), 2);
+        // A later plain record then edits the new reference at home, not the moved one.
+        let got = standing(h, &[(false, None), (false, Some((4, 1))), (false, None), (false, None)]);
+        assert_eq!(got, vec![Standing { at: 1, cell: Some((4, 1)) }, Standing { at: 3, cell: None }]);
+        // A later move takes both; moved back home it stands at home; a deletion leaves none.
+        assert_eq!(standing(h, &[(false, None), (false, Some((4, 1))), (false, None), (false, Some((3, 1)))]), vec![Standing { at: 3, cell: Some((3, 1)) }]);
+        assert_eq!(standing(h, &[(false, None), (false, Some((2, 1))), (false, Some((1, 1))), (false, None)]), vec![Standing { at: 3, cell: None }]);
+        assert!(standing(h, &[(false, None), (false, Some((2, 1))), (true, None)]).is_empty());
+        assert!(standing(h, &[(false, None), (true, None), (false, Some((2, 1)))]).is_empty());
+    }
 
     #[test]
     fn master_indices_name_plugins() {

@@ -5,6 +5,15 @@
 
 ### Fixed
 
+- **A plain record after a move edits the moved reference where it stands**, as the Construction Set and the game
+  do (read in Ghidra, `cs-ghidra/r4.md`): a later plugin's record for a reference an earlier plugin moved is applied
+  to it in the moved-to cell, its position included; two references only when the move is beyond the home cell's
+  neighbors. Was: the reference went back home (Gardenfell patch 0023, now
+  `0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch`; `ordercore::refs::standing`; the Editor's
+  winning reference keeps the move; Verify's NPC placements). `move_cases.json`: one case turned round, two new.
+- **Interior cell names match whatever their case** in the viewer's scene keys, history, favorites, doors and the
+  Editor (`CellKey.doorKey` everywhere), as the Construction Set and the game match them (`_stricmp`). Test:
+  `editor/cellkey_fold.test.js`.
 - **A text box keeps a newline its value begins with** (`50_wg_editor_record.js` `inputEl`): the old markup lost
   one to the HTML parser, so such a field showed without it and a change sent back dropped it (DOM-API-PLAN D9).
 - **A creature's walk is played at its pace and keeps its feet on the ground** (`viewcore::anim`

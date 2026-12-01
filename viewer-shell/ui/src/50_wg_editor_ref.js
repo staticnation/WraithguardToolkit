@@ -194,7 +194,7 @@ Object.assign(WgEditor, {
       if(!target) return toast('No such cell in the loaded world','warn',3000);
       App.mode='cell'; App.cellSel=target;
       App._doorAim={pos:d.translation.slice(), rot:d.rotation[2],
-                    key:target.kind==='int'? 'i:'+(target.name||'') : target.x+','+target.y};
+                    key:CellKey.doorKey(target)};
       if(typeof syncCellButton==='function') syncCellButton();
       schedulePreview();
     };

@@ -168,3 +168,75 @@ fn every_move_case_stands_where_the_editor_says() {
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
+
+// ---- a plain record after a move (Phase 2b, cs-ghidra/r4.md) ---------------------------
+
+/// A reference of `rock` at `pos` with scale `scale` (`XSCL`), moved to `to` when given; the
+/// way the Construction Set writes a full record (DATA always, XSCL when it is not 1).
+fn rock(word: u32, pos: (f32, f32), scale: f32, to: Option<(i32, i32)>) -> Vec<u8> {
+    let mut out = Vec::new();
+    if let Some((gx, gy)) = to {
+        let mut g = gx.to_le_bytes().to_vec();
+        g.extend_from_slice(&gy.to_le_bytes());
+        out.extend([sub(b"MVRF", &word.to_le_bytes()), sub(b"CNDT", &g)].concat());
+    }
+    out.extend([sub(b"FRMR", &word.to_le_bytes()), sub(b"NAME", &zstr("rock"))].concat());
+    if scale != 1.0 {
+        out.extend(sub(b"XSCL", &scale.to_le_bytes()));
+    }
+    let mut data = Vec::new();
+    for v in [pos.0, pos.1, 0.0, 0.0, 0.0, 0.0] {
+        data.extend_from_slice(&v.to_le_bytes());
+    }
+    out.extend(sub(b"DATA", &data));
+    out
+}
+
+/// A.esm creates `rock` (index 1) at (1, 1); B.esp moves it to `dest`; C.esp has a plain record
+/// for it in (1, 1), scale 2.5 at a position of its own. The merged world.
+fn a_b_c(tag: &str, dest: (i32, i32)) -> World {
+    let d = Dir::new(tag);
+    let masters = vec!["A.esm".to_string()];
+    let files: Vec<(&str, Vec<String>, Vec<u8>)> = vec![
+        ("A.esm", vec![], rock(1, inside((1, 1)), 1.0, None)),
+        ("B.esp", masters.clone(), rock(1 | 1 << 24, inside(dest), 1.0, Some(dest))),
+        ("C.esp", masters, rock(1 | 1 << 24, (8192.0 + 500.0, 8192.0 + 700.0), 2.5, None)),
+    ];
+    let mut paths = Vec::new();
+    for (name, m, body) in files {
+        let mut records = Vec::new();
+        if m.is_empty() {
+            records.push(stat("rock", "f\\rock.nif"));
+        }
+        records.push(exterior(1, 1, &[body]));
+        let mut bytes = header(&m, records.len() as u32);
+        for r in &records {
+            bytes.extend_from_slice(r);
+        }
+        let path = d.0.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        paths.push(path);
+    }
+    let vfs = Vfs::with_roots(&[("t".to_string(), d.0.clone())]);
+    World::load_with(&paths, &vfs, true, &LoadOpts::default())
+}
+
+fn rocks(w: &World, g: (i32, i32)) -> Vec<(f32, [f32; 3])> {
+    w.cells.get(&g).map(|c| c.refs.values().filter(|r| r.id == "rock").map(|r| (r.scale, r.pos)).collect()).unwrap_or_default()
+}
+
+#[test]
+fn a_plain_record_after_a_move_to_the_next_cell_edits_it_where_it_stands() {
+    let w = a_b_c("next", (2, 1));
+    // One rock, in B's cell, with C's scale and C's position; none left at home.
+    assert_eq!(rocks(&w, (2, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
+    assert!(rocks(&w, (1, 1)).is_empty());
+}
+
+#[test]
+fn a_plain_record_after_a_move_far_away_makes_two_references() {
+    let w = a_b_c("far", (4, 1));
+    // The lookup from (1, 1) does not reach (4, 1): C's record is a new rock at home.
+    assert_eq!(rocks(&w, (1, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
+    assert_eq!(rocks(&w, (4, 1)), vec![(1.0, [inside((4, 1)).0, inside((4, 1)).1, 0.0])]);
+}

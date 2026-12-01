@@ -1,0 +1,80 @@
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+index 1ce1422..98347b1 100644
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -327,6 +327,18 @@ fn leave(where_is: &mut HashMap<RefNum, Where>, num: RefNum, here: &Where, evict
+     }
+ }
+ 
++/// Wraithguard (0023): where a plain record for a reference an earlier plugin moved away finds
++/// it. The Construction Set and Morrowind.exe look the reference up by its index in the cell the
++/// record sits in and that cell's 3x3 neighbors (an interior has no neighbors), find the moved
++/// reference there, and apply the record to it; the move is carried out after every plugin has
++/// loaded. `Some(grid)` is the cell it stands in; `None` is a miss, which makes a new reference.
++fn lookup_reaches(here: &Where, moved: &Where) -> Option<(i32, i32)> {
++    match (here, moved) {
++        (Where::Ext(h), Where::Ext(m)) if (h.0 - m.0).abs() <= 1 && (h.1 - m.1).abs() <= 1 => Some(*m),
++        _ => None,
++    }
++}
++
+ /// Takes the collected references out of the cells a previous move left them in; answers
+ /// how many were actually there.
+ fn evict_all(
+@@ -1975,6 +1987,9 @@ impl World {
+                             }
+                             continue;
+                         }
++                        /* Wraithguard (0023): a plain record for a reference an earlier plugin
++                           moved out of this room is a new reference here: a room has no
++                           neighbors to find it in (see the exterior branch). */
+                         if room.refs.insert(r.num, r).is_some() {
+                             w.stats.refs_overridden += 1;
+                             room.prov.replaced += 1;
+@@ -2033,6 +2048,8 @@ impl World {
+                 w.cell_flags.insert(rc.grid, rc.flags);
+                 cell.refs.reserve(rc.refs.len());
+                 let mut moves: Vec<((i32, i32), CellRef)> = Vec::new();
++                // Wraithguard (0023): plain records that edit a moved reference where it stands.
++                let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
+                 let here = Where::Ext(rc.grid);
+                 let mut evict: Vec<(RefNum, Where)> = Vec::new();
+                 for mut r in rc.refs {
+@@ -2087,6 +2104,20 @@ impl World {
+                         }
+                         continue;
+                     }
++                    /* Wraithguard (0023): a plain record for a reference an earlier plugin
++                       moved away. As the Construction Set and Morrowind.exe load it
++                       (`cs-ghidra/r4.md`, Phase 2b), the record is applied to the same
++                       reference, found by its index in this cell and its neighbors, and the
++                       move still stands: one reference, in the cell it was moved to, with this
++                       record's fields. Only when the lookup misses (the move went to a room or
++                       more than one cell away) is the record a new reference here, beside the
++                       moved one. Only looked up once something has moved. */
++                    if !where_is.is_empty() && !cell.refs.contains_key(&r.num) {
++                        if let Some(at) = where_is.get(&r.num).and_then(|m| lookup_reaches(&here, m)) {
++                            edits.push((at, r));
++                            continue;
++                        }
++                    }
+                     let t_ins = sample.then(std::time::Instant::now);
+                     let replaced = cell.refs.insert(r.num, r).is_some();
+                     if let Some(t) = t_ins {
+@@ -2115,6 +2146,16 @@ impl World {
+                     dst.prov.moved_in += 1;
+                     dst.refs.insert(r.num, r);
+                 }
++                for (target, r) in edits {
++                    if let Some(dst) = w.cells.get_mut(&target) {
++                        if dst.refs.insert(r.num, r).is_some() {
++                            w.stats.refs_overridden += 1;
++                            dst.prov.replaced += 1;
++                        } else {
++                            w.stats.refs_merged += 1;
++                        }
++                    }
++                }
+             }
+             laps.to(7);
+         }

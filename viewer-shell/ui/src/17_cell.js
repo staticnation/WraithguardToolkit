@@ -172,7 +172,7 @@ const CellData={
     /* Wraithguard: the review and landscape tools (48_wg_tools.js) ask for a cell with a
        mod left out, marked for a mod, or on merged ground - each its own entry here. */
     const rv=(typeof WgTools==='object')? WgTools.cellArgs() : {};
-    const key = (interior? 'i:'+String(target.name||'').toLowerCase()
+    const key = (interior? CellKey.doorKey({kind:'int', name:target.name||''}) || 'i:'
                          : target.x+','+target.y) + (rv.sig? '|'+rv.sig : '');
     if(this.cache.has(key)) return this.live(this.cache.get(key));
     /* Round 18bd (F3): which world this read belongs to, taken before the await.

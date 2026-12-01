@@ -8,7 +8,7 @@ copy otherwise unmodified so your next release drops straight in. With your fixt
 folder (thank you for it) your whole suite passes with the first ten applied: 1553
 pass, 0 fail, against 1541 without them; the 12 more are tests we add. 0011-0014 came
 later (see "Applying them"); 0017 was a change to a rule of 18fc's and is withdrawn (see its
-section below); 0018-0022 (2026-10-29/30) and 0023 (2026-11-09) are the newest.
+section below); 0018-0022 (2026-10-29/30) and 0023 (2026-11-09, reworked 2026-12-01) are the newest.
 
 ## 0001 world: a record typer hook
 
@@ -529,16 +529,28 @@ only after your release, and only if it suits how you want the crate laid out.
 - A shared case file for the cfg reader (`openmw_cfg_cases.json`, 13 cases, every expected
   value from OpenMW's code or docs) that both our readers run; yours passes 13/13 with 0005.
 
-## 0023 world: a plain record un-moves a moved reference
+## 0023 world: a plain record edits a moved reference where it stands
 
 B.esp moves A.esm's rock from (1, 1) to (2, 1) with an `MVRF`. C.esp, which has only A.esm as
 a master and knows nothing of the move, has a plain `FRMR` for the same rock in (1, 1). The
 merge inserted C's record at home and left B's copy in (2, 1): one reference standing twice.
-`leave()` was called for a deletion, a move and a record for a deleted reference, but not for
-the plain record. 0023 calls it there too (guarded by `where_is.is_empty()`, so nothing is
-looked up until something has moved). The rule is the Construction Set's: the later plugin's
-record is the reference. Not checked in the game; a `GF_D3`-style test (a rock moved, then a
-later plain record with another scale) would settle it.
+
+An earlier 0023 (2026-11-09) fixed that the other way, taking the rock out of (2, 1) and leaving
+C's at home. We then read the Construction Set and Morrowind.exe in Ghidra (Phase 2b) and both
+do this: the loader looks the reference up by its index in the cell the record sits in and that
+cell's 3x3 neighbors, finds the moved one, and applies C's record to it (the later record's
+fields over the earlier ones); B's move is held on the object and carried out once, after every
+plugin has loaded. The result is one rock, in (2, 1), with C's fields and, since a Construction
+Set record always has `DATA`, C's position. 0023 now does that: C's record replaces B's copy in
+(2, 1) and nothing is inserted at home.
+
+Two copies arise in the original too, when the lookup misses: a move to a room, or to an exterior
+more than one cell from the record's cell, is not searched, so C's record becomes a new reference
+at home beside the moved one. 0023 does that as well (a record in a room never finds a reference
+moved to an exterior). Not checked in the game: `WG_Move_B.esp` and `WG_Move_C.esp` would settle
+it. One difference from the original remains: it applies the record field by field, so a field
+C leaves out (a Construction Set record has no `XSCL` at scale 1) keeps B's value; `CellRef` has
+no "present" flag, so ours reads it as the default.
 
 ## 0024 nif: UV sets go by their count, and repairs for what exporters write
 

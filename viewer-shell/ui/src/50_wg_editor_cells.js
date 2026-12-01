@@ -22,13 +22,13 @@ Object.assign(WgEditor, {
    *  only the loaded world's, so these are merged in from the pending list - an interior by
    *  its name, an exterior square by `(x, y)`; their references are the patch's own. */
   pendingCells(){
-    const out=[], seen=new Set((this.cells||[]).map(c=>c.kind==='int'? 'i:'+String(c.name).toLowerCase() : c.x+','+c.y));
+    const out=[], seen=new Set((this.cells||[]).map(c=>c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name})||'i:') : c.x+','+c.y));
     for(const p of this.made||[]){
       if(p.tag!=='CELL' || p.id==null) continue;
       const id=String(p.id), m=id.match(/^\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)$/);
       const c= m? {kind:'ext', x:+m[1], y:+m[2], name:'', label:'Wilderness ('+(+m[1])+', '+(+m[2])+')'}
                 : {kind:'int', name:id, label:id};
-      const k=c.kind==='int'? 'i:'+id.toLowerCase() : c.x+','+c.y;
+      const k=c.kind==='int'? (CellKey.doorKey({kind:'int', name:id})||'i:') : c.x+','+c.y;
       if(seen.has(k)) continue;
       seen.add(k);
       c.refs=(this.liveNew.get(c.kind==='int'? id.toLowerCase() : '('+c.x+', '+c.y+')')||[]).length;

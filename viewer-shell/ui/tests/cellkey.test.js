@@ -34,10 +34,10 @@ test('cell objects read as their spellings do',()=>{
   assert.equal(CellKey.parse({kind:'int', name:' '}), null);
 });
 
-test('the viewer target and the door key keep the name as written',()=>{
+test('the viewer target keeps the name as written, the door key folds it',()=>{
   assert.deepEqual({...CellKey.target('int:Vivec, Arena')}, {kind:'int', name:'Vivec, Arena', label:'Vivec, Arena'});
   assert.deepEqual({...CellKey.target('(-2, 9)')}, {kind:'ext', x:-2, y:9, name:'', label:'-2, 9'});
   assert.equal(CellKey.target('int:'), null);
-  assert.equal(CellKey.doorKey('int:Vivec, Arena'), 'i:Vivec, Arena');
+  assert.equal(CellKey.doorKey('int:Vivec, Arena'), 'i:vivec, arena');
   assert.equal(CellKey.doorKey({kind:'ext', x:1, y:2, name:'', label:'1, 2'}), '1,2');
 });
