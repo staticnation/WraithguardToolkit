@@ -249,6 +249,8 @@
 
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
 
+- **cross-spawn 7.1.2** (was 7.0.6; GHSA-ghv9-86vm-4v8m, critical), in the page tests' lockfile: a dev dependency of
+  ESLint, not in the program. OSV-Scanner failed CI on it.
 - **The build summary is built with DOM calls** (slice A of the record and reference dialogs' chain, Static's
   split of 2026-11-30, D6-D8): `WgUI.sectionsEl` beside the old string builder until the record dialog's last slice.
   The reference dialog next (slice B, `drawRef`, `doorInputs`): a field's path no longer goes into an attribute
