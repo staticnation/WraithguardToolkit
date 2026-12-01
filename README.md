@@ -175,7 +175,12 @@ see, never a plugin.
 - **NPCs and creatures** follow their AI packages: they wander, travel, follow and escort
   over the path grids or OpenMW's navmesh, turning as they walk and climbing stairs.
   **Actor info** (🛈) shows over each one its package, the animation it plays and how often it
-  is posed.
+  is posed. A creature with the Biped flag animates by the base animation (OpenMW's
+  `xbase_anim`) with its own `.kf` over it, as OpenMW does, and a walk is played at the
+  creature's pace on `Bip01` or `Root Bone`. The base animation files are read from
+  `settings.cfg`'s `[Models]` section (`xbaseanim`, `xbaseanimkf`, `xbaseanimfemale`, `xbaseanimfemalekf`, `baseanim`,
+  `baseanimfemale`, `baseanimkna`; the beast base also has Wraithguard's own `xbaseanimkna` and
+  `xbaseanimknakf`). With none set, the files are the ones named before.
 - **Body** walks the cell in first person at your character's pace. Speed, Athletics and
   Acrobatics come from a preset or **From a save…**, with swimming, levitation, collision
   and footsteps.
@@ -354,20 +359,32 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
     patterns, record types and a size.
   - Grid and angle snaps (64 units and 45° to begin with, as the Construction Set; every axis
     after a drag; Ctrl held snaps, Ctrl+wheel steps the grid, Ctrl+Shift+wheel the angle).
-  - Box select, copy and paste (Ctrl+Shift+V pastes where the copy was taken), Ctrl+D
-    duplicates in place, **Scale together** for several at once.
+  - Box select, then the Construction Set's clipboard keys on every selected reference:
+    Ctrl+C copies, Ctrl+X cuts (a door's or travel marker or a blocked reference is copied,
+    not deleted), Ctrl+V pastes them in front of the camera, Ctrl+Shift+V pastes the first,
+    and Ctrl+D copies the first selected and pastes it so. A pasted group keeps its offsets,
+    each reference goes in the cell it stands in, and it is one undo step. Paste in place,
+    paste under the pointer and duplicate on top are in the **Q** menu. **Scale together**
+    scales several at once.
+  - **Test from the camera** (Q menu): the test run starts OpenMW with the player at the
+    camera's position and heading.
+  - Also from CSSE: hide water, align the selection's rotation to the first picked,
+    randomize turns and scale, Ctrl+F2 to move the camera to a door's marker or back.
   - Layers (Ctrl+1–9 shows or hides one, Shift+1–9 tints it, two digits quickly for 10 and
     on; the Hidden layer is always there) and selection sets (Ctrl+Alt+1–9 keeps, 1–9 recalls).
   - The Editor will not delete what the Construction Set will not: its default objects (the
     markers, the gold, the soul gems...), a blocked reference, a door's or a travel marker.
   - The **Q** menu for what to do with the selection.
+  - **F1** opens the Use Report for the selected object, or the Object Window's selected
+    record.
   - Drag a record from the Object Window to place it, or keep a group as a **prefab**.
   - Undo and redo (Ctrl+Z, Ctrl+Y) cover everything.
 - **Use Report and Search & Replace.** Every record that names this one, and the cells it
   is placed in. **Replace with** repoints them all, including scripts and dialogue
   results, which are recompiled.
 - **Dialogue.** Topics and responses in the engine's order, drag to reorder, and a
-  condition editor. Five other views:
+  condition editor. The topic editor marks the responses the patch deletes (struck and red,
+  with who deleted them) and its new responses, in their order. Five other views:
   - **Flow**: a topic as the engine reads it, choices branching.
   - **Graph**: the topic as a tree of boxes, its responses in the order the engine tries
     them, their choices and what each does (topics added, journal entries, variables,
@@ -382,18 +399,43 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
 - **Scripts and Lua.**
   - **Script Edit** checks MWScript as you type and compiles it the way the Construction
     Set does, and says where the Construction Set itself would refuse a line (ifs nested ten
-    deep, MessageBox text over 511 bytes, a volume, fade or weather chance out of its range). Ctrl+Space completes a record id or one of the script's variables, and
+    deep, MessageBox text over 511 bytes, a volume, fade or weather chance out of its range, a
+    global or a variable where the compiler wants a literal or a plain number, an object
+    reference nothing places, a leveled-list call with the wrong kind of id). Ctrl+Space completes a record id or one of the script's variables, and
     **Where is it set?** lists every script line that sets the variable under the caret.
   - **The Lua panel** checks the load order's OpenMW Lua (Teal included), with charts of
     each script.
-- **Path grids**: select, drag, add, link with Ctrl+drag, delete.
+- **Path grids**, with the Construction Set's keys: a still right-click adds an unlinked
+  point at the surface under the cursor (a right-drag still turns the camera), Ctrl+click
+  links or unlinks the clicked point to the previous one, X or Y held while dragging keeps
+  a point on that axis, Delete removes it. **F11** is Fix invalid points: in an exterior a
+  point in the sea is removed and one under the land is raised to the land + 5 (removed where
+  the land is at or below 0), in an interior with water a point below the water is removed,
+  then exact duplicates and unlinked points go. It is one undo step with the count in a
+  toast. The mode's menu has **Test all path grids** (counts what Fix would change, changes
+  nothing) and **Fix all path grids** (asks first, then queues every changed grid of the
+  load order into the patch as one undo step).
 - **Leveled lists and new cells.** A leveled list can be rolled at a level; new interiors
   and exteriors are made from the Cell View or the region map.
 - **Keys.** Every shortcut is listed under **Keys**, and **Change the keys…** remaps them,
-  along with a game controller's buttons.
+  along with a game controller's buttons. The controller also moves through menus, dialogs
+  and panels: the D-pad moves focus to the nearest control in its direction, A activates,
+  B closes, and left and right change a select or a number.
+- **Preferences** (Transform menu): object move and rotate speeds, camera rotate, zoom and
+  pan speeds, and the land brushes' strength, each a multiplier from 0.1 to 10 (1 is as
+  before). There is no autosave: every edit is kept in the journal as it is made.
+- **Undelete.** A record the patch deletes opens in its dialog as the plugins before it have
+  it, with **Undelete** where Delete was, also after a reload. A patch is saved as the
+  Construction Set saves a plugin: records in its order, a deleted record as a stub, and a
+  record new to the patch and deleted left out of the file.
 - **Finishing.**
   - **Verify** (Ctrl+Alt+V) checks what the patch carries: matching ids, sounds, and land borders the
-    patch opens with a neighboring cell.
+    patch opens with a neighboring cell. It also reports what the Construction Set repairs
+    or refuses when it loads a plugin: a count of 0 on an item, a script on ammo, an
+    enchantment that does not suit its item, spell and enchantment effects it resets or
+    removes, a trap spell with no effects, two default skin body parts for one race and
+    sex, a weapon type the game cannot handle, an NPC placed twice, and a path grid point
+    that Fix invalid points would change.
   - **Test in OpenMW** writes it to a scratch plugin and starts the game in the cell you're
     looking at.
   - **Build patch** writes the plugin: a new one (*Append* to it over several sessions, or
@@ -477,7 +519,9 @@ Each tool is a section on the left with its work on the right.
   **Cancel** for Merge Lands, the mesh writes and the Lua check, and **Open folder** for what
   one wrote.
 - **Settings** (the gear) holds the theme, the language, how the mouse moves the camera,
-  and the side panel. **Read past unknown subrecords** (off by default) lets the scans, the
+  and the side panel. **Construction Set field of view** (off by default) draws the view with
+  the Construction Set's angle, 53.13 degrees horizontal, the vertical following the window.
+  **Read past unknown subrecords** (off by default) lets the scans, the
   Editor and Merge objects read a plugin with a subrecord its record type doesn't know, instead
   of leaving the plugin out. What was stepped over is kept and written back where it was. In the
   rare case that can't be proven on the record, it is marked instead: the Editor won't write it

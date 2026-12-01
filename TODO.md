@@ -17,8 +17,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
-- The game's own field of view is 75 degrees horizontal, hard-coded (`r5.md` 3); the Settings toggle offers the CS's
-  53.13 degrees.
 - **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed
   multipliers are tested in the page tests only.
 - **`tests/boot.js`** is not run here (no `wg-view-serve`): CI runs it.
@@ -53,10 +51,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Creature animation (Preview)
 
-- A Biped creature's collision hull is posed from its own `.kf` while its picture uses the base's idle:
-  `gardenfell-world` `read_geometry` (`kf_beside`, vendored: a patch under `gardenfell/patches/` taking the
-  configured base, `viewcore::models::Models`) and `collision_payload` in `commands.rs` (the collision overlay:
-  needs the world passed in).
 - A female NPC keeps `xbase_anim` unless `settings.cfg` names `xbaseanimfemale` (OpenMW's default is
   `xbase_anim_female.nif`): decide whether to follow OpenMW's default where that file exists.
 - A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length.
@@ -81,6 +75,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## The viewer
 
+- `45_wg_nav.js` `poll` still calls `wg_post`, the Python app's loopback link that went in 5.0: it runs only when a
+  `poll` link is set, which nothing sets now. Remove it (and `wg_post` from MANIFEST) once confirmed unused.
 - Orbit navigation: wants polish; the renderer's mouse handling has no page test.
 - Scripted actors glide (`18_cellpreview.js` `previewMoveRef`); not carried between rebuilds: a carried torch's
   light and flame, and a static or activator a script moves.
@@ -141,7 +137,8 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   for his next breaking release.
 - Offer Greatness7 our tes3 fork's four fixes (write-ups in `subset sort\tes3-patches`): `bytes_io-length-bounds`,
   `esp-lenient-unknown-subrecords`, `nif-uv-sets-by-count`, `reserve-count-bounds`.
-- Send Robin `subset sort\Gardenfell-offering-2026-10-19.zip` (0001-0014), and 0024 with the next offering. His
+- Send Robin `subset sort\Gardenfell-offering-2026-10-19.zip` (0001-0014), and 0024 with the next offering (0025 and 0026
+  are written up in `NOTES-FOR-ROBIN.md`; 0026 and 0027 are marked not offered in `VENDOR.md`). His
   `fixture/` stays out of the repo.
 - `gardenfell-nif --test wraithguard_kf_clock` (not in CI): `with_no_kf_the_controllers_stand_at_time_zero` fails
   ("robe at 0.06666667"), from 0021/0022; and the ripples test 0020 once carried

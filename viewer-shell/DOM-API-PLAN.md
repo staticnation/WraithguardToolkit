@@ -16,10 +16,10 @@ same as before**, so that nothing the user sees or does changes.
 2. Check the tree is as this file says. Each command below prints what is beside it (the numbers move as slices
    land; if one is *worse*, stop and tell Static before going on):
 
-   | Command (in `viewer-shell/ui/tests`) | Expect on 2026-11-27 |
+   | Command (in `viewer-shell/ui/tests`) | Expect on 2026-12-01 |
    |---|---|
-   | `node editor/run.js` | `81 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 154 places, none new` |
+   | `node editor/run.js` | `103 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 150 places, none new` |
    | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 200+ times each; `sinks reached: 10 of 150`; 5 flows throw in each mode (a test's own flow, broken by the payload: `build_dom` is the fifth) |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |

@@ -181,8 +181,8 @@
   The collision overlay and the Lua and physics shapes (`collision_payload`, `collision_tris`), and the world's own
   hull read through a hook, Gardenfell patch 0026 (`LoadOpts::pose_kf`; unset, it reads as before).
 - **The base animation files from OpenMW's `settings.cfg`** (`viewcore::models`, `[Models]` `xbaseanim`,
-  `xbaseanimkf`, `xbaseanimfemale`, `baseanim`, `baseanimfemale`, `baseanimkna`; and Wraithguard's own
-  `xbaseanimkna`/`xbaseanimknakf` for the beast base, which OpenMW has no key for). Nothing set: the files as before.
+  `xbaseanimkf`, `xbaseanimfemale`, `xbaseanimfemalekf`, `baseanim`, `baseanimfemale`, `baseanimkna`; and
+  Wraithguard's own `xbaseanimkna`/`xbaseanimknakf` for the beast base, which OpenMW has no key for). Nothing set: the files as before.
 - **A creature `.kf` that keys a few bones of a group takes the base's keys for the rest** (`viewcore::anim`
   `layout_filled`), as OpenMW blends its sources by node.
 - **The game controller moves through menus, dialogs and panels** (`49_wg_gamepad.js`): the D-pad moves focus to
