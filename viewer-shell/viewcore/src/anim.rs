@@ -598,7 +598,7 @@ mod tests {
     fn retime_gives_links_their_band_s_clock() {
         let slots = parse_spec("Idle2@10*2").unwrap();
         let (k, bands) = layered(&kf(), &slots).unwrap();
-        let link = |d: &KfData| AnimLink { pre: crate::nif::identity(), local: crate::nif::identity(), ctrl: k.tracks[0].ctrl.clone(), data: d.clone() };
+        let link = |d: &KfData| AnimLink { pre: crate::nif::identity(), local: crate::nif::identity(), ctrl: k.tracks[0].ctrl.clone(), data: d.clone(), name: String::new() };
         let own = KfData { rot: vec![(0.0, [1.0, 0.0, 0.0, 0.0]), (3.0, [1.0, 0.0, 0.0, 0.0])], ..Default::default() };
         let mut parts = vec![DrawPart {
             anim: Some(crate::nif::PartAnim { nodes: vec![link(&k.tracks[2].data), link(&own)], ..Default::default() }),

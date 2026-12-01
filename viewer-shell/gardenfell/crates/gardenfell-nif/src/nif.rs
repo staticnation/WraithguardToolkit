@@ -551,6 +551,8 @@ pub struct AnimLink {
     pub local: ([f32; 12], f32),
     pub ctrl: KfCtrl,
     pub data: KfData,
+    /// The animated node's own name (Wraithguard: lets an embedder find a bone, e.g. Bip01 Head).
+    pub name: String,
 }
 
 /// Round 17y: a NiAlphaController on the shape's material — the alpha fades the effect
@@ -2538,7 +2540,7 @@ fn bone_anim(
         let nd = rec.nodes[i as usize].as_ref()?;
         match if i != rec.root { kf_of(i) } else { None } {
             Some((ctrl, data)) => {
-                chain.push(AnimLink { pre: (m, s), local: (nd.trafo, nd.scale), ctrl, data });
+                chain.push(AnimLink { pre: (m, s), local: (nd.trafo, nd.scale), ctrl, data, name: nd.name.clone() });
                 m = ident;
                 s = 1.0;
             }
@@ -2846,7 +2848,7 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
         };
         let (m, s) = match if idx != rec.root { kf_of(idx) } else { None } {
             Some((ctrl, data)) => {
-                chain.push(AnimLink { pre: (trafo, scale), local: (n.trafo, n.scale), ctrl, data });
+                chain.push(AnimLink { pre: (trafo, scale), local: (n.trafo, n.scale), ctrl, data, name: n.name.clone() });
                 (ident, 1.0)
             }
             None if ty == "NiBillboardNode" && idx != rec.root => {

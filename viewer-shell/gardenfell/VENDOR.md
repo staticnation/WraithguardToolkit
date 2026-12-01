@@ -266,6 +266,11 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `tests/wraithguard_nif4000.rs` (a mesh built at each version; CI runs it). The three `as_4002` shims
   (`gardenfell-g7`, `viewcore/src/nifx.rs`, `conflictcore/src/mesh.rs`) stay: they feed Greatness7's `tes3`
   crate, which wants 4.0.0.2. Not offered to Robin yet.
+- `patches/0029-nif-animlink-node-name.patch`: `AnimLink` carries its node's `name` (`nif.rs`: set from the node
+  record where a chain is built; empty in the synthetic links of `skeleton.rs`'s test and Wraithguard's
+  `viewcore::anim`). Wraithguard's Preview finds Bip01 Head by it, to turn an NPC's head as the game does
+  (`cs-ghidra/r9.md` 3). Nothing in these crates reads it, so the engine runs as before. Static approved this
+  vendored change on 2026-12-01.
 
 ## File hashes (SHA-256)
 
@@ -458,8 +463,8 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-a36e6c9cbc9f52f2c8c7c0434d5069ed94d672eb5c1653f5753de8d221348cf2  ./crates/gardenfell-nif/src/nif.rs
-757908c400f837c36284f7d14e65e10b01ea652b3bb1fd89bbd2e229ad38dbe5  ./crates/gardenfell-nif/src/nif/skeleton.rs
+61a933d40fc794f880b5fd327289e06d8dc0082d78b89956cf40ebba8b6c0918  ./crates/gardenfell-nif/src/nif.rs
+52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
 d8a59cde33051f5d7d47fb4dcebe2be9bdfd1ef794d0afb614ebef7dcb0d2121  ./crates/gardenfell-nif/tests/detail.rs

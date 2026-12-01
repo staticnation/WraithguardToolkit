@@ -178,7 +178,7 @@ mod binding_tests {
         let skel = Skeleton::read(&bytes, None).expect("skeleton reads");
         let link = AnimLink {
             pre: (IDENT, 1.0), local: (IDENT, 1.0),
-            ctrl: KfCtrl::default(), data: KfData::default(),
+            ctrl: KfCtrl::default(), data: KfData::default(), name: String::new(),
         };
         let track = AlphaAnim {
             flags: 8, frequency: 2.0, phase: 0.25, start: 1.0, stop: 3.0,

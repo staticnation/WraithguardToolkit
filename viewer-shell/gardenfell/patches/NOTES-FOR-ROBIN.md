@@ -619,3 +619,8 @@ crate's blocks depends on the version, so the layouts are the ones already read;
 the version it came with. 3.x and newer than 4.0.0.2 are refused as before. Tests: `stream.rs`
 `four_zero_zero_zero_and_one_read_like_four_zero_zero_two` and `tests/wraithguard_nif4000.rs` (a 4.0.0.2 mesh
 with its header line and word changed). Not checked against OpenMW (its reader source was not at hand).
+
+## 0029 nif: an animation link knows its node's name
+
+`AnimLink` gains `name`, copied from the node where the chain is built. An embedder can then find a bone in
+the links (Wraithguard turns Bip01 Head for head tracking). Nothing of yours reads it; one `String` per link.
