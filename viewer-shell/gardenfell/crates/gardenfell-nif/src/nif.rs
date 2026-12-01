@@ -1240,9 +1240,15 @@ fn read_stream(buf: &[u8]) -> Option<Stream> {
     word and keeps the text as read, since a tool's variation on it writes back as it
     came; the game's engine takes its version from the line, so a line that names
     another version is a file it will not load, and neither does this. */
-    if !s.header.starts_with("NetImmerse File Format, Version 4.0.0.2") {
+    // Wraithguard (0028): 4.0.0.0 and 4.0.0.1 read as 4.0.0.2 does (the game loads them).
+    const LINES: [&str; 3] = [
+        "NetImmerse File Format, Version 4.0.0.2",
+        "NetImmerse File Format, Version 4.0.0.1",
+        "NetImmerse File Format, Version 4.0.0.0",
+    ];
+    if !LINES.iter().any(|l| s.header.starts_with(l)) {
         if dbg {
-            eprintln!("nif: header is not NetImmerse 4.0.0.2: {:?}", s.header.trim_end());
+            eprintln!("nif: header is not NetImmerse 4.0.0.0 to 4.0.0.2: {:?}", s.header.trim_end());
         }
         return None;
     }

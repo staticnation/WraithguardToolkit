@@ -319,4 +319,62 @@ mod tests {
         let bad = c.check_result("\r\nset nothing_here to 1", "spk");
         assert_eq!(bad.first().map(|m| m.line), Some(2));
     }
+
+    /// r7.md: the Construction Set writes GetFactionReaction's amount (an i16) in the statement form and the game's reader
+    /// consumes it; in the expression form (`if`, `set`) there is none. MWEdit's grammar refused the amount.
+    #[test]
+    fn get_faction_reaction_writes_the_amount_in_statement_form_only() {
+        let mut index = RecordIndex::default();
+        index.add(Record::new(b"FACT", b"fa"));
+        index.add(Record::new(b"FACT", b"fb"));
+        let run = |body: &str| compile(format!("begin p\nshort s\n{body}\nend\n").as_bytes(), &index, Levels::Default, true, true);
+        let wants = "the Construction Set refuses this: it wants an amount";
+        let wants_stmt = "the Construction Set refuses this: it wants an amount. Wraithguard writes 0 so the game reads the script right";
+        // Statement form: opcode, len, f1, len, f2, i16 amount, then the line's end.
+        let head = [0x53, 0x11, 0x02, 0x66, 0x61, 0x02, 0x66, 0x62];
+        let with = |amount: [u8; 2]| [&head[..], &amount, &[0x01, 0x01]].concat();
+        let none = run("GetFactionReaction fa fb");
+        assert!(none.ok && none.messages.iter().any(|m| m.level == "warning" && m.text == wants_stmt), "{:?}", none.messages);
+        assert_eq!(none.data, with([0, 0]));
+        for (amount, bytes) in [("5", [5, 0]), ("-5", [0xfb, 0xff])] {
+            let r = run(&format!("GetFactionReaction fa fb {amount}"));
+            assert!(r.ok && r.messages.is_empty(), "{amount}: {:?}", r.messages);
+            assert_eq!(r.data, with(bytes), "{amount}");
+        }
+        // A variable is warned of (the function takes no variable input) and writes 0.
+        let v = run("GetFactionReaction fa fb s");
+        assert!(v.ok, "{:?}", v.messages);
+        assert_eq!(v.data, with([0, 0]));
+        // Expression form: no amount, the bytes MWEdit's compiler wrote before; a stated amount is read and dropped.
+        let bare = run("set s to GetFactionReaction fa fb");
+        assert!(bare.ok && bare.messages.iter().any(|m| m.level == "warning" && m.text == wants), "{:?}", bare.messages);
+        assert_eq!(bare.data, [0x05, 0x01, 0x73, 0x01, 0x00, 0x0f, 0x20, 0x58, 0x53, 0x11, 0x20, 0x74, 0x02, 0x66, 0x61, 0x20, 0x74, 0x02, 0x66, 0x62, 0x00, 0x01, 0x01]);
+        for amount in ["5", "-5", "s"] {
+            let r = run(&format!("set s to GetFactionReaction fa fb {amount}"));
+            assert!(r.ok && !r.messages.iter().any(|m| m.text == wants), "{amount}: {:?}", r.messages);
+            assert_eq!(r.data, bare.data, "{amount}");
+        }
+        let r = run("if ( GetFactionReaction fa fb 5 > 0 )\nendif");
+        let r2 = run("if ( GetFactionReaction fa fb > 0 )\nendif");
+        assert!(r.ok && r.data == r2.data && r.messages.is_empty());
+        // The faction setters are untouched: the amount is written.
+        let set = run("SetFactionReaction fa fb 5");
+        assert_eq!(set.data, [0x10, 0x11, 0x02, 0x66, 0x61, 0x02, 0x66, 0x62, 0x05, 0x00, 0x01, 0x01]);
+        let modf = run("ModFactionReaction fa fb -2");
+        assert_eq!(modf.data, [0x11, 0x11, 0x02, 0x66, 0x61, 0x02, 0x66, 0x62, 0xfe, 0xff, 0x01, 0x01]);
+        assert!(!run("SetFactionReaction fa fb").ok);
+    }
+
+    /// The Construction Set never checks a line's end, so `AddItem gold_001 10 20` compiles there with the 20 dropped.
+    /// Wraithguard's compiler (MWEdit's) ERRORS on a stray word, which is kept: nothing added.
+    #[test]
+    fn a_stray_word_after_a_statement_is_an_error_here() {
+        let mut index = RecordIndex::default();
+        index.add(Record::new(b"MISC", b"gold_001"));
+        let run = |body: &str| compile(format!("begin p\n{body}\nend\n").as_bytes(), &index, Levels::Default, true, true);
+        assert!(run("AddItem gold_001 10").ok);
+        let r = run("AddItem gold_001 10 20");
+        assert!(!r.ok && r.messages.iter().any(|m| m.level == "error" && m.text.contains("Expected 'end' but found 'Number' (20)")), "{:?}", r.messages);
+        assert!(!run("Disable 5").ok);
+    }
 }

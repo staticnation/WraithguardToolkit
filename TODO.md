@@ -11,9 +11,6 @@ not kept here, unless it is the only way an item gets closed.
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
-- **Script compiler:** stray words after a statement's arguments are ignored by the CS (no check of the line's end).
-  The id-slot comparison is done (`cs-ghidra/r1_compiler.md`, "Wraithguard compared"); left open there: a third
-  word for `GetFactionReaction`.
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
@@ -56,6 +53,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length.
 - Walk velocity: OpenMW takes it between the last `Loop Start`/`Start` and `Loop Stop`/`Stop` keys,
   interpolated; ours uses the translation keys inside that window.
+- The game computes no walk speed from the `.kf` (`cs-ghidra/r6.md` 3): it moves Bip01's or Root Bone's
+  horizontal keys onto its own track and takes speed from stats and the walk-speed settings, so the Preview's
+  OpenMW-style measure follows OpenMW, not vanilla.
 - Not tried on real data: a Dremora's, a spider's, the magic archer daedra's `.kf`
   (`cargo run --example kfdump` in `gardenfell-nif` shows a `.kf`'s root and keys).
 
@@ -149,8 +149,12 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 ## Meshes and distant view
 
 - "Optimize draw order": compare with G7's Blender exporter on the same mesh.
-- 40 corpus meshes are NIF 4.0.0.0: what the game and OpenMW do with them; read them if they load.
-- Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots) against OpenMW and the game.
+- The 40 corpus meshes at NIF 4.0.0.0: the game loads them (its range is 3.3.0.4 through 4.0.0.2) and the
+  reader now reads 4.0.0.0 and 4.0.0.1 as 4.0.0.2 (patch 0028). Left: run Check meshes on the corpus to see
+  all 40 read, and what OpenMW does with 4.0.0.0 (its source is not in the container).
+- Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots): the game loads the original and
+  attaches only the first root, and the report now says so, keeping every root. Left: see the mesh in OpenMW
+  before and after; the first root's guess is the one that decides what the game shows.
 - From MGE XE: VRAM streaming with eviction, a frame-budgeted upload pump, terrain horizon culling, static
   texture atlases, building classification.
 

@@ -5,6 +5,13 @@
 
 ### Fixed
 
+- **A GetFactionReaction statement is compiled with its amount** (`compiler.rs`; `cs-ghidra/r7.md`): the game reads an
+  amount after the two factions for Get as for Set and Mod, and the Editor's compiler wrote none, so the game read the
+  next instruction's first bytes as the amount and the rest of the script wrongly. It now writes the amount given, or
+  0 with a warning (the Construction Set refuses it without one). In a condition no amount is written, as there.
+- **NIF 4.0.0.0 and 4.0.0.1 meshes are read** as 4.0.0.2 (the game takes 3.3.0.4 to 4.0.0.2, `r6.md`; Gardenfell
+  patch 0028); Check meshes refused them. Check meshes also notes every root after a mesh's first, which the game
+  never attaches.
 - **A plain record after a move edits the moved reference where it stands**, as the Construction Set and the game
   do (read in Ghidra, `cs-ghidra/r4.md`): a later plugin's record for a reference an earlier plugin moved is applied
   to it in the moved-to cell, its position included, however far the move went: the Construction Set saves a move

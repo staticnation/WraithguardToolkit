@@ -269,6 +269,15 @@ pub fn root_first(buf: &[u8]) -> Option<Vec<u8>> {
 
 /// The version every Morrowind mesh carries, `4.0.0.2`.
 pub const VERSION: u32 = 0x0400_0002;
+/// The oldest version read, `4.0.0.0` (Wraithguard 0028). Morrowind.exe accepts 3.3.0.4 through
+/// 4.0.0.2; this reads the 4.0.0.x ones (4.0.0.0, 4.0.0.1, 4.0.0.2), whose block layouts this
+/// crate has no conditional between. A file keeps the version it came with when written back.
+pub const VERSION_MIN: u32 = 0x0400_0000;
+
+/// Whether the crate reads a file of this version.
+pub fn reads_version(version: u32) -> bool {
+    (VERSION_MIN..=VERSION).contains(&version)
+}
 /// The header line the game's files carry, newline included.
 pub const HEADER: &str = "NetImmerse File Format, Version 4.0.0.2\n";
 
@@ -306,14 +315,14 @@ fn header(buf: &[u8]) -> Result<(usize, usize)> {
         return Err(Error { at: 0, what: format!("header line {header:?} is not a NIF's") });
     }
     let version = r.u32()?;
-    if version != VERSION {
-        return Err(Error { at: line_end + 1, what: format!("version {version:#010x} is not 4.0.0.2 ({VERSION:#010x})") });
+    if !reads_version(version) {
+        return Err(Error { at: line_end + 1, what: format!("version {version:#010x} is not 4.0.0.0 to 4.0.0.2 ({VERSION:#010x})") });
     }
     let n = r.count(0)?;
     Ok((r.pos(), n))
 }
 
-/// The whole file walked; an error only when the header is not a NIF 4.0.0.2's.
+/// The whole file walked; an error only when the header is not a NIF 4.0.0.x's.
 pub fn walk(buf: &[u8]) -> Result<Walk> {
     let (blocks_at, count) = header(buf)?;
     let (spans, end) = walk_from(buf, blocks_at, 0, count);
@@ -385,10 +394,10 @@ impl Stream {
             return Err(Error { at: 0, what: format!("header line {header:?} is not a NIF's") });
         }
         let version = r.u32()?;
-        if version != VERSION {
+        if !reads_version(version) {
             return Err(Error {
                 at: line_end + 1,
-                what: format!("version {version:#010x} is not 4.0.0.2 ({VERSION:#010x})"),
+                what: format!("version {version:#010x} is not 4.0.0.0 to 4.0.0.2 ({VERSION:#010x})"),
             });
         }
         let n = r.count(0)?;
@@ -571,12 +580,37 @@ mod tests {
         let mut bad = HEADER.as_bytes().to_vec();
         bad.extend_from_slice(&0x0a01_0000u32.to_le_bytes());
         let e = Stream::parse(&bad).unwrap_err();
-        assert!(e.what.contains("not 4.0.0.2"), "{e}");
+        assert!(e.what.contains("not 4.0.0.0 to 4.0.0.2"), "{e}");
         let s = Stream::new();
         let mut bytes = s.write().unwrap();
         assert_eq!(Stream::parse(&bytes).unwrap(), s);
         bytes.push(0);
         let e = Stream::parse(&bytes).unwrap_err();
         assert!(e.what.contains("1 bytes after the roots"), "{e}");
+    }
+
+    /// Wraithguard (0028): a 4.0.0.0 or 4.0.0.1 file (the game loads them; 40 of the corpus are
+    /// 4.0.0.0) reads as 4.0.0.2 does, and is written back with the version it came with. 3.x
+    /// and anything above 4.0.0.2 are still refused.
+    #[test]
+    fn four_zero_zero_zero_and_one_read_like_four_zero_zero_two() {
+        let s = Stream::new();
+        let base = s.write().unwrap();
+        let at = HEADER.len();
+        for (text, version) in [("4.0.0.0", 0x0400_0000u32), ("4.0.0.1", 0x0400_0001)] {
+            let mut b = base.clone();
+            b[..at].copy_from_slice(format!("NetImmerse File Format, Version {text}\n").as_bytes());
+            b[at..at + 4].copy_from_slice(&version.to_le_bytes());
+            let read = Stream::parse(&b).unwrap_or_else(|e| panic!("{text}: {e}"));
+            assert_eq!(read.version, version);
+            assert_eq!(read.write().unwrap(), b, "{text} is written back as read");
+            assert!(walk(&b).unwrap().end.is_ok(), "{text} walks");
+        }
+        for version in [0x0303_0004u32, 0x0400_0003, 0x0a01_0000] {
+            let mut b = base.clone();
+            b[at..at + 4].copy_from_slice(&version.to_le_bytes());
+            assert!(Stream::parse(&b).is_err(), "{version:#x}");
+            assert!(walk(&b).is_err(), "{version:#x}");
+        }
     }
 }

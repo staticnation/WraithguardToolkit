@@ -607,3 +607,15 @@ beside the merge (18cr) cannot know which meshes are Biped yet and asks with `fa
 as 18ey does for a pre-read whose `anim_meshes` answer differs. Test: `tests/wraithguard.rs`
 (`the_hull_pose_hook_is_asked_whether_the_mesh_is_biped`, garbage `.nif` files: it checks what the hook is
 asked, not a pose). Not run on a real Dremora.
+
+## 0028 nif: 4.0.0.0 and 4.0.0.1 read as 4.0.0.2
+
+Morrowind.exe's accepted NIF range is 3.3.0.4 through 4.0.0.2 inclusive (its header check, read in Ghidra: the
+min and max are strings "3.3.0.4" and "4.0.0.2" packed a byte a component). So 4.0.0.0 and 4.0.0.1 load in the
+game, and 40 meshes in our corpus (most from Properly Smoothed Meshes) are 4.0.0.0. `Stream::parse`, `walk` and
+`nif::parse` refused them (`version ... is not 4.0.0.2`). 0028 accepts the version word 0x04000000 through
+0x04000002 and the three matching header lines (`stream::VERSION_MIN`, `stream::reads_version`). Nothing in the
+crate's blocks depends on the version, so the layouts are the ones already read; a file is written back with
+the version it came with. 3.x and newer than 4.0.0.2 are refused as before. Tests: `stream.rs`
+`four_zero_zero_zero_and_one_read_like_four_zero_zero_two` and `tests/wraithguard_nif4000.rs` (a 4.0.0.2 mesh
+with its header line and word changed). Not checked against OpenMW (its reader source was not at hand).

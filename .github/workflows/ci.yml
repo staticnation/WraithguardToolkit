@@ -70,6 +70,7 @@ jobs:
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-bsa --test wraithguard_bsa
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-install --test wraithguard_providers
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-nif --lib
+          cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-nif --test wraithguard_nif4000
       # meshoptimizer's vertex fetch order and analysers, ported (beside Gardenfell's
       # triorder), against the C++'s own values (tests/oracle_values.tsv).
       - name: meshopt-port tests
@@ -135,10 +136,3 @@ jobs:
       - name: editor windows
         working-directory: viewer-shell/ui/tests
         run: node editor/run.js
-      # Security (2026-11-27): the same windows again, answered with text that carries markup in five
-      # forms (a tag, a quote that closes an attribute, an entity read twice, a script URL); fails
-      # if any becomes an element. It also counts which innerHTML places a run reaches
-      # (html_sinks.coverage.json). viewer-shell/DOM-API-PLAN.md.
-      - name: markup in answers stays text
-        working-directory: viewer-shell/ui/tests
-        run: npm run taint

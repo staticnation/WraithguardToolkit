@@ -26,7 +26,11 @@ use crate::vfs::par_map;
 
 /// The cache tag of a mesh's check.
 pub const TAG: &str = "~WGNR1";
-const VERSION: u64 = 1;
+const VERSION: u64 = 2;
+
+/// The label of the note a mesh with several roots gets: the game stores them all and attaches
+/// only the first (Morrowind.exe, `cs-ghidra/r6.md` 2). Not a fault: it does not change a mesh's status.
+pub const EXTRA_ROOT: &str = "extra root, ignored by the game";
 
 /// Where a mesh stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -110,6 +114,35 @@ impl Found {
     }
 }
 
+/// What the footer's roots mean to the game. Morrowind.exe reads every root link and keeps
+/// them all, but the loaders take the first and attach only it (`cs-ghidra/r6.md` 2), so a
+/// second root is dead weight there, whether it is sound or garbage. Each root after the first
+/// gets a note ([`EXTRA_ROOT`]); a guess at an unreadable node that is such a root says so too:
+/// the game never attaches that node, so for the game the guess changes nothing. The repair
+/// keeps every root as the file has it (it never drops one): other readers may attach them
+/// all, and the blocks keep their numbers.
+fn add_root_notes(faults: &mut Vec<Fault>, bytes: &[u8]) {
+    let Ok(stream) = gardenfell_nif::netimmerse::stream::Stream::parse(bytes) else { return };
+    let extra: Vec<usize> = stream.roots.iter().skip(1).filter_map(|l| l.at()).collect();
+    for f in faults.iter_mut().filter(|f| f.label == Kind::BrokenNode.label()) {
+        if extra.contains(&(f.block as usize)) {
+            f.note.push_str(
+                "; it is a root after the first, and the game attaches only the first root, so for the game this guess changes nothing",
+            );
+        } else if stream.roots.first().and_then(|l| l.at()) == Some(f.block as usize) {
+            f.note.push_str("; it is the first root, the only one the game attaches, so this guess decides what the game shows");
+        }
+    }
+    for (n, &b) in extra.iter().enumerate() {
+        let name = stream.blocks.get(b).map_or_else(String::new, |x| x.name().to_string());
+        let note = format!(
+            "root {} (block {b}, {name}) comes after the first; the game stores all the roots and attaches only the first, so this one is not in the scene there",
+            n + 2
+        );
+        faults.push(Fault { label: EXTRA_ROOT.into(), certain: true, block: b as u64, name, note });
+    }
+}
+
 /// A mesh checked: what [`repair`] makes of its bytes, and the repaired bytes when there are
 /// any.
 pub fn check_bytes(bytes: &[u8]) -> (Found, Option<Vec<u8>>) {
@@ -123,7 +156,7 @@ pub fn check_bytes(bytes: &[u8]) -> (Found, Option<Vec<u8>>) {
         };
         return (found, None);
     };
-    let faults = r
+    let mut faults: Vec<Fault> = r
         .fixes
         .iter()
         .map(|f| Fault {
@@ -134,6 +167,7 @@ pub fn check_bytes(bytes: &[u8]) -> (Found, Option<Vec<u8>>) {
             note: f.note.clone(),
         })
         .collect();
+    add_root_notes(&mut faults, r.bytes.as_deref().unwrap_or(bytes));
     let status = if r.clean() {
         Status::Sound
     } else if r.bytes.is_none() {
@@ -153,7 +187,10 @@ pub fn check_bytes(bytes: &[u8]) -> (Found, Option<Vec<u8>>) {
 pub fn mended(bytes: Vec<u8>) -> (Vec<u8>, Vec<String>) {
     match check_bytes(&bytes) {
         (f, Some(fixed)) if f.status == Status::Mendable => {
-            (fixed, f.faults.iter().map(|x| format!("block {} ({}): {}", x.block, x.name, x.note)).collect())
+            (
+            fixed,
+            f.faults.iter().filter(|x| x.label != EXTRA_ROOT).map(|x| format!("block {} ({}): {}", x.block, x.name, x.note)).collect(),
+        )
         }
         _ => (bytes, Vec::new()),
     }
@@ -355,6 +392,85 @@ mod tests {
         assert_eq!(mended(good.clone()), (good, Vec::new()));
         cache.close();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A mesh with two roots: a node with one empty child shape-less node, then a particle node
+    /// named "Emitter" (the layout of Baths of Vvardenfell's `dbs_meatstick.nif`).
+    fn two_roots() -> Vec<u8> {
+        use gardenfell_nif::netimmerse::types::{NiBSParticleNode, NiNode, NiObject};
+        let mut s = gardenfell_nif::netimmerse::stream::Stream::new();
+        let mut first = NiBSParticleNode::default();
+        first.base.base.base.name = "Emitter".into();
+        let first = s.push(first);
+        let mut second = NiBSParticleNode::default();
+        second.base.base.base.name = "Emitter".into();
+        let second = s.push(second);
+        let root = s.push(NiNode::default());
+        s.roots = vec![first.cast::<NiObject>(), second.cast::<NiObject>(), root.cast()];
+        s.write().unwrap()
+    }
+
+    /// The node `which` (0 or 1) of `two_roots`, its last 28 bytes the words meatstick has there.
+    fn garbled(good: &[u8], which: usize) -> Vec<u8> {
+        let w = gardenfell_nif::netimmerse::stream::walk(good).unwrap();
+        let s = &w.spans[which];
+        let mut b = good[..s.end - 28].to_vec();
+        for v in [2i32, 2, 1, -1, 0, 0, 0] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(&good[s.end..]);
+        b
+    }
+
+    #[test]
+    fn a_mesh_with_several_roots_says_the_game_attaches_only_the_first() {
+        let good = two_roots();
+        let (f, fixed) = check_bytes(&good);
+        assert_eq!(f.status, Status::Sound, "extra roots are not a fault");
+        assert!(fixed.is_none());
+        let extra: Vec<&Fault> = f.faults.iter().filter(|x| x.label == EXTRA_ROOT).collect();
+        assert_eq!(extra.iter().map(|x| x.block).collect::<Vec<_>>(), [1, 2], "the roots after the first");
+        assert!(extra.iter().all(|x| x.certain && x.note.contains("attaches only the first")));
+        // A mesh with one root says nothing, and the notes survive the cache's JSON.
+        assert_eq!(Found::from_json(&f.to_json()), Some(f));
+        let one = std::fs::read(format!("{FIX}uvsets.nif")).unwrap();
+        assert!(check_bytes(&one).0.faults.is_empty());
+    }
+
+    #[test]
+    fn the_guess_at_a_second_root_changes_nothing_in_the_game_and_keeps_every_root() {
+        let good = two_roots();
+        let (f, fixed) = check_bytes(&garbled(&good, 1));
+        assert_eq!(f.status, Status::Guess);
+        assert_eq!(fixed.as_deref(), Some(&good[..]), "the repair keeps all three roots as they were");
+        let guess = f.faults.iter().find(|x| x.label == Kind::BrokenNode.label()).unwrap();
+        assert_eq!(guess.block, 1);
+        assert!(guess.note.contains("changes nothing"), "{}", guess.note);
+        // The first root's guess is the one the game shows.
+        let (f, _) = check_bytes(&garbled(&good, 0));
+        let guess = f.faults.iter().find(|x| x.label == Kind::BrokenNode.label()).unwrap();
+        assert!(guess.note.contains("decides what the game shows"), "{}", guess.note);
+        // The optimizer never reads a guess.
+        let bad = garbled(&good, 1);
+        assert_eq!(mended(bad.clone()).0, bad);
+    }
+
+    #[test]
+    fn a_4_0_0_0_mesh_is_checked_and_mended_as_4_0_0_0() {
+        // The game loads 4.0.0.0 (r6.md 1); the check used to call it unreadable.
+        let mut one = std::fs::read(format!("{FIX}uvsets.nif")).unwrap();
+        let at = uv_word(&one).expect("a shape with UV sets");
+        let to4000 = |b: &mut Vec<u8>| {
+            b[..40].copy_from_slice(b"NetImmerse File Format, Version 4.0.0.0\n");
+            b[40..44].copy_from_slice(&0x0400_0000u32.to_le_bytes());
+        };
+        to4000(&mut one);
+        assert_eq!(check_bytes(&one).0.status, Status::Sound);
+        let mut bad = one.clone();
+        bad[at..at + 4].copy_from_slice(&0u32.to_le_bytes());
+        let (f, fixed) = check_bytes(&bad);
+        assert_eq!(f.status, Status::Mendable, "{}", f.why);
+        assert_eq!(fixed.as_deref(), Some(&one[..]), "mended, still 4.0.0.0");
     }
 
     /// A version-0x100 archive with `files` (backslash names), laid out as Morrowind's are

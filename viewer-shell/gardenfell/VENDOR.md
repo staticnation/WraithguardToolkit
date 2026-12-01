@@ -256,6 +256,16 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   allocation aborts the process (the audit of 2026-11-23). The entries read, and the count written
   back, are the same. Test: `forged_count` in `leveleditem.rs`. It went into the files directly on
   2026-11-23 and was not a patch until now. Not offered to Robin yet.
+- `patches/0028-nif-read-4000.patch`: `gardenfell_nif` reads NIF 4.0.0.0 and 4.0.0.1 as it reads 4.0.0.2
+  (`stream::VERSION_MIN`, `stream::reads_version`; `Stream::parse` and `walk` accept the version word
+  0x04000000 to 0x04000002, `nif::parse`'s header-line check accepts the three lines). Morrowind.exe accepts
+  3.3.0.4 through 4.0.0.2 inclusive (`cs-ghidra/r6.md` 1), and 40 corpus meshes (most of Properly Smoothed Meshes)
+  are 4.0.0.0; the crate has no version conditional in any block, so the layouts agree for Morrowind's block
+  types. A file is written back with the version it came with. 3.x and anything above 4.0.0.2 are still refused.
+  Tests: `stream.rs` `four_zero_zero_zero_and_one_read_like_four_zero_zero_two` (run by CI with `--lib`) and
+  `tests/wraithguard_nif4000.rs` (a mesh built at each version; CI runs it). The three `as_4002` shims
+  (`gardenfell-g7`, `viewcore/src/nifx.rs`, `conflictcore/src/mesh.rs`) stay: they feed Greatness7's `tes3`
+  crate, which wants 4.0.0.2. Not offered to Robin yet.
 
 ## File hashes (SHA-256)
 
@@ -321,7 +331,7 @@ df3d99199e54c912ea8d8caa1fc75b773b4657144a1cc5ab3fc3b353a7c94f0d  ./crates/garde
 c657bf8dab46486df8c840c32d58ab2f2ece0fc5bfaf21f2c88562e3e8fb32b6  ./crates/gardenfell-nif/src/netimmerse/check.rs
 8e24d06dbdbe3164957687d2ccfb8b6d3a838d1834b9b71c9ca5c5fc85509bc3  ./crates/gardenfell-nif/src/netimmerse/mod.rs
 2e2fbdb63e3ad22b0953833f77ce7ead0025af33a3208e42c9aeb88fd44a7f2b  ./crates/gardenfell-nif/src/netimmerse/repair.rs
-f359edbff017e4ea348cf13c72ebae1cc8889c58d5e020a1ce4978a0ab74f341  ./crates/gardenfell-nif/src/netimmerse/stream.rs
+9bd9110d75e1233abf09d2fc999d2f4b76013257608f080cafefac70bb89f62e  ./crates/gardenfell-nif/src/netimmerse/stream.rs
 d4f5768b1f63f7b7f1077491f5184cbb4fc85f069a3ac3c14b6078ed53eea90c  ./crates/gardenfell-nif/src/netimmerse/types/avoidnode.rs
 71474df93de31ecd91baa1892f6e156cc28e3c7ab0d0a94eae6c7f3bc3807c6f  ./crates/gardenfell-nif/src/netimmerse/types/brickniextradata.rs
 21f4716c8bbcc2ecd4775e9eb48c1231cd0de596046ebfb9bfbab34243d8a147  ./crates/gardenfell-nif/src/netimmerse/types/bsmirrorednode.rs
@@ -448,7 +458,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-5a4b6c8275866ed3e7b79486902262cbd12b4e3c3421eaf1f6a6c99b93f1609f  ./crates/gardenfell-nif/src/nif.rs
+a36e6c9cbc9f52f2c8c7c0434d5069ed94d672eb5c1653f5753de8d221348cf2  ./crates/gardenfell-nif/src/nif.rs
 757908c400f837c36284f7d14e65e10b01ea652b3bb1fd89bbd2e229ad38dbe5  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
@@ -464,6 +474,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 29d43a0c27579ca3d68ec8c5f8b4c4eeb38ac50c24a700918aa0a84867609a5b  ./crates/gardenfell-nif/tests/triorder.rs
 1791007233a0f0cfa2d0f8d1ec2548d9c0e305c61328d1ca528d09b7e0f73312  ./crates/gardenfell-nif/tests/wraithguard_glam_face.rs
 1e5d2a5689516eee7b633f9b02669eda13465a380dc9649e947bbf5a9bb8b1d7  ./crates/gardenfell-nif/tests/wraithguard_kf_clock.rs
+711d1d314803dbb535a93155134531947e7da0eb8d4bc3931686b96bed396efb  ./crates/gardenfell-nif/tests/wraithguard_nif4000.rs
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE

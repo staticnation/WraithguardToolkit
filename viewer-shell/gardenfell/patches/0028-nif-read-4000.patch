@@ -1,0 +1,241 @@
+--- a/crates/gardenfell-nif/src/netimmerse/stream.rs
++++ b/crates/gardenfell-nif/src/netimmerse/stream.rs
+@@ -269,6 +269,15 @@
+ 
+ /// The version every Morrowind mesh carries, `4.0.0.2`.
+ pub const VERSION: u32 = 0x0400_0002;
++/// The oldest version read, `4.0.0.0` (Wraithguard 0028). Morrowind.exe accepts 3.3.0.4 through
++/// 4.0.0.2; this reads the 4.0.0.x ones (4.0.0.0, 4.0.0.1, 4.0.0.2), whose block layouts this
++/// crate has no conditional between. A file keeps the version it came with when written back.
++pub const VERSION_MIN: u32 = 0x0400_0000;
++
++/// Whether the crate reads a file of this version.
++pub fn reads_version(version: u32) -> bool {
++    (VERSION_MIN..=VERSION).contains(&version)
++}
+ /// The header line the game's files carry, newline included.
+ pub const HEADER: &str = "NetImmerse File Format, Version 4.0.0.2\n";
+ 
+@@ -306,14 +315,14 @@
+         return Err(Error { at: 0, what: format!("header line {header:?} is not a NIF's") });
+     }
+     let version = r.u32()?;
+-    if version != VERSION {
+-        return Err(Error { at: line_end + 1, what: format!("version {version:#010x} is not 4.0.0.2 ({VERSION:#010x})") });
++    if !reads_version(version) {
++        return Err(Error { at: line_end + 1, what: format!("version {version:#010x} is not 4.0.0.0 to 4.0.0.2 ({VERSION:#010x})") });
+     }
+     let n = r.count(0)?;
+     Ok((r.pos(), n))
+ }
+ 
+-/// The whole file walked; an error only when the header is not a NIF 4.0.0.2's.
++/// The whole file walked; an error only when the header is not a NIF 4.0.0.x's.
+ pub fn walk(buf: &[u8]) -> Result<Walk> {
+     let (blocks_at, count) = header(buf)?;
+     let (spans, end) = walk_from(buf, blocks_at, 0, count);
+@@ -385,10 +394,10 @@
+             return Err(Error { at: 0, what: format!("header line {header:?} is not a NIF's") });
+         }
+         let version = r.u32()?;
+-        if version != VERSION {
++        if !reads_version(version) {
+             return Err(Error {
+                 at: line_end + 1,
+-                what: format!("version {version:#010x} is not 4.0.0.2 ({VERSION:#010x})"),
++                what: format!("version {version:#010x} is not 4.0.0.0 to 4.0.0.2 ({VERSION:#010x})"),
+             });
+         }
+         let n = r.count(0)?;
+@@ -571,7 +580,7 @@
+         let mut bad = HEADER.as_bytes().to_vec();
+         bad.extend_from_slice(&0x0a01_0000u32.to_le_bytes());
+         let e = Stream::parse(&bad).unwrap_err();
+-        assert!(e.what.contains("not 4.0.0.2"), "{e}");
++        assert!(e.what.contains("not 4.0.0.0 to 4.0.0.2"), "{e}");
+         let s = Stream::new();
+         let mut bytes = s.write().unwrap();
+         assert_eq!(Stream::parse(&bytes).unwrap(), s);
+@@ -579,4 +588,29 @@
+         let e = Stream::parse(&bytes).unwrap_err();
+         assert!(e.what.contains("1 bytes after the roots"), "{e}");
+     }
++
++    /// Wraithguard (0028): a 4.0.0.0 or 4.0.0.1 file (the game loads them; 40 of the corpus are
++    /// 4.0.0.0) reads as 4.0.0.2 does, and is written back with the version it came with. 3.x
++    /// and anything above 4.0.0.2 are still refused.
++    #[test]
++    fn four_zero_zero_zero_and_one_read_like_four_zero_zero_two() {
++        let s = Stream::new();
++        let base = s.write().unwrap();
++        let at = HEADER.len();
++        for (text, version) in [("4.0.0.0", 0x0400_0000u32), ("4.0.0.1", 0x0400_0001)] {
++            let mut b = base.clone();
++            b[..at].copy_from_slice(format!("NetImmerse File Format, Version {text}\n").as_bytes());
++            b[at..at + 4].copy_from_slice(&version.to_le_bytes());
++            let read = Stream::parse(&b).unwrap_or_else(|e| panic!("{text}: {e}"));
++            assert_eq!(read.version, version);
++            assert_eq!(read.write().unwrap(), b, "{text} is written back as read");
++            assert!(walk(&b).unwrap().end.is_ok(), "{text} walks");
++        }
++        for version in [0x0303_0004u32, 0x0400_0003, 0x0a01_0000] {
++            let mut b = base.clone();
++            b[at..at + 4].copy_from_slice(&version.to_le_bytes());
++            assert!(Stream::parse(&b).is_err(), "{version:#x}");
++            assert!(walk(&b).is_err(), "{version:#x}");
++        }
++    }
+ }
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -1240,9 +1240,15 @@
+     word and keeps the text as read, since a tool's variation on it writes back as it
+     came; the game's engine takes its version from the line, so a line that names
+     another version is a file it will not load, and neither does this. */
+-    if !s.header.starts_with("NetImmerse File Format, Version 4.0.0.2") {
++    // Wraithguard (0028): 4.0.0.0 and 4.0.0.1 read as 4.0.0.2 does (the game loads them).
++    const LINES: [&str; 3] = [
++        "NetImmerse File Format, Version 4.0.0.2",
++        "NetImmerse File Format, Version 4.0.0.1",
++        "NetImmerse File Format, Version 4.0.0.0",
++    ];
++    if !LINES.iter().any(|l| s.header.starts_with(l)) {
+         if dbg {
+-            eprintln!("nif: header is not NetImmerse 4.0.0.2: {:?}", s.header.trim_end());
++            eprintln!("nif: header is not NetImmerse 4.0.0.0 to 4.0.0.2: {:?}", s.header.trim_end());
+         }
+         return None;
+     }
+--- /dev/null
++++ b/crates/gardenfell-nif/tests/wraithguard_nif4000.rs
+@@ -0,0 +1,130 @@
++//! Wraithguard (0028): NIF 4.0.0.0 and 4.0.0.1, which Morrowind.exe loads (its accepted range
++//! is 3.3.0.4 through 4.0.0.2, r6.md), read as 4.0.0.2 does. The fixtures are a 4.0.0.2 mesh
++//! with its header line and version word changed, which is all that differs for the block
++//! types Morrowind has: the crate has no version conditional in any block.
++
++use gardenfell_nif::netimmerse::stream::Stream;
++use gardenfell_nif::nif;
++
++fn f32s(v: &[f32]) -> Vec<u8> {
++    v.iter().flat_map(|x| x.to_le_bytes()).collect()
++}
++fn strb(s: &str) -> Vec<u8> {
++    let mut o = (s.len() as u32).to_le_bytes().to_vec();
++    o.extend_from_slice(s.as_bytes());
++    o
++}
++const IDENT3: [f32; 9] = [1., 0., 0., 0., 1., 0., 0., 0., 1.];
++
++fn av(name: &str, flags: u16, trans: [f32; 3], rot: &[f32; 9], scale: f32, props: &[i32]) -> Vec<u8> {
++    let mut o = strb(name);
++    o.extend_from_slice(&(-1i32).to_le_bytes()); // extra data
++    o.extend_from_slice(&(-1i32).to_le_bytes()); // controller
++    o.extend_from_slice(&flags.to_le_bytes());
++    o.extend_from_slice(&f32s(&trans));
++    o.extend_from_slice(&f32s(rot));
++    o.extend_from_slice(&scale.to_le_bytes());
++    o.extend_from_slice(&f32s(&[0.0, 0.0, 0.0])); // velocity
++    o.extend_from_slice(&(props.len() as u32).to_le_bytes());
++    for p in props {
++        o.extend_from_slice(&p.to_le_bytes());
++    }
++    o.extend_from_slice(&0u32.to_le_bytes()); // has bounding volume
++    o
++}
++
++fn node(ty: &str, name: &str, kids: &[i32]) -> Vec<u8> {
++    let mut o = strb(ty);
++    o.extend_from_slice(&av(name, 0x000e, [0.0; 3], &IDENT3, 1.0, &[]));
++    o.extend_from_slice(&(kids.len() as u32).to_le_bytes());
++    for k in kids {
++        o.extend_from_slice(&k.to_le_bytes());
++    }
++    o.extend_from_slice(&0u32.to_le_bytes()); // effects
++    o
++}
++
++/// A geometry node of either kind — the only difference between the two is the name.
++fn shape_of(ty: &str, name: &str, data: i32) -> Vec<u8> {
++    let mut o = strb(ty);
++    o.extend_from_slice(&av(name, 0x000e, [0.0; 3], &IDENT3, 1.0, &[]));
++    o.extend_from_slice(&data.to_le_bytes());
++    o.extend_from_slice(&(-1i32).to_le_bytes()); // skin
++    o
++}
++
++/// The part of a `NiTriBasedGeomData` both kinds share, so the two fixtures below can
++/// only differ where the format does.
++fn geom_head(verts: &[[f32; 3]]) -> Vec<u8> {
++    let mut o = Vec::new();
++    o.extend_from_slice(&(verts.len() as u16).to_le_bytes());
++    o.extend_from_slice(&1u32.to_le_bytes()); // has vertices
++    for v in verts {
++        o.extend_from_slice(&f32s(v));
++    }
++    o.extend_from_slice(&0u32.to_le_bytes()); // no normals
++    o.extend_from_slice(&f32s(&[0.0, 0.0, 0.0, 4000.0])); // bounding sphere
++    o.extend_from_slice(&0u32.to_le_bytes()); // no vertex colours
++    o.extend_from_slice(&0u16.to_le_bytes()); // no UV sets
++    o.extend_from_slice(&0u32.to_le_bytes());
++    o
++}
++
++fn shape_data(verts: &[[f32; 3]], tris: &[[u16; 3]]) -> Vec<u8> {
++    let mut o = strb("NiTriShapeData");
++    o.extend_from_slice(&geom_head(verts));
++    o.extend_from_slice(&(tris.len() as u16).to_le_bytes());
++    o.extend_from_slice(&((tris.len() * 3) as u32).to_le_bytes());
++    for t in tris {
++        for i in t {
++            o.extend_from_slice(&i.to_le_bytes());
++        }
++    }
++    o.extend_from_slice(&0u16.to_le_bytes()); // match groups
++    o
++}
++
++
++fn mesh(text: &str, version: u32) -> Vec<u8> {
++    let (v, t) = (vec![[0., 0., 0.], [10., 0., 0.], [0., 10., 0.]], vec![[0u16, 1, 2]]);
++    let records = [
++        node("NiNode", "Root", &[1]),
++        node("RootCollisionNode", "collision", &[2]),
++        shape_of("NiTriShape", "Tri Hull", 3),
++        shape_data(&v, &t),
++    ];
++    let mut o = format!("NetImmerse File Format, Version {text}\n").into_bytes();
++    o.extend_from_slice(&version.to_le_bytes());
++    o.extend_from_slice(&(records.len() as u32).to_le_bytes());
++    for r in &records {
++        o.extend_from_slice(r);
++    }
++    o.extend_from_slice(&1u32.to_le_bytes());
++    o.extend_from_slice(&0i32.to_le_bytes());
++    o
++}
++
++#[test]
++fn a_4_0_0_0_mesh_reads_the_way_a_4_0_0_2_one_does() {
++    let two = nif::parse(&mesh("4.0.0.2", 0x0400_0002)).expect("4.0.0.2 parses");
++    for (text, version) in [("4.0.0.0", 0x0400_0000u32), ("4.0.0.1", 0x0400_0001)] {
++        let b = mesh(text, version);
++        let g = nif::parse(&b).unwrap_or_else(|| panic!("{text} parses"));
++        assert_eq!(g.tris, two.tris, "{text}: same triangles");
++        assert_eq!(g.aabb_max, two.aabb_max, "{text}: same box");
++        let s = Stream::parse(&b).expect("the model reads it");
++        assert_eq!(s.version, version);
++        assert_eq!(s.write().unwrap(), b, "written back as it came");
++    }
++}
++
++#[test]
++fn versions_outside_the_4_0_0_x_range_are_still_refused() {
++    for (text, version) in [("3.3.0.13", 0x0303_000du32), ("4.0.0.3", 0x0400_0003), ("4.1.0.12", 0x0401_000c)] {
++        let b = mesh(text, version);
++        assert!(nif::parse(&b).is_none(), "{text}");
++        assert!(Stream::parse(&b).is_err(), "{text}");
++    }
++    // The header line naming another version than the word is refused as it was (18gf).
++    assert!(nif::parse(&mesh("4.0.0.3", 0x0400_0000)).is_none());
++}

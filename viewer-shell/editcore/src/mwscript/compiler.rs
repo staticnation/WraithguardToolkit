@@ -84,6 +84,7 @@ const A_SPELLID: u64 = 0x40000000;
 const A_NPCID: u64 = 0x80000000;
 const A_IDMASK: u64 = 0xFFFF0000;
 const A_NOOUTPUT: u64 = 0x100000000;
+const OPCODE_GETFACTIONREACTION: u16 = 0x1153;
 /// ESMSCR_FUNC_LOCALVAR: the extended-argument stack's tag for a local.
 const A_LOCALVAR: i32 = 0x10000;
 
@@ -321,7 +322,16 @@ fn func_map() -> &'static HashMap<Vec<u8>, Func> {
     MAP.get_or_init(|| {
         data::FUNCTIONS
             .iter()
-            .map(|&(name, opcode, flags, _ret, var)| (name.to_ascii_lowercase(), Func { name, opcode, flags, var }))
+            .map(|&(name, opcode, flags, _ret, mut var)| {
+                // Wraithguard (r7.md): the Construction Set reads an amount after GetFactionReaction's two factions
+                // (as it does for Set/ModFactionReaction), MWEdit's grammar refuses it. Accepted here, not required.
+                // Statement form: written as an i16 (0 when missing), the game's reader consumes it. Expression
+                // form (`if`, `set`): read and dropped, nothing written.
+                if opcode == OPCODE_GETFACTIONREACTION {
+                    var[2] = A_SHORT | A_NOTREQ | A_NOOUTPUT;
+                }
+                (name.to_ascii_lowercase(), Func { name, opcode, flags, var })
+            })
             .collect()
     })
 }
@@ -720,6 +730,10 @@ pub struct Compiler<'r> {
     many_arg_pos: i32,
     last_func_arg_symbol: bool,
     func_opt_count: i32,
+    /// The call being compiled is a statement (a line that starts with the function), not part of an `if`/`set` expression.
+    func_statement: bool,
+    /// A numeric amount was written for GetFactionReaction's statement form.
+    amount_written: bool,
     func_opt_pos: usize,
     statement_count: i32,
     if_stack: Vec<IfBlock>,
@@ -790,6 +804,8 @@ impl<'r> Compiler<'r> {
             many_arg_pos: 0,
             last_func_arg_symbol: false,
             func_opt_count: 0,
+            func_statement: false,
+            amount_written: false,
             func_opt_pos: 0,
             statement_count: 0,
             if_stack: Vec::new(),
@@ -1304,6 +1320,8 @@ impl<'r> Compiler<'r> {
                 return ERROR;
             }
             self.cur_func = Some(func);
+            self.func_statement = false;
+            self.amount_written = false;
             self.num_func_args = 0;
             self.last_func_arg = 0;
             self.func_arg_index = 0;
@@ -1537,6 +1555,7 @@ impl<'r> Compiler<'r> {
             A::OutputLetEnd => self.output_let_end(),
             A::OutputLineFunction => {
                 self.statement_count += 1;
+                self.func_statement = true;
                 self.output_function()
             }
             A::OutputOneExpr => 0,
@@ -2215,6 +2234,25 @@ impl<'r> Compiler<'r> {
             self.cur_func = None;
             return ERROR;
         }
+        if func.opcode == OPCODE_GETFACTIONREACTION
+            && self.func_arg_index < 3
+            && !self.add_message(
+                "WARNING_CSONLYFAILS",
+                if self.func_statement {
+                    "the Construction Set refuses this: it wants an amount. Wraithguard writes 0 so the game reads the script right".into()
+                } else {
+                    "the Construction Set refuses this: it wants an amount".into()
+                },
+            )
+        {
+            self.cur_func = None;
+            return ERROR;
+        }
+        if func.opcode == OPCODE_GETFACTIONREACTION && self.func_statement && !self.amount_written {
+            // The game's statement reader always takes an i16 after the two factions (r7.md).
+            self.add_short(0);
+            self.amount_written = true;
+        }
         for &arg in func.var.iter().skip(self.func_arg_index) {
             if arg & A_VARMASK == 0 {
                 break;
@@ -2531,7 +2569,10 @@ impl<'r> Compiler<'r> {
             }
             Some(func) => {
                 let arg = func.var.get(self.func_arg_index).copied().unwrap_or(0);
-                if arg & A_NOOUTPUT != 0 {
+                if arg & A_NOOUTPUT != 0 && func.opcode == OPCODE_GETFACTIONREACTION && self.func_statement {
+                    self.add(&s.to_le_bytes());
+                    self.amount_written = true;
+                } else if arg & A_NOOUTPUT != 0 {
                     self.func_opt_count += 1;
                 } else if arg & A_FLOAT != 0 {
                     self.add(&f.to_le_bytes());
@@ -2550,6 +2591,11 @@ impl<'r> Compiler<'r> {
         0
     }
 
+    /// The argument being read is one Wraithguard accepts and drops (GetFactionReaction's amount).
+    fn arg_is_dropped(&self, func: &Func) -> bool {
+        self.func_arg_index < MAX_FUNCARGS && func.var[self.func_arg_index] & A_NOOUTPUT != 0
+    }
+
     fn arg_is_reset(&self, func: &Func) -> bool {
         self.func_arg_index < MAX_FUNCARGS && func.var[self.func_arg_index] & A_RESET != 0
     }
@@ -2557,7 +2603,7 @@ impl<'r> Compiler<'r> {
     /// OutputFuncArgGlobal.
     fn output_func_arg_global(&mut self) -> i32 {
         let func = self.func();
-        if self.arg_is_reset(&func) {
+        if self.arg_is_reset(&func) || self.arg_is_dropped(&func) {
             return 0;
         }
         if func.flags & F_SHORTVAR == 0 {
@@ -2574,7 +2620,7 @@ impl<'r> Compiler<'r> {
     /// OutputFuncArgLocal.
     fn output_func_arg_local(&mut self) -> i32 {
         let func = self.func();
-        if self.arg_is_reset(&func) {
+        if self.arg_is_reset(&func) || self.arg_is_dropped(&func) {
             return 0;
         }
         let token = self.token.clone();
