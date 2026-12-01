@@ -769,6 +769,7 @@ Object.assign(WgEditor, {
         ['land', (App.R && App.R.opts && App.R.opts.ground===false)? 'Show landscape' : 'Hide landscape'],
         ['water', this.waterHidden? 'Show water' : 'Hide water'],
         ['qs', 'QuickStart: open this cell and view at start'],
+        this.links().editTestRun? ['testcam', 'Test from the camera (OpenMW starts here, facing this way)'] : null,
         this.quickStart()? ['qsclear', 'QuickStart: clear'] : null,
       ].filter(Boolean)],
     ].filter(Boolean);
@@ -850,6 +851,10 @@ Object.assign(WgEditor, {
       return;
     }
     if(a==='qs') return this.setQuickStart();
+    if(a==='testcam'){
+      const pose=this.cameraPose();
+      return pose? this.testRun(null, pose) : toast('There is no camera to test from','warn',2500);
+    }
     if(a==='qsclear'){ try{ localStorage.removeItem('wgEditorQuickStart'); }catch(_){ } return toast('QuickStart cleared','ok',2500); }
     if(a==='hide'){ this.toLayer(key, 'Hidden').visible=false; this._sel=null; this.syncSel(); return this.layersChanged(); }
     if(a.startsWith('layer:')) return this.toLayer(key, a.slice(6));

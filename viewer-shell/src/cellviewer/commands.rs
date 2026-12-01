@@ -5080,7 +5080,7 @@ mod wgor_tests {
             placed,
         };
         let rows = [row("Furn_Ä", "Bench \"old\"", "f\\b.nif", vec![0, 1], 7), row("x", "", "", vec![], 0)];
-        let got: String = pack_rows(&["Morrowind.esm".into(), "Grass – Ä.esp".into()], &rows).iter().map(|b| format!("{b:02x}")).collect();
+        let got: String = pack_rows(&["Morrowind.esm".into(), "Grass – Ä.esp".into()], &[1, 2], &rows).iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(got, want);
     }
 }

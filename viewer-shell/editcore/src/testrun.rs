@@ -8,7 +8,9 @@
 //! command line is used: `--data` and `--content` add to what `openmw.cfg` gives,
 //! `--skip-menu` goes straight into a new game, `--start <cell>` names the cell, and
 //! `--script-run <file>` runs console commands once the game is up (`coe x y` for an
-//! exterior known only by its grid).
+//! exterior known only by its grid). A test from a camera pose adds the player's place to
+//! that script: `player->PositionCell x y z zrot "cell"` for an interior, `player->Position
+//! x y z zrot` after the `coe` for an exterior (OpenMW's console takes the turn in degrees).
 
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
@@ -188,6 +190,54 @@ pub fn find_openmw(given: Option<&str>, settings: &Path) -> Option<PathBuf> {
     places.into_iter().find(|p| p.is_file())
 }
 
+/// Where the player is put at the start (the Editor's "Test from the camera"): a world
+/// position and the turn about Z, in radians as the page keeps rotations (`None`: as the
+/// game starts it).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub pos: [f64; 3],
+    pub rot: Option<f64>,
+}
+
+/// The pose a request names: `position {x, y, z}` (or `[x, y, z]`) and `rotation`, a number (the
+/// turn about Z, in radians) or `[x, y, z]` (its third). `None` without a position; an error
+/// for a position or turn that is not finite numbers.
+pub fn pose_of(req: &Value) -> Result<Option<Pose>, String> {
+    let num = |v: Option<&Value>, what: &str| -> Result<f64, String> {
+        v.and_then(Value::as_f64).filter(|n| n.is_finite()).ok_or_else(|| format!("{what} must be a number"))
+    };
+    let Some(p) = req.get("position").filter(|v| !v.is_null()) else { return Ok(None) };
+    let pos = match p {
+        Value::Array(a) if a.len() == 3 => [num(a.first(), "position x")?, num(a.get(1), "position y")?, num(a.get(2), "position z")?],
+        Value::Object(_) => [num(p.get("x"), "position x")?, num(p.get("y"), "position y")?, num(p.get("z"), "position z")?],
+        _ => return Err("position must be {x, y, z}".into()),
+    };
+    let rot = match req.get("rotation").filter(|v| !v.is_null()) {
+        None => None,
+        Some(Value::Array(a)) if a.len() == 3 => Some(num(a.get(2), "rotation z")?),
+        Some(v) => Some(num(Some(v), "rotation")?),
+    };
+    Ok(Some(Pose { pos, rot }))
+}
+
+/// A number for a console command: up to two decimals, no trailing zeros, never `-0`.
+fn console_num(n: f64) -> String {
+    let t = format!("{n:.2}");
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    if t == "-0" || t.is_empty() { "0".into() } else { t.to_string() }
+}
+
+/// The console line that puts the player at `pose`: in the interior `cell` (`PositionCell`) or,
+/// with no interior, where the exterior is (`Position`, after the `coe`).
+fn pose_line(pose: &Pose, interior: Option<&str>) -> String {
+    let deg = pose.rot.map(|r| r.to_degrees().rem_euclid(360.0)).unwrap_or(0.0);
+    let at = format!("{} {} {} {}", console_num(pose.pos[0]), console_num(pose.pos[1]), console_num(pose.pos[2]), console_num(deg));
+    match interior {
+        Some(cell) => format!("player->PositionCell {at} \"{}\"\n", cell.replace('"', "")),
+        None => format!("player->Position {at}\n"),
+    }
+}
+
 /// A grid number as Python's `int()` reads it (leading zeros and a sign).
 fn int_text(s: &str) -> String {
     match s.parse::<i128>() {
@@ -200,8 +250,10 @@ fn int_text(s: &str) -> String {
 /// (the text of a `--script-run` file, or `None`). `cell`: an interior's name, `(x, y)`
 /// for an exterior (or a name with it, `Balmora (-3, -2)`), or `None` for the game's own
 /// start; a launch setup's content files load before the test plugin, and its script
-/// runs after the move to the cell.
-pub fn launch_args(exe: &Path, plugin: &Path, cell: Option<&str>, setup: Option<&Value>) -> (Vec<String>, Option<String>) {
+/// runs after the move to the cell. With a `pose` the player is put there by the first lines of
+/// the script: an interior by `PositionCell` (the cell named), an exterior by `Position` after the
+/// `coe` (the grid is the cell's, else the one the position is in, 8192 units a cell).
+pub fn launch_args(exe: &Path, plugin: &Path, cell: Option<&str>, setup: Option<&Value>, pose: Option<&Pose>) -> (Vec<String>, Option<String>) {
     let parent = plugin.parent().map(|p| p.to_string_lossy().to_string()).filter(|p| !p.is_empty()).unwrap_or_else(|| ".".into());
     let mut argv = vec![exe.to_string_lossy().to_string(), "--data".into(), parent];
     for name in setup.and_then(|s| s.get("content")).and_then(Value::as_array).into_iter().flatten() {
@@ -214,8 +266,17 @@ pub fn launch_args(exe: &Path, plugin: &Path, cell: Option<&str>, setup: Option<
     let grid = GRID.captures(name).or_else(|| GRID_AT_END.captures(name));
     if let Some(g) = grid {
         script = Some(format!("coe {} {}\n", int_text(&g[1]), int_text(&g[2])));
+        if let Some(p) = pose {
+            script = Some(format!("{}{}", script.unwrap_or_default(), pose_line(p, None)));
+        }
     } else if !name.is_empty() {
         argv.extend(["--start".into(), name.to_string()]);
+        if let Some(p) = pose {
+            script = Some(pose_line(p, Some(name)));
+        }
+    } else if let Some(p) = pose {
+        let cell_of = |v: f64| ((v / 8192.0).floor() as i64).to_string();
+        script = Some(format!("coe {} {}\n{}", cell_of(p.pos[0]), cell_of(p.pos[1]), pose_line(p, None)));
     }
     let own = setup.and_then(|s| s.get("script")).filter(|v| truthy(v)).map(str_of).unwrap_or_default();
     let own = own.trim();
@@ -314,6 +375,30 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_camera_pose_is_a_startup_script() {
+        let (exe, plugin) = (Path::new("/g/openmw"), Path::new("/s/Wraithguard Test.esp"));
+        let pose = pose_of(&json!({"position": {"x": 100.5, "y": -20, "z": 64.126}, "rotation": std::f64::consts::FRAC_PI_2})).unwrap();
+        assert_eq!(pose, Some(Pose { pos: [100.5, -20.0, 64.126], rot: Some(std::f64::consts::FRAC_PI_2) }));
+        // An interior: started in it, then moved by PositionCell (the turn in degrees).
+        let (argv, script) = launch_args(exe, plugin, Some("Balmora, Caius Cosades' House"), None, pose.as_ref());
+        assert!(argv.windows(2).any(|w| w == ["--start", "Balmora, Caius Cosades' House"]));
+        assert_eq!(script.as_deref(), Some("player->PositionCell 100.5 -20 64.13 90 \"Balmora, Caius Cosades' House\"\n"));
+        // An exterior: the coe, then Position.
+        let (argv, script) = launch_args(exe, plugin, Some("Balmora (-3, -2)"), None, pose.as_ref());
+        assert!(!argv.contains(&"--start".to_string()));
+        assert_eq!(script.as_deref(), Some("coe -3 -2\nplayer->Position 100.5 -20 64.13 90\n"));
+        // No cell: the grid the position is in; a setup's own script comes last.
+        let far = pose_of(&json!({"position": [-8193, 16384, 0], "rotation": -std::f64::consts::FRAC_PI_2})).unwrap();
+        let setup = json!({"content": [], "script": "tgm"});
+        let (_, script) = launch_args(exe, plugin, None, Some(&setup), far.as_ref());
+        assert_eq!(script.as_deref(), Some("coe -2 2\nplayer->Position -8193 16384 0 270\ntgm\n"));
+        // No pose: as before. A position that is not numbers is an error; none is no pose.
+        assert_eq!(launch_args(exe, plugin, Some("(1, 2)"), None, None).1.as_deref(), Some("coe 1 2\n"));
+        assert!(pose_of(&json!({"position": {"x": 1, "y": "a", "z": 2}})).is_err());
+        assert_eq!(pose_of(&json!({"cell": "x"})).unwrap(), None);
+    }
 
     #[test]
     fn openmw_given_as_its_folder_is_found_and_remembered() {

@@ -56,21 +56,36 @@ Object.assign(WgEditor, {
     return list;
   },
 
+  /** The camera as a place for the player: `{position:{x,y,z}, rotation}` - the eye in world
+   *  coordinates and the turn about Z in radians (the page's own unit), as a record's rotation
+   *  and OpenMW's zrot count it: clockwise from north, so the view along +Y is 0. Null with no
+   *  camera. */
+  cameraPose(){
+    const R=App.R, c=R && R.cam;
+    if(!c || !isFinite(c.tx) || !isFinite(c.az)) return null;
+    const o=(App._scene && App._scene.origin) || [0,0], e=R._eye? R._eye() : [c.tx, c.ty, c.tz];
+    const TAU=Math.PI*2;
+    // The eye looks toward the pivot, along -(cos az, sin az).
+    const rot=((Math.atan2(-Math.cos(c.az), -Math.sin(c.az))%TAU)+TAU)%TAU;
+    return {position:{x:e[0]+o[0], y:e[1]+o[1], z:e[2]}, rotation:rot};
+  },
+
   /** Test in OpenMW (`editTestRun`): the pool written to a scratch plugin (the pool kept)
    *  and OpenMW started on it past its menu, in the cell on screen. What the build and the
    *  game print goes to Messages as it comes; OpenMW not found, it asks where it is
    *  (remembered). `exe`: the executable or its folder, as typed. */
-  async testRun(exe){
+  async testRun(exe, pose){
     if(this._testing) return toast('OpenMW is running a test already - close it first','warn',3000);
     const c=this.currentCell();
-    const body=Object.assign({}, c? {cell:c.key} : {}, exe? {exe} : {});
+    // `pose` (cameraPose): the player is put where the camera is, facing as it faces.
+    const body=Object.assign({}, c? {cell:c.key} : {}, exe? {exe} : {}, pose? {position:pose.position, rotation:pose.rotation} : {});
     let job;
     try{ job=(await this.ask('editTestRun', body)).job; }
     catch(e){
       const msg=String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'');
       if(/^needExe: /.test(msg)){
         const path=await WgUI.askText(msg.slice(9), exe||'', 'openmw.exe, or the folder it is in');
-        return path? this.testRun(path) : null;
+        return path? this.testRun(path, pose) : null;
       }
       toast(msg,'err',6000);
       return null;
@@ -88,7 +103,7 @@ Object.assign(WgEditor, {
         seen=typeof st.total==='number'? st.total : seen+(st.lines||[]).length;
         if(!started && st.result && st.result.pid){
           started=true;
-          toast('OpenMW started'+(c? ' in '+c.label : '')+', the pool as '+st.result.records+' record'+(st.result.records===1? '' : 's')+' - what it prints is in Messages','ok',6000);
+          toast('OpenMW started'+(c? ' in '+c.label : '')+(pose? ' at the camera' : '')+', the pool as '+st.result.records+' record'+(st.result.records===1? '' : 's')+' - what it prints is in Messages','ok',6000);
         }
         if(st.state!=='running') break;
       }

@@ -986,6 +986,8 @@
    "opt": [
     "cell",
     "exe",
+    "position",
+    "rotation",
     "setup"
    ],
    "ans": [

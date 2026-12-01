@@ -99,15 +99,17 @@ Object.assign(WgEditor, {
     const str=()=>{ const n=u32(); need(n); const s=td.decode(u8.subarray(at,at+n)); at+=n; return s; };
     need(8);
     if(String.fromCharCode(u8[0],u8[1],u8[2],u8[3])!=='WGOR') throw new Error('the rows are not WGOR bytes');
-    at=4; if(u32()!==1) throw new Error('the rows are a version this page does not read');
-    const plugins=[]; for(let i=u32(); i>0; i--) plugins.push(str());
+    at=4; const ver=u32(); if(ver!==1 && ver!==2) throw new Error('the rows are a version this page does not read');
+    // Version 2: a byte after each plugin's name, its header's master flag (1 yes, 0 no, 2 unknown -> null).
+    const plugins=[], masters=[];
+    for(let i=u32(); i>0; i--){ plugins.push(str()); if(ver===2){ need(1); const f=u8[at++]; masters.push(f===1? true : f===0? false : null); } else masters.push(null); }
     const rows=[];
     for(let i=u32(); i>0; i--){
       const id=str(), name=str(), model=str(), ix=[];
       for(let k=u32(); k>0; k--) ix.push(u32());
       rows.push([id, name, model, ix, u32()]);
     }
-    return {plugins, rows};
+    return {plugins, masters, rows};
   },
 
   /** One type's records, `{plugins, rows:[[id, name, model, [plugin ix...], placed]...]}`,
@@ -122,7 +124,7 @@ Object.assign(WgEditor, {
       const r=await Engine.call('editor_records',{tag});
       if(r && typeof r==='object' && Array.isArray(r.rows)){
         if(typeof WgLog==='object') WgLog.add('The '+((this.NAMES||{})[tag]||tag)+' list came the second way: '+first, 'warn');
-        return {plugins:r.plugins||[], rows:r.rows};
+        return {plugins:r.plugins||[], masters:Array.isArray(r.masters)? r.masters : [], rows:r.rows};
       }
       const txt=typeof r==='string'? r : JSON.stringify(r);
       problem='the engine\'s answer was not a list of records ('+(txt==null? 'nothing' : txt.length+' characters, starting '+JSON.stringify(String(txt).slice(0,120)))+')';
@@ -142,14 +144,14 @@ Object.assign(WgEditor, {
     // A type the load order has no record of (the patch makes its first) has nothing to ask
     // the engine for: its rows are the patch's own, which `drawRows` adds.
     const inWorld=!(this.tags||[]).length || this.tags.some(t=>t[0]===tag);
-    if(!inWorld) got={plugins:[], rows:[]};
+    if(!inWorld) got={plugins:[], masters:[], rows:[]};
     else try{ got=await this.recordRows(tag); }catch(e){ problem=String(e && e.message || e); }
     // A later tab may be showing by now: its rows and plugins are not this answer's to replace.
     if(tag!==this.tag){
       this._fieldsOf=this._fieldsOf||{};
       return;
     }
-    if(got){ this.plugins=got.plugins; this.rows=got.rows; } else this.rows=[];
+    if(got){ this.plugins=got.plugins; this.masterFlags=got.masters||[]; this.rows=got.rows; } else this.rows=[];
     // Rows that came but are none, for a tab counted with some: said in the table (with
     // its Reload), not logged - the call itself worked.
     const failed=!!problem;
@@ -258,8 +260,27 @@ Object.assign(WgEditor, {
     return cols;
   },
 
-  /** Master plugins by file name: .esm and OpenMW's .omwgame (the page cannot see the header flag). */
-  isMaster(name){ return /\.(esm|omwgame)$/i.test(String(name||'')); },
+  /** The file name's kind: .esm and OpenMW's .omwgame are masters. */
+  nameIsMaster(name){ return /\.(esm|omwgame)$/i.test(String(name||'')); },
+
+  /** A plugin's header master flag (TES3 HEDR, bit 0) when the engine sent it: true / false, else null. */
+  headerMaster(name){
+    const i=(this.plugins||[]).indexOf(name), f=i<0? null : (this.masterFlags||[])[i];
+    return f===true || f===false? f : null;
+  },
+
+  /** A master: by the header flag when it is known, else by the file name. */
+  isMaster(name){
+    const f=this.headerMaster(name);
+    return f==null? this.nameIsMaster(name) : f;
+  },
+
+  /** A note when the header flag and the extension disagree (a rename without a conversion), else ''. */
+  masterFlagNote(name){
+    const f=this.headerMaster(name);
+    if(f==null || f===this.nameIsMaster(name)) return '';
+    return name+(f? ' is flagged as a master in its header but is not named .esm' : ' is named .esm but its header is not flagged as a master')+'; the Editor goes by the flag.';
+  },
 
   /** How a row differs from the masters, from the plugins that define it (`defs`): 'mod' when a
    *  master defines it and a later plugin does too, 'new' when no master has it (only plugins,
@@ -347,7 +368,11 @@ Object.assign(WgEditor, {
         ownIds.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edOwn', title:(ownOf==null? '' : ownOf)+' has this record: the plugin being edited'},'●')] : null,
         gone.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edGone', title:'Deleted: the last plugin that has it deletes it (the Construction Set\'s D)'},'D')] : null,
         snd? [' ', wgEl('button',{class:'btn sm dim edSndRow', title:'Play it (again: stop)'},'▶')] : null);
-      if(t.kind==='defs') return wgEl('td',{title:v.join(' > ')}, txt(v[v.length-1]||''), v.length>1? [' ', wgEl('span',{class:'from'},'+'+(v.length-1))] : null);
+      if(t.kind==='defs'){
+        const odd=v.map(n=>this.masterFlagNote(n)).filter(Boolean);
+        return wgEl('td',{title:v.join(' > ')}, txt(v[v.length-1]||''), v.length>1? [' ', wgEl('span',{class:'from'},'+'+(v.length-1))] : null,
+          odd.length? [' ', wgEl('span',{class:'edFlag', title:odd.join('\n')},'⚠')] : null);
+      }
       if(t.kind==='num') return wgEl('td',{class:'num'}, txt(v==null? '' : String(v)));
       if(t.kind==='bool' || t.kind==='mod') return wgEl('td',{class:'ctr'+(v==='yes'? ' yes' : '')}, txt(v));
       if(t.kind==='path') return wgEl('td',{class:'from'}, txt(v));

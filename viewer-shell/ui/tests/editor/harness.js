@@ -182,9 +182,9 @@ function page(opts = {}) {
           const r=await __engine('editor_records',a||{}), te=new TextEncoder(), out=[];
           const u=v=>{ const b=new Uint8Array(4); new DataView(b.buffer).setUint32(0,v,true); out.push(b); };
           const s=t=>{ const b=te.encode(String(t)); u(b.length); out.push(b); };
-          out.push(te.encode('WGOR')); u(1);
+          out.push(te.encode('WGOR')); u(2);
           const pl=(r&&r.plugins)||[], rows=(r&&r.rows)||[];
-          u(pl.length); pl.forEach(s);
+          u(pl.length); pl.forEach((n,i)=>{ s(n); const m=(r&&r.masters||[])[i]; out.push(Uint8Array.of(m===true? 1 : m===false? 0 : 2)); });
           u(rows.length);
           for(const x of rows){ s(x[0]); s(x[1]); s(x[2]); u(x[3].length); x[3].forEach(u); u(x[4]|0); }
           const all=new Uint8Array(out.reduce((n,b)=>n+b.length,0)); let at=0;

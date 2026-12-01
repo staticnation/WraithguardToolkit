@@ -129,6 +129,12 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Test from the camera** (Quick Menu, Render window; CSSE's): the test run starts OpenMW with the player at the
+  camera's position and heading (`editTestRun` `position`, `rotation`; a startup script of `PositionCell` in an
+  interior, `coe` and `Position` outdoors). Test: `test_run.test.js`, `testrun.rs`.
+- **A plugin's master flag is read from its header** (`editor_rows`, WGOR version 2; `isMaster`), the extension when
+  it cannot be read; the Object Window's "Defined in" marks a plugin whose flag and extension disagree. Test:
+  `wgor_rows.test.js`, `objects_dom.test.js`.
 - **Script Edit: an object reference nothing places** (`check.rs` `cs_placed`, `Session::placed_in_plugins`): the
   Construction Set refuses an id given to StartCombat, GetDistance, the AI packages and the like, or before `->`,
   unless it is the player or something in the world places it ("NPC/Creature not found"). Asked of the Use Report's

@@ -343,7 +343,8 @@ impl Builds {
         Ok(json!({"job": number}))
     }
 
-    /// `editTestRun` (`{cell?, exe?, setup?}`): the queue written to
+    /// `editTestRun` (`{cell?, exe?, setup?, position?, rotation?}`; `position {x, y, z}` and `rotation`
+    /// (the turn about Z, radians) put the player there by a startup script: "Test from the camera"): the queue written to
     /// [`testrun::TEST_PLUGIN`] in `scratch` (kept: nothing is spent) and OpenMW started
     /// on it past its menu in the cell; what it prints comes back as the job's lines, and
     /// the job is done when the game is closed. `settings`: the file the OpenMW chosen
@@ -352,6 +353,7 @@ impl Builds {
         let exe_given = req.get("exe").and_then(Value::as_str);
         let found = testrun::find_openmw(exe_given, settings);
         let (exe, cell, setup) = test_request(req, exe_given, found, &testrun::load_settings(settings))?;
+        let pose = testrun::pose_of(req)?;
         refuse_running(self.current().as_ref())?;
         let target = scratch.join(testrun::TEST_PLUGIN);
         let _ = std::fs::remove_file(&target);
@@ -365,7 +367,7 @@ impl Builds {
                 let said = me.clone();
                 let run = || -> Res<()> {
                     let result = run_patch_job(&job, false, &mut |l| said.say(l.to_string())).map_err(|e| e.0)?;
-                    let (mut argv, script) = testrun::launch_args(&exe, &target, cell.as_deref(), setup.as_ref());
+                    let (mut argv, script) = testrun::launch_args(&exe, &target, cell.as_deref(), setup.as_ref(), pose.as_ref());
                     if let Some(script) = script {
                         let start = scratch.join("start.txt");
                         std::fs::write(&start, script).map_err(|e| e.to_string())?;

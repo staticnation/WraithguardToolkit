@@ -14,6 +14,12 @@ module.exports = async (t) => {
   const got = E.unpackRows(bytes.buffer);
   t.ok(JSON.stringify(got.plugins) === JSON.stringify(fx.plugins), 'the plugins read back: ' + JSON.stringify(got.plugins));
   t.ok(JSON.stringify(got.rows) === JSON.stringify(fx.rows), 'the rows read back: ' + JSON.stringify(got.rows));
+  t.ok(JSON.stringify(got.masters) === JSON.stringify(fx.masters), 'the master flags read back: ' + JSON.stringify(got.masters));
+  // isMaster: the header flag when sent, else the extension; a disagreement has a note.
+  E.plugins = ['A.esm', 'B.esm', 'C.esp', 'D.esp']; E.masterFlags = [true, false, true, null];
+  t.ok(E.isMaster('A.esm') && !E.isMaster('B.esm') && E.isMaster('C.esp') && !E.isMaster('D.esp'), 'isMaster goes by the flag, else the name');
+  t.ok(E.isMaster('X.esm') && E.isMaster('X.omwgame') && !E.isMaster('X.esp'), 'a plugin the list lacks goes by its name');
+  t.ok(E.masterFlagNote('A.esm') === '' && /not flagged/.test(E.masterFlagNote('B.esm')) && /flagged as a master/.test(E.masterFlagNote('C.esp')) && E.masterFlagNote('D.esp') === '', 'a note only where flag and name disagree');
   let threw = null;
   try { E.unpackRows(bytes.slice(0, bytes.length - 3).buffer); } catch (e) { threw = e; }
   t.ok(threw && /ended early/.test(threw.message), 'a cut-short answer is an error: ' + (threw && threw.message));

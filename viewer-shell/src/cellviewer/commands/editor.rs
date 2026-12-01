@@ -177,6 +177,15 @@ pub(super) fn editor_records(tag: String, state: State) -> Result<String, String
         .collect();
     let mut o = J::obj();
     o.raw("plugins", &string_array(&w.plugins));
+    let masters: Vec<&str> = master_flags(&w.plugin_paths, w.plugins.len())
+        .iter()
+        .map(|f| match f {
+            1 => "true",
+            0 => "false",
+            _ => "null",
+        })
+        .collect();
+    o.raw("masters", &format!("[{}]", masters.join(",")));
     o.raw("rows", &format!("[{}]", rows.join(",")));
     Ok(o.done())
 }
@@ -184,14 +193,28 @@ pub(super) fn editor_records(tag: String, state: State) -> Result<String, String
 /// Wraithguard: the Object Window's rows for one tag, as bytes (no JSON to go wrong):
 /// `"WGOR"`, u32 version 1, u32 plugin count, each plugin a string; u32 row count, each row
 /// id, name, model (strings), u32 plugin count, that many u32 indices, u32 placed. A string
-/// is u32 byte length + UTF-8. All little-endian.
+/// is u32 byte length + UTF-8. All little-endian. Version 2 puts one byte after each plugin's
+/// name: its header's master flag (1 flagged, 0 not, 2 unknown; `master_flags`). The page reads 1 too.
 #[tauri::command(async)]
 pub(super) fn editor_rows(tag: String, state: State) -> Result<tauri::ipc::Response, String> {
     let (w, rev) = world_and_rev(&state)?;
-    Ok(tauri::ipc::Response::new(pack_rows(&w.plugins, &object_rows(&w, rev, tag_of(&tag)))))
+    let flags = master_flags(&w.plugin_paths, w.plugins.len());
+    Ok(tauri::ipc::Response::new(pack_rows(&w.plugins, &flags, &object_rows(&w, rev, tag_of(&tag)))))
 }
 
-pub(super) fn pack_rows(plugins: &[String], rows: &[ObjRow]) -> Vec<u8> {
+/// Each plugin's header master flag (TES3 `HEDR` file type, bit 0): 1 flagged, 0 not, 2 unknown
+/// (the file cannot be read as a plugin, or its path is not known). Thirty-two bytes a plugin.
+pub(super) fn master_flags(paths: &[std::path::PathBuf], count: usize) -> Vec<u8> {
+    (0..count)
+        .map(|i| match paths.get(i).and_then(|p| viewcore::ordercore::inputs::header_master_flag(p)) {
+            Some(true) => 1,
+            Some(false) => 0,
+            None => 2,
+        })
+        .collect()
+}
+
+pub(super) fn pack_rows(plugins: &[String], flags: &[u8], rows: &[ObjRow]) -> Vec<u8> {
     fn u32_(o: &mut Vec<u8>, v: usize) {
         o.extend_from_slice(&(v.min(u32::MAX as usize) as u32).to_le_bytes());
     }
@@ -200,10 +223,11 @@ pub(super) fn pack_rows(plugins: &[String], rows: &[ObjRow]) -> Vec<u8> {
         o.extend_from_slice(s.as_bytes());
     }
     let mut o = b"WGOR".to_vec();
-    u32_(&mut o, 1);
+    u32_(&mut o, 2);
     u32_(&mut o, plugins.len());
-    for p in plugins {
+    for (i, p) in plugins.iter().enumerate() {
         str_(&mut o, p);
+        o.push(flags.get(i).copied().unwrap_or(2));
     }
     u32_(&mut o, rows.len());
     for r in rows {

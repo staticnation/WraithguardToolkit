@@ -55,7 +55,7 @@ module.exports = async (t) => {
     E.tag = 'NPC_'; E.tags = [['NPC_', 3], ['WEAP', 2], ['SOUN', 1], ['MISC', 0]];
     E.plugins = PLUGINS.slice(); E.rows = rows.map((r) => r.slice());
     E.edited = new Set(['edited_one'].map((x) => 'NPC_:' + x).concat(['WEAP:sword', 'WEAP:dagger']));
-    E.made = []; E._cols = {}; E._search = null; E._rowsProblem = null; E._limits = {};
+    E.made = []; E.masterFlags = []; E._cols = {}; E._search = null; E._rowsProblem = null; E._limits = {};
     E.filter = ''; E.filterAll = false; E.patchOnly = false; E._newType = null;
     E.sort = { col: 0, dir: 1 };
     try { w.localStorage.removeItem('wgEditorActive'); } catch (_) { }
@@ -97,6 +97,14 @@ module.exports = async (t) => {
   // The patch's own record of the type, in the list.
   reset(); E.made = [{ tag: 'NPC_', id: 'my_new', made: { name: 'Mine', mesh: 'm\\mine.nif' } }, { tag: 'NPC_', id: 'my_bare', made: {} }]; draw();
   golden('objects_made', G.sigOf(box(), L));
+
+  // A header flag that disagrees with the extension: a mark with a tooltip in "Defined in".
+  reset(); draw();
+  t.ok(!box().querySelector('.edFlag'), 'no mark while the flags agree (or are unknown)');
+  E.masterFlags = [true, true, true]; draw();
+  const flag = box().querySelector('.edFlag');
+  t.ok(flag && /Mod\.esp is flagged as a master/.test(flag.title), 'a mark where an .esp is flagged as a master: ' + (flag && flag.title));
+  E.masterFlags = [];
 
   // The Sound type's play button (WgSound there and the Editor open).
   reset(); w.WgSound = { soundRecord: async () => ({ path: 'a.wav', gain: 1 }), quick: async () => { } };

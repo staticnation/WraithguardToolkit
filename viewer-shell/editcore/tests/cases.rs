@@ -1281,7 +1281,7 @@ fn buildjob_answer(case: &Value, a: &Value, tmp: &Path) -> Result<Value, String>
         }
         "setup" => testrun::clean_setup(&a["raw"])?,
         "launch" => {
-            let (argv, script) = testrun::launch_args(Path::new(a["exe"].as_str().unwrap()), Path::new(a["plugin"].as_str().unwrap()), a["cell"].as_str(), a.get("setup"));
+            let (argv, script) = testrun::launch_args(Path::new(a["exe"].as_str().unwrap()), Path::new(a["plugin"].as_str().unwrap()), a["cell"].as_str(), a.get("setup"), None);
             json!({"argv": argv, "script": script})
         }
         "test" => {
