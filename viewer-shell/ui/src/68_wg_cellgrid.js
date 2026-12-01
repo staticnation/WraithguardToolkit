@@ -106,7 +106,7 @@ const WgCellGrid={
     const c=R.cam, ce=Math.cos(c.el), se=Math.sin(c.el);
     const eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
     const [n,f]=R.nearFar();
-    const VP=M4.mul(M4.persp(FOV, W/H, n, f), M4.lookAt(eye,[c.tx,c.ty,c.tz],[0,0,1]));
+    const VP=M4.mul(M4.persp(curFovY(), W/H, n, f), M4.lookAt(eye,[c.tx,c.ty,c.tz],[0,0,1]));
     const host=R.cv.parentElement, hr=host? host.getBoundingClientRect() : rect;
     const far=this.CELL*4;
     for(const L of this._labels){

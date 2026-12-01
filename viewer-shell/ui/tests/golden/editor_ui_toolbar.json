@@ -174,7 +174,7 @@
     "a": {
      "class": "btn edTb sm",
      "data-tb": "dup",
-     "title": "A new reference of the same record on top of the selected one, same position and turn (Ctrl+D)"
+     "title": "A new reference of the same record on top of the selected one, same position and turn (Ctrl+D copies and pastes it in front of the camera instead)"
     },
     "c": [
      {

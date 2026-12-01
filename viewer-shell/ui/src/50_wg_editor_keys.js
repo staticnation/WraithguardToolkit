@@ -1,6 +1,9 @@
 /* =====================================================================================
    Wraithguard Editor (50_wg_editor.js): the Editor's keys.
 
+   2026-11-30: the clipboard keys are the Construction Set's (Ctrl+C/X/V, Ctrl+Shift+V, Ctrl+D:
+   see 50_wg_editor_move.js); paste in place / under the pointer left the keys for the Quick Menu.
+
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
 Object.assign(WgEditor, {
@@ -35,15 +38,14 @@ Object.assign(WgEditor, {
     if(plain && K('grid')){ this.gridOn=!this.gridOn; toast('Snap to grid '+(this.gridOn? 'on: '+this.grid+' units' : 'off'),'ok',1800); this.savePrefs(); return true; }
     if(plain && K('undo')){ this.undo(); return true; }
     if(plain && K('redo')){ this.redo(); return true; }
-    if(plain && K('copy') && (this.selected() || this.group().length>1)) return this.copySel();
-    if(plain && K('paste') && this._clip){ this.paste(); return true; }
-    // Ctrl+Shift+V, as the Construction Set's: the copy where it was copied from.
-    if(plain && K('pasteHere') && this._clip){ this.paste(true); return true; }
-    if(plain && K('duplicate') && this.group().length>1){ this.duplicateGroup(); return true; }
-    if(plain && K('duplicate') && this.selected()){
-      const sel=this.selected(), rec=this.selectedRecord(sel);
-      if(rec.tag){ this.quickAction('dup', sel, rec); return true; }
-    }
+    // The Construction Set's clipboard (r3.md q4): Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes every
+    // copied reference in front of the camera, Ctrl+Shift+V the first only, Ctrl+D copies the first
+    // selected and pastes it. Paste in place and under the pointer are the Quick Menu's now.
+    if(plain && K('copy') && this.clipTargets().length) return this.copySel();
+    if(plain && K('cut') && this.clipTargets().length){ this.cutSel(); return true; }
+    if(plain && K('paste') && this._clip){ this.paste('all'); return true; }
+    if(plain && K('pasteFirst') && this._clip){ this.paste('first'); return true; }
+    if(plain && K('duplicate') && this.clipTargets().length){ this.duplicateSel(); return true; }
     if(plain && K('delete') && this.selected()){
       const sel=this.selected(); this.quickAction('del', sel, this.selectedRecord(sel)); return true;
     }

@@ -400,7 +400,7 @@
        {
         "t": "td",
         "c": [
-         "Copy the selected object"
+         "Copy the selected objects"
         ]
        },
        {
@@ -443,7 +443,62 @@
        {
         "t": "td",
         "c": [
-         "Paste it under the pointer"
+         "Cut them (copy, then delete; not markers or blocked ones)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "cut",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+X"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "cut",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "cut",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Paste all of them in front of the camera"
         ]
        },
        {
@@ -498,7 +553,7 @@
        {
         "t": "td",
         "c": [
-         "Paste it in place (where it was copied from)"
+         "Paste only the first one copied, in front of the camera"
         ]
        },
        {
@@ -508,7 +563,7 @@
           "t": "button",
           "a": {
            "class": "btn sm",
-           "data-a": "pasteHere",
+           "data-a": "pasteFirst",
            "data-i": "0",
            "title": "Press a new key for this"
           },
@@ -521,7 +576,7 @@
           "a": {
            "class": "btn dim ic",
            "data-i": "0",
-           "data-x": "pasteHere",
+           "data-x": "pasteFirst",
            "title": "Take this key away"
           },
           "c": [
@@ -533,7 +588,7 @@
           "t": "button",
           "a": {
            "class": "btn dim sm",
-           "data-add": "pasteHere",
+           "data-add": "pasteFirst",
            "title": "Another key for this"
           },
           "c": [
@@ -553,7 +608,7 @@
        {
         "t": "td",
         "c": [
-         "Duplicate it in place (on top of itself)"
+         "Duplicate the first selected (copy, paste it in front of the camera)"
         ]
        },
        {

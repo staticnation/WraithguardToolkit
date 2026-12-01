@@ -373,6 +373,7 @@ Object.assign(WgEditor, {
       this.qm=m;
     }
     const m=this.qm, last=group[group.length-1];
+    this._qmAt= x==null? null : [x, y];
     const items=[
       ['pos', 'Align position to '+(last.hit.id||'the last picked')],
       ['rot', 'Align rotation to the last picked'],
@@ -391,14 +392,18 @@ Object.assign(WgEditor, {
       ['phys', 'Physics…'],
       ['hide', 'Hide (layer "Hidden")'],
       ['clear', 'Clear the selection ('+group.length+')'],
+      this._clip? ['pasteHere', 'Paste in place (where it was copied from)'] : null,
+      this._clip? ['pastePointer', 'Paste under the pointer'] : null,
       ['-'],
       ['transform', 'Transform… (move, turn, scale by numbers)', 'Ctrl+T'],
       ['prefab', 'Keep as a prefab…', 'Ctrl+Shift+P'],
-    ];
+    ].filter(Boolean);
     return this.showMenu(m, x, y, items, a=>this.groupAction(a, group));
   },
 
   async groupAction(a, group){
+    if(a==='pasteHere') return this.paste('here');
+    if(a==='pastePointer') return this.paste('pointer', this._qmAt);
     const last=group[group.length-1], rest=group.slice(0, -1);
     const rnd=(lo, hi)=>lo+Math.random()*(hi-lo);
     // Every reference's change in one step (sendRefs), as a group's drag sends it.
@@ -719,6 +724,7 @@ Object.assign(WgEditor, {
 
   /** Q: what can be done to the selected object, at the pointer. */
   quickMenu(x, y){
+    this._qmAt= x==null? null : [x, y];   // "Paste under the pointer" lands where the menu was opened
     const group=this.group();
     if(group.length>1) return this.groupMenu(x, y, group);
     // One picked by a box or Ctrl+click is a selection of one: the same menu as a clicked one.
@@ -741,7 +747,9 @@ Object.assign(WgEditor, {
       ['-'],
       ['drop', 'Drop to ground', 'F'],
       ['phys', 'Physics…'],
-      rec.tag? ['dup', 'Duplicate in place', typeof WgKeys==='object'? WgKeys.label('duplicate') : 'Ctrl+D'] : null,
+      rec.tag? ['dup', 'Duplicate on top of it'] : null,
+      this._clip? ['pasteHere', 'Paste in place (where it was copied from)'] : null,
+      this._clip? ['pastePointer', 'Paste under the pointer'] : null,
       ['rot0', 'Reset rotation'],
       ['scale1', 'Reset scale'],
       ['rrot', 'Randomize rotation (about Z)'],
@@ -804,15 +812,12 @@ Object.assign(WgEditor, {
     if(a==='del'){
       if(sel.ref.uid){ this.refRec=Object.assign({}, sel.ref); return this.refChange('editRefRevert', {}); }
       // What the Construction Set will not delete: a door's or a travel service's marker, and a blocked reference.
-      const base=String(rec && rec.id || '').toLowerCase();
-      if(base==='doormarker' || base==='travelmarker') return toast('A '+(base==='doormarker'? 'door' : 'travel')+' marker goes with its '+(base==='doormarker'? 'door\'s teleport' : 'owner\'s travel service')+': change that instead (the Construction Set will not delete the marker)','err',6000);
-      try{
-        const v=await this.ask('editRef', this.refBody(sel.ref));
-        const b=(v && v.fields || []).find(f=>f.path==='blocked');
-        if(b && +b.value) return toast('This reference is blocked: take the Blocked flag off in its dialog first (the Construction Set will not delete a blocked reference)','err',6000);
-      }catch(_){ /* not read: the delete goes ahead, as before */ }
+      const why=await this.whyNotDelete(sel, rec);
+      if(why) return toast(why,'err',6000);
       return this.sendRef(sel.ref, [['deleted', true]]);
     }
+    if(a==='pasteHere') return this.paste('here');
+    if(a==='pastePointer') return this.paste('pointer', this._qmAt);
     if(a==='dup'){
       // On top of it, as the Construction Set's: the same position, turned the same way.
       const p=sel.hit.wpos;

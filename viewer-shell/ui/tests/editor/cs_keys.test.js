@@ -1,5 +1,6 @@
-/* The Construction Set's render-window keys (from its own help file): Ctrl+Shift+V pastes in
-   place, Ctrl+D duplicates on top of the original, D deselects, T looks down at the
+/* The Construction Set's render-window keys (its help file; the clipboard from Ghidra, r3.md q4):
+   Ctrl+V pastes in front of the camera, Ctrl+Shift+V the first only, Ctrl+D copies and pastes the
+   first (the Quick Menu keeps paste in place and under the pointer), D deselects, T looks down at the
    selection, the arrows move the camera half a cell, and a right-drag on the selected
    object turns it (Z; X held: X; Z held: Y) while one off it still orbits. */
 'use strict';
@@ -19,7 +20,7 @@ module.exports = async (t) => {
   w.localStorage.clear();
   await E.enter();
   E.rotWorld = false;     // the harness has no refMatrix, which the world-axes turn needs
-  E.gridOn = true; E.grid = 64;   // paste in place must not snap to this
+  E.gridOn = true; E.grid = 64;   // paste in place must not snap to this; in front of the camera does
 
   const hit = { id: 'chair', refKey: 'm.esm:5', m: [1,0,0,1000, 0,1,0,2000, 0,0,1,300], wpos: [100003, 200007, 300.5], rot: [0.1, 0.2, 0.3], scale: 1,
     aabb: { x0: 950, x1: 1050, y0: 1950, y1: 2050, z0: 300, z1: 400 } };
@@ -36,35 +37,49 @@ module.exports = async (t) => {
   const key = (code, o) => E.keys(new w.KeyboardEvent('keydown', Object.assign({ code, key: o && o.key || code.replace(/^Key/, '') }, o || {})));
   E.selected = () => (E._sel === sel ? sel : null);
 
-  // Copy, then Ctrl+Shift+V: at the world position and turn it was copied from, not on the grid.
+  // Copy, then the Quick Menu's paste in place: at the world position and turn it was copied from, not on the grid.
   t.ok(key('KeyC', { ctrlKey: true, key: 'c' }), 'Ctrl+C copies');
   t.ok(JSON.stringify(E._clip.world) === JSON.stringify(hit.wpos) && JSON.stringify(E._clip.rotation) === JSON.stringify(hit.rot), 'the copy keeps where it stood: ' + JSON.stringify(E._clip));
   hit.wpos = [1, 2, 3];   // the original is moved after the copy: the paste goes where it WAS copied
   E._pointer = [5, 5]; R.cv.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600 });
-  t.ok(key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' }), 'Ctrl+Shift+V is taken');
-  await p.wait(5);
+  await E.paste('here');
   const pl = placed.pop();
   t.ok(pl && JSON.stringify(pl[3]) === '[100003,200007,300.5]' && JSON.stringify(pl[4]) === '[0.1,0.2,0.3]' && pl[1] == null,
-    'paste in place: the copied world position and rotation, no pointer, no snap: ' + JSON.stringify(pl && pl.slice(1)));
-  key('KeyV', { ctrlKey: true, key: 'v' });
+    'paste in place (Quick Menu): the copied world position and rotation, no pointer, no snap: ' + JSON.stringify(pl && pl.slice(1)));
+  await E.paste('pointer');
+  const ptr = placed.pop();
+  t.ok(ptr && ptr[3] == null && ptr[1] === 5, 'paste under the pointer (Quick Menu)');
+  placed.length = 0;
+  // Ctrl+V and Ctrl+Shift+V: in front of the camera (the view's centre), turned as copied.
+  t.ok(key('KeyV', { ctrlKey: true, key: 'v' }), 'Ctrl+V is taken');
   await p.wait(5);
   const plain = placed.pop();
-  t.ok(plain && plain[3] == null && plain[1] === 5, 'Ctrl+V is still the one under the pointer');
+  t.ok(plain && plain[1] === 400 && plain[2] === 300 && plain[3] == null && JSON.stringify(plain[4]) === '[0.1,0.2,0.3]', 'Ctrl+V: at the view\'s centre, not the pointer: ' + JSON.stringify(plain && plain.slice(1)));
+  t.ok(key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' }), 'Ctrl+Shift+V is taken');
+  await p.wait(5);
+  const first = placed.pop();
+  t.ok(first && first[1] === 400 && first[2] === 300 && first[3] == null, 'Ctrl+Shift+V: the first, in front of the camera too');
   hit.wpos = [100003, 200007, 300.5];
 
   // Verify moved to Ctrl+Alt+V.
   let ver = 0; E.showVerify = () => { ver++; };
   key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' });
-  await p.wait(5); placed.length = 0;   // (it pasted in place instead)
+  await p.wait(5); placed.length = 0;   // (it pasted instead)
   t.ok(ver === 0, 'Ctrl+Shift+V no longer verifies');
   t.ok(key('KeyV', { ctrlKey: true, altKey: true, key: 'v' }) && ver === 1, 'Ctrl+Alt+V verifies');
-  t.ok(w.WgKeys.label('verify') === 'Ctrl+Alt+V' && w.WgKeys.label('pasteHere') === 'Ctrl+Shift+V', 'the Keys panel lists them so');
+  t.ok(w.WgKeys.label('verify') === 'Ctrl+Alt+V' && w.WgKeys.label('pasteFirst') === 'Ctrl+Shift+V' && w.WgKeys.label('cut') === 'Ctrl+X', 'the Keys panel lists them so');
 
-  // Ctrl+D: on top of the original.
+  // Ctrl+D: copy, then paste the first in front of the camera (where the Construction Set puts it).
+  E._clip = null;
   t.ok(key('KeyD', { ctrlKey: true, key: 'd' }), 'Ctrl+D duplicates');
   await p.wait(5);
   const dup = placed.pop();
-  t.ok(dup && JSON.stringify(dup[3]) === JSON.stringify(hit.wpos) && JSON.stringify(dup[4]) === '[0.1,0.2,0.3]', 'on top: same position and rotation: ' + JSON.stringify(dup && dup.slice(3)));
+  t.ok(E._clip && E._clip.id === 'chair', 'it copied the selection');
+  t.ok(dup && dup[1] === 400 && dup[2] === 300 && dup[3] == null && JSON.stringify(dup[4]) === '[0.1,0.2,0.3]', 'in front of the camera, same turn, not on top: ' + JSON.stringify(dup && dup.slice(1)));
+  // The Quick Menu's Duplicate stays on top of the original.
+  await E.quickAction('dup', sel, { tag: 'MISC', id: 'chair', model: 'chair.nif' });
+  const top = placed.pop();
+  t.ok(top && JSON.stringify(top[3]) === JSON.stringify(hit.wpos), 'Quick Menu duplicate: on top');
 
   // T: the camera above the selection, looking down, close.
   t.ok(key('KeyT', { key: 't' }), 'T is taken');
@@ -127,7 +142,7 @@ module.exports = async (t) => {
   // Not while typing, nor with the arrows while a field has the focus.
   E._sel = sel; R.cam.tx = 0; R.cam.ty = 0; R.cam.el = 0.3;
   const inp = d.createElement('input'); d.body.appendChild(inp); inp.focus();
-  for (const [c, o] of [['KeyD', {}], ['KeyT', {}], ['ArrowRight', {}], ['ArrowUp', {}], ['KeyV', { ctrlKey: true, shiftKey: true }], ['KeyD', { ctrlKey: true }]])
+  for (const [c, o] of [['KeyD', {}], ['KeyT', {}], ['ArrowRight', {}], ['ArrowUp', {}], ['KeyV', { ctrlKey: true, shiftKey: true }], ['KeyD', { ctrlKey: true }], ['KeyX', { ctrlKey: true }]])
     key(c, Object.assign({ key: c.replace(/^Key/, '') }, o));
   t.ok(E._sel === sel, 'typing: kept the selection'); t.ok(!placed.length, 'typing: placed ' + JSON.stringify(placed)); t.ok(R.cam.el === 0.3, 'typing: el ' + R.cam.el);
   t.ok(E._sel === sel && R.cam.tx === 0 && R.cam.ty === 0 && R.cam.el === 0.3 && !placed.length, 'none of it while typing');
@@ -139,7 +154,7 @@ module.exports = async (t) => {
   btn.blur();
 
   // Remappable: the Keys panel has them all, and a remap moves the key.
-  for (const id of ['pasteHere', 'deselect', 'viewTop', 'camLeft', 'camRight', 'camUp', 'camDown'])
+  for (const id of ['cut', 'pasteFirst', 'deselect', 'viewTop', 'camLeft', 'camRight', 'camUp', 'camDown'])
     t.ok(w.WgKeys.ACTIONS.some((a) => a.id === id), id + ' is in the Keys panel');
   w.WgKeys.map().viewTop = ['Y']; // Y is a held axis key but not a chord here
   R.cam.el = 0.3; key('KeyT', { key: 't' });

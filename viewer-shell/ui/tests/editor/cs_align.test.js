@@ -65,6 +65,24 @@ module.exports = async (t) => {
   await E.quickAction('del', sel, { id: 'chair' });
   t.ok(sent.length === 1 && JSON.stringify(sent[0]) === '[["deleted",true]]', 'an unblocked reference is: ' + JSON.stringify(sent));
 
+  // Ctrl+X: copies, then deletes - but not a marker or a blocked reference (it stays, and is still copied).
+  let cid = 'chair'; const cutSel = { hit: { id: 'chair', wpos: [1, 2, 3], rot: [0, 0, 0], scale: 1 }, ref: { cell: 'balmora', origin: 'Morrowind.esm', refr: 5 } };
+  E.selected = () => cutSel; E.selectedRecord = () => ({ tag: 'STAT', id: cid, model: 'm.nif' }); E._group = [];
+  sent.length = 0; E._clip = null; p.toasts.length = 0;
+  const ctrlX = () => E.keys(new w.KeyboardEvent('keydown', { code: 'KeyX', key: 'x', ctrlKey: true }));
+  t.ok(ctrlX() === true, 'Ctrl+X is taken');
+  await p.wait(20);
+  t.ok(E._clip && E._clip.id === 'chair' && sent.length === 1 && JSON.stringify(sent[0]) === '[["deleted",true]]', 'Ctrl+X: copied, then deleted: ' + JSON.stringify(sent));
+  sent.length = 0; E._clip = null; cid = 'DoorMarker';
+  ctrlX(); await p.wait(20);
+  t.ok(!sent.length && E._clip && E._clip.id === 'DoorMarker' && p.toasts.some((m) => /door marker/.test(m)), 'Ctrl+X: a door marker is copied but not deleted');
+  cid = 'TravelMarker'; ctrlX(); await p.wait(20);
+  t.ok(!sent.length && p.toasts.some((m) => /travel marker/.test(m)), 'nor a travel marker');
+  cid = 'chair'; blocked = 1; p.toasts.length = 0; ctrlX(); await p.wait(20);
+  t.ok(!sent.length && p.toasts.some((m) => /blocked/.test(m)), 'nor a blocked reference');
+  blocked = 0;
+  E.selected = () => null;
+
   // A response's text past 512 characters: a warning, and the change still goes.
   E.record = { tag: 'INFO', id: '123' };
   const before = p.toasts.length;

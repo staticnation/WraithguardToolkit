@@ -189,7 +189,7 @@ Object.assign(Renderer.prototype,{
     const [near,far]=this.nearFar();
     gl.uniform2f(pr.u.uNearFar,near,far);
     gl.uniform2f(pr.u.uRcpRes,1/T.W,1/T.H);
-    gl.uniform1f(pr.u.uTanH,Math.tan(FOV/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
+    gl.uniform1f(pr.u.uTanH,Math.tan(curFovY()/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
     gl.uniform1f(pr.u.uFogStart,pair[0]); gl.uniform1f(pr.u.uFogRange,Math.max(1,pair[1]));
     gl.uniform1i(pr.u.uFull, mode==='full'?1:0);
     gl.drawArrays(gl.TRIANGLES,0,3);

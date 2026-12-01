@@ -1,5 +1,7 @@
-/* Copy, paste, paste in place and duplicate take every selected reference (a Ctrl+click
-   group or a box), keeping their places from each other; the group goes in as one change
+/* The Construction Set's clipboard keys (r3.md q4). Ctrl+C copies every selected reference (a Ctrl+click
+   group or a box); Ctrl+V pastes all of them in front of the camera, Ctrl+Shift+V the first only, Ctrl+D
+   copies and pastes the first; the Quick Menu keeps paste in place. A group keeps its places from each
+   other; it goes in as one change
    (`editPlaceMany`, one undo step); an exterior reference lands in the cell its position
    falls in; and the new references are the selection. */
 'use strict';
@@ -24,7 +26,8 @@ module.exports = async (t) => {
   await E.enter();
   E.gridOn = false;
   E.cellFor = async (a) => ({ refCell: a.startsWith('int:') ? a.slice(4) : '(' + a.split(',').map(Number).join(', ') + ')', plugins: null, rows: [] });
-  E.placePoint = () => ({ local: [0, 0, 0], world: [20000, 30000, 100] });
+  const spots = [];
+  E.placePoint = (x, y) => { spots.push([x, y]); return { local: [0, 0, 0], world: [20000, 30000, 100] }; };
   w.App.cellSel = { kind: 'ext' };
 
   const mk = (id, n, pos, rot, scale) => ({ id, refKey: 'm.esm:' + n, wpos: pos, rot, scale, m: [1, 0, 0, pos[0], 0, 1, 0, pos[1], 0, 0, 1, pos[2]] });
@@ -41,7 +44,7 @@ module.exports = async (t) => {
   const draw = () => { for (const [i, n] of (E._lastPlaced || []).entries()) R.pickables.push(mk('x', 100 + i, [0, 0, 0], [0, 0, 0], 1)), R.pickables[R.pickables.length - 1].refKey = E.refKeyOf(n); };
   const placedOf = () => many().slice(-1)[0];
 
-  // Ctrl+C takes all three; Ctrl+V keeps their places from each other, the first under the pointer.
+  // Ctrl+C takes all three; Ctrl+V keeps their places from each other, the first in front of the camera.
   t.ok(key('KeyC', { ctrlKey: true, key: 'c' }), 'Ctrl+C copies');
   t.ok(E._clip && E._clip.items && E._clip.items.length === 3 && E._clip.id === 'a', 'the clipboard holds three, the first copied first: ' + JSON.stringify(E._clip && E._clip.items && E._clip.items.map(i => i.id)));
   E._pointer = [5, 5]; R.cv.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600 });
@@ -54,6 +57,7 @@ module.exports = async (t) => {
   await p.wait(20);
   let m = placedOf();
   t.ok(many().length === 1 && m && m.items.length === 3, 'one change for the three: ' + JSON.stringify(m));
+  t.ok(JSON.stringify(spots.pop()) === '[400,300]', 'the point is the view\'s centre, not the pointer (5, 5)');
   const tr = m.items.map(i => i.translation);
   t.ok(JSON.stringify(tr[0]) === '[20000,30000,100]', 'the first lands where a single paste would put it: ' + JSON.stringify(tr[0]));
   t.ok(JSON.stringify(off(tr[1], tr[0])) === JSON.stringify(off(hits[1].wpos, hits[0].wpos)) && JSON.stringify(off(tr[2], tr[0])) === JSON.stringify(off(hits[2].wpos, hits[0].wpos)), 'offsets from each other kept');
@@ -63,23 +67,39 @@ module.exports = async (t) => {
   t.ok(sel.length === 3 && sel.every(g => g.ref.uid && g.hit.refKey === 'new:' + g.ref.uid), 'the new references are the selection: ' + sel.length);
   t.ok(!sel.some(g => hits.includes(g.hit)), 'and not the originals');
 
-  // Ctrl+Shift+V: each where it stood.
+  // Quick Menu, Paste in place: each where it stood.
   E._group = hits.map((h, i) => ({ hit: h, ref: refs[i] })); E._sel = E._group[2];
   hits[0].wpos = [1, 1, 1];   // the originals move after the copy: paste goes where they WERE copied from
-  key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' });
+  await E.groupAction('pasteHere', E._group);
   await p.wait(20);
   m = placedOf();
   t.ok(many().length === 2 && JSON.stringify(m.items.map(i => i.translation)) === '[[10000,10000,0],[10100,10050,20],[10300,9900,5]]', 'paste in place: positions equal: ' + JSON.stringify(m.items.map(i => i.translation)));
   t.ok(E.group().length === 3 && E.group().every(g => g.ref.uid), 'and they are selected');
   hits[0].wpos = [10000, 10000, 0];
 
-  // Ctrl+D on a group: on top of each.
+  // Ctrl+Shift+V: only the first copied, in front of the camera.
+  key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' });
+  await p.wait(20);
+  m = placedOf();
+  t.ok(many().length === 3 && m.items.length === 1 && m.items[0].tag === 'MISC' && JSON.stringify(m.items[0].translation) === '[20000,30000,100]', 'Ctrl+Shift+V: the first only, at the front point: ' + JSON.stringify(m.items));
+  t.ok(E.group().length === 0 && E._sel && E._sel.ref.uid, 'and it is the selection');
+
+  // Ctrl+D on a group: the first selected, copied and pasted in front of the camera.
   E._group = hits.map((h, i) => ({ hit: h, ref: refs[i] })); E._sel = E._group[2];
   R.pickables = hits.slice();
   key('KeyD', { ctrlKey: true, key: 'd' });
   await p.wait(20);
   m = placedOf();
-  t.ok(many().length === 3 && JSON.stringify(m.items.map(i => i.translation)) === '[[10000,10000,0],[10100,10050,20],[10300,9900,5]]' && JSON.stringify(m.items.map(i => i.scale)) === '[1,2,1]', 'Ctrl+D: a copy on top of each, one change');
+  t.ok(many().length === 4 && m.items.length === 1 && JSON.stringify(m.items[0].translation) === '[20000,30000,100]' && m.items[0].scale === 1, 'Ctrl+D: one copy of the first, in front of the camera: ' + JSON.stringify(m.items));
+  t.ok(E._clip.items && E._clip.items.length === 3, 'it copied the selection first (the clipboard holds all three)');
+
+  // The Quick Menu's Duplicate on a group: on top of each.
+  E._group = hits.map((h, i) => ({ hit: h, ref: refs[i] })); E._sel = E._group[2];
+  R.pickables = hits.slice();
+  await E.duplicateGroup();
+  await p.wait(20);
+  m = placedOf();
+  t.ok(many().length === 5 && JSON.stringify(m.items.map(i => i.translation)) === '[[10000,10000,0],[10100,10050,20],[10300,9900,5]]' && JSON.stringify(m.items.map(i => i.scale)) === '[1,2,1]', 'Quick Menu duplicate: a copy on top of each, one change');
   t.ok(E.group().length === 3 && E.group().every(g => g.ref.uid), 'the copies are selected');
 
   // A group across an exterior cell border: each goes to its own cell (8192 units).
@@ -88,13 +108,13 @@ module.exports = async (t) => {
   E._group = cross.map((h, i) => ({ hit: h, ref: { cell: '(0, 0)', origin: 'm.esm', refr: 11 + i } })); E._sel = E._group[2];
   const asked = []; E.cellFor = async (a) => { asked.push(a); return { refCell: '(' + a + ')', plugins: null, rows: [] }; };
   key('KeyC', { ctrlKey: true, key: 'c' });
-  key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' });
+  await E.paste('here');
   await p.wait(20);
   m = placedOf();
   t.ok(asked.length === 3 && ['0,0', '1,0', '0,1'].every(c => asked.includes(c)), 'each cell it lands in is made ready: ' + asked);
   const answered = E._lastPlaced;
   t.ok(answered[0].cell === '(0, 0)' && answered[1].cell === '(1, 0)' && answered[2].cell === '(0, 1)', 'each reference in the cell its position falls in: ' + JSON.stringify(answered.map(n => n.cell)));
-  t.ok(many().length === 4, 'still one change');
+  t.ok(many().length === 6, 'still one change');
 
   // Undo: the group is one step of the pool.
   const before = p.posts.filter(x => x[0] === 'undo').length;
@@ -109,7 +129,10 @@ module.exports = async (t) => {
   E.placeAt = async (...a) => { E._single = a; return null; };
   key('KeyC', { ctrlKey: true, key: 'c' });
   t.ok(E._clip && !E._clip.items, 'a single object is copied as before');
-  key('KeyV', { ctrlKey: true, shiftKey: true, key: 'V' });
+  key('KeyV', { ctrlKey: true, key: 'v' });
   await p.wait(10);
-  t.ok(E._single && JSON.stringify(E._single[3]) === '[500,600,7]', 'and pasted as one');
+  t.ok(E._single && E._single[1] === 400 && E._single[2] === 300 && E._single[3] == null, 'Ctrl+V: in front of the camera (the view\'s centre)');
+  await E.paste('here');
+  await p.wait(10);
+  t.ok(E._single && JSON.stringify(E._single[3]) === '[500,600,7]', 'paste in place: pasted as one where it stood');
 };

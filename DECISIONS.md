@@ -49,6 +49,10 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
 - `read_tag` builds its values through JSON text, and `editRevision` is not answered without the lock (a stale
   revision would hide the refresh the poll is for). Both on purpose.
 - The record forms leave a creature's level and gold unmarked: the Construction Set gives them no range.
+- The clipboard keys are the Construction Set's (Static, 2026-11-30): Ctrl+V pastes all in front of the camera,
+  Ctrl+Shift+V the first, Ctrl+D duplicates the first selected; the earlier keys moved to the Quick Menu.
+- The Construction Set's field of view (53.13 degrees horizontal) is a Settings toggle, off by default (Static,
+  2026-11-30).
 - OpenMW-CS (`openmw-master/apps/opencs`) is a reference for what a modder expects, never for code (GPL-3).
 
 ## Tools

@@ -266,7 +266,7 @@ const WgEditor={
   angleOn:false, angle:45,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G); 45 is its default
   mul:{objMove:1, objRot:1, camRot:1, camZoom:1, camPan:1, land:1},   // Preferences (showPrefs): multipliers of the drag, camera and land-brush speeds, 0.1 - 10, 1 as the viewer was
   _undo:[], _redo:[],        // reference changes made here, to take back (Ctrl+Z) and make again (Ctrl+Y)
-  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale, world} (+ `items`, all of them, when several), placed by Ctrl+V (under the pointer) or Ctrl+Shift+V (at `world`, as it was)
+  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale, world} (+ `items`, all of them, when several), placed by Ctrl+V (all, in front of the camera), Ctrl+Shift+V (the first only) or Ctrl+D (copy, then the first); the Quick Menu keeps paste in place (at `world`, as it was) and under the pointer
   ROW_CAP:600,
 
   /** The tags' names, for the tabs; anything else shows as its tag. */

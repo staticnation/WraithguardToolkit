@@ -1,6 +1,11 @@
 /* =====================================================================================
    Wraithguard Editor (50_wg_editor.js): moving the selected object in the render window, box selection, undo and redo (the pool's), copy and paste, dropping onto what is under it.
 
+   2026-11-30 (checked against the Construction Set, cs-ghidra/r3.md q4): Ctrl+C copies, Ctrl+X
+   cuts (refusing markers and blocked references), Ctrl+V pastes all in front of the camera,
+   Ctrl+Shift+V the first only, Ctrl+D copies then pastes the first. Paste in place and under the
+   pointer moved to the Quick Menu.
+
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
 Object.assign(WgEditor, {
@@ -89,7 +94,7 @@ Object.assign(WgEditor, {
           const ray=R.rayAt(ev.clientX,ev.clientY);
           const dist=Math.hypot(ray.eye[0]-st.base[0], ray.eye[1]-st.base[1], ray.eye[2]-st.base[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
-          const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
+          const perPx=2*Math.tan((typeof curFovY==='function'? curFovY() : 0.84)/2)*dist/H;
           st.cur=this.snapPos([st.base[0], st.base[1], st.base[2]-(ev.clientY-st.y0)*perPx*this.prefMul('objMove')], off, [false, false, true], ev.ctrlKey);
           st.moved=true;
         } else {
@@ -137,7 +142,7 @@ Object.assign(WgEditor, {
           const ray=R.rayAt(ev.clientX, ev.clientY);
           const dist=Math.hypot(ray.eye[0]-base[0], ray.eye[1]-base[1], ray.eye[2]-base[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
-          const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
+          const perPx=2*Math.tan((typeof curFovY==='function'? curFovY() : 0.84)/2)*dist/H;
           d=[0, 0, -(ev.clientY-y0)*perPx*this.prefMul('objMove')];
         }else{
           const p=this.onPlane(R.rayAt(ev.clientX, ev.clientY), base[2]);
@@ -176,7 +181,7 @@ Object.assign(WgEditor, {
     const ce=Math.cos(c.el), se=Math.sin(c.el);
     const eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
     const [n, f]=R.nearFar? R.nearFar() : [1, 1e6];
-    const VP=M4.mul(M4.persp(typeof FOV==='number'? FOV : 0.84, W/H, n, f), M4.lookAt(eye, [c.tx,c.ty,c.tz], [0,0,1]));
+    const VP=M4.mul(M4.persp((typeof curFovY==='function'? curFovY() : 0.84), W/H, n, f), M4.lookAt(eye, [c.tx,c.ty,c.tz], [0,0,1]));
     return p=>{
       const x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12];
       const y=VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13];
@@ -459,36 +464,109 @@ Object.assign(WgEditor, {
             world:g.hit.wpos? g.hit.wpos.slice() : null};
   },
 
-  /** Ctrl+C: the selected object - or every reference of a Ctrl+click group or a box -
-   *  to place copies of (Ctrl+V). `_clip` is the first one copied, and `items` (when there
-   *  are several) all of them, in the order picked. */
-  copySel(){
-    const targets=this.group().length>1? this.group() : (this.selected()? [this.selected()] : []);
-    if(!targets.length) return false;
+  /** The references Ctrl+C / Ctrl+X / Ctrl+D act on: the Ctrl+click group or box, else the one selected. */
+  clipTargets(){ return this.group().length>1? this.group() : (this.selected()? [this.selected()] : []); },
+
+  /** Fills the clipboard from the selection. `_clip` is the first one copied, and `items` (when
+   *  there are several) all of them, in the order picked. False (and said) when a record is not known. */
+  takeClip(targets){
     const items=targets.map(g=>this.clipItem(g));
-    if(items.some(i=>!i)) return toast('The selected object\'s record is not known yet','warn',2500), true;
+    if(items.some(i=>!i)) return toast('The selected object\'s record is not known yet','warn',2500), false;
     this._clip=Object.assign({}, items[0]);
-    if(items.length>1){
-      this._clip.items=items;
-      toast('Copied '+items.length+' objects - Ctrl+V places them under the pointer, Ctrl+Shift+V where they stand','ok',2500);
-    }else toast('Copied '+items[0].id+' - Ctrl+V places one under the pointer, Ctrl+Shift+V where it stands','ok',2500);
+    if(items.length>1) this._clip.items=items;
     return true;
   },
-  /** Ctrl+V: a new reference of the copied object, under the pointer (on the grid when
-   *  Snap to Grid is on), turned as the original was. `inPlace` (Ctrl+Shift+V, the
-   *  Construction Set's): at the world position and turn it was copied from, not snapped.
-   *  Several copied: the group, keeping its references' places from each other. */
-  async paste(inPlace){
+
+  /** Ctrl+C, as the Construction Set's: every selected reference (a Ctrl+click group or a box,
+   *  else the one selected) goes on the clipboard. */
+  copySel(){
+    const targets=this.clipTargets();
+    if(!targets.length) return false;
+    if(!this.takeClip(targets)) return true;
+    const n=targets.length;
+    toast('Copied '+(n>1? n+' objects' : this._clip.id)+' - Ctrl+V places '+(n>1? 'them' : 'it')+' in front of the camera'+(n>1? ', Ctrl+Shift+V only the first' : ''),'ok',2500);
+    return true;
+  },
+
+  /** Why the Construction Set will not delete a reference (null when it will): a door's or a
+   *  travel service's marker, or a blocked reference. A new one (the patch's own) is only taken back. */
+  async whyNotDelete(sel, rec){
+    if(sel.ref.uid) return null;
+    const base=String(rec && rec.id || '').toLowerCase();
+    if(base==='doormarker' || base==='travelmarker') return 'A '+(base==='doormarker'? 'door' : 'travel')+' marker goes with its '+(base==='doormarker'? 'door\'s teleport' : 'owner\'s travel service')+': change that instead (the Construction Set will not delete the marker)';
+    try{
+      const v=await this.ask('editRef', this.refBody(sel.ref));
+      const b=(v && v.fields || []).find(f=>f.path==='blocked');
+      if(b && +b.value) return 'This reference is blocked: take the Blocked flag off in its dialog first (the Construction Set will not delete a blocked reference)';
+    }catch(_){ /* not read: the delete goes ahead, as before */ }
+    return null;
+  },
+
+  /** Ctrl+X, as the Construction Set's: copy, then delete the selected references - except door
+   *  markers, travel markers and blocked references, which it refuses (said, and left where they are;
+   *  they are still on the clipboard). The rest go as one change when Wraithguard can. */
+  async cutSel(){
+    const targets=this.clipTargets();
+    if(!targets.length) return false;
+    if(!this.takeClip(targets)) return true;
+    const go=[], refused=[];
+    for(const g of targets){
+      const why=await this.whyNotDelete(g, this.selectedRecord(g));
+      if(why) refused.push(why); else go.push(g);
+    }
+    const olds=go.filter(g=>!g.ref.uid), news=go.filter(g=>g.ref.uid);
+    if(olds.length) await this.sendRefs(olds.map(g=>[g.ref, [['deleted', true]]]));
+    for(const g of news){ this.refRec=Object.assign({}, g.ref); await this.refChange('editRefRevert', {}); }
+    if(go.length){ this._group=[]; this._sel=null; this.syncSel(); }
+    if(refused.length) toast(refused[0]+(refused.length>1? ' ('+refused.length+' kept)' : ''),'err',6000);
+    else toast('Cut '+go.length+' - Ctrl+V places '+(go.length>1? 'them' : 'it')+' in front of the camera','ok',2500);
+    return true;
+  },
+
+  /** The point "in front of the camera": where the view's centre ray meets the scene (an object, or
+   *  the ground) - else the view's pivot, which is the distance (`cam.dist`) along that ray the
+   *  Editor's other placements fall back to (`placePoint`). `[clientX, clientY]` of the centre. */
+  frontSpot(){
+    const R=App.R, r=R && R.cv && R.cv.getBoundingClientRect? R.cv.getBoundingClientRect() : null;
+    return r? [(r.left+r.right)/2, (r.top+r.bottom)/2] : [null, null];
+  },
+
+  /** Ctrl+V, as the Construction Set's: new references of everything copied, in front of the
+   *  camera (the first copied at the point `frontSpot` gives, snapped as any placement is, the rest
+   *  by their offsets from it), turned as the originals were; the new ones become the selection.
+   *  `mode`: 'all' (the default), 'first' (Ctrl+Shift+V: only the first copied), and the Quick
+   *  Menu's 'here' (where they were copied from, not snapped) and 'pointer' (the first at the
+   *  pointer, or `at`, the Quick Menu's own place). */
+  async paste(mode, at){
     const c=this._clip; if(!c) return toast('Nothing copied (select an object, Ctrl+C)','warn',2500);
-    const pt=this._pointer, R=App.R;
-    const over=!inPlace && pt && R && R.cv && R.cv.getBoundingClientRect && (r=>pt[0]>=r.left && pt[0]<=r.right && pt[1]>=r.top && pt[1]<=r.bottom)(R.cv.getBoundingClientRect());
-    if(c.items && c.items.length>1) return this.placeGroup(c.items, over? pt[0] : null, over? pt[1] : null, inPlace);
-    const v=await this.placeAt(c, over? pt[0] : null, over? pt[1] : null, inPlace && c.world? c.world.slice() : null, c.rotation);
+    mode=mode||'all';
+    const items= mode==='first'? [c] : (c.items && c.items.length>1? c.items : [c]);
+    const here=mode==='here';
+    let cx=null, cy=null;
+    if(mode==='pointer'){
+      const pt=at||this._pointer, R=App.R;
+      const over=pt && R && R.cv && R.cv.getBoundingClientRect && (r=>pt[0]>=r.left && pt[0]<=r.right && pt[1]>=r.top && pt[1]<=r.bottom)(R.cv.getBoundingClientRect());
+      if(over){ cx=pt[0]; cy=pt[1]; }
+    }else if(!here) [cx, cy]=this.frontSpot();
+    if(c.items && c.items.length>1) return this.placeGroup(items, cx, cy, here);
+    const v=await this.placeAt(c, cx, cy, here && c.world? c.world.slice() : null, c.rotation);
     if(v && c.scale!==1) await this.sendRef({cell:v.cell, uid:v.uid}, [['scale', c.scale]], {noUndo:true});
     return v;
   },
 
-  /** Ctrl+D with several selected: each one's copy on top of it (the group pasted in place). */
+  /** Ctrl+D, as the Construction Set's: copy, then paste the first - the first selected
+   *  reference, in front of the camera. (The Quick Menu's and the toolbar's Duplicate is the
+   *  Editor's own: on top of the original.) */
+  async duplicateSel(){
+    const targets=this.clipTargets();
+    if(!targets.length) return false;
+    if(!this.takeClip(targets)) return true;
+    await this.paste('first');
+    return true;
+  },
+
+  /** The Quick Menu's Duplicate with several selected: each one's copy on top of it (the group
+   *  pasted in place). */
   async duplicateGroup(){
     const group=this.group();
     const items=group.map(g=>this.clipItem(g)).filter(Boolean);
@@ -498,7 +576,7 @@ Object.assign(WgEditor, {
   },
 
   /** New references for `items` (`clipItem`s), as one change (`editPlaceMany`): the first
-   *  where a single paste would put it (under the pointer, or snapped to the grid) and the
+   *  where a single paste would put it (at the point given, or snapped to the grid) and the
    *  rest by the same offsets from it - or, `inPlace`, each where it stands. An exterior
    *  reference goes to the cell its position falls in. The new references become the
    *  selection. Without `editPlaceMany` they are placed one by one (one undo step each). */

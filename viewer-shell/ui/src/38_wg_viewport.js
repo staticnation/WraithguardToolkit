@@ -46,6 +46,8 @@ const WgViewport={
     { const zc=$('#setZoomCursor'); if(zc && App.R) zc.checked=!!App.R.opts.zoomToCursor; }
     const zc=$('#setZoomCursor');
     if(zc) zc.onchange=()=>{ if(App.R) App.R.opts.zoomToCursor=zc.checked; this.touch(); };
+    // The Construction Set's field of view (`Renderer.fovY`): off unless the profile says so.
+    { const cf=$('#setCsFov'); if(cf && App.R) cf.checked=!!App.R.opts.csFov; if(cf) cf.onchange=()=>{ if(App.R){ App.R.opts.csFov=cf.checked; App.R.dirty=true; } this.touch(); }; }
     // Normal and specular maps in cells: read with the meshes from now on, and the meshes
     // already read are read again, so the scene has them at once.
     const nm=$('#setNrmMaps');
@@ -109,7 +111,7 @@ const WgViewport={
     const o=(App.R&&App.R.opts)||{};
     // `zoom_cursor`, not the first build's `zoom_to_cursor`: that one saved `false` into
     // profiles before the option defaulted on, and is ignored.
-    return [['zoom_cursor',o.zoomToCursor!==false], ['fps_cap',Math.max(0,+o.fpsCap||0)],
+    return [['zoom_cursor',o.zoomToCursor!==false], ['fps_cap',Math.max(0,+o.fpsCap||0)], ['cs_fov', !!o.csFov],
             ['ao_mode',o.ssgi? 'ssgi' : 'ssao'],
             ['gamepad', typeof WgPad==='object'? WgPad.enabled!==false : true],
             ['lenient_plugins', !!this.lenient],
@@ -124,6 +126,7 @@ const WgViewport={
   load(V){
     if(!V) return;
     if(V.zoom_cursor!=null && App.R) App.R.opts.zoomToCursor=!!V.zoom_cursor;
+    if(V.cs_fov!=null && App.R){ App.R.opts.csFov=!!V.cs_fov; App.R.dirty=true; }
     if(V.fps_cap!=null && App.R) App.R.opts.fpsCap=Math.max(0,+V.fps_cap||0);
     if(V.ao_mode!=null && App.R) App.R.opts.ssgi=String(V.ao_mode)==='ssgi';
     if(V.gamepad!=null && typeof WgPad==='object') WgPad.setEnabled(!!V.gamepad);
@@ -137,5 +140,6 @@ const WgViewport={
     const am=$('#p_aomode'); if(am) am.value=o.ssgi? 'ssgi' : 'ssao';
     const zc=$('#setZoomCursor'); if(zc) zc.checked=!!o.zoomToCursor;
     const fc=$('#setFpsCap'); if(fc) fc.value=String(o.fpsCap||0);
+    { const cf=$('#setCsFov'); if(cf) cf.checked=!!o.csFov; }
   },
 };

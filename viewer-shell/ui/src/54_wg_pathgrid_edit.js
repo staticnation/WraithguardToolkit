@@ -305,7 +305,7 @@ const WgPath={
           const ray=R.rayAt(ev.clientX,ev.clientY);
           const dist=Math.hypot(ray.eye[0]-local[0], ray.eye[1]-local[1], ray.eye[2]-local[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
-          const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
+          const perPx=2*Math.tan((typeof curFovY==='function'? curFovY() : 0.84)/2)*dist/H;
           st.cur=[local[0], local[1], local[2]-(ev.clientY-st.y0)*perPx];
         }else{
           const p=E.onPlane(R.rayAt(ev.clientX,ev.clientY), local[2]);

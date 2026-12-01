@@ -21,14 +21,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
     starts OpenMW in a cell, not at a position and facing).
   - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report.
-- **For Static: the CS's keys** (`r3.md` 4, read from its render window's key handler; it has no accelerator
-  table). Ctrl+C copies the selected references, Ctrl+X cuts (not door or travel markers, nor blocked ones), Ctrl+V
-  pastes all of them in front of the camera, Ctrl+Shift+V pastes the first, Ctrl+D duplicates the first selected.
-  The Editor follows Static's choices of 2026-11-30 instead (Ctrl+Shift+V pastes in place, Ctrl+D on top, a paste
-  under the pointer): change to the CS's or keep.
-- **For Static: the field of view.** The CS's render window is a fixed frustum, 53.13 degrees horizontal (half-width
-  0.5 at distance 1, near plane 12, far the view distance; `r3.md` 3), as CSSE says; the Editor's is 48 degrees
-  vertical. Match the CS's in the Editor, or keep. The game's own was not found (its only FOV key is the werewolf's).
 - **Weapon types 128-255** are negative to the CS and the game (a signed compare against 14), so neither forces them
   to 0; what the game then does with one was not read.
 - **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed

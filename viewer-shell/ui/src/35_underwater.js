@@ -272,7 +272,7 @@ Object.assign(Renderer.prototype,{
     gl.uniform3f(pr.u.uCamF,-V[2],-V[6],-V[10]);
     gl.uniform3fv(pr.u.uEyeP,f.eye);
     const [near,far]=this.nearFar(); gl.uniform2f(pr.u.uNearFar,near,far);
-    gl.uniform1f(pr.u.uTanH,Math.tan(FOV/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
+    gl.uniform1f(pr.u.uTanH,Math.tan(curFovY()/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
     const sv=f.sun||[0.3,0.2,0.93];
     gl.uniform3f(pr.u.uSunV, sv[0], sv[1], Math.max(0.05, sv[2]));
     gl.uniform1f(pr.u.uSunVisP, f.now? f.now.sunVis : 1);
@@ -312,7 +312,7 @@ Object.assign(Renderer.prototype,{
     gl.uniform3f(pr.u.uCamF,-V[2],-V[6],-V[10]);
     gl.uniform3fv(pr.u.uEyeP,f.eye);
     const [near,far]=this.nearFar(); gl.uniform2f(pr.u.uNearFar,near,far);
-    gl.uniform1f(pr.u.uTanH,Math.tan(FOV/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
+    gl.uniform1f(pr.u.uTanH,Math.tan(curFovY()/2)); gl.uniform1f(pr.u.uAspect,T.W/T.H);
     const now=f.now;
     gl.uniform3fv(pr.u.uSunP, now? now.sunPos : [0.3,0.2,0.93]);
     /* Round 18dy: the sun the rays are worked out from is the one the game hands its post

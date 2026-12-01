@@ -118,6 +118,15 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **The clipboard keys are the Construction Set's** (Static, 2026-11-30; `r3.md` 4): Ctrl+C copies the selected
+  references, Ctrl+X cuts (a door or travel marker or a blocked reference is copied, not deleted), Ctrl+V pastes them
+  all in front of the camera (where the view's center meets the scene), Ctrl+Shift+V pastes the first, Ctrl+D copies
+  the first selected and pastes it so. Paste in place, paste under the pointer and duplicate on top stay in the Quick
+  Menu (were Ctrl+Shift+V, Ctrl+V and Ctrl+D). Tests: `copy_group`, `cs_keys`, `cs_align`; the Keys panel and
+  toolbar goldens.
+- **Settings: the Construction Set's field of view** (53.13 degrees horizontal, the vertical following the window;
+  off by default, kept in the viewer profile; `Renderer.fovY()`, which every use of the view's angle now asks).
+  Test: `fov.test.js`.
 - **Test and Fix all path grids**, as the Construction Set's (path grid mode's menu; `editPathgridsTest`,
   `editPathgridsFix`, `pathgrids_all.rs`): every cell's winning path grid in the load order, by the same rule as F11
   and Verify (one function, `verify.rs` `fix_path_grid`). The test counts and changes nothing; the fix asks first

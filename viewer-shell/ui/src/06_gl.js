@@ -38,7 +38,8 @@ const M4={
   }
 };
 
-let FOV=48*Math.PI/180;   // vertical field of view, shared by projection and pan scaling
+let FOV=48*Math.PI/180;   // the Editor-off vertical field of view; read through `Renderer.fovY()` / `curFovY()`, never directly (the Editor's is the Construction Set's)
+function curFovY(){ const R=typeof App==='object' && App? App.R : null; return R && R.fovY? R.fovY() : FOV; }
 /* Wraithguard: the game's first-person camera (`setNav('walk')`). The view is the game's
    (OpenMW's default "field of view", 60 degrees vertical); the body is an average one: walk
    and run from the Morrowind formula for Speed 50 and Athletics 30 (fMinWalkSpeed 100,
@@ -6529,7 +6530,7 @@ class Renderer{
     const back=[ce*ca, ce*sa, se];
     const right=[-sa, ca, 0];
     const up=[-se*ca, -se*sa, ce];
-    const t=Math.tan(FOV/2), asp=W/H;
+    const t=Math.tan(this.fovY()/2), asp=W/H;
     const eye=this.cameraEye();
     let d=[0,0,0];
     for(let k=0;k<3;k++) d[k]=-back[k]+right[k]*(ndcX*t*asp)+up[k]*(ndcY*t);
@@ -7106,7 +7107,7 @@ class Renderer{
     // The same planes the frame was drawn with (round 17m), so this projects where the
     // arrows actually are rather than where a differently-clipped camera would put them.
     const [anP,afP]=this.nearFar();
-    const P=M4.persp(FOV, W/H, anP, afP);
+    const P=M4.persp(this.fovY(), W/H, anP, afP);
     const VP=M4.mul(P,V);
     const project=p=>{
       const x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12];
@@ -7604,7 +7605,7 @@ class Renderer{
         const ux=-se*ca,   uy=-se*sa,   uz=ce;
         // world units per pixel at the pivot distance, so the scene tracks the cursor
         const H=this.cv.clientHeight||800;
-        const sc=(2*Math.tan(FOV/2)*c.dist)/H*this.camScale('camPan');
+        const sc=(2*Math.tan(this.fovY()/2)*c.dist)/H*this.camScale('camPan');
         // drag right -> scene moves right -> pivot moves left; drag down -> pivot moves up
         // Round 17f: into the goal, not the camera - `_orbitStep` eases the camera there.
         const g=this._orbitGoal();
@@ -7957,6 +7958,17 @@ class Renderer{
   /** The scheme as Settings and the toolbar name it: 'orbit', 'wasd' or 'walk'. */
   navScheme(){ return this.walk? 'walk' : this.nav; }
   /** Tab and the toolbar's button go round the three. */
+  /** The vertical field of view in use, in radians - the one number every projection, pick ray,
+   *  pan scale and zoom reads (no one reads `FOV` itself). Settings' "Construction Set field of
+   *  view" (`opts.csFov`, off by default) off: `FOV`, 48 degrees (60 in the first-person view).
+   *  On: the Construction Set's own, a frustum fixed at half-width 0.5 at distance 1 across the
+   *  window (53.13 degrees horizontal, 2*atan 0.5; r3.md q3), so the vertical follows the
+   *  canvas: 2*atan(0.5*height/width). Not tied to the Editor. */
+  fovY(){
+    if(!(this.opts && this.opts.csFov)) return FOV;
+    const cv=this.cv, w=(cv && (cv.width||cv.clientWidth))||0, h=(cv && (cv.height||cv.clientHeight))||0;
+    return w>0 && h>0? 2*Math.atan(0.5*h/w) : FOV;
+  }
   nextNav(){ const s=this.navScheme(); return s==='orbit'? 'wasd' : s==='wasd'? 'walk' : 'orbit'; }
   setNav(scheme){
     const was=this.nav;
@@ -8334,7 +8346,7 @@ class Renderer{
        in whatever direction that channel happened to be going, which is exactly what the
        Ctrl-pull was doing (the pivot arriving before `vs` moved the fog for a frame). */
     const H=this.cv.clientHeight||this.cv.height||800;
-    const unitsPerPx=2*Math.tan(FOV/2)*Math.max(1,g.dist)/H;
+    const unitsPerPx=2*Math.tan(this.fovY()/2)*Math.max(1,g.dist)/H;
     const halfDiag=Math.hypot(this.cv.clientWidth||this.cv.width||1200, H)/2;
     const tPivot=Math.max(1e-3, SETTLE_PX*unitsPerPx);
     const tDist =Math.max(1e-3, SETTLE_PX/Math.max(1,halfDiag)*Math.max(1,g.dist));
@@ -8896,7 +8908,7 @@ class Renderer{
     const eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
     const V=M4.lookAt(eye,[c.tx,c.ty,c.tz],[0,0,1]);
     const [nearP,farP]=this.nearFar();
-    const P=M4.persp(FOV, this.cv.width/this.cv.height, nearP, farP);
+    const P=M4.persp(this.fovY(), this.cv.width/this.cv.height, nearP, farP);
     const VP=M4.mul(P,V);
     /* The sun and the sky for this hour, from the game's ramp (25_sky.js). The sun
        height slider is gone: the clock places the sun, atmosphere on or off. */
@@ -9232,7 +9244,7 @@ class Renderer{
       const rl=Math.hypot(r[0],r[1],r[2])||1; r[0]/=rl; r[1]/=rl; r[2]/=rl;
       const u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];   // r × f
       gl.uniform3fv(sk.u.uCamF,f); gl.uniform3fv(sk.u.uCamR,r); gl.uniform3fv(sk.u.uCamU,u);
-      gl.uniform1f(sk.u.uTanH,Math.tan(FOV/2));
+      gl.uniform1f(sk.u.uTanH,Math.tan(this.fovY()/2));
       gl.uniform1f(sk.u.uAspect,this.cv.width/this.cv.height);
       gl.uniform3fv(sk.u.uSunDir,now.sunDir);
       gl.uniform3fv(sk.u.uSunDiscCol,now.sunDisc);
@@ -9626,7 +9638,7 @@ class Renderer{
     /* Round 18dn: pixels per unit at unit distance, for the vertex shader's "is this
        blade under a pixel" (its `far`). The main buffer's height even in the reflection
        pass, whose target is no taller: a taller guess draws more, never less. */
-    gl.uniform1f(s.u.uPxK, this._pxKTest!=null? this._pxKTest : gl.drawingBufferHeight/(2*Math.tan(FOV/2)));   // _pxKTest: t_tint holds the rule off to see what it saves
+    gl.uniform1f(s.u.uPxK, this._pxKTest!=null? this._pxKTest : gl.drawingBufferHeight/(2*Math.tan(this.fovY()/2)));   // _pxKTest: t_tint holds the rule off to see what it saves
     /* A box wholly past the grass distance is not submitted at all: shrinking a blade
        away still costs its vertices, and at forty-nine cells that is most of them. */
     const farOff=(bx)=>{
