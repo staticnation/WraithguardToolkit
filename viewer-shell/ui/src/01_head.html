@@ -1229,6 +1229,13 @@ input[type=checkbox]:indeterminate::after{
    there is no keyboard focus for a ring to mark, and the general principle does not apply to
    a program that has been told this. If tabbing ever comes back, every drawn control wants
    its ring at the same time, and `t_input`'s claim is the place that will say so. */
+/* The pad's focus ring (49_wg_gamepad.js `nav`): the one place a ring is drawn, and only once
+   the pad has moved the focus (`body.wgPadNav`, taken off again by the first real pointer
+   press) - the rule above stands for the mouse and the keyboard. `.wgPadFocus` is the
+   same ring for the engines that do not count a script's focus() as `:focus-visible`. */
+body.wgPadNav :focus-visible, body.wgPadNav .wgPadFocus{
+  outline:2px solid var(--ac,#e6a33a);outline-offset:2px;border-radius:var(--r-ctl,3px);
+}
 input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
 /* Round 18hh: not the pill's hidden input, which the line above made faintly visible once
    disabled, tick and all, beside the greyed pill. Robin: "I get small check marks showing

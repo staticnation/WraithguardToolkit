@@ -378,8 +378,9 @@ Object.assign(WgEditor, {
     const parts=[[S.whole,'whole record','whole records'],[S.merged,'record changed field by field','records changed field by field'],
                  [S.new_records,'new record','new records'],[S.refs,'placed object changed','placed objects changed'],
                  [S.new_refs,'new placed object','new placed objects']].filter(([n])=>n);
-    let h='<div class="hint">'+(S.records? '<b>'+S.records+'</b> record'+(S.records===1?'':'s')+' to write: '+parts.map(([n,one,many])=>n+' '+(n===1? one : many)).join(', ')+'.'
-      : 'Nothing is waiting in the pool: change a record or place an object first.')+'</div>';
+    const hint=wgEl('div', {class:'hint'}, S.records? [wgEl('b', null, S.records),
+      ' record'+(S.records===1?'':'s')+' to write: '+parts.map(([n,one,many])=>n+' '+(n===1? one : many)).join(', ')+'.']
+      : 'Nothing is waiting in the pool: change a record or place an object first.');
     // What it carries.
     const rows=list.map((p,i)=>{
       const what=p.new? 'New placed object' : p.ref? 'Placed object' : (this.NAMES[p.tag]||p.tag||p.type);
@@ -388,18 +389,20 @@ Object.assign(WgEditor, {
         +(p.missing? ' - no plugin has it now' : '');
       // Changes to a record its plugin no longer has (it left the load order, or was written
       // again without it): the patch cannot write them.
-      const warn=p.missing? ' style="color:var(--warn,#e3b341)" title="The plugin these changes were made in has left the load order, or was written again without this record: the patch cannot write them. Delete them, or put that plugin back."' : '';
+      const warn=p.missing? {style:'color:var(--warn,#e3b341)', title:'The plugin these changes were made in has left the load order, or was written again without this record: the patch cannot write them. Delete them, or put that plugin back.'} : null;
       const drop=this.canDrop(p);
-      return '<tr data-i="'+i+'"'+(this._bSel && this._bSel.has(this.pendKey(p))? ' class="sel"' : '')+'><td>'+escHtml(what)+'</td><td class="edWrapCell">'+escHtml(id)+'</td><td class="from"'+warn+'>'+escHtml(how)+'</td>'+
-        '<td><button class="btn dim ic" data-bopen="'+i+'" title="Open it">✎</button>'+
-        (drop? '<button class="btn dim ic" data-bdrop="'+i+'" title="Take it out of the patch (its changes are dropped)">&#x2715;</button>' : '')+'</td></tr>';
-    }).join('');
+      return wgEl('tr', {'data-i':i, class:this._bSel && this._bSel.has(this.pendKey(p))? 'sel' : null},
+        wgEl('td', null, what), wgEl('td', {class:'edWrapCell'}, id), wgEl('td', Object.assign({class:'from'}, warn), how),
+        wgEl('td', null, wgEl('button', {class:'btn dim ic', 'data-bopen':i, title:'Open it'}, '✎'),
+          drop && wgEl('button', {class:'btn dim ic', 'data-bdrop':i, title:'Take it out of the patch (its changes are dropped)'}, '✕')));
+    });
     const sec=[{key:'carries', title:'What it carries', n:list.length,
-      html:list.length? '<div class="edBuildList" tabindex="0" title="Click to select (Ctrl+click: several, Shift+click: a run); Delete takes the selected out of the patch">'+
-        '<table class="edT"><tbody>'+rows+'</tbody></table></div>'+
-        '<div class="wgBtns"><button class="btn sm" id="edBuildDel" disabled title="Take the selected out of the patch: their changes are dropped (Delete)">✕ Delete selected</button>'+
-        '<button class="btn dim sm" id="edBuildAll" title="Select everything in the list (Ctrl+A)">Select all</button></div>'
-        : '<div class="hint">Nothing yet.</div>'}];
+      kids:list.length? [wgEl('div', {class:'edBuildList', tabindex:'0', title:'Click to select (Ctrl+click: several, Shift+click: a run); Delete takes the selected out of the patch'},
+          wgEl('table', {class:'edT'}, wgEl('tbody', null, rows))),
+        wgEl('div', {class:'wgBtns'},
+          wgEl('button', {class:'btn sm', id:'edBuildDel', disabled:true, title:'Take the selected out of the patch: their changes are dropped (Delete)'}, '✕ Delete selected'),
+          wgEl('button', {class:'btn dim sm', id:'edBuildAll', title:'Select everything in the list (Ctrl+A)'}, 'Select all'))]
+        : wgEl('div', {class:'hint'}, 'Nothing yet.')}];
     // Where it goes.
     const picks=[];
     if(info.last) picks.push(['The last patch', info.last]);
@@ -407,24 +410,32 @@ Object.assign(WgEditor, {
     // The plugin being edited (the active file), from the load order as the setup has it.
     const plugs=this._edPlugins||[], active=this.activePlugin();
     const activePath=(plugs.find(p=>String(p[0]).toLowerCase()===active.toLowerCase())||[])[1]||'';
-    sec.push({key:'where', title:'Where it goes', html:
-      (plugs.length? '<div class="orirow"><span class="k" title="The plugin the Editor edits, as the Construction Set has an active file: it is read last, so a record is edited as this plugin has it, and Build patch writes the pool into it in place (a backup is kept). None: the pool makes a new patch">Edit a plugin</span><span class="v"><select class="fld" id="edBuildActive">'+
-        '<option value="">(none: a new patch)</option>'+plugs.map(p=>'<option value="'+escHtml(p[0])+'"'+(String(p[0]).toLowerCase()===active.toLowerCase()? ' selected' : '')+'>'+escHtml(p[0])+'</option>').join('')+'</select></span></div>' : '')+
-      '<div class="edVec"><input class="fld" id="edBuildPath" spellcheck="false" placeholder="The patch file, folder and all" value="'+escHtml(this._buildPath||activePath||info.suggested||'')+'" title="The plugin the patch is written as. Load it last">'+
-      '<button class="btn sm" id="edBuildBrowse" title="Choose the file with the system\'s dialog">Browse…</button></div>'+
-      (picks.length? '<div class="edChips">'+picks.slice(0,8).map(([label, path])=>
-        '<button class="btn dim sm" data-bpath="'+escHtml(path)+'" title="'+escHtml(path)+'">'+escHtml(label.length>46? '…'+label.slice(-45) : label)+'</button>').join('')+'</div>' : '')+
-      '<div id="edBuildState" class="hint"></div>'+
-      '<div id="edBuildMode" hidden><label title="Keep what the file already carries and add the pool on top: one patch built over several sessions"><input type="radio" name="edBuildMode" value="append" checked> Append</label> '+
-      '<label title="Throw away what the file carries and write only the pool"><input type="radio" name="edBuildMode" value="replace"> Replace</label> '+
-      '<label id="edBuildInPlace" hidden title="Write the pool into this plugin of the load order, as the Construction Set saves its active file: a record the pool changes takes its own record\'s place, a new one is added, and every other record stays byte for byte as it is. The plugin as it was is kept beside it (name.preedit.bak; the Tools page\'s Backups puts it back)"><input type="radio" name="edBuildMode" value="inplace"> Edit it in place</label></div>'});
-    sec.push({key:'report', title:'Report', html:'<pre id="edBuildLog" class="edLog">Nothing written yet.</pre>'});
-    h+=WgUI.sectionsHtml('BUILD', sec)+
-      '<div class="hint">Your mods are not changed: the patch is one new plugin. Load it last, and back up your saves.</div>'+
-      '<div class="orirow"><span class="v"><button class="btn pri" id="edBuildGo"'+(S.records? '' : ' disabled')+' title="Write the patch where it says">Write the patch</button> '+
-      '<button class="btn sm" id="edBuildRefresh" title="Read the pool again">Refresh</button></span></div>'+
-      '<div id="edBuildDone"></div>';
-    body.innerHTML=h;
+    sec.push({key:'where', title:'Where it goes', kids:[
+      plugs.length>0 && wgEl('div', {class:'orirow'},
+        wgEl('span', {class:'k', title:'The plugin the Editor edits, as the Construction Set has an active file: it is read last, so a record is edited as this plugin has it, and Build patch writes the pool into it in place (a backup is kept). None: the pool makes a new patch'}, 'Edit a plugin'),
+        wgEl('span', {class:'v'}, wgEl('select', {class:'fld', id:'edBuildActive'},
+          wgEl('option', {value:''}, '(none: a new patch)'),
+          plugs.map(p=>wgEl('option', {value:p[0], selected:String(p[0]).toLowerCase()===active.toLowerCase()}, p[0]))))),
+      wgEl('div', {class:'edVec'},
+        wgEl('input', {class:'fld', id:'edBuildPath', spellcheck:'false', placeholder:'The patch file, folder and all', value:this._buildPath||activePath||info.suggested||'', title:'The plugin the patch is written as. Load it last'}),
+        wgEl('button', {class:'btn sm', id:'edBuildBrowse', title:'Choose the file with the system\'s dialog'}, 'Browse…')),
+      picks.length>0 && wgEl('div', {class:'edChips'}, picks.slice(0,8).map(([label, path])=>
+        wgEl('button', {class:'btn dim sm', 'data-bpath':path, title:path}, label.length>46? '…'+label.slice(-45) : label))),
+      wgEl('div', {id:'edBuildState', class:'hint'}),
+      wgEl('div', {id:'edBuildMode', hidden:true},
+        wgEl('label', {title:'Keep what the file already carries and add the pool on top: one patch built over several sessions'},
+          wgEl('input', {type:'radio', name:'edBuildMode', value:'append', checked:true}), ' Append'), ' ',
+        wgEl('label', {title:'Throw away what the file carries and write only the pool'},
+          wgEl('input', {type:'radio', name:'edBuildMode', value:'replace'}), ' Replace'), ' ',
+        wgEl('label', {id:'edBuildInPlace', hidden:true, title:'Write the pool into this plugin of the load order, as the Construction Set saves its active file: a record the pool changes takes its own record\'s place, a new one is added, and every other record stays byte for byte as it is. The plugin as it was is kept beside it (name.preedit.bak; the Tools page\'s Backups puts it back)'},
+          wgEl('input', {type:'radio', name:'edBuildMode', value:'inplace'}), ' Edit it in place'))]});
+    sec.push({key:'report', title:'Report', kids:wgEl('pre', {id:'edBuildLog', class:'edLog'}, 'Nothing written yet.')});
+    wgSet(body, hint, WgUI.sectionsEl('BUILD', sec),
+      wgEl('div', {class:'hint'}, 'Your mods are not changed: the patch is one new plugin. Load it last, and back up your saves.'),
+      wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'},
+        wgEl('button', {class:'btn pri', id:'edBuildGo', disabled:!S.records, title:'Write the patch where it says'}, 'Write the patch'), ' ',
+        wgEl('button', {class:'btn sm', id:'edBuildRefresh', title:'Read the pool again'}, 'Refresh'))),
+      wgEl('div', {id:'edBuildDone'}));
     WgUI.wireSections(body);
     const path=body.querySelector('#edBuildPath');
     const act=body.querySelector('#edBuildActive');

@@ -31,14 +31,18 @@ const NOT_CONSTANT: [&str; 21] = [
     "AbsorbFatigue", "AbsorbSkill", "TurnUndead", "CommandCreature", "CommandHumanoid", "ExtraSpell",
 ];
 
-/// What the Construction Set's table holds for a magic effect (read from it, 2026-11-30, `cs-ghidra/r2_load_prefs.md`):
-/// bit 0x8 "no magnitude", 0x4 "no duration", 0x40 "can be cast on self". The same bits are in a plugin's
-/// MGEF flags (`NO_MAGNITUDE`, `NO_DURATION`, `CAN_CAST_SELF`).
+/// What the Construction Set's table holds for a magic effect (read from it, 2026-11-30, `cs-ghidra/r2_load_prefs.md`
+/// and `r3.md` 2): bit 0x8 "no magnitude", 0x4 "no duration", 0x40, 0x80 and 0x100 "can be cast on self, by touch,
+/// at a target", 0x2000 "magnitudes capped at 100" (a spell's). The same bits are in a plugin's MGEF flags
+/// (`NO_MAGNITUDE`, `NO_DURATION`, `CAN_CAST_SELF`, `CAN_CAST_TOUCH`, `CAN_CAST_TARGET`, `UNKNOWN_CHAMELEON`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EffectBits {
     pub no_magnitude: bool,
     pub no_duration: bool,
     pub cast_self: bool,
+    pub cast_touch: bool,
+    pub cast_target: bool,
+    pub capped: bool,
 }
 
 /// What a magic effect's bits are, by its name, from the load order's MGEF records (`None`: none has it).
@@ -63,13 +67,42 @@ const NO_DURATION: [&str; 13] = [
 ];
 
 /// An effect's bits: the load order's MGEF record when `lookup` has it, else the Construction Set's own table
-/// (the lists above and `NOT_CONSTANT`).
+/// (the lists above and `NOT_CONSTANT`). Without the records the touch and target bits are not known (the table's
+/// are not read out), so every effect counts as castable by touch and at a target, and only Chameleon, the one
+/// effect the game's own MGEF records give 0x2000, is capped.
 fn effect_bits(name: &str, lookup: Option<EffectLookup>) -> EffectBits {
     lookup.and_then(|f| f(name)).unwrap_or(EffectBits {
         no_magnitude: NO_MAGNITUDE.contains(&name),
         no_duration: NO_DURATION.contains(&name),
         cast_self: !NOT_CONSTANT.contains(&name),
+        cast_touch: true,
+        cast_target: true,
+        capped: name == "Chameleon",
     })
+}
+
+/// A spell effect's range in words, for a message (`OnSelf`, `OnTouch`, `OnTarget`; empty is Self).
+fn range_name(range: &str) -> &'static str {
+    match range {
+        "OnTouch" => "Touch",
+        "OnTarget" => "Target",
+        _ => "Self",
+    }
+}
+
+/// The same as a phrase for what an effect can be cast: `on Self`, `by Touch`, `at a Target`.
+fn range_phrase(range: &str) -> &'static str {
+    match range {
+        "OnTouch" => "by Touch",
+        "OnTarget" => "at a Target",
+        _ => "on Self",
+    }
+}
+
+/// `a Spell` or `an Ability`: a spell type with its article, lower case.
+fn a_an(spell_type: &str) -> String {
+    let t = spell_type.to_lowercase();
+    if t.starts_with(['a', 'e', 'i', 'o', 'u']) { format!("an {t}") } else { format!("a {t}") }
 }
 
 /// Whether an item of `tag` may carry an enchantment cast `cast` (the Construction Set's rule; it clears
@@ -506,9 +539,14 @@ pub fn record_checks(
     // What the Construction Set does to an enchantment's or a potion's effects when it loads the plugin: a constant
     // effect enchantment gets each effect's range set to Self, and an effect that cannot be cast on Self is removed
     // ("Enchanting '%s' effect %i has invalid forced Self range."); then, for every enchantment and potion, an effect
-    // with no magnitude gets 1 and 1, and one with no duration gets a duration of 1 (silently).
-    if matches!(record_type, "Enchanting" | "Alchemy") {
+    // with no magnitude gets 1 and 1, and one with no duration gets a duration of 1 (silently). A spell's effects get
+    // the same, and more (`cs-ghidra/r3.md` 2): an ability, a blight, a disease or a curse has every range set to Self
+    // and its area to 0; any other spell has a range the effect does not allow replaced; an effect with the 0x2000 flag
+    // has its magnitudes capped at 100. An ingredient is not touched.
+    if matches!(record_type, "Enchanting" | "Alchemy" | "Spell") {
         let constant = record_type == "Enchanting" && text(data.get("enchant_type")) == "ConstantEffect";
+        let spell_type = if record_type == "Spell" { text(data.get("spell_type")) } else { String::new() };
+        let always_self = matches!(spell_type.as_str(), "Ability" | "Blight" | "Disease" | "Curse");
         for (k, e) in record.get("effects").and_then(Value::as_array).into_iter().flatten().enumerate() {
             let effect = text(e.get("magic_effect"));
             if effect.is_empty() {
@@ -536,6 +574,39 @@ pub fn record_checks(
                 && d != 1
             {
                 add("warning", &format!("effects.{k}"), format!("{effect} has no duration, but this one has {d}: the Construction Set sets it to 1 when it loads the plugin"));
+            }
+            if record_type == "Spell" {
+                let range = text(e.get("range"));
+                let area = e.get("area").and_then(Value::as_i64).unwrap_or(0);
+                if always_self {
+                    if !matches!(range.as_str(), "" | "OnSelf") || area != 0 {
+                        add(
+                            "warning",
+                            &format!("effects.{k}.range"),
+                            format!("{effect} is on {} with an area of {area} in {} spell: the Construction Set sets it to Self and the area to 0 when it loads the plugin", range_name(&range), a_an(&spell_type)),
+                        );
+                    }
+                } else {
+                    let allowed = match range.as_str() {
+                        "OnTouch" => bits.cast_touch,
+                        "OnTarget" => bits.cast_target,
+                        _ => bits.cast_self,
+                    };
+                    if !allowed {
+                        add(
+                            "warning",
+                            &format!("effects.{k}.range"),
+                            format!("{effect} cannot be cast {}: the Construction Set changes the range when it loads the plugin", range_phrase(&range)),
+                        );
+                    }
+                }
+                if bits.capped {
+                    let (lo, hi) = (e.get("min_magnitude").and_then(Value::as_i64), e.get("max_magnitude").and_then(Value::as_i64));
+                    if lo.is_some_and(|v| v > 100) || hi.is_some_and(|v| v > 100) {
+                        let at = |v: Option<i64>| v.map_or("?".to_string(), |v| v.to_string());
+                        add("warning", &format!("effects.{k}"), format!("{effect} has a magnitude of {} to {}: the Construction Set caps it at 100 when it loads the plugin", at(lo), at(hi)));
+                    }
+                }
             }
         }
     }
@@ -900,7 +971,17 @@ impl Editor {
                 if name.is_empty() || crate::key::deletes(&rec) {
                     continue;
                 }
-                out.insert(name, EffectBits { no_magnitude: flag(&rec, "NO_MAGNITUDE"), no_duration: flag(&rec, "NO_DURATION"), cast_self: flag(&rec, "CAN_CAST_SELF") });
+                out.insert(
+                    name,
+                    EffectBits {
+                        no_magnitude: flag(&rec, "NO_MAGNITUDE"),
+                        no_duration: flag(&rec, "NO_DURATION"),
+                        cast_self: flag(&rec, "CAN_CAST_SELF"),
+                        cast_touch: flag(&rec, "CAN_CAST_TOUCH"),
+                        cast_target: flag(&rec, "CAN_CAST_TARGET"),
+                        capped: flag(&rec, "UNKNOWN_CHAMELEON"),
+                    },
+                );
             }
         }
         out
@@ -1728,12 +1809,86 @@ mod world_tests {
         // An effect that already holds 1 is left alone, as is one with a magnitude and a duration.
         let fine = json!({"name": "P", "effects": [fx("Recall", "OnSelf", 1, 1, 1), fx("FortifyHealth", "OnSelf", 5, 9, 30)]});
         assert!(record_checks("ALCH", "p", "Alchemy", &fine, None, None, None).is_empty());
-        // Enchantments too, of any cast; a spell is not touched (not found in the Construction Set).
+        // Enchantments too, of any cast.
         let ench = json!({"data": {"enchant_type": "CastOnce"}, "effects": [fx("Paralyze", "OnTouch", 3, 3, 4)]});
         let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None));
         assert_eq!(found, vec!["Paralyze has no magnitude, but this one has 3 to 3: the Construction Set sets it to 1 when it loads the plugin".to_string()]);
+        // A spell's effects too (`a_spells_effects_are_changed_as_the_construction_set_loads_them`).
         let spell = json!({"name": "S", "effects": [fx("Paralyze", "OnTouch", 3, 3, 4)]});
-        assert!(record_checks("SPEL", "s", "Spell", &spell, None, None, None).is_empty());
+        let found = messages(&record_checks("SPEL", "s", "Spell", &spell, None, None, None));
+        assert_eq!(found, vec!["Paralyze has no magnitude, but this one has 3 to 3: the Construction Set sets it to 1 when it loads the plugin".to_string()]);
+        // An ingredient has no effect fields to force: nothing.
+        let ingredient = json!({"name": "I", "effects": [fx("Paralyze", "OnTouch", 3, 3, 4)]});
+        assert!(record_checks("INGR", "i", "Ingredient", &ingredient, None, None, None).is_empty());
+    }
+
+    fn spell_of(spell_type: &str, effects: Vec<Value>) -> Value {
+        json!({"name": "S", "data": {"spell_type": spell_type}, "effects": effects})
+    }
+
+    #[test]
+    fn a_spells_effects_are_changed_as_the_construction_set_loads_them() {
+        let spell_checks = |spell: &Value, lookup: Option<EffectLookup>| messages(&record_checks("SPEL", "s", "Spell", spell, None, None, lookup));
+        // No magnitude and no duration, as for a potion.
+        let found = spell_checks(&spell_of("Spell", vec![fx("Recall", "OnSelf", 5, 9, 30)]), None);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].starts_with("Recall has no magnitude") && found[1].starts_with("Recall has no duration"), "{found:?}");
+        // An ability, a blight, a disease or a curse: range Self, area 0.
+        for t in ["Ability", "Blight", "Disease", "Curse"] {
+            let mut e = fx("FortifyHealth", "OnTouch", 5, 5, 1);
+            e["area"] = json!(10);
+            let found = spell_checks(&spell_of(t, vec![e]), None);
+            assert_eq!(found.len(), 1, "{t}: {found:?}");
+            assert!(found[0].contains("sets it to Self and the area to 0"), "{found:?}");
+            let on_self = spell_checks(&spell_of(t, vec![fx("FortifyHealth", "OnSelf", 5, 5, 1)]), None);
+            assert!(on_self.is_empty(), "{t}: {on_self:?}");
+        }
+        // A spell or a power may be on Touch with an area: not changed.
+        for t in ["Spell", "Power"] {
+            let mut e = fx("FireDamage", "OnTouch", 5, 5, 1);
+            e["area"] = json!(10);
+            assert!(spell_checks(&spell_of(t, vec![e]), None).is_empty(), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_spells_range_must_be_one_the_effect_allows_and_a_capped_effect_stops_at_100() {
+        let mgef = |id: &str, flags: &str| json!({"type": "MagicEffect", "effect_id": id, "data": {"flags": flags}});
+        let base = vec![
+            mgef("FireDamage", "CAN_CAST_SELF | CAN_CAST_TOUCH | CAN_CAST_TARGET"),
+            mgef("Chameleon", "CAN_CAST_SELF | UNKNOWN_CHAMELEON"),
+            mgef("Charm", "CAN_CAST_TOUCH | CAN_CAST_TARGET"),
+            mgef("Sanctuary", "CAN_CAST_SELF | CAN_CAST_TOUCH"),
+        ];
+        let ed = Editor::new(plugin_session(vec![("Base.esm", vec![], base)]).0, PatchQueue::new(), None);
+        let bits = ed.effect_bits_of_order();
+        let lookup = |n: &str| bits.get(n).copied();
+        let found = |spell: &Value| messages(&record_checks("SPEL", "s", "Spell", spell, None, None, Some(&lookup)));
+        // Allowed ranges: nothing. Charm on Self, Chameleon on Touch, Sanctuary at a Target: each changed.
+        assert!(found(&spell_of("Spell", vec![fx("FireDamage", "OnSelf", 5, 5, 1), fx("FireDamage", "OnTouch", 5, 5, 1), fx("FireDamage", "OnTarget", 5, 5, 1), fx("Charm", "OnTouch", 5, 5, 1), fx("Charm", "OnTarget", 5, 5, 1)])).is_empty());
+        let said = found(&spell_of("Spell", vec![fx("Charm", "OnSelf", 5, 5, 1), fx("Chameleon", "OnTouch", 5, 5, 1), fx("Sanctuary", "OnTarget", 5, 5, 1)]));
+        assert_eq!(
+            said,
+            vec![
+                "Charm cannot be cast on Self: the Construction Set changes the range when it loads the plugin".to_string(),
+                "Chameleon cannot be cast by Touch: the Construction Set changes the range when it loads the plugin".to_string(),
+                "Sanctuary cannot be cast at a Target: the Construction Set changes the range when it loads the plugin".to_string(),
+            ]
+        );
+        // The same on a power; an ability's range is Self whatever the effect allows (so one warning, not two).
+        assert_eq!(found(&spell_of("Power", vec![fx("Charm", "OnSelf", 5, 5, 1)])).len(), 1);
+        assert_eq!(found(&spell_of("Ability", vec![fx("Charm", "OnTouch", 5, 5, 1)])).len(), 1);
+        assert!(found(&spell_of("Ability", vec![fx("Charm", "OnSelf", 5, 5, 1)])).is_empty());
+        // The 0x2000 effect: a magnitude over 100 is capped; 100 and under are left; an effect without the flag is not capped.
+        let said = found(&spell_of("Spell", vec![fx("Chameleon", "OnSelf", 50, 150, 10)]));
+        assert_eq!(said, vec!["Chameleon has a magnitude of 50 to 150: the Construction Set caps it at 100 when it loads the plugin".to_string()]);
+        assert!(found(&spell_of("Spell", vec![fx("Chameleon", "OnSelf", 1, 100, 10), fx("FireDamage", "OnSelf", 1, 500, 10)])).is_empty());
+        // A potion's effect is not capped here.
+        let potion = json!({"name": "P", "effects": [fx("Chameleon", "OnSelf", 1, 500, 10)]});
+        assert!(messages(&record_checks("ALCH", "p", "Alchemy", &potion, None, None, Some(&lookup))).is_empty());
+        // Without the load order's records, Chameleon is the capped one.
+        let said = messages(&record_checks("SPEL", "s", "Spell", &spell_of("Spell", vec![fx("Chameleon", "OnSelf", 1, 200, 10), fx("FireDamage", "OnTarget", 1, 200, 10)]), None, None, None));
+        assert_eq!(said.len(), 1, "{said:?}");
     }
 
     #[test]

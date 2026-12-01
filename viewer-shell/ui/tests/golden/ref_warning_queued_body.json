@@ -1,0 +1,717 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Vault"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Created by"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Morrowind.esm"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Changed by"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Morrowind.esm > ",
+     {
+      "t": "b",
+      "c": [
+       "Mod.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefBase",
+       "title": "The base record this places"
+      },
+      "c": [
+       "Base record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefRevertAll",
+       "title": "Drop every change waiting for this reference"
+      },
+      "c": [
+       "Revert reference"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Changes are drawn in the render window as you make them; the patch carries this one reference, keyed to Morrowind.esm."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint warn"
+  },
+  "c": [
+   "Moved out of its cell"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edSecBar"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edFieldFilter",
+     "placeholder": "Find a field…",
+     "spellcheck": "false",
+     "title": "Shows the fields whose name or value has this in it, their groups opened"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "1",
+     "title": "Open every group"
+    },
+    "c": [
+     "⊞"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "0",
+     "title": "Fold every group"
+    },
+    "c": [
+     "⊟"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec edited",
+   "data-sec": "REF:place",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Placement ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDot",
+       "title": "Changes are waiting here"
+      },
+      "c": [
+       "●"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "translation"
+          },
+          "c": [
+           "Position"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "X"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "0",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "4",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Y"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "1",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "5",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Z"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "2",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "6",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was [1,2,3]"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "translation",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "scale"
+          },
+          "c": [
+           "Scale"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "scale",
+             "max": "2",
+             "min": "0.5",
+             "placeholder": "1",
+             "spellcheck": "false",
+             "step": "any",
+             "type": "number"
+            },
+            "p": {
+             "value": "1.5",
+             "checked": false
+            }
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was 1"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "scale",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec edited",
+   "data-sec": "REF:own",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Ownership ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDot",
+       "title": "Changes are waiting here"
+      },
+      "c": [
+       "●"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "b",
+             "checked": false
+            }
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was \"a\""
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "owner",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec edited",
+   "data-sec": "REF:state",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "State ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDot",
+       "title": "Changes are waiting here"
+      },
+      "c": [
+       "●"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "deleted"
+          },
+          "c": [
+           "Deleted"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-rpath": "deleted",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": true
+            }
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was false"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "deleted",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

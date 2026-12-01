@@ -29,6 +29,7 @@ pub const ANSWERS: &[&str] = &[
     "editRevert",
     "editInsert",
     "editDuplicate",
+    "editUndelete",
     "editRef",
     "editRefSet",
     "editRefRevert",
@@ -802,6 +803,27 @@ fn record_request(ed: &Editor, req: &Value) -> Res<Found> {
     })
 }
 
+/// [`record_request`], or, when a plugin of the load order deletes the record (the patch written
+/// earlier holds its stub), the record as the plugins before the deletion have it, and `true`.
+fn record_or_deleted(ed: &Editor, req: &Value) -> Res<(Found, bool)> {
+    match record_request(ed, req) {
+        Ok(f) => Ok((f, false)),
+        Err(e) => {
+            let (tag, rid) = (text_or_empty(req.get("tag")), text_or_empty(req.get("id")));
+            ed.session.find_deleted(&tag, rid.trim()).map(|f| (f, true)).ok_or(e)
+        }
+    }
+}
+
+/// A record's view, marked `deleted` when a plugin deletes it.
+fn view_marked(ed: &Editor, found: &Found, deleted: bool) -> Value {
+    let mut v = ed.view(found);
+    if deleted {
+        v["deleted"] = json!(true);
+    }
+    v
+}
+
 /// The record request's own refusal of a body that is not a JSON object.
 fn record_body(body: &str) -> Res<Value> {
     body_of(body).map_err(|_| "not a record request".into())
@@ -926,8 +948,17 @@ pub fn answer(ed: &mut Editor, name: &str, body: &str, ctx: &Ctx) -> Res<Answer>
     Ok(match name {
         "editRecord" => {
             let req = record_body(body)?;
-            let found = record_request(ed, &req)?;
-            Json(ed.view(&found))
+            let (found, deleted) = record_or_deleted(ed, &req)?;
+            Json(view_marked(ed, &found, deleted))
+        }
+        "editUndelete" => {
+            // A record a plugin deletes (the patch's own stub, after a reload): brought back
+            // whole from the plugin before the deletion.
+            let req = record_body(body)?;
+            let tag = need_text(&req, "tag", "tag")?;
+            let rid = need_text(&req, "id", "id")?;
+            let found = edit(ed.undelete(&tag, rid.trim()))?;
+            Json(view_marked(ed, &found, true))
         }
         "editSet" => {
             let req = record_body(body)?;
@@ -983,10 +1014,10 @@ pub fn answer(ed: &mut Editor, name: &str, body: &str, ctx: &Ctx) -> Res<Answer>
             {
                 return Ok(Json(json!({"dropped": true})));
             }
-            let found = record_request(ed, &req)?;
+            let (found, deleted) = record_or_deleted(ed, &req)?;
             let path = req.get("path").and_then(Value::as_str).filter(|p| !p.is_empty());
             edit(ed.revert(&found, path))?;
-            Json(ed.view(&found))
+            Json(view_marked(ed, &found, deleted))
         }
         "editInsert" => {
             let req: Value = serde_json::from_str(body).map_err(|_| "bad request".to_string())?;
@@ -1423,6 +1454,37 @@ mod tests {
         r["id"] = json!(id);
         r["data"]["level"] = json!(level);
         r
+    }
+
+    /// A record the patch written earlier deletes (its stub: NAME and DELE) opens marked
+    /// `deleted`, as the plugin before the deletion has it; `editUndelete` takes it whole from
+    /// there, and `editRevert` takes that back.
+    #[test]
+    fn a_record_the_patch_deletes_opens_deleted_and_undeletes_from_the_plugin_before() {
+        let dir = std::env::temp_dir().join(format!("wg-undelete-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let header = |masters: Value| json!({"type": "Header", "flags": "", "version": 1.3, "file_type": "Esp", "author": "", "description": "", "num_objects": 0, "masters": masters});
+        let base = dir.join("Base.esm");
+        std::fs::write(&base, crate::build::patch_bytes(&[header(json!([])), npc("fargoth", 5)]).unwrap()).unwrap();
+        let mut gone = npc("fargoth", 1);
+        gone["flags"] = json!("DELETED");
+        let patch = dir.join("Patch.esp");
+        std::fs::write(&patch, crate::build::patch_bytes(&[header(json!([["Base.esm", 0]])), gone]).unwrap()).unwrap();
+        let links = Links::open(vec![("Base.esm".into(), base), ("Patch.esp".into(), patch)], None);
+        let call = |name: &str| -> Result<Value, String> { links.call(name, r#"{"tag": "NPC_", "id": "fargoth"}"#).map(|s| serde_json::from_str(&s).unwrap()) };
+        let v = call("editRecord").unwrap();
+        assert_eq!((v["deleted"].clone(), v["plugins"].clone(), v["whole"].clone()), (json!(true), json!(["Base.esm"]), Value::Null));
+        let v = call("editUndelete").unwrap();
+        assert_eq!((v["deleted"].clone(), v["whole"].clone()), (json!(true), json!("Base.esm")));
+        let pending: Value = serde_json::from_str(&links.call("editPending", "{}").unwrap()).unwrap();
+        assert_eq!(pending.as_array().unwrap().len(), 1, "{pending}");
+        // Taken back out of the patch.
+        assert_eq!(call("editRevert").unwrap()["whole"], Value::Null);
+        // A record that is not deleted is refused.
+        let live = links.call("editUndelete", r#"{"tag": "NPC_", "id": "nobody"}"#).unwrap_err();
+        assert!(live.contains("not deleted"), "{live}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

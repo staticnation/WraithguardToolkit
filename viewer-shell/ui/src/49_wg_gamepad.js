@@ -22,8 +22,19 @@
      right stick   scroll what is under the cursor
      RT            left click            LT   right click
      X             Shift+click (through a door, in the viewport)
-     D-pad         up/down: change the focused list; left/right: nudge the focused slider
+     D-pad         left/right nudge a focused slider (a focused list: see MENUS)
      B             Escape (close the dialog / panel)
+
+   MENUS - whichever mode, while a menu (the Q menu, a flyout), a dialog or a panel is open
+   with the focus in it, or the page has the focus outside the 3D view, the pad works the
+   page's controls as a keyboard would (`nav`, below):
+     D-pad         the focus moves to the nearest control in that direction (by its box);
+                   on a list or a number field left/right change the value
+     A             click the focused control (a checkbox toggles)
+     B             Escape (close the menu or dialog)
+   Each is a function on the key binding page (slots 20-25). Nothing is open and the 3D view
+   has the focus: the D-pad is the cell arrows as before. With the shell the real pointer is
+   put on the focused control (the `cursor_park` command).
 
    A real mouse or touch (the Deck's trackpads) always works as itself, and moving it
    leaves FLY mode; a dialog opening switches to CURSOR. Nothing here writes anything;
@@ -50,6 +61,12 @@ const WgPad={
 
   init(){
     if(typeof navigator==='undefined' || !navigator.getGamepads) return;
+    // The ring is the pad's: a real press puts it away.
+    window.addEventListener('pointerdown',e=>{
+      if(!e.isTrusted) return;
+      document.body.classList.remove('wgPadNav');
+      document.querySelectorAll('.wgPadFocus').forEach(x=>x.classList.remove('wgPadFocus'));
+    },true);
     window.addEventListener('gamepadconnected',()=>{ if(this.enabled) this.start(); });
     window.addEventListener('gamepaddisconnected',()=>{ if(!this.pad()) this.stop(); });
     // A real mouse or touch takes over: out of FLY (Robin: "keep touch as mouse input
@@ -142,7 +159,7 @@ const WgPad={
   /** True on the frame a button goes down. Every button is read every frame. */
   edges(p){
     const out=[];
-    for(let i=0;i<Math.max(16,p.buttons.length);i++){
+    for(let i=0;i<Math.max(26,p.buttons.length);i++){
       const now=this.level(p,i)>0.5;
       out[i]=now && !this._prev[i];
       this._prev[i]=now;
@@ -162,6 +179,8 @@ const WgPad={
 
   apply(p,dt){
     const down=this.edges(p);
+    // A menu, a dialog or a panel with the focus in it: the pad is its keyboard first.
+    this.nav(p,down);
     // A dialog needs the cursor: one opening while flying switches over.
     if(this.mode==='fly' && this.modalOpen()) this.setMode('cursor');
     if(down[0]) this.setMode(this.mode==='fly'? 'cursor' : 'fly');
@@ -236,22 +255,134 @@ const WgPad={
     if(down[6]) this.click(2, false);
     if(down[2]) this.click(0, true);
     if(down[1]) this.key('Escape');
-    // The D-pad works the focused control: a list (a native list cannot be opened from
-    // script, so it is stepped through instead) or a slider.
+    // The D-pad on a slider or a list is `nav`'s (it ran first and took the buttons it used).
     const f=document.activeElement;
-    if(f && f.tagName==='SELECT'){
-      const d=(down[13]?1:0)-(down[12]?1:0);
-      if(d){
-        const i=Math.max(0,Math.min(f.options.length-1,f.selectedIndex+d));
-        if(i!==f.selectedIndex){ f.selectedIndex=i; f.dispatchEvent(new Event('input',{bubbles:true})); f.dispatchEvent(new Event('change',{bubbles:true})); }
-      }
-    }else if(f && f.tagName==='INPUT' && f.type==='range'){
+    if(f && f.tagName==='INPUT' && f.type==='range'){
       const d=(down[15]?1:0)-(down[14]?1:0);
-      if(d){
-        (d>0? f.stepUp : f.stepDown).call(f);
-        f.dispatchEvent(new Event('input',{bubbles:true})); f.dispatchEvent(new Event('change',{bubbles:true}));
-      }
+      if(d) this.step(f,d);
     }
+  },
+
+  /* ---- MENUS: the D-pad moves the focus ---- */
+  /** What the pad drives as a keyboard now: `{root, menu}` for an open flyout, `{root}` for an
+   *  open dialog, or a panel / the page with the focus in it; null when nothing is open and
+   *  the focus is in the 3D view (or nowhere), where the D-pad flies. */
+  navScope(){
+    const fly=document.querySelector('.edFly.edFlyRoot');
+    if(fly) return {root:fly, menu:true};
+    const modals=document.querySelectorAll('.modal:not([hidden])');
+    if(modals.length) return {root:modals[modals.length-1]};
+    const a=document.activeElement, R=typeof App==='object'? App.R : null;
+    if(!a || a===document.body || a===document.documentElement || (R && a===R.cv) || a.id==='gl') return null;
+    return {root:a.closest('.edPanel,.edDlg,#edDlg')||document.body};
+  },
+  /** Controls the focus can go to inside `root`: shown, enabled, not in a closed submenu. */
+  navTargets(root){
+    const sel='button,a[href],input:not([type=hidden]),select,textarea,summary,[tabindex],[role=button],[role=menuitem],[role=checkbox],[role=tab]';
+    return [...root.querySelectorAll(sel)].filter(el=>{
+      if(el.disabled || el.closest('[hidden],[inert]') || el.getAttribute('aria-disabled')==='true') return false;
+      if(el.getAttribute('tabindex')==='-1' && !/menuitem/.test(el.getAttribute('role')||'')) return false;
+      const sub=el.closest('.edFlySub'); if(sub && !sub.parentElement.classList.contains('open')) return false;
+      const r=el.getBoundingClientRect(); return r.width>0 && r.height>0;
+    });
+  },
+  /** The nearest control from `cur` in direction `dir` ('u','d','l','r'): the gap along the
+   *  direction counts once, a miss across it three times, how far off-centre a little. */
+  navPick(cur, list, dir){
+    const c=cur.getBoundingClientRect(), horiz=dir==='l' || dir==='r', sgn=dir==='r' || dir==='d'? 1 : -1;
+    const cx=c.left+c.width/2, cy=c.top+c.height/2;
+    let best=null, bs=Infinity;
+    for(const el of list){
+      if(el===cur || cur.contains(el) || el.contains(cur)) continue;
+      const r=el.getBoundingClientRect(), ex=r.left+r.width/2, ey=r.top+r.height/2;
+      const dp=(horiz? ex-cx : ey-cy)*sgn;
+      if(dp<=0.5) continue;
+      const gap=Math.max(0, horiz? (sgn>0? r.left-c.right : c.left-r.right) : (sgn>0? r.top-c.bottom : c.top-r.bottom));
+      const miss=Math.max(0, horiz? Math.max(r.top-c.bottom, c.top-r.bottom) : Math.max(r.left-c.right, c.left-r.right));
+      const off=Math.abs(horiz? ey-cy : ex-cx);
+      const s=gap+dp*0.1+miss*3+off*0.5;
+      if(s<bs){ bs=s; best=el; }
+    }
+    return best;
+  },
+  focusRing(el){
+    document.querySelectorAll('.wgPadFocus').forEach(x=>{ if(x!==el) x.classList.remove('wgPadFocus'); });
+    if(el) el.classList.add('wgPadFocus');
+    document.body.classList.add('wgPadNav');
+  },
+  /** The real pointer to the middle of `el`, where the shell can (`cursor_park` is the
+   *  window's `set_cursor_position`); the pad's own cursor follows either way. */
+  pointTo(el){
+    const r=el.getBoundingClientRect(), x=Math.round(r.left+r.width/2), y=Math.round(r.top+r.height/2);
+    this._cx=x; this._cy=y;
+    if(this._el && !this._el.hidden) this.showCursor(true);
+    try{ if(typeof Engine==='object' && Engine.has && Engine.has()) Engine.call('cursor_park',{x,y}).catch(()=>{}); }catch(_){ }
+  },
+  focusEl(el){
+    try{ el.focus({preventScroll:true}); }catch(_){ return; }
+    if(el.scrollIntoView) try{ el.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(_){ }
+    this.focusRing(el);
+    this.pointTo(el);
+  },
+  /** A list or number stepped by `d` (+1/-1) with the events a user's change has. */
+  step(f,d){
+    if(f.tagName==='SELECT'){
+      const i=Math.max(0,Math.min(f.options.length-1,f.selectedIndex+d));
+      if(i===f.selectedIndex) return;
+      f.selectedIndex=i;
+    }else{
+      const was=f.value;
+      try{ (d>0? f.stepUp : f.stepDown).call(f); }catch(_){ return; }
+      if(f.value===was) return;
+    }
+    f.dispatchEvent(new Event('input',{bubbles:true})); f.dispatchEvent(new Event('change',{bubbles:true}));
+  },
+  /** Buttons read this frame: the menu functions' buttons (slots 20-25) are taken - every
+   *  other function sharing one of those physical buttons is cleared from `down`, so A does
+   *  not also switch modes. True when the pad was driving a menu. */
+  nav(p,down){
+    const fns={20:'u',21:'d',22:'l',23:'r',24:'ok',25:'no'};
+    const hit=Object.keys(fns).filter(s=>down[+s]);
+    if(!hit.length) return false;
+    const sc=this.navScope(); if(!sc) return false;
+    for(const s of hit){
+      const phys=typeof WgKeys==='object'? WgKeys.padButton(+s) : +s;
+      for(let i=0;i<20;i++) if((typeof WgKeys==='object'? WgKeys.padButton(i) : i)===phys) down[i]=false;
+    }
+    for(const s of hit) this.navDo(sc, fns[s]);
+    return true;
+  },
+  navDo(sc, act){
+    const a=document.activeElement, inside=a && a!==document.body && sc.root.contains(a);
+    const cur=inside? a : null;
+    if(act==='no'){ this.key('Escape', inside? a : sc.root); return; }
+    if(sc.menu){
+      // The menu's own keys (WgUI.menuKey): items, submenus, Enter.
+      const k={u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',r:'ArrowRight',ok:'Enter'}[act];
+      if(!inside){ const f=typeof WgUI==='object'? WgUI.menuItems(sc.root)[0] : null; if(f) this.focusEl(f); return; }
+      this.key(k, a);
+      const n=document.activeElement; if(n && n!==a){ this.focusRing(n); this.pointTo(n); }
+      return;
+    }
+    const field=cur && (cur.tagName==='SELECT' || (cur.tagName==='INPUT' && /^(number|range)$/.test(cur.type)));
+    if(act==='ok'){
+      if(!cur) return;
+      if(cur.tagName==='SELECT') this.step(cur,1);
+      else if(cur.tagName==='TEXTAREA' || (cur.tagName==='INPUT' && !/^(button|submit|reset|checkbox|radio|file|color|image)$/.test(cur.type))) this.key('Enter', cur);
+      else cur.click();   // a checkbox toggles; a button is pressed
+      return;
+    }
+    if((act==='l' || act==='r') && field){ this.step(cur, act==='r'? 1 : -1); return; }
+    const list=this.navTargets(sc.root);
+    if(!cur){
+      // Nothing of the scope focused yet: the first control, reading order.
+      const first=list.slice().sort((x,y)=>{ const a=x.getBoundingClientRect(), b=y.getBoundingClientRect(); return (a.top-b.top)||(a.left-b.left); })[0];
+      if(first) this.focusEl(first);
+      return;
+    }
+    if(cur.tagName==='TEXTAREA' || (cur.tagName==='INPUT' && /^(text|search|email|url|password|tel)$/.test(cur.type) && (act==='l' || act==='r'))) return;   // the caret's
+    const to=this.navPick(cur, list, act);
+    if(to) this.focusEl(to); else this.focusRing(cur);
   },
   /** What is under the pad's cursor (never the cursor itself: it takes no pointer events). */
   target(){ return document.elementFromPoint(this._cx,this._cy); },
@@ -311,8 +442,8 @@ const WgPad={
       R.cv.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,clientX:this._cx,clientY:this._cy,deltaY:dy*4}));
     }
   },
-  key(k){
-    const t=document.activeElement||document.body;
+  key(k,to){
+    const t=to||document.activeElement||document.body;
     t.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:k,bubbles:true,cancelable:true}));
     t.dispatchEvent(new KeyboardEvent('keyup',{key:k,code:k,bubbles:true,cancelable:true}));
   },

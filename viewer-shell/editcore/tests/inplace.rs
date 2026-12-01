@@ -397,3 +397,73 @@ fn a_record_it_has_twice_goes_whole_when_taken_out() {
     assert!(!read(&s.target).iter().any(|r| r["id"] == json!("misc_plate")), "both copies are out");
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// A record's subrecord tags, from its frame.
+fn sub_tags(frame: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut at = 16;
+    while at + 8 <= frame.len() {
+        out.push(String::from_utf8_lossy(&frame[at..at + 4]).to_string());
+        at += 8 + u32::from_le_bytes(frame[at + 4..at + 8].try_into().unwrap()) as usize;
+    }
+    out
+}
+
+#[test]
+fn a_deleted_masters_record_is_the_construction_sets_stub_and_undeleting_it_brings_back_the_masters_body() {
+    let mut s = setup("stub");
+    let caius = s.ed.find("NPC_", "caius", None).unwrap();
+    assert_eq!(caius.winner(), "Other.esp");
+    s.ed.set_field(&caius, "flags", &json!("DELETED")).unwrap();
+    build(&mut s);
+    // In the file: NAME and DELE, nothing else, with the deleted flag in the header.
+    let bytes = std::fs::read(&s.target).unwrap();
+    let frame = frames(&bytes).into_iter().find(|f| &f[..4] == b"NPC_" && f.windows(5).any(|w| w == b"caius")).expect("the stub is written");
+    assert_eq!(sub_tags(frame), ["NAME", "DELE"]);
+    assert_eq!(u32::from_le_bytes(frame[12..16].try_into().unwrap()) & 0x20, 0x20);
+
+    // Reloaded, the record is deleted: `find` has nothing to open, and undeleting takes the
+    // body from the plugin before the deletion, not from the stub.
+    s.ed.session.forget_file(&s.target);
+    assert!(s.ed.find("NPC_", "caius", None).is_none());
+    let back = s.ed.undelete("NPC_", "caius").unwrap();
+    assert_eq!(back.winner(), "Other.esp");
+    assert!(s.ed.undelete("NPC_", "caius").is_ok(), "asking twice is the same answer");
+    build(&mut s);
+    s.ed.session.forget_file(&s.target);
+    let now = s.ed.find("NPC_", "caius", None).expect("it is back");
+    assert_eq!(now.winner(), "Mod.esp");
+    assert_eq!(now.record()["name"], json!("Caius the Other"), "the master's body");
+    assert!(!editcore::key::deletes(now.record()));
+    // A record that is not deleted is refused.
+    assert!(s.ed.undelete("NPC_", "caius").is_err());
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
+#[test]
+fn a_patch_leaves_out_a_deleted_record_new_to_it_and_stubs_a_masters() {
+    let mut s = setup("fresh");
+    // One the patch makes, deleted before saving: queued, but not written.
+    let made = s.ed.insert("MISC", "misc_gone").unwrap();
+    s.ed.set_field(&made, "flags", &json!("DELETED")).unwrap();
+    assert!(s.ed.queue.new_record("MiscItem", "misc_gone").is_some(), "it stays in the queue until the patch is written");
+    // One it has from a master, deleted: the stub. And a live one beside them.
+    let fargoth = s.ed.find("NPC_", "fargoth", None).unwrap();
+    s.ed.set_field(&fargoth, "flags", &json!("DELETED")).unwrap();
+    let cup = s.ed.find("MISC", "misc_cup", None).unwrap();
+    s.ed.set_field(&cup, "name", &json!("Tin Cup")).unwrap();
+    let out = s.dir.join("Patch.esp");
+    let job = s.ed.prepare_patch(&out, false).unwrap();
+    let result = editcore::build::run_patch(&s.ed.session, &job, false, &mut |_| {}).unwrap();
+    assert!(result.lines.iter().any(|l| l == "1 record(s) left out: deleted, and no other plugin has them"), "{:#?}", result.lines);
+    let bytes = std::fs::read(&out).unwrap();
+    let all = frames(&bytes);
+    assert!(!all.iter().any(|f| f.windows(9).any(|w| w == b"misc_gone")), "not in the file");
+    let npc = all.iter().find(|f| &f[..4] == b"NPC_").unwrap();
+    assert_eq!(sub_tags(npc), ["NAME", "DELE"]);
+    let records = read(&out);
+    assert_eq!(records[0]["num_objects"], json!(records.len() - 1), "the header counts what is written");
+    assert_eq!(by_id(&records, "MiscItem", "misc_cup")["name"], json!("Tin Cup"));
+    assert!(by_id(&records, "Npc", "fargoth")["flags"].as_str().unwrap().contains("DELETED"));
+    let _ = std::fs::remove_dir_all(&s.dir);
+}

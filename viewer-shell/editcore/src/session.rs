@@ -920,6 +920,40 @@ impl Session {
         Some(Found { tag, record_type: record_type.to_string(), key, versions, new: false })
     }
 
+    /// A record the last plugin that has it deletes, as the plugins before the deletion have
+    /// it (what [`Session::find`] clears): `None` when the record is not deleted, or no
+    /// plugin before the deletion has it. A plugin that deletes a master's record (the
+    /// Construction Set's stub, `NAME` and `DELE`) carries no body, so the record to bring
+    /// back is the master's.
+    pub fn find_deleted(&self, tag: &str, rid: &str) -> Option<Found> {
+        let record_type = type_of(tag)?;
+        if record_type == "Cell" {
+            return None;
+        }
+        let tag = crate::key::tag_of(record_type)?.to_string();
+        let want = rid.trim().to_lowercase();
+        self.warm(&[tag.as_str()]);
+        let mut versions: Vec<(String, Value)> = Vec::new();
+        let mut shadowed: Vec<(String, Value)> = Vec::new();
+        for name in self.known(None) {
+            let recs = self.records(&name, &tag);
+            if let Some(rec) = recs.get(&want).filter(|r| type_name(r) == record_type) {
+                if deletes(rec) {
+                    if !versions.is_empty() {
+                        shadowed = std::mem::take(&mut versions);
+                    }
+                    continue;
+                }
+                versions.push((self.spelled(&name).to_string(), rec.clone()));
+            }
+        }
+        if !versions.is_empty() || shadowed.is_empty() {
+            return None;
+        }
+        let key = record_key(&shadowed.last()?.1);
+        Some(Found { tag, record_type: record_type.to_string(), key, versions: shadowed, new: false })
+    }
+
     /// A plugin's master list, from its header (read once).
     pub fn masters_of(&self, plugin: &str) -> Arc<Vec<String>> {
         let low = plugin.to_lowercase();

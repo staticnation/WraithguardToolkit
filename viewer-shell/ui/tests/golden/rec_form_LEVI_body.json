@@ -1,0 +1,1078 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Defined in"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "M.esm"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edShow",
+       "title": "Where it stands in the world"
+      },
+      "c": [
+       "Show in world"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edUses",
+       "title": "Every record of the load order that names this one, and the cells it is placed in - the Construction Set's Use Report"
+      },
+      "c": [
+       "Use Report"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRevertAll",
+       "title": "Drop every change waiting for this record"
+      },
+      "c": [
+       "Revert record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edDelete",
+       "title": "Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag"
+      },
+      "c": [
+       "Delete record"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edCopyId",
+       "maxlength": "31",
+       "placeholder": "New id",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCopy",
+       "title": "A copy of this record under a new id, made by the patch - the Construction Set's way of making a record"
+      },
+      "c": [
+       "Make a copy as"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRename",
+       "title": "A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it"
+      },
+      "c": [
+       "Rename to"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edForm"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edFMain"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "id"
+        },
+        "c": [
+         "ID"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "id",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "v_id",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "chance_none"
+        },
+        "c": [
+         "Chance none"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "chance_none",
+           "spellcheck": "false",
+           "step": "any",
+           "type": "number"
+          },
+          "p": {
+           "value": "2.5",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "leveled_item_flags: CALCULATE_FROM_ALL_LEVELS"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "leveled_item_flags",
+         "data-name": "CALCULATE_FROM_ALL_LEVELS",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Calculate from all levels <= PC's level"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "leveled_item_flags: CALCULATE_FOR_EACH_ITEM"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "leveled_item_flags",
+         "data-name": "CALCULATE_FOR_EACH_ITEM",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Calculate for each item in count"
+      ]
+     },
+     {
+      "t": "fieldset",
+      "a": {
+       "class": "edFGroup edFList"
+      },
+      "c": [
+       {
+        "t": "legend",
+        "c": [
+         "PC level / Item name ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "table",
+        "a": {
+         "class": "edList edT"
+        },
+        "c": [
+         {
+          "t": "tbody",
+          "c": [
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "td",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "empty"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "flags: BLOCKED"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "flags",
+         "data-name": "BLOCKED",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Blocked"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edFSide"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "canvas",
+        "a": {
+         "class": "edPrevCv none",
+         "height": "128",
+         "id": "edFMesh",
+         "title": "The art file, turning",
+         "width": "128"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "mesh"
+          },
+          "c": [
+           "Art file"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "mesh",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "m\\x.nif",
+             "checked": false
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "edFIcon"
+        },
+        "c": [
+         {
+          "t": "img",
+          "a": {
+           "alt": "",
+           "id": "edFIcon"
+          }
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "icon"
+          },
+          "c": [
+           "Inventory image"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "icon",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "i.tga",
+             "checked": false
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edAllFields"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Every field of the record, in groups, with a filter"
+    },
+    "c": [
+     "All fields"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edSecBar"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edFieldFilter",
+       "placeholder": "Find a field…",
+       "spellcheck": "false",
+       "title": "Shows the fields whose name or value has this in it, their groups opened"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "1",
+       "title": "Open every group"
+      },
+      "c": [
+       "⊞"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "0",
+       "title": "Fold every group"
+      },
+      "c": [
+       "⊟"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec",
+     "data-sec": "LEVI:general",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "General ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "5"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "id (str)"
+            },
+            "c": [
+             "ID"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "id",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "v_id",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "chance_none (float)"
+            },
+            "c": [
+             "Chance none"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "chance_none",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "2.5",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "script (str)"
+            },
+            "c": [
+             "Script"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "SCPT",
+               "data-path": "script",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "my_script",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "mesh (str)"
+            },
+            "c": [
+             "Mesh"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "mesh",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "m\\x.nif",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "icon (str)"
+            },
+            "c": [
+             "Icon"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "icon",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "i.tga",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec",
+     "data-sec": "LEVI:flags",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Flags ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "2"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "leveled_item_flags (flags:x)"
+            },
+            "c": [
+             "Leveled item flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "leveled_item_flags",
+               "list": "edFlags_leveled_item_flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "FEMALE | FIRE | PULSE | KEY | DYNAMIC | RESPAWN | ESSENTIAL | ORGANIC",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_leveled_item_flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "FEMALE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "FIRE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "PULSE",
+                 "selected": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "flags (flags:x)"
+            },
+            "c": [
+             "Flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "flags",
+               "list": "edFlags_flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "FEMALE | FIRE | PULSE | KEY | DYNAMIC | RESPAWN | ESSENTIAL | ORGANIC",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "FEMALE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "FIRE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "PULSE",
+                 "selected": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec",
+     "data-sec": "LEVI:list:items",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Items ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "1"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": "wide"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "colspan": "2"
+            },
+            "c": [
+             {
+              "t": "div",
+              "a": {
+               "class": "k",
+               "title": "items (str)"
+              },
+              "c": [
+               "Items ",
+               {
+                "t": "span",
+                "a": {
+                 "class": "from"
+                },
+                "c": [
+                 "0"
+                ]
+               }
+              ]
+             },
+             {
+              "t": "table",
+              "a": {
+               "class": "edList edT"
+              },
+              "c": [
+               {
+                "t": "tbody",
+                "c": [
+                 {
+                  "t": "tr",
+                  "c": [
+                   {
+                    "t": "td",
+                    "a": {
+                     "class": "from"
+                    },
+                    "c": [
+                     "empty"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

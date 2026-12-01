@@ -4739,6 +4739,1194 @@
         ]
        }
       ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: focus up"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "20"
+          },
+          "p": {
+           "value": "12"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": true
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: focus down"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "21"
+          },
+          "p": {
+           "value": "13"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": true
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: focus left (a list or number: lower)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "22"
+          },
+          "p": {
+           "value": "14"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": true
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: focus right (a list or number: higher)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "23"
+          },
+          "p": {
+           "value": "15"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": true
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: confirm (click the focused control)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "24"
+          },
+          "p": {
+           "value": "0"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": true
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": false
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Menus: cancel (close, as Esc)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-pad": "25"
+          },
+          "p": {
+           "value": "1"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "0",
+             "selected": false
+            },
+            "c": [
+             "A"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "1",
+             "selected": true
+            },
+            "c": [
+             "B"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "2",
+             "selected": false
+            },
+            "c": [
+             "X"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "3",
+             "selected": false
+            },
+            "c": [
+             "Y"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "4",
+             "selected": false
+            },
+            "c": [
+             "LB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "5",
+             "selected": false
+            },
+            "c": [
+             "RB"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "6",
+             "selected": false
+            },
+            "c": [
+             "LT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "7",
+             "selected": false
+            },
+            "c": [
+             "RT"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "8",
+             "selected": false
+            },
+            "c": [
+             "View"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "9",
+             "selected": false
+            },
+            "c": [
+             "Menu"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "10",
+             "selected": false
+            },
+            "c": [
+             "L3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "11",
+             "selected": false
+            },
+            "c": [
+             "R3"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "12",
+             "selected": false
+            },
+            "c": [
+             "D-pad up"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "13",
+             "selected": false
+            },
+            "c": [
+             "D-pad down"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "14",
+             "selected": false
+            },
+            "c": [
+             "D-pad left"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "15",
+             "selected": false
+            },
+            "c": [
+             "D-pad right"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "16",
+             "selected": false
+            },
+            "c": [
+             "Home"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     ]
    }

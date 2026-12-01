@@ -68,6 +68,14 @@ const WgKeys={
     {slot:13, label:'South cell / list down'},
     {slot:14, label:'West cell / slider down'},
     {slot:15, label:'East cell / slider up'},
+    // The menus' own functions (49_wg_gamepad.js `nav`): while a menu, a dialog or a panel has
+    // the focus the D-pad moves it, so they sit on the D-pad by default but are theirs to move.
+    {slot:20, def:12, label:'Menus: focus up'},
+    {slot:21, def:13, label:'Menus: focus down'},
+    {slot:22, def:14, label:'Menus: focus left (a list or number: lower)'},
+    {slot:23, def:15, label:'Menus: focus right (a list or number: higher)'},
+    {slot:24, def:0,  label:'Menus: confirm (click the focused control)'},
+    {slot:25, def:1,  label:'Menus: cancel (close, as Esc)'},
   ],
   BUTTONS:['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right','Home'],
 
@@ -92,13 +100,13 @@ const WgKeys={
     if(!this._pad){
       let v={}; try{ v=JSON.parse(localStorage.getItem('wgPadMap')||'{}')||{}; }catch(_){ v={}; }
       this._pad={};
-      for(const p of this.PAD) this._pad[p.slot]=Number.isInteger(v[p.slot])? v[p.slot] : p.slot;
+      for(const p of this.PAD) this._pad[p.slot]=Number.isInteger(v[p.slot])? v[p.slot] : (p.def!==undefined? p.def : p.slot);
     }
     return this._pad;
   },
   savePad(){
     const out={};
-    for(const p of this.PAD) if(this.pad()[p.slot]!==p.slot) out[p.slot]=this.pad()[p.slot];
+    for(const p of this.PAD) if(this.pad()[p.slot]!==(p.def!==undefined? p.def : p.slot)) out[p.slot]=this.pad()[p.slot];
     try{ localStorage.setItem('wgPadMap', JSON.stringify(out)); }catch(_){}
   },
   /** The physical button a pad function is on (49_wg_gamepad.js reads through this). */

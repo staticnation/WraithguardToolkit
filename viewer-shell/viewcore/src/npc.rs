@@ -167,6 +167,9 @@ pub struct NpcTables {
     pub wear: HashMap<String, WearDef>,
     /// LEVI: a leveled item list's entries, (level, item id).
     pub levi: HashMap<String, Vec<(i32, String)>>,
+    /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
+    /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
+    pub models: crate::models::Models,
 }
 
 /// One plugin's share, before the merge: definitions, and what it deletes.
@@ -464,25 +467,17 @@ fn part_file(vfs: &Vfs, model: &str) -> std::sync::Arc<Option<Vec<DrawPart>>> {
 /// The skeleton an NPC stands on, with the idle bound when there is one, read once per
 /// skeleton file and `.kf` pair.
 fn skeleton(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&str>) -> Option<std::sync::Arc<Option<(nif::Skeleton, Option<[Option<(f32, f32)>; 4]>)>>> {
-    let base = if !npc.model.is_empty() {
-        npc.model.clone()
-    } else if beast {
-        "base_animkna.nif".to_string()
-    } else if npc.female {
-        "base_anim_female.nif".to_string()
-    } else {
-        "base_anim.nif".to_string()
-    };
+    let base = if !npc.model.is_empty() { npc.model.clone() } else { t.models.skeleton(beast, npc.female).to_string() };
     let twin = crate::world::x_twin(vfs, &base);
     let file = twin.clone().unwrap_or_else(|| base.clone());
     let kf_of = |p: &str| p.rfind('.').map(|d| format!("{}.kf", &p[..d])).unwrap_or_default();
-    let shared = if beast { "xbase_animkna.nif" } else { "xbase_anim.nif" };
+    let shared = t.models.xbase(beast, npc.female);
     let key = format!(
         "{}|{}|{}|{}|{}",
         loc_key(vfs, &file),
         loc_key(vfs, &base),
         twin.as_deref().map(|p| loc_key(vfs, &kf_of(p))).unwrap_or_default(),
-        loc_key(vfs, &kf_of(shared)),
+        loc_key(vfs, &shared.1.map(str::to_string).unwrap_or_else(|| kf_of(shared.0))),
         group.and_then(crate::anim::parse_spec).map(|s| crate::anim::spec_groups(&s)).unwrap_or_default()
     );
     let s = cached(&SKELETONS, key, || skeleton_read(t, vfs, npc, beast, group));
@@ -491,24 +486,14 @@ fn skeleton(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&
 
 /// [`skeleton`], read from the files.
 fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&str>) -> Option<(nif::Skeleton, Option<[Option<(f32, f32)>; 4]>)> {
-    let base = if !npc.model.is_empty() {
-        npc.model.clone()
-    } else if beast {
-        "base_animkna.nif".to_string()
-    } else if npc.female {
-        "base_anim_female.nif".to_string()
-    } else {
-        "base_anim.nif".to_string()
-    };
-    let _ = t;
+    let base = if !npc.model.is_empty() { npc.model.clone() } else { t.models.skeleton(beast, npc.female).to_string() };
     let twin = crate::world::x_twin(vfs, &base);
     let file = twin.clone().unwrap_or_else(|| base.clone());
     let bytes = load(vfs, &file).or_else(|| load(vfs, &base))?;
     // The idle: from the `.kf` beside the skeleton, else the shared one for the kind.
     let mut kf = twin.as_deref().and_then(|p| crate::world::kf_beside(vfs, p)).filter(|k| k.idle().is_some());
     if kf.is_none() {
-        let shared = if beast { "xbase_animkna.nif" } else { "xbase_anim.nif" };
-        kf = crate::world::kf_beside(vfs, shared).filter(|k| k.idle().is_some());
+        kf = t.models.xbase_kf(vfs, beast, npc.female).filter(|k| k.idle().is_some());
     }
     /* Wraithguard: the groups a script plays (`crate::anim`, the spec in `group=`): laid out
        from the skeleton's own `.kf` when it has the first group named, else from the shared
@@ -517,8 +502,7 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
     if let Some(slots) = group.and_then(crate::anim::parse_spec) {
         let named = slots.iter().find(|s| !s.group.is_empty()).map(|s| s.group.clone()).unwrap_or_default();
         let own = twin.as_deref().and_then(|p| crate::world::kf_beside(vfs, p)).filter(|k| k.clip(&named).is_some());
-        let shared = if beast { "xbase_animkna.nif" } else { "xbase_anim.nif" };
-        let base = own.or_else(|| crate::world::kf_beside(vfs, shared)).or(kf.clone());
+        let base = own.or_else(|| t.models.xbase_kf(vfs, beast, npc.female)).or(kf.clone());
         if let Some(base) = base {
             let w = crate::anim::windows(&base, &slots);
             if let Some(lk) = crate::anim::layout(&base, &w) {

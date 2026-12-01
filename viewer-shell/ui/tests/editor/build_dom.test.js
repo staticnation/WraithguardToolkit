@@ -194,5 +194,47 @@ module.exports = async (t) => {
   t.ok(doneOf().querySelector('.hint.edBad'), 'the build error line');
   golden('build_failed_default', await run({ state: 'failed', error: null }));
   t.ok(/The build did not finish/.test(doneOf().textContent), 'no message: the default');
+
+  // ---- Build patch: the summary, what it carries, where it goes ------------------------------------
+  // (drawBuild: the hint, the folding sections, the carries table, the plugin picker, the path, the chips,
+  // the state line, the Append/Replace radios, the write and refresh buttons.)
+  const drawn = async (info, list, o = {}) => {
+    A.info = info; A.pend = list; A.fail = null; A.check = o.check || { path: '', exists: false, inOrder: false };
+    E._edPlugins = o.plugins || []; E._buildPath = o.path || ''; E._bSel = o.sel || new Set(); E._buildOwn = undefined;
+    w.localStorage.setItem('wgEditorActive', o.active || '');
+    const was = w.WgUI.state().sections; for (const k of Object.keys(was)) delete was[k];
+    await E.showBuild(); await p.wait(30);
+    return G.sigOf(d.getElementById('edBuildBody'), L);
+  };
+  const bb = () => d.getElementById('edBuildBody');
+  const INFO = (o) => Object.assign({ summary: { records: 1, whole: 1 }, folders: [], defaultName: 'p.esp', suggested: 'C:/p.esp', last: null, order: [] }, o);
+  golden('build_draw_none', await drawn(INFO({ summary: {} }), []));
+  t.ok(/Nothing is waiting in the pool/.test(bb().querySelector('.hint').textContent) && bb().querySelector('#edBuildGo').disabled && /Nothing yet\./.test(bb().textContent) && !bb().querySelector('#edBuildActive') && !bb().querySelector('.edChips'), 'an empty pool: no table, no picker, no chips, Write disabled');
+  golden('build_draw_one', await drawn(INFO({}), [mixed[0]]));
+  t.ok(/^1 record to write: 1 whole record\.$/.test(bb().querySelector('.hint').textContent) && !bb().querySelector('#edBuildGo').disabled && bb().querySelector('#edBuildMode').hidden === true, 'one record, singular; Write enabled');
+  const folders = ['C:\\Mods\\Data Files\\', '/home/x/data', 'D:\\a\\very\\long\\folder\\name\\that\\goes\\on\\and\\on\\and\\on\\it', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9'];
+  const many = INFO({ summary: { records: 5, whole: 1, merged: 2, new_records: 1, refs: 1, new_refs: 1 }, folders, last: 'C:/last.esp' });
+  const plugs = [['Morrowind.esm', 'C:/M.esm'], ['B.esp', 'C:/B.esp'], ['Other.esp', '']];
+  golden('build_draw_many', await drawn(many, mixed, { plugins: plugs, active: 'b.esp', sel: new Set([E.pendKey(mixed[1])]) }));
+  t.ok(bb().querySelectorAll('.edChips button').length === 8 && bb().querySelector('#edBuildActive').value === 'B.esp' && bb().querySelectorAll('tr.sel').length === 1 && /\(1\)/.test(bb().querySelector('#edBuildDel').textContent), 'eight chips, the active plugin chosen, one row selected');
+  t.ok(bb().querySelector('#edBuildPath').value === 'C:/B.esp' && bb().querySelectorAll("[data-bdrop]").length === 5 && bb().querySelectorAll('[data-bopen]').length === 6, 'the active plugin\'s path, a drop button for the five that can');
+  golden('build_draw_active_none', await drawn(many, mixed, { plugins: plugs, active: 'ghost.esp' }));
+  golden('build_draw_path', await drawn(many, mixed, { plugins: plugs, path: 'C:/mine.esp', check: { path: 'C:/mine.esp', exists: true, inOrder: false } }));
+  t.ok(/already/.test(bb().querySelector('#edBuildState').textContent) && bb().querySelector('#edBuildMode').hidden === false && bb().querySelector('#edBuildInPlace').hidden === true, 'a file there: append or replace');
+  golden('build_draw_inplace', await drawn(many, mixed, { plugins: plugs, path: 'C:/B.esp', check: { path: 'C:/B.esp', exists: true, inOrder: true } }));
+  t.ok(bb().querySelector('#edBuildInPlace').hidden === false && bb().querySelector('input[name="edBuildMode"][value="inplace"]').checked, 'in the load order: edit in place, chosen');
+  golden('build_draw_new', await drawn(many, mixed, { path: 'C:/new.esp', check: { path: 'C:/new.esp', exists: false, inOrder: true } }));
+  const missing = [{ type: 'Gone', tag: 'NPC_', id: 'x', missing: true, changes: [{}] }, { type: 'Bare', changes: [] }, { tag: 'T', id: 'y', changes: [{}, {}], missing: true }];
+  golden('build_draw_missing', await drawn(INFO({ summary: { records: 1, merged: 1 }, last: 'L' }), missing, { sel: new Set([E.pendKey(missing[2])]) }));
+  t.ok(bb().querySelectorAll('td.from[style]').length === 2 && bb().querySelectorAll('td.from[title]').length === 2, 'a changed record the plugin no longer has: warned');
+  const hinfo = INFO({ summary: { records: 3, whole: 3 }, folders: hostile.concat([all]), last: all, defaultName: all, suggested: all });
+  const hplugs = hostile.map((x, i) => [x, i % 2 ? x : 'C:/' + i]);
+  golden('build_draw_hostile', await drawn(hinfo, hp, { plugins: hplugs, active: hostile[3], check: { path: '', exists: true, inOrder: true } }));
+  H.inert(t, 'build summary', d.getElementById('edBuild'), hostile.map((x) => x.trim()).filter((x) => !/\n/.test(x)));
+  t.ok([...bb().querySelectorAll('#edBuildActive option')].map((o) => o.value).slice(1).join('|') === hplugs.map((x) => x[0]).join('|') && bb().querySelector('#edBuildActive').value === hostile[3], 'plugin names held whole as option values; the active one chosen');
+  t.ok([...bb().querySelectorAll('.edChips button')].map((b) => b.dataset.bpath).join('\u0001') === [all].concat(hostile.concat([all]).slice(0, 7).map((f) => f.replace(/[\\/]+$/, '') + (f.includes('\\') ? '\\' : '/') + all)).join('\u0001'), 'chips hold their paths whole');
+  golden('build_draw_hostile_path', await drawn(hinfo, hp, { path: hostile[2] + hostile[3], check: { path: '', exists: false, inOrder: false } }));
+  t.ok(bb().querySelector('#edBuildPath').value === (hostile[2] + hostile[3]), 'a hostile path held whole in its field');
+  A.info = INFO({}); A.pend = []; A.check = { path: '', exists: false, inOrder: false }; E._edPlugins = []; E._buildPath = ''; E._bSel = new Set();
   E.leave();
 };

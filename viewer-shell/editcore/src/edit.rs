@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 use crate::fields::{enum_options, field_kind, flag_options, flags_name, int_bounds};
 use crate::key::{tag_of, type_of};
 use crate::pyval::{self, Kind};
-use crate::queue::{Choice, History, NewRecord, PatchQueue};
+use crate::queue::{Choice, History, NewRecord, PatchQueue, Selection};
 use crate::session::{Found, Session, PATCH};
 
 /// Fields that name a record, not change it.
@@ -539,6 +539,23 @@ impl Editor {
         self.queue.add_new_record(NewRecord { record_type: found.record_type.clone(), key: rid.clone(), record: record.clone(), source, topic: String::new() });
         self.save_journal();
         Ok(Found { tag: found.tag.clone(), record_type: found.record_type.clone(), key: rid, versions: vec![(PATCH.into(), record)], new: true })
+    }
+
+    /// Brings back a record a plugin of the load order deletes (the patch written earlier,
+    /// say, which holds the Construction Set's stub of it: `NAME` and `DELE`, no body): the
+    /// whole record is taken from the last plugin before the deletion that has it, which is
+    /// where its body is. `find` does not answer for a deleted record, so this is how one is
+    /// reached after a reload. An error when the record is not deleted.
+    pub fn undelete(&mut self, tag: &str, rid: &str) -> Result<Found, EditError> {
+        if self.find(tag, rid, None).is_some() {
+            return err(format!("{rid} is not deleted"));
+        }
+        let Some(found) = self.session.find_deleted(tag, rid) else {
+            return err(format!("{rid} is not deleted by a plugin, or no plugin before the deletion has it"));
+        };
+        self.queue.add_whole(Selection { plugin: found.winner().to_string(), record_type: found.record_type.clone(), key: found.key.clone() });
+        self.save_journal();
+        Ok(found)
     }
 
     /// Whether the patch queues changes to the record `tag`/`rid` that no plugin of the load

@@ -31,6 +31,7 @@ pub mod luarec;
 pub mod mge;
 pub mod markers;
 pub mod mland;
+pub mod models;
 pub mod navmesh;
 pub mod nif;
 pub mod nifx;

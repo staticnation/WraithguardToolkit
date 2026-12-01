@@ -1,0 +1,612 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Defined in"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "M.esm"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edShow",
+       "title": "Where it stands in the world"
+      },
+      "c": [
+       "Show in world"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edUses",
+       "title": "Every record of the load order that names this one, and the cells it is placed in - the Construction Set's Use Report"
+      },
+      "c": [
+       "Use Report"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "This record as OpenMW's Lua gives it to a script (types.X.records[id]): the fields and names a Lua mod reads"
+      },
+      "c": [
+       "As Lua sees it"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRevertAll",
+       "title": "Drop every change waiting for this record"
+      },
+      "c": [
+       "Revert record"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "a": {
+   "class": "edFind",
+   "hidden": "",
+   "style": "max-height: 320px; overflow: auto; font-size: 11px; white-space: pre-wrap;"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edCopyId",
+       "maxlength": "31",
+       "placeholder": "New id",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCopy",
+       "title": "A copy of this record under a new id, made by the patch - the Construction Set's way of making a record"
+      },
+      "c": [
+       "Make a copy as"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRename",
+       "title": "A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it"
+      },
+      "c": [
+       "Rename to"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edSecBar"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edFieldFilter",
+     "placeholder": "Find a field…",
+     "spellcheck": "false",
+     "title": "Shows the fields whose name or value has this in it, their groups opened"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "1",
+     "title": "Open every group"
+    },
+    "c": [
+     "⊞"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "0",
+     "title": "Fold every group"
+    },
+    "c": [
+     "⊟"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "FACT:general",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "General ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "name (str)"
+          },
+          "c": [
+           "Name"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "name",
+             "maxlength": "31",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "Fa",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "u"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "FACT:list:reactions",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Reactions ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "wide"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "colspan": "2"
+          },
+          "c": [
+           {
+            "t": "div",
+            "a": {
+             "class": "k",
+             "title": "reactions (list)"
+            },
+            "c": [
+             "Reactions ",
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "3"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "table",
+            "a": {
+             "class": "edList edT"
+            },
+            "c": [
+             {
+              "t": "thead",
+              "c": [
+               {
+                "t": "tr",
+                "c": [
+                 {
+                  "t": "th",
+                  "c": [
+                   "faction"
+                  ]
+                 },
+                 {
+                  "t": "th",
+                  "c": [
+                   "reaction"
+                  ]
+                 },
+                 {
+                  "t": "th"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "t": "tbody",
+              "c": [
+               {
+                "t": "tr",
+                "c": [
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "fld",
+                     "data-c": "faction",
+                     "data-lpath": "reactions",
+                     "data-r": "0",
+                     "spellcheck": "false",
+                     "type": "text"
+                    },
+                    "p": {
+                     "value": "Hlaalu",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "bad fld",
+                     "data-c": "reaction",
+                     "data-lpath": "reactions",
+                     "data-r": "0",
+                     "max": "128",
+                     "min": "-128",
+                     "spellcheck": "false",
+                     "step": "1",
+                     "title": "Out of range: the Construction Set keeps this between -128 and 128 and changes it when it saves",
+                     "type": "number"
+                    },
+                    "p": {
+                     "value": "200",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "button",
+                    "a": {
+                     "class": "btn dim ic",
+                     "data-ldel": "reactions",
+                     "data-r": "0",
+                     "title": "Remove this entry"
+                    },
+                    "c": [
+                     "✕"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "t": "tr",
+                "c": [
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "fld",
+                     "data-c": "faction",
+                     "data-lpath": "reactions",
+                     "data-r": "1",
+                     "spellcheck": "false",
+                     "type": "text"
+                    },
+                    "p": {
+                     "value": "Telvanni",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "fld",
+                     "data-c": "reaction",
+                     "data-lpath": "reactions",
+                     "data-r": "1",
+                     "max": "128",
+                     "min": "-128",
+                     "spellcheck": "false",
+                     "step": "1",
+                     "title": "The Construction Set keeps this between -128 and 128",
+                     "type": "number"
+                    },
+                    "p": {
+                     "value": "-3",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "button",
+                    "a": {
+                     "class": "btn dim ic",
+                     "data-ldel": "reactions",
+                     "data-r": "1",
+                     "title": "Remove this entry"
+                    },
+                    "c": [
+                     "✕"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "t": "tr",
+                "c": [
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "fld",
+                     "data-c": "faction",
+                     "data-lpath": "reactions",
+                     "data-r": "2",
+                     "spellcheck": "false",
+                     "type": "text"
+                    },
+                    "p": {
+                     "value": "x",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "input",
+                    "a": {
+                     "class": "fld",
+                     "data-c": "reaction",
+                     "data-lpath": "reactions",
+                     "data-r": "2",
+                     "max": "128",
+                     "min": "-128",
+                     "spellcheck": "false",
+                     "step": "1",
+                     "title": "The Construction Set keeps this between -128 and 128",
+                     "type": "number"
+                    },
+                    "p": {
+                     "value": "",
+                     "checked": false
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "t": "td",
+                  "c": [
+                   {
+                    "t": "button",
+                    "a": {
+                     "class": "btn dim ic",
+                     "data-ldel": "reactions",
+                     "data-r": "2",
+                     "title": "Remove this entry"
+                    },
+                    "c": [
+                     "✕"
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn sm",
+             "data-ladd": "reactions",
+             "title": "Another entry, like the last"
+            },
+            "c": [
+             "Add"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "u"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

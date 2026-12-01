@@ -18,12 +18,7 @@ pub fn renderer_json(layout: &Layout, order_text: &str) -> String {
     }
     // Where Robin's reads settings.cfg from: the user config folder of the cfg chain, else
     // beside the cfg.
-    let user_dir = gardenfell_bytes::openmwcfg::read(&layout.order_file).user_config_dir();
-    let cfg = user_dir
-        .map(|d| d.join("settings.cfg"))
-        .into_iter()
-        .chain(layout.order_file.parent().map(|p| p.join("settings.cfg")))
-        .find(|p| p.is_file());
+    let cfg = crate::models::settings_cfg_path(&layout.order_file);
     let found = cfg.is_some();
     let text = cfg.as_ref().and_then(|p| gardenfell_bytes::codepage::read_text(p).ok()).unwrap_or_default();
     let shaders = section(&text, "Shaders");

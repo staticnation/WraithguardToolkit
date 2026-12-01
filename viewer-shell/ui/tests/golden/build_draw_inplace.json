@@ -1,0 +1,832 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "5"
+    ]
+   },
+   " records to write: 1 whole record, 2 records changed field by field, 1 new record, 1 placed object changed, 1 new placed object."
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:carries",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "What it carries ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "6"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edBuildList",
+     "tabindex": "0",
+     "title": "Click to select (Ctrl+click: several, Shift+click: a run); Delete takes the selected out of the patch"
+    },
+    "c": [
+     {
+      "t": "table",
+      "a": {
+       "class": "edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "0"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "Weapon"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "iron sword"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "whole, from A.esp"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "0",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bdrop": "0",
+               "title": "Take it out of the patch (its changes are dropped)"
+              },
+              "c": [
+               "✕"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "1"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "NPC"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "fargoth"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "5 changes"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "1",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bdrop": "1",
+               "title": "Take it out of the patch (its changes are dropped)"
+              },
+              "c": [
+               "✕"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "2"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "Placed object"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "lamp (M.esm:7)"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "1 change"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "2",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bdrop": "2",
+               "title": "Take it out of the patch (its changes are dropped)"
+              },
+              "c": [
+               "✕"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "3"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "New placed object"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "crate"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "2 changes"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "3",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bdrop": "3",
+               "title": "Take it out of the patch (its changes are dropped)"
+              },
+              "c": [
+               "✕"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "4"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "Odd"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "nothing"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "0 changes"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "4",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "data-i": "5"
+          },
+          "c": [
+           {
+            "t": "td",
+            "c": [
+             "ZZZZ"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "edWrapCell"
+            },
+            "c": [
+             "a \"quoted\" <id>"
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "2 changes"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bopen": "5",
+               "title": "Open it"
+              },
+              "c": [
+               "✎"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-bdrop": "5",
+               "title": "Take it out of the patch (its changes are dropped)"
+              },
+              "c": [
+               "✕"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "wgBtns"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "disabled": "",
+       "id": "edBuildDel",
+       "title": "Take the selected out of the patch: their changes are dropped (Delete)"
+      },
+      "c": [
+       "✕ Delete selected"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "id": "edBuildAll",
+       "title": "Select everything in the list (Ctrl+A)"
+      },
+      "c": [
+       "Select all"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:where",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Where it goes"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "The plugin the Editor edits, as the Construction Set has an active file: it is read last, so a record is edited as this plugin has it, and Build patch writes the pool into it in place (a backup is kept). None: the pool makes a new patch"
+      },
+      "c": [
+       "Edit a plugin"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "edBuildActive"
+        },
+        "p": {
+         "value": ""
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "",
+           "selected": true
+          },
+          "c": [
+           "(none: a new patch)"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "Morrowind.esm",
+           "selected": false
+          },
+          "c": [
+           "Morrowind.esm"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "B.esp",
+           "selected": false
+          },
+          "c": [
+           "B.esp"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "Other.esp",
+           "selected": false
+          },
+          "c": [
+           "Other.esp"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edVec"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edBuildPath",
+       "placeholder": "The patch file, folder and all",
+       "spellcheck": "false",
+       "title": "The plugin the patch is written as. Load it last"
+      },
+      "p": {
+       "value": "C:/B.esp",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildBrowse",
+       "title": "Choose the file with the system's dialog"
+      },
+      "c": [
+       "Browse…"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "C:/last.esp",
+       "title": "C:/last.esp"
+      },
+      "c": [
+       "The last patch"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "C:\\Mods\\Data Files\\p.esp",
+       "title": "C:\\Mods\\Data Files\\p.esp"
+      },
+      "c": [
+       "C:\\Mods\\Data Files\\"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "/home/x/data/p.esp",
+       "title": "/home/x/data/p.esp"
+      },
+      "c": [
+       "/home/x/data"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "D:\\a\\very\\long\\folder\\name\\that\\goes\\on\\and\\on\\and\\on\\it\\p.esp",
+       "title": "D:\\a\\very\\long\\folder\\name\\that\\goes\\on\\and\\on\\and\\on\\it\\p.esp"
+      },
+      "c": [
+       "…ong\\folder\\name\\that\\goes\\on\\and\\on\\and\\on\\it"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "f4/p.esp",
+       "title": "f4/p.esp"
+      },
+      "c": [
+       "f4"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "f5/p.esp",
+       "title": "f5/p.esp"
+      },
+      "c": [
+       "f5"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "f6/p.esp",
+       "title": "f6/p.esp"
+      },
+      "c": [
+       "f6"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim sm",
+       "data-bpath": "f7/p.esp",
+       "title": "f7/p.esp"
+      },
+      "c": [
+       "f7"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "edBuildState"
+    },
+    "c": [
+     "This is a plugin of the load order: edit it in place (its other records stay as they are, and a backup is kept), append the pool to it, or replace it."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "edBuildMode"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Keep what the file already carries and add the pool on top: one patch built over several sessions"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "append",
+         "checked": false
+        }
+       },
+       " Append"
+      ]
+     },
+     " ",
+     {
+      "t": "label",
+      "a": {
+       "title": "Throw away what the file carries and write only the pool"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "replace",
+         "checked": false
+        }
+       },
+       " Replace"
+      ]
+     },
+     " ",
+     {
+      "t": "label",
+      "a": {
+       "id": "edBuildInPlace",
+       "title": "Write the pool into this plugin of the load order, as the Construction Set saves its active file: a record the pool changes takes its own record's place, a new one is added, and every other record stays byte for byte as it is. The plugin as it was is kept beside it (name.preedit.bak; the Tools page's Backups puts it back)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "inplace",
+         "checked": true
+        }
+       },
+       " Edit it in place"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:report",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Report"
+    ]
+   },
+   {
+    "t": "pre",
+    "a": {
+     "class": "edLog",
+     "id": "edBuildLog"
+    },
+    "c": [
+     "Nothing written yet."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Your mods are not changed: the patch is one new plugin. Load it last, and back up your saves."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri",
+       "id": "edBuildGo",
+       "title": "Write the patch where it says"
+      },
+      "c": [
+       "Write the patch"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildRefresh",
+       "title": "Read the pool again"
+      },
+      "c": [
+       "Refresh"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edBuildDone"
+  }
+ }
+]

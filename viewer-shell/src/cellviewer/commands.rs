@@ -444,11 +444,20 @@ fn open_install(
        openmw.cfg: OpenMW's positional rule); `World::load_with` adds OpenMW's rule for an
        id defined as two kinds. */
     connect_step("load", paths.len() as u64);
+    /* Wraithguard (0026): the base animation files OpenMW's settings.cfg names (`[Models]`), read
+       before the load: the hook that poses a mesh's collision hull needs them, so a Biped
+       creature's hull is posed as its picture is (the base's idle, its own `.kf` over it). */
+    let models = viewcore::models::Models::read(&l.order_file);
+    let pose_models = models.clone();
     let world = World::load_with(
         &paths,
         &vfs,
         true,
-        &viewcore::world::LoadOpts { script_plays: true, ..viewcore::world::LoadOpts::for_order_file(&l.order_file) },
+        &viewcore::world::LoadOpts {
+            script_plays: true,
+            pose_kf: Some(viewcore::world::PoseKf(std::sync::Arc::new(move |v, mesh, biped| pose_models.pose_kf(v, mesh, biped)))),
+            ..viewcore::world::LoadOpts::for_order_file(&l.order_file)
+        },
     );
     let mut world = world;
     connect_step("finish", 0);
@@ -466,6 +475,8 @@ fn open_install(
         .filter(|(_, p)| gc.iter().any(|g| g.eq_ignore_ascii_case(p)))
         .map(|(i, _)| i)
         .collect();
+    // The base animation files (`[Models]`), read above.
+    world.npc.models = models;
     let s = world.stats;
     /* Round 18bc (B8): a plugin that resolved and then could not be read used to load as
        an empty file and be listed as loaded. It is a warning on the connect report now,
@@ -2545,21 +2556,17 @@ fn kf_beside(v: &Vfs, path: &str) -> Option<viewcore::nif::KfSequence> {
 /// winning; any other model has its own alone. `w` is the world that knows which creature
 /// meshes are Biped.
 fn anim_sources(v: &Vfs, w: Option<&World>, model: &str) -> Vec<viewcore::nif::KfSequence> {
-    let mut out = Vec::new();
-    if w.is_some_and(|w| w.is_biped_mesh(model)) {
-        out.extend(kf_beside(v, "xbase_anim.nif"));
+    let biped = w.is_some_and(|w| w.is_biped_mesh(model));
+    match w {
+        Some(w) => w.npc.models.anim_sources(v, model, biped),
+        None => kf_beside(v, model).into_iter().collect(),
     }
-    out.extend(kf_beside(v, model));
-    out
 }
 
 /// The one source a still picture of the model is posed from: the last that has an idle (its
 /// own, else the base's), else its own `.kf`, else none.
-fn idle_source(mut kfs: Vec<viewcore::nif::KfSequence>) -> Option<viewcore::nif::KfSequence> {
-    match kfs.iter().rposition(|k| k.idle().is_some()) {
-        Some(i) => Some(kfs.swap_remove(i)),
-        None => kfs.pop(),
-    }
+fn idle_source(kfs: Vec<viewcore::nif::KfSequence>) -> Option<viewcore::nif::KfSequence> {
+    viewcore::models::idle_source(kfs)
 }
 
 #[tauri::command(async)]
@@ -2579,8 +2586,11 @@ fn mesh_data(path: String, still: Option<bool>, state: State) -> Result<tauri::i
 /// Object space, three corners a triangle - the soup the engine tests grass against.
 #[tauri::command(async)]
 fn mesh_collision(path: String, state: State) -> Result<tauri::ipc::Response, String> {
-    let v = { state.app().vfs.clone().ok_or_else(|| viewcore::msg!("eng.no_install"))? };
-    Ok(tauri::ipc::Response::new(collision_payload(&v, &path)?))
+    let (v, w) = {
+        let app = state.app();
+        (app.vfs.clone().ok_or_else(|| viewcore::msg!("eng.no_install"))?, app.world.clone())
+    };
+    Ok(tauri::ipc::Response::new(collision_payload(&v, w.as_deref(), &path)?))
 }
 
 /// A mesh's bytes by the mesh viewer's path: a file on disk (`file:` or an absolute path,
@@ -2633,7 +2643,10 @@ fn mesh_save(path: String, edits: String, out: String, state: State) -> Result<S
     Ok(out)
 }
 
-pub(crate) fn collision_payload(v: &Vfs, path: &str) -> Result<Vec<u8>, String> {
+/// `w` is the world that knows which creature meshes are Biped: their hull is posed as their
+/// picture is (the base's idle, the creature's own `.kf` over it, `Models::pose_kf`), any other
+/// mesh's from its own `.kf` (`None`: every mesh's).
+pub(crate) fn collision_payload(v: &Vfs, w: Option<&World>, path: &str) -> Result<Vec<u8>, String> {
     // A group a script plays changes the picture, not what the object is: its file's hull.
     let path = viewcore::anim::model_of(path);
     let disk = std::path::Path::new(path.strip_prefix("file:").unwrap_or(path));
@@ -2646,7 +2659,11 @@ pub(crate) fn collision_payload(v: &Vfs, path: &str) -> Result<Vec<u8>, String> 
             .or_else(|| v.resolve(path))
             .ok_or_else(|| viewcore::msg!("eng.not_in_load_order", path = path))?;
         let b = v.load(&p).ok_or_else(|| viewcore::msg!("eng.could_not_read", path = path))?;
-        (b, kf_beside(v, path))
+        let kf = match w {
+            Some(w) => w.npc.models.pose_kf(v, path, w.is_biped_mesh(path)),
+            None => kf_beside(v, path),
+        };
+        (b, kf)
     };
     let mut out = b"GDCL".to_vec();
     match viewcore::nif::parse_with_kf(&bytes, kf.as_ref()) {
@@ -3454,8 +3471,11 @@ fn navmesh(cells: Vec<String>, db: Option<String>, state: State) -> Result<tauri
 /// ```
 #[tauri::command(async)]
 fn collision_bundle(meshes: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
-    let v = { state.app().vfs.clone().ok_or_else(|| viewcore::msg!("eng.no_install"))? };
-    let got = viewcore::pool::par_map(&meshes, |_, m| collision_payload(&v, m).unwrap_or_else(|_| {
+    let (v, w) = {
+        let app = state.app();
+        (app.vfs.clone().ok_or_else(|| viewcore::msg!("eng.no_install"))?, app.world.clone())
+    };
+    let got = viewcore::pool::par_map(&meshes, |_, m| collision_payload(&v, w.as_deref(), m).unwrap_or_else(|_| {
         let mut e = b"GDCL".to_vec();
         e.push(2);
         e.extend_from_slice(&0u32.to_le_bytes());
@@ -3731,11 +3751,18 @@ fn script_texts(names: Vec<String>, state: State) -> Result<tauri::ipc::Response
 fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
     let world = { state.app().world.clone() };
+    let base_model = world.as_deref().map(|w| w.npc.models.xbaseanim.clone()).unwrap_or_else(|| viewcore::models::Models::default().xbaseanim);
     let mut out = serde_json::Map::new();
     for m in models {
-        let file = if viewcore::npc::npc_id_of(&m).is_some() { "xbase_anim.nif".to_string() } else { viewcore::anim::model_of(&m).to_string() };
+        let file = if viewcore::npc::npc_id_of(&m).is_some() { base_model.clone() } else { viewcore::anim::model_of(&m).to_string() };
         // The model's animation sources (a Biped creature's: `xbase_anim` under its own `.kf`).
-        let kfs = anim_sources(&v, world.as_deref(), &file);
+        let kfs = if viewcore::npc::npc_id_of(&m).is_some() {
+            // An NPC: the base the settings name, with the `.kf` they name for it.
+            let models = world.as_deref().map(|w| w.npc.models.clone()).unwrap_or_default();
+            models.xbase_kf(&v, false, false).into_iter().collect()
+        } else {
+            anim_sources(&v, world.as_deref(), &file)
+        };
         let refs: Vec<&viewcore::nif::KfSequence> = kfs.iter().collect();
         // Each group's window and, fourth, how fast it carries the actor across the ground
         // (units a second: the walk is played at the actor's pace against it).
@@ -3757,6 +3784,7 @@ fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
 #[tauri::command(async)]
 fn anim_blend_config(models: Vec<String>, state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
+    let base_model = { state.app().world.as_deref().map(|w| w.npc.models.xbaseanim.clone()) }.unwrap_or_else(|| viewcore::models::Models::default().xbaseanim);
     let text = |b: Vec<u8>| String::from_utf8_lossy(&b).into_owned();
     let read = |p: &str| v.resolve(p).and_then(|l| v.load(&l)).map(text);
     let global = read("animations/animation-config.yaml")
@@ -3768,7 +3796,7 @@ fn anim_blend_config(models: Vec<String>, state: State) -> Result<String, String
         });
     let mut files = serde_json::Map::new();
     for m in models {
-        let file = if viewcore::npc::npc_id_of(&m).is_some() { "xbase_anim.nif".to_string() } else { viewcore::anim::model_of(&m).to_string() };
+        let file = if viewcore::npc::npc_id_of(&m).is_some() { base_model.clone() } else { viewcore::anim::model_of(&m).to_string() };
         let Some(dot) = file.rfind('.') else { continue };
         let stem = &file[..dot];
         let beside = |ext: &str| {
@@ -4386,13 +4414,13 @@ static LUA_SHAPES: std::sync::Mutex<Option<std::collections::HashMap<String, Opt
 /// once: `None` for a mesh with no collision (or one that cannot be read). The collision
 /// the first-person body walks on, `nearby.castRay` casts against and the Physics drop
 /// falls onto.
-fn collision_tris(vfs: &Vfs, model: &str) -> Option<std::sync::Arc<Vec<[f32; 3]>>> {
+fn collision_tris(vfs: &Vfs, w: Option<&World>, model: &str) -> Option<std::sync::Arc<Vec<[f32; 3]>>> {
     let mut cache = LUA_SHAPES.lock().ok()?;
     let cache = cache.get_or_insert_with(Default::default);
     cache
         .entry(model.to_ascii_lowercase())
         .or_insert_with(|| {
-            let b = collision_payload(vfs, model).ok()?;
+            let b = collision_payload(vfs, w, model).ok()?;
             // GDCL, the shape (0 hull, 1 the visible mesh, 2 none), the count, the floats.
             if b.len() < 9 || b[4] == 2 {
                 return None;
@@ -4457,7 +4485,7 @@ fn lua_collision(frame: &str, state: &State) -> Option<serde_json::Value> {
         return (!out.is_empty()).then_some(Value::Object(out));
     };
     let origin = v.get("origin").and_then(serde_json::Value::as_array).map(|o| [o.first().and_then(serde_json::Value::as_f64).unwrap_or(0.0) as f32, o.get(1).and_then(serde_json::Value::as_f64).unwrap_or(0.0) as f32]).unwrap_or([0.0, 0.0]);
-    let vfs = state.app().vfs.clone();
+    let (vfs, world) = { let app = state.app(); (app.vfs.clone(), app.world.clone()) };
     let Some(vfs) = vfs else {
         finish(&mut out, models, placed);
         return (!out.is_empty()).then_some(Value::Object(out));
@@ -4480,7 +4508,7 @@ fn lua_collision(frame: &str, state: &State) -> Option<serde_json::Value> {
         for (i, x) in m.iter().take(12).enumerate() {
             mm[i] = x.as_f64().unwrap_or(0.0) as f32;
         }
-        match collision_tris(&vfs, model) {
+        match collision_tris(&vfs, world.as_deref(), model) {
             Some(t) => {
                 let mut sh = viewcore::luarun::Shape::placed(&t, &mm, origin, enabled);
                 sh.kind = viewcore::luarun::collision_type::of_tag(o.get("tag").and_then(Value::as_str).unwrap_or(""));
@@ -4647,7 +4675,7 @@ fn phys_drop(request: tauri::ipc::Request<'_>, state: State) -> Result<tauri::ip
         let rot = pc::angles(glam_mat3_from_rows([[m[0] / scale, m[1] / scale, m[2] / scale], [m[4] / scale, m[5] / scale, m[6] / scale], [m[8] / scale, m[9] / scale, m[10] / scale]]));
         let pos = [m[3] + origin[0], m[7] + origin[1], m[11]];
         // Its collision; for a mesh with none (marked so, or nothing in it collides), what is drawn.
-        let points = collision_tris(&vfs, model).map(|t| t.to_vec()).unwrap_or_else(|| tris.as_chunks::<3>().0.to_vec());
+        let points = collision_tris(&vfs, world.as_deref(), model).map(|t| t.to_vec()).unwrap_or_else(|| tris.as_chunks::<3>().0.to_vec());
         for k in 0..2 {
             lo[k] = lo[k].min(pos[k]);
             hi[k] = hi[k].max(pos[k]);
@@ -4659,7 +4687,7 @@ fn phys_drop(request: tauri::ipc::Request<'_>, state: State) -> Result<tauri::ip
     let mut fixed: Vec<(String, String)> = Vec::new();
     let mut held: Vec<(String, [f32; 12])> = Vec::new();
     for (key, id, model, m) in &req.near {
-        let Some(t) = collision_tris(&vfs, model) else {
+        let Some(t) = collision_tris(&vfs, world.as_deref(), model) else {
             held.push((model.clone(), *m));
             fixed.push((key.clone(), "it has no collision to move by".into()));
             continue;
@@ -4700,7 +4728,7 @@ fn phys_drop(request: tauri::ipc::Request<'_>, state: State) -> Result<tauri::ip
     // What they fall onto: the other objects' collision, placed, and the land around them.
     let mut statics = Vec::new();
     for (model, m) in req.statics.iter().chain(&held) {
-        if let Some(t) = collision_tris(&vfs, model) {
+        if let Some(t) = collision_tris(&vfs, world.as_deref(), model) {
             statics.push(pc::Static { tris: viewcore::luarun::Shape::placed(&t, m, origin, true).tris });
         }
     }

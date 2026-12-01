@@ -189,6 +189,29 @@
     "newId": "fargoth2"
    }
   },
+  "editUndelete": {
+   "req": [
+    "tag",
+    "id"
+   ],
+   "opt": [
+    "plugins"
+   ],
+   "ans": [
+    "tag",
+    "id",
+    "type",
+    "winner",
+    "plugins",
+    "fields",
+    "whole",
+    "new"
+   ],
+   "example": {
+    "tag": "NPC_",
+    "id": "fargoth"
+   }
+  },
   "editDuplicateCell": {
    "req": [
     "cell",

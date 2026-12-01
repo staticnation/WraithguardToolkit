@@ -1,0 +1,2798 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Defined in"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "M.esm"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edShow",
+       "title": "Where it stands in the world"
+      },
+      "c": [
+       "Show in world"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edUses",
+       "title": "Every record of the load order that names this one, and the cells it is placed in - the Construction Set's Use Report"
+      },
+      "c": [
+       "Use Report"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "This record as OpenMW's Lua gives it to a script (types.X.records[id]): the fields and names a Lua mod reads"
+      },
+      "c": [
+       "As Lua sees it"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRevertAll",
+       "title": "Drop every change waiting for this record"
+      },
+      "c": [
+       "Revert record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edDelete",
+       "title": "Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag"
+      },
+      "c": [
+       "Delete record"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "a": {
+   "class": "edFind",
+   "hidden": "",
+   "style": "max-height: 320px; overflow: auto; font-size: 11px; white-space: pre-wrap;"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edCopyId",
+       "maxlength": "31",
+       "placeholder": "New id",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCopy",
+       "title": "A copy of this record under a new id, made by the patch - the Construction Set's way of making a record"
+      },
+      "c": [
+       "Make a copy as"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRename",
+       "title": "A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it"
+      },
+      "c": [
+       "Rename to"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edForm"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edFMain"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "id"
+        },
+        "c": [
+         "ID"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "id",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "<b data-hostile=\"1\">x</b>",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow edited"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "name"
+        },
+        "c": [
+         "Name"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "name",
+           "maxlength": "31",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "<img src=x onerror=\"1\" data-hostile=\"1\">!",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "data.weapon_type"
+        },
+        "c": [
+         "Type"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "class": "fld",
+           "data-path": "data.weapon_type"
+          },
+          "p": {
+           "value": "\" data-hostile=\"1\" x=\""
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "<b data-hostile=\"1\">x</b>",
+             "selected": false
+            },
+            "c": [
+             "<b data-hostile=\"1\">x</b>"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "selected": false
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "\" data-hostile=\"1\" x=\"",
+             "selected": true
+            },
+            "c": [
+             "\" data-hostile=\"1\" x=\""
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "' data-hostile='1' x='",
+             "selected": false
+            },
+            "c": [
+             "' data-hostile='1' x='"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "</td></tr></table></div><td data-hostile=\"1\">",
+             "selected": false
+            },
+            "c": [
+             "</td></tr></table></div><td data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "<script data-hostile=\"1\">1</script>",
+             "selected": false
+            },
+            "c": [
+             "<script data-hostile=\"1\">1</script>"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+             "selected": false
+            },
+            "c": [
+             "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "a&b&amp;c&#60;",
+             "selected": false
+            },
+            "c": [
+             "a&b&amp;c&#60;"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "javascript:void(0)//",
+             "selected": false
+            },
+            "c": [
+             "javascript:void(0)//"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "line one line two",
+             "selected": false
+            },
+            "c": [
+             "line one line two"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow edited"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "script"
+        },
+        "c": [
+         "Script"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edVec"
+          },
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-ids": "SCPT",
+             "data-path": "script",
+             "maxlength": "31",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "' data-hostile='1' x='!",
+             "checked": false
+            }
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn sm",
+             "data-fscript": "' data-hostile='1' x='!",
+             "title": "Open the script in Script Edit"
+            },
+            "c": [
+             "…"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "fieldset",
+      "a": {
+       "class": "edFGroup"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "edFCols",
+         "style": "grid-template-columns: repeat(2,minmax(0,1fr));"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.weight"
+            },
+            "c": [
+             "Weight"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.weight",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow edited"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.value"
+            },
+            "c": [
+             "Value"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.value",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.health"
+            },
+            "c": [
+             "Health"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.health",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow edited"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.speed"
+            },
+            "c": [
+             "Speed"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.speed",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.enchantment"
+            },
+            "c": [
+             "Enchantment"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.enchantment",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "javascript:void(0)//",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edFRow edited"
+          },
+          "c": [
+           {
+            "t": "label",
+            "a": {
+             "title": "data.reach"
+            },
+            "c": [
+             "Reach"
+            ]
+           },
+           {
+            "t": "div",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.reach",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "enchanting"
+        },
+        "c": [
+         "Enchanting"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-ids": "ENCH",
+           "data-path": "enchanting",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "<b data-hostile=\"1\">x</b>",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "fieldset",
+      "a": {
+       "class": "edFGroup"
+      },
+      "c": [
+       {
+        "t": "legend",
+        "c": [
+         "Damage"
+        ]
+       },
+       {
+        "t": "table",
+        "a": {
+         "class": "edFGrid"
+        },
+        "c": [
+         {
+          "t": "thead",
+          "c": [
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "th"
+             },
+             {
+              "t": "th",
+              "c": [
+               "Minimum"
+              ]
+             },
+             {
+              "t": "th",
+              "c": [
+               "Maximum"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tbody",
+          "c": [
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "td",
+              "c": [
+               "Chop"
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.chop_min",
+                 "spellcheck": "false",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "3.5",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.chop_max",
+                 "max": "2147483647",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "7",
+                 "checked": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "td",
+              "c": [
+               "Slash"
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.slash_min",
+                 "spellcheck": "false",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "3.5",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.slash_max",
+                 "max": "2147483647",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "7",
+                 "checked": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "td",
+              "c": [
+               "Thrust"
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.thrust_min",
+                 "spellcheck": "false",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "3.5",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-path": "data.thrust_max",
+                 "max": "2147483647",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "7",
+                 "checked": false
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck edited",
+       "title": "data.flags: IGNORES_NORMAL_WEAPON_RESISTANCE"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "data.flags",
+         "data-name": "IGNORES_NORMAL_WEAPON_RESISTANCE",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Ignores normal weapon resistance"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck edited",
+       "title": "data.flags: SILVER"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "data.flags",
+         "data-name": "SILVER",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Silver weapon"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "flags: PERSISTENT"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "flags",
+         "data-name": "PERSISTENT",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " References persist"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "flags: BLOCKED"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "flags",
+         "data-name": "BLOCKED",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Blocked"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edFSide"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "canvas",
+        "a": {
+         "class": "edPrevCv none",
+         "height": "128",
+         "id": "edFMesh",
+         "title": "The art file, turning",
+         "width": "128"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow edited"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "mesh"
+          },
+          "c": [
+           "Art file"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "textarea",
+            "a": {
+             "class": "fld grow",
+             "data-path": "mesh",
+             "rows": "2",
+             "spellcheck": "true",
+             "style": "height: 44px;",
+             "title": "Ctrl+Enter, or leaving the box, sends the change"
+            },
+            "p": {
+             "value": "line one\nline two!"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "edFIcon"
+        },
+        "c": [
+         {
+          "t": "img",
+          "a": {
+           "alt": "",
+           "id": "edFIcon"
+          }
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "icon"
+          },
+          "c": [
+           "Inventory image"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "icon",
+             "maxlength": "31",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<b data-hostile=\"1\">x</b>",
+             "checked": false
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edAllFields"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Every field of the record, in groups, with a filter"
+    },
+    "c": [
+     "All fields"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edSecBar"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edFieldFilter",
+       "placeholder": "Find a field…",
+       "spellcheck": "false",
+       "title": "Shows the fields whose name or value has this in it, their groups opened"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "1",
+       "title": "Open every group"
+      },
+      "c": [
+       "⊞"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "0",
+       "title": "Fold every group"
+      },
+      "c": [
+       "⊟"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec edited",
+     "data-sec": "WEAP:general",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "General ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "5"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "edDot",
+         "title": "Changes are waiting here"
+        },
+        "c": [
+         "●"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "id (str)"
+            },
+            "c": [
+             "ID"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "id",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "<b data-hostile=\"1\">x</b>",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "name (str)"
+            },
+            "c": [
+             "Name"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "name",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "<img src=x onerror=\"1\" data-hostile=\"1\">!",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was \"<img src=x onerror=\\\"1\\\" data-hostile=\\\"1\\\">\""
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "name",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "script (str)"
+            },
+            "c": [
+             "Script"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "SCPT",
+               "data-path": "script",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "' data-hostile='1' x='!",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was \"' data-hostile='1' x='\""
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "script",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "enchanting (str)"
+            },
+            "c": [
+             "Enchanting"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "ENCH",
+               "data-path": "enchanting",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "<b data-hostile=\"1\">x</b>",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "icon (str)"
+            },
+            "c": [
+             "Icon"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "icon",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "<b data-hostile=\"1\">x</b>",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec edited",
+     "data-sec": "WEAP:g:data",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Data ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "13"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "edDot",
+         "title": "Changes are waiting here"
+        },
+        "c": [
+         "●"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.weapon_type (str)"
+            },
+            "c": [
+             "Weapon type"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "select",
+              "a": {
+               "class": "fld",
+               "data-path": "data.weapon_type"
+              },
+              "p": {
+               "value": "\" data-hostile=\"1\" x=\""
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "<b data-hostile=\"1\">x</b>",
+                 "selected": false
+                },
+                "c": [
+                 "<b data-hostile=\"1\">x</b>"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+                 "selected": false
+                },
+                "c": [
+                 "<img src=x onerror=\"1\" data-hostile=\"1\">"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "\" data-hostile=\"1\" x=\"",
+                 "selected": true
+                },
+                "c": [
+                 "\" data-hostile=\"1\" x=\""
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "' data-hostile='1' x='",
+                 "selected": false
+                },
+                "c": [
+                 "' data-hostile='1' x='"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "</td></tr></table></div><td data-hostile=\"1\">",
+                 "selected": false
+                },
+                "c": [
+                 "</td></tr></table></div><td data-hostile=\"1\">"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<script data-hostile=\"1\">1</script>",
+                 "selected": false
+                },
+                "c": [
+                 "<script data-hostile=\"1\">1</script>"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+                 "selected": false
+                },
+                "c": [
+                 "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "a&b&amp;c&#60;",
+                 "selected": false
+                },
+                "c": [
+                 "a&b&amp;c&#60;"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "javascript:void(0)//",
+                 "selected": false
+                },
+                "c": [
+                 "javascript:void(0)//"
+                ]
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "line one line two",
+                 "selected": false
+                },
+                "c": [
+                 "line one line two"
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.weight (int:0:255)"
+            },
+            "c": [
+             "Weight"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.weight",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.value (float)"
+            },
+            "c": [
+             "Value"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.value",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.value",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.health (int:0:255)"
+            },
+            "c": [
+             "Health"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.health",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.speed (float)"
+            },
+            "c": [
+             "Speed"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.speed",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.speed",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.enchantment (str)"
+            },
+            "c": [
+             "Enchantment"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.enchantment",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "javascript:void(0)//",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.reach (float)"
+            },
+            "c": [
+             "Reach"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.reach",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.reach",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.chop_min (float)"
+            },
+            "c": [
+             "Chop min"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.chop_min",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.chop_min",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.chop_max (int:0:255)"
+            },
+            "c": [
+             "Chop max"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.chop_max",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.slash_min (float)"
+            },
+            "c": [
+             "Slash min"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.slash_min",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.slash_min",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.slash_max (int:0:255)"
+            },
+            "c": [
+             "Slash max"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.slash_max",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.thrust_min (float)"
+            },
+            "c": [
+             "Thrust min"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.thrust_min",
+               "spellcheck": "false",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3.5",
+               "checked": false
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was 2.5"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.thrust_min",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.thrust_max (int:0:255)"
+            },
+            "c": [
+             "Thrust max"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.thrust_max",
+               "max": "2147483647",
+               "min": "0",
+               "spellcheck": "false",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "type": "number"
+              },
+              "p": {
+               "value": "7",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec edited",
+     "data-sec": "WEAP:flags",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Flags ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "edDot",
+         "title": "Changes are waiting here"
+        },
+        "c": [
+         "●"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.flags (flags:x)"
+            },
+            "c": [
+             "Flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.flags",
+               "list": "edFlags_data.flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "FEMALE",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_data.flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "<b data-hostile=\"1\">x</b>",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "\" data-hostile=\"1\" x=\"",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "' data-hostile='1' x='",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "</td></tr></table></div><td data-hostile=\"1\">",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<script data-hostile=\"1\">1</script>",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "a&b&amp;c&#60;",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "javascript:void(0)//",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "line one\nline two",
+                 "selected": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was \"a&b&amp;c&#60;\""
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "data.flags",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "flags (flags:x)"
+            },
+            "c": [
+             "Flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "flags",
+               "list": "edFlags_flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "javascript:void(0)//",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "<b data-hostile=\"1\">x</b>",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "\" data-hostile=\"1\" x=\"",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "' data-hostile='1' x='",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "</td></tr></table></div><td data-hostile=\"1\">",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "<script data-hostile=\"1\">1</script>",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "a&b&amp;c&#60;",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "javascript:void(0)//",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "line one\nline two",
+                 "selected": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec edited",
+     "data-sec": "WEAP:text",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Text ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "edDot",
+         "title": "Changes are waiting here"
+        },
+        "c": [
+         "●"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": "edited wide"
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "colspan": "2"
+            },
+            "c": [
+             {
+              "t": "div",
+              "a": {
+               "class": "k",
+               "title": "mesh (str)"
+              },
+              "c": [
+               "Mesh"
+              ]
+             },
+             {
+              "t": "textarea",
+              "a": {
+               "class": "fld grow",
+               "data-path": "mesh",
+               "rows": "2",
+               "spellcheck": "true",
+               "style": "height: 44px;",
+               "title": "Ctrl+Enter, or leaving the box, sends the change"
+              },
+              "p": {
+               "value": "line one\nline two!"
+              }
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "was \"line one\\nline two\""
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            },
+            "c": [
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-revert": "mesh",
+               "title": "Drop this change"
+              },
+              "c": [
+               "↶"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

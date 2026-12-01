@@ -135,18 +135,26 @@ pub const CS_FLAGS: u32 = 0x0020 | 0x0400 | 0x2000;
 /// - the flags masked to [`CS_FLAGS`] (the TES3 header's own are kept);
 /// - a cell's own `DELE` right after its `NAME` (the crate writes it after `AMBI`);
 /// - a dialogue response's `QSTN`/`QSTF`/`QSTR` after its conditions and `BNAM` (the crate
-///   writes them before), ahead of its `DELE`.
+///   writes them before), ahead of its `DELE`;
+/// - a deleted record as the Construction Set writes one (`cs_stub`): a stub, not the body.
 ///
-/// The subrecords themselves are not touched, and a record this cannot split comes back
-/// as it was.
+/// The subrecords themselves are not touched (a stub leaves out the ones it does not keep),
+/// and a record this cannot split comes back as it was.
 pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
     if record.len() < 16 {
         return record;
     }
     let tag: [u8; 4] = record[0..4].try_into().unwrap();
+    let mut deleted = false;
     if tag != *b"TES3" {
         let flags = u32::from_le_bytes(record[12..16].try_into().unwrap()) & CS_FLAGS;
         record[12..16].copy_from_slice(&flags.to_le_bytes());
+        deleted = flags & 0x20 != 0;
+    }
+    // Cell, response, dialogue, start script, landscape and path grid keep the crate's body
+    // (laid out below, or as it is): see `cs_stub`.
+    if deleted && known(tag) && !matches!(&tag, b"CELL" | b"INFO" | b"DIAL" | b"SSCR" | b"LAND" | b"PGRD") {
+        return cs_stub(record);
     }
     if tag != *b"CELL" && tag != *b"INFO" {
         return record;
@@ -187,6 +195,61 @@ pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
         out.extend_from_slice(&(subs[i].1.len() as u32).to_le_bytes());
         out.extend_from_slice(subs[i].1);
     }
+    out
+}
+
+/// A deleted record's bytes as the Construction Set writes it (its save routine for a form
+/// that came from a loaded file and is marked deleted; `cs-ghidra/r3.md` 1 and `q1_save.md`
+/// (c)). A deleted record that no loaded file has is not written at all; that is the
+/// build's to decide, not this function's (see `Plan::only_own`). By type:
+/// - `SKIL` and `MGEF`: `INDX` and `DELE`;
+/// - `DIAL`: `NAME`, `DATA`, `DELE`, as the crate writes it. The Construction Set's stub
+///   writes 4 bytes of `DATA` (the topic type and 3 bytes of padding from its in-memory
+///   object); the game's own files have 1, the game reads either, and 1 is what is kept;
+/// - `INFO` and `SSCR`: the whole body, then `DELE` (the crate's order; `INFO` is laid out
+///   by [`cs_layout`] above);
+/// - `SCPT`: whole, with `DELE` right after `SCHD`;
+/// - `LTEX`: whole, with `DELE` first;
+/// - `CELL`: as [`cs_layout`] lays it out (`NAME`, `DELE`, then the whole cell);
+/// - `LAND` and `PGRD`: the Construction Set has no deleted form for them, so they stay as
+///   the crate writes them: the whole body, `DELE` last;
+/// - every other type: `NAME` and `DELE` only. Except `GMST`: the crate has no `DELE` for a
+///   game setting (it cannot read one back), so a deleted one keeps its body and the header
+///   flag says deleted, as before.
+///
+/// [`cs_layout`] calls this for the types that have a stub or a moved `DELE` (not the six
+/// kept as they are above). Every stub reads back through the crate as a deleted record of that id (tag-driven, the
+/// rest of the fields at their defaults). A record this cannot split comes back as it was.
+fn cs_stub(record: Vec<u8>) -> Vec<u8> {
+    let tag: [u8; 4] = record[0..4].try_into().unwrap();
+    let Some(subs) = subrecords(&record) else { return record };
+    let first = |t: &[u8; 4]| subs.iter().position(|(s, _)| s == t);
+    let Some(dele) = subs.iter().rposition(|(s, _)| s == b"DELE") else { return record };
+    let order: Vec<usize> = match &tag {
+        b"SCPT" => {
+            let Some(schd) = first(b"SCHD") else { return record };
+            let mut o: Vec<usize> = (0..subs.len()).filter(|&i| i != dele).collect();
+            o.insert(o.iter().position(|&i| i == schd).unwrap() + 1, dele);
+            o
+        }
+        b"LTEX" => std::iter::once(dele).chain((0..subs.len()).filter(|&i| i != dele)).collect(),
+        b"SKIL" | b"MGEF" => {
+            let Some(indx) = first(b"INDX") else { return record };
+            vec![indx, dele]
+        }
+        _ => {
+            let Some(name) = first(b"NAME") else { return record };
+            vec![name, dele]
+        }
+    };
+    let mut out = record[..16].to_vec();
+    for i in order {
+        out.extend_from_slice(&subs[i].0);
+        out.extend_from_slice(&(subs[i].1.len() as u32).to_le_bytes());
+        out.extend_from_slice(subs[i].1);
+    }
+    let size = (out.len() - 16) as u32;
+    out[4..8].copy_from_slice(&size.to_le_bytes());
     out
 }
 
@@ -963,6 +1026,97 @@ mod tests {
         info["flags"] = "DELETED".into();
         let tags = tags_of(&written(info));
         assert_eq!(&tags[tags.len() - 2..], ["QSTF", "DELE"], "{tags:?}");
+    }
+
+    /// A deleted record of each type, written, as `(tags, read back)`.
+    fn deleted_of(record_type: &str) -> (Vec<String>, serde_json::Value) {
+        let mut v = crate::blank::blank(record_type).unwrap();
+        v["flags"] = "DELETED".into();
+        if v.get("id").is_some() {
+            v["id"] = "some_id".into();
+        }
+        let bytes = written(v);
+        assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize, bytes.len() - 16, "{record_type}: the size is the body's");
+        let back: Vec<serde_json::Value> = serde_json::from_str(&records_json(&bytes, None).unwrap()).unwrap();
+        assert_eq!(back.len(), 1, "{record_type}");
+        (tags_of(&bytes), back.into_iter().next().unwrap())
+    }
+
+    #[test]
+    fn a_deleted_record_is_written_as_the_construction_set_writes_its_stub() {
+        // NAME and DELE only, for every type that has no stub of its own below.
+        for t in [
+            "GlobalVariable", "Class", "Faction", "Race", "Sound", "SoundGen", "Region", "Birthsign", "Spell", "Static", "Door", "MiscItem",
+            "Weapon", "Container", "Creature", "Bodypart", "Light", "Enchanting", "Npc", "Armor", "Clothing", "RepairItem", "Activator", "Apparatus",
+            "Lockpick", "Probe", "Ingredient", "Book", "Alchemy", "LeveledItem", "LeveledCreature",
+        ] {
+            let (tags, back) = deleted_of(t);
+            assert_eq!(tags, ["NAME", "DELE"], "{t}");
+            // It reads back as a deleted record of that id.
+            assert!(record_deleted(&back), "{t}: {back}");
+            assert_eq!(back["id"], "some_id", "{t}");
+            assert_eq!(back["type"], t);
+        }
+        // GMST: the crate has no DELE for it (it fails on one), so a deleted game setting keeps
+        // its body, the deletion in the header flag alone, as the crate writes it.
+        let (tags, back) = deleted_of("GameSetting");
+        assert_eq!(tags, ["NAME", "FLTV"]);
+        assert!(record_deleted(&back));
+        // SKIL and MGEF: INDX and DELE.
+        for t in ["Skill", "MagicEffect"] {
+            let (tags, back) = deleted_of(t);
+            assert_eq!(tags, ["INDX", "DELE"], "{t}");
+            assert!(record_deleted(&back), "{t}");
+        }
+        // DIAL: NAME, DATA (1 byte: the game's own files have 1, the CS writes 4), DELE.
+        let mut dial = crate::blank::blank("Dialogue").unwrap();
+        dial["id"] = "bread".into();
+        dial["dialogue_type"] = "Greeting".into();
+        dial["flags"] = "DELETED".into();
+        let bytes = written(dial);
+        assert_eq!(tags_of(&bytes), ["NAME", "DATA", "DELE"]);
+        let data = subrecords(&bytes).unwrap().into_iter().find(|(t, _)| t == b"DATA").unwrap().1.len();
+        assert_eq!(data, 1);
+        let back: Vec<serde_json::Value> = serde_json::from_str(&records_json(&bytes, None).unwrap()).unwrap();
+        assert!(record_deleted(&back[0]) && back[0]["dialogue_type"] == "Greeting");
+        // INFO and SSCR: the whole body, then DELE.
+        let (tags, _) = deleted_of("DialogueInfo");
+        assert_eq!(tags.last().unwrap(), "DELE");
+        assert!(tags.len() > 2, "{tags:?}");
+        let (tags, back) = deleted_of("StartScript");
+        assert_eq!(tags, ["DATA", "DELE"], "its NAME is empty here");
+        assert!(record_deleted(&back));
+        // SCPT: whole, DELE right after SCHD. LTEX: whole, DELE first.
+        let mut script = crate::blank::blank("Script").unwrap();
+        script["id"] = "myscript".into();
+        script["text"] = "begin myscript\nend\n".into();
+        script["flags"] = "DELETED".into();
+        let bytes = written(script);
+        let tags = tags_of(&bytes);
+        assert_eq!(&tags[..2], ["SCHD", "DELE"], "{tags:?}");
+        assert!(tags.contains(&"SCTX".to_string()), "the text stays: {tags:?}");
+        let back: Vec<serde_json::Value> = serde_json::from_str(&records_json(&bytes, None).unwrap()).unwrap();
+        assert!(record_deleted(&back[0]) && back[0]["text"].as_str().unwrap().contains("myscript"));
+        let mut ltex = crate::blank::blank("LandscapeTexture").unwrap();
+        ltex["id"] = "tx".into();
+        ltex["file_name"] = "tx_a.dds".into();
+        ltex["flags"] = "DELETED".into();
+        let bytes = written(ltex);
+        assert_eq!(tags_of(&bytes), ["DELE", "NAME", "INTV", "DATA"]);
+        let back: Vec<serde_json::Value> = serde_json::from_str(&records_json(&bytes, None).unwrap()).unwrap();
+        assert!(record_deleted(&back[0]) && back[0]["file_name"] == "tx_a.dds");
+        // LAND and PGRD: the CS has no deleted form; the crate's whole body, DELE last, as before.
+        for t in ["Landscape", "PathGrid"] {
+            let (tags, back) = deleted_of(t);
+            assert_eq!(tags.last().unwrap(), "DELE", "{t}: {tags:?}");
+            assert!(tags.len() > 2, "{t}: {tags:?}");
+            assert!(record_deleted(&back), "{t}");
+        }
+        // A record that is not deleted is written whole.
+        let mut door = crate::blank::blank("Door").unwrap();
+        door["id"] = "d".into();
+        door["mesh"] = "d.nif".into();
+        assert_eq!(tags_of(&written(door)), ["NAME", "MODL"]);
     }
 
     #[test]

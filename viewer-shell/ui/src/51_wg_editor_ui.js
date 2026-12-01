@@ -1124,8 +1124,23 @@ const WgUI={
 
   /* ---- sections ----------------------------------------------------------------------- */
 
-  /** Folding groups for a dialog's fields: `groups` is `[{key, title, html, edited, n}]`;
-   *  each opens as it was left for `scope` (a record type), the first ones open by default. */
+  /** Folding groups for a dialog's fields, as nodes: `groups` is `[{key, title, kids, edited, n}]`, `kids`
+   *  a node or an array of them; each opens as it was left for `scope` (a record type), the first
+   *  ones open by default. Returns an array of the `details`, for `wgSet`/`wgEl`. */
+  sectionsEl(scope, groups){
+    const st=this.state().sections;
+    return groups.map((g,i)=>{
+      const k=scope+':'+g.key;
+      const open= (k in st)? st[k] : (i<3 || g.edited);
+      return wgEl('details', {class:'edSec'+(g.edited? ' edited' : ''), 'data-sec':k, open:!!open},
+        wgEl('summary', {title:'Fold or open'}, g.title, g.n!=null && [' ', wgEl('span', {class:'from'}, g.n)],
+          g.edited && [' ', wgEl('span', {class:'edDot', title:'Changes are waiting here'}, '●')]),
+        g.kids);
+    });
+  },
+
+  /** The same, as a string (`g.html`): the record and reference dialogs, until they are converted
+   *  (DOM-API-PLAN.md, slices B and C2). */
   sectionsHtml(scope, groups){
     const st=this.state().sections;
     return groups.map((g,i)=>{
@@ -1147,6 +1162,14 @@ const WgUI={
 
   /** The bar over a dialog's sections: a field filter, open all, fold all. */
   sectionBar(){
+    return wgEl('div', {class:'edSecBar'},
+      wgEl('input', {class:'fld', id:'edFieldFilter', placeholder:'Find a field…', spellcheck:'false', title:'Shows the fields whose name or value has this in it, their groups opened'}),
+      wgEl('button', {class:'btn dim ic', 'data-secall':'1', title:'Open every group'}, '⊞'),
+      wgEl('button', {class:'btn dim ic', 'data-secall':'0', title:'Fold every group'}, '⊟'));
+  },
+
+  /** The same, as a string: the record and reference dialogs, until they are converted (slices B and C2). */
+  sectionBarHtml(){
     return '<div class="edSecBar"><input class="fld" id="edFieldFilter" placeholder="Find a field…" spellcheck="false" title="Shows the fields whose name or value has this in it, their groups opened">'+
       '<button class="btn dim ic" data-secall="1" title="Open every group">⊞</button>'+
       '<button class="btn dim ic" data-secall="0" title="Fold every group">⊟</button></div>';

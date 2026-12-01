@@ -1,0 +1,267 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Nothing is waiting in the pool: change a record or place an object first."
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:carries",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "What it carries ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "0"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "Nothing yet."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:where",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Where it goes"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edVec"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edBuildPath",
+       "placeholder": "The patch file, folder and all",
+       "spellcheck": "false",
+       "title": "The plugin the patch is written as. Load it last"
+      },
+      "p": {
+       "value": "C:/p.esp",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildBrowse",
+       "title": "Choose the file with the system's dialog"
+      },
+      "c": [
+       "Browse…"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "edBuildState"
+    },
+    "c": [
+     "A new file."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "hidden": "",
+     "id": "edBuildMode"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Keep what the file already carries and add the pool on top: one patch built over several sessions"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "append",
+         "checked": true
+        }
+       },
+       " Append"
+      ]
+     },
+     " ",
+     {
+      "t": "label",
+      "a": {
+       "title": "Throw away what the file carries and write only the pool"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "replace",
+         "checked": false
+        }
+       },
+       " Replace"
+      ]
+     },
+     " ",
+     {
+      "t": "label",
+      "a": {
+       "hidden": "",
+       "id": "edBuildInPlace",
+       "title": "Write the pool into this plugin of the load order, as the Construction Set saves its active file: a record the pool changes takes its own record's place, a new one is added, and every other record stays byte for byte as it is. The plugin as it was is kept beside it (name.preedit.bak; the Tools page's Backups puts it back)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "name": "edBuildMode",
+         "type": "radio"
+        },
+        "p": {
+         "value": "inplace",
+         "checked": false
+        }
+       },
+       " Edit it in place"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "BUILD:report",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Report"
+    ]
+   },
+   {
+    "t": "pre",
+    "a": {
+     "class": "edLog",
+     "id": "edBuildLog"
+    },
+    "c": [
+     "Nothing written yet."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Your mods are not changed: the patch is one new plugin. Load it last, and back up your saves."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri",
+       "disabled": "",
+       "id": "edBuildGo",
+       "title": "Write the patch where it says"
+      },
+      "c": [
+       "Write the patch"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edBuildRefresh",
+       "title": "Read the pool again"
+      },
+      "c": [
+       "Refresh"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edBuildDone"
+  }
+ }
+]

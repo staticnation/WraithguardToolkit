@@ -1,0 +1,1061 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Defined in"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "M.esm"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edShow",
+       "title": "Where it stands in the world"
+      },
+      "c": [
+       "Show in world"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edUses",
+       "title": "Every record of the load order that names this one, and the cells it is placed in - the Construction Set's Use Report"
+      },
+      "c": [
+       "Use Report"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "title": "This record as OpenMW's Lua gives it to a script (types.X.records[id]): the fields and names a Lua mod reads"
+      },
+      "c": [
+       "As Lua sees it"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRevertAll",
+       "title": "Drop every change waiting for this record"
+      },
+      "c": [
+       "Revert record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edDelete",
+       "title": "Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag"
+      },
+      "c": [
+       "Delete record"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "a": {
+   "class": "edFind",
+   "hidden": "",
+   "style": "max-height: 320px; overflow: auto; font-size: 11px; white-space: pre-wrap;"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edCopyId",
+       "maxlength": "31",
+       "placeholder": "New id",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edCopy",
+       "title": "A copy of this record under a new id, made by the patch - the Construction Set's way of making a record"
+      },
+      "c": [
+       "Make a copy as"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRename",
+       "title": "A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it"
+      },
+      "c": [
+       "Rename to"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edForm"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edFMain"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "id"
+        },
+        "c": [
+         "ID"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "id",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "v_id",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "name"
+        },
+        "c": [
+         "Name"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "name",
+           "maxlength": "31",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "v_name",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "script"
+        },
+        "c": [
+         "Script"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "edVec"
+          },
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-ids": "SCPT",
+             "data-path": "script",
+             "maxlength": "31",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "my_script",
+             "checked": false
+            }
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn sm",
+             "data-fscript": "my_script",
+             "title": "Open the script in Script Edit"
+            },
+            "c": [
+             "…"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "open_sound"
+        },
+        "c": [
+         "Open sound"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-ids": "SOUN",
+           "data-path": "open_sound",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "v_open_sound",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "close_sound"
+        },
+        "c": [
+         "Close sound"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-ids": "SOUN",
+           "data-path": "close_sound",
+           "spellcheck": "false",
+           "type": "text"
+          },
+          "p": {
+           "value": "v_close_sound",
+           "checked": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "flags: PERSISTENT"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "flags",
+         "data-name": "PERSISTENT",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " References persist"
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "flags: BLOCKED"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "flags",
+         "data-name": "BLOCKED",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Blocked"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edFSide"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "canvas",
+        "a": {
+         "class": "edPrevCv none",
+         "height": "128",
+         "id": "edFMesh",
+         "title": "The art file, turning",
+         "width": "128"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "mesh"
+          },
+          "c": [
+           "Art file"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "mesh",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "m\\x.nif",
+             "checked": false
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFArt"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "edFIcon"
+        },
+        "c": [
+         {
+          "t": "img",
+          "a": {
+           "alt": "",
+           "id": "edFIcon"
+          }
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edFRow"
+        },
+        "c": [
+         {
+          "t": "label",
+          "a": {
+           "title": "icon"
+          },
+          "c": [
+           "Inventory image"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-path": "icon",
+             "maxlength": "31",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "i.tga",
+             "checked": false
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edAllFields"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Every field of the record, in groups, with a filter"
+    },
+    "c": [
+     "All fields"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edSecBar"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edFieldFilter",
+       "placeholder": "Find a field…",
+       "spellcheck": "false",
+       "title": "Shows the fields whose name or value has this in it, their groups opened"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "1",
+       "title": "Open every group"
+      },
+      "c": [
+       "⊞"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-secall": "0",
+       "title": "Fold every group"
+      },
+      "c": [
+       "⊟"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec",
+     "data-sec": "DOOR:general",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "General ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "7"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "id (str)"
+            },
+            "c": [
+             "ID"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "id",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "v_id",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "name (str)"
+            },
+            "c": [
+             "Name"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "name",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "v_name",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "script (str)"
+            },
+            "c": [
+             "Script"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "SCPT",
+               "data-path": "script",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "my_script",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "open_sound (str)"
+            },
+            "c": [
+             "Open sound"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "SOUN",
+               "data-path": "open_sound",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "v_open_sound",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "close_sound (str)"
+            },
+            "c": [
+             "Close sound"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-ids": "SOUN",
+               "data-path": "close_sound",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "v_close_sound",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "mesh (str)"
+            },
+            "c": [
+             "Mesh"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "mesh",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "m\\x.nif",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "icon (str)"
+            },
+            "c": [
+             "Icon"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "icon",
+               "maxlength": "31",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "i.tga",
+               "checked": false
+              }
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "details",
+    "a": {
+     "class": "edSec",
+     "data-sec": "DOOR:flags",
+     "open": ""
+    },
+    "c": [
+     {
+      "t": "summary",
+      "a": {
+       "title": "Fold or open"
+      },
+      "c": [
+       "Flags ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "1"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "table",
+      "a": {
+       "class": "edFields edT"
+      },
+      "c": [
+       {
+        "t": "tbody",
+        "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "flags (flags:x)"
+            },
+            "c": [
+             "Flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "flags",
+               "list": "edFlags_flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "FEMALE | FIRE | PULSE | KEY | DYNAMIC | RESPAWN | ESSENTIAL | ORGANIC",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "FEMALE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "FIRE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "PULSE",
+                 "selected": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

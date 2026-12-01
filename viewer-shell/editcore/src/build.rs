@@ -856,10 +856,11 @@ pub struct Plan {
     pub ref_edits: Vec<RefEdit>,
     pub new_refs: Vec<NewRef>,
     pub new_records: Vec<NewRecord>,
-    /// For a plugin edited in place: the records the pool decides, `(record type, lower-case
-    /// key)`, that no other plugin of the load order has. One of them marked deleted is
-    /// taken out of the file (there is nothing left to delete); the others get their
-    /// DELETED record, as the Construction Set writes one.
+    /// The records the pool decides (or the patch makes, or an earlier patch carries),
+    /// `(record type, lower-case key)`, that no other plugin of the load order has. One of
+    /// them marked deleted is taken out of the file (there is nothing left to delete: the
+    /// Construction Set does not write a deleted form that is new to its file); the others
+    /// get their DELETED record, as the Construction Set writes one (`plugin::cs_layout`).
     pub only_own: HashSet<(String, String)>,
 }
 
@@ -1112,6 +1113,18 @@ pub fn build_records(
     if !missing.is_empty() {
         return fail(format!("cannot measure {}. A master's size goes in the header, and a wrong one makes the plugin look corrupt.", missing.join(", ")));
     }
+    // A deleted record that no other plugin has is not written: the Construction Set skips a
+    // deleted form that is new to its file. It stays in the queue and the journal, so it can
+    // be undeleted before the patch is written. (A plugin edited in place takes it out of
+    // the file itself: `inplace`.)
+    if kept.is_none() && !plan.only_own.is_empty() {
+        let before = records.len();
+        records = without_new_deleted(records, &plan.only_own);
+        let left_out = before - records.len();
+        if left_out > 0 {
+            say(format!("{left_out} record(s) left out: deleted, and no other plugin has them"), &mut lines);
+        }
+    }
     // A fresh patch is written as the Construction Set writes a plugin, by type; one edited
     // in place keeps the file's own order.
     if kept.is_none() {
@@ -1119,6 +1132,28 @@ pub fn build_records(
     }
     let result = PatchResult { output: None, records: records.len(), carried: carried_count, masters, remapped, lines, backup: None };
     Ok((records, result))
+}
+
+/// `records` without the deleted ones named in `only_own` (`Plan::only_own`: no other plugin
+/// has them). A topic left out takes its responses with it.
+fn without_new_deleted(records: Vec<Value>, only_own: &HashSet<(String, String)>) -> Vec<Value> {
+    let mut out = Vec::with_capacity(records.len());
+    let mut topic_gone = false;
+    for r in records {
+        let kind = rtype(&r).to_string();
+        if kind == "DialogueInfo" && topic_gone {
+            continue;
+        }
+        let gone = crate::key::deletes(&r)
+            && keys_of(&r).iter().map(|k| k.to_lowercase()).chain(std::iter::once(record_key(&r).to_lowercase())).any(|k| only_own.contains(&(kind.clone(), k)));
+        if kind != "DialogueInfo" {
+            topic_gone = gone && kind == "Dialogue";
+        }
+        if !gone {
+            out.push(r);
+        }
+    }
+    out
 }
 
 /// Where a record of this type stands among the Construction Set's groups: the header,
@@ -1359,9 +1394,18 @@ impl Editor {
             new_records: self.queue.new_records().cloned().collect(),
             only_own: HashSet::new(),
         };
-        if in_place {
+        // The records no other plugin has: a deleted one is not written (the Construction Set
+        // skips a deleted form that is new to its file), in a patch as in a plugin edited in
+        // place. Includes the records the patch makes and those an earlier patch carries.
+        {
             let own = target.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-            let decided = plan.selections.iter().map(|s| (s.record_type.clone(), s.key.clone())).chain(plan.merges.iter().map(|m| (m.record_type.clone(), m.key.clone())));
+            let decided = plan
+                .selections
+                .iter()
+                .map(|s| (s.record_type.clone(), s.key.clone()))
+                .chain(plan.merges.iter().map(|m| (m.record_type.clone(), m.key.clone())))
+                .chain(plan.new_records.iter().map(|m| (m.record_type.clone(), m.key.clone())))
+                .chain(plan.carried.iter().filter(|r| crate::key::deletes(r)).map(|r| (rtype(r).to_string(), record_key(r))));
             for (rtype, key) in decided {
                 let Some(tag) = crate::key::tag_of(&rtype) else { continue };
                 let low = key.to_lowercase();

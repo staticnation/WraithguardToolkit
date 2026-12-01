@@ -183,6 +183,81 @@ const WgForms={
       '<div class="edFSide">'+art+inv+text+'</div></div>';
   },
 
+  /** `html(E, v)` as a node, or null for a type without a form (`wgSet` and `wgEl` skip a null). The string
+   *  form stays until the record dialog's frame is converted (DOM-API-PLAN.md, slice C2). */
+  el(E, v){
+    const L=this.layouts()[v.tag];
+    if(!L) return null;
+    const F={}; for(const f of v.fields) F[f.path]=f;
+    this._F=F; this._E=E;
+    const cur=f=> ('queued' in f)? f.queued : f.value;
+    const label=(p, own)=>own || this.F_LABELS[p] || WgUI.label(p);
+    const field=(p, own)=>{
+      const f=F[p]; if(!f) return null;
+      const q='queued' in f;
+      let input=E.inputEl(f);
+      if(p==='script' && cur(f)) input=wgEl('span', {class:'edVec'}, input, wgEl('button', {class:'btn sm', 'data-fscript':String(cur(f)), title:'Open the script in Script Edit'}, '\u2026'));
+      return wgEl('div', {class:'edFRow'+(q? ' edited' : '')}, wgEl('label', {title:p}, label(p, own)), wgEl('div', null, input));
+    };
+    const part=x=>{
+      if(typeof x==='string') return field(x);
+      if(Array.isArray(x)) return field(x[0], x[1]);
+      if(x.flag){
+        const f=F[x.flag]; if(!f) return null;
+        if(x.enum){
+          const on=String(cur(f)||'').toLowerCase()===x.enum[1].toLowerCase();
+          return wgEl('label', {class:'edFCheck'}, wgEl('input', {type:'checkbox', 'data-fenum':x.flag, 'data-on':x.enum[1], 'data-off':x.enum[0], checked:on, disabled:!f.editable}), ' '+x.label);
+        }
+        const on=this.has(cur(f), x.name)!==!!x.not;
+        return wgEl('label', {class:'edFCheck'+(('queued' in f)? ' edited' : ''), title:x.flag+': '+x.name},
+          wgEl('input', {type:'checkbox', 'data-fflag':x.flag, 'data-name':x.name, 'data-not':x.not? '1' : null, checked:on, disabled:!f.editable}), ' '+x.label);
+      }
+      if(x.radio){
+        const f=F[x.radio]; if(!f) return null;
+        const names=x.names.map(n=>n[0]).filter(Boolean);
+        const now=names.find(n=>this.has(cur(f), n))||'';
+        return wgEl('fieldset', {class:'edFGroup'}, wgEl('legend', null, x.label), wgEl('div', {class:'edFRadios'}, x.names.map(([n,l])=>
+          wgEl('label', {class:'edFCheck'}, wgEl('input', {type:'radio', name:'edFR_'+x.radio, 'data-fradio':x.radio, 'data-name':n, 'data-all':names.join(','), checked:n===now, disabled:!f.editable}), ' '+l))));
+      }
+      if(x.group!==undefined){
+        return wgEl('fieldset', {class:'edFGroup'}, x.group? wgEl('legend', null, x.group) : null,
+          wgEl('div', {class:'edFCols', style:'grid-template-columns:repeat('+(x.cols||1)+',minmax(0,1fr))'}, x.parts.map(part)));
+      }
+      if(x.grid){
+        return wgEl('fieldset', {class:'edFGroup'}, wgEl('legend', null, x.grid), wgEl('table', {class:'edFGrid'},
+          wgEl('thead', null, wgEl('tr', null, wgEl('th'), x.heads.map(h=>wgEl('th', null, h)))),
+          wgEl('tbody', null, x.rows.map(([l,...ps])=>wgEl('tr', null, wgEl('td', null, l), ps.map(p=>wgEl('td', null, F[p]? E.inputEl(F[p]) : null)))))));
+      }
+      if(x.list){
+        const f=F[x.list]; if(!f) return null;
+        return wgEl('fieldset', {class:'edFGroup edFList'+(('queued' in f)? ' edited' : '')},
+          wgEl('legend', null, x.label+' ', wgEl('span', {class:'from'}, Array.isArray(cur(f))? cur(f).length : 0)), E.inputEl(f));
+      }
+      if(x.text){
+        const f=F[x.text]; if(!f) return null;
+        return wgEl('fieldset', {class:'edFGroup edFText'}, wgEl('legend', null, x.label), E.inputEl(f));
+      }
+      if(x.armorClass){
+        return wgEl('div', {class:'edFRow'}, wgEl('label', {title:'Not stored in the record: the game works it out from the slot\'s base weight game setting times fLightMaxMod or fMedMaxMod'}, 'Weight class'),
+          wgEl('div', null, wgEl('b', {id:'edFArmorClass'}), ' ', wgEl('span', {class:'from', id:'edFArmorLim'})));
+      }
+      if(x.color){
+        const f=F[x.color]; if(!f) return null;
+        const c=cur(f), rgb=Array.isArray(c)? c : [255,255,255,0];
+        const hex='#'+rgb.slice(0,3).map(n=>Math.max(0,Math.min(255,n|0)).toString(16).padStart(2,'0')).join('');
+        return wgEl('div', {class:'edFColor'}, wgEl('input', {type:'color', 'data-fcolor':x.color, value:hex, disabled:!f.editable, title:'Pick the light\'s color'}),
+          wgEl('span', {class:'from'}, 'R '+(rgb[0]|0)+' G '+(rgb[1]|0)+' B '+(rgb[2]|0)));
+      }
+      return null;
+    };
+    const main=L.filter(x=>!(x && x.text)).map(part);
+    const text=L.filter(x=>x && x.text).map(part);
+    const art=F.mesh? wgEl('div', {class:'edFArt'}, wgEl('canvas', {class:'edPrevCv', width:'128', height:'128', id:'edFMesh', title:'The art file, turning'}), field('mesh','Art file')) : null;
+    const inv=F.icon? wgEl('div', {class:'edFArt'}, wgEl('div', {class:'edFIcon'}, wgEl('img', {id:'edFIcon', alt:''})), field('icon','Inventory image')) : null;
+    // (the string form's `text` is '' when no part makes one; a part with no field is '' too)
+    return wgEl('div', {class:'edForm'+(text.some(Boolean)? ' withText' : '')}, wgEl('div', {class:'edFMain'}, main), wgEl('div', {class:'edFSide'}, art, inv, text));
+  },
+
   /** Morrowind.esm's settings, until Wraithguard sends the load order's. */
   ARMOR_DEFAULT:{slots:{Helmet:5, Cuirass:30, LeftPauldron:10, RightPauldron:10, Greaves:15, Boots:20,
     LeftGauntlet:5, RightGauntlet:5, LeftBracer:5, RightBracer:5, Shield:15}, light:0.6, medium:0.9},

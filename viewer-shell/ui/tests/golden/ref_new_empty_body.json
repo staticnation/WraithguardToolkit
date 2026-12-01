@@ -1,0 +1,146 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Vault"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Created by"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "the patch (new)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefBase",
+       "title": "The base record this places"
+      },
+      "c": [
+       "Base record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefRevertAll",
+       "title": "Take this new reference back out of the patch"
+      },
+      "c": [
+       "Remove from the patch"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "A reference the patch adds: numbered on from the patch's own when it is written."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edSecBar"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edFieldFilter",
+     "placeholder": "Find a field…",
+     "spellcheck": "false",
+     "title": "Shows the fields whose name or value has this in it, their groups opened"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "1",
+     "title": "Open every group"
+    },
+    "c": [
+     "⊞"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "0",
+     "title": "Fold every group"
+    },
+    "c": [
+     "⊟"
+    ]
+   }
+  ]
+ }
+]

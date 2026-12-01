@@ -584,3 +584,16 @@ names it (any case, `\` or `/`, with or without `meshes/`). Nothing else changes
 are unread unless a caller asks. No test in these crates; Wraithguard's
 (`a_biped_creature_walks_by_the_base_and_acts_by_its_own`) covers the use. Not run on a real Dremora
 `.kf`.
+
+## 0026 world: the `.kf` a hull is posed from, chosen by the embedder
+
+The hull is built from the same pose the picture is drawn from (18be), but a viewer may pose a picture
+from more than the `.kf` beside the mesh: a Biped creature (0025) is posed from the base animation's idle
+with its own `.kf` over it, and the base's file is the embedder's to name (OpenMW's `settings.cfg`
+`[Models]`). 0026 adds `LoadOpts::pose_kf`, an optional `(vfs, mesh, biped) -> Option<KfSequence>`
+(`PoseKf`, default `None`), used where `read_geometry` calls `kf_beside`; unset, nothing changes. The read
+beside the merge (18cr) cannot know which meshes are Biped yet and asks with `false`; when a hook is set,
+`load_geometry` throws away the pre-read of each mesh that turns out Biped and reads it again with `true`,
+as 18ey does for a pre-read whose `anim_meshes` answer differs. Test: `tests/wraithguard.rs`
+(`the_hull_pose_hook_is_asked_whether_the_mesh_is_biped`, garbage `.nif` files: it checks what the hook is
+asked, not a pose). Not run on a real Dremora.

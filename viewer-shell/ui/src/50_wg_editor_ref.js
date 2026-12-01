@@ -52,23 +52,23 @@ Object.assign(WgEditor, {
     const F={}; for(const f of v.fields) F[f.path]=f;
     const cur=f=> ('queued' in f)? f.queued : f.value;
     const DEG=180/Math.PI;
-    let h='<div class="orirow"><span class="k">Cell</span><span class="v">'+escHtml(v.cell)+'</span></div>';
-    if(v.new) h+='<div class="orirow"><span class="k">Created by</span><span class="v">the patch (new)</span></div>'+
-      '<div class="orirow"><span class="v"><button class="btn sm" id="edRefBase" title="The base record this places">Base record</button> '+
-      '<button class="btn sm" id="edRefRevertAll" title="Take this new reference back out of the patch">Remove from the patch</button></span></div>'+
-      '<div class="hint">A reference the patch adds: numbered on from the patch\'s own when it is written.</div>';
-    else h+='<div class="orirow"><span class="k">Created by</span><span class="v">'+escHtml(v.origin)+'</span></div>'+
-      '<div class="orirow"><span class="k">Changed by</span><span class="v">'+
-        v.plugins.map(p=>p===v.winner? '<b>'+escHtml(p)+'</b>' : escHtml(p)).join(' &gt; ')+'</span></div>'+
-      '<div class="orirow"><span class="v"><button class="btn sm" id="edRefBase" title="The base record this places">Base record</button> '+
-      '<button class="btn sm" id="edRefRevertAll" title="Drop every change waiting for this reference">Revert reference</button></span></div>'+
-      '<div class="hint">Changes are drawn in the render window as you make them; the patch carries this one reference, keyed to '+escHtml(v.origin)+'.</div>';
-    if(v.warning) h+='<div class="hint warn">'+escHtml(v.warning)+'</div>';
-    const row=(f, inner)=>{
+    const orirow=(k, ...v)=>wgEl('div', {class:'orirow'}, k!=null && wgEl('span', {class:'k'}, k), wgEl('span', {class:'v'}, v));
+    const baseBtn=wgEl('button', {class:'btn sm', id:'edRefBase', title:'The base record this places'}, 'Base record');
+    const head=[orirow('Cell', v.cell)];
+    if(v.new) head.push(orirow('Created by', 'the patch (new)'),
+      orirow(null, baseBtn, ' ', wgEl('button', {class:'btn sm', id:'edRefRevertAll', title:'Take this new reference back out of the patch'}, 'Remove from the patch')),
+      wgEl('div', {class:'hint'}, 'A reference the patch adds: numbered on from the patch\'s own when it is written.'));
+    else head.push(orirow('Created by', v.origin),
+      orirow('Changed by', v.plugins.map((p,i)=>[i? ' > ' : null, p===v.winner? wgEl('b', null, p) : p])),
+      orirow(null, baseBtn, ' ', wgEl('button', {class:'btn sm', id:'edRefRevertAll', title:'Drop every change waiting for this reference'}, 'Revert reference')),
+      wgEl('div', {class:'hint'}, 'Changes are drawn in the render window as you make them; the patch carries this one reference, keyed to '+v.origin+'.'));
+    if(v.warning) head.push(wgEl('div', {class:'hint warn'}, v.warning));
+    const row=(f, ...inner)=>{
       const q='queued' in f;
-      return '<tr class="'+(q?'edited':'')+'"><td class="k" title="'+escHtml(f.path)+'">'+escHtml(this.REF_LABELS[f.path]||f.path)+'</td><td>'+inner+
-        (q? '<div class="from">was '+escHtml(JSON.stringify(f.value))+'</div>' : '')+
-        '</td><td>'+(q? '<button class="btn dim ic" data-rrevert="'+escHtml(f.path)+'" title="Drop this change">&#x21B6;</button>' : '')+'</td></tr>';
+      return wgEl('tr', {class:q? 'edited' : ''},
+        wgEl('td', {class:'k', title:f.path}, this.REF_LABELS[f.path]||f.path),
+        wgEl('td', null, inner, q && wgEl('div', {class:'from'}, 'was '+JSON.stringify(f.value))),
+        wgEl('td', null, q && wgEl('button', {class:'btn dim ic', 'data-rrevert':f.path, title:'Drop this change'}, '↶')));
     };
     // The fields by what they are about, each group folding (its state kept for every reference).
     const GROUP={translation:'place', rotation:'place', scale:'place', destination:'door',
@@ -77,36 +77,35 @@ Object.assign(WgEditor, {
       deleted:'state', blocked:'state', temporary:'state', moved_cell:'state'};
     const TITLES={place:'Placement', door:'Door', own:'Ownership', lock:'Lock & trap', item:'Item', state:'State', other:'Other'};
     const rows={};
-    const put=(path, html)=>{ const g=GROUP[path]||'other'; (rows[g]=rows[g]||[]).push(html); };
+    const put=(path, tr)=>{ const g=GROUP[path]||'other'; (rows[g]=rows[g]||[]).push(tr); };
     for(const path of ['translation','rotation']){
       const f=F[path]; if(!f) continue;
       const vec=(cur(f)||[0,0,0]).map(n=> path==='rotation'? n*DEG : n);
       put(path, row(f, ['X','Y','Z'].map((a,i)=>
-        '<div class="edVec"><span class="from">'+a+'</span>'+
-        '<button class="btn dim ic" data-nudge="'+path+'" data-i="'+i+'" data-s="-1" title="'+(path==='rotation'?'Turn':'Move')+' back (Shift: more)">&#x2212;</button>'+
-        '<input class="fld" type="number" step="any" data-vec="'+path+'" data-i="'+i+'" value="'+(+vec[i].toFixed(path==='rotation'?2:1))+'">'+
-        '<button class="btn dim ic" data-nudge="'+path+'" data-i="'+i+'" data-s="1" title="'+(path==='rotation'?'Turn':'Move')+' on (Shift: more)">+</button></div>').join('')));
+        wgEl('div', {class:'edVec'}, wgEl('span', {class:'from'}, a),
+          wgEl('button', {class:'btn dim ic', 'data-nudge':path, 'data-i':i, 'data-s':'-1', title:(path==='rotation'?'Turn':'Move')+' back (Shift: more)'}, '−'),
+          wgEl('input', {class:'fld', type:'number', step:'any', 'data-vec':path, 'data-i':i, value:+vec[i].toFixed(path==='rotation'?2:1)}),
+          wgEl('button', {class:'btn dim ic', 'data-nudge':path, 'data-i':i, 'data-s':'1', title:(path==='rotation'?'Turn':'Move')+' on (Shift: more)'}, '+')))));
     }
     for(const f of v.fields){
       if(f.path==='translation' || f.path==='rotation') continue;
-      const c=cur(f), dis=f.editable? '' : ' disabled';
+      const c=cur(f), dis=!f.editable;
       let inner;
-      if(f.kind==='bool') inner='<input type="checkbox" data-rpath="'+f.path+'"'+(c?' checked':'')+dis+'>';
+      if(f.kind==='bool') inner=wgEl('input', {type:'checkbox', 'data-rpath':f.path, checked:!!c, disabled:dis});
       else if(f.kind==='door') inner=this.doorInputs(c);
-      else if(f.kind==='grid') inner='<input class="fld" type="text" data-rpath="'+f.path+'" data-kind="grid" placeholder="x, y" value="'+escHtml(c? c.join(', ') : '')+'"'+dis+' spellcheck="false">';
+      else if(f.kind==='grid') inner=wgEl('input', {class:'fld', type:'text', 'data-rpath':f.path, 'data-kind':'grid', placeholder:'x, y', value:c? c.join(', ') : '', disabled:dis, spellcheck:'false'});
       else {
         const num=f.kind==='int'||f.kind==='float';
-        inner='<input class="fld" type="'+(num?'number':'text')+'"'+(f.kind==='int'?' step="1"':num?' step="any"':'')+
-          (f.path==='scale'? ' min="0.5" max="2"' : '')+' data-rpath="'+f.path+'" value="'+escHtml(c==null? '' : String(c))+'"'+
-          (f.path==='scale'? ' placeholder="1"' : '')+dis+' spellcheck="false">';
+        inner=wgEl('input', {class:'fld', type:num? 'number' : 'text', step:f.kind==='int'? '1' : num? 'any' : null,
+          min:f.path==='scale'? '0.5' : null, max:f.path==='scale'? '2' : null, 'data-rpath':f.path, value:c==null? '' : String(c),
+          placeholder:f.path==='scale'? '1' : null, disabled:dis, spellcheck:'false'});
       }
       put(f.path, row(f, inner));
     }
     const order=['place','door','own','lock','item','state','other'];
     const qd=new Set(v.fields.filter(f=>'queued' in f).map(f=>GROUP[f.path]||'other'));
-    h+=WgUI.sectionBar()+WgUI.sectionsHtml('REF', order.filter(g=>rows[g]).map(g=>({key:g, title:TITLES[g], edited:qd.has(g),
-      html:'<table class="edT edFields"><tbody>'+rows[g].join('')+'</tbody></table>'})));
-    body.innerHTML=h;
+    wgSet(body, head, WgUI.sectionBar(), WgUI.sectionsEl('REF', order.filter(g=>rows[g]).map(g=>({key:g, title:TITLES[g], edited:qd.has(g),
+      kids:wgEl('table', {class:'edT edFields'}, wgEl('tbody', null, rows[g]))}))));
     WgUI.wireSections(body);
     WgUI.wireSectionBar(body);
     body.querySelector('#edRefBase').onclick=()=>{
@@ -147,14 +146,17 @@ Object.assign(WgEditor, {
     const face=((Math.atan2(Math.sin(t.rotation[2]), Math.cos(t.rotation[2]))*180/Math.PI)+360)%360;
     const rooms=(this.cells||[]).filter(x=>x.kind==='int').slice(0,4000);
     const on=!!c;
-    return '<label><input type="checkbox" data-door="on"'+(on?' checked':'')+'> Teleport</label>'+
-      '<div data-door-box'+(on?'':' hidden')+'>'+
-      '<input class="fld" type="text" data-door="cell" list="edRooms" placeholder="Cell (empty: the exterior)" value="'+escHtml(t.cell||'')+'" spellcheck="false">'+
-      '<datalist id="edRooms">'+rooms.map(r=>'<option value="'+escHtml(r.name)+'">').join('')+'</datalist>'+
-      ['X','Y','Z'].map((a,i)=>'<div class="edVec"><span class="from">'+a+'</span><input class="fld" type="number" step="any" data-door="p" data-i="'+i+'" value="'+(+(+t.translation[i]).toFixed(1))+'"></div>').join('')+
-      '<div class="edVec"><span class="from" title="Which way the player faces, degrees clockwise from north">⦟</span><input class="fld" type="number" step="any" data-door="face" value="'+(+face.toFixed(1))+'"></div>'+
-      '<div class="edVec"><button class="btn sm" data-door="view" title="The view\'s pivot, facing the way the view looks, in the cell on screen">From the view</button>'+
-      '<button class="btn sm" data-door="go" title="Go to where it leads">Go there</button></div></div>';
+    return [wgEl('label', null, wgEl('input', {type:'checkbox', 'data-door':'on', checked:on}), ' Teleport'),
+      wgEl('div', {'data-door-box':true, hidden:!on},
+        wgEl('input', {class:'fld', type:'text', 'data-door':'cell', list:'edRooms', placeholder:'Cell (empty: the exterior)', value:t.cell||'', spellcheck:'false'}),
+        wgEl('datalist', {id:'edRooms'}, rooms.map(r=>wgEl('option', {value:r.name}))),
+        ['X','Y','Z'].map((a,i)=>wgEl('div', {class:'edVec'}, wgEl('span', {class:'from'}, a),
+          wgEl('input', {class:'fld', type:'number', step:'any', 'data-door':'p', 'data-i':i, value:+(+t.translation[i]).toFixed(1)}))),
+        wgEl('div', {class:'edVec'}, wgEl('span', {class:'from', title:'Which way the player faces, degrees clockwise from north'}, '⦟'),
+          wgEl('input', {class:'fld', type:'number', step:'any', 'data-door':'face', value:+face.toFixed(1)})),
+        wgEl('div', {class:'edVec'},
+          wgEl('button', {class:'btn sm', 'data-door':'view', title:'The view\'s pivot, facing the way the view looks, in the cell on screen'}, 'From the view'),
+          wgEl('button', {class:'btn sm', 'data-door':'go', title:'Go to where it leads'}, 'Go there')))];
   },
 
   /** The destination's inputs: any change sends the whole destination. */

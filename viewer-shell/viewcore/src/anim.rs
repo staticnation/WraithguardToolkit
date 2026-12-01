@@ -218,20 +218,55 @@ pub fn layout(kf: &KfSequence, windows: &[Option<(f32, f32)>; 4]) -> Option<KfSe
 /// [`layout`] over several sources (see [`windows_over`]): each bone group's tracks are the chosen
 /// source's, so a Biped creature's legs can walk by `xbase_anim` while its arms play its own attack.
 pub fn layout_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4]) -> Option<KfSequence> {
+    layout_filled(kfs, windows, &Default::default())
+}
+
+/// The windows the sources *under* each slot's chosen one have for the same group, nearest first:
+/// where the chosen source has the group, the group in the others; where the slot played the idle
+/// (it named none, or none has it), their idles. [`layout_filled`] takes the bones the chosen
+/// source does not key from them.
+pub fn fills_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4], slots: &[Slot; 4]) -> [Vec<(usize, (f32, f32))>; 4] {
+    let mut out: [Vec<(usize, (f32, f32))>; 4] = Default::default();
+    for (k, (w, s)) in windows.iter().zip(slots.iter()).enumerate() {
+        let Some((i, _)) = *w else { continue };
+        let by_group = !s.group.is_empty() && kfs[i].clip(&s.group).is_some();
+        for j in (0..i).rev() {
+            let under = if by_group { kfs[j].clip(&s.group) } else { kfs[j].idle() };
+            out[k].extend(under.map(|u| (j, u)));
+        }
+    }
+    out
+}
+
+/// [`layout_over`] with per-bone sources, as OpenMW blends by node: a bone group's tracks are the
+/// chosen source's, and a bone of the group the chosen source does not key is taken from the
+/// first of `fills` ([`fills_over`]) that keys it - a creature's `.kf` that keys a few of the
+/// bones a group moves keeps the base's keys for the rest, instead of leaving them in the rest
+/// pose. A filled bone's keys are the other source's window, on the band's clock.
+pub fn layout_filled(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4], fills: &[Vec<(usize, (f32, f32))>; 4]) -> Option<KfSequence> {
     if windows.iter().all(|w| w.is_none()) {
         return None;
     }
     let mut tracks = Vec::new();
     for (k, w) in windows.iter().enumerate() {
-        let Some((i, (a, b))) = *w else { continue };
-        let kf = kfs[i];
-        let root = accum_root(kf);
-        for t in kf.tracks.iter().filter(|t| bone_group(&t.node) == k) {
-            let mut d = t.data.window(a, b);
-            if root.is_some_and(|r| t.node.eq_ignore_ascii_case(r)) {
-                strip_root_motion(&mut d, a);
+        let Some(first) = *w else { continue };
+        // The nodes the sources before have keyed (a source's own tracks all stay).
+        let mut have: Vec<&str> = Vec::new();
+        for (i, (a, b)) in std::iter::once(first).chain(fills[k].iter().copied()) {
+            let kf = kfs[i];
+            let root = accum_root(kf);
+            let before = have.len();
+            for t in kf.tracks.iter().filter(|t| bone_group(&t.node) == k) {
+                if have[..before].iter().any(|n| n.eq_ignore_ascii_case(&t.node)) {
+                    continue;
+                }
+                have.push(&t.node);
+                let mut d = t.data.window(a, b);
+                if root.is_some_and(|r| t.node.eq_ignore_ascii_case(r)) {
+                    strip_root_motion(&mut d, a);
+                }
+                tracks.push(KfTrack { node: t.node.clone(), ctrl: t.ctrl.clone(), data: shifted(&d, band_start(k) - a) });
             }
-            tracks.push(KfTrack { node: t.node.clone(), ctrl: t.ctrl.clone(), data: shifted(&d, band_start(k) - a) });
         }
     }
     let text_keys = vec![(0.0, "Idle: Start".to_string()), (band_start(4), "Idle: Stop".to_string())];
@@ -248,7 +283,7 @@ pub fn layered(kf: &KfSequence, slots: &[Slot; 4]) -> Option<(KfSequence, [Optio
 /// [`layered`] over several sources (see [`windows_over`]).
 pub fn layered_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> Option<(KfSequence, [Option<Band>; 4])> {
     let w = windows_over(kfs, slots);
-    layout_over(kfs, &w).map(|k| (k, bands(&w.map(|o| o.map(|(_, x)| x)), slots)))
+    layout_filled(kfs, &w, &fills_over(kfs, &w, slots)).map(|k| (k, bands(&w.map(|o| o.map(|(_, x)| x)), slots)))
 }
 
 /// A spec without its times and speeds: what the laid-out clip depends on, for a cache key.
@@ -562,5 +597,41 @@ mod tests {
         assert!(bip.data.trans.iter().all(|(_, v)| v[1] == 0.0), "{:?}", bip.data.trans);
         // One source is the old behaviour.
         assert_eq!(layered_over(&[&base], &parse_spec("WalkForward").unwrap()).map(|r| r.0.tracks.len()), layered(&base, &parse_spec("WalkForward").unwrap()).map(|r| r.0.tracks.len()));
+    }
+
+    /// A creature's `.kf` that keys a few bones of a group the base also keys: the bones it does not
+    /// key take the base's keys, in the same group's window; its own bones stay its own.
+    #[test]
+    fn a_bone_the_creature_does_not_key_takes_the_base_s_keys() {
+        // Spine and Head are both in one bone group; the base keys both, the creature only Head.
+        assert_eq!(bone_group("Bip01 Spine1"), bone_group("Bip01 Head"));
+        let mut base = kf();
+        base.text_keys = vec![(0.0, "Idle: Start".into()), (1.0, "Idle: Stop".into()), (10.0, "Hit: Start".into()), (11.0, "Hit: Stop".into())];
+        base.tracks = vec![track("Bip01 Spine1", &[0.0, 1.0, 10.0, 11.0]), track("Bip01 Head", &[0.0, 1.0, 10.0, 11.0])];
+        let mut own = kf();
+        own.text_keys = vec![(0.0, "Idle: Start".into()), (2.0, "Idle: Stop".into()), (5.0, "Hit: Start".into()), (6.0, "Hit: Stop".into())];
+        own.tracks = vec![track("bip01 head", &[0.0, 2.0, 5.0, 6.0])];
+        let kfs = [&base, &own];
+        for spec in ["Hit", "Idle"] {
+            let slots = parse_spec(spec).unwrap();
+            let (laid, _) = layered_over(&kfs, &slots).unwrap();
+            let k = bone_group("Bip01 Head");
+            let nodes: Vec<&str> = laid.tracks.iter().filter(|t| bone_group(&t.node) == k).map(|t| t.node.as_str()).collect();
+            assert_eq!(nodes.len(), 2, "{spec}: Head once, Spine from the base: {nodes:?}");
+            let head = laid.tracks.iter().find(|t| t.node.eq_ignore_ascii_case("bip01 head")).unwrap();
+            let spine = laid.tracks.iter().find(|t| t.node == "Bip01 Spine1").unwrap();
+            // Head is the creature's own window (5-6 for Hit, 0-2 for Idle), Spine the base's (10-11, 0-1).
+            let (own_w, base_w) = if spec == "Hit" { ((5.0, 6.0), (10.0, 11.0)) } else { ((0.0, 2.0), (0.0, 1.0)) };
+            let span = |t: &KfTrack| (t.data.rot.first().map(|k| k.0).unwrap(), t.data.rot.last().map(|k| k.0).unwrap());
+            let o = band_start(k);
+            assert_eq!(span(head), (o, o + own_w.1 - own_w.0), "{spec}");
+            assert_eq!(span(spine), (o, o + base_w.1 - base_w.0), "{spec}");
+        }
+        // The old layout (no fills) leaves Spine out.
+        let w = windows_over(&kfs, &parse_spec("Hit").unwrap());
+        assert_eq!(layout_over(&kfs, &w).unwrap().tracks.len(), 1);
+        // A creature that is the only source has nothing to fill from.
+        let (one, _) = layered_over(&[&own], &parse_spec("Hit").unwrap()).unwrap();
+        assert_eq!(one.tracks.len(), 1);
     }
 }

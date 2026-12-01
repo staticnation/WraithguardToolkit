@@ -234,6 +234,17 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `a_biped_creature_walks_by_the_base_and_acts_by_its_own` (`viewcore/src/anim.rs`); none in these
   crates. Written up for Robin in `patches/NOTES-FOR-ROBIN.md`.
 
+- `patches/0026-world-hull-pose-kf-hook.patch`: `LoadOpts::pose_kf` (`PoseKf`, `Option`, default `None`): the `.kf` a mesh's
+  hull is posed from, chosen by the embedder as `(vfs, mesh, biped) -> Option<KfSequence>`, `biped` being
+  `World::is_biped_mesh` (0025). Unset, `read_geometry` calls `kf_beside` as before. The picture of a Biped creature is
+  posed from the base animation's idle with the creature's own `.kf` over it, and the hull has to be built from the same
+  pose (18be, G7). The read beside the merge (18cr) cannot know which meshes are Biped yet and asks with `false`;
+  `load_geometry`, when a hook is set, drops the pre-read of each mesh that turns out Biped and reads it again with `true`
+  (the way 18ey drops a pre-read whose `anim_meshes` answer differs). Wraithguard sets it at connect to
+  `Models::pose_kf` (`viewcore/src/models.rs`) and gives `collision_payload` the same choice. Test:
+  `crates/gardenfell-world/tests/wraithguard.rs` `the_hull_pose_hook_is_asked_whether_the_mesh_is_biped`; Wraithguard's own,
+  `a_biped_hull_is_posed_by_the_base_idle_and_any_other_by_its_own_kf` (`viewcore/src/models.rs`). Not offered to Robin yet.
+
 ## File hashes (SHA-256)
 
 ```

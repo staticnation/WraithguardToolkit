@@ -1,7 +1,7 @@
 # Changelog
 
 
-## Unreleased
+## 5.0.7
 
 ### Fixed
 
@@ -118,6 +118,33 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Deleted records are written as the Construction Set writes them** (`plugin.rs` `cs_stub`; `r3.md` 1). A record a
+  master or an earlier plugin has, deleted by the patch: NAME and DELE only (SKIL and MGEF their INDX; a topic NAME,
+  DATA and DELE, its DATA one byte as the game's own files have it where the CS writes four; scripts and land
+  textures in full, as the CS keeps them; responses and start scripts in full then DELE; cells as before; land, path
+  grids and game settings keep their body, which the CS has no deleted form for or the reader needs). A record new
+  to the patch and deleted is left out of the file ("N records left out"); the journal keeps it, so undeleting it
+  before saving still works. Merge Objects writes the same.
+- **Undelete after a reload** (`editUndelete`, `Session::find_deleted`, `Editor::undelete`): a record the patch's stub
+  deletes opens in the record dialog as the plugins before it have it, with Undelete where Delete was; undeleting
+  takes the whole record back from the plugin before the deletion. Before, such a record could not be opened. Test:
+  `editor/undelete.test.js`, `tests/inplace.rs`.
+- **Verify: spells as the Construction Set loads them** (`verify.rs`; `r3.md` 2). No magnitude or no duration set to 1;
+  an ability, blight, disease or curse given range Self and area 0; a range the effect does not allow changed; a
+  magnitude over 100 capped for the effects flagged so. Ingredients are left alone, as the CS leaves them.
+- **A Biped creature's collision is posed as its picture is**: from the base animation's idle, under its own `.kf`.
+  The collision overlay and the Lua and physics shapes (`collision_payload`, `collision_tris`), and the world's own
+  hull read through a hook, Gardenfell patch 0026 (`LoadOpts::pose_kf`; unset, it reads as before).
+- **The base animation files from OpenMW's `settings.cfg`** (`viewcore::models`, `[Models]` `xbaseanim`,
+  `xbaseanimkf`, `xbaseanimfemale`, `baseanim`, `baseanimfemale`, `baseanimkna`; and Wraithguard's own
+  `xbaseanimkna`/`xbaseanimknakf` for the beast base, which OpenMW has no key for). Nothing set: the files as before.
+- **A creature `.kf` that keys a few bones of a group takes the base's keys for the rest** (`viewcore::anim`
+  `layout_filled`), as OpenMW blends its sources by node.
+- **The game controller moves through menus, dialogs and panels** (`49_wg_gamepad.js`): the D-pad moves focus to
+  the nearest control in its direction, A activates, B closes, left and right change a select or a number; a
+  focus ring shows while the pad leads, and the real pointer follows (`cursor_park`). Six new rows on the key
+  binding page. In a select, up and down now move focus (they changed the value). Test:
+  `editor/gamepad_nav.test.js`; the Keys panel goldens.
 - **The Editor's Preferences** (Transform menu): object move and rotate speeds, camera rotate, zoom and pan speeds,
   and the land brushes' strength, as multipliers (0.1 to 10, 1 = as before), kept with the Editor's other settings.
   The camera's apply while the Editor is on. View distance stays the viewport bar's; no autosave, since every edit
@@ -206,6 +233,11 @@
 
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
 
+- **The build summary is built with DOM calls** (slice A of the record and reference dialogs' chain, Static's
+  split of 2026-11-30, D6-D8): `WgUI.sectionsEl` beside the old string builder until the record dialog's last slice.
+  The reference dialog next (slice B, `drawRef`, `doorInputs`): a field's path no longer goes into an attribute
+  unescaped. 151 known places (was 153). Tests: `editor/ref_dom.test.js` (22 `ref_*` goldens), `editor/sections_dom.test.js` (the string and node forms side by side), ten new
+  `build_draw_*` goldens recorded on the old code.
 - **Slice 1: markup built with calls** (`ui/src/04_dom.js`, listed in `ui/ORDER` after `04_tx_markup.js`;
   `editor/harness.js` loads it for every test page; `editor/dom_helpers.test.js`). `wgEl` makes an element
   from a tag, attributes and children, `wgSet` replaces what an element holds (one swap, through a fragment),

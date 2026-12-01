@@ -1,0 +1,1082 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Created by"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "the patch (new)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefBase",
+       "title": "The base record this places"
+      },
+      "c": [
+       "Base record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefRevertAll",
+       "title": "Take this new reference back out of the patch"
+      },
+      "c": [
+       "Remove from the patch"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "A reference the patch adds: numbered on from the patch's own when it is written."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edSecBar"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edFieldFilter",
+     "placeholder": "Find a field…",
+     "spellcheck": "false",
+     "title": "Shows the fields whose name or value has this in it, their groups opened"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "1",
+     "title": "Open every group"
+    },
+    "c": [
+     "⊞"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "0",
+     "title": "Fold every group"
+    },
+    "c": [
+     "⊟"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec edited",
+   "data-sec": "REF:own",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Ownership ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDot",
+       "title": "Changes are waiting here"
+      },
+      "c": [
+       "●"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<script data-hostile=\"1\">1</script>",
+             "checked": false
+            }
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was \"</td></tr></table></div><td data-hostile=\\\"1\\\">\""
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "owner",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner_faction"
+          },
+          "c": [
+           "Faction"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner_faction",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<b data-hostile=\"1\">x</b>",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner_faction"
+          },
+          "c": [
+           "Faction"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner_faction",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "\" data-hostile=\"1\" x=\"",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "' data-hostile='1' x='",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner_faction"
+          },
+          "c": [
+           "Faction"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner_faction",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "</td></tr></table></div><td data-hostile=\"1\">",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<script data-hostile=\"1\">1</script>",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner_faction"
+          },
+          "c": [
+           "Faction"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner_faction",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "a&b&amp;c&#60;",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner_faction"
+          },
+          "c": [
+           "Faction"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner_faction",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "javascript:void(0)//",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "owner"
+          },
+          "c": [
+           "Owner"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "owner",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "line oneline two",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "REF:lock",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Lock & trap"
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "key"
+          },
+          "c": [
+           "Key"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "key",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<b data-hostile=\"1\">x</b>",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "REF:state",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "State"
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "moved_cell"
+          },
+          "c": [
+           "Moved to cell"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-kind": "grid",
+             "data-rpath": "moved_cell",
+             "placeholder": "x, y",
+             "spellcheck": "false",
+             "type": "text"
+            },
+            "p": {
+             "value": "<img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\"",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec edited",
+   "data-sec": "REF:other",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Other ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDot",
+       "title": "Changes are waiting here"
+      },
+      "c": [
+       "●"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edited"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "a&b&amp;c&#60;"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "label",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "data-door": "on",
+               "type": "checkbox"
+              },
+              "p": {
+               "value": "on",
+               "checked": true
+              }
+             },
+             " Teleport"
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "data-door-box": ""
+            },
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-door": "cell",
+               "list": "edRooms",
+               "placeholder": "Cell (empty: the exterior)",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "' data-hostile='1' x='",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edRooms"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "Balmora, Temple",
+                 "selected": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "edVec"
+              },
+              "c": [
+               {
+                "t": "span",
+                "a": {
+                 "class": "from"
+                },
+                "c": [
+                 "X"
+                ]
+               },
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-door": "p",
+                 "data-i": "0",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "1",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "edVec"
+              },
+              "c": [
+               {
+                "t": "span",
+                "a": {
+                 "class": "from"
+                },
+                "c": [
+                 "Y"
+                ]
+               },
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-door": "p",
+                 "data-i": "1",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "2",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "edVec"
+              },
+              "c": [
+               {
+                "t": "span",
+                "a": {
+                 "class": "from"
+                },
+                "c": [
+                 "Z"
+                ]
+               },
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-door": "p",
+                 "data-i": "2",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "3",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "edVec"
+              },
+              "c": [
+               {
+                "t": "span",
+                "a": {
+                 "class": "from",
+                 "title": "Which way the player faces, degrees clockwise from north"
+                },
+                "c": [
+                 "⦟"
+                ]
+               },
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-door": "face",
+                 "step": "any",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "0",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "div",
+              "a": {
+               "class": "edVec"
+              },
+              "c": [
+               {
+                "t": "button",
+                "a": {
+                 "class": "btn sm",
+                 "data-door": "view",
+                 "title": "The view's pivot, facing the way the view looks, in the cell on screen"
+                },
+                "c": [
+                 "From the view"
+                ]
+               },
+               {
+                "t": "button",
+                "a": {
+                 "class": "btn sm",
+                 "data-door": "go",
+                 "title": "Go to where it leads"
+                },
+                "c": [
+                 "Go there"
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "was {\"translation\":[1,2,3],\"rotation\":[0,0,0],\"cell\":\"javascript:void(0)//\"}"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-rrevert": "a&b&amp;c&#60;",
+             "title": "Drop this change"
+            },
+            "c": [
+             "↶"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -155,11 +155,28 @@ pub struct LoadOpts {
     /// counts that do not need a mesh (actors, corpses) are kept; `mesh_wanted` still
     /// says how many meshes the world places.
     pub geometry: bool,
+    /// Wraithguard (0026): the `.kf` a mesh's hull is posed from, chosen by the embedder
+    /// (`None`, the default: [`kf_beside`], the mesh's own, as before). See [`PoseKf`].
+    pub pose_kf: Option<PoseKf>,
+}
+
+/// Wraithguard (0026): `(vfs, mesh, biped) -> the .kf to pose the mesh's hull with`. `biped` is
+/// [`World::is_biped_mesh`] for the mesh, which the geometry read beside the merge cannot know
+/// yet: it asks with `false`, and `load_geometry` reads again, with the answer, each mesh that
+/// turns out Biped. A picture of a Biped creature is posed from the base animation's idle with
+/// the creature's own `.kf` over it, and the hull has to be built from the same pose (18be, G7).
+#[derive(Clone)]
+pub struct PoseKf(pub std::sync::Arc<dyn Fn(&Vfs, &str, bool) -> Option<nif::KfSequence> + Send + Sync>);
+
+impl std::fmt::Debug for PoseKf {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PoseKf(..)")
+    }
 }
 
 impl Default for LoadOpts {
     fn default() -> Self {
-        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true }
+        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None }
     }
 }
 
@@ -1584,11 +1601,11 @@ impl World {
         let mut n_refs: u64 = 0;
         let pre: HashMap<String, GeomRead> = std::thread::scope(|sc| {
             let reader = (!pre_list.is_empty()).then(|| {
-                let (pa, pl, ck) = (&pre_anim, &pre_list, &clock);
+                let (pa, pl, ck, pk) = (&pre_anim, &pre_list, &clock, opts.pose_kf.as_ref());
                 sc.spawn(move || {
                     let t = std::time::Instant::now();
                     let v = pool::par_map(pl, |_, m| {
-                        read_geometry(vfs, m, pa.contains(&m.replace('\\', "/").to_ascii_lowercase()), ck)
+                        read_geometry(vfs, m, pa.contains(&m.replace('\\', "/").to_ascii_lowercase()), ck, pk, false)
                     });
                     (v, t.elapsed().as_millis())
                 })
@@ -2162,7 +2179,7 @@ impl World {
         // Round 18ax: every leveled list draws as its creatures' one mesh, or the marker.
         crate::records::resolve_leveled(&mut w.objects);
 
-        w.load_geometry(vfs, pre, &pre_anim, &clock, opts.geometry);
+        w.load_geometry(vfs, pre, &pre_anim, &clock, opts.geometry, opts.pose_kf.as_ref());
         w.stats.mesh_pre = pre_list.len();
         w.stats.ms_geometry_list = ms_geometry_list;
         w.stats.ms_geometry_read = ms_geometry_read;
@@ -2271,6 +2288,7 @@ impl World {
         pre_anim: &std::collections::HashSet<String>,
         clock: &GeomClock,
         read: bool,
+        pose: Option<&PoseKf>,
     ) {
         /* Round 18ey: the pre-read decided whether to bind each mesh's `.kf` from the
            *superset* of definitions, because it runs beside the merge and has to. Where
@@ -2283,6 +2301,8 @@ impl World {
         pre.retain(|k, _| {
             let key = k.replace('\\', "/");
             pre_anim.contains(&key) == self.anim_meshes.contains(&key)
+                // Wraithguard (0026): the pre-read asked the hook with `biped` false.
+                && !(pose.is_some() && self.is_biped_mesh(&key))
         });
         let t = std::time::Instant::now();
         let mut used: Vec<String> = Vec::new();
@@ -2338,7 +2358,7 @@ impl World {
         let todo: Vec<String> = used.iter().filter(|m| !pre.contains_key(&m.to_ascii_lowercase())).cloned().collect();
         self.stats.mesh_late = todo.len();
         let now: Vec<GeomRead> = pool::par_map(&todo, |_, mesh| {
-            read_geometry(vfs, mesh, self.anim_meshes.contains(&mesh.replace('\\', "/").to_ascii_lowercase()), clock)
+            read_geometry(vfs, mesh, self.anim_meshes.contains(&mesh.replace('\\', "/").to_ascii_lowercase()), clock, pose, self.is_biped_mesh(mesh))
         });
         for (m, r) in todo.iter().zip(now) {
             pre.insert(m.to_ascii_lowercase(), r);
@@ -2382,7 +2402,7 @@ impl World {
 /// function so it can run beside the merge (round 18cr).
 type GeomRead = (u8, Option<nif::MeshGeom>);
 
-fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock) -> GeomRead {
+fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock, pose: Option<&PoseKf>, biped: bool) -> GeomRead {
     let t = std::time::Instant::now();
     let Some(p) = vfs.resolve_mesh(mesh) else { return (1u8, None) };
     let Some(buf) = vfs.load(&p) else { return (1u8, None) };
@@ -2402,7 +2422,10 @@ fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock) -> Ge
        (18be, G7), so the two move together or not at all - and the picture's half is per
        reference rather than per mesh. See the note in `mesh_payload`. */
     let t = std::time::Instant::now();
-    let kf = kf_beside(vfs, mesh);
+    let kf = match pose {
+        Some(p) => (p.0)(vfs, mesh, biped),
+        None => kf_beside(vfs, mesh),
+    };
     clock.add(&clock.ns_kf, t);
     let t = std::time::Instant::now();
     let out = match nif::parse_with_kf(&buf, kf.as_ref()) {

@@ -1,0 +1,615 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Vault"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Created by"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "the patch (new)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefBase",
+       "title": "The base record this places"
+      },
+      "c": [
+       "Base record"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRefRevertAll",
+       "title": "Take this new reference back out of the patch"
+      },
+      "c": [
+       "Remove from the patch"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "A reference the patch adds: numbered on from the patch's own when it is written."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edSecBar"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edFieldFilter",
+     "placeholder": "Find a field…",
+     "spellcheck": "false",
+     "title": "Shows the fields whose name or value has this in it, their groups opened"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "1",
+     "title": "Open every group"
+    },
+    "c": [
+     "⊞"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "data-secall": "0",
+     "title": "Fold every group"
+    },
+    "c": [
+     "⊟"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edSec",
+   "data-sec": "REF:place",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "title": "Fold or open"
+    },
+    "c": [
+     "Placement"
+    ]
+   },
+   {
+    "t": "table",
+    "a": {
+     "class": "edFields edT"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "translation"
+          },
+          "c": [
+           "Position"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "X"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "0",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "1",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Y"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "1",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "2",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Z"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "translation",
+               "data-s": "-1",
+               "title": "Move back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "2",
+               "data-vec": "translation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "3",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "translation",
+               "data-s": "1",
+               "title": "Move on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "rotation"
+          },
+          "c": [
+           "Rotation (°)"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "X"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "rotation",
+               "data-s": "-1",
+               "title": "Turn back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "0",
+               "data-vec": "rotation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "0",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "0",
+               "data-nudge": "rotation",
+               "data-s": "1",
+               "title": "Turn on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Y"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "rotation",
+               "data-s": "-1",
+               "title": "Turn back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "1",
+               "data-vec": "rotation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "0",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "1",
+               "data-nudge": "rotation",
+               "data-s": "1",
+               "title": "Turn on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           },
+           {
+            "t": "div",
+            "a": {
+             "class": "edVec"
+            },
+            "c": [
+             {
+              "t": "span",
+              "a": {
+               "class": "from"
+              },
+              "c": [
+               "Z"
+              ]
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "rotation",
+               "data-s": "-1",
+               "title": "Turn back (Shift: more)"
+              },
+              "c": [
+               "−"
+              ]
+             },
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-i": "2",
+               "data-vec": "rotation",
+               "step": "any",
+               "type": "number"
+              },
+              "p": {
+               "value": "0",
+               "checked": false
+              }
+             },
+             {
+              "t": "button",
+              "a": {
+               "class": "btn dim ic",
+               "data-i": "2",
+               "data-nudge": "rotation",
+               "data-s": "1",
+               "title": "Turn on (Shift: more)"
+              },
+              "c": [
+               "+"
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": ""
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "k",
+           "title": "scale"
+          },
+          "c": [
+           "Scale"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "class": "fld",
+             "data-rpath": "scale",
+             "max": "2",
+             "min": "0.5",
+             "placeholder": "1",
+             "spellcheck": "false",
+             "step": "any",
+             "type": "number"
+            },
+            "p": {
+             "value": "1",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

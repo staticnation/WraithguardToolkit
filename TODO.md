@@ -13,12 +13,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **Weapon type above 13:** the `tes3` crate reads it as type 0 with no error (as the CS forces it), so the
   original value cannot be seen to warn about; it would need the raw WPDT bytes.
-- **Saving:** a deleted record keeps its body. The CS writes a stub (`r2_load_prefs.md` 4: NAME and DELE for most;
-  SKIL and MGEF their INDX; INFO and SSCR the whole body; DIAL NAME, DATA, DELE, its DATA length unsettled; CELL the
-  whole cell after DELE; LAND and PGRD none). A stub would lose the body of a record deleted and undeleted before
-  saving, so it waits on keeping that body elsewhere.
-- **Spells' effects:** whether the CS forces no-magnitude and no-duration effects to 1 for SPEL as for ENCH and ALCH
-  was not found.
 - **Path grids:** a batch "Test/Fix all path grids" (the CS's "Fixed %i pathgrids with invalid points").
 - **Script compiler:** the CS's statement-form id checks (topic, script, sound, item, spell, faction, region, race,
   cell must exist) are mostly the Editor compiler's errors already; not compared one by one (`r1_signatures.tsv`).
@@ -27,11 +21,17 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Needs the engine: a deleted flag on `editTopic`'s responses (to mark them red), a plugin's master flag
     (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
     starts OpenMW in a cell, not at a position and facing).
-  - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report. The CS's field of
-    view was not found in Ghidra (its frustum is set through a virtual call), so CSSE's 53.13 and the Editor's 48
-    degrees vertical are not compared.
-- **The CS's duplicate** (`r2_load_prefs.md` 7): it has no copy and paste of references, only duplicate in place of
-  every selected reference (keeping position, rotation and scale, not owner data); its key was not read.
+  - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report.
+- **For Static: the CS's keys** (`r3.md` 4, read from its render window's key handler; it has no accelerator
+  table). Ctrl+C copies the selected references, Ctrl+X cuts (not door or travel markers, nor blocked ones), Ctrl+V
+  pastes all of them in front of the camera, Ctrl+Shift+V pastes the first, Ctrl+D duplicates the first selected.
+  The Editor follows Static's choices of 2026-11-30 instead (Ctrl+Shift+V pastes in place, Ctrl+D on top, a paste
+  under the pointer): change to the CS's or keep.
+- **For Static: the field of view.** The CS's render window is a fixed frustum, 53.13 degrees horizontal (half-width
+  0.5 at distance 1, near plane 12, far the view distance; `r3.md` 3), as CSSE says; the Editor's is 48 degrees
+  vertical. Match the CS's in the Editor, or keep. The game's own was not found (its only FOV key is the werewolf's).
+- **Weapon types 128-255** are negative to the CS and the game (a signed compare against 14), so neither forces them
+  to 0; what the game then does with one was not read.
 - **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed
   multipliers are tested in the page tests only.
 - **`tests/boot.js`** is not run here (no `wg-view-serve`): CI runs it.
@@ -40,10 +40,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 153 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 10 of them.
-  - The build summary (`50_wg_editor_build.js` `drawBuild`) is built by `WgUI.sectionsHtml`, which other views
-    use: convert it with them.
+- **The innerHTML lint's 151 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
+  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them.
+  - The record and reference dialogs' chain: slices C1, C2 (DOM-API-PLAN, Next; Static's split, D6-D8).
+  - The taint sweep reports 9 flows that throw where the plan's table says 5 (`build_dom` and `ref_dom` among them, by design): find the others.
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
   - Left as literals for now: Land's texture tip card, the Load order hint and clears, Workflow's "Reading..."
@@ -67,12 +67,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Creature animation (Preview)
 
-- The `xbase_anim` file is hard-coded (also in `viewcore::npc`); OpenMW takes it from `settings.cfg`
-  `[Models] xbaseanim`/`xbaseanimkf`.
-- A creature's collision hull (`gardenfell-world` `kf_beside`) is posed from its own `.kf` while its picture uses
-  the base's idle: the same pose should build both.
-- A creature `.kf` that keys a few bones of a group the base also keys should get the base's keys for the rest
-  (OpenMW blends by node).
+- A Biped creature's collision hull is posed from its own `.kf` while its picture uses the base's idle:
+  `gardenfell-world` `read_geometry` (`kf_beside`, vendored: a patch under `gardenfell/patches/` taking the
+  configured base, `viewcore::models::Models`) and `collision_payload` in `commands.rs` (the collision overlay:
+  needs the world passed in).
+- A female NPC keeps `xbase_anim` unless `settings.cfg` names `xbaseanimfemale` (OpenMW's default is
+  `xbase_anim_female.nif`): decide whether to follow OpenMW's default where that file exists.
+- A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length.
 - Walk velocity: OpenMW takes it between the last `Loop Start`/`Start` and `Loop Stop`/`Stop` keys,
   interpolated; ours uses the translation keys inside that window.
 - Not tried on real data: a Dremora's, a spider's, the magic archer daedra's `.kf`
@@ -171,8 +172,7 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## Controllers
 
-- D-pad focus navigation for the menus; move the real pointer where the system allows (Tauri
-  `set_cursor_position`).
+- Try the menus' D-pad navigation (`49_wg_gamepad.js` `navScope`) with a real pad: tested in the page tests only.
 
 ## After 5.0
 

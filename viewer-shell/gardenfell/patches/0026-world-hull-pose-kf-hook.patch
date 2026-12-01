@@ -1,0 +1,162 @@
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+index 1397e5f..49dc5ec 100644
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -155,11 +155,28 @@ pub struct LoadOpts {
+     /// counts that do not need a mesh (actors, corpses) are kept; `mesh_wanted` still
+     /// says how many meshes the world places.
+     pub geometry: bool,
++    /// Wraithguard (0026): the `.kf` a mesh's hull is posed from, chosen by the embedder
++    /// (`None`, the default: [`kf_beside`], the mesh's own, as before). See [`PoseKf`].
++    pub pose_kf: Option<PoseKf>,
++}
++
++/// Wraithguard (0026): `(vfs, mesh, biped) -> the .kf to pose the mesh's hull with`. `biped` is
++/// [`World::is_biped_mesh`] for the mesh, which the geometry read beside the merge cannot know
++/// yet: it asks with `false`, and `load_geometry` reads again, with the answer, each mesh that
++/// turns out Biped. A picture of a Biped creature is posed from the base animation's idle with
++/// the creature's own `.kf` over it, and the hull has to be built from the same pose (18be, G7).
++#[derive(Clone)]
++pub struct PoseKf(pub std::sync::Arc<dyn Fn(&Vfs, &str, bool) -> Option<nif::KfSequence> + Send + Sync>);
++
++impl std::fmt::Debug for PoseKf {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str("PoseKf(..)")
++    }
+ }
+ 
+ impl Default for LoadOpts {
+     fn default() -> Self {
+-        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true }
++        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None }
+     }
+ }
+ 
+@@ -1584,11 +1601,11 @@ impl World {
+         let mut n_refs: u64 = 0;
+         let pre: HashMap<String, GeomRead> = std::thread::scope(|sc| {
+             let reader = (!pre_list.is_empty()).then(|| {
+-                let (pa, pl, ck) = (&pre_anim, &pre_list, &clock);
++                let (pa, pl, ck, pk) = (&pre_anim, &pre_list, &clock, opts.pose_kf.as_ref());
+                 sc.spawn(move || {
+                     let t = std::time::Instant::now();
+                     let v = pool::par_map(pl, |_, m| {
+-                        read_geometry(vfs, m, pa.contains(&m.replace('\\', "/").to_ascii_lowercase()), ck)
++                        read_geometry(vfs, m, pa.contains(&m.replace('\\', "/").to_ascii_lowercase()), ck, pk, false)
+                     });
+                     (v, t.elapsed().as_millis())
+                 })
+@@ -2162,7 +2179,7 @@ impl World {
+         // Round 18ax: every leveled list draws as its creatures' one mesh, or the marker.
+         crate::records::resolve_leveled(&mut w.objects);
+ 
+-        w.load_geometry(vfs, pre, &pre_anim, &clock, opts.geometry);
++        w.load_geometry(vfs, pre, &pre_anim, &clock, opts.geometry, opts.pose_kf.as_ref());
+         w.stats.mesh_pre = pre_list.len();
+         w.stats.ms_geometry_list = ms_geometry_list;
+         w.stats.ms_geometry_read = ms_geometry_read;
+@@ -2271,6 +2288,7 @@ impl World {
+         pre_anim: &std::collections::HashSet<String>,
+         clock: &GeomClock,
+         read: bool,
++        pose: Option<&PoseKf>,
+     ) {
+         /* Round 18ey: the pre-read decided whether to bind each mesh's `.kf` from the
+            *superset* of definitions, because it runs beside the merge and has to. Where
+@@ -2283,6 +2301,8 @@ impl World {
+         pre.retain(|k, _| {
+             let key = k.replace('\\', "/");
+             pre_anim.contains(&key) == self.anim_meshes.contains(&key)
++                // Wraithguard (0026): the pre-read asked the hook with `biped` false.
++                && !(pose.is_some() && self.is_biped_mesh(&key))
+         });
+         let t = std::time::Instant::now();
+         let mut used: Vec<String> = Vec::new();
+@@ -2338,7 +2358,7 @@ impl World {
+         let todo: Vec<String> = used.iter().filter(|m| !pre.contains_key(&m.to_ascii_lowercase())).cloned().collect();
+         self.stats.mesh_late = todo.len();
+         let now: Vec<GeomRead> = pool::par_map(&todo, |_, mesh| {
+-            read_geometry(vfs, mesh, self.anim_meshes.contains(&mesh.replace('\\', "/").to_ascii_lowercase()), clock)
++            read_geometry(vfs, mesh, self.anim_meshes.contains(&mesh.replace('\\', "/").to_ascii_lowercase()), clock, pose, self.is_biped_mesh(mesh))
+         });
+         for (m, r) in todo.iter().zip(now) {
+             pre.insert(m.to_ascii_lowercase(), r);
+@@ -2382,7 +2402,7 @@ impl World {
+ /// function so it can run beside the merge (round 18cr).
+ type GeomRead = (u8, Option<nif::MeshGeom>);
+ 
+-fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock) -> GeomRead {
++fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock, pose: Option<&PoseKf>, biped: bool) -> GeomRead {
+     let t = std::time::Instant::now();
+     let Some(p) = vfs.resolve_mesh(mesh) else { return (1u8, None) };
+     let Some(buf) = vfs.load(&p) else { return (1u8, None) };
+@@ -2402,7 +2422,10 @@ fn read_geometry(vfs: &Vfs, mesh: &str, animates: bool, clock: &GeomClock) -> Ge
+        (18be, G7), so the two move together or not at all - and the picture's half is per
+        reference rather than per mesh. See the note in `mesh_payload`. */
+     let t = std::time::Instant::now();
+-    let kf = kf_beside(vfs, mesh);
++    let kf = match pose {
++        Some(p) => (p.0)(vfs, mesh, biped),
++        None => kf_beside(vfs, mesh),
++    };
+     clock.add(&clock.ns_kf, t);
+     let t = std::time::Instant::now();
+     let out = match nif::parse_with_kf(&buf, kf.as_ref()) {
+diff --git a/crates/gardenfell-world/tests/wraithguard.rs b/crates/gardenfell-world/tests/wraithguard.rs
+index 902cae6..1315961 100644
+--- a/crates/gardenfell-world/tests/wraithguard.rs
++++ b/crates/gardenfell-world/tests/wraithguard.rs
+@@ -73,3 +73,53 @@ fn a_deleted_kind_gives_way_to_the_other() {
+     assert_eq!(w.models.get("x").map(String::as_str), Some("m\\cup.nif"));
+     let _ = std::fs::remove_dir_all(&dir);
+ }
++
++/// Patch 0026: `LoadOpts::pose_kf` is asked, for each mesh whose hull is read, whether it is a
++/// Biped creature's - the answer the pre-read beside the merge could not have - and with it unset
++/// the read is as it always was (`kf_beside`).
++#[test]
++fn the_hull_pose_hook_is_asked_whether_the_mesh_is_biped() {
++    use gardenfell_world::world::PoseKf;
++    use std::sync::{Arc, Mutex};
++    let dir = tmp("posekf");
++    let flag = |f: u32| f.to_le_bytes();
++    let crea = |id: &[u8], mesh: &[u8], f: u32| record(b"CREA", &[(b"NAME", id), (b"MODL", mesh), (b"FLAG", &flag(f)), (b"NPDT", &[0u8; 96])]);
++    let frmr = |n: u32, id: &[u8]| {
++        [record_sub(b"FRMR", &n.to_le_bytes()), record_sub(b"NAME", id), record_sub(b"DATA", &[0u8; 24])].concat()
++    };
++    let mut cell = record(b"CELL", &[(b"NAME", b"wgroom\0"), (b"DATA", &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])]);
++    // The references are subrecords of the cell record: rebuild it with them appended.
++    let refs = [frmr(1, b"wg_bip\0"), frmr(2, b"wg_plain\0")].concat();
++    let body_len = (cell.len() - 16 + refs.len()) as u32;
++    cell[4..8].copy_from_slice(&body_len.to_le_bytes());
++    cell.extend(refs);
++    let p = write(&dir, "A.esp", &[header(), crea(b"wg_bip\0", b"r\\bip.nif\0", 1), crea(b"wg_plain\0", b"r\\plain.nif\0", 0), cell]);
++    let data = dir.join("data");
++    std::fs::create_dir_all(data.join("meshes/r")).unwrap();
++    std::fs::write(data.join("meshes/r/bip.nif"), b"not a nif").unwrap();
++    std::fs::write(data.join("meshes/r/plain.nif"), b"not a nif").unwrap();
++    let vfs = Vfs::with_roots(&[("data".to_string(), data)]);
++
++    let calls: Arc<Mutex<Vec<(String, bool)>>> = Default::default();
++    let seen = calls.clone();
++    let pose_kf = Some(PoseKf(Arc::new(move |v, mesh, biped| {
++        seen.lock().unwrap().push((mesh.to_ascii_lowercase(), biped));
++        gardenfell_world::world::kf_beside(v, mesh)
++    })));
++    let w = World::load_with(&[p.clone()], &vfs, false, &LoadOpts { pose_kf, ..LoadOpts::default() });
++    assert!(w.is_biped_mesh("r\\bip.nif") && !w.is_biped_mesh("r\\plain.nif"));
++    let calls = calls.lock().unwrap();
++    assert!(calls.iter().any(|(m, b)| m == "r\\bip.nif" && *b), "a Biped mesh is asked with true: {calls:?}");
++    assert!(!calls.iter().any(|(m, b)| m == "r\\plain.nif" && *b), "a plain one never is: {calls:?}");
++    assert!(calls.iter().any(|(m, _)| m == "r\\plain.nif"), "and it is asked: {calls:?}");
++    // Unset: the same world, no hook to ask.
++    let plain = World::load_with(&[p], &vfs, false, &LoadOpts::default());
++    assert_eq!((plain.stats.mesh_wanted, plain.stats.meshes), (w.stats.mesh_wanted, w.stats.meshes));
++}
++
++fn record_sub(tag: &[u8; 4], d: &[u8]) -> Vec<u8> {
++    let mut o = tag.to_vec();
++    o.extend_from_slice(&(d.len() as u32).to_le_bytes());
++    o.extend_from_slice(d);
++    o
++}
