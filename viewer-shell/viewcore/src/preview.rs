@@ -489,7 +489,8 @@ fn link_json(l: &crate::nif::AnimLink) -> String {
         None => "null".to_string(),
     };
     format!(
-        "{{\"pre\":{},\"preS\":{},\"local\":{},\"localS\":{},\"flags\":{},\"freq\":{},\"phase\":{},\"start\":{},\"stop\":{},\"rot\":[{}],\"xyz\":{},\"xyzOrder\":{},\"trans\":[{}],\"scale\":{}}}",
+        "{{\"name\":{},\"pre\":{},\"preS\":{},\"local\":{},\"localS\":{},\"flags\":{},\"freq\":{},\"phase\":{},\"start\":{},\"stop\":{},\"rot\":[{}],\"xyz\":{},\"xyzOrder\":{},\"trans\":[{}],\"scale\":{}}}",
+        json_str(&l.name),
         m12(&l.pre.0),
         num(l.pre.1),
         m12(&l.local.0),
@@ -591,4 +592,56 @@ pub fn anims_json(parts: &[crate::nif::DrawPart]) -> String {
     }
     out.push(']');
     if any { out } else { String::new() }
+}
+
+/// A node's name as a JSON string (quotes, backslashes and control characters escaped).
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+#[cfg(test)]
+mod link_name_tests {
+    use super::*;
+
+    fn link(name: &str) -> crate::nif::AnimLink {
+        crate::nif::AnimLink {
+            pre: crate::nif::identity(),
+            local: crate::nif::identity(),
+            ctrl: Default::default(),
+            data: Default::default(),
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_link_carries_its_node_s_name() {
+        let j = link_json(&link("Bip01 Head"));
+        assert!(j.starts_with("{\"name\":\"Bip01 Head\",\"pre\":"), "{j}");
+        assert!(j.contains("\"scale\":"), "the rest of the link is still written: {j}");
+    }
+
+    #[test]
+    fn the_name_is_escaped_and_bones_carry_it_too() {
+        let j = link_json(&link("a\"b\\c"));
+        assert!(j.contains("\"name\":\"a\\\"b\\\\c\""), "{j}");
+        let b = crate::nif::BoneAnim {
+            name: "Bip01 Head".to_string(),
+            chain: vec![link("Bip01 Spine"), link("Bip01 Head")],
+            post: crate::nif::identity(),
+            trafo: crate::nif::identity(),
+        };
+        let bj = bones_json(&[b]);
+        assert!(bj.contains("\"name\":\"Bip01 Spine\"") && bj.contains("\"name\":\"Bip01 Head\""), "{bj}");
+    }
 }

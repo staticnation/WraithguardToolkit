@@ -360,13 +360,13 @@ function animVisibleAt(anim, secs){
 /** Hidden: every vertex to one point, so no pass (colour, depth, shadow) draws it. */
 const ANIM_HIDDEN=new Float32Array([0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1]);
 
-function animMatrixAt(anim, secs, from, f){
+function animMatrixAt(anim, secs, from, f, turn){
   if(anim && anim.vis && anim.vis.length && !animVisibleAt(anim, secs)) return ANIM_HIDDEN;
   if(!anim || !anim.nodes || !anim.nodes.length) return ANIM_IDENT;
   let m=[1,0,0,0,1,0,0,0,1,0,0,0], s=1, j=0;
   // Not blending: through the nodes kept this frame (`animChainCached`).
   if(!(from && f<1)){
-    const c=animChainCached(anim, secs); m=c.m; s=c.s;
+    const c=animChainCached(anim, secs, turn); m=c.m; s=c.s;
     return new Float32Array([m[0]*s,m[3]*s,m[6]*s,0, m[1]*s,m[4]*s,m[7]*s,0, m[2]*s,m[5]*s,m[8]*s,0, m[9],m[10],m[11],1]);
   }
   for(const L of anim.nodes){
@@ -404,9 +404,9 @@ function animChainTS(nodes, secs, from, f){
 
 /** Every bone's skinning matrix at `secs`: its chain, then the still tail down to the
  *  bone, then the skin-to-bone transform. */
-function skinBoneMats(skin, secs, from, f){
+function skinBoneMats(skin, secs, from, f, turn){
   const T=skinTree(skin);
-  skinTreePose(T, secs);
+  skinTreePose(T, secs, turn);
   // Blending (a few tenths of a second after an animation changes; 78_wg_animblend.js `begin`).
   if(from && f<1) return skinBlended(skin, T, secs, from, f);
   /* Wraithguard (Static 2026-11-23: "fps drop when actors are moving"): each node once. A bone's
@@ -424,20 +424,62 @@ function skinBoneMats(skin, secs, from, f){
 }
 /** Each node of a skin's tree at `secs` into `T.out`: kept from another part of the same
  *  actor at the same moment where there is one (`SKIN_NODES`). */
-function skinTreePose(T, secs){
+function skinTreePose(T, secs, turn){
   const N=T.nodes, out=T.out;
+  /* A head turn (`turn`, one batch's, see `setBoneTurn`): the named node and every node under it
+     are this batch's own - worked out here and not kept in `SKIN_NODES`, which other actors with
+     the same skeleton read. The nodes above it stay shared. */
+  let hot=null;
+  if(turn){
+    if(!T.hotFor || T.hotFor!==turn.name){ T.hotFor=turn.name; T.isTurn=N.map(nd=>isTurnNode(nd.L, turn)); }
+    hot=T.hot||(T.hot=new Uint8Array(N.length));
+    hot.fill(0);
+  }
   for(let k=0;k<N.length;k++){
     const nd=N[k];
-    const c=SKIN_NODES.get(nd.sig);
-    if(c && c.t===secs){ out[k]=c; continue; }
+    const own=!!hot && (T.isTurn[k] || (nd.parent>=0 && hot[nd.parent]===1));
+    if(own) hot[k]=1;
+    else{
+      const c=SKIN_NODES.get(nd.sig);
+      if(c && c.t===secs){ out[k]=c; continue; }
+    }
     const par=nd.parent<0? SKIN_ROOT : out[nd.parent], L=nd.L;
-    const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
     const a=animNodeAt(L,secs);
-    const r=mulTS(pre.m,pre.s,a.m,a.s);
+    let r;
+    if(own && T.isTurn[k]) r=turnedNode(par, L, a, turn);
+    else{
+      const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
+      r=mulTS(pre.m,pre.s,a.m,a.s);
+    }
     r.t=secs;
     out[k]=r;
-    SKIN_NODES.set(nd.sig, r);
+    if(!own) SKIN_NODES.set(nd.sig, r);
   }
+}
+/** Wraithguard (NPC head tracking): whether a link is the node a turn names ("Bip01 Head", any case). */
+function isTurnNode(L, turn){
+  if(!L || !L.name) return false;
+  if(L._ln===undefined) L._ln=String(L.name).toLowerCase();
+  return L._ln===turn.name;
+}
+/** A turn as a row-major 3x3: the yaw about the node's Z (up) axis, then the pitch about its X. */
+function turnRot(yaw, pitch){
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  return mul3x3([1,0,0, 0,cp,-sp, 0,sp,cp], [cy,-sy,0, sy,cy,0, 0,0,1]);
+}
+/** A node posed with a turn: its local transform (the still part before it, then its motion) with the
+ *  turn left-multiplied onto the rotation, the node's own place under its parent kept. */
+function turnedNode(par, L, a, turn){
+  const q=mulTS(L.pre, L.preS==null? 1 : +L.preS, a.m, a.s);
+  const rm=mul3x3(turn.rot, q.m);
+  q.m=[rm[0],rm[1],rm[2],rm[3],rm[4],rm[5],rm[6],rm[7],rm[8],q.m[9],q.m[10],q.m[11]];
+  return mulTS(par.m,par.s,q.m,q.s);
+}
+/** Whether a skinned part's bones or a rigid part's chain pass through a node of this (lowercase) name. */
+function partHasNode(skin, anim, name){
+  const has=L=>L && L.name && String(L.name).toLowerCase()===name;
+  if(skin && skin.bones && skin.bones.some(b=>(b.chain||[]).some(has))) return true;
+  return !!(anim && anim.nodes && anim.nodes.some(has));
 }
 /** Wraithguard: the bones mid-blend, node by node as well (Static 2026-11-23: "could still use
  *  optimization to be more fluid"). A bone's `from` is its chain's old pose link by link, or
@@ -485,7 +527,7 @@ function skinBlended(skin, T, secs, from, f){
 /** Wraithguard: a rigid part's chain at `secs` through the same nodes (`SKIN_NODES`): a head
  *  or a held weapon under the skeleton's nodes takes them from the body's skin, worked out
  *  once this frame. The chain's numbers (`_sigs`) are found once a part. */
-function animChainCached(anim, secs){
+function animChainCached(anim, secs, turn){
   const nodes=anim.nodes;
   if(!anim._sigs){
     if(SKIN_SIG.size>200000){ SKIN_SIG.clear(); SKIN_NODES.clear(); }
@@ -498,16 +540,21 @@ function animChainCached(anim, secs){
       return sig;
     });
   }
-  let par=SKIN_ROOT;
+  let par=SKIN_ROOT, own=false;   // own: from the turned node down, this batch's alone (not kept)
   for(let j=0;j<nodes.length;j++){
-    const sig=anim._sigs[j], c=SKIN_NODES.get(sig);
-    if(c && c.t===secs){ par=c; continue; }
+    const sig=anim._sigs[j];
+    if(turn && !own && isTurnNode(nodes[j], turn)) own=true;
+    if(!own){ const c=SKIN_NODES.get(sig); if(c && c.t===secs){ par=c; continue; } }
     const L=nodes[j];
-    const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
     const a=animNodeAt(L,secs);
-    const r=mulTS(pre.m,pre.s,a.m,a.s);
+    let r;
+    if(own && isTurnNode(L, turn)) r=turnedNode(par, L, a, turn);
+    else{
+      const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
+      r=mulTS(pre.m,pre.s,a.m,a.s);
+    }
     r.t=secs;
-    SKIN_NODES.set(sig, r);
+    if(!own) SKIN_NODES.set(sig, r);
     par=r;
   }
   return par;

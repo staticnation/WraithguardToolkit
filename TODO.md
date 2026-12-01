@@ -95,10 +95,6 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   confidence), sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
   no item weights, so there is no encumbrance factor. Hello voice: the INFO's six condition slots and the
   player's factions are not evaluated (no dialogue state), and it needs the Editor open on an OpenMW setup.
-- Preview head tracking: the Preview does not turn NPC heads at all. Needs renderer work first: the engine's
-  animation links carry no node name (`viewcore/src/preview.rs` link JSON), so the page cannot find Bip01 Head,
-  and poses are shared between actors by node signature (`SKIN_NODES`, `10_preview.js`), so a per-actor bone
-  override needs its own scope there. Then the rules and constants of `cs-ghidra/r9.md` 3.
 - MWScript not run: a spell's effects (GetEffect: 1 when any active effect of that id is on the actor, from any
   source; GetSpellEffects by spell; `cs-ghidra/r10.md` 2); combat has no weapons, armor or fatigue (the game's hit,
   block, damage, armor and fatigue formulas: `r10.md` 3).

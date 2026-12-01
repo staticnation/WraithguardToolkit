@@ -745,6 +745,8 @@ const WgScripts={
         }
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
       }
+      // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
+      if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
       // The walk while it moves; its idle once it stops (a script's own group wins, `WgAI.loop`).
       // Only near the camera: farther off a walk is not seen, and each change is a new mesh.
       if(W && A.key && W.near(A)){ if(A._moved && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk); else W.still(A.key); }
@@ -1762,11 +1764,13 @@ const WgScripts={
     h+='<div class="orirow"><span class="k">Journal</span><span class="v"><input class="fld" id="wgScrJId" placeholder="Quest id" style="width:110px"> <input class="fld" type="number" id="wgScrJIx" placeholder="Index" style="width:60px"> <button class="btn sm" id="wgScrJSet">Set</button></span></div>';
     h+='<div class="hint">'+[...S.journal].map(([k,v])=>escHtml(k)+' '+v).join(' · ')+'</div>';
     h+=row('Fight on sight', '<label title="An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile."><input type="checkbox" id="wgScrFightNear"'+(typeof WgAI==='object' && WgAI.fightNear? ' checked' : '')+'> by proximity</label>');
+    h+=row('Head tracking', '<label title="Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does."><input type="checkbox" id="wgScrHeadTrack"'+(typeof WgAI==='object' && WgAI.headTrack? ' checked' : '')+'> look at the nearest</label>');
     if(this.topics.size) h+=row('Topics added', '<span class="hint">'+escHtml([...this.topics].join(', '))+'</span>');
     box.innerHTML=h;
     this.drawPlayer();
     box.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ S[i.dataset.st]=Math.trunc(+i.value||0); });
     box.querySelector('#wgScrSave').onclick=()=>this.fromSave();
+    box.querySelector('#wgScrHeadTrack').onchange=e=>{ if(typeof WgAI==='object') WgAI.setHeadTrack(e.target.checked); };
     box.querySelector('#wgScrFightNear').onchange=e=>{ if(typeof WgAI==='object') WgAI.setFightNear(e.target.checked); };
     const drawG=()=>{
       const f=(box.querySelector('#wgScrGF').value||'').toLowerCase();

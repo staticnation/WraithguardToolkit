@@ -3564,7 +3564,7 @@ class Renderer{
       // Wraithguard: a live actor's rigid part blending into its new animation (78_wg_animblend.js).
       let from=null, f;
       if(b._blend && typeof WgAnimBlend==='object'){ f=WgAnimBlend.factor(b._blend.B, this._uvSecs||0); if(f==null) b._blend=null; else from=b._blend.nodes; }
-      this._uAnim(pr, b.anim? animMatrixAt(b.anim, secs, from, f) : null);
+      this._uAnim(pr, b.anim? animMatrixAt(b.anim, secs, from, f, b._turn) : null);
     }
     /* Wraithguard: the mesh viewer's per-map switches ({detail, dark, decal, env, glow,
        normal, specular} - true is off). */
@@ -4390,6 +4390,41 @@ class Renderer{
     this._anyUvAnim=this._anyUvAnim || add.some(x=>x&&(x.uvAnim||x.uvAnim2||x.anim||x.skin));
     this._shMov=null;   // the shadow's movers, listed again from the same statics
     this.dirty=true;
+  }
+  /** Wraithguard (NPC head tracking, TODO "Scripts in the scene"): turns the node called `name`
+   *  ("bip01 head", any case) of one live batch by `yaw` (about the node's up axis, positive to the
+   *  actor's left) and `pitch` (positive up), in radians; nothing for the other actors sharing the
+   *  skeleton - the pose of this batch is its own (a copy of the part with a pose texture of its
+   *  own, `_turnPart`; the nodes from the named one down are kept out of the shared pose cache,
+   *  see `skinTreePose`). Zero turns it back. Only a live batch can turn. True when it took. */
+  setBoneTurn(b, name, yaw, pitch){
+    if(!b || !b.live) return false;
+    name=String(name||'').toLowerCase();
+    yaw=+yaw||0; pitch=+pitch||0;
+    const T=b._turn;
+    if(!(Math.abs(yaw)>1e-4 || Math.abs(pitch)>1e-4)){
+      if(!T) return false;
+      b._turn=null;
+      if(b._turnPart){ b._turnPart._turn=null; b._turnPart._skinAt=undefined; }
+      this.dirty=true;
+      return true;
+    }
+    if(T && T.name===name && Math.abs(T.yaw-yaw)<1e-4 && Math.abs(T.pitch-pitch)<1e-4) return true;
+    const base=b._turnPart? Object.getPrototypeOf(b._turnPart) : b.skin;
+    if(!partHasNode(base && base.skin, b.anim, name)) return false;
+    const turn={name, yaw, pitch, rot:turnRot(yaw, pitch)};
+    b._turn=turn;
+    if(base && base.skin && !base.morph){
+      let tp=b._turnPart;
+      if(!tp){
+        tp=Object.create(base);
+        tp._skinPos=null; tp._skinNrm=null; tp._skinTex=null; tp._skinGpu=false;
+        b._turnPart=tp; b.skin=tp;
+      }
+      tp._turn=turn; tp._skinAt=undefined;
+    }
+    this.dirty=true;
+    return true;
   }
   moveInstance(b, k, m){
     if(!b || !b.live) return false;
@@ -5356,6 +5391,13 @@ class Renderer{
   _dropVao(b){
     const gl=this.gl;
     if(!b) return;
+    // A head-turned batch's own pose texture (`setBoneTurn`).
+    const tp=b._turnPart;
+    if(tp && tp._skinTex && tp._skinTex.gl===gl){
+      try{ gl.deleteTexture(tp._skinTex.tex); }catch(_){ }
+      tp._skinTex.gl=null;
+      if(this._skinTexAll) this._skinTexAll.delete(tp._skinTex);
+    }
     if(b.vao){ try{ gl.deleteVertexArray(b.vao); }catch(_){ } b.vao=null; }
     if(b.mb){ try{ gl.deleteBuffer(b.mb); }catch(_){ } b.mb=null; }
     if(b.lb){ try{ gl.deleteBuffer(b.lb); }catch(_){ } b.lb=null; }
@@ -5418,7 +5460,7 @@ class Renderer{
     if(sk && !mo && this.gpuSkin!==false){
       const gl=this.gl;
       const t=secs*(part._animSpeed||1)+(part._animShift||0);
-      const mats=skinBoneMats(sk, t, bFrom, bF), nb=sk.bones.length;
+      const mats=skinBoneMats(sk, t, bFrom, bF, part._turn), nb=sk.bones.length;
       let bt=part._skinTex;
       if(!bt || bt.gl!==gl || bt.n!==nb){
         if(bt && bt.gl===gl){ try{ gl.deleteTexture(bt.tex); }catch(_){ } }
@@ -5458,7 +5500,7 @@ class Renderer{
     // Round 18ai: a phase bin's copy of the part carries its own shift into the clip, and
     // (18aj) its own rate.
     const t=secs*(part._animSpeed||1)+(part._animShift||0);
-    if(sk) skinVerts(sk, skinBoneMats(sk, t, bFrom, bF), part._skinPos, part._skinNrm);
+    if(sk) skinVerts(sk, skinBoneMats(sk, t, bFrom, bF, part._turn), part._skinPos, part._skinNrm);
     else part._skinPos.set(part.pos);
     // Round 18au: and the morph targets on top - the moths' wingbeat.
     if(mo) morphVerts(mo, t, part._skinPos);

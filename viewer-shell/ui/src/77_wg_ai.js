@@ -287,6 +287,91 @@ const WgAI={
     this._fightNear=!!on;
     try{ localStorage.setItem('wg.aiFightNear', on? '1' : '0'); }catch(_){ }
   },
+  /* ---- head tracking (r9.md section 3, Morrowind.exe FUN_0046f910) --------------------- */
+  /** The exe's numbers: 400 units (fMaxHeadTrackDistance) times the target's scale over the
+   *  actor's, halved (fInteriorHeadTrackMult) in a room not flagged to behave like an exterior;
+   *  in front only; a target counts when |sin yaw| <= 0.7 or |sin pitch| <= 0.9; the turn is
+   *  those sines clamped to 0.6 and 0.8. `EYE`: how high an eye stands over the feet (scene
+   *  units, times scale), standing in for the exe's bounding-box height. `EASE`: seconds the
+   *  head takes to come round (the exe's own smoothing was not traced). */
+  HEAD:{RANGE:400, INTERIOR:0.5, YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, EASE:0.2, EYE:116, BONE:'bip01 head'},
+  /** Whether actors turn their heads to look at others. On by default; kept in `wg.aiHeadTrack`. */
+  _headTrack:null,
+  get headTrack(){
+    if(this._headTrack==null){ let v=''; try{ v=localStorage.getItem('wg.aiHeadTrack')||''; }catch(_){ } this._headTrack=v!=='0'; }
+    return this._headTrack;
+  },
+  setHeadTrack(on){
+    this._headTrack=!!on;
+    try{ localStorage.setItem('wg.aiHeadTrack', on? '1' : '0'); }catch(_){ }
+  },
+  /** Where `self` ({pos, yaw, scale}: feet, heading about z as the rotation has it, 0 facing +y)
+   *  looks, among `others` ({pos, scale, ...}): the nearest valid one wins. `indoors`: the cell is
+   *  an interior without "behave like exterior". Returns {target, yaw, pitch, sinYaw, sinPitch,
+   *  dist} (yaw positive to the actor's left, pitch positive up, radians - the sines clamped, then
+   *  asin) or null. */
+  headTarget(self, others, indoors){
+    const H=this.HEAD, ss=self.scale||1;
+    const fx=Math.sin(self.yaw), fy=Math.cos(self.yaw);
+    const base=H.RANGE*(indoors? H.INTERIOR : 1);
+    let best=null;
+    for(const o of others){
+      if(!o || o===self.ref) continue;
+      const dx=o.pos[0]-self.pos[0], dy=o.pos[1]-self.pos[1], dz=o.pos[2]-self.pos[2];
+      const dist=Math.hypot(dx, dy, dz);
+      if(!(dist<=base*((o.scale||1)/ss))) continue;
+      // The front half-plane only: the target is not behind the heading.
+      if(fx*dx+fy*dy<0) continue;
+      // Eye to eye.
+      const ex=dx, ey=dy, ez=dz+(H.EYE*(o.scale||1)-H.EYE*ss);
+      const h=Math.hypot(ex, ey), d3=Math.hypot(ex, ey, ez);
+      const sy=h>1e-6? (ex*-fy+ey*fx)/h : 0;     // toward the actor's left: (-cos, sin) of the heading, i.e. (-fy, fx)
+      const sp=d3>1e-6? ez/d3 : 0;
+      if(!(Math.abs(sy)<=H.YAW_SIN || Math.abs(sp)<=H.PITCH_SIN)) continue;
+      if(best && dist>=best.dist) continue;
+      best={target:o, dist, sinYaw:sy, sinPitch:sp};
+    }
+    if(!best) return null;
+    const cl=(v, m)=>Math.max(-m, Math.min(m, v));
+    best.yaw=Math.asin(cl(best.sinYaw, H.YAW_CAP));
+    best.pitch=Math.asin(cl(best.sinPitch, H.PITCH_CAP));
+    return best;
+  },
+  /** One step of the head toward where it should be (`to`: {yaw, pitch} or null for straight ahead),
+   *  over about EASE seconds. */
+  headEase(cur, to, dt){
+    const k=Math.min(1, Math.max(0, dt)/this.HEAD.EASE), ty=to? to.yaw : 0, tp=to? to.pitch : 0;
+    cur.yaw+=(ty-cur.yaw)*k; cur.pitch+=(tp-cur.pitch)*k;
+    if(!to && Math.abs(cur.yaw)<1e-3 && Math.abs(cur.pitch)<1e-3){ cur.yaw=0; cur.pitch=0; }
+    return cur;
+  },
+  /** One frame of an actor's head (73_wg_scripts.js `actorsFrame`): the nearest other actor or the
+   *  player (the camera) in range and in front, eased toward, written onto the actor's live batches
+   *  (`R.setBoneTurn`). A dead actor, or one away from the camera, looks ahead. */
+  headFrame(A, dt){
+    const S=WgScripts, R=App.R, L=App._liveRefs && App._liveRefs.get(A.key);
+    if(!L || !R || typeof R.setBoneTurn!=='function' || !L.batches) return;
+    const st=A._head||(A._head={yaw:0, pitch:0, no:new WeakSet()});
+    let to=null;
+    if(this.headTrack && !A.dead && !A.combat && this.near(A)){
+      const sc=App._scene, cells=(sc && sc.cells)||[];
+      const indoors=typeof roomIndoors==='function'? roomIndoors(cells) : false;
+      const scaleOf=t=>{ const m=S.moved.get(t.key), r=S.refOf(t); return (m && m.scale!=null? m.scale : (r && r.scale)) || 1; };
+      const others=[];
+      for(const B of S.actors.values()){
+        if(B===A || B.dead || !B.t || B.key==='player') continue;
+        others.push({pos:S.posOf(B.t), scale:scaleOf(B.t), key:B.key});
+      }
+      others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
+      to=this.headTarget({pos:S.posOf(A.t), yaw:S.rotOf(A.t)[2], scale:scaleOf(A.t), ref:null}, others, indoors);
+    }
+    if(!to && !st.yaw && !st.pitch) return;
+    this.headEase(st, to, dt);
+    for(const b of L.batches){
+      if(st.no.has(b)) continue;
+      if(R.setBoneTurn(b, this.HEAD.BONE, st.yaw, st.pitch)===false && (st.yaw || st.pitch)) st.no.add(b);
+    }
+  },
   /** Whether an actor not yet fighting starts one against the player (the camera stands in for
    *  the player) as the exe's fight score has it (`fightStarts`: 100 within 7168 units). One
    *  whose flee score wins does not start. False with the setting off. */
