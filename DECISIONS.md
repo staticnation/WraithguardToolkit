@@ -57,6 +57,17 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
   2026-11-30).
 - OpenMW-CS (`openmw-master/apps/opencs`) is a reference for what a modder expects, never for code (GPL-3).
 
+## The viewer
+
+- A female NPC animates by `xbase_anim` unless `settings.cfg` names `xbaseanimfemale` (2026-12-01): the game itself
+  has no `xbase_anim_female`, only the `base_anim_female.nif` skeleton laid over the male one when it exists
+  (`cs-ghidra/r10.md` 1); OpenMW's female default is its own.
+
+- The Preview measures a creature's walk velocity as OpenMW does (the translation keys of `Bip01`, else
+  `Root Bone`, over the group's window, `viewcore::anim::velocity`), not as the game does: the game measures no
+  walk speed from the `.kf`; it moves those horizontal keys onto its own track and takes speed from stats and the
+  walk-speed settings (`cs-ghidra/r6.md` 3). The Preview does not claim vanilla parity here.
+
 ## Tools
 
 - tes3cmd: `modify --run` and `--program-file` run Perl, so they stay the external tes3cmd's. The master cache is

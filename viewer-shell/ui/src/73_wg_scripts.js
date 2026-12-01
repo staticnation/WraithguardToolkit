@@ -793,6 +793,10 @@ const WgScripts={
       }
       return;
     }
+    // Fight start by proximity (off unless chosen, 77_wg_ai.js `startsFight`): the same combat state StartCombat sets.
+    if(W && W.fightNear && A.luaAI!==false && W.startsFight(A, this.dist(A.t, {player:true}))){
+      A.combat={player:true}; A._route=null; this.say(A.id, 'do', A.id+' starts a fight with the player'); return;
+    }
     if(A.ai && A.ai.done) this.nextPackage(A);
     const ai=A.ai;
     // A greeting: within its Hello's reach of the player, one standing or wandering turns to it and stands.
@@ -1734,11 +1738,13 @@ const WgScripts={
     h+='<div class="orirow"><span class="k">Globals</span><span class="v"><input class="fld" id="wgScrGF" placeholder="Filter" style="width:100%"></span></div><div id="wgScrGlobals" style="max-height:160px;overflow:auto"></div>';
     h+='<div class="orirow"><span class="k">Journal</span><span class="v"><input class="fld" id="wgScrJId" placeholder="Quest id" style="width:110px"> <input class="fld" type="number" id="wgScrJIx" placeholder="Index" style="width:60px"> <button class="btn sm" id="wgScrJSet">Set</button></span></div>';
     h+='<div class="hint">'+[...S.journal].map(([k,v])=>escHtml(k)+' '+v).join(' · ')+'</div>';
+    h+=row('Fight on sight', '<label title="An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile."><input type="checkbox" id="wgScrFightNear"'+(typeof WgAI==='object' && WgAI.fightNear? ' checked' : '')+'> by proximity</label>');
     if(this.topics.size) h+=row('Topics added', '<span class="hint">'+escHtml([...this.topics].join(', '))+'</span>');
     box.innerHTML=h;
     this.drawPlayer();
     box.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ S[i.dataset.st]=Math.trunc(+i.value||0); });
     box.querySelector('#wgScrSave').onclick=()=>this.fromSave();
+    box.querySelector('#wgScrFightNear').onchange=e=>{ if(typeof WgAI==='object') WgAI.setFightNear(e.target.checked); };
     const drawG=()=>{
       const f=(box.querySelector('#wgScrGF').value||'').toLowerCase();
       const list=[...S.globals.entries()].filter(([k])=>!f || k.includes(f)).sort((a,b)=>a[0]<b[0]?-1:1).slice(0, 200);

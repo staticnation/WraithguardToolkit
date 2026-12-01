@@ -275,6 +275,27 @@ const WgAI={
   fightStarts(fight, dist, disp, npc){
     return dist<=this.FIGHT_RANGE && this.fightScore(fight, dist, disp, npc)>=100;
   },
+  /** Whether the Preview's actors start a fight on their own by proximity (r8.md 3): off unless
+   *  asked (Scripts panel, "Game state"), because a mod that sets Fight high makes a town
+   *  hostile the moment the camera walks in. Kept in `wg.aiFightNear`. */
+  _fightNear:null,
+  get fightNear(){
+    if(this._fightNear==null){ let v=''; try{ v=localStorage.getItem('wg.aiFightNear')||''; }catch(_){ } this._fightNear=v==='1'; }
+    return this._fightNear;
+  },
+  setFightNear(on){
+    this._fightNear=!!on;
+    try{ localStorage.setItem('wg.aiFightNear', on? '1' : '0'); }catch(_){ }
+  },
+  /** Whether an actor not yet fighting starts one against the player (the camera stands in for
+   *  the player) as the exe's fight score has it (`fightStarts`: 100 within 7168 units). One
+   *  whose flee score wins does not start. False with the setting off. */
+  startsFight(A, d){
+    if(!this.fightNear || !A || A.dead || A.combat || A.key==='player') return false;
+    const fight=(A.rates && A.rates[1])||0, npc=A.tag==='NPC_';
+    if(!this.fightStarts(fight, d, A.disp, npc)) return false;
+    return !this.flees(A, d);
+  },
   /** Whether a fighter runs from a foe `dist` away: its flee score counts at 100 and wins when
    *  it is higher than its fight score. */
   flees(A, dist){

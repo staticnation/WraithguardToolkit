@@ -138,6 +138,12 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Script Edit: three things the game does silently** (`check.rs`; `cs-ghidra/r10.md` 4, 5): a Set or Mod stat
+  function on a reference that is not an NPC or creature does nothing; `ref.var` on a record with no script is
+  skipped; a function after `Choice` on its line is taken as button text and never run.
+- **Preview AI: fight on sight** (Scripts panel, Game state, off by default; `WgAI.startsFight`): an actor whose
+  fight score against the player reaches 100 within 7168 units starts combat, by the game's rule (`r8.md` 3). Test:
+  `ai_fightnear.test.js`.
 - **The Preview's actors move at the game's speeds** (`77_wg_ai.js` `speeds`; `cs-ghidra/r9.md`): walk from Speed between
   fMinWalkSpeed and fMaxWalkSpeed (creatures their own pair), run by fBaseRunMultiplier and fAthleticsRunBonus,
   swimming by the SwimRun pair; the animation's rate follows the pace. Settings from the load order, else the game's.

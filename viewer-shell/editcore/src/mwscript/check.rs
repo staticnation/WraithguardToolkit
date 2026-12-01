@@ -342,6 +342,92 @@ fn cs_levlist(code: &str, name: &str, kinds: KindOf) -> Vec<String> {
     out
 }
 
+/// The Set/Mod stat functions (opcodes 0x1024-0x10C8 less the player's crime level, and `ModCurrentHealth`): the game
+/// runs them only on an NPC or creature that is loaded; on any other reference they do nothing (r10.md 5).
+const ACTOR_ONLY: [&str; 107] = [
+    "setstrength", "modstrength", "setintelligence", "modintelligence", "setwillpower", "modwillpower", "setagility",
+    "modagility", "setspeed", "modspeed", "setendurance", "modendurance", "setpersonality", "modpersonality",
+    "setluck", "modluck", "setblock", "modblock", "setarmorer", "modarmorer", "setmediumarmor", "modmediumarmor",
+    "setheavyarmor", "modheavyarmor", "setbluntweapon", "modbluntweapon", "setlongblade", "modlongblade", "setaxe",
+    "modaxe", "setspear", "modspear", "setathletics", "modathletics", "setenchant", "modenchant", "setdestruction",
+    "moddestruction", "setalteration", "modalteration", "setillusion", "modillusion", "setconjuration",
+    "modconjuration", "setmysticism", "modmysticism", "setrestoration", "modrestoration", "setalchemy", "modalchemy",
+    "setunarmored", "modunarmored", "setsecurity", "modsecurity", "setsneak", "modsneak", "setacrobatics",
+    "modacrobatics", "setlightarmor", "modlightarmor", "setshortblade", "modshortblade", "setmarksman", "modmarksman",
+    "setmercantile", "modmercantile", "setspeechcraft", "modspeechcraft", "sethandtohand", "modhandtohand",
+    "sethealth", "modhealth", "setmagicka", "modmagicka", "setfatigue", "modfatigue", "setreputation",
+    "modreputation", "setdisposition", "moddisposition", "setattackbonus", "modattackbonus", "setdefendbonus",
+    "moddefendbonus", "setresistmagicka", "modresistmagicka", "setresistfire", "modresistfire", "setresistfrost",
+    "modresistfrost", "setresistshock", "modresistshock", "setresistdisease", "modresistdisease", "setresistblight",
+    "modresistblight", "setresistcorprus", "modresistcorprus", "setresistpoison", "modresistpoison",
+    "setresistparalysis", "modresistparalysis", "setchameleon", "modchameleon", "setresistnormalweapons",
+    "modresistnormalweapons", "modcurrenthealth",
+];
+
+/// The record kinds whose base object can carry a script (`SCRI`).
+const SCRIPTED: [&[u8; 4]; 17] = [
+    b"ACTI", b"ALCH", b"APPA", b"ARMO", b"BOOK", b"CLOT", b"CONT", b"CREA", b"DOOR", b"INGR", b"LIGH", b"LOCK", b"MISC", b"NPC_", b"PROB", b"REPA", b"WEAP",
+];
+
+/// What the game does nothing with on a reference of a known record kind (`kinds`): an actor-only function through
+/// `ref->` on a base that is not an NPC or creature (a leveled creature may spawn one: not judged).
+fn cs_actor_only(code: &str, scope: Scope<'_>, kinds: KindOf) -> Vec<String> {
+    static ARROW: OnceLock<Regex> = OnceLock::new();
+    let blank = unquoted(code);
+    let mut out: Vec<String> = Vec::new();
+    for c in re(&ARROW, r#"("[^"]+"|[A-Za-z_]\w*)\s*(->)\s*([A-Za-z]\w*)"#).captures_iter(code) {
+        let arrow = c.get(2).expect("arrow").start();
+        if !blank.get(arrow..).is_some_and(|b| b.starts_with("->")) || !ACTOR_ONLY.contains(&c[3].to_lowercase().as_str()) {
+            continue;
+        }
+        let id = c[1].trim_matches('"');
+        let low = id.to_lowercase();
+        let said = format!("the game does nothing here: {id} is not an NPC or creature");
+        if low == "player" || scope.variable(&low).is_some() || out.contains(&said) {
+            continue;
+        }
+        if kinds(id).is_some_and(|k| &k != b"NPC_" && &k != b"CREA" && &k != b"LEVC") {
+            out.push(said);
+        }
+    }
+    out
+}
+
+/// `ref.var` where the base record of `ref` is known to carry no script: the game skips a set, and a read finds
+/// nothing. Once per reference on a line; a script's own variable, a script id and "Player" are not judged.
+fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScript<'_>) -> Vec<String> {
+    static REMOTE: OnceLock<Regex> = OnceLock::new();
+    let blank = unquoted(code);
+    let mut out: Vec<String> = Vec::new();
+    for c in re(&REMOTE, r"(?:^|[^\w.\-])([A-Za-z_]\w*)\.([A-Za-z_]\w*)").captures_iter(&blank) {
+        let id = &c[1];
+        let low = id.to_lowercase();
+        if low == "player" || scope.variable(&low).is_some() || out.iter().any(|o| o.to_lowercase().contains(&format!(" {low} has no script"))) {
+            continue;
+        }
+        if kinds(id).is_some_and(|k| SCRIPTED.contains(&&k)) && has_script(id) == Some(false) {
+            out.push(format!("the game skips this: {id} has no script"));
+        }
+    }
+    out
+}
+
+/// A `Choice` line carries more than its buttons: the game reads everything after `Choice` as labels and numbers
+/// (r10.md 4), so a function on the same line is not run. Only a word that is a function (and not a local) is named.
+fn cs_choice(code: &str, first: &str, scope: Scope<'_>) -> Vec<String> {
+    if first != "choice" {
+        return Vec::new();
+    }
+    let blank = unquoted(code);
+    for word in blank.split(|c: char| c.is_whitespace() || c == ',').skip(1) {
+        let name = word.rsplit("->").next().unwrap_or(word).to_lowercase();
+        if !name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()) && scope.variable(&name).is_none() && known().contains(&name) {
+            return vec![format!("the game takes the rest of a Choice line as its buttons: {} is not run", word.rsplit("->").next().unwrap_or(word))];
+        }
+    }
+    Vec::new()
+}
+
 /// How many `elseif`s in one chain before the game may fail on a late branch.
 pub const ELSEIF_CHAIN: usize = 20;
 
@@ -409,11 +495,12 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
 /// Advice from morromod.htm's list that the compiler lets through (warnings), on one statement line:
 /// `StopScript` naming the script it is in, and a bare name that is another script's local.
 ///
-/// Not checked, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
+/// Not checked here, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
 /// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
-/// left to right); `Set`/`Mod` stat functions on a remote reference, a companion's missing `mycompanion.`,
-/// `RemoteLocalVar`, a region name given to `PositionCell` and a `Choice` function in a result need what a
-/// script alone does not say (the reference's kind, the cell and region lists, the dialogue it runs from).
+/// left to right); a companion's missing `mycompanion.`, `RemoteLocalVar`, and a region name given to
+/// `PositionCell` need what a script alone does not say (the cell and region lists). The actor-only
+/// functions on a reference, `ref.var` without a script and a function after `Choice` are `cs_actor_only`,
+/// `cs_remote_var` and `cs_choice`.
 fn advice(code: &str, first: &str, own: &str, local: &HashMap<String, usize>, globals: &HashSet<String>, others: &OtherLocals) -> Vec<String> {
     static STOP: OnceLock<Regex> = OnceLock::new();
     static OPERAND: OnceLock<Regex> = OnceLock::new();
@@ -529,6 +616,10 @@ pub fn check_script_full(text: &str, script_id: &str, globals: &[String], others
     check_script_placed(text, script_id, globals, others, kinds, &|_| None)
 }
 
+/// Whether the base record an id names carries a script: `Some(false)` when the record is known and has none,
+/// `None` when the caller cannot tell. Only `Some(false)` is warned of.
+pub type HasScript<'a> = &'a dyn Fn(&str) -> Option<bool>;
+
 /// The functions whose first argument is a reference: the Construction Set takes "Player" or an object with a
 /// placed reference there ("NPC/Creature %s was not found").
 const REFID_FUNCTIONS: [&str; 11] =
@@ -606,6 +697,11 @@ fn cs_placed(code: &str, scope: Scope<'_>, placed: PlacedIn<'_>) -> Vec<String> 
 
 /// `check_script_full`, also knowing whether an id has a reference placed (`placed`).
 pub fn check_script_placed(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf, placed: PlacedIn<'_>) -> Vec<Finding> {
+    check_script_refs(text, script_id, globals, others, kinds, placed, &|_| None)
+}
+
+/// `check_script_placed`, also knowing whether the base record of an id has a script (`has_script`), for `ref.var`.
+pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf, placed: PlacedIn<'_>, has_script: HasScript<'_>) -> Vec<Finding> {
     let mut found: Vec<Finding> = Vec::new();
     let known_globals: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
     let mut local: HashMap<String, usize> = HashMap::new();
@@ -682,6 +778,10 @@ pub fn check_script_placed(text: &str, script_id: &str, globals: &[String], othe
             found.push((n, "warning", message));
         }
         for message in cs_placed(code, Scope { local: &local, globals: &known_globals, others, own: &own }, placed) {
+            found.push((n, "warning", message));
+        }
+        let ref_scope = Scope { local: &local, globals: &known_globals, others, own: &own };
+        for message in cs_actor_only(code, ref_scope, kinds).into_iter().chain(cs_remote_var(code, ref_scope, kinds, has_script)).chain(cs_choice(code, first, ref_scope)) {
             found.push((n, "warning", message));
         }
         match first {
@@ -960,6 +1060,9 @@ mod tests {
             "npc_a" => Some(*b"NPC_"),
             "levi_b" => Some(*b"LEVI"),
             "sword_a" => Some(*b"WEAP"),
+            "chest_a" | "chest_b" => Some(*b"CONT"),
+            "wolf_a" => Some(*b"CREA"),
+            "scr_a" => Some(*b"SCPT"),
             _ => None,
         }
     }
@@ -999,6 +1102,73 @@ mod tests {
         // A word a variable names is a variable, and a message that holds an arrow is not code.
         assert!(w("MessageBox \"lonely_npc->go\"").is_empty());
         assert!(w("StartCombat 1").is_empty());
+    }
+
+    /// Whether the base record has a script: `chest_a` has none, `chest_b` has one, `npc_a` has none.
+    fn scripted(id: &str) -> Option<bool> {
+        match id.to_lowercase().as_str() {
+            "chest_a" | "npc_a" | "scr_a" => Some(false),
+            "chest_b" => Some(true),
+            _ => None,
+        }
+    }
+
+    fn refs(src: &str, needle: &str) -> Vec<String> {
+        let text = format!("begin my_script\nshort a\nshort chest_local\n{src}\nend");
+        check_script_refs(&text, "my_script", &[], &OtherLocals::new(), &kinds, &|_| None, &scripted).into_iter().map(|f| f.2).filter(|m| m.contains(needle)).collect()
+    }
+
+    #[test]
+    fn actor_functions_on_other_records() {
+        let w = |src: &str| refs(src, "does nothing here");
+        let said = |id: &str| format!("the game does nothing here: {id} is not an NPC or creature");
+        assert_eq!(w("chest_a->SetHealth 10"), vec![said("chest_a")]);
+        assert_eq!(w("\"chest_a\"->ModStrength 5"), vec![said("chest_a")]);
+        assert_eq!(w("sword_a->SetFatigue 5\nsword_a->ModMagicka 1").len(), 2, "one for each line");
+        assert_eq!(w("if ( chest_a->GetHealth > 0 )\n chest_a->SetHealth 1\n chest_a->ModHealth 1\nendif").len(), 2);
+        assert_eq!(w("sword_a->ModCurrentHealth 1"), vec![said("sword_a")]);
+        assert!(w("npc_a->SetHealth 10").is_empty());
+        assert!(w("wolf_a->SetHealth 10").is_empty());
+        assert!(w("levc_a->SetHealth 10").is_empty(), "a leveled creature may spawn an actor");
+        assert!(w("unknown_id->SetHealth 10").is_empty(), "an unknown kind is not judged");
+        assert!(w("Player->SetHealth 10").is_empty());
+        assert!(w("chest_local->SetHealth 10").is_empty(), "a variable is not a record");
+        assert!(w("chest_a->Disable").is_empty(), "not an actor-only function");
+        assert!(w("SetHealth 10").is_empty());
+        assert!(w("MessageBox \"chest_a->SetHealth\"").is_empty());
+    }
+
+    #[test]
+    fn a_remote_variable_of_a_record_without_a_script() {
+        let w = |src: &str| refs(src, "has no script");
+        let said = |id: &str| format!("the game skips this: {id} has no script");
+        assert_eq!(w("set chest_a.state to 1"), vec![said("chest_a")]);
+        assert_eq!(w("if ( chest_a.state == 1 )\nendif"), vec![said("chest_a")]);
+        assert_eq!(w("set a to chest_a.x + chest_a.y").len(), 1, "once for a reference on a line");
+        assert_eq!(w("set a to npc_a.x"), vec![said("npc_a")]);
+        assert!(w("set chest_b.state to 1").is_empty(), "a record with a script");
+        assert!(w("set unknown_id.state to 1").is_empty(), "an unknown record is not judged");
+        assert!(w("set scr_a.state to 1").is_empty(), "a script id is not a base object");
+        assert!(w("set Player.state to 1").is_empty());
+        assert!(w("set chest_local.x to 1").is_empty());
+        assert!(w("set a to 1.5").is_empty());
+        assert!(w("MessageBox \"chest_a.state\"").is_empty());
+        assert!(w("PlaySound \"chest_a.wav\"").is_empty());
+    }
+
+    #[test]
+    fn a_function_after_choice() {
+        let w = |src: &str| refs(src, "rest of a Choice line");
+        let said = |f: &str| format!("the game takes the rest of a Choice line as its buttons: {f} is not run");
+        assert_eq!(w("Choice \"Yes\" 1 \"No\" 2 AddItem gold_001 5"), vec![said("AddItem")]);
+        assert_eq!(w("Choice \"Yes\" 1 Player->AddItem gold_001 5"), vec![said("AddItem")]);
+        assert_eq!(w("Choice \"Yes\" 1 , \"No\" 2 , Journal x 1"), vec![said("Journal")]);
+        assert!(w("Choice \"Yes\" 1 \"No\" 2").is_empty());
+        assert!(w("Choice \"Yes\" 1 \"No\" 2 ; AddItem gold_001 5").is_empty(), "a comment");
+        assert!(w("Choice \"Remove Item\" 1 \"AddItem\" 2").is_empty(), "text in quotes is a label");
+        assert!(w("Choice \"Yes\" 1\nAddItem gold_001 5").is_empty(), "a function on the next line runs");
+        assert!(w("Choice \"Yes\" a").is_empty(), "a variable is not a function");
+        assert!(w("AddItem gold_001 5").is_empty());
     }
 
     #[test]

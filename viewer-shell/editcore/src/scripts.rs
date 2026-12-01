@@ -284,7 +284,9 @@ impl Editor {
             asked.borrow_mut().insert(low, answer);
             answer
         };
-        let mut findings: Vec<Value> = crate::mwscript::check::check_script_placed(&source, &found.key, &self.script_globals(), &others, &kinds, &placed)
+        // Whether the base record of an id has a script (`ref.var`): known only for a record the index holds.
+        let has_script = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| !r.script.is_empty());
+        let mut findings: Vec<Value> = crate::mwscript::check::check_script_refs(&source, &found.key, &self.script_globals(), &others, &kinds, &placed, &has_script)
             .into_iter()
             .map(|(line, level, message)| json!({"line": line, "level": level, "message": message}))
             .collect();

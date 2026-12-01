@@ -14,9 +14,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
-- **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed
-  multipliers are tested in the page tests only.
-- **`tests/boot.js`** is not run here (no `wg-view-serve`): CI runs it.
 
 ## Security
 
@@ -47,16 +44,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Creature animation (Preview)
 
-- A female NPC keeps `xbase_anim` unless `settings.cfg` names `xbaseanimfemale` (OpenMW's default is
-  `xbase_anim_female.nif`): decide whether to follow OpenMW's default where that file exists.
-- A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length.
-- Walk velocity: OpenMW takes it between the last `Loop Start`/`Start` and `Loop Stop`/`Stop` keys,
-  interpolated; ours uses the translation keys inside that window.
-- The game computes no walk speed from the `.kf` (`cs-ghidra/r6.md` 3): it moves Bip01's or Root Bone's
-  horizontal keys onto its own track and takes speed from stats and the walk-speed settings, so the Preview's
-  OpenMW-style measure follows OpenMW, not vanilla.
-- Not tried on real data: a Dremora's, a spider's, the magic archer daedra's `.kf`
-  (`cargo run --example kfdump` in `gardenfell-nif` shows a `.kf`'s root and keys).
+- A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length:
+  compare with OpenMW.
+- Walk velocity (`viewcore::anim::velocity`): OpenMW takes it between the last `Loop Start`/`Start` and
+  `Loop Stop`/`Stop` keys, interpolated; ours uses the translation keys inside that window. Make it the same.
+- Try a Dremora's, a spider's and the magic archer daedra's `.kf` (`cargo run --example kfdump` in
+  `gardenfell-nif` shows a `.kf`'s root and keys).
 
 ## Merge Lands
 
@@ -74,7 +67,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## The viewer
 
-- Orbit navigation: wants polish; the renderer's mouse handling has no page test.
+- Orbit navigation: polish it; add a page test for the renderer's mouse handling.
 - Scripted actors glide (`18_cellpreview.js` `previewMoveRef`); not carried between rebuilds: a carried torch's
   light and flame, and a static or activator a script moves.
 - The Preview on a weak GPU: the "reflection: objects" and "objects" passes each on and off, on an Intel UHD;
@@ -89,9 +82,8 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## The Editor
 
-- Confirm Phase 2b in the CS: load `WG_Move_B.esp` and `WG_Move_C.esp`; the rock should stand in B's cell with
-  C's scale (DECISIONS.md). A field C's record leaves out (a scale of 1)
-  reads as its default, not B's.
+- Confirm Phase 2b in the CS (DECISIONS.md): load `WG_Move_B.esp` and `WG_Move_C.esp`; the rock should stand in
+  B's cell with C's scale. A field C's record leaves out (a scale of 1) reads as its default, not B's.
 - Verify's game settings: time Verify again on the real order.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
@@ -100,32 +92,30 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where.
 - OpenMW Lua left out: the camera, input bindings, console and HUD built-ins; `openmw.animation` crossfades;
   `addVfx` is not drawn.
-- MWSE-Lua for Morrowind.ini and MO2 setups: `mwse.*`, `tes3.*`, `event.register` on the same scene layer. Not
-  started.
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
   (`cs-ghidra/r8.md`, `r9.md`): no disposition unless the NPC record has one (else the Hello filter skips it),
-  no player invisibility/Chameleon, crime or werewolves, no fight start by proximity, actors keep room by a
+  no player invisibility/Chameleon, crime or werewolves, actors keep room by a
   fixed radius, not collision. Pace: the race-weight divisor of the NPC walk (`r9.md` 1, medium-low
   confidence), sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
   no item weights, so there is no encumbrance factor. Hello voice: the INFO's six condition slots and the
   player's factions are not evaluated (no dialogue state), and it needs the Editor open on an OpenMW setup.
-- Preview head tracking: the Preview does not turn NPC heads at all. Rules from `cs-ghidra/r9.md` 3: any actor
-  with a head controller looks at the nearest other actor within 400 units (x 0.5 when the player's cell is an
-  interior without "behave like exterior"; exteriors unconfirmed, assume 400), scaled by the target/self scale
-  ratio, in front only (dot(forward, self - target) <= 0) and within |sin yaw| <= 0.7 or |sin pitch| <= 0.9;
-  output yaw = -sin(yaw) clamped to +/-0.6 and pitch = -sin(pitch) clamped to +/-0.8 (sine units, how the
-  animation consumes them not traced); skip invisible targets and Chameleon >= 75.
-- MWScript not run: a spell's effects (GetEffect); combat has no weapons, armor or fatigue.
+- Preview head tracking: the Preview does not turn NPC heads at all. Needs renderer work first: the engine's
+  animation links carry no node name (`viewcore/src/preview.rs` link JSON), so the page cannot find Bip01 Head,
+  and poses are shared between actors by node signature (`SKIN_NODES`, `10_preview.js`), so a per-actor bone
+  override needs its own scope there. Then the rules and constants of `cs-ghidra/r9.md` 3.
+- MWScript not run: a spell's effects (GetEffect: 1 when any active effect of that id is on the actor, from any
+  source; GetSpellEffects by spell; `cs-ghidra/r10.md` 2); combat has no weapons, armor or fatigue (the game's hit,
+  block, damage, armor and fatigue formulas: `r10.md` 3).
 
 ## MWScript compiler
 
 - **Wait for G7:** his compiler goes into the tes3 crate; then drop our MWEdit port (`editcore::mwscript`) after
   running both on `MwEditScriptTest.esp`.
 - Mark the scripts a patch recompiled; never recompile one it did not change.
-- Checker warnings (morromod.htm; the page itself was not read): `SetHealth`/`Mod*` on a remote reference or a
-  missing `mycompanion.`; `RemoteLocalVar` in targeted scripts; a region name given to `PositionCell` (needs the
-  cell and region lists); a function under `Choice` in a result (the checker sees script text, not results). Their
-  exact rules were not found. (`set x to x + 1` without parentheses compiles to the same bytes as with them.)
+- Checker warnings from morromod.htm (the page itself was not read) that `check.rs` still lacks: a missing
+  `mycompanion.` on a companion's `Set`/`Mod`; `RemoteLocalVar` in targeted scripts; a region name given to
+  `PositionCell` (needs the cell and region lists). Their exact rules are not known. (Done: actor-only `Set`/`Mod`
+  on a non-actor reference, `ref.var` without a script, a function after `Choice`.)
 
 ## Release and CI
 
@@ -157,18 +147,12 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 ## Meshes and distant view
 
 - "Optimize draw order": compare with G7's Blender exporter on the same mesh.
-- The 40 corpus meshes at NIF 4.0.0.0: the game loads them (its range is 3.3.0.4 through 4.0.0.2) and the
-  reader now reads 4.0.0.0 and 4.0.0.1 as 4.0.0.2 (patch 0028). Left: run Check meshes on the corpus to see
-  all 40 read, and what OpenMW does with 4.0.0.0 (its source is not in the container).
-- Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots): the game loads the original and
-  attaches only the first root, and the report now says so, keeping every root. Left: see the mesh in OpenMW
-  before and after; the first root's guess is the one that decides what the game shows.
+- The 40 corpus meshes at NIF 4.0.0.0 (patch 0028): run Check meshes on the corpus to see all 40 read, and see
+  what OpenMW does with 4.0.0.0 (its source is not in the container).
+- Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots): see the mesh in OpenMW before and after;
+  the first root's guess is the one that decides what the game shows.
 - From MGE XE: VRAM streaming with eviction, a frame-budgeted upload pump, terrain horizon culling, static
   texture atlases, building classification.
-
-## Controllers
-
-- Try the menus' D-pad navigation (`49_wg_gamepad.js` `navScope`) with a real pad: tested in the page tests only.
 
 ## After 5.0
 
