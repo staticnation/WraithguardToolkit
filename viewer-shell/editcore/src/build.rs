@@ -611,8 +611,8 @@ pub(crate) fn move_of(r: &Value) -> (bool, Option<(i64, i64)>) {
 
 /// The version that stands for a reference, with where it stands: a plain record for a
 /// reference an earlier plugin moved is applied to it where it stands (the Construction Set
-/// and Morrowind.exe, `cs-ghidra/r4.md` Phase 2b), so the last version's `moved_cell` is the
-/// earlier move's when the lookup from the home cell reaches it. `mine` are the versions in
+/// and Morrowind.exe, `cs-ghidra/r5.md` question 1), so the last version's `moved_cell` is the
+/// earlier move's. `mine` are the versions in
 /// load order, all from the home cell `cell` (a CELL record); `at` the winner among them.
 pub(crate) fn carry_move(cell: &Value, mine: &mut [(String, Value)], at: usize) {
     let versions: Vec<(bool, Option<(i64, i64)>)> = mine.iter().map(|(_, r)| move_of(r)).collect();
@@ -620,7 +620,8 @@ pub(crate) fn carry_move(cell: &Value, mine: &mut [(String, Value)], at: usize) 
         return;
     }
     let home = home_grid(cell);
-    if let Some(s) = ordercore::refs::standing(home, &versions).iter().find(|s| s.at == at)
+    if let Some(s) = ordercore::refs::standing(home, &versions)
+        && s.at == at
         && let Some((x, y)) = s.cell
     {
         mine[at].1["moved_cell"] = json!([x, y]);

@@ -21,8 +21,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
     starts OpenMW in a cell, not at a position and facing).
   - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report.
-- **Weapon types 128-255** are negative to the CS and the game (a signed compare against 14), so neither forces them
-  to 0; what the game then does with one was not read.
+- **Weapon types 128-255** are undefined behavior in the game (`r5.md` 2: unchecked tables; a likely crash on the
+  player's first hit for most). The `tes3` crate reads such a type as 0, so Verify can't see it without the raw
+  WPDT byte.
+- The game's own field of view is 75 degrees horizontal, hard-coded (`r5.md` 3); the Settings toggle offers the CS's
+  53.13 degrees.
 - **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed
   multipliers are tested in the page tests only.
 - **`tests/boot.js`** is not run here (no `wg-view-serve`): CI runs it.
@@ -101,8 +104,7 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 ## The Editor
 
 - Confirm Phase 2b in the CS: load `WG_Move_B.esp` and `WG_Move_C.esp`; the rock should stand in B's cell with
-  C's scale (DECISIONS.md). Which cell's record B's move sits in was not settled (`r4.md`): if it is the moved-to
-  cell, the lookup always reaches it and there is never a second copy. A field C's record leaves out (a scale of 1)
+  C's scale (DECISIONS.md). A field C's record leaves out (a scale of 1)
   reads as its default, not B's.
 - Verify's game settings: time Verify again on the real order.
 
@@ -148,6 +150,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   `esp-lenient-unknown-subrecords`, `nif-uv-sets-by-count`, `reserve-count-bounds`.
 - Send Robin `subset sort\Gardenfell-offering-2026-10-19.zip` (0001-0014), and 0024 with the next offering. His
   `fixture/` stays out of the repo.
+- `gardenfell-nif --test wraithguard_kf_clock` (not in CI): `with_no_kf_the_controllers_stand_at_time_zero` fails
+  ("robe at 0.06666667"), from 0021/0022; and the ripples test 0020 once carried
+  (`oaab_ripples_draw_the_circle_and_not_the_distortion_normal_map`) is not in the crate: restore it or let it go.
 - `gardenfell-g7`'s differential tests: ARMO, CLOT, BOOK, ALCH, APPA, INGR, CONT, LOCK, PROB, REPA have no fixture.
 - The text delta after Robin's string audit, and the rebase onto his release after that.
 

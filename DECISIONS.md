@@ -44,10 +44,10 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
 
 ## The Editor
 
-- Phase 2b (as the Construction Set and the game do, read in Ghidra 2026-12-01, `cs-ghidra/r4.md`; it turned round
+- Phase 2b (as the Construction Set and the game do, read in Ghidra 2026-12-01, `cs-ghidra/r4.md`, `r5.md`; it turned round
   the rule of 2026-11-09): a later plugin's plain record for a reference an earlier plugin moved edits that
-  reference where the move put it (Gardenfell patch 0023); two references only when the move is out of reach of the
-  home cell and its neighbors. Not yet confirmed by loading `WG_Move_B.esp` and `WG_Move_C.esp` in the CS.
+  reference where the move put it, however far (Gardenfell patch 0023; the move is saved in the home cell and
+  carried out after every plugin loads, `r5.md`). Not yet confirmed by loading `WG_Move_B.esp` and `WG_Move_C.esp` in the CS.
 - `read_tag` builds its values through JSON text, and `editRevision` is not answered without the lock (a stale
   revision would hide the refresh the poll is for). Both on purpose.
 - The record forms leave a creature's level and gold unmarked: the Construction Set gives them no range.

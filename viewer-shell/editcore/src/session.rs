@@ -1055,25 +1055,19 @@ impl Session {
         Some(mine.swap_remove(w.at))
     }
 
-    /// Every reference that stands for `(origin, refr_index)` over a cell's versions: one, except
-    /// where a plain record follows a move the load-time lookup does not reach (an interior, or
-    /// a cell more than one away), which makes a new reference at home beside the moved one
-    /// (`ordercore::refs::standing`). `(plugin, reference, cell)`, `cell` the exterior grid it
-    /// stands in when it is not at home.
-    pub fn standing_references(&self, cells: &[(String, Value)], origin_name: &str, refr_index: i64) -> Vec<(String, Value, Option<(i64, i64)>)> {
+    /// The reference that stands for `(origin, refr_index)` over a cell's versions, with the exterior
+    /// grid it stands in when it is not at home: a plain record after a move edits the reference
+    /// where it stands (`ordercore::refs::standing`). `(plugin, reference, cell)`.
+    pub fn standing_reference(&self, cells: &[(String, Value)], origin_name: &str, refr_index: i64) -> Option<(String, Value, Option<(i64, i64)>)> {
         let mine = self.versions_of(cells, origin_name, refr_index);
         let moves: Vec<_> = mine.iter().map(|(_, r)| crate::build::move_of(r)).collect();
         let home = cells.first().and_then(|(_, c)| crate::build::home_grid(c));
-        ordercore::refs::standing(home, &moves)
-            .into_iter()
-            .map(|s| {
-                let (plugin, mut r) = mine[s.at].clone();
-                if let Some((x, y)) = s.cell {
-                    r["moved_cell"] = serde_json::json!([x, y]);
-                }
-                (plugin, r, s.cell)
-            })
-            .collect()
+        let s = ordercore::refs::standing(home, &moves)?;
+        let (plugin, mut r) = mine[s.at].clone();
+        if let Some((x, y)) = s.cell {
+            r["moved_cell"] = serde_json::json!([x, y]);
+        }
+        Some((plugin, r, s.cell))
     }
 
     /// The versions of `(origin, refr_index)` in a cell's records, in load order.

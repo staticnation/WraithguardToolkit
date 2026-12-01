@@ -206,21 +206,19 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `nif.rs` `mod autoplay_tests` (the bonelord waits; OAAB's ripples and TR's water free-run) and
   `with_no_kf_the_controllers_stand_at_time_zero` in `wraithguard_kf_clock.rs`.
 
-- `patches/0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch` (reworked 2026-12-01; it first
-  made a plain record "un-move" the reference, 2026-11-09, the opposite): a plain record (no MVRF, not
+- `patches/0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch` (reworked 2026-12-01, twice; it
+  first made a plain record "un-move" the reference, 2026-11-09, the opposite): a plain record (no MVRF, not
   deleted) for a reference an earlier plugin moved away is applied to that same reference where the move put
-  it, as the Construction Set and Morrowind.exe load it (`cs-ghidra/r4.md`, Phase 2b, both read in Ghidra):
-  they find the reference by its index in the cell the record sits in and that cell's 3x3 neighbors, apply the
-  record to it, and carry the move out after every plugin has loaded. One reference, in the cell it was moved
-  to, with the later record's fields, its position included (`world.rs`, `lookup_reaches` and `edits`, in the
-  exterior branch; the plain record is no longer inserted at home, and the earlier `leave()` call is gone).
-  Only when the lookup misses (the move went to more than one cell away from the record's cell, or the
-  record is in a room, which has no neighbors) is the record a new reference at home, beside the moved one.
-  A record replaces the reference whole (`CellRef` has no "this field was present"), so a field the later
-  record leaves out reads as its default (scale 1.0), not as the earlier plugin's. Only looked up once a
-  reference has moved, so a load order with no moves pays nothing. Tests: `tests/fixtures/move_cases.json`
-  (`viewcore/tests/ref_moves.rs`: the shared cases, and `a_plain_record_after_a_move_to_the_next_cell_*`,
-  `..._far_away_makes_two_references`).
+  it, as the Construction Set and Morrowind.exe load it (`cs-ghidra/r5.md` question 1, which corrects `r4.md`):
+  the move is saved in the reference's home cell and carried out only after every plugin has loaded, so the
+  record always finds the reference there, wherever it was moved. One reference, in the cell it was moved to,
+  with the later record's fields, its position included (`world.rs`, `moved_to_now`, `apply_edits` and
+  `edits`, in the exterior and interior branches; the plain record is no longer inserted at home, and the
+  earlier `leave()` call is gone). There is no distance rule. A record replaces the reference whole
+  (`CellRef` has no "this field was present"), so a field the later record leaves out reads as its default
+  (scale 1.0), not as the earlier plugin's. Only looked up once a reference has moved, so a load order with no
+  moves pays nothing. Tests: `tests/fixtures/move_cases.json` (`viewcore/tests/ref_moves.rs`: the shared cases,
+  and `a_plain_record_after_a_move_to_the_next_cell_*`, `..._far_away_*`).
 
 - `patches/0024-nif-uv-sets-by-count-and-repairs.patch`: `NiGeometryData` reads its UV sets
   by `Num UV Sets` (low six bits, as nif.xml sizes them), whatever the `Has UV` word says. Some
@@ -548,7 +546,7 @@ cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/garde
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-38772cb784f8843c7ed9d65cd7de7044cd030727bcb731f64c3aa5bf261871fb  ./crates/gardenfell-world/src/world.rs
+4e0f5a1f68bb37fe5995c9d1826ee2d4e43fd23c419d902ff729e2622e8f99d8  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs

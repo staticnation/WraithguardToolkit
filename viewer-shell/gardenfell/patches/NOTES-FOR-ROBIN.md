@@ -536,21 +536,19 @@ a master and knows nothing of the move, has a plain `FRMR` for the same rock in 
 merge inserted C's record at home and left B's copy in (2, 1): one reference standing twice.
 
 An earlier 0023 (2026-11-09) fixed that the other way, taking the rock out of (2, 1) and leaving
-C's at home. We then read the Construction Set and Morrowind.exe in Ghidra (Phase 2b) and both
-do this: the loader looks the reference up by its index in the cell the record sits in and that
-cell's 3x3 neighbors, finds the moved one, and applies C's record to it (the later record's
-fields over the earlier ones); B's move is held on the object and carried out once, after every
-plugin has loaded. The result is one rock, in (2, 1), with C's fields and, since a Construction
-Set record always has `DATA`, C's position. 0023 now does that: C's record replaces B's copy in
-(2, 1) and nothing is inserted at home.
-
-Two copies arise in the original too, when the lookup misses: a move to a room, or to an exterior
-more than one cell from the record's cell, is not searched, so C's record becomes a new reference
-at home beside the moved one. 0023 does that as well (a record in a room never finds a reference
-moved to an exterior). Not checked in the game: `WG_Move_B.esp` and `WG_Move_C.esp` would settle
-it. One difference from the original remains: it applies the record field by field, so a field
-C leaves out (a Construction Set record has no `XSCL` at scale 1) keeps B's value; `CellRef` has
-no "present" flag, so ours reads it as the default.
+C's at home. We then read the Construction Set and Morrowind.exe in Ghidra and both do this: the
+move is saved in the reference's home cell, with the full reference, and every move is deferred
+until all plugins have loaded. So while C loads, C's plain `FRMR` in the home cell always finds the
+same object, wherever B moved it (next door, far away, an interior), and C's record is applied to
+it (the later record's fields over the earlier ones); B's move is then carried out once. The result
+is one rock, in (2, 1), with C's fields and, since a Construction Set record always has `DATA`,
+C's position. 0023 now does that: C's record replaces B's copy in (2, 1) and nothing is inserted
+at home. There is no distance or interior rule (`cs-ghidra/r5.md`, question 1, which corrects the
+earlier `r4.md`). Two copies arise in the original only when the master has no such reference, or
+when the Construction Set drops B's move (a mismatch, or the user answers "No"); 0023 does not
+model those. One difference from the original remains: it applies the record field by field, so a
+field C leaves out (a Construction Set record has no `XSCL` at scale 1) keeps B's value; `CellRef`
+has no "present" flag, so ours reads it as the default.
 
 ## 0024 nif: UV sets go by their count, and repairs for what exporters write
 

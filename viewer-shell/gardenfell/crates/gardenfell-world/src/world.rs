@@ -327,15 +327,29 @@ fn leave(where_is: &mut HashMap<RefNum, Where>, num: RefNum, here: &Where, evict
     }
 }
 
-/// Wraithguard (0023): where a plain record for a reference an earlier plugin moved away finds
-/// it. The Construction Set and Morrowind.exe look the reference up by its index in the cell the
-/// record sits in and that cell's 3x3 neighbors (an interior has no neighbors), find the moved
-/// reference there, and apply the record to it; the move is carried out after every plugin has
-/// loaded. `Some(grid)` is the cell it stands in; `None` is a miss, which makes a new reference.
-fn lookup_reaches(here: &Where, moved: &Where) -> Option<(i32, i32)> {
-    match (here, moved) {
-        (Where::Ext(h), Where::Ext(m)) if (h.0 - m.0).abs() <= 1 && (h.1 - m.1).abs() <= 1 => Some(*m),
+/// Wraithguard (0023): where a reference an earlier plugin moved away stands now. A plain record
+/// for it, in the cell it came from, is applied to that same reference: the Construction Set and
+/// Morrowind.exe carry every move out only after all plugins have loaded, so the lookup always
+/// finds the reference (`cs-ghidra/r5.md`, question 1), wherever it was moved to.
+fn moved_to_now(where_is: &HashMap<RefNum, Where>, num: RefNum) -> Option<(i32, i32)> {
+    match where_is.get(&num) {
+        Some(Where::Ext(g)) => Some(*g),
         _ => None,
+    }
+}
+
+/// Wraithguard (0023): puts plain records where the references they edit stand (`moved_to_now`),
+/// the later record's fields over the earlier ones.
+fn apply_edits(cells: &mut HashMap<(i32, i32), Cell>, stats: &mut LoadStats, edits: Vec<((i32, i32), CellRef)>) {
+    for (target, r) in edits {
+        if let Some(dst) = cells.get_mut(&target) {
+            if dst.refs.insert(r.num, r).is_some() {
+                stats.refs_overridden += 1;
+                dst.prov.replaced += 1;
+            } else {
+                stats.refs_merged += 1;
+            }
+        }
     }
 }
 
@@ -1928,6 +1942,8 @@ impl World {
                        because a patch that moves one crate in a shop should not take the
                        rest of the shop with it. */
                     let mut moves: Vec<((i32, i32), CellRef)> = Vec::new();
+                    // Wraithguard (0023): plain records that edit a moved reference where it stands.
+                    let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
                     let here = Where::Int(key.clone());
                     let mut evict: Vec<(RefNum, Where)> = Vec::new();
                     for mut r in rc.refs {
@@ -1988,8 +2004,14 @@ impl World {
                             continue;
                         }
                         /* Wraithguard (0023): a plain record for a reference an earlier plugin
-                           moved out of this room is a new reference here: a room has no
-                           neighbors to find it in (see the exterior branch). */
+                           moved out of this room edits it where it stands (see the exterior
+                           branch). */
+                        if !where_is.is_empty() && !room.refs.contains_key(&r.num) {
+                            if let Some(at) = moved_to_now(&where_is, r.num) {
+                                edits.push((at, r));
+                                continue;
+                            }
+                        }
                         if room.refs.insert(r.num, r).is_some() {
                             w.stats.refs_overridden += 1;
                             room.prov.replaced += 1;
@@ -2015,6 +2037,7 @@ impl World {
                         dst.prov.moved_in += 1;
                         dst.refs.insert(r.num, r);
                     }
+                    apply_edits(&mut w.cells, &mut w.stats, edits);
                     continue;
                 }
                 // Round 18gf: a record that deletes the cell forgets its references. The
@@ -2106,14 +2129,12 @@ impl World {
                     }
                     /* Wraithguard (0023): a plain record for a reference an earlier plugin
                        moved away. As the Construction Set and Morrowind.exe load it
-                       (`cs-ghidra/r4.md`, Phase 2b), the record is applied to the same
-                       reference, found by its index in this cell and its neighbors, and the
-                       move still stands: one reference, in the cell it was moved to, with this
-                       record's fields. Only when the lookup misses (the move went to a room or
-                       more than one cell away) is the record a new reference here, beside the
-                       moved one. Only looked up once something has moved. */
+                       (`cs-ghidra/r5.md`, question 1), the record is applied to the same
+                       reference, wherever the move put it, and the move still stands: one
+                       reference, in the cell it was moved to, with this record's fields. Only
+                       looked up once something has moved. */
                     if !where_is.is_empty() && !cell.refs.contains_key(&r.num) {
-                        if let Some(at) = where_is.get(&r.num).and_then(|m| lookup_reaches(&here, m)) {
+                        if let Some(at) = moved_to_now(&where_is, r.num) {
                             edits.push((at, r));
                             continue;
                         }
@@ -2146,16 +2167,7 @@ impl World {
                     dst.prov.moved_in += 1;
                     dst.refs.insert(r.num, r);
                 }
-                for (target, r) in edits {
-                    if let Some(dst) = w.cells.get_mut(&target) {
-                        if dst.refs.insert(r.num, r).is_some() {
-                            w.stats.refs_overridden += 1;
-                            dst.prov.replaced += 1;
-                        } else {
-                            w.stats.refs_merged += 1;
-                        }
-                    }
-                }
+                apply_edits(&mut w.cells, &mut w.stats, edits);
             }
             laps.to(7);
         }

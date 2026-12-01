@@ -234,9 +234,11 @@ fn a_plain_record_after_a_move_to_the_next_cell_edits_it_where_it_stands() {
 }
 
 #[test]
-fn a_plain_record_after_a_move_far_away_makes_two_references() {
+fn a_plain_record_after_a_move_far_away_is_still_one_reference_at_the_destination() {
     let w = a_b_c("far", (4, 1));
-    // The lookup from (1, 1) does not reach (4, 1): C's record is a new rock at home.
-    assert_eq!(rocks(&w, (1, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
-    assert_eq!(rocks(&w, (4, 1)), vec![(1.0, [inside((4, 1)).0, inside((4, 1)).1, 0.0])]);
+    // The lookup always finds the reference (`cs-ghidra/r5.md`): one rock, at B's destination,
+    // with C's scale and position; none at home. (The model has no interior destination: a move
+    // names an exterior grid.)
+    assert_eq!(rocks(&w, (4, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
+    assert!(rocks(&w, (1, 1)).is_empty());
 }

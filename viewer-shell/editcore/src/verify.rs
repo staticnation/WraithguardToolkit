@@ -1210,14 +1210,10 @@ impl Editor {
             if w.deleted {
                 continue;
             }
-            // A plain record after a move edits the reference where the move put it, and where the
-            // lookup misses there are two (`ordercore::refs::standing`); each is placed.
+            // A plain record after a move edits the reference where the move put it
+            // (`ordercore::refs::standing`).
             let moves: Vec<(bool, Option<(i64, i64)>)> = versions.iter().map(|(v, _, _, m)| (v.deleted, *m)).collect();
-            let mut stands: Vec<(usize, Option<(i64, i64)>)> = ordercore::refs::standing(*home, &moves).into_iter().map(|s| (s.at, s.cell)).collect();
-            if stands.is_empty() {
-                stands.push((w.at, None));
-            }
-            for (at, moved) in stands {
+            let (at, moved) = ordercore::refs::standing(*home, &moves).map_or((w.at, None), |s| (s.at, s.cell));
             let (_, id, cell, own_move) = &versions[at];
             let (mut id, mut cell) = (id.clone(), cell.clone());
             if let Some((x, y)) = moved.or(*own_move) {
@@ -1237,7 +1233,6 @@ impl Editor {
             }
             if npcs.contains(&id.to_lowercase()) {
                 out.push(PlacedNpc { id, cell, at: format!("{from}#{}", slot.1) });
-            }
             }
         }
         // An edit that makes a reference of another object one of these NPCs: its cell was not read.
