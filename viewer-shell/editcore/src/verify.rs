@@ -1,6 +1,6 @@
 //! The Editor's verifier: checks over what the patch carries, as the patch leaves it
 //! (`wraithguard/patch/verify.py`, port step 4.1, slice 5e). Cases:
-//! `tests/fixtures/verify_cases.json`, run here and by `tests/test_verify_cases.py`.
+//! `tests/fixtures/verify_cases.json`, run here (`tests/cases.rs`).
 //!
 //! OpenMW-CS's verifier is the reference for what is worth checking; the checks are the
 //! toolkit's own, over its records. Each record the patch carries is taken as the patch
@@ -30,6 +30,47 @@ const NOT_CONSTANT: [&str; 21] = [
     "DemoralizeCreature", "RallyHumanoid", "RallyCreature", "SoulTrap", "AbsorbAttribute", "AbsorbHealth", "AbsorbMagicka",
     "AbsorbFatigue", "AbsorbSkill", "TurnUndead", "CommandCreature", "CommandHumanoid", "ExtraSpell",
 ];
+
+/// What the Construction Set's table holds for a magic effect (read from it, 2026-11-30, `cs-ghidra/r2_load_prefs.md`):
+/// bit 0x8 "no magnitude", 0x4 "no duration", 0x40 "can be cast on self". The same bits are in a plugin's
+/// MGEF flags (`NO_MAGNITUDE`, `NO_DURATION`, `CAN_CAST_SELF`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectBits {
+    pub no_magnitude: bool,
+    pub no_duration: bool,
+    pub cast_self: bool,
+}
+
+/// What a magic effect's bits are, by its name, from the load order's MGEF records (`None`: none has it).
+pub type EffectLookup<'a> = &'a dyn Fn(&str) -> Option<EffectBits>;
+
+/// The effects the Construction Set's table gives no magnitude (ids 0, 2, 39, 45, 46, 58, 60-63, 69-73, 102-116,
+/// 120-134, 136-142), for when the load order has no MGEF record to read the flag from.
+const NO_MAGNITUDE: [&str; 52] = [
+    "WaterBreathing", "WaterWalking", "Invisibility", "Paralyze", "Silence", "SoulTrap", "Mark", "Recall", "DivineIntervention",
+    "AlmsiviIntervention", "CureCommonDisease", "CureBlightDisease", "CureCorprus", "CurePoison", "CureParalyzation", "SummonScamp",
+    "SummonClannfear", "SummonDaedroth", "SummonDremora", "SummonGhost", "SummonSkeleton", "SummonLeastBonewalker",
+    "SummonGreaterBonewalker", "SummonBonelord", "SummonTwilight", "SummonHunger", "SummonGoldenSaint", "SummonFlameAtronach",
+    "SummonFrostAtronach", "SummonStormAtronach", "BoundDagger", "BoundLongsword", "BoundMace", "BoundBattleAxe", "BoundSpear",
+    "BoundLongbow", "ExtraSpell", "BoundCuirass", "BoundHelm", "BoundBoots", "BoundShield", "BoundGloves", "Corprus", "Vampirism",
+    "SummonCenturionSphere", "StuntedMagicka", "SummonFabricant", "SummonWolf", "SummonBear", "SummonBoneWolf", "Summon04", "Summon05",
+];
+
+/// The effects the table gives no duration (ids 12, 13, 57, 60-63, 69-73, 133), likewise.
+const NO_DURATION: [&str; 13] = [
+    "Lock", "Open", "Dispel", "Mark", "Recall", "DivineIntervention", "AlmsiviIntervention", "CureCommonDisease", "CureBlightDisease",
+    "CureCorprus", "CurePoison", "CureParalyzation", "Vampirism",
+];
+
+/// An effect's bits: the load order's MGEF record when `lookup` has it, else the Construction Set's own table
+/// (the lists above and `NOT_CONSTANT`).
+fn effect_bits(name: &str, lookup: Option<EffectLookup>) -> EffectBits {
+    lookup.and_then(|f| f(name)).unwrap_or(EffectBits {
+        no_magnitude: NO_MAGNITUDE.contains(&name),
+        no_duration: NO_DURATION.contains(&name),
+        cast_self: !NOT_CONSTANT.contains(&name),
+    })
+}
 
 /// Whether an item of `tag` may carry an enchantment cast `cast` (the Construction Set's rule; it clears
 /// the item's enchantment otherwise): armor and clothing only when used or constant; a book only once,
@@ -264,8 +305,9 @@ fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(0.0)
 }
 
-/// A path grid's points on top of each other, points no link reaches, links to points
-/// it does not have.
+/// A path grid's points on top of each other (exactly equal positions: the Construction Set compares the
+/// three coordinates with no tolerance), points no link reaches, links to points it does not have. The
+/// Construction Set's Fix invalid points removes the first two kinds.
 pub fn path_grid(tag: &str, key: &str, points: &[Value], edges: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
     // The Construction Set's own notes on a grid ("PathGrid now EMPTY!!", "PathGrid contains %i points!!").
@@ -280,7 +322,7 @@ pub fn path_grid(tag: &str, key: &str, points: &[Value], edges: &[Value]) -> Vec
         let at = [c.first().copied().unwrap_or(0.0), c.get(1).copied().unwrap_or(0.0), c.get(2).copied().unwrap_or(0.0)];
         let bits = at.map(|x| (if x == 0.0 { 0.0 } else { x }).to_bits());
         if let Some((_, j)) = seen.iter().find(|(b, _)| *b == bits) {
-            out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is on point {j} ({}, {}, {})", g(at[0]), g(at[1]), g(at[2]))));
+            out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is at exactly the same position as point {j} ({}, {}, {}): the Construction Set's Fix invalid points removes the duplicate (only positions exactly equal in x, y and z count)", g(at[0]), g(at[1]), g(at[2]))));
         } else {
             seen.push((bits, i));
         }
@@ -300,7 +342,7 @@ pub fn path_grid(tag: &str, key: &str, points: &[Value], edges: &[Value]) -> Vec
     if points.len() > 1 {
         for i in 0..points.len() {
             if !linked.contains(&(i as i64)) {
-                out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is unlinked")));
+                out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is unlinked: the Construction Set's Fix invalid points removes it")));
             }
         }
     }
@@ -408,6 +450,7 @@ pub fn record_checks(
     record: &Value,
     file_exists: Option<&dyn Fn(&str) -> bool>,
     sound_problem: Option<SoundProblem>,
+    effects: Option<EffectLookup>,
 ) -> Vec<Value> {
     let mut out = Vec::new();
     let check = record_type;
@@ -460,15 +503,39 @@ pub fn record_checks(
             add("warning", "id", format!("the id is {n} characters: the Construction Set holds 23 for an NPC or a creature, and warns past it"));
         }
     }
-    // A constant effect enchantment: the Construction Set sets each effect's range to Self and removes the
-    // effects that cannot be constant (its post-load fix, "invalid forced Self range").
-    if record_type == "Enchanting" && text(data.get("enchant_type")) == "ConstantEffect" {
+    // What the Construction Set does to an enchantment's or a potion's effects when it loads the plugin: a constant
+    // effect enchantment gets each effect's range set to Self, and an effect that cannot be cast on Self is removed
+    // ("Enchanting '%s' effect %i has invalid forced Self range."); then, for every enchantment and potion, an effect
+    // with no magnitude gets 1 and 1, and one with no duration gets a duration of 1 (silently).
+    if matches!(record_type, "Enchanting" | "Alchemy") {
+        let constant = record_type == "Enchanting" && text(data.get("enchant_type")) == "ConstantEffect";
         for (k, e) in record.get("effects").and_then(Value::as_array).into_iter().flatten().enumerate() {
             let effect = text(e.get("magic_effect"));
-            if NOT_CONSTANT.contains(&effect.as_str()) {
-                add("warning", &format!("effects.{k}"), format!("{effect} cannot be a constant effect: the Construction Set removes it on load"));
-            } else if !matches!(text(e.get("range")).as_str(), "" | "OnSelf") {
-                add("warning", &format!("effects.{k}.range"), format!("{effect} on a constant effect is not on Self: the Construction Set sets it to Self on load"));
+            if effect.is_empty() {
+                continue;
+            }
+            let bits = effect_bits(&effect, effects);
+            if constant {
+                if !bits.cast_self {
+                    add("warning", &format!("effects.{k}"), format!("{effect} cannot be a constant effect: the Construction Set removes it on load (\"Enchanting '{key}' effect {k} has invalid forced Self range.\")"));
+                    continue;
+                }
+                if !matches!(text(e.get("range")).as_str(), "" | "OnSelf") {
+                    add("warning", &format!("effects.{k}.range"), format!("{effect} on a constant effect is not on Self: the Construction Set sets it to Self on load"));
+                }
+            }
+            if bits.no_magnitude {
+                let (lo, hi) = (e.get("min_magnitude").and_then(Value::as_i64), e.get("max_magnitude").and_then(Value::as_i64));
+                if lo.is_some_and(|v| v != 1) || hi.is_some_and(|v| v != 1) {
+                    let at = |v: Option<i64>| v.map_or("?".to_string(), |v| v.to_string());
+                    add("warning", &format!("effects.{k}"), format!("{effect} has no magnitude, but this one has {} to {}: the Construction Set sets it to 1 when it loads the plugin", at(lo), at(hi)));
+                }
+            }
+            if bits.no_duration
+                && let Some(d) = e.get("duration").and_then(Value::as_i64)
+                && d != 1
+            {
+                add("warning", &format!("effects.{k}"), format!("{effect} has no duration, but this one has {d}: the Construction Set sets it to 1 when it loads the plugin"));
             }
         }
     }
@@ -642,22 +709,98 @@ pub fn enchant_capacity(tag: &str, key: &str, record: &Value, cost: Option<i64>,
     Vec::new()
 }
 
-/// An exterior path grid's points more than `margin` below the land (`heights`: 65 rows
-/// of 65, row 0 the south edge; read bilinearly).
-pub fn under_ground(tag: &str, key: &str, points: &[Value], heights: &[Vec<f64>], margin: f64) -> Vec<Value> {
+/// An exterior path grid's points the Construction Set's Tools > "Fix invalid points" (FUN_00552cb0) changes
+/// because of the land (`heights`: 65 rows of 65, row 0 the south edge; read bilinearly). With `land` the height
+/// under the point: a point at or above the land (`land <= z`) is removed when it is below sea level (`z < 0`); a
+/// point under the land (`z < land`) is removed when the land is at or below sea level (`land <= 0`), else raised to
+/// the land + 5. A point above the land and at or above sea level is left alone, however high.
+pub fn fix_invalid_points(tag: &str, key: &str, points: &[Value], heights: &[Vec<f64>]) -> Vec<Value> {
     let step = 8192.0 / 64.0;
     let mut out = Vec::new();
     for (i, p) in points.iter().enumerate() {
         let c: Vec<f64> = p.as_array().into_iter().flatten().take(3).map(num).collect();
-        let (x, y, z) = (c[0], c[1], c[2]);
+        let (x, y, z) = (c.first().copied().unwrap_or(0.0), c.get(1).copied().unwrap_or(0.0), c.get(2).copied().unwrap_or(0.0));
         let cx = (x / step).clamp(0.0, 64.0);
         let cy = (y / step).clamp(0.0, 64.0);
         let (c0, r0) = ((cx as usize).min(63), (cy as usize).min(63));
         let (fx, fy) = (cx - c0 as f64, cy - r0 as f64);
         let h = heights[r0][c0] * (1.0 - fx) * (1.0 - fy) + heights[r0][c0 + 1] * fx * (1.0 - fy) + heights[r0 + 1][c0] * (1.0 - fx) * fy + heights[r0 + 1][c0 + 1] * fx * fy;
-        if z < h - margin {
-            out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is {:.0} units under the ground", h - z)));
+        let message = if h <= z {
+            (z < 0.0).then(|| format!("point {i} is in the sea (z {}, below sea level, over land at {}): the Construction Set's Fix invalid points removes it", g(z), g(h)))
+        } else if h <= 0.0 {
+            Some(format!("point {i} is {:.0} units under the land, which is at or below sea level: the Construction Set's Fix invalid points removes it", h - z))
+        } else {
+            Some(format!("point {i} is {:.0} units under the land: the Construction Set's Fix invalid points raises it to the land + 5 ({})", h - z, g(h + 5.0)))
+        };
+        if let Some(message) = message {
+            out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), message));
         }
+    }
+    out
+}
+
+/// An interior path grid's points under the cell's water (`level`: its water height, for a cell
+/// with water): the Construction Set's "Fix invalid points" removes them.
+pub fn under_water(tag: &str, key: &str, points: &[Value], level: f64) -> Vec<Value> {
+    points
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.as_array().and_then(|c| c.get(2)).map(num).is_some_and(|z| z < level))
+        .map(|(i, _)| finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is under the cell's water ({}): the Construction Set's Fix invalid points removes it", g(level))))
+        .collect()
+}
+
+/// A live reference to an NPC base, as the load order's world holds it.
+#[derive(Clone, Debug)]
+pub struct PlacedNpc {
+    /// The NPC's id as the reference spells it.
+    pub id: String,
+    /// Its cell: an interior's name, an exterior's `(x, y)`.
+    pub cell: String,
+    /// The reference: `origin#index`, or the patch's name for a new one.
+    pub at: String,
+}
+
+/// NPCs placed more than once. Each NPC base keeps one live instance, so a second reference to the same
+/// base, in the same cell or another, is not created by the Construction Set or the game ("This npc "%s" has
+/// already been used. Only the first reference will be used."). `placed`: every live (not deleted) reference to
+/// an NPC in the load order's world, in load order and cell order; one warning per NPC. Which reference is the
+/// first is told only when all of them are in one cell; across cells it is the cell that loads first, and
+/// nothing here knows that.
+pub fn npc_twice(placed: &[PlacedNpc]) -> Vec<Value> {
+    let mut by_npc: indexmap::IndexMap<String, Vec<&PlacedNpc>> = indexmap::IndexMap::new();
+    for p in placed {
+        by_npc.entry(p.id.to_lowercase()).or_default().push(p);
+    }
+    let mut out = Vec::new();
+    for refs in by_npc.values().filter(|r| r.len() > 1) {
+        let mut cells: Vec<(&str, usize)> = Vec::new();
+        for r in refs {
+            match cells.iter_mut().find(|(c, _)| *c == r.cell) {
+                Some((_, n)) => *n += 1,
+                None => cells.push((&r.cell, 1)),
+            }
+        }
+        let shown: Vec<String> = cells.iter().take(6).map(|(c, n)| if *n > 1 { format!("{c} x{n}") } else { c.to_string() }).collect();
+        let more = if cells.len() > 6 { format!(" and {} more", cells.len() - 6) } else { String::new() };
+        let which = if cells.len() == 1 {
+            format!("the first one in load order, {}, is the one used", refs[0].at)
+        } else {
+            "only one of them is used (the first to load; which cell loads first is not known here)".to_string()
+        };
+        let id = &refs[0].id;
+        out.push(finding(
+            "warning",
+            "Reference",
+            "NPC_",
+            id,
+            "references",
+            format!(
+                "the NPC {id} is placed {} times (in {}{more}): the Construction Set and the game keep one live instance per NPC (\"This npc \"{id}\" has already been used. Only the first reference will be used.\"); {which}",
+                refs.len(),
+                shown.join(", ")
+            ),
+        ));
     }
     out
 }
@@ -739,6 +882,145 @@ impl Editor {
                 out.push((t.to_string(), "(the patch)".to_string()));
             } else if let Some(p) = last {
                 out.push((t.to_string(), p));
+            }
+        }
+        out
+    }
+
+    /// The bits of each magic effect (by name) the load order's MGEF records give, the last plugin's winning.
+    fn effect_bits_of_order(&self) -> HashMap<String, EffectBits> {
+        let flag = |rec: &Value, name: &str| match rec.get("data").and_then(|d| d.get("flags")) {
+            Some(Value::String(f)) => f.to_uppercase().replace(' ', "").split('|').any(|x| x == name),
+            _ => false,
+        };
+        let mut out = HashMap::new();
+        for plugin in self.session.order() {
+            for rec in self.session.magic_effects(plugin) {
+                let name = text(rec.get("effect_id"));
+                if name.is_empty() || crate::key::deletes(&rec) {
+                    continue;
+                }
+                out.insert(name, EffectBits { no_magnitude: flag(&rec, "NO_MAGNITUDE"), no_duration: flag(&rec, "NO_DURATION"), cast_self: flag(&rec, "CAN_CAST_SELF") });
+            }
+        }
+        out
+    }
+
+    /// The NPC ids (lower case) the patch's own references place or touch: its new references to an NPC, its
+    /// reference edits that make a reference an NPC or that are made to one. None when the patch has no reference
+    /// at all, and then nothing else is read.
+    fn npcs_the_patch_places(&self) -> HashSet<String> {
+        let mut named: HashSet<String> = HashSet::new();
+        for new in self.queue.new_refs() {
+            named.insert(text(new.fields.get(&"id".to_string())).trim().to_lowercase());
+        }
+        for edit in self.queue.ref_edits() {
+            let now = text(edit.changes.get(&"id".to_string())).trim().to_lowercase();
+            if now.is_empty() {
+                if let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None) {
+                    named.insert(text(found.reference.get("id")).trim().to_lowercase());
+                }
+            } else {
+                named.insert(now);
+            }
+        }
+        named.remove("");
+        if named.is_empty() {
+            return named;
+        }
+        let mut npcs = self.plugin_ids("NPC_");
+        npcs.extend(self.queue.new_records().filter(|m| tag_of(&m.record_type) == Some("NPC_")).map(|m| m.key.to_lowercase()));
+        named.retain(|n| npcs.contains(n));
+        named
+    }
+
+    /// Every live reference, in the load order's world as the patch leaves it, to the NPCs the patch places or
+    /// touches ([`Self::npcs_the_patch_places`]), in load order and cell order; none (and no cell read) when the
+    /// patch places no NPC. The cells that place each id come from the use index when the session has one that is
+    /// complete, else from a scan of the plugin files that parses only the plugins holding the id
+    /// ([`Session::uses_of`]); only those cells are read. Each reference is its origin and index, its versions in
+    /// those cells are weighed as `winner` does (a deletion sticks), and one moved to another exterior cell
+    /// (`moved_cell`) is in that cell. A reference is kept only while it names one of those NPCs in some version.
+    /// The patch's edits (an id, a deletion, a move) and its new references are laid over.
+    pub fn npc_placements(&self) -> Vec<PlacedNpc> {
+        use ordercore::refs::{origin, winner, Version};
+        let npcs = self.npcs_the_patch_places();
+        if npcs.is_empty() {
+            return Vec::new();
+        }
+        // The cells (plugin index, lower-case cell key) that place any of the ids.
+        let mut cells: BTreeMap<usize, HashSet<String>> = BTreeMap::new();
+        for id in &npcs {
+            for u in self.session.uses_of("Npc", id).0.into_iter().filter(|u| u.record_type == "Cell") {
+                cells.entry(u.plugin).or_default().insert(u.key.to_lowercase());
+            }
+        }
+        // (origin lower case, index) -> (origin as spelled, versions: (version, id, cell)), in order of first sight.
+        type Slot = (String, Vec<(Version, String, String)>);
+        let mut slots: indexmap::IndexMap<(String, i64), Slot> = indexmap::IndexMap::new();
+        for (&n, wanted) in &cells {
+            let Some(plugin) = self.session.order().get(n) else { continue };
+            let masters = self.session.masters_of(plugin);
+            for (key, cell) in self.session.records(plugin, "CELL").iter() {
+                if !wanted.contains(key) || crate::key::type_name(cell) != "Cell" {
+                    continue;
+                }
+                let cell_key = record_key(cell);
+                for r in cell.get("references").and_then(Value::as_array).into_iter().flatten() {
+                    let (Some(index), Some(id)) = (r.get("refr_index").and_then(Value::as_i64), r.get("id").and_then(Value::as_str)) else { continue };
+                    let Some(from) = origin(plugin, &masters, r.get("mast_index").and_then(Value::as_i64).unwrap_or(-1)) else { continue };
+                    let slot = (from.to_lowercase(), index);
+                    if !npcs.contains(&id.trim().to_lowercase()) && !slots.contains_key(&slot) {
+                        continue;
+                    }
+                    let at = match r.get("moved_cell").and_then(Value::as_array).map(Vec::as_slice) {
+                        Some([x, y]) => format!("({}, {})", str_of(x), str_of(y)),
+                        _ => cell_key.clone(),
+                    };
+                    let spelled = self.session.spelled(from).to_string();
+                    slots.entry(slot).or_insert_with(|| (spelled, Vec::new())).1.push((Version { plugin: n, deleted: r.get("deleted").is_some_and(truthy) }, id.trim().to_string(), at));
+                }
+            }
+        }
+        let edits: HashMap<(String, i64), &crate::queue::RefEdit> = self.queue.ref_edits().map(|e| ((e.origin.to_lowercase(), e.refr_index), e)).collect();
+        let mut out = Vec::new();
+        for (slot, (from, versions)) in &slots {
+            let plain: Vec<Version> = versions.iter().map(|(v, _, _)| v.clone()).collect();
+            let Some(w) = winner(&plain) else { continue };
+            if w.deleted {
+                continue;
+            }
+            let (_, id, cell) = &versions[w.at];
+            let (mut id, mut cell) = (id.clone(), cell.clone());
+            if let Some(edit) = edits.get(slot) {
+                if edit.changes.get(&"deleted".to_string()).is_some_and(truthy) {
+                    continue;
+                }
+                let changed = edit.changes.get(&"id".to_string()).map(|v| text(Some(v))).unwrap_or_default();
+                if !changed.trim().is_empty() {
+                    id = changed.trim().to_string();
+                }
+                if let Some([x, y]) = edit.changes.get(&"moved_cell".to_string()).and_then(Value::as_array).map(Vec::as_slice) {
+                    cell = format!("({}, {})", str_of(x), str_of(y));
+                }
+            }
+            if npcs.contains(&id.to_lowercase()) {
+                out.push(PlacedNpc { id, cell, at: format!("{from}#{}", slot.1) });
+            }
+        }
+        // An edit that makes a reference of another object one of these NPCs: its cell was not read.
+        for edit in self.queue.ref_edits() {
+            let (from, index) = (edit.origin.to_lowercase(), edit.refr_index);
+            let now = text(edit.changes.get(&"id".to_string()));
+            if slots.contains_key(&(from, index)) || !npcs.contains(&now.trim().to_lowercase()) || edit.changes.get(&"deleted".to_string()).is_some_and(truthy) {
+                continue;
+            }
+            out.push(PlacedNpc { id: now.trim().to_string(), cell: edit.cell.clone(), at: format!("{}#{index}", edit.origin) });
+        }
+        for new in self.queue.new_refs() {
+            let id = new.fields.get(&"id".to_string()).map(|v| text(Some(v))).unwrap_or_default();
+            if npcs.contains(&id.trim().to_lowercase()) && !new.fields.get(&"deleted".to_string()).is_some_and(truthy) {
+                out.push(PlacedNpc { id: id.trim().to_string(), cell: new.cell.clone(), at: format!("(the patch) {}", new.uid) });
             }
         }
         out
@@ -1001,6 +1283,9 @@ impl Editor {
         };
         let mut findings = required_ids(&exists);
         let mut checked = 0;
+        // The magic effects' bits, read from the load order's MGEF records the first time a record needs them.
+        let bits: std::cell::OnceCell<HashMap<String, EffectBits>> = std::cell::OnceCell::new();
+        let effect_lookup = |name: &str| bits.get_or_init(|| self.effect_bits_of_order()).get(name).copied();
         // Skin parts by (race, sex, vampire, part), for the Construction Set's one default each.
         let mut skins: HashMap<(String, bool, bool, String), String> = HashMap::new();
         let mut infos: Vec<String> = Vec::new();
@@ -1015,7 +1300,7 @@ impl Editor {
             let (tag, key, rtype) = (found.tag.as_str(), found.key.as_str(), found.record_type.as_str());
             findings.extend(missing_ids(tag, key, rtype, &record, &exists));
             findings.extend(leveled(tag, key, rtype, &record));
-            findings.extend(record_checks(tag, key, rtype, &record, file_exists, sound_problem));
+            findings.extend(record_checks(tag, key, rtype, &record, file_exists, sound_problem, Some(&effect_lookup)));
             if tag == "BODY"
                 && let Some(slot) = skin_slot(key, &record)
             {
@@ -1076,7 +1361,15 @@ impl Editor {
                 if !cell.starts_with("int:")
                     && let Some(heights) = view.get("grid").and_then(|g| self.land(g))
                 {
-                    findings.extend(under_ground("PGRD", key, &points, &heights, 16.0));
+                    findings.extend(fix_invalid_points("PGRD", key, &points, &heights));
+                }
+                if let Some(name) = cell.strip_prefix("int:")
+                    && let Some(found) = self.find("CELL", name, None)
+                {
+                    let cell_rec = found.record();
+                    if has_flag(cell_rec, "data.flags", "HAS_WATER") {
+                        findings.extend(under_water("PGRD", key, &points, num(&cell_rec["water_height"])));
+                    }
                 }
             }
         }
@@ -1110,6 +1403,7 @@ impl Editor {
                 ));
             }
         }
+        findings.extend(npc_twice(&self.npc_placements()));
         let mut topics: BTreeMap<String, HashSet<String>> = BTreeMap::new();
         if !infos.is_empty() {
             let owner = self.info_topics(&infos);
@@ -1146,22 +1440,22 @@ mod sound_tests {
         let have = |p: &str| p == "sound/vo/d/m/hlo_dm001.mp3" || p == "sound/fx/quiet.wav";
         let problem = |p: &str| if p.contains("quiet") { Some(("warning", "is silent".to_string())) } else { None };
         let info = json!({"sound_path": "Vo\\d\\m\\Hlo_DM001.wav", "data": {"dialogue_type": "Voice"}});
-        assert!(record_checks("INFO", "1", "DialogueInfo", &info, Some(&have), Some(&problem)).is_empty());
+        assert!(record_checks("INFO", "1", "DialogueInfo", &info, Some(&have), Some(&problem), None).is_empty());
         let missing = json!({"sound_path": "Vo\\d\\m\\none.wav", "data": {"dialogue_type": "Voice"}});
-        let found = messages(&record_checks("INFO", "2", "DialogueInfo", &missing, Some(&have), Some(&problem)));
+        let found = messages(&record_checks("INFO", "2", "DialogueInfo", &missing, Some(&have), Some(&problem), None));
         assert_eq!(found, vec!["error Vo\\d\\m\\none.wav is in no data folder or archive".to_string()]);
         let quiet = json!({"sound_path": "Fx\\quiet.wav"});
-        let found = messages(&record_checks("SOUN", "q", "Sound", &quiet, Some(&have), Some(&problem)));
+        let found = messages(&record_checks("SOUN", "q", "Sound", &quiet, Some(&have), Some(&problem), None));
         assert_eq!(found, vec!["warning Fx\\quiet.wav is silent".to_string()]);
     }
 
     #[test]
     fn a_voice_response_with_no_file_is_warned_of_and_a_topic_response_is_not() {
         let voice = json!({"sound_path": "", "data": {"dialogue_type": "Voice"}});
-        let found = messages(&record_checks("INFO", "1", "DialogueInfo", &voice, None, None));
+        let found = messages(&record_checks("INFO", "1", "DialogueInfo", &voice, None, None, None));
         assert_eq!(found, vec!["warning a voice response with no file".to_string()]);
         let topic = json!({"data": {"dialogue_type": "Topic"}});
-        assert!(record_checks("INFO", "2", "DialogueInfo", &topic, None, None).is_empty());
+        assert!(record_checks("INFO", "2", "DialogueInfo", &topic, None, None, None).is_empty());
     }
 
     /// What the Construction Set repairs or refuses on load: an item count of 0, a script on
@@ -1169,24 +1463,24 @@ mod sound_tests {
     #[test]
     fn what_the_construction_set_repairs_on_load() {
         let npc = json!({"name": "N", "inventory": [[0, "gold_001"], [-3, "iron dagger"], [2, "bread"]]});
-        let found = messages(&record_checks("NPC_", "n", "Npc", &npc, None, None));
+        let found = messages(&record_checks("NPC_", "n", "Npc", &npc, None, None, None));
         assert_eq!(found.iter().filter(|m| m.contains("count of 0")).count(), 1, "{found:?}");
         assert!(found.iter().any(|m| m.contains("gold_001 has a count of 0")));
         let arrow = json!({"name": "A", "script": "boom", "data": {"weapon_type": "Arrow"}});
-        assert!(messages(&record_checks("WEAP", "a", "Weapon", &arrow, None, None)).iter().any(|m| m.contains("script on ammunition")));
+        assert!(messages(&record_checks("WEAP", "a", "Weapon", &arrow, None, None, None)).iter().any(|m| m.contains("script on ammunition")));
         let sword = json!({"name": "S", "script": "boom", "data": {"weapon_type": "LongBladeOneHand"}});
-        assert!(!messages(&record_checks("WEAP", "s", "Weapon", &sword, None, None)).iter().any(|m| m.contains("ammunition")));
+        assert!(!messages(&record_checks("WEAP", "s", "Weapon", &sword, None, None, None)).iter().any(|m| m.contains("ammunition")));
         let long = json!({"text": "x".repeat(513), "data": {"dialogue_type": "Topic"}});
-        assert_eq!(messages(&record_checks("INFO", "1", "DialogueInfo", &long, None, None)), vec!["warning the response is 513 characters: the game reads all of it, but the Construction Set warns past 512 on load and cuts it to 512 if the response is edited there".to_string()]);
+        assert_eq!(messages(&record_checks("INFO", "1", "DialogueInfo", &long, None, None, None)), vec!["warning the response is 513 characters: the game reads all of it, but the Construction Set warns past 512 on load and cuts it to 512 if the response is edited there".to_string()]);
         let named = json!({"id": "a_very_long_id_for_an_npc", "name": "N"});
-        assert!(messages(&record_checks("NPC_", "n2", "Npc", &named, None, None)).iter().any(|m| m.contains("holds 23")));
+        assert!(messages(&record_checks("NPC_", "n2", "Npc", &named, None, None, None)).iter().any(|m| m.contains("holds 23")));
         let short = json!({"id": "fargoth", "name": "A very long name that is fine"});
-        assert!(!messages(&record_checks("NPC_", "n3", "Npc", &short, None, None)).iter().any(|m| m.contains("23")));
+        assert!(!messages(&record_checks("NPC_", "n3", "Npc", &short, None, None, None)).iter().any(|m| m.contains("23")));
         let thrown = json!({"name": "T", "script": "boom", "data": {"weapon_type": "MarksmanThrown"}});
-        assert!(messages(&record_checks("WEAP", "t", "Weapon", &thrown, None, None)).iter().any(|m| m.contains("script on ammunition")));
+        assert!(messages(&record_checks("WEAP", "t", "Weapon", &thrown, None, None, None)).iter().any(|m| m.contains("script on ammunition")));
         let fx = |m: &str, r: &str| json!({"magic_effect": m, "range": r, "min_magnitude": 1, "max_magnitude": 1});
         let ench = json!({"data": {"enchant_type": "ConstantEffect"}, "effects": [fx("FortifyHealth", "OnSelf"), fx("SoulTrap", "OnSelf"), fx("Shield", "OnTouch")]});
-        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None));
+        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None));
         assert!(found.iter().any(|m| m.contains("SoulTrap cannot be a constant effect")) && found.iter().any(|m| m.contains("Shield on a constant effect is not on Self")), "{found:?}");
         assert_eq!(cast_fits("ARMO", &json!({}), "CastOnce"), Err("armor and clothing take an enchantment cast when used or a constant effect"));
         assert!(cast_fits("CLOT", &json!({}), "ConstantEffect").is_ok());
@@ -1197,17 +1491,312 @@ mod sound_tests {
         assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "Arrow"}}), "CastOnStrike").is_ok());
         assert!(cast_fits("WEAP", &json!({}), "CastOnce").is_err());
         assert!(path_grid("PGRD", "c", &[], &[]).iter().any(|f| str_of(&f["message"]) == "the path grid is empty"));
+        // "Fix invalid points": an interior's points under its water are removed.
+        let msg = |v: Vec<Value>| v.iter().map(|f| str_of(&f["message"])).collect::<Vec<_>>();
+        let flat = vec![vec![100.0; 65]; 65];
+        assert_eq!(
+            msg(fix_invalid_points("PGRD", "c", &[json!([100, 100, 80]), json!([100, 100, 100])], &flat)),
+            vec!["point 0 is 20 units under the land: the Construction Set's Fix invalid points raises it to the land + 5 (105)".to_string()]
+        );
+        let wet = msg(under_water("PGRD", "c", &[json!([0, 0, -10]), json!([0, 0, 10])], 0.0));
+        assert_eq!(wet.len(), 1, "{wet:?}");
+        assert!(wet[0].starts_with("point 0 is under the cell's water (0)"));
         let body = |race: &str, part: &str, flags: &str| json!({"race": race, "flags": "", "data": {"part": part, "bodypart_type": "Skin", "vampire": false, "flags": flags}});
         assert_eq!(skin_slot("b_n_dark elf_m_neck", &body("Dark Elf", "Neck", "")), Some(("dark elf".into(), false, false, "Neck".into())));
         assert_eq!(skin_slot("b_n_dark elf_f_neck", &body("Dark Elf", "Neck", "FEMALE")).map(|s| s.1), Some(true));
         assert!(skin_slot("b_n_dark elf_m_head_01", &body("Dark Elf", "Head", "")).is_none());
         assert!(skin_slot("b_n_dark elf_m_hand.1st", &body("Dark Elf", "Hand", "")).is_none());
         let book = json!({"name": "B", "text": "y".repeat(29001)});
-        assert!(messages(&record_checks("BOOK", "b", "Book", &book, None, None)).iter().any(|m| m.contains("over 29000")));
+        assert!(messages(&record_checks("BOOK", "b", "Book", &book, None, None, None)).iter().any(|m| m.contains("over 29000")));
         let spell = json!({"name": "S", "effects": [{"min_magnitude": 10, "max_magnitude": 5}, {"min_magnitude": 1, "max_magnitude": 1}]});
-        let found = messages(&record_checks("SPEL", "s", "Spell", &spell, None, None));
+        let found = messages(&record_checks("SPEL", "s", "Spell", &spell, None, None, None));
         assert_eq!(found.iter().filter(|m| m.contains("below the minimum")).count(), 1, "{found:?}");
         let ok = json!({"text": "x".repeat(512), "data": {"dialogue_type": "Topic"}});
-        assert!(record_checks("INFO", "2", "DialogueInfo", &ok, None, None).is_empty());
+        assert!(record_checks("INFO", "2", "DialogueInfo", &ok, None, None, None).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod world_tests {
+    use super::*;
+    use crate::queue::PatchQueue;
+    use crate::session::Session;
+
+    fn messages(found: &[Value]) -> Vec<String> {
+        found.iter().map(|f| str_of(&f["message"])).collect()
+    }
+
+    /// A load order over records in memory, and how many times the cells were read (by tag or whole).
+    fn plugin_session(plugins: Vec<(&str, Vec<&str>, Vec<Value>)>) -> (Session, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        // (name, masters, records)
+        let by: HashMap<String, (Vec<String>, Vec<Value>)> =
+            plugins.iter().map(|(n, m, r)| (n.to_string(), (m.iter().map(|x| x.to_string()).collect(), r.clone()))).collect();
+        let all = by.clone();
+        let paths = plugins.iter().map(|(n, _, _)| (n.to_string(), std::path::PathBuf::from(n))).collect();
+        let cell_reads = std::sync::Arc::new(AtomicUsize::new(0));
+        let (by_reads, all_reads) = (cell_reads.clone(), cell_reads.clone());
+        let header = |masters: &[String]| json!({"type": "Header", "masters": masters.iter().map(|m| json!([m, 0])).collect::<Vec<_>>()});
+        let session = Session::with_reader(
+            paths,
+            Box::new(move |path, tag| {
+                let (masters, records) = &by[&path.file_name().unwrap().to_string_lossy().to_string()];
+                if tag == "TES3" {
+                    return Ok(vec![json!({"type": "Header", "masters": masters.iter().map(|m| json!([m, 0])).collect::<Vec<_>>()})]);
+                }
+                if tag == "CELL" {
+                    by_reads.fetch_add(1, Ordering::SeqCst);
+                }
+                let want = crate::key::type_of(tag);
+                Ok(records.iter().filter(|r| Some(r["type"].as_str().unwrap_or("")) == want).cloned().collect())
+            }),
+        )
+        .with_read_all(Box::new(move |path| {
+            let (masters, records) = &all[&path.file_name().unwrap().to_string_lossy().to_string()];
+            // The Use Report reads every record; the cells it hands over are not the cells Verify reads.
+            let mut out = vec![header(masters)];
+            out.extend(records.iter().cloned());
+            let _ = &all_reads;
+            Ok(out)
+        }));
+        (session, cell_reads)
+    }
+
+    fn new_ref(cell: &str, uid: &str, id: &str) -> crate::queue::NewRef {
+        crate::queue::NewRef {
+            cell: cell.into(),
+            uid: uid.into(),
+            fields: crate::queue::Fields::from_object(&json!({"id": id})),
+            base_plugin: String::new(),
+            plugins: Vec::new(),
+            tag: String::new(),
+        }
+    }
+
+    fn cell(name: &str, refs: Vec<Value>) -> Value {
+        json!({"type": "Cell", "name": name, "data": {"flags": "IS_INTERIOR", "grid": [0, 0]}, "references": refs})
+    }
+
+    fn placed(mast: i64, index: i64, id: &str, deleted: bool) -> Value {
+        json!({"mast_index": mast, "refr_index": index, "id": id, "deleted": deleted})
+    }
+
+    fn npc(id: &str) -> Value {
+        json!({"type": "Npc", "id": id, "name": id})
+    }
+
+    fn world() -> Vec<(&'static str, Vec<&'static str>, Vec<Value>)> {
+        let base = vec![
+            npc("fargoth"),
+            npc("ravirr"),
+            npc("solo"),
+            npc("ghosted"),
+            json!({"type": "Creature", "id": "rat", "name": "Rat"}),
+            cell("Seyda Neen", vec![placed(0, 1, "fargoth", false), placed(0, 2, "rat", false), placed(0, 3, "fargoth", false), placed(0, 9, "rat", false)]),
+            cell("Balmora", vec![placed(0, 4, "ravirr", false), placed(0, 6, "ghosted", false), placed(0, 7, "ghosted", false), placed(0, 8, "solo", false)]),
+            cell("Vivec", vec![placed(0, 5, "ravirr", false)]),
+        ];
+        // The mod gives reference 1 another version (not a third NPC), and deletes the second ghosted.
+        let modded = vec![cell("Seyda Neen", vec![placed(1, 1, "fargoth", false)]), cell("Balmora", vec![placed(1, 7, "ghosted", true)])];
+        vec![("Base.esm", vec![], base), ("Mod.esp", vec!["Base.esm"], modded)]
+    }
+
+    #[test]
+    fn the_patch_placing_an_npc_a_master_places_already_is_warned_of() {
+        let (session, _) = plugin_session(world());
+        let mut queue = PatchQueue::new();
+        queue.add_new_ref(new_ref("Vivec", "n1", "ravirr"));
+        queue.add_new_ref(new_ref("Elsewhere", "n2", "ghosted"));
+        queue.add_new_ref(new_ref("Elsewhere", "n3", "fargoth"));
+        let ed = Editor::new(session, queue, None);
+        let found = npc_twice(&ed.npc_placements());
+        let said = messages(&found);
+        assert_eq!(found.len(), 3, "{said:?}");
+        // fargoth: references 1 and 3 (reference 1 has a second version, not a third reference) and the patch's.
+        let fargoth = said.iter().find(|m| m.starts_with("the NPC fargoth")).unwrap();
+        assert!(fargoth.starts_with("the NPC fargoth is placed 3 times (in Seyda Neen x2, Elsewhere)"), "{said:?}");
+        assert!(fargoth.contains("This npc \"fargoth\" has already been used. Only the first reference will be used."), "{said:?}");
+        assert!(fargoth.contains("only one of them is used"), "{said:?}");
+        let ravirr = said.iter().find(|m| m.starts_with("the NPC ravirr")).unwrap();
+        assert!(ravirr.starts_with("the NPC ravirr is placed 3 times (in Balmora, Vivec x2)"), "{said:?}");
+        // ghosted: reference 7 is deleted by the mod, so it is reference 6 and the patch's.
+        assert!(said.iter().any(|m| m.starts_with("the NPC ghosted is placed 2 times (in Balmora, Elsewhere)")), "{said:?}");
+        assert!(found.iter().all(|f| f["tag"] == "NPC_" && f["level"] == "warning"));
+        assert_eq!(ed.verify(None)["findings"].as_array().unwrap().iter().filter(|f| f["tag"] == "NPC_").count(), 3);
+    }
+
+    #[test]
+    fn the_winner_is_named_when_every_reference_is_in_one_cell() {
+        let (session, _) = plugin_session(world());
+        let mut queue = PatchQueue::new();
+        queue.add_new_ref(new_ref("Seyda Neen", "n1", "fargoth"));
+        let ed = Editor::new(session, queue, None);
+        let said = messages(&npc_twice(&ed.npc_placements()));
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with("the NPC fargoth is placed 3 times (in Seyda Neen x3)"), "{said:?}");
+        assert!(said[0].ends_with("the first one in load order, Base.esm#1, is the one used"), "{said:?}");
+    }
+
+    #[test]
+    fn an_npc_doubled_in_the_masters_but_not_touched_by_the_patch_is_not_warned_of() {
+        let (session, _) = plugin_session(world());
+        let mut queue = PatchQueue::new();
+        // The patch places an NPC nothing else places (and a creature, which is not looked at).
+        queue.add_new_ref(new_ref("Elsewhere", "n1", "solo"));
+        queue.add_new_ref(new_ref("Elsewhere", "n2", "rat"));
+        let ed = Editor::new(session, queue, None);
+        let said = messages(&npc_twice(&ed.npc_placements()));
+        // solo is in Balmora already, so it is the one warning; fargoth, ravirr and ghosted are not touched.
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with("the NPC solo is placed 2 times"), "{said:?}");
+        let findings = ed.verify(None);
+        assert_eq!(findings["findings"].as_array().unwrap().iter().filter(|f| f["tag"] == "NPC_").count(), 1);
+    }
+
+    #[test]
+    fn a_patch_with_no_npc_reference_reads_no_cell() {
+        let (session, reads) = plugin_session(world());
+        let ed = Editor::new(session, PatchQueue::new(), None);
+        assert!(ed.npc_placements().is_empty());
+        assert!(ed.verify(None)["findings"].as_array().unwrap().iter().all(|f| f["tag"] != "NPC_"));
+        // A reference to a creature is no NPC either.
+        let (session, reads2) = plugin_session(world());
+        let mut queue = PatchQueue::new();
+        queue.add_new_ref(new_ref("Vivec", "n1", "rat"));
+        let ed = Editor::new(session, queue, None);
+        assert!(ed.npc_placements().is_empty());
+        assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst) + reads2.load(std::sync::atomic::Ordering::SeqCst), 0, "a cell was read");
+    }
+
+    /// The same, from files on disk and a use index: the cells that place the NPC are found in the index.
+    #[test]
+    fn the_use_index_finds_the_cells_that_place_the_npc() {
+        let dir = std::env::temp_dir().join(format!("wg-npc-index-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut head = crate::blank::blank("Header").unwrap();
+        head["masters"] = json!([]);
+        let mut cells = Vec::new();
+        for (name, refs) in [("Balmora", vec![placed(0, 4, "ravirr", false)]), ("Vivec", vec![placed(0, 5, "ravirr", false)]), ("Ald-ruhn", vec![placed(0, 6, "other", false)])] {
+            let mut c = crate::blank::blank("Cell").unwrap();
+            c["name"] = json!(name);
+            c["data"]["flags"] = json!("IS_INTERIOR");
+            c["references"] = Value::Array(refs.into_iter().map(|mut r| {
+                r.as_object_mut().unwrap().remove("deleted");
+                r["translation"] = json!([0.0, 0.0, 0.0]);
+                r["rotation"] = json!([0.0, 0.0, 0.0]);
+                r["temporary"] = json!(true);
+                r
+            }).collect());
+            cells.push(c);
+        }
+        let mut records = vec![head, crate::blank::blank("Npc").unwrap(), crate::blank::blank("Npc").unwrap()];
+        records[1]["id"] = json!("ravirr");
+        records[2]["id"] = json!("other");
+        records.extend(cells);
+        let path = dir.join("Base.esm");
+        std::fs::write(&path, crate::plugin::records_bytes(&Value::Array(records).to_string()).unwrap()).unwrap();
+        let cache = std::sync::Arc::new(crate::cache::Cache::new(dir.join("uses.db"), "test", crate::cache::MAX_BYTES));
+        crate::uses::index_plugin(&cache, &path).unwrap();
+        let session = Session::new(vec![("Base.esm".into(), path)]);
+        session.set_use_index(cache);
+        let (uses, source) = session.uses_of("Npc", "ravirr");
+        assert_eq!(source, "use index");
+        assert_eq!(uses.iter().filter(|u| u.record_type == "Cell").count(), 2);
+        let mut queue = PatchQueue::new();
+        queue.add_new_ref(new_ref("Elsewhere", "n1", "ravirr"));
+        let ed = Editor::new(session, queue, None);
+        let said = messages(&npc_twice(&ed.npc_placements()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with("the NPC ravirr is placed 3 times (in Balmora, Vivec, Elsewhere)"), "{said:?}");
+    }
+
+    fn fx(id: &str, range: &str, lo: i64, hi: i64, duration: i64) -> Value {
+        json!({"magic_effect": id, "range": range, "min_magnitude": lo, "max_magnitude": hi, "duration": duration})
+    }
+
+    #[test]
+    fn an_effect_with_no_magnitude_or_no_duration_is_reset_by_the_construction_set() {
+        // From the Construction Set's own table (no MGEF records to read).
+        let potion = json!({"name": "P", "effects": [fx("Recall", "OnSelf", 5, 9, 30), fx("FortifyHealth", "OnSelf", 5, 9, 30), fx("Lock", "OnTouch", 40, 40, 7)]});
+        let found = messages(&record_checks("ALCH", "p", "Alchemy", &potion, None, None, None));
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert_eq!(found[0], "Recall has no magnitude, but this one has 5 to 9: the Construction Set sets it to 1 when it loads the plugin");
+        assert_eq!(found[1], "Recall has no duration, but this one has 30: the Construction Set sets it to 1 when it loads the plugin");
+        assert!(found[2].starts_with("Lock has no duration, but this one has 7"), "{found:?}");
+        // An effect that already holds 1 is left alone, as is one with a magnitude and a duration.
+        let fine = json!({"name": "P", "effects": [fx("Recall", "OnSelf", 1, 1, 1), fx("FortifyHealth", "OnSelf", 5, 9, 30)]});
+        assert!(record_checks("ALCH", "p", "Alchemy", &fine, None, None, None).is_empty());
+        // Enchantments too, of any cast; a spell is not touched (not found in the Construction Set).
+        let ench = json!({"data": {"enchant_type": "CastOnce"}, "effects": [fx("Paralyze", "OnTouch", 3, 3, 4)]});
+        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None));
+        assert_eq!(found, vec!["Paralyze has no magnitude, but this one has 3 to 3: the Construction Set sets it to 1 when it loads the plugin".to_string()]);
+        let spell = json!({"name": "S", "effects": [fx("Paralyze", "OnTouch", 3, 3, 4)]});
+        assert!(record_checks("SPEL", "s", "Spell", &spell, None, None, None).is_empty());
+    }
+
+    #[test]
+    fn the_effect_flags_come_from_the_load_orders_mgef_records_when_it_has_them() {
+        let mgef = |id: &str, flags: &str| json!({"type": "MagicEffect", "effect_id": id, "data": {"flags": flags}});
+        let base = vec![
+            mgef("Jump", "NO_MAGNITUDE | NO_DURATION | CAN_CAST_SELF"),
+            mgef("Charm", "CAN_CAST_SELF"),
+            mgef("Recall", "NO_MAGNITUDE | CAN_CAST_SELF"),
+            mgef("FortifyHealth", "CAN_CAST_TOUCH"),
+        ];
+        let ed = Editor::new(plugin_session(vec![("Base.esm", vec![], base)]).0, PatchQueue::new(), None);
+        let bits = ed.effect_bits_of_order();
+        let lookup = |n: &str| bits.get(n).copied();
+        // Jump is no magnitude and no duration here, though the table has it as neither; Charm is castable on self here.
+        let potion = json!({"name": "P", "effects": [fx("Jump", "OnSelf", 2, 2, 20), fx("Recall", "OnSelf", 1, 1, 5)]});
+        let found = messages(&record_checks("ALCH", "p", "Alchemy", &potion, None, None, Some(&lookup)));
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[0].starts_with("Jump has no magnitude") && found[1].starts_with("Jump has no duration"), "{found:?}");
+        // Constant: Charm is on the old list but the MGEF says it can be cast on self; FortifyHealth is not castable on self per the MGEF.
+        let ench = json!({"data": {"enchant_type": "ConstantEffect"}, "effects": [fx("Charm", "OnSelf", 1, 1, 1), fx("FortifyHealth", "OnSelf", 1, 1, 1), fx("Shield", "OnSelf", 1, 1, 1)]});
+        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, Some(&lookup)));
+        assert_eq!(found, vec!["FortifyHealth cannot be a constant effect: the Construction Set removes it on load (\"Enchanting 'e' effect 1 has invalid forced Self range.\")".to_string()]);
+        // Without the records, the old list answers.
+        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None));
+        assert!(found[0].starts_with("Charm cannot be a constant effect"), "{found:?}");
+    }
+
+    #[test]
+    fn the_effect_lists_match_the_table() {
+        assert_eq!(NO_MAGNITUDE.len(), 52);
+        assert_eq!(NO_DURATION.len(), 13);
+        assert!(NO_DURATION.iter().all(|n| NO_MAGNITUDE.contains(n) || ["Lock", "Open", "Dispel"].contains(n)));
+        assert_eq!(NOT_CONSTANT.len(), 143 - 122);
+    }
+
+    #[test]
+    fn path_points_follow_fix_invalid_points() {
+        let msg = |v: Vec<Value>| v.iter().map(|f| str_of(&f["message"])).collect::<Vec<_>>();
+        let land = |h: f64| vec![vec![h; 65]; 65];
+        // Land at 100: under it, raised to the land + 5; at the land or above, left alone, however high.
+        let on_hill = msg(fix_invalid_points("PGRD", "c", &[json!([100, 100, -50]), json!([100, 100, 100]), json!([100, 100, 9000])], &land(100.0)));
+        assert_eq!(on_hill, vec!["point 0 is 150 units under the land: the Construction Set's Fix invalid points raises it to the land + 5 (105)".to_string()]);
+        // Land at -50 (under the sea): a point above the land is in the sea when it is below 0, and left alone from 0 up;
+        // a point under the land is removed.
+        let sea = msg(fix_invalid_points("PGRD", "c", &[json!([100, 100, -10]), json!([100, 100, 0]), json!([100, 100, 10]), json!([100, 100, -80])], &land(-50.0)));
+        assert_eq!(sea.len(), 2, "{sea:?}");
+        assert!(sea[0].starts_with("point 0 is in the sea") && sea[0].ends_with("Fix invalid points removes it"), "{sea:?}");
+        assert!(sea[1].starts_with("point 3 is 30 units under the land, which is at or below sea level") && sea[1].ends_with("removes it"), "{sea:?}");
+        // Land at 0 and a point under it: removed (the land is not above sea level).
+        assert!(msg(fix_invalid_points("PGRD", "c", &[json!([0, 0, -5])], &land(0.0)))[0].ends_with("removes it"));
+        // A point 10 units under the land is a warning now (it was inside the old 16 margin).
+        assert_eq!(fix_invalid_points("PGRD", "c", &[json!([0, 0, 90])], &land(100.0)).len(), 1);
+    }
+
+    #[test]
+    fn duplicate_and_unlinked_path_points_say_the_fix_removes_them() {
+        let pts = vec![json!([1, 2, 3]), json!([1, 2, 3]), json!([1, 2, 4])];
+        let said = messages(&path_grid("PGRD", "c", &pts, &[json!([0, 2])]));
+        assert!(said.contains(&"point 1 is at exactly the same position as point 0 (1, 2, 3): the Construction Set's Fix invalid points removes the duplicate (only positions exactly equal in x, y and z count)".to_string()), "{said:?}");
+        assert!(said.contains(&"point 1 is unlinked: the Construction Set's Fix invalid points removes it".to_string()), "{said:?}");
+        // Near, not equal: no duplicate.
+        let near = messages(&path_grid("PGRD", "c", &[json!([1, 2, 3]), json!([1, 2, 4])], &[json!([0, 1])]));
+        assert!(near.is_empty(), "{near:?}");
     }
 }

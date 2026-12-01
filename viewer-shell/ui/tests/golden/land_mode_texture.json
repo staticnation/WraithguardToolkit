@@ -1476,8 +1476,7 @@
   "t": "div",
   "a": {
    "class": "lsec",
-   "id": "wgLandPMask",
-   "style": "display: none;"
+   "id": "wgLandPMask"
   },
   "c": [
    {

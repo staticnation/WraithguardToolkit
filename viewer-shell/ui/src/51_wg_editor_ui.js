@@ -827,11 +827,12 @@ const WgUI={
     if(!t.querySelector('#edPathBtn')){
       const b=document.createElement('button');
       b.className='btn sm edTb'; b.id='edPathBtn'; b.dataset.glyph='⋰'; b.textContent='Path grid';
-      b.title='Path grid mode: the loaded cells\' path grids drawn and edited here - as the Construction Set has it - click a point to select, drag to move (X / Y / Z held), right-click the ground to add a point, Ctrl+click to link or unlink, Delete; the Editor own extras - Shift+click the ground (add and link), Ctrl+drag from a point, drag on the ground to box-select, J / U. Right-click this button: drop the queued grids of these cells';
+      b.title='Path grid mode: the loaded cells\' path grids drawn and edited here - as the Construction Set has it - click a point to select, drag to move (X / Y / Z held), right-click the ground to add a point, Ctrl+click to link or unlink, Delete, F11 fixes invalid points; the Editor own extras - Shift+click the ground (add and link), Ctrl+drag from a point, drag on the ground to box-select, J / U. Right-click this button: drop the queued grids of these cells';
       b.onclick=()=>WgPath.toggle();
       b.oncontextmenu=ev=>{ ev.preventDefault(); this.menu({x:ev.clientX, y:ev.clientY}, [
         {head:'Path grid'},
         {label:WgPath.on? 'Leave path grid mode' : 'Path grid mode', act:()=>WgPath.toggle()},
+        {label:'Fix invalid points (F11)', title:'The Construction Set\'s FixInvalidPoints on the cell on screen\'s grid: points in the sea or under the sea floor removed, points under the land raised to it + 5, an interior\'s below its water removed, exact duplicates and unlinked points removed (Ctrl+Z undoes)', act:()=>WgPath.fixInvalid()},
         {label:'Drop the queued path grids of the loaded cells', act:()=>WgPath.revertAll()},
         {label:'Points from the navmesh (one per polygon)', title:'The cell on screen\'s grid made from OpenMW\'s navmesh, one for one: a point at the middle of each walkable polygon (the Navmesh overlay\'s actor size), linked wherever the mesh joins two polygons. Replaces the grid (Ctrl+Z undoes)', act:()=>WgPath.fromNavmesh()},
         {label:'Navmesh overlay (Tools)', checked:!!(typeof WgTools==='object' && WgTools.ovl.navmesh), act:()=>{
@@ -955,6 +956,7 @@ const WgUI={
        title:'Shift-drag turns go in steps of the angle'},
       {label:'Angle step: '+E.angle+'°', sub:angles.map(n=>({label:n+'°'+(n===45? ' (default)' : ''), radio:true, checked:E.angle===n,
         act:()=>{ E.angle=n; E.angleOn=true; E.savePrefs(); this.refresh(); }}))},
+      {label:'Preferences…', act:()=>E.showPrefs(), title:'Object move and rotate speed, camera rotate, zoom and pan speed, landscape edit multiplier'},
       {head:'Alt-drag onto a surface'},
       {label:'The object\'s axis out of the surface', sub:axes.map(([v,t])=>({label:t, radio:true, checked:E.snapAxis===v,
         act:()=>{ E.snapAxis=v; E.savePrefs(); toast('Alt-drag: '+(v? 'the object\'s '+v+' axis out of the surface' : 'the turn kept'),'ok',2000); }}))},
@@ -1016,8 +1018,8 @@ const WgUI={
       k('Onto the surface under the pointer', 'Alt + drag'), k('Turn (about Z; X held: X; Z held: Y)', 'Shift + drag, or right-drag on it'), k('Drop to the ground', K('drop','F')),
       k('What can be done to it', 'Q'),
       k('Centre the view on it (the middle of several)', K('frame','C')), k('Delete it', K('delete','Delete')),
-      k('Copy it / place a copy under the pointer / place it in place, where it was copied from', K('copy','Ctrl+C')+' / '+K('paste','Ctrl+V')+' / '+K('pasteHere','Ctrl+Shift+V')),
-      k('Duplicate it in place (on top of itself, same position and turn)', K('duplicate','Ctrl+D')),
+      k('Copy it (all of a Ctrl+click or box selection) / place a copy under the pointer / place it in place, where it was copied from', K('copy','Ctrl+C')+' / '+K('paste','Ctrl+V')+' / '+K('pasteHere','Ctrl+Shift+V')),
+      k('Duplicate it in place (on top of itself, same position and turn; every selected one)', K('duplicate','Ctrl+D')),
       k('Deselect everything', K('deselect','D')),
       k('Top-down view of the selection', K('viewTop','T')),
       k('Move the camera half a cell along the world\'s x and y', K('camLeft','ArrowLeft')+' '+K('camRight','ArrowRight')+' '+K('camUp','ArrowUp')+' '+K('camDown','ArrowDown')),
@@ -1030,6 +1032,7 @@ const WgUI={
       k('Scale together (Q menu): several scale about their middle, or each in place', 'Q'),
       k('Hide the selection / show only it (again: everything)', K('hide','H')+' / '+K('isolate','Shift+H')),
       k('Transform by numbers: move, turn and scale, one object or several', K('transform','Ctrl+T')),
+      k('Camera to a door\'s marker, or a marker\'s door', K('toDoor','Ctrl+F2')),
       k('Test in OpenMW: the pool as a scratch plugin, the game started in the cell on screen', K('testRun','Ctrl+F5')),
       k('Verify what the patch carries', K('verify','Ctrl+Alt+V')),
       k('Search everything (every record type), and replace', K('searchAll','Ctrl+Shift+F')),
@@ -1040,6 +1043,7 @@ const WgUI={
       k('Link or unlink the selected point and another (it stays selected)', 'Ctrl+click'),
       k('A new point under the pointer, not linked, selected (a right-drag still orbits)', 'Right-click the ground'),
       k('Delete the selected point and its links (Shift+Delete: nothing)', 'Delete'),
+      k('Fix invalid points in the grid: sea and under-sea points, under-land raised (land + 5), below an interior\'s water, duplicates and unlinked points', 'F11'),
       {head:'Path grid mode - Wraithguard\'s own (the Editor\'s, not the Construction Set\'s)'},
       k('Add a point to the selection', 'Shift+click'), k('Move a point onto the surface', 'Drag with Alt'),
       k('A new point, linked to the selected one', 'Shift+click the ground'),

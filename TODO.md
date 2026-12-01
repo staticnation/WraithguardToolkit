@@ -11,31 +11,29 @@ not kept here, unless it is the only way an item gets closed.
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
-- **Load checks left:** a weapon type above 13 (the CS forces it to 0) fails the plugin's load, since the `tes3`
-  crate's list ends at 13: reading it needs a crate change. An NPC placed twice: rule not confirmed. A constant
-  effect with no magnitude or duration, which the CS forces to 1: not checked.
-- **Saving:** a deleted record keeps its body (the CS writes a stub). A stub would lose the body of a record
-  deleted and undeleted before saving, so it waits on keeping that body somewhere else.
-- **Path grid:** its "Fix invalid points" (`q7_pathgrid_keys.md`): an exterior point under the land goes to land
-  + 5 (the Editor's margin is 16); an interior point under water, a duplicate and an unlinked one are removed.
-- **Object Window:** its split damage columns (`q2_q7_limits.md`).
-- **Script compiler, still to compare:** each function's arguments and flags (the CS's table at
-  0x560b98-0x560daf), the keywords below 0x1000, the error messages; the rest of its 147 messages' per-function
-  checks (an id of the right type, a direction, an axis); a variable where the CS wants a literal.
+- **Weapon type above 13:** the `tes3` crate reads it as type 0 with no error (as the CS forces it), so the
+  original value cannot be seen to warn about; it would need the raw WPDT bytes.
+- **Saving:** a deleted record keeps its body. The CS writes a stub (`r2_load_prefs.md` 4: NAME and DELE for most;
+  SKIL and MGEF their INDX; INFO and SSCR the whole body; DIAL NAME, DATA, DELE, its DATA length unsettled; CELL the
+  whole cell after DELE; LAND and PGRD none). A stub would lose the body of a record deleted and undeleted before
+  saving, so it waits on keeping that body elsewhere.
+- **Spells' effects:** whether the CS forces no-magnitude and no-duration effects to 1 for SPEL as for ENCH and ALCH
+  was not found.
+- **Path grids:** a batch "Test/Fix all path grids" (the CS's "Fixed %i pathgrids with invalid points").
+- **Script compiler:** the CS's statement-form id checks (topic, script, sound, item, spell, faction, region, race,
+  cell must exist) are mostly the Editor compiler's errors already; not compared one by one (`r1_signatures.tsv`).
+  Stray words after a statement's arguments are ignored by the CS (no check of the line's end).
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Needs the engine: a deleted flag on `editTopic`'s responses (to mark them red), a plugin's master flag
-    (masters are told by extension now), new responses in the dialogue lists.
-  - The render window's "CTRL+Wheel to move pivot" hint (`02_body.html` `vp.orbit_*2`) is wrong with the Editor
-    on, where Ctrl+wheel steps the snap.
-  - Ctrl+Alt+N: on some Windows layouts AltGr is Ctrl+Alt.
-  - Placing and pasting snap only x and y (`50_wg_editor_place.js`).
-  - Not done: the Quick Menu's hide water, align, randomize turns and scale, test from the camera; QuickStart
-    keeping the data files; a dark theme; icon overrides; F1 Use Report; Ctrl+F2 to a door's marker. Its field
-    of view (53.13) and the Editor's (48 degrees vertical) may not be the same measure.
-- **Render window:** copy and paste take one object (a Ctrl+click group is not copied whole). The right-drag
-  turn (objects, and the path grid mode's right-click add) is tested in the page tests only, not with a mouse.
-- **The CS's Preferences** not in the Editor: movement and camera speeds, view distance, autosave every so many
-  minutes to `AutoSave.bak`.
+    (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
+    starts OpenMW in a cell, not at a position and facing).
+  - Not done: QuickStart keeping the data files; a dark theme; icon overrides; F1 Use Report. The CS's field of
+    view was not found in Ghidra (its frustum is set through a virtual call), so CSSE's 53.13 and the Editor's 48
+    degrees vertical are not compared.
+- **The CS's duplicate** (`r2_load_prefs.md` 7): it has no copy and paste of references, only duplicate in place of
+  every selected reference (keeping position, rotation and scale, not owner data); its key was not read.
+- **Mouse checks not done here:** the right-drag turn, the path grid mode's right-click add, and the camera speed
+  multipliers are tested in the page tests only.
 - **`tests/boot.js`** is not run here (no `wg-view-serve`): CI runs it.
 
 ## Security
@@ -111,8 +109,6 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## The Editor
 
-- A mask for landscape texture painting and vertex color: an area the brushes (`72_wg_landbrush.js`) paint
-  inside, or are kept out of.
 - Phase 2b check: `WG_Move_B.esp` moves a rock, `WG_Move_C.esp` edits its scale at home; load both in the CS.
   If the rock stands where B moved it, Gardenfell patch 0023 and the Editor's rule turn round together
   (`tests/fixtures/move_cases.json`).
@@ -137,13 +133,10 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - **Wait for G7:** his compiler goes into the tes3 crate; then drop our MWEdit port (`editcore::mwscript`) after
   running both on `MwEditScriptTest.esp`.
 - Mark the scripts a patch recompiled; never recompile one it did not change.
-- Tests: TESCS resolves an id against every script's locals first (`GetSoundPlaying "Drink"` vs `bittercup`'s
-  `drink`); a comma in the wrong place breaks silently. Both can be read in Ghidra (expression compiler,
-  0x55fb60).
-- Checker warnings (morromod.htm): `set x to x + 1` without parentheses; a local another script declares but
-  this one does not; `SetHealth`/`Mod*` on a remote variable or missing `mycompanion.`;
-  `StopScript ItsOwnName`; `RemoteLocalVar` in targeted scripts, region names with `PositionCell`, anything under
-  `Choice` in a result.
+- Checker warnings (morromod.htm; the page itself was not read): `SetHealth`/`Mod*` on a remote reference or a
+  missing `mycompanion.`; `RemoteLocalVar` in targeted scripts; a region name given to `PositionCell` (needs the
+  cell and region lists); a function under `Choice` in a result (the checker sees script text, not results). Their
+  exact rules were not found. (`set x to x + 1` without parentheses compiles to the same bytes as with them.)
 
 ## Release and CI
 

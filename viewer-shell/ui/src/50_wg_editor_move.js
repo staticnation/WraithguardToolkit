@@ -80,7 +80,7 @@ Object.assign(WgEditor, {
           }
         } else if(mode.startsWith('turn')){
           const k=+mode.slice(4);
-          let a=(ev.clientX-st.x0)*this.TURN;
+          let a=(ev.clientX-st.x0)*this.TURN*this.prefMul('objRot');
           const step=(this.angleOn || ev.ctrlKey)? this.angle*Math.PI/180 : 0;
           if(this.rotWorld){ if(step) a=Math.round(a/step)*step; st.rot=EdMath.turnWorld(st.rotBase, k, a); }
           else{ st.rot[k]=st.rotBase[k]+a; if(step) st.rot[k]=Math.round(st.rot[k]/step)*step; }
@@ -90,12 +90,13 @@ Object.assign(WgEditor, {
           const dist=Math.hypot(ray.eye[0]-st.base[0], ray.eye[1]-st.base[1], ray.eye[2]-st.base[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
           const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
-          st.cur=this.snapPos([st.base[0], st.base[1], st.base[2]-(ev.clientY-st.y0)*perPx], off, [false, false, true], ev.ctrlKey);
+          st.cur=this.snapPos([st.base[0], st.base[1], st.base[2]-(ev.clientY-st.y0)*perPx*this.prefMul('objMove')], off, [false, false, true], ev.ctrlKey);
           st.moved=true;
         } else {
           const p=this.onPlane(R.rayAt(ev.clientX,ev.clientY), st.base[2]);
           if(!p || !st.p0) return;
-          let dx=p[0]-st.p0[0], dy=p[1]-st.p0[1];
+          const mv=this.prefMul('objMove');
+          let dx=(p[0]-st.p0[0])*mv, dy=(p[1]-st.p0[1])*mv;
           if(mode==='x') dy=0; else if(mode==='y') dx=0;
           st.cur=this.snapPos([st.base[0]+dx, st.base[1]+dy, st.base[2]], off, [mode!=='y', mode!=='x', false], ev.ctrlKey);
           st.moved=true;
@@ -137,11 +138,12 @@ Object.assign(WgEditor, {
           const dist=Math.hypot(ray.eye[0]-base[0], ray.eye[1]-base[1], ray.eye[2]-base[2]);
           const H=(R.cv && R.cv.clientHeight)||800;
           const perPx=2*Math.tan((typeof FOV==='number'? FOV : 1)/2)*dist/H;
-          d=[0, 0, -(ev.clientY-y0)*perPx];
+          d=[0, 0, -(ev.clientY-y0)*perPx*this.prefMul('objMove')];
         }else{
           const p=this.onPlane(R.rayAt(ev.clientX, ev.clientY), base[2]);
           if(!p || !p0) return;
-          d=[p[0]-p0[0], p[1]-p0[1], 0];
+          const mv=this.prefMul('objMove');
+          d=[(p[0]-p0[0])*mv, (p[1]-p0[1])*mv, 0];
           if(this.held.has('x')) d[1]=0; else if(this.held.has('y')) d[0]=0;
         }
         // On the grid: the lead object lands on it, the rest keep their spacing.
@@ -449,26 +451,120 @@ Object.assign(WgEditor, {
     if(this.dial && !this.dial.hidden && this._dialSel) await this.openTopic(this._dialSel);
   },
 
-  /** Ctrl+C: the selected object, to place copies of (Ctrl+V). */
+  /** One selected reference as the clipboard keeps it: its record, turn, size and world position. */
+  clipItem(g){
+    const rec=this.selectedRecord(g);
+    if(!rec.tag) return null;
+    return {tag:rec.tag, id:rec.id, model:rec.model, rotation:(g.hit.rot||[0,0,0]).slice(), scale:g.hit.scale||1,
+            world:g.hit.wpos? g.hit.wpos.slice() : null};
+  },
+
+  /** Ctrl+C: the selected object - or every reference of a Ctrl+click group or a box -
+   *  to place copies of (Ctrl+V). `_clip` is the first one copied, and `items` (when there
+   *  are several) all of them, in the order picked. */
   copySel(){
-    const sel=this.selected(); if(!sel) return false;
-    const rec=this.selectedRecord(sel);
-    if(!rec.tag) return toast('The selected object\'s record is not known yet','warn',2500), true;
-    this._clip={tag:rec.tag, id:rec.id, model:rec.model, rotation:(sel.hit.rot||[0,0,0]).slice(), scale:sel.hit.scale||1,
-                world:sel.hit.wpos? sel.hit.wpos.slice() : null};
-    toast('Copied '+rec.id+' - Ctrl+V places one under the pointer, Ctrl+Shift+V where it stands','ok',2500);
+    const targets=this.group().length>1? this.group() : (this.selected()? [this.selected()] : []);
+    if(!targets.length) return false;
+    const items=targets.map(g=>this.clipItem(g));
+    if(items.some(i=>!i)) return toast('The selected object\'s record is not known yet','warn',2500), true;
+    this._clip=Object.assign({}, items[0]);
+    if(items.length>1){
+      this._clip.items=items;
+      toast('Copied '+items.length+' objects - Ctrl+V places them under the pointer, Ctrl+Shift+V where they stand','ok',2500);
+    }else toast('Copied '+items[0].id+' - Ctrl+V places one under the pointer, Ctrl+Shift+V where it stands','ok',2500);
     return true;
   },
   /** Ctrl+V: a new reference of the copied object, under the pointer (on the grid when
    *  Snap to Grid is on), turned as the original was. `inPlace` (Ctrl+Shift+V, the
-   *  Construction Set's): at the world position and turn it was copied from, not snapped. */
+   *  Construction Set's): at the world position and turn it was copied from, not snapped.
+   *  Several copied: the group, keeping its references' places from each other. */
   async paste(inPlace){
     const c=this._clip; if(!c) return toast('Nothing copied (select an object, Ctrl+C)','warn',2500);
     const pt=this._pointer, R=App.R;
     const over=!inPlace && pt && R && R.cv && R.cv.getBoundingClientRect && (r=>pt[0]>=r.left && pt[0]<=r.right && pt[1]>=r.top && pt[1]<=r.bottom)(R.cv.getBoundingClientRect());
+    if(c.items && c.items.length>1) return this.placeGroup(c.items, over? pt[0] : null, over? pt[1] : null, inPlace);
     const v=await this.placeAt(c, over? pt[0] : null, over? pt[1] : null, inPlace && c.world? c.world.slice() : null, c.rotation);
     if(v && c.scale!==1) await this.sendRef({cell:v.cell, uid:v.uid}, [['scale', c.scale]], {noUndo:true});
     return v;
+  },
+
+  /** Ctrl+D with several selected: each one's copy on top of it (the group pasted in place). */
+  async duplicateGroup(){
+    const group=this.group();
+    const items=group.map(g=>this.clipItem(g)).filter(Boolean);
+    if(!items.length) return toast('The selected object\'s record is not known yet','warn',2500), true;
+    await this.placeGroup(items, null, null, true);
+    return true;
+  },
+
+  /** New references for `items` (`clipItem`s), as one change (`editPlaceMany`): the first
+   *  where a single paste would put it (under the pointer, or snapped to the grid) and the
+   *  rest by the same offsets from it - or, `inPlace`, each where it stands. An exterior
+   *  reference goes to the cell its position falls in. The new references become the
+   *  selection. Without `editPlaceMany` they are placed one by one (one undo step each). */
+  async placeGroup(items, clientX, clientY, inPlace){
+    if(!this.canEdit()) return toast('Placing needs the Editor open on an OpenMW setup (see Messages)','warn',5000);
+    const sel=App.cellSel; if(!sel) return toast('Open a cell first','warn',3000);
+    const first=items[0].world||[0,0,0];
+    let d=[0,0,0];
+    if(!inPlace){
+      const at=this.placePoint(clientX, clientY);
+      if(!at) return toast('Open a cell first','warn',3000);
+      if(this.gridOn && this.grid>0) at.world=at.world.map((v,i)=> i<2? Math.round(v/this.grid)*this.grid : v);
+      d=[0,1,2].map(k=>at.world[k]-first[k]);
+    }
+    const spots=items.map(i=>{ const w=i.world||first; return [w[0]+d[0], w[1]+d[1], w[2]+d[2]]; });
+    // The cells they land in, each made ready (a square with no cell record gets the patch's own).
+    const args=[], cells=new Map();
+    spots.forEach(w=>{
+      const a= sel.kind==='int'? 'int:'+sel.name : Math.floor(w[0]/CELL)+','+Math.floor(w[1]/CELL);
+      if(!args.includes(a)) args.push(a);
+    });
+    for(const a of args){
+      const c=await this.cellFor(a);
+      if(!c) return;
+      cells.set(a, c);
+    }
+    for(const i of items){ if(i.model) CellData.models.set(String(i.id).toLowerCase(), i.model); }
+    await this.actorsFor(items.map(i=>i.id));
+    const entry=cells.get(args[0]).refCell;
+    let placed;
+    if(this.links().editPlaceMany){
+      try{
+        const r=await this.ask('editPlaceMany', {cell:entry, items:items.map((i, k)=>({tag:i.tag, id:i.id, translation:spots[k], rotation:i.rotation, scale:i.scale}))});
+        placed=(r.placed||[]).map(n=>({cell:n.cell, uid:n.uid}));
+      }catch(e){ return toast(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''),'err',6000); }
+    }else{
+      placed=[];
+      for(let k=0;k<items.length;k++){
+        const v=await this.placeAt(items[k], null, null, spots[k], items[k].rotation);
+        if(!v) continue;
+        if(items[k].scale!==1) await this.sendRef({cell:v.cell, uid:v.uid}, [['scale', items[k].scale]], {noUndo:true});
+        placed.push({cell:v.cell, uid:v.uid});
+      }
+    }
+    await this.refreshPending();
+    this.selectNew(placed);
+    toast(placed.length+' placed','ok',2000);
+    return placed;
+  },
+
+  /** The new references (`[{cell, uid}]`) made the selection - as soon as the render window
+   *  has drawn them (`reselect` finishes it after the scene is drawn again). */
+  selectNew(refs){
+    this._wantSel=refs&&refs.length? refs.slice() : null;
+    this.takeWanted();
+  },
+  takeWanted(){
+    const want=this._wantSel, R=App.R; if(!want || !R) return;
+    const byKey=new Map((R.pickables||[]).map(p=>[String(p.refKey||'').toLowerCase(), p]));
+    const found=[];
+    for(const ref of want){ const hit=byKey.get(this.refKeyOf(ref).toLowerCase()); if(hit) found.push({hit, ref}); }
+    if(!found.length) return;   // not drawn yet: tried again after the next draw
+    this._wantSel=null;
+    if(found.length===1){ this._group=[]; this._sel=found[0]; }
+    else{ this._group=found; this._sel=found[found.length-1]; }
+    this.syncSel();
   },
 
   /** D: let go of the selection (the one picked and the Ctrl+click group). */

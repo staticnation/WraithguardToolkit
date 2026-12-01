@@ -22,7 +22,7 @@
    without the grass beside it moving, rock roughened and the sand left smooth. A texture cell
    is four vertices wide, so a vertex on the line between two takes part of the brush.
    There is a painted mask as well (the Mask mode): the brush paints it onto the ground, Alt
-   rubs it out, and it is drawn over the ground as a tint. The height and color brushes can then
+   rubs it out, and it is drawn over the ground as a tint. The height, texture and color brushes can then
    be held inside it or kept out of it, with or without the texture mask (both are weights, and
    multiply). It is the page's own: nothing of it goes to the patch; it is kept in the page's storage.
    Each dab changes the cells in the page at once and the touched cells are rebuilt, so the
@@ -458,7 +458,7 @@ const WgLand={
       $('#wgLandColor').style.display=this.mode==='color'? '' : 'none';
       // The texture mask is for the brushes that move or tint the ground, not the one that paints it.
       $('#wgLandMask').style.display=(this.mode==='texture' || this.mode==='mask')? 'none' : '';
-      $('#wgLandPMask').style.display=this.mode==='texture'? 'none' : '';
+      $('#wgLandPMask').style.display='';
       $('#wgLandPMaskM').value=this.b.pmask||'off';
       $('#wgLandPMaskHint').textContent=this.mode==='mask'? 'Paint where the brushes may work; hold Alt to rub it out. Strength is how fast it builds.'
         : (this.b.pmask||'off')==='off'? '' : !this.pmaskCells.size? 'Nothing is painted yet (the Mask mode paints it): until then the brush works everywhere.'
@@ -961,11 +961,13 @@ const WgLand={
     this.snapshot();
     for(const c of fresh){ this.newLand(c); cells.set(c.gx+','+c.gy, c); }
     const touched=new Set();
+    // Preferences' landscape edit multiplier (the Editor's): the height and color strength, as the Construction Set's Land Mult.
+    const lm=typeof WgEditor==='object' && WgEditor.prefMul? WgEditor.prefMul('land') : 1;
     for(const [wx, wy, m] of dabs){
       if(!(m>0)) continue;
-      if(this.mode==='height') this.dabHeight(cells, wx, wy, m, touched);
+      if(this.mode==='height') this.dabHeight(cells, wx, wy, m*lm, touched);
       else if(this.mode==='texture') this.dabTexture(cells, wx, wy, touched);
-      else this.dabColor(cells, wx, wy, touched, m);
+      else this.dabColor(cells, wx, wy, touched, m*lm);
     }
     if(!touched.size) return;
     for(const k of touched) this._edited.set(k, cells.get(k));
@@ -1254,6 +1256,8 @@ const WgLand={
       if(!c) continue;
       const ids=this.ids(c), k=(ty-gy*TS)*TS+(tx-gx*TS);
       if(ids[k]===this.texture) continue;
+      // The painted mask, read at the texture cell's center vertex: a cell is in or out whole.
+      if(this.pmaskAt(cells, Math.round((tx+0.5)*T/this.STEP), Math.round((ty+0.5)*T/this.STEP))<0.5) continue;
       this.original(c); ids[k]=this.texture; touched.add(key); this.mark(key,'t');
       // The ids changed in place: the drawn layers kept on it and its neighbors (whose rings
       // read its edge) are made again when next asked.

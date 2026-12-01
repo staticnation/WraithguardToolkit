@@ -1292,7 +1292,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.2",
-        "message": "point 2 is on point 0 (0, 0, 0)"
+        "message": "point 2 is at exactly the same position as point 0 (0, 0, 0): the Construction Set's Fix invalid points removes the duplicate (only positions exactly equal in x, y and z count)"
        },
        {
         "level": "warning",
@@ -1300,7 +1300,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.2",
-        "message": "point 2 is unlinked"
+        "message": "point 2 is unlinked: the Construction Set's Fix invalid points removes it"
        },
        {
         "level": "warning",
@@ -1308,7 +1308,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.3",
-        "message": "point 3 is unlinked"
+        "message": "point 3 is unlinked: the Construction Set's Fix invalid points removes it"
        },
        {
         "level": "warning",
@@ -1316,7 +1316,7 @@
         "tag": "PGRD",
         "id": "(1, 1)",
         "path": "points.1",
-        "message": "point 1 is 580 units under the ground"
+        "message": "point 1 is 580 units under the land: the Construction Set's Fix invalid points raises it to the land + 5 (85)"
        },
        {
         "level": "error",
@@ -1561,7 +1561,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.2",
-        "message": "point 2 is on point 0 (0, 0, 0)"
+        "message": "point 2 is at exactly the same position as point 0 (0, 0, 0): the Construction Set's Fix invalid points removes the duplicate (only positions exactly equal in x, y and z count)"
        },
        {
         "level": "warning",
@@ -1569,7 +1569,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.2",
-        "message": "point 2 is unlinked"
+        "message": "point 2 is unlinked: the Construction Set's Fix invalid points removes it"
        },
        {
         "level": "warning",
@@ -1577,7 +1577,7 @@
         "tag": "PGRD",
         "id": "Vault",
         "path": "points.3",
-        "message": "point 3 is unlinked"
+        "message": "point 3 is unlinked: the Construction Set's Fix invalid points removes it"
        },
        {
         "level": "warning",
@@ -1585,7 +1585,7 @@
         "tag": "PGRD",
         "id": "(1, 1)",
         "path": "points.1",
-        "message": "point 1 is 580 units under the ground"
+        "message": "point 1 is 580 units under the land: the Construction Set's Fix invalid points raises it to the land + 5 (85)"
        },
        {
         "level": "error",

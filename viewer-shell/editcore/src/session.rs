@@ -148,6 +148,8 @@ pub struct Session {
     /// Where what is read is kept between runs (`set_disk_cache`): a plugin's records of a tag
     /// as it was last read, and which keys each plugin has of a tag. Only ever a shortcut.
     disk: OnceLock<Arc<Cache>>,
+    /// The use-report index (`set_use_index`), when the Links keep one: which records of which plugins hold a string.
+    use_index: OnceLock<Arc<Cache>>,
     /// Per plugin and tag, the record keys (lower case): found from the file's framing without
     /// parsing a record (`ids_of`), or from the records when they were read anyway.
     ids: Mutex<HashMap<(String, String), Arc<HashSet<String>>>>,
@@ -209,6 +211,7 @@ impl Session {
             reading: Mutex::default(),
             reading_done: Condvar::new(),
             disk: OnceLock::new(),
+            use_index: OnceLock::new(),
             ids: Mutex::default(),
             from_files: false,
             stamp_memo: Mutex::new(None),
@@ -465,6 +468,32 @@ impl Session {
             Some(read) => crate::uses::report_with(paths.len(), |i| read(&paths[i]), record_type, rid),
             None => crate::uses::report(&paths, record_type, rid),
         }
+    }
+
+    /// The use-report index the Links keep (`Links::with_use_index`), so a check can ask which cells place an id
+    /// without reading them. Set once.
+    pub fn set_use_index(&self, cache: Arc<Cache>) {
+        let _ = self.use_index.set(cache);
+    }
+
+    /// The records of the load order that use an id (`crate::uses`), from the use index when it has every plugin as
+    /// it now is, else from the plugin files (a byte scan that parses only the plugins holding the id) or the
+    /// records `read_all` gives. Also which of the two answered: `"use index"` or `"file scan"`.
+    pub fn uses_of(&self, record_type: &str, rid: &str) -> (Vec<crate::uses::Use>, &'static str) {
+        if let Some(cache) = self.use_index.get()
+            && let Some(hits) = crate::uses::from_index(cache, &self.plugin_paths(), record_type, rid, |_| Vec::new())
+        {
+            return (hits, "use index");
+        }
+        (self.use_report(record_type, rid), "file scan")
+    }
+
+    /// One plugin's magic effect records (`MGEF`), in file order, read as they come (`records`
+    /// keys a record by its id, which a magic effect does not have: it is named by `effect_id`).
+    /// None for a plugin that cannot be read.
+    pub fn magic_effects(&self, plugin: &str) -> Vec<Value> {
+        let Some((_, path)) = self.paths.get(&plugin.to_lowercase()) else { return Vec::new() };
+        (self.read)(path, "MGEF").unwrap_or_default()
     }
 
     /// One plugin's every record (header included), in file order: through `read_all`

@@ -43,14 +43,11 @@ Object.assign(WgEditor, {
     return {local:p.slice(), world:[p[0]+sc.origin[0], p[1]+sc.origin[1], p[2]]};
   },
 
-  /** Places a record (`{tag, id, model, defined}`) as a new reference: in the cell on
-   *  screen, an exterior's by where it lands. Opens it in the reference dialog. */
-  async placeAt(rec, clientX, clientY, world, rotation){
-    if(!this.canEdit()) return toast('Placing needs the Editor open on an OpenMW setup (see Messages)','warn',5000);
-    const at=world? {world:world.slice()} : this.placePoint(clientX, clientY), sel=App.cellSel;
-    if(!at || !sel) return toast('Open a cell first','warn',3000);
-    if(!world && this.gridOn && this.grid>0) at.world=at.world.map((v,i)=> i<2? Math.round(v/this.grid)*this.grid : v);
-    const cellArg= sel.kind==='int'? 'int:'+sel.name : Math.floor(at.world[0]/CELL)+','+Math.floor(at.world[1]/CELL);
+  /** The cell a placement goes into, by the Cell View's key (`int:Name`, `x,y`): the patch's
+   *  own, the engine's, or - a square with no cell record - one the patch makes. Null (and
+   *  said) when there is none to place into. */
+  async cellFor(cellArg){
+    const sel=App.cellSel;
     let cell;
     const fresh=this.pendingCell(cellArg);
     if(fresh) cell={refCell:this.pendingKey(fresh), plugins:null, rows:[], name:fresh.label};   // the patch's own: no engine cell
@@ -59,7 +56,7 @@ Object.assign(WgEditor, {
       // A square the world has land for but no cell record (open sea, the seabed): as in the
       // Construction Set, putting an object there makes the cell - here, the patch's own.
       const sq=sel.kind!=='int' && /no exterior cell/i.test(String(e && e.message || e)) && this.links().editNewCell;
-      if(!sq) return toast('No cell there to place into: '+String(e.message||e),'warn',5000);
+      if(!sq) return void toast('No cell there to place into: '+String(e.message||e),'warn',5000);
       const key='('+cellArg.split(',').map(Number).join(', ')+')';
       let made=true;
       try{ await this.ask('editNewCell', {cell:key, absent:true}); /* the engine has just said it has no such cell */ }
@@ -67,14 +64,28 @@ Object.assign(WgEditor, {
         // "Has the cell already": the patch made it a moment ago (a request that timed out
         // was carried out all the same), and this page's pending list has not heard. Read
         // the list again; the cell is the patch's own, and the placement goes on.
-        if(!/already/i.test(String(e2 && e2.message || e2))) return toast('No cell there to place into: '+String(e2.message||e2),'warn',5000);
+        if(!/already/i.test(String(e2 && e2.message || e2))) return void toast('No cell there to place into: '+String(e2.message||e2),'warn',5000);
         made=false;
       }
       await this.refreshPending();
-      if(!made && !this.pendingCell(cellArg)) return toast('No cell there to place into: the load order has the cell '+key+' already','warn',5000);
+      if(!made && !this.pendingCell(cellArg)) return void toast('No cell there to place into: the load order has the cell '+key+' already','warn',5000);
       if(made) toast('There was no cell '+key+': the patch makes it','info',3500);
       cell={refCell:key, plugins:null, rows:[], name:key};
     }
+    return cell;
+  },
+
+  /** Places a record (`{tag, id, model, defined}`) as a new reference: in the cell on
+   *  screen, an exterior's by where it lands. Opens it in the reference dialog. */
+  async placeAt(rec, clientX, clientY, world, rotation){
+    if(!this.canEdit()) return toast('Placing needs the Editor open on an OpenMW setup (see Messages)','warn',5000);
+    const at=world? {world:world.slice()} : this.placePoint(clientX, clientY), sel=App.cellSel;
+    if(!at || !sel) return toast('Open a cell first','warn',3000);
+    // Every axis, as a drag's snap puts them (snapPos: x, y and z of the world's coordinates).
+    if(!world) at.world=this.snapPos(at.world, [0,0,0], [true,true,true]);
+    const cellArg= sel.kind==='int'? 'int:'+sel.name : Math.floor(at.world[0]/CELL)+','+Math.floor(at.world[1]/CELL);
+    const cell=await this.cellFor(cellArg);
+    if(!cell) return;
     if(rec.model) CellData.models.set(String(rec.id).toLowerCase(), rec.model);
     await this.actorsFor([rec.id]);
     let v;

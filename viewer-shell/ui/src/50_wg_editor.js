@@ -264,8 +264,9 @@ const WgEditor={
   gridOn:false, grid:64,     // the Construction Set's Snap to Grid: moves land on a multiple of `grid` units (G); 64 is its default
   snapAll:true,              // CSSE's legacy snap: a free drag with snap on snaps x, y and z of the result, not only the axes moved (off: only those)
   angleOn:false, angle:45,   // and Snap to Angle: turns go in steps of `angle` degrees (Shift+G); 45 is its default
+  mul:{objMove:1, objRot:1, camRot:1, camZoom:1, camPan:1, land:1},   // Preferences (showPrefs): multipliers of the drag, camera and land-brush speeds, 0.1 - 10, 1 as the viewer was
   _undo:[], _redo:[],        // reference changes made here, to take back (Ctrl+Z) and make again (Ctrl+Y)
-  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale, world}, placed by Ctrl+V (under the pointer) or Ctrl+Shift+V (at `world`, as it was)
+  _clip:null,                // Ctrl+C's object: {tag, id, model, rotation, scale, world} (+ `items`, all of them, when several), placed by Ctrl+V (under the pointer) or Ctrl+Shift+V (at `world`, as it was)
   ROW_CAP:600,
 
   /** The tags' names, for the tabs; anything else shows as its tag. */
@@ -334,6 +335,7 @@ const WgEditor={
 
   leave(){
     this.on=false;
+    if(this.waterHidden) this.setWaterHidden(false);
     if(App.syncVpHint) App.syncVpHint();
     this.stopPoll();
     if(typeof WgPath==='object' && WgPath.on) WgPath.stop();

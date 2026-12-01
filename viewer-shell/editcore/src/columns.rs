@@ -30,8 +30,6 @@ enum Get {
     Scroll,
     /// The skill a book teaches.
     Teaches,
-    /// `min-max` of two fields.
-    Span(&'static str, &'static str),
     /// A creature's ways of moving.
     Movement,
     /// Whether a field is set at all.
@@ -134,9 +132,12 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ENCH_PTS,
             ("Speed", Get::At("data.speed"), "num", ""),
             ("Reach", Get::At("data.reach"), "num", ""),
-            ("Chop", Get::Span("data.chop_min", "data.chop_max"), "text", "Chop damage, min-max"),
-            ("Slash", Get::Span("data.slash_min", "data.slash_max"), "text", "Slash damage, min-max"),
-            ("Thrust", Get::Span("data.thrust_min", "data.thrust_max"), "text", "Thrust damage, min-max"),
+            ("Chop Min", Get::At("data.chop_min"), "num", "Chop damage, minimum"),
+            ("Chop Max", Get::At("data.chop_max"), "num", "Chop damage, maximum"),
+            ("Slash Min", Get::At("data.slash_min"), "num", "Slash damage, minimum"),
+            ("Slash Max", Get::At("data.slash_max"), "num", "Slash damage, maximum"),
+            ("Thrust Min", Get::At("data.thrust_min"), "num", "Thrust damage, minimum"),
+            ("Thrust Max", Get::At("data.thrust_max"), "num", "Thrust damage, maximum"),
             ICON,
             ("Ignores Resist", Get::Flag("data.flags", "IGNORES_NORMAL_WEAPON_RESISTANCE"), "bool", "Ignores normal weapon resistance"),
             ("Silver Weapon", Get::Flag("data.flags", "SILVER"), "bool", ""),
@@ -343,7 +344,6 @@ fn read(get: Get, rec: &Value, settings: &Settings) -> Option<Value> {
             let none = s.is_null() || s.as_f64() == Some(-1.0) || s.as_str() == Some("None");
             if none { json!("") } else { json!(words(&pyval::str_of(s))) }
         }
-        Get::Span(a, b) => json!(format!("{}-{}", pyval::str_of(at(rec, a)), pyval::str_of(at(rec, b)))),
         Get::Movement => json!(
             [("WALKS", "Walk"), ("SWIMS", "Swim"), ("FLIES", "Fly")].iter().filter(|(f, _)| flag(rec, "creature_flags", f)).map(|(_, w)| *w).collect::<Vec<_>>().join(", ")
         ),

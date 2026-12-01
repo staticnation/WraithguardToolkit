@@ -18,7 +18,9 @@ Object.assign(WgEditor, {
     const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
     const k=String(e.key||'').toLowerCase();
     // The shortcuts are the key binding page's (69_wg_keys.js): `is(e, action)`.
-    const K=(id)=>typeof WgKeys==='object'? WgKeys.is(e, id) : false;
+    // AltGr is Ctrl+Alt on some layouts, and what it types is not a shortcut: no chord matches then.
+    const altGr=typeof e.getModifierState==='function' && e.getModifierState('AltGraph');
+    const K=(id)=>!altGr && typeof WgKeys==='object'? WgKeys.is(e, id) : false;
     if(!typing && (k==='z'||k==='x'||k==='y') && !e.ctrlKey && !e.metaKey) this.held.add(k);
     if(K('drop') && !typing && this.selected()) return this.drop();
     if(K('quick') && !typing && (this.selected() || this.group().length>=1) && !(App.R && App.R.fly && App.R.fly.active)){
@@ -33,10 +35,11 @@ Object.assign(WgEditor, {
     if(plain && K('grid')){ this.gridOn=!this.gridOn; toast('Snap to grid '+(this.gridOn? 'on: '+this.grid+' units' : 'off'),'ok',1800); this.savePrefs(); return true; }
     if(plain && K('undo')){ this.undo(); return true; }
     if(plain && K('redo')){ this.redo(); return true; }
-    if(plain && K('copy') && this.selected()) return this.copySel();
+    if(plain && K('copy') && (this.selected() || this.group().length>1)) return this.copySel();
     if(plain && K('paste') && this._clip){ this.paste(); return true; }
     // Ctrl+Shift+V, as the Construction Set's: the copy where it was copied from.
     if(plain && K('pasteHere') && this._clip){ this.paste(true); return true; }
+    if(plain && K('duplicate') && this.group().length>1){ this.duplicateGroup(); return true; }
     if(plain && K('duplicate') && this.selected()){
       const sel=this.selected(), rec=this.selectedRecord(sel);
       if(rec.tag){ this.quickAction('dup', sel, rec); return true; }
@@ -44,6 +47,7 @@ Object.assign(WgEditor, {
     if(plain && K('delete') && this.selected()){
       const sel=this.selected(); this.quickAction('del', sel, this.selectedRecord(sel)); return true;
     }
+    if(plain && K('toDoor')) return this.goDoor();
     if(plain && K('frame') && this.transformTargets().length) return this.frameSel();
     // The Construction Set's own view keys: D lets go of the selection, T looks down at it,
     // the arrows move the camera half a cell along the world's axes (nothing else in the
@@ -57,6 +61,7 @@ Object.assign(WgEditor, {
     // tints it; two digits within 400 ms are one number (layer 10 and up).
     if(!typing && /^Digit[0-9]$/.test(e.code||'')){
       const d=+e.code.slice(5), ctrl=e.ctrlKey||e.metaKey;
+      if(altGr && ctrl && e.altKey) return false;
       if(ctrl && e.altKey && !e.shiftKey){ if(plain && d>=1) return this.keepSet(d); }
       else if(ctrl && !e.altKey) return this.layerDigit('vis', d);
       else if(e.shiftKey && !ctrl && !e.altKey) return this.layerDigit('tint', d);

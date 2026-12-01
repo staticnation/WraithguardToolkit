@@ -75,6 +75,64 @@
   AutoCalc, Ignores Resist, Silver Weapon, PC Start Spell, All <= PC, Item List, Creature List, Movement Type,
   Biped Anim, Enchantment (`editcore` `columns.rs`). Tests: the 13 `cells_*` goldens, `search_cases.json`,
   `link_cases.json` (titles only).
+- **Path grid mode's Fix invalid points, on F11 as in the Construction Set** (`54_wg_pathgrid_edit.js` `fixInvalid`,
+  `fixPoints`; `r2_load_prefs.md`). In an exterior, a point in the sea (on or above the land, below 0) is removed,
+  and one under the land is raised to the land + 5, or removed where the land is at or below 0. In an interior with
+  water, a point below the water is removed. Then exact duplicates (equal x, y and z) and unlinked points go. It is
+  one undoable change, with the count in a toast; an empty grid or one over 2000 points only gets a warning. Also on
+  the Path grid button's menu. Test: `editor/pathgrid_fix.test.js`; the Keys panel goldens (its hint).
+- **Verify follows the same rules** (`verify.rs` `fix_invalid_points`): a path grid point says what Fix invalid points
+  will do with it (was: a warning past 16 units under the ground). Duplicates are exact positions only.
+  `verify_cases.json`'s path grid messages changed with it.
+- **Verify: an NPC placed twice.** Each NPC can have one reference in the world; the game and the Construction Set
+  use only the first ("This npc has already been used"). Verify warns for an NPC the patch places or edits that
+  another live reference also places, naming the cells (the winner when they share a cell). A patch that places no
+  NPC adds no cost; the others are found through the Use Report's index (`Session::uses_of`), else a scan of the
+  plugins that hold the id.
+- **Verify: effects the Construction Set changes when it loads a plugin.** An enchantment's or potion's effect whose
+  magic effect has no magnitude, or no duration, is set to 1 there; a constant-effect enchantment's effect that cannot
+  be cast on self is removed. The flags are read from the load order's magic effects (`Session::magic_effects`),
+  with a list of the base game's as the fallback.
+- **The Object Window's weapon damage in six columns** (Chop Min, Chop Max, Slash Min, Slash Max, Thrust Min,
+  Thrust Max), editable in place, as the Construction Set's (`columns.rs`; `search_cases.json`).
+- **Script Edit: two more warnings.** `StopScript` naming the script itself only keeps it from running again (the rest
+  of the run still happens); a bare name another script declares but this one does not names that script and
+  suggests a declaration or `script.var` (`check.rs` `advice`, `check_script_with`).
+- **Script Edit: the Construction Set's compiler, read in Ghidra** (`check.rs`; `cs-ghidra/r1_compiler.md`,
+  `r1_signatures.tsv`). Warnings only; the compiler's output is unchanged.
+  - In a condition or a `set`, the CS reads a word as a variable first: this script's locals, then a global, then
+    any other script's local, and only then a function or a record. A record id given there that is also such a
+    variable name, or a function name that is also one, says so (`GetSoundPlaying "Drink"` where some script has
+    a local `drink`). Statement form looks the id up directly and no longer warns.
+  - A global or another word where the CS takes only a literal or a local ("Only local variables allowed": the
+    Set/Mod stat values, SetPos and SetAngle, Journal's index, PlaceItem's coordinates, GetSquareRoot); a variable
+    where it reads a plain number, which it reads as 0 (Position, Move, AddItem's count, PlaySoundVP, the AI
+    packages, fades and the rest): a table generated from the decoded signatures (`cs_slots.rs`,
+    `tools/gen_cs_slots.py`).
+  - A comma inside a number: `AddItem gold_001, 1,000` adds 1.
+  - AddToLevItem and RemoveFromLevItem with a first id that is not a leveled item, or an object of a kind it
+    refuses (doors, enchantments, creatures, leveled creatures, activators, spells, body parts, statics,
+    containers, NPCs); AddToLevCreature with a first id that is not a leveled creature.
+  - The axis: in a condition GetPos and its kin need one X, Y or Z letter (`GetPos Zoo` is Z); a statement's axis
+    is not checked by the CS, but SetPos and SetAngle need one.
+
+### Added (Construction Set and CSSE render window)
+
+- **The Editor's Preferences** (Transform menu): object move and rotate speeds, camera rotate, zoom and pan speeds,
+  and the land brushes' strength, as multipliers (0.1 to 10, 1 = as before), kept with the Editor's other settings.
+  The camera's apply while the Editor is on. View distance stays the viewport bar's; no autosave, since every edit
+  is kept in the journal as it is made. Test: `editor/editor_prefs.test.js`.
+- **Copy, paste and duplicate take every selected reference** (`50_wg_editor_move.js` `placeGroup`): a pasted group
+  keeps its references' offsets (paste in place keeps their positions), each goes in the cell it stands in, it is one
+  undo step and becomes the selection. Test: `editor/copy_group.test.js`.
+- **CSSE's render window extras** (`50_wg_editor_qmenu.js`): hide water; align the selection's rotation to the first
+  picked; randomize turns; randomize scale within a range asked for (0.9 to 1.1 by default; was a fixed 10 percent of
+  each scale); Ctrl+F2 moves the camera to a door's marker, or from a marker to its door. Placing snaps z as well
+  as x and y when Snap to Grid is on (as a drag does). AltGr no longer counts as Ctrl+Alt for the Editor's chords.
+  The Editor's Ctrl+wheel hint says it steps the snap. Test: `editor/csse_render.test.js`; the Keys panel goldens.
+- **The land brushes' painted mask holds the texture brush too** (`67_wg_land.js` `dabTexture`; it held the height
+  and color brushes): a texture cell is in or out by its center vertex. Test: `editor/landbrush_mask.test.js`; two
+  land goldens (the mask section now shows in Texture mode).
 
 ### Added (as CSSE, MWSE's Construction Set extender, has them: from its source, facts only)
 

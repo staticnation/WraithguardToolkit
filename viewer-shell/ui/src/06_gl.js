@@ -7604,7 +7604,7 @@ class Renderer{
         const ux=-se*ca,   uy=-se*sa,   uz=ce;
         // world units per pixel at the pivot distance, so the scene tracks the cursor
         const H=this.cv.clientHeight||800;
-        const sc=(2*Math.tan(FOV/2)*c.dist)/H;
+        const sc=(2*Math.tan(FOV/2)*c.dist)/H*this.camScale('camPan');
         // drag right -> scene moves right -> pivot moves left; drag down -> pivot moves up
         // Round 17f: into the goal, not the camera - `_orbitStep` eases the camera there.
         const g=this._orbitGoal();
@@ -7716,7 +7716,7 @@ class Renderer{
         return;
       }
       const g=this._orbitGoal();
-      const f=(e.deltaY>0? 1.11 : 0.9);
+      const f=Math.pow(e.deltaY>0? 1.11 : 0.9, this.camScale('camZoom'));
       if(e.ctrlKey){
         /* Round 17j, Robin: "The distance of the orbit seems to decide what is rendered,
            and how fog is rendered, rather than the distance of the eye now [...] CTRL
@@ -7853,7 +7853,14 @@ class Renderer{
     const v=wasd? this.lookSmooth : this.orbitLookSmooth;
     return Math.max(1,Math.min(100,+v||(wasd? 35 : 30)));
   }
+  /** The Editor's Preferences (50_wg_editor_qmenu.js): a camera speed multiplier - 'camRot',
+   *  'camZoom' or 'camPan' - while the Editor is on; 1 otherwise. */
+  camScale(k){
+    if(typeof WgEditor!=='object' || !WgEditor.on || !WgEditor.prefMul) return 1;
+    return WgEditor.prefMul(k);
+  }
   turn(dAz,dEl,keepEye){
+    { const k=this.camScale('camRot'); dAz*=k; dEl*=k; }   // the one place the mouse's (and the stick's) turn passes
     if(!(this.lookRate()<100) || (this.nav==='wasd' && !keepEye)){
       this._rotate(dAz,dEl,!!keepEye);
       return;

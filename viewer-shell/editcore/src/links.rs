@@ -243,7 +243,9 @@ impl Links {
         // Another code page's index is another reading (Windows-1252's keeps the name it had).
         let page = crate::plugin::code_page();
         let parser = if page == bytes_io::encoding_rs::WINDOWS_1252 { "editor-use-index".to_string() } else { format!("editor-use-index-{}", page.name()) };
-        self.use_index = Some(Arc::new(crate::cache::Cache::new(path, &parser, crate::cache::MAX_BYTES)));
+        let cache = Arc::new(crate::cache::Cache::new(path, &parser, crate::cache::MAX_BYTES));
+        self.session.set_use_index(cache.clone());
+        self.use_index = Some(cache);
         self
     }
 

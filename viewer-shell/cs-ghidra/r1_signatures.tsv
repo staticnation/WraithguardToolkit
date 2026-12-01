@@ -1,0 +1,446 @@
+opcode	name	alias	statement_args	ref_prefix	basis
+0x1000	MessageBox		qstr %var* qstr*	any (no per-function check)	if
+0x1001	GetDistance		refid	any (no per-function check)	if
+0x1002	PlaySound		id:sound	any (no per-function check)	if
+0x1003	StreamMusic		qstr(file)	any (no per-function check)	if
+0x1004	Position		float float float float	any (no per-function check)	g13
+0x1005	PositionCell		float float float float cellname	any (no per-function check)	g14
+0x1006	Move		axis float	any (no per-function check)	g15
+0x1007	Rotate		axis float	any (no per-function check)	g15
+0x1008	MoveWorld		axis float	any (no per-function check)	g15
+0x1009	RotateWorld		axis float	any (no per-function check)	g15
+0x100A	GetPos		axis	any (no per-function check)	g9
+0x100B	SetPos		axis val	any (no per-function check)	g8
+0x100C	GetAngle		axis	any (no per-function check)	g9
+0x100D	SetAngle		axis val	any (no per-function check)	g8
+0x100E	GetStartingPos		axis	any (no per-function check)	g9
+0x100F	GetStartingAngle		axis	any (no per-function check)	g9
+0x1010	SetAtStart		-	any (no per-function check)	g10
+0x1011	GetCurrentTime		-	any (no per-function check)	g10
+0x1012	GetSecondsPassed		-	any (no per-function check)	g10
+0x1013	CellUpdate		-	any (no per-function check)	g10
+0x1014	PlayGroup		animgroup int?	any (no per-function check)	g11
+0x1015	LoopGroup		animgroup int int?	any (no per-function check)	g12
+0x1016	SkipAnim		-	any (no per-function check)	if
+0x1017	Activate		-	any (no per-function check)	if
+0x1018	OnActivate		-	any (no per-function check)	if
+0x1019	StartCombat		refid	any (no per-function check)	g2
+0x101A	StopCombat		-	any (no per-function check)	g3
+0x101B	StartScript		id:script	any (no per-function check)	g4
+0x101C	StopScript		id:script	any (no per-function check)	g4
+0x101D	ScriptRunning		id:script	any (no per-function check)	g4
+0x101E	GetButtonPressed		-	any (no per-function check)	g3
+0x101F	CellChanged		-	any (no per-function check)	g3
+0x1020	MenuMode		-	any (no per-function check)	g3
+0x1021	Random		int	any (no per-function check)	g5
+0x1022	AddTopic		id:topic	any (no per-function check)	g6
+0x1023	GetStrength		-	any (no per-function check)	g3
+0x1024	SetStrength		val	any (no per-function check)	g7
+0x1025	ModStrength		val	any (no per-function check)	g7
+0x1026	GetIntelligence		-	any (no per-function check)	g3
+0x1027	SetIntelligence		val	any (no per-function check)	g7
+0x1028	ModIntelligence		val	any (no per-function check)	g7
+0x1029	GetWillpower		-	any (no per-function check)	g3
+0x102A	SetWillpower		val	any (no per-function check)	g7
+0x102B	ModWillpower		val	any (no per-function check)	g7
+0x102C	GetAgility		-	any (no per-function check)	g3
+0x102D	SetAgility		val	any (no per-function check)	g7
+0x102E	ModAgility		val	any (no per-function check)	g7
+0x102F	GetSpeed		-	any (no per-function check)	g3
+0x1030	SetSpeed		val	any (no per-function check)	inferred
+0x1031	ModSpeed		val	any (no per-function check)	inferred
+0x1032	GetEndurance		-	any (no per-function check)	g0
+0x1033	SetEndurance		val	any (no per-function check)	g1
+0x1034	ModEndurance		val	any (no per-function check)	g1
+0x1035	GetPersonality		-	any (no per-function check)	g0
+0x1036	SetPersonality		val	any (no per-function check)	g1
+0x1037	ModPersonality		val	any (no per-function check)	g1
+0x1038	GetLuck		-	any (no per-function check)	g0
+0x1039	SetLuck		val	any (no per-function check)	g1
+0x103A	ModLuck		val	any (no per-function check)	g1
+0x103B	GetBlock		-	any (no per-function check)	g0
+0x103C	SetBlock		val	any (no per-function check)	g1
+0x103D	ModBlock		val	any (no per-function check)	g1
+0x103E	GetArmorer		-	any (no per-function check)	g0
+0x103F	SetArmorer		val	any (no per-function check)	g1
+0x1040	ModArmorer		val	any (no per-function check)	g1
+0x1041	GetMediumArmor		-	any (no per-function check)	g0
+0x1042	SetMediumArmor		val	any (no per-function check)	g1
+0x1043	ModMediumArmor		val	any (no per-function check)	g1
+0x1044	GetHeavyArmor		-	any (no per-function check)	g0
+0x1045	SetHeavyArmor		val	any (no per-function check)	g1
+0x1046	ModHeavyArmor		val	any (no per-function check)	g1
+0x1047	GetBluntWeapon		-	any (no per-function check)	g0
+0x1048	SetBluntWeapon		val	any (no per-function check)	g1
+0x1049	ModBluntWeapon		val	any (no per-function check)	g1
+0x104A	GetLongBlade		-	any (no per-function check)	g0
+0x104B	SetLongBlade		val	any (no per-function check)	g1
+0x104C	ModLongBlade		val	any (no per-function check)	g1
+0x104D	GetAxe		-	any (no per-function check)	g0
+0x104E	SetAxe		val	any (no per-function check)	g1
+0x104F	ModAxe		val	any (no per-function check)	g1
+0x1050	GetSpear		-	any (no per-function check)	g0
+0x1051	SetSpear		val	any (no per-function check)	g1
+0x1052	ModSpear		val	any (no per-function check)	g1
+0x1053	GetAthletics		-	any (no per-function check)	g0
+0x1054	SetAthletics		val	any (no per-function check)	g1
+0x1055	ModAthletics		val	any (no per-function check)	g1
+0x1056	GetEnchant		-	any (no per-function check)	g0
+0x1057	SetEnchant		val	any (no per-function check)	g1
+0x1058	ModEnchant		val	any (no per-function check)	g1
+0x1059	GetDestruction		-	any (no per-function check)	g0
+0x105A	SetDestruction		val	any (no per-function check)	g1
+0x105B	ModDestruction		val	any (no per-function check)	g1
+0x105C	GetAlteration		-	any (no per-function check)	g0
+0x105D	SetAlteration		val	any (no per-function check)	g1
+0x105E	ModAlteration		val	any (no per-function check)	g1
+0x105F	GetIllusion		-	any (no per-function check)	g0
+0x1060	SetIllusion		val	any (no per-function check)	inferred
+0x1061	ModIllusion		val	any (no per-function check)	inferred
+0x1062	GetConjuration		-	any (no per-function check)	g16
+0x1063	SetConjuration		val	any (no per-function check)	g17
+0x1064	ModConjuration		val	any (no per-function check)	g17
+0x1065	GetMysticism		-	any (no per-function check)	g16
+0x1066	SetMysticism		val	any (no per-function check)	g17
+0x1067	ModMysticism		val	any (no per-function check)	g17
+0x1068	GetRestoration		-	any (no per-function check)	g16
+0x1069	SetRestoration		val	any (no per-function check)	g17
+0x106A	ModRestoration		val	any (no per-function check)	g17
+0x106B	GetAlchemy		-	any (no per-function check)	g16
+0x106C	SetAlchemy		val	any (no per-function check)	g17
+0x106D	ModAlchemy		val	any (no per-function check)	g17
+0x106E	GetUnarmored		-	any (no per-function check)	g16
+0x106F	SetUnarmored		val	any (no per-function check)	g17
+0x1070	ModUnarmored		val	any (no per-function check)	g17
+0x1071	GetSecurity		-	any (no per-function check)	g16
+0x1072	SetSecurity		val	any (no per-function check)	g17
+0x1073	ModSecurity		val	any (no per-function check)	g17
+0x1074	GetSneak		-	any (no per-function check)	g16
+0x1075	SetSneak		val	any (no per-function check)	g17
+0x1076	ModSneak		val	any (no per-function check)	g17
+0x1077	GetAcrobatics		-	any (no per-function check)	g16
+0x1078	SetAcrobatics		val	any (no per-function check)	g17
+0x1079	ModAcrobatics		val	any (no per-function check)	g17
+0x107A	GetLightArmor		-	any (no per-function check)	g16
+0x107B	SetLightArmor		val	any (no per-function check)	g17
+0x107C	ModLightArmor		val	any (no per-function check)	g17
+0x107D	GetShortBlade		-	any (no per-function check)	g16
+0x107E	SetShortBlade		val	any (no per-function check)	g17
+0x107F	ModShortBlade		val	any (no per-function check)	g17
+0x1080	GetMarksman		-	any (no per-function check)	g16
+0x1081	SetMarksman		val	any (no per-function check)	g17
+0x1082	ModMarksman		val	any (no per-function check)	g17
+0x1083	GetMercantile		-	any (no per-function check)	g16
+0x1084	SetMercantile		val	any (no per-function check)	g17
+0x1085	ModMercantile		val	any (no per-function check)	g17
+0x1086	GetSpeechcraft		-	any (no per-function check)	g16
+0x1087	SetSpeechcraft		val	any (no per-function check)	g17
+0x1088	ModSpeechcraft		val	any (no per-function check)	g17
+0x1089	GetHandToHand		-	any (no per-function check)	g16
+0x108A	SetHandToHand		val	any (no per-function check)	g17
+0x108B	ModHandToHand		val	any (no per-function check)	g17
+0x108C	GetHealth		-	any (no per-function check)	g16
+0x108D	SetHealth		val	any (no per-function check)	g17
+0x108E	ModHealth		val	any (no per-function check)	g17
+0x108F	GetMagicka		-	any (no per-function check)	g16
+0x1090	SetMagicka		val	any (no per-function check)	g17
+0x1091	ModMagicka		val	any (no per-function check)	g17
+0x1092	GetFatigue		-	any (no per-function check)	g16
+0x1093	SetFatigue		val	any (no per-function check)	g17
+0x1094	ModFatigue		val	any (no per-function check)	g17
+0x1095	GetReputation		-	any (no per-function check)	g16
+0x1096	SetReputation		val	any (no per-function check)	g17
+0x1097	ModReputation		val	any (no per-function check)	g17
+0x1098	GetDisposition		-	any (no per-function check)	g16
+0x1099	SetDisposition		val	any (no per-function check)	g17
+0x109A	ModDisposition		val	any (no per-function check)	g17
+0x109B	GetPCCrimeLevel		-	any (no per-function check)	g16
+0x109C	SetPCCrimeLevel		val	any (no per-function check)	g17
+0x109D	ModPCCrimeLevel		val	any (no per-function check)	g17
+0x109E	SameFaction		-	any (no per-function check)	g16
+0x109F	PCExpelled		id:faction?	any (no per-function check)	g18
+0x10A0	GetWindSpeed		-	any (no per-function check)	g16
+0x10A1	GetCurrentWeather		-	any (no per-function check)	g16
+0x10A2	GetAttackBonus		-	any (no per-function check)	g16
+0x10A3	SetAttackBonus		val	any (no per-function check)	g17
+0x10A4	ModAttackBonus		val	any (no per-function check)	g17
+0x10A5	GetDefendBonus		-	any (no per-function check)	g16
+0x10A6	SetDefendBonus		val	any (no per-function check)	g17
+0x10A7	ModDefendBonus		val	any (no per-function check)	g17
+0x10A8	GetResistMagicka		-	any (no per-function check)	g16
+0x10A9	SetResistMagicka		val	any (no per-function check)	g17
+0x10AA	ModResistMagicka		val	any (no per-function check)	g17
+0x10AB	GetResistFire		-	any (no per-function check)	g16
+0x10AC	SetResistFire		val	any (no per-function check)	g17
+0x10AD	ModResistFire		val	any (no per-function check)	g17
+0x10AE	GetResistFrost		-	any (no per-function check)	g16
+0x10AF	SetResistFrost		val	any (no per-function check)	g17
+0x10B0	ModResistFrost		val	any (no per-function check)	g17
+0x10B1	GetResistShock		-	any (no per-function check)	g16
+0x10B2	SetResistShock		val	any (no per-function check)	g17
+0x10B3	ModResistShock		val	any (no per-function check)	g17
+0x10B4	GetResistDisease		-	any (no per-function check)	g16
+0x10B5	SetResistDisease		val	any (no per-function check)	g17
+0x10B6	ModResistDisease		val	any (no per-function check)	g17
+0x10B7	GetResistBlight		-	any (no per-function check)	g16
+0x10B8	SetResistBlight		val	any (no per-function check)	g17
+0x10B9	ModResistBlight		val	any (no per-function check)	g17
+0x10BA	GetResistCorprus		-	any (no per-function check)	g16
+0x10BB	SetResistCorprus		val	any (no per-function check)	g17
+0x10BC	ModResistCorprus		val	any (no per-function check)	g17
+0x10BD	GetResistPoison		-	any (no per-function check)	g16
+0x10BE	SetResistPoison		val	any (no per-function check)	g17
+0x10BF	ModResistPoison		val	any (no per-function check)	g17
+0x10C0	GetResistParalysis		-	any (no per-function check)	g16
+0x10C1	SetResistParalysis		val	any (no per-function check)	g17
+0x10C2	ModResistParalysis		val	any (no per-function check)	g17
+0x10C3	GetChameleon		-	any (no per-function check)	plain
+0x10C4	SetChameleon		val	any (no per-function check)	g19
+0x10C5	ModChameleon		val	any (no per-function check)	g19
+0x10C6	GetResistNormalWeapons		-	any (no per-function check)	g20
+0x10C7	SetResistNormalWeapons		val	any (no per-function check)	g19
+0x10C8	ModResistNormalWeapons		val	any (no per-function check)	g19
+0x10C9	Choice		restofline	any (no per-function check)	g21
+0x10CA	Goodbye		-	any (no per-function check)	g20
+0x10CB	ClearInfoActor		-	any (no per-function check)	g20
+0x10CC	Journal		id:topic val	any (no per-function check)	g22
+0x10CD	GetJournalIndex		id:topic	any (no per-function check)	g23
+0x10CE	RaiseRank		-	any (no per-function check)	g20
+0x10CF	LowerRank		-	any (no per-function check)	g20
+0x10D0	PCRaiseRank		id:faction?	any (no per-function check)	g24
+0x10D1	PCLowerRank		id:faction?	any (no per-function check)	g24
+0x10D2	PCExpell		id:faction?	any (no per-function check)	g24
+0x10D3	PCClearExpelled		id:faction?	any (no per-function check)	g24
+0x10D4	AddItem		id:item int	any (no per-function check)	g25
+0x10D5	RemoveItem		id:item int	any (no per-function check)	g25
+0x10D6	CenterOnCell	COC	cellname	any (no per-function check)	g26
+0x10D7	GetPCFacRep		id:faction?	any (no per-function check)	g24
+0x10D8	SetPCFacRep		float id:faction?	any (no per-function check)	g27
+0x10D9	ModPCFacRep		float id:faction?	any (no per-function check)	g27
+0x10DA	Enable		-	any (no per-function check)	g20
+0x10DB	Disable		-	any (no per-function check)	g20
+0x10DC	GetDisabled		-	any (no per-function check)	g20
+0x10DD	EnablePlayerControls		-	any (no per-function check)	g20
+0x10DE	DisablePlayerControls		-	any (no per-function check)	g20
+0x10DF	GetPlayerControlsDisabled		-	any (no per-function check)	g20
+0x10E0	GetPCSleep		-	any (no per-function check)	g20
+0x10E1	WakeUpPC		-	any (no per-function check)	g20
+0x10E2	EnablePlayerViewSwitch		-	any (no per-function check)	g20
+0x10E3	DisablePlayerViewSwitch		-	any (no per-function check)	g20
+0x10E4	GetPlayerViewSwitch,		-	any (no per-function check)	g20
+0x10E5	ShowRestMenu		-	any (no per-function check)	g20
+0x10E6	PlaceAtPC		id:item int float dir0-3	any (no per-function check)	g28
+0x10E7	Resurrect		-	any (no per-function check)	g20
+0x10E8	ForceGreeting		-	any (no per-function check)	g20
+0x10E9	GoToJail		-	any (no per-function check)	g20
+0x10EA	HasSoulGem		id:item	any (no per-function check)	g29
+0x10EB	AddSoulGem		id:item id:item	any (no per-function check)	g30
+0x10EC	RemoveSoulGem		id:item	any (no per-function check)	g29
+0x10ED	DropSoulGem		id:item	any (no per-function check)	g29
+0x10EE	EnableTeleporting		-	any (no per-function check)	g20
+0x10EF	DisableTeleporting		-	any (no per-function check)	g20
+0x10F0	OnDeath		-	any (no per-function check)	g20
+0x10F1	OnKnockout		-	any (no per-function check)	g20
+0x10F2	OnMurder		-	any (no per-function check)	g20
+0x10F3	AIActivate		refid flag?	any (no per-function check)	g31
+0x10F4	AIEscort		refid int float float float flag?	any (no per-function check)	g32
+0x10F5	AIEscortCell		refid id:cell int float float float flag?	any (no per-function check)	g33
+0x10F6	AIFollow		refid int float float float flag?	any (no per-function check)	g32
+0x10F7	AIFollowCell		refid id:cell int float float float flag?	any (no per-function check)	g33
+0x10F8	AITravel		float float float flag?	any (no per-function check)	g34
+0x10F9	AIWander		float float float int* flag?	any (no per-function check)	g35
+0x10FA	GetCurrentAIPackage		-	any (no per-function check)	g20
+0x10FB	GetAIPackageDone		-	any (no per-function check)	g20
+0x10FC	GetLineOfSight	GetLOS	refid	any (no per-function check)	g36
+0x10FD	GetItemCount		id:item	any (no per-function check)	g29
+0x10FE	GetDeadCount		id:item	any (no per-function check)	g29
+0x10FF	GetFight		-	any (no per-function check)	g20
+0x1100	SetFight		val	any (no per-function check)	g19
+0x1101	ModFight		val	any (no per-function check)	g19
+0x1102	GetFlee		-	any (no per-function check)	g20
+0x1103	SetFlee		val	any (no per-function check)	g19
+0x1104	ModFlee		val	any (no per-function check)	g19
+0x1105	GetAlarm		-	any (no per-function check)	g20
+0x1106	SetAlarm		val	any (no per-function check)	g19
+0x1107	ModAlarm		val	any (no per-function check)	g19
+0x1108	GetHello		-	any (no per-function check)	g20
+0x1109	SetHello		val	any (no per-function check)	g19
+0x110A	ModHello		val	any (no per-function check)	g19
+0x110B	GetInterior		-	any (no per-function check)	g20
+0x110C	GetPCRank		id:faction?	any (no per-function check)	g24
+0x110D	Drop		id:item int	any (no per-function check)	g25
+0x110E	Equip		id:item	any (no per-function check)	g29
+0x110F	RepairedOnMe		id:item	any (no per-function check)	g29
+0x1110	SetFactionReaction		id:faction id:faction int	any (no per-function check)	g37
+0x1111	ModFactionReaction		id:faction id:faction int	any (no per-function check)	g37
+0x1112	GetPCCell		cellname	any (no per-function check)	g26
+0x1113	GetStandingPC		-	any (no per-function check)	g20
+0x1114	GetStandingActor		-	any (no per-function check)	g20
+0x1115	HitOnMe		id:item	any (no per-function check)	g29
+0x1116	HitAttemptOnMe		id:item	any (no per-function check)	g29
+0x1117	EnableStatsMenu		-	any (no per-function check)	g20
+0x1118	EnableInventoryMenu		-	any (no per-function check)	g20
+0x1119	EnableMapMenu		-	any (no per-function check)	g20
+0x111A	EnableMagicMenu		-	any (no per-function check)	g20
+0x111B	Say		filename qstr	any (no per-function check)	g38
+0x111C	SayDone		-	any (no per-function check)	g20
+0x111D	AddSpell		id:object	any (no per-function check)	g39
+0x111E	RemoveSpell		id:object	any (no per-function check)	g39
+0x111F	GetSpell		id:object	any (no per-function check)	g39
+0x1120	RemoveSpellEffects		id:object	any (no per-function check)	g39
+0x1121	GetSpellEffects		id:object	any (no per-function check)	g39
+0x1122	RemoveEffects		int	any (no per-function check)	g40
+0x1123	Cast		id:object id:object	any (no per-function check)	g41
+0x1124	ChangeWeather		id:region int	any (no per-function check)	g42
+0x1125	ModRegion		id:region int*10(sum=100)	any (no per-function check)	g43
+0x1126	EnableNameMenu		-	any (no per-function check)	g20
+0x1127	EnableRaceMenu		-	any (no per-function check)	g20
+0x1128	EnableClassMenu		-	any (no per-function check)	g20
+0x1129	EnableBirthMenu		-	any (no per-function check)	g20
+0x112A	CenterOnExterior	COE	int int	any (no per-function check)	g44
+0x112B	PlaySoundVP		id:sound float0-1 float	any (no per-function check)	g45
+0x112C	PlaySound3D		id:sound	any (no per-function check)	g46
+0x112D	PlaySound3DVP		id:sound float0-1 float	any (no per-function check)	g45
+0x112E	PlayLoopSound3D		id:sound	any (no per-function check)	g46
+0x112F	PlayLoopSound3DVP		id:sound float0-1 float	any (no per-function check)	g45
+0x1130	FadeOut		float(0,10]	any (no per-function check)	g47
+0x1131	FadeIn		float(0,10]	any (no per-function check)	g47
+0x1132	ModCurrentHealth		val	any (no per-function check)	g19
+0x1133	ModCurrentMagicka		val	any (no per-function check)	g19
+0x1134	ModCurrentFatigue		val	any (no per-function check)	g19
+0x1135	HurtStandingActor		val	any (no per-function check)	g19
+0x1136	Lock		int	any (no per-function check)	g48
+0x1137	Unlock		-	any (no per-function check)	g20
+0x1138	GetEffect		effectname	any (no per-function check)	g49
+0x1139	GetRace		id:race	any (no per-function check)	g50
+0x113A	XBox		-	any (no per-function check)	g20
+0x113B	PCJoinFaction		id:faction?	any (no per-function check)	g24
+0x113C	PCForce3rdPerson		-	any (no per-function check)	g20
+0x113D	PCForce1stPerson		-	any (no per-function check)	g20
+0x113E	PCGet3rdPerson		-	any (no per-function check)	g20
+0x113F	EnablePlayerJumping		-	any (no per-function check)	g20
+0x1140	DisablePlayerJumping		-	any (no per-function check)	g20
+0x1141	GetPlayerJumpingDisabled		-	any (no per-function check)	g20
+0x1142	EnablePlayerLooking		-	any (no per-function check)	g20
+0x1143	DisablePlayerLooking		-	any (no per-function check)	g20
+0x1144	GetPlayerLookingDisabled		-	any (no per-function check)	g20
+0x1145	FadeTo		int0-100 float(0,10]	any (no per-function check)	g51
+0x1146	GetMasserPhase		-	any (no per-function check)	g20
+0x1147	GetSecundaPhase		-	any (no per-function check)	g20
+0x1148	GetAttacked		-	any (no per-function check)	g20
+0x1149	GetCommonDisease		-	any (no per-function check)	g20
+0x114A	GetBlightDisease		-	any (no per-function check)	g20
+0x114B	EnableVanityMode		-	any (no per-function check)	g20
+0x114C	DisableVanityMode		-	any (no per-function check)	g20
+0x114D	GetVanityModeDisabled		-	any (no per-function check)	g20
+0x114E	GetDetected		refid	any (no per-function check)	g36
+0x114F	PayFine		-	any (no per-function check)	g20
+0x1150	GetTarget		refid	any (no per-function check)	g36
+0x1151	StopSound		id:sound	any (no per-function check)	g46
+0x1152	ShowMap		cellname	any (no per-function check)	g26
+0x1153	GetFactionReaction		id:faction id:faction int	any (no per-function check)	g37
+0x1154	GetHealthGetRatio		-	any (no per-function check)	g20
+0x1155	PlayBink		filename int	any (no per-function check)	g52
+0x1156	SetLevel		int	any (no per-function check)	g53
+0x1157	GetLevel		-	any (no per-function check)	g20
+0x1158	EnableLevelupMenu		-	any (no per-function check)	g20
+0x1159	EnablePlayerFighting		-	any (no per-function check)	g20
+0x115A	DisablePlayerFighting		-	any (no per-function check)	g20
+0x115B	GetPlayerFightingDisabled		-	any (no per-function check)	g20
+0x115C	EnablePlayerMagic		-	any (no per-function check)	g20
+0x115D	DisablePlayerMagic		-	any (no per-function check)	g20
+0x115E	GetPlayerMagicDisabled		-	any (no per-function check)	g20
+0x115F	DontSaveObject		-	any (no per-function check)	g20
+0x1160	EnableStatReviewMenu		-	any (no per-function check)	g20
+0x1161	GetLocked		-	any (no per-function check)	g20
+0x1162	Face		float float	any (no per-function check)	g54
+0x1163	ForceSneak		-	any (no per-function check)	g20
+0x1164	ClearForceSneak		-	any (no per-function check)	g20
+0x1165	GetForceSneak		-	any (no per-function check)	g20
+0x1166	Fall		-	any (no per-function check)	g20
+0x1167	GetWaterBreathing		-	any (no per-function check)	g20
+0x1168	SetWaterBreathing		val	any (no per-function check)	g19
+0x1169	ModWaterBreathing		val	any (no per-function check)	g19
+0x116A	GetWaterWalking		-	any (no per-function check)	g20
+0x116B	SetWaterWalking		val	any (no per-function check)	g19
+0x116C	ModWaterWalking		val	any (no per-function check)	g19
+0x116D	GetSwimSpeed		-	any (no per-function check)	g20
+0x116E	SetSwimSpeed		val	any (no per-function check)	g19
+0x116F	ModSwimSpeed		val	any (no per-function check)	g19
+0x1170	GetSuperJump		-	any (no per-function check)	g20
+0x1171	SetSuperJump		val	any (no per-function check)	g19
+0x1172	ModSuperJump		val	any (no per-function check)	g19
+0x1173	GetFlying		-	any (no per-function check)	g20
+0x1174	SetFlying		val	any (no per-function check)	g19
+0x1175	ModFlying		val	any (no per-function check)	g19
+0x1176	GetArmorBonus		-	any (no per-function check)	g20
+0x1177	SetArmorBonus		val	any (no per-function check)	g19
+0x1178	ModArmorBonus		val	any (no per-function check)	g19
+0x1179	GetCastPenalty		-	any (no per-function check)	g20
+0x117A	SetCastPenalty		val	any (no per-function check)	g19
+0x117B	ModCastPenalty		val	any (no per-function check)	g19
+0x117C	GetSilence		-	any (no per-function check)	g20
+0x117D	SetSilence		val	any (no per-function check)	g19
+0x117E	ModSilence		val	any (no per-function check)	g19
+0x117F	GetBlindness		-	any (no per-function check)	g20
+0x1180	SetBlindness		val	any (no per-function check)	g19
+0x1181	ModBlindness		val	any (no per-function check)	g19
+0x1182	GetParalysis		-	any (no per-function check)	g20
+0x1183	SetParalysis		val	any (no per-function check)	g19
+0x1184	ModParalysis		val	any (no per-function check)	g19
+0x1185	GetInvisible		-	any (no per-function check)	g20
+0x1186	SetInvisible		val	any (no per-function check)	g19
+0x1187	ModInvisible		val	any (no per-function check)	g19
+0x1188	GetSoundPlaying		id:sound	any (no per-function check)	g46
+0x1189	PayFineThief		-	any (no per-function check)	g20
+0x118A	GetPCSneaking		-	any (no per-function check)	g20
+0x118B	GetPCRunning		-	any (no per-function check)	g20
+0x118C	GetPCJumping		-	any (no per-function check)	g20
+0x118D	GetScale		-	any (no per-function check)	g20
+0x118E	SetScale		val	any (no per-function check)	g19
+0x118F	ModScale		val	any (no per-function check)	g19
+0x1190	GetWaterLevel		-	any (no per-function check)	g20
+0x1191	SetWaterLevel		val	any (no per-function check)	g19
+0x1192	ModWaterLevel		val	any (no per-function check)	g19
+0x1193	EnableLevitation		-	any (no per-function check)	g20
+0x1194	DisableLevitation		-	any (no per-function check)	g20
+0x1195	PlaceItem		id:item val val val val	any (no per-function check)	g55
+0x1196	PlaceItemCell		id:item id:cell val val val val	any (no per-function check)	g56
+0x1197	GetWeaponType		-	any (no per-function check)	g20
+0x1198	GetArmorType		int	any (no per-function check)	g53
+0x1199	HasItemEquipped		id:item	any (no per-function check)	g29
+0x119A	ForceRun		-	any (no per-function check)	g20
+0x119B	ClearForceRun		-	any (no per-function check)	g20
+0x119C	GetForceRun		-	any (no per-function check)	g20
+0x119D	ForceJump		-	any (no per-function check)	g20
+0x119E	ClearForceJump		-	any (no per-function check)	g20
+0x119F	GetForceJump		-	any (no per-function check)	g20
+0x11A0	ForceMoveJump		-	any (no per-function check)	g20
+0x11A1	ClearForceMoveJump		-	any (no per-function check)	g20
+0x11A2	GetForceMoveJump		-	any (no per-function check)	g20
+0x11A3	GetCollidingPC		-	any (no per-function check)	g20
+0x11A4	GetCollidingActor		-	any (no per-function check)	g20
+0x11A5	HurtCollidingActor		val	any (no per-function check)	g19
+0x11A6	AddToLevCreature		id:levc id:crea/npc/levc float	any (no per-function check)	g57
+0x11A7	RemoveFromLevCreature		id:levc id:crea/npc/levc float	any (no per-function check)	g57
+0x11A8	AddToLevItem		id:levi id:object(not door/ench/crea/levc/acti/spel/body/stat/cont/npc) float	any (no per-function check)	g58
+0x11A9	RemoveFromLevItem		id:levi id:object(not door/ench/crea/levc/acti/spel/body/stat/cont/npc) float	any (no per-function check)	g58
+0x11AA	SetJournalIndex		id:topic val	any (no per-function check)	g22
+0x11AB	SetDelete		0/1	any (no per-function check)	g59
+0x11AC	GetSquareRoot		val	any (no per-function check)	g60
+0x11AD	ExplodeSpell		id:object	any (no per-function check)	g61
+0x11AE	GetWeaponDrawn		-	any (no per-function check)	g20
+0x11AF	GetSpellReadied		-	any (no per-function check)	g20
+0x11B0	GetPCVisionBonus		-	any (no per-function check)	g20
+0x11B1	SetPCVisionBonus		val	any (no per-function check)	g19
+0x11B2	ModPCVisionBonus		val	any (no per-function check)	g19
+0x11B3	BecomeWerewolf		-	any (no per-function check)	g20
+0x11B4	UndoWerewolf		-	any (no per-function check)	g20
+0x11B5	IsWerewolf		-	any (no per-function check)	g20
+0x11B6	GetWerewolfKills		-	any (no per-function check)	g20
+0x11B7	TurnMoonRed		-	any (no per-function check)	g20
+0x11B8	TurnMoonWhite		-	any (no per-function check)	g20
+0x11B9	SetWerewolfAcrobatics		-	any (no per-function check)	g20
+0x11BA	PlaceAtMe		id:item int float dir0-3	any (no per-function check)	g28
+0x11BB	GetPCInJail		-	any (no per-function check)	g20
+0x11BC	GetPCTraveling		-	any (no per-function check)	g20

@@ -761,22 +761,40 @@
         "path": "data.reach"
        },
        {
-        "label": "Chop",
-        "kind": "text",
-        "title": "Chop damage, min-max",
-        "path": null
+        "label": "Chop Min",
+        "kind": "num",
+        "title": "Chop damage, minimum",
+        "path": "data.chop_min"
        },
        {
-        "label": "Slash",
-        "kind": "text",
-        "title": "Slash damage, min-max",
-        "path": null
+        "label": "Chop Max",
+        "kind": "num",
+        "title": "Chop damage, maximum",
+        "path": "data.chop_max"
        },
        {
-        "label": "Thrust",
-        "kind": "text",
-        "title": "Thrust damage, min-max",
-        "path": null
+        "label": "Slash Min",
+        "kind": "num",
+        "title": "Slash damage, minimum",
+        "path": "data.slash_min"
+       },
+       {
+        "label": "Slash Max",
+        "kind": "num",
+        "title": "Slash damage, maximum",
+        "path": "data.slash_max"
+       },
+       {
+        "label": "Thrust Min",
+        "kind": "num",
+        "title": "Thrust damage, minimum",
+        "path": "data.thrust_min"
+       },
+       {
+        "label": "Thrust Max",
+        "kind": "num",
+        "title": "Thrust damage, maximum",
+        "path": "data.thrust_max"
        },
        {
         "label": "Inventory",
@@ -821,9 +839,12 @@
         0,
         1.5,
         1.0,
-        "2-6",
-        "2-6",
-        "2-6",
+        2,
+        6,
+        2,
+        6,
+        2,
+        6,
         "",
         "no",
         "no",
@@ -897,22 +918,40 @@
         "path": "data.reach"
        },
        {
-        "label": "Chop",
-        "kind": "text",
-        "title": "Chop damage, min-max",
-        "path": null
+        "label": "Chop Min",
+        "kind": "num",
+        "title": "Chop damage, minimum",
+        "path": "data.chop_min"
        },
        {
-        "label": "Slash",
-        "kind": "text",
-        "title": "Slash damage, min-max",
-        "path": null
+        "label": "Chop Max",
+        "kind": "num",
+        "title": "Chop damage, maximum",
+        "path": "data.chop_max"
        },
        {
-        "label": "Thrust",
-        "kind": "text",
-        "title": "Thrust damage, min-max",
-        "path": null
+        "label": "Slash Min",
+        "kind": "num",
+        "title": "Slash damage, minimum",
+        "path": "data.slash_min"
+       },
+       {
+        "label": "Slash Max",
+        "kind": "num",
+        "title": "Slash damage, maximum",
+        "path": "data.slash_max"
+       },
+       {
+        "label": "Thrust Min",
+        "kind": "num",
+        "title": "Thrust damage, minimum",
+        "path": "data.thrust_min"
+       },
+       {
+        "label": "Thrust Max",
+        "kind": "num",
+        "title": "Thrust damage, maximum",
+        "path": "data.thrust_max"
        },
        {
         "label": "Inventory",
@@ -957,9 +996,12 @@
         0,
         1.5,
         1.0,
-        "2-6",
-        "2-6",
-        "2-6",
+        2,
+        6,
+        2,
+        6,
+        2,
+        6,
         "",
         "no",
         "no",
@@ -1032,22 +1074,40 @@
         "path": "data.reach"
        },
        {
-        "label": "Chop",
-        "kind": "text",
-        "title": "Chop damage, min-max",
-        "path": null
+        "label": "Chop Min",
+        "kind": "num",
+        "title": "Chop damage, minimum",
+        "path": "data.chop_min"
        },
        {
-        "label": "Slash",
-        "kind": "text",
-        "title": "Slash damage, min-max",
-        "path": null
+        "label": "Chop Max",
+        "kind": "num",
+        "title": "Chop damage, maximum",
+        "path": "data.chop_max"
        },
        {
-        "label": "Thrust",
-        "kind": "text",
-        "title": "Thrust damage, min-max",
-        "path": null
+        "label": "Slash Min",
+        "kind": "num",
+        "title": "Slash damage, minimum",
+        "path": "data.slash_min"
+       },
+       {
+        "label": "Slash Max",
+        "kind": "num",
+        "title": "Slash damage, maximum",
+        "path": "data.slash_max"
+       },
+       {
+        "label": "Thrust Min",
+        "kind": "num",
+        "title": "Thrust damage, minimum",
+        "path": "data.thrust_min"
+       },
+       {
+        "label": "Thrust Max",
+        "kind": "num",
+        "title": "Thrust damage, maximum",
+        "path": "data.thrust_max"
        },
        {
         "label": "Inventory",
@@ -1092,9 +1152,12 @@
         0,
         1.5,
         1.0,
-        "1-5",
-        "1-5",
-        "1-5",
+        1,
+        5,
+        1,
+        5,
+        1,
+        5,
         "i\\dagger.dds",
         "yes",
         "yes",

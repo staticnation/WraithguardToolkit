@@ -27,6 +27,7 @@ Object.assign(WgEditor, {
         if(typeof p.filterRegex==='boolean') this.filterRegex=p.filterRegex;
         if(typeof p.modOnly==='boolean') this.modOnly=p.modOnly;
         if(typeof p.clearOnTab==='boolean') this.clearOnTab=p.clearOnTab;
+        if(p.mul && typeof p.mul==='object') for(const k of this.MUL_KEYS) if(k in p.mul) this.mul[k]=this.clampMul(p.mul[k]);
       }
     }catch(_){ }
   },
@@ -34,7 +35,75 @@ Object.assign(WgEditor, {
     try{ localStorage.setItem('wgEditorPrefs', JSON.stringify({snapAxis:this.snapAxis, rotWorld:this.rotWorld,
       gridOn:this.gridOn, grid:this.grid, angleOn:this.angleOn, angle:this.angle, snapAll:this.snapAll!==false,
       showOri:this.showOri!==false, showTfh:this.showTfh!==false, scaleTogether:!!this.scaleTogether,
-      filterCase:!!this.filterCase, filterRegex:!!this.filterRegex, modOnly:!!this.modOnly, clearOnTab:this.clearOnTab!==false})); }catch(_){ }
+      filterCase:!!this.filterCase, filterRegex:!!this.filterRegex, modOnly:!!this.modOnly, clearOnTab:this.clearOnTab!==false, mul:Object.assign({}, this.mul)})); }catch(_){ }
+  },
+
+  /* ---- Preferences: the Construction Set's speeds, as multipliers ---------------------- */
+
+  MUL_KEYS:['objMove','objRot','camRot','camZoom','camPan','land'],
+  MUL_MIN:0.1, MUL_MAX:10,
+
+  /** A multiplier within 0.1 - 10; anything that is not a number is 1 (the default). */
+  clampMul(v){
+    if(v===''|| v==null) return 1;
+    v=Number(v);
+    if(!Number.isFinite(v)) return 1;
+    return Math.max(this.MUL_MIN, Math.min(this.MUL_MAX, v));
+  },
+  /** One of the multipliers (objMove, objRot, camRot, camZoom, camPan, land); 1 leaves things as they were. */
+  prefMul(k){ this.loadPrefs(); const v=this.mul[k]; return v==null? 1 : v; },
+  /** Sets one (clamped), keeps it with the other settings, and returns what it became. */
+  setMul(k, v){
+    if(!this.MUL_KEYS.includes(k)) return 1;
+    this.loadPrefs();
+    this.mul[k]=this.clampMul(v);
+    this.savePrefs();
+    return this.mul[k];
+  },
+
+  /** The Preferences panel: the Construction Set's Preferences that the Editor has - how fast
+   *  objects move and turn, how fast the camera orbits, zooms and pans, how strong the land
+   *  brushes are (the Snap settings are in the Transform menu). */
+  showPrefs(){
+    this.loadPrefs();
+    if(!this.prefEl){
+      const d=document.createElement('div');
+      d.id='edPrefs'; d.className='ori'; d.hidden=true;
+      d.appendChild(wgEl('div',{class:'orihead'}, wgEl('b',{},'Preferences'), wgEl('span',{style:'flex:1'}),
+        wgEl('button',{class:'btn dim ic',id:'edPrX',title:'Close'},'\u2715')));
+      const body=wgEl('div',{class:'oribody'});
+      const rows=[
+        ['objMove','Object move speed','How far a drag moves an object, as a multiple of the cursor\'s travel (1 is as it was)'],
+        ['objRot','Object rotate speed','How far a drag turns an object (1 is as it was)'],
+        ['camRot','Camera rotate speed','The render window\'s orbit and look turn, while the Editor is on'],
+        ['camZoom','Camera zoom speed','The wheel\'s zoom step, while the Editor is on'],
+        ['camPan','Camera pan speed','The render window\'s pan, while the Editor is on'],
+        ['land','Landscape edit multiplier','Scales the strength of the land brushes (height and color)'],
+      ];
+      for(const [k,label,title] of rows){
+        const inp=wgEl('input',{class:'fld',type:'number',min:String(this.MUL_MIN),max:String(this.MUL_MAX),step:'0.1','data-mul':k,value:String(this.prefMul(k))});
+        inp.addEventListener('keydown', e=>e.stopPropagation());
+        inp.onchange=()=>{ inp.value=String(this.setMul(k, inp.value)); };
+        body.appendChild(wgEl('div',{class:'orirow',title},wgEl('span',{class:'k'},label),wgEl('span',{class:'v'},inp)));
+      }
+      body.appendChild(wgEl('div',{class:'orirow'},wgEl('span',{class:'v'},
+        wgEl('button',{class:'btn sm dim',id:'edPrReset',title:'Every speed back to 1'},'Reset'))));
+      body.appendChild(wgEl('div',{class:'hint'},'Speeds are multipliers, 0.1 to 10; 1 is the viewer\'s own pace. Snap to grid and angle are in the Transform menu. '+
+        'The view distance is the viewport bar\'s own slider (it shows in rooms; outside, the cell rings decide). '+
+        'There is no autosave setting: your edits are kept as you make them, in the journal beside the patch.'));
+      d.appendChild(body);
+      WgUI.mount(d);
+      d.querySelector('#edPrX').onclick=()=>{ d.hidden=true; };
+      d.querySelector('#edPrReset').onclick=()=>{ for(const k of this.MUL_KEYS) this.setMul(k, 1); this.prefSync(); };
+      this.prefEl=d;
+    }
+    this.prefSync();
+    this.prefEl.hidden=false;
+    return this.prefEl;
+  },
+  prefSync(){
+    if(!this.prefEl) return;
+    this.prefEl.querySelectorAll('[data-mul]').forEach(i=>{ i.value=String(this.prefMul(i.dataset.mul)); });
   },
 
   /** The inspector (ORI) and the full help (TFH) shown or not while editing - picking
@@ -307,14 +376,16 @@ Object.assign(WgEditor, {
     const items=[
       ['pos', 'Align position to '+(last.hit.id||'the last picked')],
       ['rot', 'Align rotation to the last picked'],
+      ['rotFirst', 'Align rotation to the first picked'],
       ['scl', 'Align scale to the last picked'],
       ['-'],
       ['rrot', 'Randomize rotation (about Z)'],
-      ['rscl', 'Randomize scale (±10%)'],
+      ['rscl', 'Randomize scale (asks for the range)'],
       ['rpos', 'Randomize position (±32 units)'],
       ['-'],
       ['rot0', 'Reset rotation'],
       ['scl1', 'Reset scale'],
+      ['water', this.waterHidden? 'Show water' : 'Hide water'],
       ['scaletog', 'Scale together: '+(this.scaleTogether? 'on' : 'off')],
       ['drop', 'Drop each to the ground'],
       ['phys', 'Physics…'],
@@ -333,6 +404,10 @@ Object.assign(WgEditor, {
     // Every reference's change in one step (sendRefs), as a group's drag sends it.
     const each=async(fn)=>this.sendRefs((a==='pos'||a==='rot'||a==='scl'? rest : group).map(g=>[g.ref, fn(g)]));
     if(a==='clear') return this.clearGroup();
+    if(a==='water') return this.toggleWater();
+    if(a==='rotFirst') return this.alignToFirst(group);
+    if(a==='rrot') return this.randomizeTurns(group);
+    if(a==='rscl') return this.randomizeScale(group);
     if(a==='scaletog') return this.toggleScaleTogether();
     if(a==='transform') return this.showTransform();
     if(a==='prefab') return WgFlow.keepPrefab();
@@ -350,14 +425,114 @@ Object.assign(WgEditor, {
       if(a==='pos') return [['translation', last.hit.wpos.slice()]];
       if(a==='rot') return [['rotation', (last.hit.rot||[0,0,0]).slice()]];
       if(a==='scl') return [['scale', last.hit.scale||1]];
-      if(a==='rrot'){ const r=(h.rot||[0,0,0]).slice(); r[2]=rnd(0, Math.PI*2); return [['rotation', r]]; }
-      if(a==='rscl') return [['scale', Math.max(0.5, Math.min(2, (h.scale||1)*rnd(0.9, 1.1)))]];
       if(a==='rpos') return [['translation', [h.wpos[0]+rnd(-32,32), h.wpos[1]+rnd(-32,32), h.wpos[2]]]];
       if(a==='rot0') return [['rotation', [0,0,0]]];
       if(a==='scl1') return [['scale', 1]];
       return null;
     });
     if(ok) toast(group.length+' changed','ok',2000);
+  },
+
+  /* ---- CSSE's render-window extras: water, align, randomize, the camera at a door ------- */
+
+  /** The water plane drawn or not (CSSE's "Hide water"): the renderer's `setWater` is wrapped
+   *  so a cell drawn again keeps the choice, and it remembers the sheet it was last given. */
+  hookWater(){
+    const R=App.R;
+    if(!R || R._wgWater || typeof R.setWater!=='function') return;
+    R._wgWater=true;
+    const set=R.setWater.bind(R);
+    R.setWater=(z, half)=>{ this._waterArgs=[z, half]; return set(this.waterHidden? null : z, half); };
+    if(R.water) this._waterArgs=[R.water.z, R.water.half];
+  },
+  setWaterHidden(on){
+    const R=App.R;
+    on=!!on;
+    if(!R || typeof R.setWater!=='function'){ this.waterHidden=on; return false; }
+    this.hookWater();
+    if(!this._waterArgs && R.water) this._waterArgs=[R.water.z, R.water.half];
+    this.waterHidden=on;
+    const a=this._waterArgs;
+    if(a) R.setWater(a[0], a[1]);
+    R.dirty=true;
+    return true;
+  },
+  toggleWater(){
+    this.setWaterHidden(!this.waterHidden);
+    toast('Water '+(this.waterHidden? 'hidden' : 'shown')+' in the render window','ok',1800);
+    return true;
+  },
+
+  /** CSSE's Align: each selected reference takes the first one picked's rotation. */
+  async alignToFirst(group){
+    group=group || this.group();
+    if(group.length<2) return toast('Ctrl+click two or more objects first: the first picked is the one the others turn like','warn',3000), false;
+    const first=group[0], rest=group.slice(1);
+    const ok=await this.sendRefs(rest.map(g=>[g.ref, [['rotation', (first.hit.rot||[0,0,0]).slice()]]]));
+    if(ok!==false) toast(rest.length+' turned like '+(first.hit.id||'the first picked'),'ok',2000);
+    return ok;
+  },
+  /** CSSE's "Randomize turns": a random turn about Z for each selected reference. */
+  async randomizeTurns(group){
+    group=group || this.transformTargets();
+    if(!group.length) return toast('Select an object (Ctrl+click for several) first','warn',2500), false;
+    const ok=await this.sendRefs(group.map(g=>{
+      const r=(g.hit.rot||[0,0,0]).slice();
+      r[2]=Math.random()*Math.PI*2;
+      return [g.ref, [['rotation', r]]];
+    }));
+    if(ok!==false) toast(group.length+' turned at random','ok',2000);
+    return ok;
+  },
+  /** A scale range typed as two numbers ("0.9-1.1", "0.9 to 1.1", "0.9, 1.1"), kept within the
+   *  0.5 - 2 the Editor allows: `[lo, hi]`, or null when it is not two numbers. */
+  parseScaleRange(text){
+    const m=/^\s*(\d*\.?\d+)\s*(?:-|–|to|\.\.|,|;|\s)\s*(\d*\.?\d+)\s*$/i.exec(String(text||''));
+    if(!m) return null;
+    let lo=+m[1], hi=+m[2];
+    if(!(lo>0) || !(hi>0)) return null;
+    if(lo>hi) [lo, hi]=[hi, lo];
+    const c=v=>Math.max(0.5, Math.min(2, v));
+    return [c(lo), c(hi)];
+  },
+  SCALE_RANGE:'0.9-1.1',
+  /** CSSE's "Randomize scale": asks for the range (0.9-1.1 to start with), then gives each
+   *  selected reference a random scale within it. */
+  async randomizeScale(group){
+    group=group || this.transformTargets();
+    if(!group.length) return toast('Select an object (Ctrl+click for several) first','warn',2500), false;
+    const ans=await WgUI.askText('Randomize scale: from - to (0.5 to 2)', this.SCALE_RANGE, this.SCALE_RANGE);
+    if(ans==null) return false;
+    const r=this.parseScaleRange(ans);
+    if(!r){ toast('Type two numbers, like '+this.SCALE_RANGE,'warn',3000); return false; }
+    const ok=await this.sendRefs(group.map(g=>[g.ref, [['scale', r[0]+Math.random()*(r[1]-r[0])]]]));
+    if(ok!==false) toast(group.length+' scaled at random between '+r[0]+' and '+r[1],'ok',2000);
+    return ok;
+  },
+
+  /** Ctrl+F2 (CSSE): a door selected - the camera goes to its teleport marker (where the door
+   *  leads: in this cell the view's pivot moves there, in another the cell opens there); a door's
+   *  marker selected - the camera goes to the door that leads to it, when that is loaded. */
+  goDoor(){
+    const sel=this.selected(), R=App.R;
+    if(!sel || !sel.hit || !R || !R.cam){ toast('Select a door (or a door marker) first','warn',2500); return false; }
+    const h=sel.hit, sc=App._scene, o=(sc && sc.origin) || [0,0];
+    const look=p=>{ R.cam.tx=p[0]-o[0]; R.cam.ty=p[1]-o[1]; R.cam.tz=p[2]; R.dirty=true; };
+    if(h.door && h.door.pos){
+      const t=typeof doorTarget==='function'? doorTarget(h.door) : null, cur=App.cellSel;
+      const here=!t || (cur && cur.kind===t.kind && (t.kind==='int'? String(cur.name||'').toLowerCase()===String(t.name||'').toLowerCase() : cur.x===t.x && cur.y===t.y));
+      if(here){ look(h.door.pos); toast('The camera is at the door\'s marker','ok',1800); return true; }
+      if(typeof goThroughDoor==='function'){ goThroughDoor(h); return true; }
+      return false;
+    }
+    if(String(h.id||'').toLowerCase()==='doormarker' && h.wpos){
+      const near=(a, b)=>Math.abs(a[0]-b[0])<1 && Math.abs(a[1]-b[1])<1 && Math.abs(a[2]-b[2])<1;
+      const door=(R.pickables||[]).find(p=>p!==h && p.door && p.door.pos && p.wpos && near(p.door.pos, h.wpos));
+      if(!door){ toast('The door that leads here is not known (it is in a cell that is not loaded)','warn',3500); return false; }
+      look(door.wpos); toast('The camera is at the door','ok',1800); return true;
+    }
+    toast('That is not a door or a door marker','warn',2500);
+    return false;
   },
 
   /* ---- selection sets, isolate, hide, frame ------------------------------------------ */
@@ -569,6 +744,8 @@ Object.assign(WgEditor, {
       rec.tag? ['dup', 'Duplicate in place', typeof WgKeys==='object'? WgKeys.label('duplicate') : 'Ctrl+D'] : null,
       ['rot0', 'Reset rotation'],
       ['scale1', 'Reset scale'],
+      ['rrot', 'Randomize rotation (about Z)'],
+      ['rscl', 'Randomize scale (asks for the range)'],
       ['del', sel.ref.uid? 'Remove from the patch' : 'Delete reference'],
       ['-'],
       ['hide', 'Hide (layer "Hidden")'],
@@ -582,6 +759,7 @@ Object.assign(WgEditor, {
         ['scaletog', 'Scale together: '+(this.scaleTogether? 'on' : 'off')],
         ['rotmode', 'Shift-drag turns on the '+(this.rotWorld? 'world' : 'object\'s own')+' axes'],
         ['land', (App.R && App.R.opts && App.R.opts.ground===false)? 'Show landscape' : 'Hide landscape'],
+        ['water', this.waterHidden? 'Show water' : 'Hide water'],
         ['qs', 'QuickStart: open this cell and view at start'],
         this.quickStart()? ['qsclear', 'QuickStart: clear'] : null,
       ].filter(Boolean)],
@@ -640,6 +818,9 @@ Object.assign(WgEditor, {
       const p=sel.hit.wpos;
       return this.placeAt({tag:rec.tag, id:rec.id, model:rec.model}, null, null, [p[0], p[1], p[2]], (sel.hit.rot||[0,0,0]).slice());
     }
+    if(a==='water') return this.toggleWater();
+    if(a==='rrot') return this.randomizeTurns();
+    if(a==='rscl') return this.randomizeScale();
     if(a==='rot0') return this.sendRef(sel.ref, [['rotation', [0,0,0]]]);
     if(a==='scale1') return this.sendRef(sel.ref, [['scale', 1]]);
     if(a==='unhide'){

@@ -92,6 +92,11 @@ impl RecordIndex {
         self.recs.push(rec);
     }
 
+    /// The scripts (`SCPT`), each id once, the last record of it.
+    pub fn scripts(&self) -> impl Iterator<Item = &Record> {
+        self.by_type.iter().filter(|((rtype, _), _)| rtype == b"SCPT").map(|(_, &i)| &self.recs[i])
+    }
+
     /// The record with this ID, whatever its type.
     pub fn find(&self, id: &[u8]) -> Option<&Record> {
         self.by_id.get(&id.to_ascii_lowercase()).map(|&i| &self.recs[i])

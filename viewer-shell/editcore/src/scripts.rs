@@ -255,7 +255,13 @@ impl Editor {
         let source = text.map(str::to_string).unwrap_or_else(|| stored.clone());
         let bytecode = found.record().get("bytecode").filter(|b| truthy(b));
         let listing = bytecode.map(|b| crate::mwscript::listing::listing_for_bytecode_field(b, Some(&stored))).unwrap_or_default();
-        let mut findings: Vec<Value> = crate::mwscript::check::check_script(&source, &found.key, &self.script_globals())
+        let others = crate::mwscript::check::OtherLocals::from_iter(self.script_compiler().index.scripts().flat_map(|s| {
+            let id = crate::mwscript::records::from_bytes(&s.id);
+            s.locals.iter().flatten().map(move |n| (crate::mwscript::records::from_bytes(n).to_lowercase(), id.clone()))
+        }));
+        let compiler = self.script_compiler();
+        let kinds = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| r.rtype);
+        let mut findings: Vec<Value> = crate::mwscript::check::check_script_full(&source, &found.key, &self.script_globals(), &others, &kinds)
             .into_iter()
             .map(|(line, level, message)| json!({"line": line, "level": level, "message": message}))
             .collect();

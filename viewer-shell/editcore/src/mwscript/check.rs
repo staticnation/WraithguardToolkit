@@ -132,15 +132,30 @@ fn cs_refuses(code: &str, name: &str) -> Option<String> {
     }
 }
 
-/// GetPos, GetAngle and their kin in an expression: the Construction Set wants an axis, x, y or z.
-fn cs_axis(code: &str) -> Vec<String> {
+/// GetPos, GetAngle and their kin. In an expression (`if`, `elseif`, `while`, `set`) the Construction Set
+/// skips one or two characters after the name and then wants one letter, X, Y or Z (any case; only that
+/// letter is read, so `GetPos Zoo` is axis Z). As a statement it takes the first letter of the word and
+/// validates nothing: only `SetPos`/`SetAngle` with no axis at all are refused.
+fn cs_axis(code: &str, first: &str, name: &str) -> Vec<String> {
     static AXIS: OnceLock<Regex> = OnceLock::new();
-    let re = AXIS.get_or_init(|| Regex::new(r"(?i)\b(getpos|getangle|getstartingpos|getstartingangle)\b[\s,]*([A-Za-z0-9_.\x22]*)").expect("pattern"));
-    re.captures_iter(&unquoted(code))
-        .filter(|c| !matches!(c[2].to_ascii_lowercase().as_str(), "x" | "y" | "z"))
-        .map(|c| format!("{} {}: the Construction Set wants an axis, X, Y or Z", &c[1], if c[2].is_empty() { "with no axis" } else { &c[2] }))
-        .chain(cs_effect_number(code))
-        .collect()
+    let mut out = Vec::new();
+    if matches!(first, "if" | "elseif" | "while" | "set") {
+        let re = AXIS.get_or_init(|| Regex::new(r"(?i)\b(getpos|getangle|getstartingpos|getstartingangle)\b").expect("pattern"));
+        let u = unquoted(code);
+        let chars: Vec<char> = code.chars().collect();
+        for m in re.find_iter(&u) {
+            let at = u[..m.end()].chars().count();
+            let skip = chars[at..].iter().take(2).take_while(|c| c.is_whitespace() || matches!(c, ',' | '"')).count();
+            let word: String = chars[at + skip..].iter().take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '.')).collect();
+            if !chars.get(at + skip).is_some_and(|c| matches!(c.to_ascii_lowercase(), 'x' | 'y' | 'z')) {
+                out.push(format!("{} {}: the Construction Set wants an axis, X, Y or Z", m.as_str(), if word.is_empty() { "with no axis" } else { &word }));
+            }
+        }
+    } else if matches!(name, "setpos" | "setangle") && statement_words(code).is_empty() {
+        out.push(format!("{name} with no axis: the Construction Set wants an axis, X, Y or Z"));
+    }
+    out.extend(cs_effect_number(code));
+    out
 }
 
 /// GetEffect with a number: the Construction Set takes only the effect's name (sEffect...).
@@ -152,18 +167,178 @@ fn cs_effect_number(code: &str) -> Vec<String> {
         .collect()
 }
 
-/// A quoted id that is also one of this script's locals: the Construction Set reads the local first.
-fn cs_local_shadows(code: &str, local: &HashMap<String, usize>) -> Vec<String> {
-    static QUOTED: OnceLock<Regex> = OnceLock::new();
-    let re = QUOTED.get_or_init(|| Regex::new(r#""([^"]+)""#).expect("pattern"));
-    let first = code.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
-    if first == "messagebox" || first == "say" || first == "choice" {
-        return Vec::new();
+/// Where a name is a variable the Construction Set finds before anything else (its order: this script's
+/// locals, a global, any other script's local; then a function, then a record id).
+#[derive(Clone, Copy)]
+struct Scope<'a> {
+    local: &'a HashMap<String, usize>,
+    globals: &'a HashSet<String>,
+    others: &'a OtherLocals,
+    own: &'a str,
+}
+
+impl Scope<'_> {
+    /// What kind of variable `low` (lower case) is: `("local variable", None)`, `("global variable", None)`
+    /// or `("local variable of script X", ...)`, in the Construction Set's order.
+    fn variable(&self, low: &str) -> Option<String> {
+        if self.local.contains_key(low) {
+            Some("local variable here".to_string())
+        } else if self.globals.contains(low) {
+            Some("global variable".to_string())
+        } else {
+            self.others.get(low).filter(|from| from.to_lowercase() != self.own).map(|from| format!("local variable of script {from}"))
+        }
     }
-    re.captures_iter(code)
-        .filter(|c| local.contains_key(&c[1].to_lowercase()))
-        .map(|c| format!("\"{}\" is also a local variable here: the Construction Set reads the local, not the record", &c[1]))
-        .collect()
+}
+
+/// Functions whose next word the Construction Set does not look up as a term.
+const NO_TERM_ARG: [&str; 7] = ["getpos", "getangle", "getstartingpos", "getstartingangle", "geteffect", "random", "getarmortype"];
+
+/// In an expression (`if`, `elseif`, `while`, the right of `set`) the Construction Set resolves every word, quotes
+/// stripped, as a variable first: this script's locals, a global, any other script's local; only then as a function
+/// or a record id. So a word given to a function as a record id (`GetSoundPlaying "Drink"`, `GetItemCount gold_001`)
+/// is read as the variable when one has that name, and a function's own name is never reached when a variable has it.
+/// A statement is not affected: its word goes straight to the lookup the function wants.
+fn cs_local_shadows(code: &str, first: &str, scope: Scope) -> Vec<String> {
+    static TERM: OnceLock<Regex> = OnceLock::new();
+    let expr = match first {
+        "if" | "elseif" | "while" => &code[first.len().min(code.len())..],
+        "set" => match set_re().find(code) {
+            Some(m) => &code[m.end()..],
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    let term = re(&TERM, r#""([^"]*)"|->|[A-Za-z_]\w*(?:\.\w+)?|\d[\w.]*|."#);
+    let mut out = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut prev: Option<String> = None; // the function the previous term named
+    for c in term.captures_iter(expr) {
+        let whole = c.get(0).map_or("", |m| m.as_str());
+        if whole.trim().is_empty() || whole == "," {
+            continue;
+        }
+        let quoted = c.get(1).is_some();
+        let word = c.get(1).map_or(whole, |m| m.as_str());
+        let low = word.to_lowercase();
+        let end = c.get(0).map_or(0, |m| m.end());
+        let is_word = low.chars().next().is_some_and(|ch| ch.is_alphabetic() || ch == '_') && (quoted || low.chars().all(|ch| ch.is_alphanumeric() || ch == '_'));
+        let before = prev.take();
+        // `name.var`, `name->`: a reference, not a term.
+        if !is_word || expr[end..].trim_start().starts_with("->") || (quoted && expr[end..].starts_with('.')) {
+            continue;
+        }
+        if let Some(func) = before
+            && !NO_TERM_ARG.contains(&func.as_str())
+        {
+            if let Some(kind) = scope.variable(&low)
+                && seen.insert(low.clone())
+            {
+                out.push(format!("\"{word}\" is also a {kind}: the Construction Set reads the variable, not the record"));
+            }
+            continue;
+        }
+        if !quoted && known().contains(&low) && !KEYWORDS.contains(&low.as_str()) {
+            if let Some(kind) = scope.variable(&low)
+                && seen.insert(low.clone())
+            {
+                out.push(format!("{word} is also a {kind}: the Construction Set reads the variable, so the function {word} is never called"));
+            }
+            prev = Some(low);
+        }
+    }
+    out
+}
+
+/// One argument of a statement as the Construction Set's word tokenizer reads it.
+struct Word<'a> {
+    text: &'a str,
+    quoted: bool,
+    /// The `,digits` that follow the word with nothing between (a comma ends a number).
+    glued: Option<&'a str>,
+}
+
+/// A statement's arguments after its function's name, split as the Construction Set does: spaces, tabs and commas
+/// between words, a word is letters, digits and `. - _`, a quoted word runs to its closing quote, any other character
+/// is a word of its own. (Only the first `->` is a reference prefix.)
+fn statement_words(code: &str) -> Vec<Word<'_>> {
+    let body = code.find("->").map_or(code, |i| &code[i + 2..]).trim_start();
+    let mut rest = body.trim_start_matches(|c: char| c.is_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    let mut out = Vec::new();
+    loop {
+        rest = rest.trim_start_matches([' ', '\t', ',']);
+        let Some(c) = rest.chars().next() else { break };
+        let len = if c == '"' {
+            let close = rest[1..].find('"').map_or(rest.len(), |j| j + 2);
+            close + rest[close..].find(|ch: char| !(ch.is_alphanumeric() || matches!(ch, '.' | '_'))).map_or(rest.len() - close, |j| if rest[close..].starts_with('.') { j } else { 0 })
+        } else if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') {
+            rest.find(|ch: char| !(ch.is_alphanumeric() || matches!(ch, '.' | '-' | '_'))).unwrap_or(rest.len())
+        } else {
+            c.len_utf8()
+        };
+        let (text, tail) = rest.split_at(len);
+        let glued = tail.strip_prefix(',').filter(|t| t.starts_with(|ch: char| ch.is_ascii_digit())).map(|t| {
+            let n = t.find(|ch: char| !ch.is_ascii_digit()).unwrap_or(t.len());
+            &tail[..n + 1]
+        });
+        out.push(Word { text, quoted: c == '"', glued });
+        rest = tail;
+    }
+    out
+}
+
+/// The slots the Construction Set reads as numbers (`cs_slots`, from the signatures it was read from): `val` slots take
+/// a literal or a local of this script and refuse anything else; the pure number slots read a variable's name as 0.
+/// Statement form only. A comma glued to a number ends it: the digits after it become the next argument.
+fn cs_slots(code: &str, name: &str, scope: Scope) -> Vec<String> {
+    let Some(pattern) = super::cs_slots::slots_of(name) else { return Vec::new() };
+    let words = statement_words(code);
+    let unlimited = pattern.ends_with('*');
+    let fixed = pattern.trim_end_matches('*');
+    let mut out = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        let slot = fixed.as_bytes().get(i).copied().unwrap_or(if unlimited { b'n' } else { b'.' });
+        if !matches!(slot, b'v' | b'n') {
+            continue;
+        }
+        let low = w.text.to_lowercase();
+        let identifier = !w.quoted && low.starts_with(|c: char| c.is_alphabetic() || c == '_');
+        if slot == b'v' && identifier && !scope.local.contains_key(&low) {
+            out.push(format!("{}: the Construction Set refuses this: Only local variables allowed (a literal or a local of this script)", w.text));
+        } else if slot == b'n' && identifier && scope.variable(&low).is_some() {
+            out.push(format!("{}: the Construction Set reads a variable here as 0", w.text));
+        }
+        let numeric = w.text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'));
+        if let Some(g) = w.glued.filter(|_| numeric && !unlimited && words.len() > fixed.len()) {
+            out.push(format!("the Construction Set reads {}{g} as {} (a comma ends a number)", w.text, w.text));
+        }
+    }
+    out
+}
+
+/// What `AddToLevItem` and its kin refuse of an object the checker can see the record kind of (`kinds`).
+fn cs_levlist(code: &str, name: &str, kinds: KindOf) -> Vec<String> {
+    const REFUSED: [&[u8; 4]; 10] = [b"DOOR", b"ENCH", b"CREA", b"LEVC", b"ACTI", b"SPEL", b"BODY", b"STAT", b"CONT", b"NPC_"];
+    let (want, label) = match name {
+        "addtolevitem" | "removefromlevitem" => (b"LEVI", "a LeveledItem"),
+        "addtolevcreature" | "removefromlevcreature" => (b"LEVC", "a LeveledCreature"),
+        _ => return Vec::new(),
+    };
+    let words = statement_words(code);
+    let kind_of = |w: &Word<'_>| -> Option<(String, [u8; 4])> {
+        let id = w.text.trim_matches('"');
+        kinds(id).map(|k| (id.to_string(), k))
+    };
+    let mut out = Vec::new();
+    if let Some((id, kind)) = words.first().and_then(kind_of).filter(|(_, k)| k != want) {
+        out.push(format!("{id} is a {} record: the Construction Set wants {label} first in {name}", String::from_utf8_lossy(&kind)));
+    }
+    if want == b"LEVI"
+        && let Some((id, kind)) = words.get(1).and_then(kind_of).filter(|(_, k)| REFUSED.contains(&k))
+    {
+        out.push(format!("{id} is a {} record: the Construction Set refuses it in {name} (invalid type)", String::from_utf8_lossy(&kind)));
+    }
+    out
 }
 
 /// How many `elseif`s in one chain before the game may fail on a late branch.
@@ -230,6 +405,49 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
     out
 }
 
+/// Advice from morromod.htm's list that the compiler lets through (warnings), on one statement line:
+/// `StopScript` naming the script it is in, and a bare name that is another script's local.
+///
+/// Not checked, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
+/// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
+/// left to right); `Set`/`Mod` stat functions on a remote reference, a companion's missing `mycompanion.`,
+/// `RemoteLocalVar`, a region name given to `PositionCell` and a `Choice` function in a result need what a
+/// script alone does not say (the reference's kind, the cell and region lists, the dialogue it runs from).
+fn advice(code: &str, first: &str, own: &str, local: &HashMap<String, usize>, globals: &HashSet<String>, others: &OtherLocals) -> Vec<String> {
+    static STOP: OnceLock<Regex> = OnceLock::new();
+    static OPERAND: OnceLock<Regex> = OnceLock::new();
+    let mut out = Vec::new();
+    let stop = re(&STOP, r#"(?i)^(?:[\w."]+\s*->\s*)?stopscript[\s,]+("[^"]*"|[\w.]+)"#);
+    if let Some(c) = stop.captures(code) {
+        let name = c[1].trim_matches('"');
+        if !own.is_empty() && name.to_lowercase() == own {
+            out.push(format!("StopScript {name} names this script itself: it only keeps the script from running again (the rest of this run still happens); to stop a run use 'return', to stop another script name that one"));
+        }
+    }
+    if others.is_empty() || !matches!(first, "set" | "if" | "elseif" | "while") {
+        return out;
+    }
+    let u = unquoted(code);
+    let tokens: Vec<&str> = re(&OPERAND, r"->|==|!=|<=|>=|[<>+\-*/()]|[\w.]+").find_iter(&u).map(|m| m.as_str()).collect();
+    let mut seen: HashSet<String> = HashSet::new();
+    for (i, tok) in tokens.iter().enumerate() {
+        let low = tok.to_lowercase();
+        let word = low.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && !low.contains('.');
+        let operand = i > 0 && (matches!(tokens[i - 1], "(" | "==" | "!=" | "<=" | ">=" | "<" | ">" | "+" | "-" | "*" | "/") || tokens[i - 1].eq_ignore_ascii_case("to") || tokens[i - 1].eq_ignore_ascii_case("set"));
+        if !word || !operand || tokens.get(i + 1) == Some(&"->") || seen.contains(&low) {
+            continue;
+        }
+        if local.contains_key(&low) || globals.contains(&low) || known().contains(&low) || KEYWORDS.contains(&low.as_str()) {
+            continue;
+        }
+        if let Some(from) = others.get(&low).filter(|from| from.to_lowercase() != own) {
+            seen.insert(low);
+            out.push(format!("{tok} is not declared in this script, another script ({from}) declares it: declare it here, or write {from}.{tok}"));
+        }
+    }
+    out
+}
+
 fn known() -> &'static HashSet<String> {
     static SET: OnceLock<HashSet<String>> = OnceLock::new();
     SET.get_or_init(|| KNOWN_NAMES.iter().map(|n| String::from_utf8_lossy(n).into_owned()).collect())
@@ -285,12 +503,30 @@ pub fn found_end(text: &str) -> bool {
 /// Checks a script's source: `script_id` is the record's id (`begin` should name it),
 /// `globals` the load order's global variables (`set` may name one).
 pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Finding> {
+    check_script_with(text, script_id, globals, &HashMap::new())
+}
+
+/// Locals other scripts declare: the name (lower case) to one script that declares it.
+pub type OtherLocals = HashMap<String, String>;
+
+/// The record type (`LEVI`, `NPC_`...) of the record an id names in the load order, if there is one.
+pub type KindOf<'a> = &'a dyn Fn(&str) -> Option<[u8; 4]>;
+
+/// `check_script`, knowing the locals the load order's other scripts declare (`others`), for the
+/// advice on a name that is another script's local and not this one's.
+pub fn check_script_with(text: &str, script_id: &str, globals: &[String], others: &OtherLocals) -> Vec<Finding> {
+    check_script_full(text, script_id, globals, others, &|_| None)
+}
+
+/// `check_script_with`, also knowing the record kind of an id (`kinds`), for what the Construction Set refuses by kind.
+pub fn check_script_full(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf) -> Vec<Finding> {
     let mut found: Vec<Finding> = Vec::new();
     let known_globals: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
     let mut local: HashMap<String, usize> = HashMap::new();
     // (block, line, seen else, elseifs)
     let mut stack: Vec<(&'static str, usize, bool, usize)> = Vec::new();
     let (mut began, mut ended) = (false, false);
+    let mut own = script_id.to_lowercase();
     let normal = text.replace("\r\n", "\n");
     for (i, raw) in normal.split('\n').enumerate() {
         let n = i + 1;
@@ -314,6 +550,9 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
                     found.push((n, "error", "'begin' needs the script's name".into()));
                 } else if !script_id.is_empty() && name.trim_matches('"').to_lowercase() != script_id.to_lowercase() {
                     found.push((n, "warning", format!("'begin {name}' does not name this script ({script_id})")));
+                }
+                if own.is_empty() {
+                    own = name.trim_matches('"').to_lowercase();
                 }
             }
             began = true;
@@ -342,10 +581,18 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
         for message in quirks(code, first) {
             found.push((n, "warning", message));
         }
-        for message in cs_axis(code) {
+        let name = ref_word_re()
+            .captures(code)
+            .or_else(|| word_re().captures(code))
+            .map(|c| c[1].to_lowercase())
+            .unwrap_or_default();
+        for message in cs_axis(code, first, &name) {
             found.push((n, "warning", message));
         }
-        for message in cs_local_shadows(code, &local) {
+        for message in advice(code, first, &own, &local, &known_globals, others) {
+            found.push((n, "warning", message));
+        }
+        for message in cs_local_shadows(code, first, Scope { local: &local, globals: &known_globals, others, own: &own }) {
             found.push((n, "warning", message));
         }
         match first {
@@ -400,15 +647,14 @@ pub fn check_script(text: &str, script_id: &str, globals: &[String]) -> Vec<Find
             "return" => continue,
             _ => {}
         }
-        let name = ref_word_re()
-            .captures(code)
-            .or_else(|| word_re().captures(code))
-            .map(|c| c[1].to_lowercase())
-            .unwrap_or_default();
         if !name.is_empty() && !known().contains(&name) && !KEYWORDS.contains(&name.as_str()) && !local.contains_key(&name) {
             found.push((n, "warning", format!("{name} is not a function the game knows")));
         }
         if let Some(message) = cs_refuses(code, &name) {
+            found.push((n, "warning", message));
+        }
+        let scope = Scope { local: &local, globals: &known_globals, others, own: &own };
+        for message in cs_slots(code, &name, scope).into_iter().chain(cs_levlist(code, &name, kinds)) {
             found.push((n, "warning", message));
         }
     }
@@ -450,7 +696,7 @@ mod tests {
         assert!(w("PlaySoundVP \"Door\", 1.0, 1.5").is_empty());
         assert_eq!(w("PlaySound3DVP \"Door\" 1.5 1.0").len(), 1);
         assert_eq!(w("player->PlayLoopSound3DVP, \"Door\", -0.5, 1").len(), 1);
-        assert!(w("PlaySoundVP \"Door\" a 1").is_empty());
+        assert!(w("PlaySoundVP \"Door\" a 1").iter().all(|m| !m.contains("will not compile")), "a variable's range is not checked (it is warned of as 0)");
         assert!(w("FadeOut 2").is_empty() && w("FadeIn 10").is_empty());
         assert_eq!(w("FadeOut 0").len(), 1);
         assert_eq!(w("FadeIn 11").len(), 1);
@@ -459,7 +705,7 @@ mod tests {
         assert_eq!(w("FadeTo 50 20").len(), 1);
         assert!(w("ModRegion \"Bitter Coast Region\" 10 10 10 10 10 10 10 10 10 10").is_empty());
         assert_eq!(w("ModRegion, \"Bitter Coast Region\", 10, 10, 10, 10, 10, 10, 10, 10, 10, 20").len(), 1);
-        assert!(w("ModRegion \"Bitter Coast Region\" a 10 10 10 10 10 10 10 10 10").is_empty());
+        assert!(w("ModRegion \"Bitter Coast Region\" a 10 10 10 10 10 10 10 10 10").iter().all(|m| !m.contains("will not compile")));
         assert!(w("PlaceAtPC \"gold_001\" 1 128 0").is_empty());
         assert_eq!(w("PlaceAtPC \"gold_001\" 1 128 4").len(), 1);
         assert!(w("if ( GetEffect sEffectWaterWalking == 1 )\nendif").is_empty());
@@ -511,5 +757,148 @@ mod tests {
         let body: String = (1..=20).map(|i| format!("elseif ( a == {i} )\n")).collect();
         let chain: Vec<_> = msgs(&format!("begin x\nshort a\nif ( a == 0 )\n{body}endif\nend")).into_iter().filter(|f| f.2.contains("'elseif's in one chain")).collect();
         assert_eq!(chain, vec![(23, "warning".to_string(), "20 'elseif's in one chain: the game can fail on a late branch (RightEval/LeftEval); split it".to_string())]);
+    }
+
+    /// morromod.htm's advice: `StopScript` on the script itself, a name another script declares.
+    #[test]
+    fn what_morromod_advises() {
+        let w = |body: &str, others: &OtherLocals| -> Vec<String> {
+            check_script_with(&format!("begin my_script\nshort a\n{body}\nend"), "my_script", &[], others).into_iter().map(|f| f.2).collect()
+        };
+        let none = OtherLocals::new();
+        let stop = w("StopScript my_script", &none);
+        assert_eq!(stop.len(), 1, "{stop:?}");
+        assert!(stop[0].starts_with("StopScript my_script names this script itself"), "{stop:?}");
+        assert_eq!(w("StopScript \"My_Script\"", &none).len(), 1);
+        assert!(w("StopScript other_script", &none).is_empty());
+        assert!(w("return", &none).is_empty());
+        // A name another script declares, read here without a declaration.
+        let theirs = OtherLocals::from([("state".to_string(), "their_script".to_string()), ("a".to_string(), "their_script".to_string())]);
+        let m = w("if ( state == 1 )\nendif", &theirs);
+        assert_eq!(m, vec!["state is not declared in this script, another script (their_script) declares it: declare it here, or write their_script.state".to_string()]);
+        assert_eq!(w("set a to state + 1", &theirs).iter().filter(|x| x.starts_with("state is not declared")).count(), 1);
+        assert!(w("if ( a == 1 )\nendif", &theirs).is_empty(), "declared here");
+        assert!(w("if ( their_script.state == 1 )\nendif", &theirs).is_empty(), "written out");
+        assert!(w("if ( state == 1 )\nendif", &none).is_empty(), "no other scripts known");
+        assert!(w("player->AddItem state 1", &theirs).is_empty(), "an id argument is not a variable");
+    }
+
+    /// The Script Edit findings of `src` (a body between `begin`/`end`, `short a`, `short drink` declared).
+    fn body(src: &str, globals: &[&str], others: &OtherLocals, kinds: KindOf) -> Vec<String> {
+        let globals: Vec<String> = globals.iter().map(ToString::to_string).collect();
+        check_script_full(&format!("begin my_script\nshort a\nshort drink\nfloat f\n{src}\nend"), "my_script", &globals, others, kinds).into_iter().map(|f| f.2).collect()
+    }
+
+    fn plain(src: &str) -> Vec<String> {
+        body(src, &["gdrink"], &OtherLocals::from([("theirs".to_string(), "their_script".to_string())]), &|_| None)
+    }
+
+    /// Q4: a word in an expression is a variable before it is a function or a record id.
+    #[test]
+    fn a_variable_hides_the_record_and_the_function() {
+        let shadows = |m: Vec<String>| m.into_iter().filter(|x| x.contains("is also a")).collect::<Vec<_>>();
+        // This script's local, quoted or not.
+        assert_eq!(shadows(plain("if ( GetSoundPlaying \"Drink\" == 1 )\nendif")).len(), 1);
+        assert_eq!(shadows(plain("if ( GetItemCount drink > 0 )\nendif")).len(), 1);
+        // A global, and another script's local, named as such.
+        let g = shadows(plain("if ( GetItemCount gdrink > 0 )\nendif"));
+        assert_eq!(g.len(), 1);
+        assert!(g[0].contains("global variable"), "{g:?}");
+        let o = shadows(plain("elseif ( GetSoundPlaying \"Theirs\" )\nendif"));
+        assert!(plain("if ( 1 )\nelseif ( GetSoundPlaying \"Theirs\" )\nendif").iter().any(|x| x.contains("local variable of script their_script")), "{o:?}");
+        assert_eq!(shadows(plain("while ( GetItemCount theirs > 0 )\nendwhile")).len(), 1);
+        assert_eq!(shadows(plain("set a to GetItemCount gdrink")).len(), 1);
+        // No: a statement is not an expression; no variable of that name; the variable used as a variable.
+        assert!(shadows(plain("PlaySound \"Drink\"\nAddItem gdrink 1\nMessageBox \"drink\"")).is_empty());
+        assert!(shadows(plain("if ( GetItemCount gold_001 > 0 )\nendif")).is_empty());
+        assert!(shadows(plain("if ( drink == 1 )\nendif\nset a to drink + gdrink")).is_empty());
+        assert!(shadows(plain("if ( GetPos drink > 1 )\nendif")).is_empty(), "an axis is not looked up");
+        // A variable named like a function: the function is never reached.
+        let f = body("if ( Random 10 > 3 )\nendif", &["random"], &OtherLocals::new(), &|_| None);
+        assert!(f.iter().any(|x| x.starts_with("Random is also a global variable") && x.contains("never called")), "{f:?}");
+        assert!(body("if ( Random 10 > 3 )\nendif", &[], &OtherLocals::new(), &|_| None).is_empty());
+        let l = body("if ( GetDisabled == 1 )\nendif", &[], &OtherLocals::from([("getdisabled".to_string(), "x".to_string())]), &|_| None);
+        assert!(l.iter().any(|x| x.contains("local variable of script x")), "{l:?}");
+        assert!(body("if ( GetDisabled == 1 )\nendif", &[], &OtherLocals::new(), &|_| None).is_empty());
+    }
+
+    /// Q3: a literal-or-local slot refuses a global; a number slot reads a variable as 0; statements only.
+    #[test]
+    fn literal_slots() {
+        let refuses = |src: &str| plain(src).into_iter().filter(|x| x.contains("Only local variables allowed")).count();
+        let zero = |src: &str| plain(src).into_iter().filter(|x| x.contains("reads a variable here as 0")).count();
+        assert_eq!(refuses("player->SetStrength gdrink"), 1);
+        assert_eq!(refuses("SetPos z theirs"), 1);
+        assert_eq!(refuses("Journal \"a\" gdrink"), 1);
+        assert_eq!(refuses("PlaceItem \"x\" 1 2 f somewhere"), 1);
+        assert_eq!(refuses("set a to GetSquareRoot gdrink"), 0, "an expression differs");
+        assert_eq!(refuses("player->SetStrength a"), 0);
+        assert_eq!(refuses("SetPos z 100"), 0);
+        assert_eq!(refuses("SetPos z -1.5"), 0);
+        assert_eq!(refuses("Journal \"a\" 10\nPlaceItem \"x\" 1 2 f 4"), 0);
+        assert_eq!(refuses("MessageBox \"gdrink\""), 0);
+        // Pure numbers.
+        assert_eq!(zero("AddItem gold_001 a"), 1);
+        assert_eq!(zero("AddItem gold_001 gdrink"), 1);
+        assert_eq!(zero("Move X theirs"), 1);
+        assert_eq!(zero("PlaySoundVP \"s\" 1 drink"), 1);
+        assert_eq!(zero("Position 1 2 a 4"), 1);
+        assert_eq!(zero("AddItem gold_001 5\nMove X 2\nPlaySoundVP \"s\" 1 1"), 0);
+        assert_eq!(zero("AddItem a 5"), 0, "the id slot is not a number");
+        assert_eq!(zero("if ( a == 1 )\nendif\nset a to f"), 0);
+        assert_eq!(zero("AddItem gold_001 unknown_name"), 0, "no variable of that name");
+    }
+
+    /// Q5: a comma ends a number, and the digits after it are the next argument.
+    #[test]
+    fn a_comma_inside_a_number() {
+        let comma = |src: &str| plain(src).into_iter().filter(|x| x.contains("a comma ends a number")).collect::<Vec<_>>();
+        assert_eq!(comma("AddItem gold_001, 1,000"), vec!["the Construction Set reads 1,000 as 1 (a comma ends a number)".to_string()]);
+        assert_eq!(comma("PlaySoundVP \"s\", 0,5, 1"), vec!["the Construction Set reads 0,5 as 0 (a comma ends a number)".to_string()]);
+        assert_eq!(comma("Move X, 1,5").len(), 1);
+        assert!(comma("AddItem gold_001, 1").is_empty());
+        assert!(comma("Position 1,2,3,4").is_empty(), "a list of exactly the arguments");
+        assert!(comma("AddItem gold_001 1, 000").is_empty());
+        assert!(comma("PlaySoundVP \"s\", 0.5, 1").is_empty());
+    }
+
+    /// The record kind of an id, as the load order says.
+    fn kinds(id: &str) -> Option<[u8; 4]> {
+        match id.to_lowercase().as_str() {
+            "levi_a" => Some(*b"LEVI"),
+            "levc_a" => Some(*b"LEVC"),
+            "door_a" => Some(*b"DOOR"),
+            "npc_a" => Some(*b"NPC_"),
+            "levi_b" => Some(*b"LEVI"),
+            "sword_a" => Some(*b"WEAP"),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn leveled_lists_by_kind() {
+        let w = |src: &str| body(src, &[], &OtherLocals::new(), &kinds).into_iter().filter(|x| x.contains("Construction Set")).collect::<Vec<_>>();
+        assert_eq!(w("AddToLevItem levi_a door_a 1").len(), 1);
+        assert_eq!(w("RemoveFromLevItem levi_a \"npc_a\" 1").len(), 1);
+        assert_eq!(w("AddToLevItem levc_a sword_a 1").len(), 1, "the list must be a LEVI");
+        assert_eq!(w("AddToLevCreature npc_a npc_a 1").len(), 1, "the list must be a LEVC");
+        assert!(w("AddToLevItem levi_a sword_a 1").is_empty());
+        assert!(w("AddToLevItem levi_a levi_b 1").is_empty(), "a list in a list passes");
+        assert!(w("AddToLevCreature levc_a npc_a 1").is_empty());
+        assert!(w("AddToLevItem levi_a unknown_id 1\nAddToLevItem nothing door_a").len() == 1, "an unknown id is not judged");
+    }
+
+    /// Recommendation 6: an expression wants one X, Y or Z letter; a statement takes the first letter unchecked.
+    #[test]
+    fn the_axis_rule() {
+        let axis = |src: &str| plain(src).into_iter().filter(|x| x.contains("wants an axis")).count();
+        assert_eq!(axis("if ( GetPos Zoo > 1 )\nendif"), 0, "only the first letter is read");
+        assert_eq!(axis("if ( GetPos  z > 1 )\nendif"), 0);
+        assert_eq!(axis("if ( GetAngle \"X\" > 1 )\nendif"), 0);
+        assert_eq!(axis("if ( GetPos w > 1 )\nendif"), 1);
+        assert_eq!(axis("if ( GetPos 5 > 1 )\nendif"), 1);
+        assert_eq!(axis("set a to GetStartingPos"), 1);
+        assert_eq!(axis("GetPos Zoo\nGetAngle w\nSetPos Xray 5\nSetAngle zeta 5\nMove Up 5"), 0, "a statement does not validate");
+        assert_eq!(axis("SetPos"), 1);
     }
 }

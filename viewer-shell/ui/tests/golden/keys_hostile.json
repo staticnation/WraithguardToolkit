@@ -1946,6 +1946,91 @@
       "t": "tr",
       "c": [
        {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "View"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "Camera to a door's marker (or a marker's door)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-a": "toDoor",
+           "data-i": "0",
+           "title": "Press a new key for this"
+          },
+          "c": [
+           "Ctrl+F2"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-i": "0",
+           "data-x": "toDoor",
+           "title": "Take this key away"
+          },
+          "c": [
+           "✕"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-add": "toDoor",
+           "title": "Another key for this"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "colspan": "3",
+         "style": "text-align: left; padding-top: 8px;"
+        },
+        "c": [
+         "Patch"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
         "t": "td",
         "c": [
          "Test in OpenMW"
@@ -4666,7 +4751,7 @@
    "style": "margin-top: 8px;"
   },
   "c": [
-   "Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys (the Construction Set's - click, Ctrl+click, right-click, drag with X / Y / Z, Delete - and the Editor's own extras, listed in the Editor's keys sheet)."
+   "Fixed: Z, X and Y held while dragging (a right-drag on the selected object turns it: about Z, X held about X, Z held about Y), the selection sets (1-9, Ctrl+Alt+1-9), the layers (Ctrl+1-9 shows or hides, Shift+1-9 tints, Ctrl+Shift+1-9 too), Esc, and the path grid mode's keys (the Construction Set's - click, Ctrl+click, right-click, drag with X / Y / Z, Delete, F11 - and the Editor's own extras, listed in the Editor's keys sheet)."
   ]
  }
 ]

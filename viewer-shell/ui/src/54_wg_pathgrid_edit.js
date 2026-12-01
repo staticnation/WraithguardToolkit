@@ -14,6 +14,10 @@
                               500 units out along the view), not linked to anything, and
                               selected. A right-DRAG still orbits the camera
      Delete                   delete the selected point and its links (Shift+Delete: nothing)
+     F11                      Fix invalid points in the cell's grid (`fixInvalid`): below the
+                              land is raised to it + 5 (the land at or under the sea: gone),
+                              a sea point gone, an interior's below its water gone, an exact
+                              duplicate gone, a point with no links gone
 
    Wraithguard's own extras (the Editor's, not the Construction Set's):
      Shift+click a point      add it to the selection (and again: take it out)
@@ -413,6 +417,7 @@ const WgPath={
     const pool=this.E().links && this.E().links().editUndo;
     if(mod && k==='z'){ if(pool){ if(e.shiftKey) this.E().redo(); else this.E().undo(); } else if(e.shiftKey) this.restore(this.redoStack, this.undoStack); else this.restore(this.undoStack, this.redoStack); return true; }
     if(mod && k==='y'){ if(pool) this.E().redo(); else this.restore(this.redoStack, this.undoStack); return true; }
+    if(e.key==='F11' && !mod && !e.shiftKey){ this.fixInvalid(); return true; }   // the Construction Set's FixInvalidPoints
     if(mod) return false;
     if(e.key==='Delete' || e.key==='Backspace'){ if(e.shiftKey && e.key==='Delete') return true; this.remove(); return true; }   // Shift+Delete: nothing (the Construction Set's)
     if(k==='j'){ this.chain(true); return true; }
@@ -511,6 +516,67 @@ const WgPath={
     const edges=[];
     for(const k of links){ const [a,b]=k.split(',').map(Number); edges.push([a,b],[b,a]); }
     return {pts, edges};
+  },
+
+  /** The Construction Set's FixInvalidPoints on one grid `g` (pure: changes `g`, returns the
+   *  number fixed). `land(x, y)`: the land height under a world position or null (that point
+   *  is left); `water`: an interior's water height (null: none, or an exterior). In order:
+   *  exterior - on or above the land with z < 0 goes (in the sea), under the land goes when
+   *  the land is <= 0 else is raised to land + 5, above it at z >= 0 stays; interior with
+   *  water - strictly below it goes; an exact duplicate of an earlier point goes; then a
+   *  point with no links goes (after the rest, so those left unlinked by them too). */
+  fixPoints(g, land, water){
+    const n0=g.pts.length, gone=new Set(), pts=g.pts.map(p=>p.slice());
+    let raised=0;
+    pts.forEach((p,i)=>{
+      if(g.grid){
+        const h=land? land(p[0], p[1]) : null; if(h==null || isNaN(h)) return;
+        if(h<=p[2]){ if(p[2]<0) gone.add(i); }
+        else if(h<=0) gone.add(i);
+        else{ p[2]=h+5; raised++; }
+      }else if(water!=null && p[2]<water) gone.add(i);
+    });
+    const seen=new Set();
+    pts.forEach((p,i)=>{
+      if(gone.has(i)) return;
+      const k=p[0]+','+p[1]+','+p[2];     // exact, no tolerance (the raised z counts)
+      if(seen.has(k)) gone.add(i); else seen.add(k);
+    });
+    const out=new Set();
+    for(const [a,b] of g.edges) if(!gone.has(a) && !gone.has(b)) out.add(a);
+    pts.forEach((_,i)=>{ if(!gone.has(i) && !out.has(i)) gone.add(i); });
+    const map=[]; let n=0;
+    pts.forEach((_,i)=>{ map[i]= gone.has(i)? -1 : n++; });
+    g.edges=g.edges.filter(e=>map[e[0]]>=0 && map[e[1]]>=0).map(e=>[map[e[0]], map[e[1]]]);
+    g.pts=pts.filter((_,i)=>!gone.has(i));
+    return gone.size+raised;
+  },
+
+  /** F11, as the Construction Set's: Fix invalid points on the cell on screen's grid, one undoable
+   *  change. An empty grid, or one over 2000 points, only gets a warning. */
+  async fixInvalid(){
+    const E=this.E(), cur=E.currentCell? E.currentCell() : null;
+    let g=cur && typeof CellKey==='object'? this.grids.get(CellKey.spec(cur.key)) : null;
+    if(!g && this.grids.size===1) g=[...this.grids.values()][0];
+    if(!g) return toast('No cell on screen to fix','warn',3000);
+    if(!g.pts.length) return toast('This path grid is empty - nothing to fix','warn',3500);
+    if(g.pts.length>2000) return toast('This path grid has '+g.pts.length+' points (over 2000) - nothing changed','warn',4500);
+    const sc=App._scene, cells=(sc && sc.cells)||[];
+    let land=null, water=null;
+    if(g.grid){
+      const c=cells.find(c=>c.kind!=='int' && c.gx===g.grid[0] && c.gy===g.grid[1]);
+      if(c && typeof landHeightAt==='function') land=(x,y)=>landHeightAt(c, x-g.base[0], y-g.base[1]);
+    }else{
+      const c=cells.find(c=>c.kind==='int');
+      if(c && c.water!=null) water=c.water;
+    }
+    const before=this.snapshot(g.spec), cp={grid:g.grid, pts:g.pts.map(p=>p.slice()), edges:g.edges.map(e=>e.slice())};
+    const n=this.fixPoints(cp, land, water);
+    if(!n) return toast('Path grid points are all valid - nothing to fix','ok',2500);
+    this.undoStack.push(before); if(this.undoStack.length>200) this.undoStack.shift(); this.redoStack=[];
+    g.pts=cp.pts; g.edges=cp.edges; this.sel=[];
+    await this.send(g.spec);
+    toast('Fixed '+n+' path grid point'+(n===1? '' : 's'),'ok',3500);
   },
 
   /** Drops the queued grid of the cells in view (Wraithguard's copy comes back). */

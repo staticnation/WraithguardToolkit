@@ -18,6 +18,7 @@
 
 pub mod check;
 pub mod compiler;
+pub mod cs_slots;
 pub mod data;
 pub mod flowchart;
 pub mod listing;

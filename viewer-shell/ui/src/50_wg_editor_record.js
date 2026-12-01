@@ -94,6 +94,7 @@ Object.assign(WgEditor, {
    *  objects (or lets go of those no longer there), and stays lit. */
   reselect(){
     const R=App.R; if(!R || !this.on) return;
+    this.takeWanted();   // the references a paste has just made, once they are drawn
     const byKey=new Map((R.pickables||[]).map(p=>[String(p.refKey||'').toLowerCase(), p]));
     this._group=this._group.filter(g=>byKey.has(String(g.hit.refKey||'').toLowerCase()));
     for(const g of this._group) g.hit=byKey.get(String(g.hit.refKey).toLowerCase());
