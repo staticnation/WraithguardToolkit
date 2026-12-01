@@ -519,8 +519,93 @@ pub fn check_script_with(text: &str, script_id: &str, globals: &[String], others
     check_script_full(text, script_id, globals, others, &|_| None)
 }
 
+/// Whether the load order (and the patch) places an id in the world: `Some(true)` when at least one reference
+/// names it, `Some(false)` when none does, `None` when the caller cannot tell (no index, a scan too slow, an id
+/// that is no record). Only `Some(false)` is warned of.
+pub type PlacedIn<'a> = &'a dyn Fn(&str) -> Option<bool>;
+
 /// `check_script_with`, also knowing the record kind of an id (`kinds`), for what the Construction Set refuses by kind.
 pub fn check_script_full(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf) -> Vec<Finding> {
+    check_script_placed(text, script_id, globals, others, kinds, &|_| None)
+}
+
+/// The functions whose first argument is a reference: the Construction Set takes "Player" or an object with a
+/// placed reference there ("NPC/Creature %s was not found").
+const REFID_FUNCTIONS: [&str; 11] =
+    ["startcombat", "getlineofsight", "getlos", "getdetected", "gettarget", "getdistance", "aiactivate", "aiescort", "aifollow", "aiescortcell", "aifollowcell"];
+
+/// The ids on a line the Construction Set wants a placed reference of: a reference argument of one of
+/// [`REFID_FUNCTIONS`], and the id before every `->`. In order, once each (any case); "Player" and the script's
+/// own variables are not ids.
+fn refid_words(code: &str, scope: Scope<'_>) -> Vec<String> {
+    static FUNCTION: OnceLock<Regex> = OnceLock::new();
+    let blank = unquoted(code);
+    let chars: Vec<char> = code.chars().collect();
+    let blank_chars: Vec<char> = blank.chars().collect();
+    let word = |c: &char| c.is_alphanumeric() || *c == '_';
+    let mut at: Vec<(usize, String)> = Vec::new();
+    // The id before an arrow: a quoted span or a word, just behind it.
+    for i in 0..blank_chars.len().saturating_sub(1) {
+        if blank_chars[i] != '-' || blank_chars[i + 1] != '>' {
+            continue;
+        }
+        let mut end = i;
+        while end > 0 && chars[end - 1].is_whitespace() {
+            end -= 1;
+        }
+        if end > 0 && chars[end - 1] == '"' {
+            if let Some(open) = chars[..end - 1].iter().rposition(|c| *c == '"') {
+                at.push((open, chars[open + 1..end - 1].iter().collect()));
+            }
+        } else {
+            let start = chars[..end].iter().rposition(|c| !word(c)).map_or(0, |p| p + 1);
+            if start < end {
+                at.push((start, chars[start..end].iter().collect()));
+            }
+        }
+    }
+    let function = FUNCTION.get_or_init(|| Regex::new(&format!(r"(?i)\b({})\b", REFID_FUNCTIONS.join("|"))).expect("pattern"));
+    for m in function.find_iter(&blank) {
+        let mut i = blank[..m.end()].chars().count();
+        while chars.get(i).is_some_and(|c| c.is_whitespace() || *c == ',') {
+            i += 1;
+        }
+        if chars.get(i) == Some(&'"') {
+            if let Some(close) = chars[i + 1..].iter().position(|c| *c == '"') {
+                at.push((i, chars[i + 1..i + 1 + close].iter().collect()));
+            }
+        } else {
+            let word: String = chars[i..].iter().take_while(|c| word(c)).collect();
+            if !word.is_empty() {
+                at.push((i, word));
+            }
+        }
+    }
+    at.sort_by_key(|(i, _)| *i);
+    let mut out: Vec<String> = Vec::new();
+    for (_, id) in at {
+        let low = id.to_lowercase();
+        let numeric = low.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'));
+        if low.is_empty() || low == "player" || numeric || scope.variable(&low).is_some() || out.iter().any(|o| o.to_lowercase() == low) {
+            continue;
+        }
+        out.push(id);
+    }
+    out
+}
+
+/// What the Construction Set refuses of a reference nothing places: "NPC/Creature %s was not found", "Line %d
+/// function reference object "%s" not found" (its lookup finds only "Player" and objects with a placed reference).
+fn cs_placed(code: &str, scope: Scope<'_>, placed: PlacedIn<'_>) -> Vec<String> {
+    refid_words(code, scope)
+        .into_iter()
+        .filter(|id| placed(id) == Some(false))
+        .map(|id| format!("the Construction Set refuses this: {id} has no reference placed in the world"))
+        .collect()
+}
+
+/// `check_script_full`, also knowing whether an id has a reference placed (`placed`).
+pub fn check_script_placed(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf, placed: PlacedIn<'_>) -> Vec<Finding> {
     let mut found: Vec<Finding> = Vec::new();
     let known_globals: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
     let mut local: HashMap<String, usize> = HashMap::new();
@@ -594,6 +679,9 @@ pub fn check_script_full(text: &str, script_id: &str, globals: &[String], others
             found.push((n, "warning", message));
         }
         for message in cs_local_shadows(code, first, Scope { local: &local, globals: &known_globals, others, own: &own }) {
+            found.push((n, "warning", message));
+        }
+        for message in cs_placed(code, Scope { local: &local, globals: &known_globals, others, own: &own }, placed) {
             found.push((n, "warning", message));
         }
         match first {
@@ -874,6 +962,43 @@ mod tests {
             "sword_a" => Some(*b"WEAP"),
             _ => None,
         }
+    }
+
+    /// Which ids the world places: `placed_npc` and `placed_door` have a reference, `lonely_npc` has none, `ghost` is no record.
+    fn placed(id: &str) -> Option<bool> {
+        match id.to_lowercase().as_str() {
+            "placed_npc" | "placed_door" => Some(true),
+            "lonely_npc" | "lonely npc" => Some(false),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_reference_nothing_places() {
+        let w = |src: &str| -> Vec<String> {
+            let text = format!("begin my_script\nshort a\n{src}\nend");
+            check_script_placed(&text, "my_script", &[], &OtherLocals::new(), &|_| None, &placed).into_iter().map(|f| f.2).filter(|m| m.contains("placed in the world")).collect()
+        };
+        let said = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world");
+        assert!(w("StartCombat placed_npc").is_empty(), "an id with a placed reference");
+        assert_eq!(w("StartCombat lonely_npc"), vec![said("lonely_npc")]);
+        assert_eq!(w("StartCombat \"lonely npc\""), vec![said("lonely npc")]);
+        assert!(w("StartCombat Player").is_empty());
+        assert!(w("player->StartCombat placed_npc").is_empty());
+        assert!(w("AIFollow ghost 10 0 0 0").is_empty(), "an id that is no record is not judged here");
+        assert_eq!(w("AIFollow lonely_npc 10 0 0 0"), vec![said("lonely_npc")]);
+        assert_eq!(w("if ( GetDistance lonely_npc < 100 )\nendif"), vec![said("lonely_npc")]);
+        assert_eq!(w("AIEscortCell lonely_npc \"Balmora\" 1 0 0 0"), vec![said("lonely_npc")]);
+        // The id before `->`, both ways.
+        assert_eq!(w("lonely_npc->Disable"), vec![said("lonely_npc")]);
+        assert_eq!(w("\"lonely_npc\"->Disable"), vec![said("lonely_npc")]);
+        assert!(w("placed_npc->Disable").is_empty());
+        assert!(w("Player->Disable").is_empty());
+        assert_eq!(w("lonely_npc->StartCombat placed_npc"), vec![said("lonely_npc")]);
+        assert_eq!(w("lonely_npc->StartCombat lonely_npc").len(), 1, "once for a line");
+        // A word a variable names is a variable, and a message that holds an arrow is not code.
+        assert!(w("MessageBox \"lonely_npc->go\"").is_empty());
+        assert!(w("StartCombat 1").is_empty());
     }
 
     #[test]

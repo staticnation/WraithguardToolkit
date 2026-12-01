@@ -488,6 +488,24 @@ impl Session {
         (self.use_report(record_type, rid), "file scan")
     }
 
+    /// Whether the load order places an id in the world: how many references in the plugins' cells name it. The
+    /// use index answers when it has every plugin as it now is (and the id is one it holds, `uses::indexable`);
+    /// else the plugin files are scanned, but only for a small load order (`SCAN_LIMIT` bytes in all), as a scan
+    /// of a big one would stall the check. `None` when neither can answer: the caller says nothing then.
+    pub fn placed_in_plugins(&self, record_type: &str, rid: &str) -> Option<usize> {
+        let cells = |hits: Vec<crate::uses::Use>| hits.iter().filter(|u| u.record_type == "Cell").map(|u| u.count).sum();
+        if let Some(cache) = self.use_index.get()
+            && crate::uses::indexable(rid)
+            && let Some(hits) = crate::uses::from_index(cache, &self.plugin_paths(), record_type, rid, |_| Vec::new())
+        {
+            return Some(cells(hits));
+        }
+        const SCAN_LIMIT: u64 = 48 << 20;
+        let paths = self.plugin_paths();
+        let small = self.read_all.is_some() || paths.iter().map(|p| std::fs::metadata(p).map_or(u64::MAX, |m| m.len())).fold(0u64, u64::saturating_add) <= SCAN_LIMIT;
+        small.then(|| cells(self.use_report(record_type, rid)))
+    }
+
     /// One plugin's magic effect records (`MGEF`), in file order, read as they come (`records`
     /// keys a record by its id, which a magic effect does not have: it is named by `effect_id`).
     /// None for a plugin that cannot be read.

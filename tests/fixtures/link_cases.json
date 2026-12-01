@@ -9126,7 +9126,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "b2",
@@ -9138,7 +9140,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -9329,7 +9333,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "R1",
@@ -9341,7 +9347,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "b2",
@@ -9353,7 +9361,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -9372,7 +9382,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "b1",
@@ -9385,7 +9397,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "R1",
@@ -9397,7 +9411,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        }
       ]
      },
@@ -9415,7 +9431,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R3",
@@ -9427,7 +9445,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R4",
@@ -9439,7 +9459,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        }
       ]
      },

@@ -129,6 +129,13 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Script Edit: an object reference nothing places** (`check.rs` `cs_placed`, `Session::placed_in_plugins`): the
+  Construction Set refuses an id given to StartCombat, GetDistance, the AI packages and the like, or before `->`,
+  unless it is the player or something in the world places it ("NPC/Creature not found"). Asked of the Use Report's
+  index, else a scan up to 48 MiB of plugins; an id it cannot answer is left alone.
+- **The topic editor shows deleted responses**, struck and red, with who deleted them, and the patch's new responses
+  marked new, in their PNAM/NNAM order (`dialogue.rs` `resolve`; CSSE's). Test: `editor/dialogue_deleted.test.js`,
+  `dialogue_cases.json`.
 - **F1 opens the Use Report** for the selected object, or the Object Window's selected record, as CSSE's (remappable,
   Keys panel). Test: `cs_keys.test.js`; the Keys panel goldens.
 - **Verify: a weapon type the game cannot handle** (`r5.md` 2), read from the record's own bytes, which the reader

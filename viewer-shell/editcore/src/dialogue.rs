@@ -55,18 +55,45 @@ fn slot_for(prev: &str, order: &[Placed]) -> usize {
     }
 }
 
+/// A response a plugin (or the patch) deletes and nothing adds back: where it stood when it was deleted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gone {
+    pub key: String,
+    /// Every file that defined or deleted it, in the order read; the last is the one that deleted it.
+    pub plugins: Vec<String>,
+    /// The response it followed when it was deleted (empty: the top); `None` when no definition of it came first.
+    pub after: Option<String>,
+}
+
 /// A topic's responses (every definition, in load order) in the order the engine reads
 /// them, each naming every plugin that defined it.
 pub fn topic_order(responses: &[Response]) -> Vec<Placed> {
+    resolve(responses).0
+}
+
+/// [`topic_order`], and the responses left deleted at the end, in the order they were deleted.
+pub fn resolve(responses: &[Response]) -> (Vec<Placed>, Vec<Gone>) {
     let mut order: Vec<Placed> = Vec::new();
+    let mut gone: Vec<Gone> = Vec::new();
     for r in responses {
         let existing = order.iter().position(|p| p.key == r.key);
         if r.deleted {
+            let mut plugins = existing.map(|at| order[at].plugins.clone()).unwrap_or_default();
+            let after = existing.map(|at| if at == 0 { String::new() } else { order[at - 1].key.clone() });
             if let Some(at) = existing {
                 order.remove(at);
             }
+            if let Some(i) = gone.iter().position(|g| g.key == r.key) {
+                let old = gone.remove(i);
+                plugins = old.plugins.into_iter().chain(plugins).collect();
+            }
+            if !r.plugin.is_empty() {
+                plugins.push(r.plugin.clone());
+            }
+            gone.push(Gone { key: r.key.clone(), plugins, after });
             continue;
         }
+        gone.retain(|g| g.key != r.key);
         if let Some(at) = existing {
             if !r.plugin.is_empty() {
                 order[at].plugins.push(r.plugin.clone());
@@ -84,7 +111,7 @@ pub fn topic_order(responses: &[Response]) -> Vec<Placed> {
         let slot = slot_for(&r.prev, &order);
         order.insert(slot, placed);
     }
-    order
+    (order, gone)
 }
 
 /// The responses whose declared predecessor is nowhere in the topic: the ones the engine
@@ -167,6 +194,12 @@ impl Editor {
 
     /// Each response of a topic as the load order has it last: id -> (plugin, record).
     fn latest_responses(&self, want: &str) -> IndexMap<String, (String, Value)> {
+        self.latest_versions(want, false)
+    }
+
+    /// [`Editor::latest_responses`], or with `live` the last version that does not delete the response (what
+    /// a deleted one said).
+    fn latest_versions(&self, want: &str, live: bool) -> IndexMap<String, (String, Value)> {
         let mut latest = IndexMap::new();
         for plugin in self.session.order().to_vec() {
             let mut current = String::new();
@@ -174,6 +207,9 @@ impl Editor {
                 match rec.get("type").and_then(Value::as_str) {
                     Some("Dialogue") => current = text(rec.get("id")).to_lowercase(),
                     Some("DialogueInfo") if current == want => {
+                        if live && text(rec.get("flags")).to_uppercase().contains("DELETED") {
+                            continue;
+                        }
                         latest.insert(text(rec.get("id")), (plugin.clone(), rec.clone()));
                     }
                     _ => {}
@@ -222,7 +258,8 @@ impl Editor {
                 }
             }
             if made.record_type == "DialogueInfo" && made.topic.to_lowercase() == want {
-                defs.push(Response { key: made.key.clone(), prev: text(made.record.get("prev_id")), plugin: PATCH.into(), deleted: false });
+                let deleted = text(made.record.get("flags")).to_uppercase().contains("DELETED");
+                defs.push(Response { key: made.key.clone(), prev: text(made.record.get("prev_id")), plugin: PATCH.into(), deleted });
                 latest.insert(made.key.clone(), (PATCH.into(), made.record.clone()));
             }
         }
@@ -235,6 +272,13 @@ impl Editor {
                 continue;
             }
             for c in choices {
+                // The patch deletes it: the flags it queues name DELETED.
+                if let Choice::Value { path, value } = c
+                    && path == "flags"
+                    && text(Some(value)).to_uppercase().contains("DELETED")
+                {
+                    defs.push(Response { key: key.clone(), prev: String::new(), plugin: PATCH.into(), deleted: true });
+                }
                 if let Choice::Value { path, value } = c
                     && path == "prev_id"
                 {
@@ -247,12 +291,47 @@ impl Editor {
                 }
             }
         }
-        let order = topic_order(&defs);
+        let (mut order, gone) = resolve(&defs);
+        // A response the patch makes that names no predecessor the topic has, but the one it precedes (its
+        // `next_id`): it goes before that one, not last.
+        for made in self.queue.new_records().filter(|m| m.record_type == "DialogueInfo" && m.topic.to_lowercase() == want) {
+            let Some(at) = order.iter().position(|p| p.key == made.key) else { continue };
+            let next = text(made.record.get("next_id"));
+            if order[at].prev.is_empty() || order.iter().any(|q| q.key == order[at].prev) {
+                continue;
+            }
+            if order.iter().any(|q| q.key == next) && !next.is_empty() {
+                let mut moved = order.remove(at);
+                let to = order.iter().position(|q| q.key == next).unwrap_or(0);
+                moved.prev = if to > 0 { order[to - 1].key.clone() } else { String::new() };
+                order.insert(to, moved);
+            }
+        }
         let lost = orphans(&order);
-        let rows: Vec<Value> = order
+        // The deleted ones go back where they stood, after the response they followed, struck by the page.
+        let live_text = self.latest_versions(&want, true);
+        let mut shown: Vec<(Placed, bool)> = order.iter().map(|p| (p.clone(), false)).collect();
+        let mut anchored: IndexMap<String, usize> = IndexMap::new();
+        for g in &gone {
+            let at = match &g.after {
+                Some(a) if a.is_empty() => 0,
+                Some(a) => shown.iter().position(|(p, _)| &p.key == a).map_or(shown.len(), |i| i + 1),
+                None => shown.len(),
+            };
+            let nth = anchored.entry(g.after.clone().unwrap_or_else(|| "\u{0}".into())).or_insert(0);
+            let at = (at + *nth).min(shown.len());
+            *nth += 1;
+            shown.insert(at, (Placed { key: g.key.clone(), prev: String::new(), plugins: g.plugins.clone() }, true));
+        }
+        let rows: Vec<Value> = shown
             .iter()
-            .map(|placed| {
-                let (winner, rec) = latest.get(&placed.key).cloned().unwrap_or((String::new(), json!({})));
+            .map(|(placed, deleted)| {
+                let (winner, rec) = if *deleted {
+                    let (_, rec) = live_text.get(&placed.key).or_else(|| latest.get(&placed.key)).cloned().unwrap_or((String::new(), json!({})));
+                    (placed.plugins.last().cloned().unwrap_or_default(), rec)
+                } else {
+                    latest.get(&placed.key).cloned().unwrap_or((String::new(), json!({})))
+                };
                 let mut bits: Vec<String> = [
                     ("speaker_id", "who:"),
                     ("speaker_race", "race:"),
@@ -278,6 +357,8 @@ impl Editor {
                     "winner": winner,
                     "orphan": lost.contains(&placed.key),
                     "quest": text(rec.get("quest_state")),
+                    "deleted": deleted,
+                    "new": !deleted && placed.plugins.iter().all(|p| p == PATCH) && self.queue.new_record("DialogueInfo", &placed.key).is_some(),
                 })
             })
             .collect();
@@ -285,7 +366,7 @@ impl Editor {
     }
 
     fn response_ids(view: &Value) -> Vec<String> {
-        view["responses"].as_array().into_iter().flatten().map(|r| r["id"].as_str().unwrap_or("").to_string()).collect()
+        view["responses"].as_array().into_iter().flatten().filter(|r| r["deleted"] != true).map(|r| r["id"].as_str().unwrap_or("").to_string()).collect()
     }
 
     /// Moves a response to after another (or to the top, `after` empty) - drag to
@@ -477,5 +558,20 @@ mod tests {
         assert_eq!(keys(&topic_order(&[r("a", "", "M"), r("b", "a", "M"), del])), ["b"]);
         let id = new_info_id();
         assert_eq!(id.len(), 19);
+    }
+
+    #[test]
+    fn a_deleted_response_is_remembered_where_it_stood() {
+        let mut del = r("b", "", "P");
+        del.deleted = true;
+        let (order, gone) = resolve(&[r("a", "", "M"), r("b", "a", "M"), r("c", "b", "M"), del.clone()]);
+        assert_eq!(order.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), ["a", "c"]);
+        assert_eq!(gone, vec![Gone { key: "b".into(), plugins: vec!["M".into(), "P".into()], after: Some("a".into()) }]);
+        // Added again by a later plugin, it is live and not gone; a deletion with nothing before it has no place.
+        let (order, gone) = resolve(&[r("a", "", "M"), del.clone(), r("b", "a", "Q")]);
+        assert_eq!(order.len(), 2);
+        assert!(gone.is_empty());
+        let (_, gone) = resolve(&[del]);
+        assert_eq!(gone[0].after, None);
     }
 }

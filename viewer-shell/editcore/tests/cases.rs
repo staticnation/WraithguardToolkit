@@ -821,7 +821,7 @@ fn the_use_index_answers_as_reading_the_records_does() {
 /// `tests/test_dialogue_cases.py`'s `run` gives).
 fn run_dialogue(case: &Value) -> Value {
     use editcore::edit::Editor;
-    use editcore::queue::PatchQueue;
+    use editcore::queue::{NewRecord, PatchQueue};
     let plugins = case["plugins"].as_array().unwrap().clone();
     let names: Vec<String> = plugins.iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
     let given: std::collections::HashSet<String> = plugins.iter().flat_map(|p| p["records"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap_or("").to_string())).collect();
@@ -861,6 +861,12 @@ fn run_dialogue(case: &Value) -> Value {
                 ed.new_response(&s(&a[0]), &after).map(|f| ed.view(&f))
             }
             "copy_topic" => ed.copy_topic(&s(&a[0]), &s(&a[1])),
+            // A response the patch makes with the links typed: (topic, id, prev_id, next_id).
+            "made_info" => {
+                let record = json!({"type": "DialogueInfo", "id": s(&a[1]), "prev_id": s(&a[2]), "next_id": s(&a[3]), "flags": "", "text": format!("Made {}.", s(&a[1]))});
+                ed.queue.add_new_record(NewRecord { record_type: "DialogueInfo".into(), key: s(&a[1]), record, source: String::new(), topic: s(&a[0]) });
+                ed.topic(&s(&a[0]))
+            }
             "set" => {
                 let f = ed.find(&s(&a[0]), &rid(&a[1]), None).unwrap();
                 ed.set_field(&f, &s(&a[2]), &a[3]).map(|()| json!("ok"))

@@ -1126,7 +1126,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1138,7 +1140,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -1151,7 +1170,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "y",
@@ -1163,7 +1184,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1182,7 +1205,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1194,7 +1219,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -1207,7 +1249,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "y",
@@ -1219,7 +1263,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1237,7 +1283,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": "Name"
+        "quest": "Name",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "j20",
@@ -1249,7 +1297,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "j100",
@@ -1261,7 +1311,9 @@
         ],
         "winner": "Morrowind.esm",
         "orphan": false,
-        "quest": "Finished"
+        "quest": "Finished",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1292,7 +1344,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1304,7 +1358,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -1317,7 +1388,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "y",
@@ -1329,7 +1402,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1348,7 +1423,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "a",
@@ -1362,7 +1439,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1374,7 +1453,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -1387,7 +1483,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1749,7 +1847,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "a",
@@ -1763,7 +1863,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1775,7 +1877,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "R1",
@@ -1787,7 +1906,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "b",
@@ -1800,7 +1921,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": true,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1818,7 +1941,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "y",
@@ -1831,7 +1956,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "a",
@@ -1845,7 +1972,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -1857,7 +1986,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -1871,7 +2017,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -1895,7 +2043,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R4",
@@ -1907,7 +2057,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R5",
@@ -1919,7 +2071,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R6",
@@ -1931,7 +2085,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R7",
@@ -1943,7 +2099,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        }
       ]
      },
@@ -2013,7 +2171,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R3",
@@ -2025,7 +2185,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R4",
@@ -2037,7 +2199,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R6",
@@ -2049,7 +2213,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R7",
@@ -2061,7 +2227,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        }
       ]
      },
@@ -2223,7 +2391,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R4",
@@ -2235,7 +2405,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R5",
@@ -2247,7 +2419,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R6",
@@ -2259,7 +2433,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "R7",
@@ -2271,7 +2447,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        }
       ]
      },
@@ -3451,7 +3629,9 @@
         ],
         "winner": "(this patch)",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": true
        },
        {
         "id": "y",
@@ -3464,7 +3644,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "a",
@@ -3478,7 +3660,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        },
        {
         "id": "x",
@@ -3490,7 +3674,24 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
        },
        {
         "id": "b",
@@ -3504,7 +3705,9 @@
         ],
         "winner": "Mod.esp",
         "orphan": false,
-        "quest": ""
+        "quest": "",
+        "deleted": false,
+        "new": false
        }
       ]
      },
@@ -3966,6 +4169,1097 @@
        },
        "source": "Mod.esp",
        "topic": "background copy"
+      }
+     ],
+     "new": []
+    }
+   }
+  },
+  {
+   "name": "a deleted response is listed, struck, and the patch's new ones are marked",
+   "plugins": [
+    {
+     "name": "Morrowind.esm",
+     "masters": [],
+     "records": [
+      {
+       "type": "Dialogue",
+       "flags": "",
+       "id": "tales",
+       "dialogue_type": "Topic"
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "",
+       "id": "t1",
+       "prev_id": "",
+       "next_id": "t2",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "One.",
+       "filters": [],
+       "script_text": ""
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "",
+       "id": "t2",
+       "prev_id": "t1",
+       "next_id": "t3",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "Two.",
+       "filters": [],
+       "script_text": ""
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "",
+       "id": "t3",
+       "prev_id": "t2",
+       "next_id": "t4",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "Three.",
+       "filters": [],
+       "script_text": ""
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "",
+       "id": "t4",
+       "prev_id": "t3",
+       "next_id": "",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "Four.",
+       "filters": [],
+       "script_text": ""
+      }
+     ]
+    },
+    {
+     "name": "Mod.esp",
+     "masters": [],
+     "records": [
+      {
+       "type": "Dialogue",
+       "flags": "",
+       "id": "tales",
+       "dialogue_type": "Topic"
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "DELETED",
+       "id": "t3",
+       "prev_id": "t2",
+       "next_id": "t4",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "",
+       "filters": [],
+       "script_text": ""
+      },
+      {
+       "type": "DialogueInfo",
+       "flags": "",
+       "id": "t4",
+       "prev_id": "t2",
+       "next_id": "",
+       "data": {
+        "dialogue_type": "Topic",
+        "disposition": 0,
+        "speaker_rank": 0,
+        "speaker_sex": "Any",
+        "player_rank": 0
+       },
+       "speaker_id": "",
+       "speaker_race": "",
+       "speaker_class": "",
+       "speaker_faction": "",
+       "speaker_cell": "",
+       "player_faction": "",
+       "sound_path": "",
+       "text": "Four, moved up.",
+       "filters": [],
+       "script_text": ""
+      }
+     ]
+    }
+   ],
+   "ops": [
+    [
+     "topic",
+     "tales"
+    ],
+    [
+     "set",
+     "INFO",
+     "t2",
+     "flags",
+     "DELETED"
+    ],
+    [
+     "topic",
+     "tales"
+    ],
+    [
+     "new_response",
+     "tales",
+     "t1"
+    ],
+    [
+     "topic",
+     "tales"
+    ],
+    [
+     "made_info",
+     "tales",
+     "m_lost",
+     "nobody",
+     "t4"
+    ],
+    [
+     "topic",
+     "tales"
+    ],
+    [
+     "made_info",
+     "tales",
+     "m_gone",
+     "t4",
+     ""
+    ],
+    [
+     "set",
+     "INFO",
+     "m_gone",
+     "flags",
+     "DELETED"
+    ],
+    [
+     "topic",
+     "tales"
+    ]
+   ],
+   "expect": {
+    "results": [
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       }
+      ]
+     },
+     "ok",
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     },
+     {
+      "tag": "INFO",
+      "type": "DialogueInfo",
+      "id": "R1",
+      "winner": "(this patch)",
+      "plugins": [
+       "(this patch)"
+      ],
+      "whole": null,
+      "new": true,
+      "fields": [
+       {
+        "path": "type",
+        "value": "DialogueInfo",
+        "editable": false,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "flags",
+        "value": "",
+        "editable": true,
+        "kind": "flags:ObjectFlags",
+        "options": [
+         "MODIFIED",
+         "DELETED",
+         "PERSISTENT",
+         "IGNORED",
+         "BLOCKED"
+        ]
+       },
+       {
+        "path": "id",
+        "value": "R1",
+        "editable": false,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "prev_id",
+        "value": "t1",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "next_id",
+        "value": "t4",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "data.dialogue_type",
+        "value": "Topic",
+        "editable": true,
+        "kind": "enum",
+        "options": [
+         "Greeting",
+         "Journal",
+         "Persuasion",
+         "Topic",
+         "Voice"
+        ]
+       },
+       {
+        "path": "data.disposition",
+        "value": 0,
+        "editable": true,
+        "kind": "int:-2147483648:2147483647",
+        "options": []
+       },
+       {
+        "path": "data.speaker_rank",
+        "value": 0,
+        "editable": true,
+        "kind": "int:-128:127",
+        "options": []
+       },
+       {
+        "path": "data.speaker_sex",
+        "value": "Any",
+        "editable": true,
+        "kind": "enum",
+        "options": [
+         "Any",
+         "Female",
+         "Male"
+        ]
+       },
+       {
+        "path": "data.player_rank",
+        "value": 0,
+        "editable": true,
+        "kind": "int:-128:127",
+        "options": []
+       },
+       {
+        "path": "speaker_id",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "speaker_race",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "speaker_class",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "speaker_faction",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "speaker_cell",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "player_faction",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "sound_path",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "text",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       },
+       {
+        "path": "filters",
+        "value": [],
+        "editable": true,
+        "kind": "list",
+        "options": [],
+        "count": 0
+       },
+       {
+        "path": "script_text",
+        "value": "",
+        "editable": true,
+        "kind": "str",
+        "options": []
+       }
+      ]
+     },
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     },
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "R2",
+        "text": "Made m_lost.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     },
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "R2",
+        "text": "Made m_lost.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     },
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "R2",
+        "text": "Made m_lost.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R3",
+        "text": "Made m_gone.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     },
+     "ok",
+     {
+      "id": "tales",
+      "type": "Topic",
+      "responses": [
+       {
+        "id": "t1",
+        "text": "One.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm"
+        ],
+        "winner": "Morrowind.esm",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t2",
+        "text": "Two.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "R2",
+        "text": "Made m_lost.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
+        "id": "t4",
+        "text": "Four, moved up.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": true,
+        "quest": "",
+        "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       },
+       {
+        "id": "R3",
+        "text": "Made m_gone.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
+        "new": false
+       }
+      ]
+     }
+    ],
+    "journal": {
+     "version": 1,
+     "whole": [],
+     "fields": [
+      {
+       "type": "DialogueInfo",
+       "key": "t2",
+       "base": "Morrowind.esm",
+       "choices": [
+        {
+         "path": "flags",
+         "value": "DELETED"
+        }
+       ]
+      }
+     ],
+     "refs": [],
+     "made": [
+      {
+       "type": "DialogueInfo",
+       "key": "R1",
+       "record": {
+        "type": "DialogueInfo",
+        "flags": "",
+        "id": "R1",
+        "prev_id": "t1",
+        "next_id": "t4",
+        "data": {
+         "dialogue_type": "Topic",
+         "disposition": 0,
+         "speaker_rank": 0,
+         "speaker_sex": "Any",
+         "player_rank": 0
+        },
+        "speaker_id": "",
+        "speaker_race": "",
+        "speaker_class": "",
+        "speaker_faction": "",
+        "speaker_cell": "",
+        "player_faction": "",
+        "sound_path": "",
+        "text": "",
+        "filters": [],
+        "script_text": ""
+       },
+       "source": "Mod.esp",
+       "topic": "tales"
+      },
+      {
+       "type": "DialogueInfo",
+       "key": "R2",
+       "record": {
+        "type": "DialogueInfo",
+        "id": "R2",
+        "prev_id": "nobody",
+        "next_id": "t4",
+        "flags": "",
+        "text": "Made m_lost."
+       },
+       "source": "",
+       "topic": "tales"
+      },
+      {
+       "type": "DialogueInfo",
+       "key": "R3",
+       "record": {
+        "type": "DialogueInfo",
+        "id": "R3",
+        "prev_id": "t4",
+        "next_id": "",
+        "flags": "DELETED",
+        "text": "Made m_gone."
+       },
+       "source": "",
+       "topic": "tales"
       }
      ],
      "new": []

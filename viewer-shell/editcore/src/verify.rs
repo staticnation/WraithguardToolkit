@@ -2036,6 +2036,58 @@ mod world_tests {
         assert!(said[0].starts_with("the NPC ravirr is placed 3 times (in Balmora, Vivec, Elsewhere)"), "{said:?}");
     }
 
+    /// Script Edit warns of an id nothing places, from the use index, counting the patch's own references.
+    #[test]
+    fn script_edit_warns_of_a_reference_nothing_places() {
+        let dir = std::env::temp_dir().join(format!("wg-script-placed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut head = crate::blank::blank("Header").unwrap();
+        head["masters"] = json!([]);
+        let mut c = crate::blank::blank("Cell").unwrap();
+        c["name"] = json!("Balmora");
+        c["data"]["flags"] = json!("IS_INTERIOR");
+        let mut r = placed(0, 4, "placed_npc", false);
+        r.as_object_mut().unwrap().remove("deleted");
+        r["translation"] = json!([0.0, 0.0, 0.0]);
+        r["rotation"] = json!([0.0, 0.0, 0.0]);
+        r["temporary"] = json!(true);
+        c["references"] = json!([r]);
+        let mut records = vec![head];
+        for id in ["placed_npc", "lonely_npc", "patch_npc"] {
+            let mut n = crate::blank::blank("Npc").unwrap();
+            n["id"] = json!(id);
+            records.push(n);
+        }
+        let mut script = crate::blank::blank("Script").unwrap();
+        script["id"] = json!("my_script");
+        records.push(script);
+        records.push(c);
+        let path = dir.join("Base.esm");
+        std::fs::write(&path, crate::plugin::records_bytes(&Value::Array(records).to_string()).unwrap()).unwrap();
+        let cache = std::sync::Arc::new(crate::cache::Cache::new(dir.join("uses.db"), "test", crate::cache::MAX_BYTES));
+        crate::uses::index_plugin(&cache, &path).unwrap();
+        let session = Session::new(vec![("Base.esm".into(), path)]);
+        session.set_use_index(cache);
+        let mut queue = PatchQueue::new();
+        queue.add_new_ref(new_ref("Balmora", "n1", "patch_npc"));
+        let ed = Editor::new(session, queue, None);
+        let found = ed.find("SCPT", "my_script", None).unwrap();
+        let said = |text: &str| -> Vec<String> {
+            let view = ed.script_view(&found, Some(&format!("begin my_script\n{text}\nend"))).unwrap();
+            view["findings"].as_array().unwrap().iter().map(|f| f["message"].as_str().unwrap().to_string()).filter(|m| m.contains("placed in the world")).collect()
+        };
+        let refuses = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world");
+        assert!(said("StartCombat placed_npc").is_empty(), "a reference in a cell");
+        assert!(said("StartCombat patch_npc").is_empty(), "a reference the patch places");
+        assert_eq!(said("StartCombat lonely_npc"), vec![refuses("lonely_npc")]);
+        assert!(said("StartCombat Player").is_empty());
+        assert!(said("Player->Disable\nplaced_npc->Disable").is_empty());
+        assert_eq!(said("lonely_npc->Disable\nlonely_npc->Enable"), vec![refuses("lonely_npc"), refuses("lonely_npc")]);
+        assert!(said("StartCombat no_such_record").is_empty(), "an id with no record is the compiler's to refuse");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn fx(id: &str, range: &str, lo: i64, hi: i64, duration: i64) -> Value {
         json!({"magic_effect": id, "range": range, "min_magnitude": lo, "max_magnitude": hi, "duration": duration})
     }

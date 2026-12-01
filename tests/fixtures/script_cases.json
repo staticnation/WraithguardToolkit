@@ -1376,7 +1376,13 @@
      {
       "id": "lf_script",
       "text": "Begin lf_script\nset new_global to 1\nnew_guy->Disable\nEnd lf_script",
-      "findings": [],
+      "findings": [
+       {
+        "line": 3,
+        "level": "warning",
+        "message": "the Construction Set refuses this: new_guy has no reference placed in the world"
+       }
+      ],
       "listing": "; declared bytecode length: 10 bytes\n; decoded: 0% of the stream\n0004  05 01 73 01 00 02 20 31 01 01                     |..s... 1..|",
       "compiled": true,
       "compile": {

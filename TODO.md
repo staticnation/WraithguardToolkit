@@ -12,12 +12,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
 - **Script compiler:** stray words after a statement's arguments are ignored by the CS (no check of the line's end).
-  The id-slot comparison is done (`cs-ghidra/r1_compiler.md`, "Wraithguard compared"); left open there: the CS
-  wants a placed reference for a refid argument, and a third word for `GetFactionReaction`.
+  The id-slot comparison is done (`cs-ghidra/r1_compiler.md`, "Wraithguard compared"); left open there: a third
+  word for `GetFactionReaction`.
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
-  - Needs the engine: a deleted flag on `editTopic`'s responses (to mark them red), a plugin's master flag
-    (masters are told by extension now), new responses in the dialogue lists; "Test from the camera" (the test run
-    starts OpenMW in a cell, not at a position and facing).
+  - Needs the engine: a plugin's master flag (masters are told by extension now: the Load order report already
+    notes a header that disagrees with the extension, `ordercore/plan.rs`, but the Editor's `rowMark` goes by file
+    name, and a flag per plugin means a new field in `editRecords`' plugin list, its contract and the page's `isMaster`); "Test from the camera" (the test run starts OpenMW in a cell,
+    not at a position and facing).
   - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
 - The game's own field of view is 75 degrees horizontal, hard-coded (`r5.md` 3); the Settings toggle offers the CS's

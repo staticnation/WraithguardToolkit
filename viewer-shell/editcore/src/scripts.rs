@@ -10,6 +10,9 @@
 //! script's flowchart, a leveled list rolled (`leveled_roll`) and a Lua script's charts
 //! (`lua_chart`, luacore's).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use indexmap::IndexMap;
 use serde_json::{json, Value};
 
@@ -261,7 +264,27 @@ impl Editor {
         }));
         let compiler = self.script_compiler();
         let kinds = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| r.rtype);
-        let mut findings: Vec<Value> = crate::mwscript::check::check_script_full(&source, &found.key, &self.script_globals(), &others, &kinds)
+        // Whether an id has a reference placed: the plugins' cells (the use index, or a scan of a small load order)
+        // and the patch's new references; each distinct id asked once. An id that no record has, or that cannot be
+        // told, is not judged.
+        let asked: RefCell<HashMap<String, Option<bool>>> = RefCell::default();
+        let placed = |id: &str| -> Option<bool> {
+            let low = id.to_lowercase();
+            if let Some(known) = asked.borrow().get(&low) {
+                return *known;
+            }
+            let answer = kinds(id).and_then(|tag| {
+                let record_type = crate::key::type_of(std::str::from_utf8(&tag).ok()?)?;
+                let by_patch = self.queue.new_refs().any(|n| n.fields.get(&"id".to_string()).and_then(Value::as_str).is_some_and(|b| b.to_lowercase() == low));
+                if by_patch {
+                    return Some(true);
+                }
+                self.session.placed_in_plugins(record_type, id).map(|n| n > 0)
+            });
+            asked.borrow_mut().insert(low, answer);
+            answer
+        };
+        let mut findings: Vec<Value> = crate::mwscript::check::check_script_placed(&source, &found.key, &self.script_globals(), &others, &kinds, &placed)
             .into_iter()
             .map(|(line, level, message)| json!({"line": line, "level": level, "message": message}))
             .collect();

@@ -79,13 +79,16 @@ Object.assign(WgEditor, {
       '<input class="fld" id="edTopicCopyId" placeholder="New topic name" spellcheck="false">'+
       '<button class="btn sm" id="edTopicCopy" title="This topic and its responses, in their order, under a new name - made by the patch">Copy topic as</button></span></div>'+
       '<table class="edT"><thead><tr><th>#</th><th>'+(journal? 'Index' : 'Who')+'</th><th>Text</th><th>From</th><th></th></tr></thead><tbody>'+
-      t.responses.map((r,i)=>'<tr data-r="'+i+'"'+(this.isEditedInfo(r.id) || this.infoModified(r)? ' class="'+(this.isEditedInfo(r.id)? 'edited' : '')+(this.infoModified(r)? ' edMod' : '')+'"' : '')+' title="'+escHtml((this.infoModified(r)? 'Defined by more than one plugin: modified. ' : '')+r.text)+'">'+
+      t.responses.map((r,i)=>{
+        const cls=this.infoClasses(r), gone=this.infoDeleted(r);
+        return '<tr data-r="'+i+'"'+(cls? ' class="'+cls+'"' : '')+' title="'+escHtml(this.infoNote(r)+r.text)+'">'+
         '<td class="num">'+(i+1)+(r.orphan? ' <span class="bad" title="Its predecessor is not in the topic: it is read last">!</span>' : '')+'</td>'+
         '<td>'+escHtml(journal? String(r.disposition==null? '' : r.disposition) : r.speaker)+
           (journal && r.quest? ' <span class="from" title="'+escHtml(r.quest==='Name'? 'The quest\'s name in the journal' : r.quest==='Finished'? 'This stage ends the quest' : 'This stage restarts the quest')+'">'+escHtml(r.quest)+'</span>' : '')+'</td>'+
-        '<td>'+escHtml(r.text.length>90? r.text.slice(0,90)+'…' : r.text)+'</td>'+
+        '<td>'+escHtml(r.text.length>90? r.text.slice(0,90)+'…' : r.text)+(gone? ' <span class="from">deleted</span>' : this.infoNew(r)? ' <span class="from">new</span>' : '')+'</td>'+
         '<td class="from" title="'+escHtml(r.plugins.join(' > '))+'">'+escHtml(r.winner)+'</td>'+
-        '<td><button class="btn dim ic" data-after="'+escHtml(r.id)+'" title="A new response after this one, made by the patch">+</button></td></tr>').join('')+'</tbody></table>';
+        '<td>'+(gone? '' : '<button class="btn dim ic" data-after="'+escHtml(r.id)+'" title="A new response after this one, made by the patch">+</button>')+'</td></tr>';
+      }).join('')+'</tbody></table>';
     box.querySelectorAll('tr[data-r]').forEach(tr=>{
       const r=t.responses[+tr.dataset.r];
       tr.ondblclick=()=>this.openRecord('INFO', r.id, r.winner==='(this patch)'? null : r.plugins);
@@ -109,8 +112,9 @@ Object.assign(WgEditor, {
       tr.title=(tr.title? tr.title+'\n\n' : '')+'Drag to move it in the topic';
       tr.addEventListener('pointerdown', e=>{
         if(e.button!==0 || (e.target.closest && e.target.closest('button,input,a'))) return;
-        e.preventDefault();
         const from=t.responses[+tr.dataset.r], y0=e.clientY;
+        if(this.infoDeleted(from)) return;
+        e.preventDefault();
         let live=false, target=null, below=false;
         const clear=()=>rows.forEach(r=>r.classList.remove('edDropBefore','edDropAfter','edDragging'));
         const mv=ev=>{
@@ -119,7 +123,7 @@ Object.assign(WgEditor, {
           const row=over && over.closest && over.closest('tr[data-r]');
           rows.forEach(r=>r.classList.remove('edDropBefore','edDropAfter'));
           target=null;
-          if(row && rows.includes(row) && row!==tr){
+          if(row && rows.includes(row) && row!==tr && !this.infoDeleted(t.responses[+row.dataset.r])){
             const rc=row.getBoundingClientRect(); below=ev.clientY>rc.top+rc.height/2;
             row.classList.add(below? 'edDropAfter' : 'edDropBefore'); target=row;
           }
@@ -130,7 +134,9 @@ Object.assign(WgEditor, {
           if(!live || !target) return;
           const i=+target.dataset.r;
           // "After" names the response it follows: the target, or the one before it.
-          let after= below? t.responses[i].id : (i>0? t.responses[i-1].id : '');
+          // A deleted row is no place in the topic: "before" names the live response above it.
+          let after= below? t.responses[i].id : '';
+          if(!below) for(let k=i-1;k>=0;k--) if(!this.infoDeleted(t.responses[k])){ after=t.responses[k].id; break; }
           if(after===from.id) return;
           try{ await this.ask('editMoveResponse', {topic:t.id, id:from.id, after}); }
           catch(err){ return toast(String(err.message||err).replace(/^Wraithguard answered 400:\s*/,''),'err',6000); }
@@ -143,9 +149,24 @@ Object.assign(WgEditor, {
     });
   },
 
-  /** A response more than one plugin defines (`editTopic`'s `plugins`): modified, as the CSSE marks it. The
-   *  answer says nothing of a deleted response, so none is marked deleted here (needs the backend). */
-  infoModified(r){ return !!r && Array.isArray(r.plugins) && r.plugins.filter(n=>n!=='(this patch)').length>1; },
+  /** A response more than one plugin defines (`editTopic`'s `plugins`): modified, as the CSSE marks it. */
+  infoModified(r){ return !!r && !r.deleted && Array.isArray(r.plugins) && r.plugins.filter(n=>n!=='(this patch)').length>1; },
+  /** `editTopic`'s `deleted`: a plugin or the patch deletes it; it stays listed where it stood, struck and red. */
+  infoDeleted(r){ return !!r && r.deleted===true; },
+  /** `editTopic`'s `new`: only the patch has it (made by it). */
+  infoNew(r){ return !!r && r.new===true; },
+  /** The row's classes, the Object window's: `gone` (deleted), `edNew`, `edMod`, `edited`. */
+  infoClasses(r){
+    const c=[];
+    if(this.isEditedInfo(r.id)) c.push('edited');
+    if(this.infoDeleted(r)) c.push('gone');
+    else if(this.infoNew(r)) c.push('edNew');
+    else if(this.infoModified(r)) c.push('edMod');
+    return c.join(' ');
+  },
+  infoNote(r){
+    return this.infoDeleted(r)? 'Deleted by '+(r.winner||'a plugin')+'. ' : this.infoNew(r)? 'New: made by this patch. ' : this.infoModified(r)? 'Defined by more than one plugin: modified. ' : '';
+  },
   isEditedInfo(id){ return this.edited.has('INFO:'+String(id).toLowerCase()); },
 
   /** "Copy topic as": the topic and its responses under a new name, made by the patch;
