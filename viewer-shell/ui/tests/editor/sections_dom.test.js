@@ -1,7 +1,7 @@
-/* The folding sections and the field bar (src/51_wg_editor_ui.js: `sectionsEl`, `sectionBar`): the nodes
-   they build are the DOM of the string builders they sit beside (`sectionsHtml`, `sectionBarHtml`, kept for
-   the record and reference dialogs until slices B and C2 of DOM-API-PLAN.md), the oracle of Pattern 7;
-   hostile titles and keys shown as text; the wiring (fold state kept, open all, fold all, the filter). */
+/* The folding sections and the field bar (src/51_wg_editor_ui.js: `sectionsEl`, `sectionBar`): the open
+   state (the first three, the edited ones, a kept state wins), the marks, kids as a node or none; hostile
+   titles and keys shown as text; the wiring (fold state kept, open all, fold all, the filter). The string
+   builders they once sat beside (and the oracle of Pattern 7) went with slice C2 of DOM-API-PLAN.md. */
 'use strict';
 const { page, EDITOR } = require('./harness');
 const G = require('../golden/golden');
@@ -13,29 +13,22 @@ module.exports = async (t) => {
   const { w, d } = p;
   const U = w.WgUI;
   const hostile = H.HOSTILE.map((h) => h.text);
-  const same = (label, html, nodes) => {
-    const a = d.createElement('div'); a.innerHTML = html;
-    const b = d.createElement('div'); w.wgSet(b, nodes);
-    const bad = G.diff(G.sigOf(a, L), G.sigOf(b, L));
-    t.ok(bad === null, label + ': ' + bad);
-    return b;
-  };
+  const nodesOf = (n) => { const b = d.createElement('div'); w.wgSet(b, n); return b; };
   const clear = () => { const st = U.state().sections; for (const k of Object.keys(st)) delete st[k]; return st; };
-  same('the bar', U.sectionBarHtml(), U.sectionBar());
+  const bar = nodesOf(U.sectionBar());
+  t.ok(bar.querySelectorAll('.edSecBar > input#edFieldFilter.fld').length === 1 && bar.querySelectorAll('button[data-secall]').length === 2, 'the bar');
   const groups = (f) => [
     { key: 'a', title: 'Alpha', n: 3, edited: false }, { key: 'b', title: 'Beta', n: 0, edited: true }, { key: 'c', title: 'Gamma' },
     { key: 'd', title: 'Delta', n: 1, edited: true }, { key: 'e', title: 'Eps', n: null }, { key: 'f', title: 'Zeta', n: 9 },
   ].map((g) => f(g));
   clear();
-  const mk = (gs) => [U.sectionsHtml('REC', gs.map((g) => Object.assign({ html: '<p class="x">' + g.key + '</p><table><tbody><tr><td>c</td></tr></tbody></table>' }, g))),
-    U.sectionsEl('REC', gs.map((g) => Object.assign({ kids: [w.wgEl('p', { class: 'x' }, g.key), w.wgEl('table', null, w.wgEl('tbody', null, w.wgEl('tr', null, w.wgEl('td', null, 'c'))))] }, g)))];
-  let [o, n] = mk(groups((g) => g));
-  const box = same('the sections', o, n);
+  const mk = (gs) => nodesOf(U.sectionsEl('REC', gs.map((g) => Object.assign({ kids: [w.wgEl('p', { class: 'x' }, g.key), w.wgEl('table', null, w.wgEl('tbody', null, w.wgEl('tr', null, w.wgEl('td', null, 'c'))))] }, g))));
+  const box = mk(groups((g) => g));
+  t.ok(box.querySelectorAll('details').length === 6 && box.querySelector('details > summary + p.x + table'), 'a group per entry, summary first, then its kids');
   t.ok(box.querySelectorAll('details[open]').length === 4 && box.querySelectorAll('details.edited').length === 2 && box.querySelectorAll('summary .edDot').length === 2, 'the first three open, the edited ones open and marked');
   // A kept state overrides the default, either way.
   const st = clear(); st['REC:a'] = false; st['REC:f'] = true;
-  [o, n] = mk(groups((g) => g));
-  const kept = same('with a state kept', o, n);
+  const kept = mk(groups((g) => g));
   t.ok(!kept.querySelector('[data-sec="REC:a"]').open && kept.querySelector('[data-sec="REC:f"]').open, 'the state kept wins');
   // A single node as kids, and none.
   const one = w.wgEl('div', { class: 'y' }, 'one');
@@ -48,11 +41,6 @@ module.exports = async (t) => {
   const hb = d.createElement('div'); w.wgSet(hb, U.sectionBar(), U.sectionsEl('H', hg.map((g) => Object.assign({ kids: w.wgEl('i', null, g.title) }, g))));
   H.inert(t, 'sections', hb, hostile.map((x) => x.trim()).filter((x) => !/\n/.test(x)));
   t.ok([...hb.querySelectorAll('details')].every((e, i) => e.dataset.sec === 'H:' + hostile[i]), 'keys held whole in data-sec');
-  // (the string form never escaped a count, which is always a number: the oracle gets numbers.)
-  hg.forEach((g, i) => { g.n = i; });
-  const ho = d.createElement('div'); ho.innerHTML = U.sectionsHtml('H', hg.map((g) => Object.assign({ html: '<i>' + w.escHtml(g.title) + '</i>' }, g)));
-  const hn = d.createElement('div'); w.wgSet(hn, U.sectionsEl('H', hg.map((g) => Object.assign({ kids: w.wgEl('i', null, g.title) }, g))));
-  t.ok(G.diff(G.sigOf(ho, L), G.sigOf(hn, L)) === null, 'hostile: the string and the nodes agree: ' + G.diff(G.sigOf(ho, L), G.sigOf(hn, L)));
   // The wiring.
   const st2 = clear();
   const body = d.createElement('div'); d.body.appendChild(body);

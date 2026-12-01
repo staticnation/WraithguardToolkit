@@ -433,7 +433,7 @@ pub fn journal(topic: &Value) -> Vec<Value> {
 }
 
 /// Whether a flags field (names joined with `|`) has a flag.
-fn has_flag(record: &Value, path: &str, name: &str) -> bool {
+pub(crate) fn has_flag(record: &Value, path: &str, name: &str) -> bool {
     let v = value_at(record, path).map(|v| text(Some(v))).unwrap_or_default();
     v.to_uppercase().replace(' ', "").split('|').any(|f| f == name.to_uppercase())
 }
@@ -780,28 +780,78 @@ pub fn enchant_capacity(tag: &str, key: &str, record: &Value, cost: Option<i64>,
     Vec::new()
 }
 
+/// The land under a point, the Construction Set's way: `heights` (65 rows of 65, row 0 the south edge) read
+/// bilinearly at the point's place in its cell (8192 units square).
+pub fn land_height_at(heights: &[Vec<f64>], x: f64, y: f64) -> f64 {
+    let step = 8192.0 / 64.0;
+    let cx = (x / step).clamp(0.0, 64.0);
+    let cy = (y / step).clamp(0.0, 64.0);
+    let (c0, r0) = ((cx as usize).min(63), (cy as usize).min(63));
+    let (fx, fy) = (cx - c0 as f64, cy - r0 as f64);
+    heights[r0][c0] * (1.0 - fx) * (1.0 - fy) + heights[r0][c0 + 1] * fx * (1.0 - fy) + heights[r0 + 1][c0] * (1.0 - fx) * fy + heights[r0 + 1][c0 + 1] * fx * fy
+}
+
+/// What the Construction Set's "Fix invalid points" (FUN_00552cb0) finds of an exterior point against the land
+/// under it. The one place the rule is written: Verify's report and "Fix all path grids" both ask it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LandFate {
+    /// On or above the land at or above sea level, or above the land at any height: left alone.
+    Fine,
+    /// On or above the land (`land <= z`) and below sea level (`z < 0`): removed.
+    Sea { land: f64 },
+    /// Under the land (`z < land`): removed when the land is at or below sea level (`land <= 0`), else raised to
+    /// the land + 5.
+    Buried { land: f64, depth: f64 },
+}
+
+impl LandFate {
+    /// The fate of a point at height `z` under land at `land`.
+    pub fn of(z: f64, land: f64) -> LandFate {
+        if land <= z {
+            if z < 0.0 { LandFate::Sea { land } } else { LandFate::Fine }
+        } else {
+            LandFate::Buried { land, depth: land - z }
+        }
+    }
+
+    /// Whether the point is removed.
+    pub fn removes(self) -> bool {
+        match self {
+            LandFate::Fine => false,
+            LandFate::Sea { .. } => true,
+            LandFate::Buried { land, .. } => land <= 0.0,
+        }
+    }
+
+    /// The height the point is raised to, when it is raised.
+    pub fn raised_to(self) -> Option<f64> {
+        match self {
+            LandFate::Buried { land, .. } if land > 0.0 => Some(land + 5.0),
+            _ => None,
+        }
+    }
+}
+
+/// Whether an interior point at `z` is under the cell's water (`level`, strictly): removed.
+pub fn is_under_water(z: f64, level: f64) -> bool {
+    z < level
+}
+
 /// An exterior path grid's points the Construction Set's Tools > "Fix invalid points" (FUN_00552cb0) changes
 /// because of the land (`heights`: 65 rows of 65, row 0 the south edge; read bilinearly). With `land` the height
 /// under the point: a point at or above the land (`land <= z`) is removed when it is below sea level (`z < 0`); a
 /// point under the land (`z < land`) is removed when the land is at or below sea level (`land <= 0`), else raised to
 /// the land + 5. A point above the land and at or above sea level is left alone, however high.
 pub fn fix_invalid_points(tag: &str, key: &str, points: &[Value], heights: &[Vec<f64>]) -> Vec<Value> {
-    let step = 8192.0 / 64.0;
     let mut out = Vec::new();
     for (i, p) in points.iter().enumerate() {
         let c: Vec<f64> = p.as_array().into_iter().flatten().take(3).map(num).collect();
         let (x, y, z) = (c.first().copied().unwrap_or(0.0), c.get(1).copied().unwrap_or(0.0), c.get(2).copied().unwrap_or(0.0));
-        let cx = (x / step).clamp(0.0, 64.0);
-        let cy = (y / step).clamp(0.0, 64.0);
-        let (c0, r0) = ((cx as usize).min(63), (cy as usize).min(63));
-        let (fx, fy) = (cx - c0 as f64, cy - r0 as f64);
-        let h = heights[r0][c0] * (1.0 - fx) * (1.0 - fy) + heights[r0][c0 + 1] * fx * (1.0 - fy) + heights[r0 + 1][c0] * (1.0 - fx) * fy + heights[r0 + 1][c0 + 1] * fx * fy;
-        let message = if h <= z {
-            (z < 0.0).then(|| format!("point {i} is in the sea (z {}, below sea level, over land at {}): the Construction Set's Fix invalid points removes it", g(z), g(h)))
-        } else if h <= 0.0 {
-            Some(format!("point {i} is {:.0} units under the land, which is at or below sea level: the Construction Set's Fix invalid points removes it", h - z))
-        } else {
-            Some(format!("point {i} is {:.0} units under the land: the Construction Set's Fix invalid points raises it to the land + 5 ({})", h - z, g(h + 5.0)))
+        let message = match LandFate::of(z, land_height_at(heights, x, y)) {
+            LandFate::Fine => None,
+            LandFate::Sea { land } => Some(format!("point {i} is in the sea (z {}, below sea level, over land at {}): the Construction Set's Fix invalid points removes it", g(z), g(land))),
+            LandFate::Buried { land, depth } if land <= 0.0 => Some(format!("point {i} is {depth:.0} units under the land, which is at or below sea level: the Construction Set's Fix invalid points removes it")),
+            LandFate::Buried { land, depth } => Some(format!("point {i} is {depth:.0} units under the land: the Construction Set's Fix invalid points raises it to the land + 5 ({})", g(land + 5.0))),
         };
         if let Some(message) = message {
             out.push(finding("warning", "Path grid", tag, key, &format!("points.{i}"), message));
@@ -816,9 +866,100 @@ pub fn under_water(tag: &str, key: &str, points: &[Value], level: f64) -> Vec<Va
     points
         .iter()
         .enumerate()
-        .filter(|(_, p)| p.as_array().and_then(|c| c.get(2)).map(num).is_some_and(|z| z < level))
+        .filter(|(_, p)| p.as_array().and_then(|c| c.get(2)).map(num).is_some_and(|z| is_under_water(z, level)))
         .map(|(i, _)| finding("warning", "Path grid", tag, key, &format!("points.{i}"), format!("point {i} is under the cell's water ({}): the Construction Set's Fix invalid points removes it", g(level))))
         .collect()
+}
+
+/// What a path grid sits on, for [`fix_path_grid`].
+#[derive(Clone, Copy)]
+pub enum Surface<'a> {
+    /// An exterior's land heights (`None`: the cell has none, and the points are left, as the Construction Set does
+    /// when it cannot get a land height).
+    Land(Option<&'a [Vec<f64>]>),
+    /// An interior's water height (`None`: it has no water).
+    Water(Option<f64>),
+}
+
+/// A path grid after the Construction Set's "Fix invalid points".
+#[derive(Clone, Debug, PartialEq)]
+pub struct FixedGrid {
+    pub points: Vec<[i64; 3]>,
+    /// Links `[from, to]`, one way each, by index into `points`.
+    pub edges: Vec<[usize; 2]>,
+    /// Points removed (invalid, duplicate or unconnected).
+    pub removed: usize,
+    /// Points raised to the land + 5 and kept (one then removed as a duplicate or unconnected counts as removed).
+    pub raised: usize,
+    /// "empty" or "over 2000": the grid is only warned about and left as it is.
+    pub warning: Option<&'static str>,
+}
+
+impl FixedGrid {
+    /// Points the fix changed: removed and raised, as the Construction Set counts them.
+    pub fn count(&self) -> usize {
+        self.removed + self.raised
+    }
+}
+
+/// The Construction Set's "Fix invalid points" (FUN_00552cb0) on one path grid, the one function Verify's report
+/// and "Fix all path grids" share (they differ only in what they do with the answer). In order: the point against
+/// its surface ([`LandFate`], [`is_under_water`]); exact duplicates of an earlier point (the first stays, the raised
+/// height counts); then the points no link leaves toward a point that stays (one pass, after the others). An
+/// empty grid, or one over 2000 points, only gets a warning. Heights are whole numbers, as the plugin holds them.
+pub fn fix_path_grid(points: &[[i64; 3]], edges: &[[usize; 2]], surface: Surface) -> FixedGrid {
+    let mut grid = FixedGrid { points: points.to_vec(), edges: edges.to_vec(), removed: 0, raised: 0, warning: None };
+    if points.is_empty() || points.len() > 2000 {
+        grid.warning = Some(if points.is_empty() { "empty" } else { "over 2000" });
+        return grid;
+    }
+    let mut gone = vec![false; points.len()];
+    let mut pts = points.to_vec();
+    for (i, p) in pts.iter_mut().enumerate() {
+        match surface {
+            Surface::Land(Some(heights)) => {
+                let fate = LandFate::of(p[2] as f64, land_height_at(heights, p[0] as f64, p[1] as f64));
+                if fate.removes() {
+                    gone[i] = true;
+                } else if let Some(z) = fate.raised_to() {
+                    p[2] = z.round_ties_even() as i64;
+                }
+            }
+            Surface::Land(None) => {}
+            Surface::Water(Some(level)) => gone[i] = is_under_water(p[2] as f64, level),
+            Surface::Water(None) => {}
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (i, p) in pts.iter().enumerate() {
+        if !gone[i] && !seen.insert(*p) {
+            gone[i] = true;
+        }
+    }
+    let mut linked = vec![false; points.len()];
+    for e in edges {
+        if e[0] < gone.len() && e[1] < gone.len() && !gone[e[0]] && !gone[e[1]] {
+            linked[e[0]] = true;
+        }
+    }
+    for (i, l) in linked.iter().enumerate() {
+        if !gone[i] && !l {
+            gone[i] = true;
+        }
+    }
+    let mut at = vec![usize::MAX; points.len()];
+    let mut n = 0;
+    for (i, g) in gone.iter().enumerate() {
+        if !g {
+            at[i] = n;
+            n += 1;
+        }
+    }
+    grid.removed = gone.iter().filter(|g| **g).count();
+    grid.raised = pts.iter().zip(points).enumerate().filter(|(i, (a, b))| !gone[*i] && a != b).count();
+    grid.edges = edges.iter().filter(|e| e[0] < at.len() && e[1] < at.len() && at[e[0]] != usize::MAX && at[e[1]] != usize::MAX).map(|e| [at[e[0]], at[e[1]]]).collect();
+    grid.points = pts.into_iter().enumerate().filter(|(i, _)| !gone[*i]).map(|(_, p)| p).collect();
+    grid
 }
 
 /// A live reference to an NPC base, as the load order's world holds it.
@@ -1942,6 +2083,55 @@ mod world_tests {
         assert!(msg(fix_invalid_points("PGRD", "c", &[json!([0, 0, -5])], &land(0.0)))[0].ends_with("removes it"));
         // A point 10 units under the land is a warning now (it was inside the old 16 margin).
         assert_eq!(fix_invalid_points("PGRD", "c", &[json!([0, 0, 90])], &land(100.0)).len(), 1);
+    }
+
+    /// The one rule behind Verify's report and "Fix all path grids": each rule of the Construction Set's
+    /// "Fix invalid points" on `fix_path_grid`, and its verdict on every point the same as the report's.
+    #[test]
+    fn fix_path_grid_applies_each_rule_and_agrees_with_the_report() {
+        let flat = |h: f64| vec![vec![h; 65]; 65];
+        let ring = |n: usize| -> Vec<[usize; 2]> { (0..n).flat_map(|i| [[i, (i + 1) % n], [(i + 1) % n, i]]).collect() };
+        // Sea (land <= z < 0): removed. Under land at or below sea level: removed. Under land above it: land + 5.
+        // Above the land and at or above sea level: left, however high.
+        let sea = flat(-50.0);
+        let pts = [[10, 10, -10], [10, 10, 0], [10, 10, 9000], [10, 10, -80], [10, 10, -50]];
+        let got = fix_path_grid(&pts, &ring(5), Surface::Land(Some(&sea)));
+        assert_eq!(got.points, vec![[10, 10, 0], [10, 10, 9000]], "{got:?}");
+        assert_eq!((got.removed, got.raised), (3, 0));
+        let hill = flat(100.0);
+        let got = fix_path_grid(&[[10, 10, 50], [10, 10, 100], [10, 10, 200]], &ring(3), Surface::Land(Some(&hill)));
+        assert_eq!((got.points.clone(), got.raised, got.removed), (vec![[10, 10, 105], [10, 10, 100], [10, 10, 200]], 1, 0));
+        // Land at exactly 0 and a point under it: removed.
+        assert_eq!(fix_path_grid(&[[1, 1, -5], [2, 2, 5]], &ring(2), Surface::Land(Some(&flat(0.0)))).removed, 1 + 1);
+        // No land height: the points stay (the Construction Set warns and leaves them).
+        assert_eq!(fix_path_grid(&[[1, 1, -500], [2, 2, 5]], &ring(2), Surface::Land(None)).count(), 0);
+        // Interior with water: strictly below goes; at the water stays; no water: nothing.
+        let got = fix_path_grid(&[[0, 0, -21], [1, 1, -20], [2, 2, 5]], &ring(3), Surface::Water(Some(-20.0)));
+        assert_eq!(got.points, vec![[1, 1, -20], [2, 2, 5]]);
+        assert_eq!(fix_path_grid(&[[0, 0, -999], [1, 1, 5]], &ring(2), Surface::Water(None)).count(), 0);
+        // Duplicates: the first stays; the raised height counts (two points meeting at the land + 5).
+        let got = fix_path_grid(&[[5, 5, 7], [5, 5, 7], [9, 9, 9], [5, 5, 20]], &ring(4), Surface::Water(None));
+        assert_eq!(got.points, vec![[5, 5, 7], [9, 9, 9], [5, 5, 20]]);
+        let got = fix_path_grid(&[[5, 5, 105], [5, 5, 50], [9, 9, 150]], &ring(3), Surface::Land(Some(&hill)));
+        assert_eq!((got.points.len(), got.removed, got.raised), (2, 1, 0), "the raised point met the first and is the duplicate: {got:?}");
+        // Unconnected: a point no link leaves toward a point that stays goes, after the others (one pass), and the
+        // links are renumbered.
+        let got = fix_path_grid(&[[0, 0, 1], [1, 1, 1], [2, 2, 1], [3, 3, 1]], &[[0, 1], [1, 0]], Surface::Water(None));
+        assert_eq!((got.points, got.edges), (vec![[0, 0, 1], [1, 1, 1]], vec![[0, 1], [1, 0]]));
+        let got = fix_path_grid(&[[0, 0, -9], [1, 1, 1], [2, 2, 1]], &[[0, 1], [1, 0], [1, 2], [2, 1]], Surface::Water(Some(0.0)));
+        assert_eq!((got.points, got.edges), (vec![[1, 1, 1], [2, 2, 1]], vec![[0, 1], [1, 0]]));
+        // Empty and over 2000: a warning, nothing changed.
+        let big: Vec<[i64; 3]> = (0..2001).map(|i| [i, 0, -9]).collect();
+        let (empty, huge) = (fix_path_grid(&[], &[], Surface::Water(Some(0.0))), fix_path_grid(&big, &[], Surface::Water(Some(0.0))));
+        assert_eq!((empty.warning, empty.count(), huge.warning, huge.count(), huge.points.len()), (Some("empty"), 0, Some("over 2000"), 0, 2001));
+        // The report and the fix tell the same points: the ones the report names are the ones the verdict does not leave.
+        for h in [100.0, -50.0, 0.0] {
+            let heights = flat(h);
+            let pts = [[3, 3, -80], [3, 3, -10], [3, 3, 0], [3, 3, 50], [3, 3, 150], [3, 3, 9000]];
+            let said: Vec<usize> = fix_invalid_points("PGRD", "c", &pts.iter().map(|p| json!(p)).collect::<Vec<_>>(), &heights).iter().map(|f| f["path"].as_str().unwrap().trim_start_matches("points.").parse().unwrap()).collect();
+            let verdict: Vec<usize> = (0..pts.len()).filter(|&i| LandFate::of(pts[i][2] as f64, land_height_at(&heights, 3.0, 3.0)) != LandFate::Fine).collect();
+            assert_eq!(said, verdict, "land at {h}");
+        }
     }
 
     #[test]

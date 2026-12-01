@@ -674,6 +674,23 @@ impl Session {
         Some(self.id_holders("CELL", want))
     }
 
+    /// An interior cell's water as one plugin has it: `(has the water flag, water height)`, from the plugin's
+    /// framing (the cell's `DATA` flags and `WHGT`, no reference parsed), else from its CELL records. `None`:
+    /// the plugin has no interior of that name (`want`: lower case).
+    pub fn cell_water(&self, plugin: &str, want: &str) -> Option<(bool, f64)> {
+        let low = plugin.to_lowercase();
+        if self.from_files
+            && let Some((_, path)) = self.paths.get(&low)
+            && let Ok(got) = with_file_bytes(path, |raw| Ok(cell_water_of(raw, want)))
+        {
+            return got;
+        }
+        let rec = self.records(plugin, "CELL").get(want).cloned()?;
+        let flags = rec.get("data").and_then(|d| d.get("flags")).map(|f| f.to_string().to_uppercase()).unwrap_or_default();
+        let height = rec.get("water_height").and_then(Value::as_f64).unwrap_or(0.0);
+        Some((flags.contains("HAS_WATER"), height))
+    }
+
     /// Each plugin's records of a tag, in load order (`records` for all of them, the unread
     /// ones read on several threads: `warm`).
     pub fn records_all(&self, tag: &str) -> Vec<Arc<IndexMap<String, Value>>> {
@@ -1232,6 +1249,35 @@ pub(crate) fn cell_name_of(raw: &[u8], want: &str) -> Option<String> {
     found
 }
 
+/// An interior's water in a plugin's bytes, from framing alone: the last interior cell named `want` (lower
+/// case, ASCII), as `(water flag, height)`.
+pub(crate) fn cell_water_of(raw: &[u8], want: &str) -> Option<(bool, f64)> {
+    let mut found = None;
+    for (tag, body) in crate::frames::records(raw) {
+        if tag != b"CELL" {
+            continue;
+        }
+        let (mut name, mut data, mut level): (Option<&[u8]>, Option<&[u8]>, Option<&[u8]>) = (None, None, None);
+        for (sub, bytes) in crate::frames::subrecords(body) {
+            match sub {
+                b"NAME" if name.is_none() => name = Some(bytes),
+                b"DATA" if data.is_none() => data = Some(bytes),
+                b"WHGT" if level.is_none() => level = Some(bytes),
+                _ => {}
+            }
+        }
+        let Some(d) = data.filter(|d| d.len() >= 4) else { continue };
+        let flags = u32::from_le_bytes([d[0], d[1], d[2], d[3]]);
+        let n = name.unwrap_or(&[]);
+        let n = &n[..n.iter().position(|&b| b == 0).unwrap_or(n.len())];
+        if flags & 1 != 0 && n.is_ascii() && n.eq_ignore_ascii_case(want.as_bytes()) {
+            let h = level.filter(|l| l.len() >= 4).map_or(0.0, |l| f32::from_le_bytes([l[0], l[1], l[2], l[3]]) as f64);
+            found = Some((flags & 2 != 0, h));
+        }
+    }
+    found
+}
+
 /// The tags whose records are keyed by their first `NAME` subrecord alone (the id, as
 /// `record_key` reads `id`).
 const NAME_KEYED: [&str; 32] = [
@@ -1327,6 +1373,26 @@ mod cell_keys_tests {
         let mut got: Vec<&str> = keys.iter().map(String::as_str).collect();
         got.sort();
         assert_eq!(got, vec!["(-2, -9)", "(-3, -2)", "vivec, arena"]);
+    }
+
+    /// An interior's water from the framing: the flag and `WHGT`, the last cell of the name, no exterior.
+    #[test]
+    fn an_interiors_water_is_read_from_the_framing() {
+        let with_water = |name: &str, flags: u32, level: f32| {
+            let mut body = sub(b"NAME", &[name.as_bytes(), &[0]].concat());
+            body.extend(sub(b"DATA", &[flags.to_le_bytes().to_vec(), vec![0; 8]].concat()));
+            body.extend(sub(b"WHGT", &level.to_le_bytes()));
+            record(b"CELL", &body)
+        };
+        let mut raw = with_water("Vault", 3, -20.5);
+        raw.extend(with_water("Dry", 1, 7.0));
+        raw.extend(cell("Vault", 1, 0, 0));
+        raw.extend(with_water("Wet Exterior", 2, 9.0));
+        assert_eq!(super::cell_water_of(&raw[..raw.len() - with_water("Wet Exterior", 2, 9.0).len()], "vault"), Some((false, 0.0)), "the later Vault, without water, is the one");
+        raw.truncate(with_water("Vault", 3, -20.5).len() + with_water("Dry", 1, 7.0).len());
+        assert_eq!(super::cell_water_of(&raw, "vault"), Some((true, -20.5)));
+        assert_eq!(super::cell_water_of(&raw, "dry"), Some((false, 7.0)));
+        assert_eq!(super::cell_water_of(&raw, "wet exterior"), None);
     }
 }
 

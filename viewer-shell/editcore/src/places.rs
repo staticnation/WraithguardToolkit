@@ -1008,31 +1008,12 @@ impl Editor {
             return json!({"key": key, "grid": grid_v, "points": [], "edges": [], "plugins": [], "queued": false, "new": false, "granularity": 1024});
         };
         let rec = self.pathgrid_record(&found);
-        let points: Vec<Value> = rec.get("points").and_then(Value::as_array).cloned().unwrap_or_default();
+        let (locs, links) = pathgrid_geometry(&rec);
+        let edges: Vec<Value> = links.iter().map(|e| json!(e)).collect();
         let int = |v: Option<&Value>| v.and_then(|x| x.as_f64().or_else(|| pyval::float_of(&pyval::str_of(x)))).map(|f| f as i64).unwrap_or(0);
-        let counts: Vec<i64> = points.iter().map(|p| int(p.get("connection_count"))).collect();
-        let expected = counts.iter().sum::<i64>().max(0) as usize;
-        let targets = connections(rec.get("connections").unwrap_or(&Value::Null), expected);
-        let mut edges = Vec::new();
-        let mut at = 0usize;
-        for (i, n) in counts.iter().enumerate() {
-            let n = (*n).max(0) as usize;
-            for t in targets.iter().skip(at).take(n) {
-                if *t >= 0 && (*t as usize) < points.len() {
-                    edges.push(json!([i, t]));
-                }
-            }
-            at += n;
-        }
         let granularity = rec.get("data").and_then(|d| d.get("granularity")).map(|g| int(Some(g))).filter(|g| *g != 0).unwrap_or(1024);
         let queued = found.new || self.queue.fields().get(&(found.record_type.clone(), found.key.clone())).is_some_and(|c| !c.is_empty());
-        let locs: Vec<Value> = points
-            .iter()
-            .map(|p| {
-                let l = p.get("location").and_then(Value::as_array).cloned().unwrap_or_else(|| vec![json!(0), json!(0), json!(0)]);
-                Value::Array(l.iter().map(|v| json!(int(Some(v)))).collect())
-            })
-            .collect();
+        let locs: Vec<Value> = locs.iter().map(|l| json!(l)).collect();
         json!({
             "key": key, "grid": grid_v, "points": locs, "edges": edges,
             "plugins": found.versions.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>(),
@@ -1140,6 +1121,35 @@ impl Editor {
         }
         self.pathgrid_view(cell)
     }
+}
+
+/// A path grid record's points (`[x, y, z]`, whole numbers) and links (`[from, to]` by point index, one way
+/// each, those that name a point of the grid), as the record holds them.
+pub(crate) fn pathgrid_geometry(rec: &Value) -> (Vec<[i64; 3]>, Vec<[usize; 2]>) {
+    let points: Vec<Value> = rec.get("points").and_then(Value::as_array).cloned().unwrap_or_default();
+    let int = |v: Option<&Value>| v.and_then(|x| x.as_f64().or_else(|| pyval::float_of(&pyval::str_of(x)))).map(|f| f as i64).unwrap_or(0);
+    let counts: Vec<i64> = points.iter().map(|p| int(p.get("connection_count"))).collect();
+    let expected = counts.iter().sum::<i64>().max(0) as usize;
+    let targets = connections(rec.get("connections").unwrap_or(&Value::Null), expected);
+    let mut edges = Vec::new();
+    let mut at = 0usize;
+    for (i, n) in counts.iter().enumerate() {
+        let n = (*n).max(0) as usize;
+        for t in targets.iter().skip(at).take(n) {
+            if *t >= 0 && (*t as usize) < points.len() {
+                edges.push([i, *t as usize]);
+            }
+        }
+        at += n;
+    }
+    let locs = points
+        .iter()
+        .map(|p| {
+            let l = p.get("location").and_then(Value::as_array).cloned().unwrap_or_else(|| vec![json!(0), json!(0), json!(0)]);
+            [int(l.first()), int(l.get(1)), int(l.get(2))]
+        })
+        .collect();
+    (locs, edges)
 }
 
 #[cfg(test)]

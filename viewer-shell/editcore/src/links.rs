@@ -50,6 +50,8 @@ pub const ANSWERS: &[&str] = &[
     "editDuplicateCell",
     "editPathgrid",
     "editPathgridSet",
+    "editPathgridsTest",
+    "editPathgridsFix",
     "editSearch",
     "editSearchAll",
     "editReplaceAll",
@@ -384,6 +386,14 @@ impl Links {
                 }
                 let dialogue_ms = t.elapsed().as_millis() as u64 - ids_ms - settings_ms;
                 *self.verify_parts.lock().unwrap_or_else(|p| p.into_inner()) = [wait_ms, ids_ms, settings_ms, dialogue_ms];
+            }));
+        } else if name == "editPathgridsTest" || name == "editPathgridsFix" {
+            // Every plugin's PGRD (their own type, on threads), and the keys of the lands and the
+            // cells that tell which plugin holds an exterior's land or an interior's water: the
+            // lands and cells themselves are not read.
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.session.warm(&["PGRD"]);
+                self.session.warm_ids(&["LAND", "CELL"]);
             }));
         } else if name == "editLandPending" {
             // Only when the patch has landscape changes, which are looked up in every plugin's LAND.
@@ -1259,6 +1269,8 @@ pub fn answer(ed: &mut Editor, name: &str, body: &str, ctx: &Ctx) -> Res<Answer>
             };
             Json(edit(ed.set_pathgrid(&cell, points, edges))?)
         }
+        "editPathgridsTest" => Json(ed.test_all_pathgrids()),
+        "editPathgridsFix" => Json(edit(ed.fix_all_pathgrids())?),
         "editSearch" => {
             let req = body_of(body)?;
             let tag = req.get("tag").and_then(Value::as_str).filter(|t| !t.trim().is_empty());

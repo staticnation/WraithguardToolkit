@@ -118,6 +118,11 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Test and Fix all path grids**, as the Construction Set's (path grid mode's menu; `editPathgridsTest`,
+  `editPathgridsFix`, `pathgrids_all.rs`): every cell's winning path grid in the load order, by the same rule as F11
+  and Verify (one function, `verify.rs` `fix_path_grid`). The test counts and changes nothing; the fix asks first
+  (how many grids, from which plugins), then queues every changed grid into the patch as one undo step. Test:
+  `editor/pathgrid_all.test.js`; `probe_pathgrids_all.rs` times it (619 synthetic plugins: test 2-3 s, fix 9 s).
 - **Deleted records are written as the Construction Set writes them** (`plugin.rs` `cs_stub`; `r3.md` 1). A record a
   master or an earlier plugin has, deleted by the patch: NAME and DELE only (SKIL and MGEF their INDX; a topic NAME,
   DATA and DELE, its DATA one byte as the game's own files have it where the CS writes four; scripts and land
@@ -236,7 +241,9 @@
 - **The build summary is built with DOM calls** (slice A of the record and reference dialogs' chain, Static's
   split of 2026-11-30, D6-D8): `WgUI.sectionsEl` beside the old string builder until the record dialog's last slice.
   The reference dialog next (slice B, `drawRef`, `doorInputs`): a field's path no longer goes into an attribute
-  unescaped. 151 known places (was 153). Tests: `editor/ref_dom.test.js` (22 `ref_*` goldens), `editor/sections_dom.test.js` (the string and node forms side by side), ten new
+  unescaped. Then the record dialog (C1, C2: its inputs, list tables, forms and frame), and the string
+  builders (`sectionsHtml`, `input`, `listTable`, `fieldRows`, `WgForms.html`) are gone. 150 known places (was 153).
+  Tests also `editor/record_dom.test.js` (108 `rec_*` goldens recorded on the old code). Tests: `editor/ref_dom.test.js` (22 `ref_*` goldens), `editor/sections_dom.test.js` (the string and node forms side by side), ten new
   `build_draw_*` goldens recorded on the old code.
 - **Slice 1: markup built with calls** (`ui/src/04_dom.js`, listed in `ui/ORDER` after `04_tx_markup.js`;
   `editor/harness.js` loads it for every test page; `editor/dom_helpers.test.js`). `wgEl` makes an element

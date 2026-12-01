@@ -833,6 +833,8 @@ const WgUI={
         {head:'Path grid'},
         {label:WgPath.on? 'Leave path grid mode' : 'Path grid mode', act:()=>WgPath.toggle()},
         {label:'Fix invalid points (F11)', title:'The Construction Set\'s FixInvalidPoints on the cell on screen\'s grid: points in the sea or under the sea floor removed, points under the land raised to it + 5, an interior\'s below its water removed, exact duplicates and unlinked points removed (Ctrl+Z undoes)', act:()=>WgPath.fixInvalid()},
+        {label:'Test all path grids…', title:'The Construction Set\'s Test/Fix all path grids, as a count only: every path grid of the load order (each cell\'s winning one) the Fix invalid points rules would change, and how many points. Changes nothing', act:()=>WgPath.testAll()},
+        {label:'Fix all path grids…', title:'The Construction Set\'s Test/Fix all path grids: Fix invalid points on every cell\'s grid in the load order, asked first with the count and the plugins whose grids go into the patch. One change (Undo takes it back); nothing is saved', act:()=>WgPath.fixAll()},
         {label:'Drop the queued path grids of the loaded cells', act:()=>WgPath.revertAll()},
         {label:'Points from the navmesh (one per polygon)', title:'The cell on screen\'s grid made from OpenMW\'s navmesh, one for one: a point at the middle of each walkable polygon (the Navmesh overlay\'s actor size), linked wherever the mesh joins two polygons. Replaces the grid (Ctrl+Z undoes)', act:()=>WgPath.fromNavmesh()},
         {label:'Navmesh overlay (Tools)', checked:!!(typeof WgTools==='object' && WgTools.ovl.navmesh), act:()=>{
@@ -1139,19 +1141,6 @@ const WgUI={
     });
   },
 
-  /** The same, as a string (`g.html`): the record and reference dialogs, until they are converted
-   *  (DOM-API-PLAN.md, slices B and C2). */
-  sectionsHtml(scope, groups){
-    const st=this.state().sections;
-    return groups.map((g,i)=>{
-      const k=scope+':'+g.key;
-      const open= (k in st)? st[k] : (i<3 || g.edited);
-      return '<details class="edSec'+(g.edited? ' edited' : '')+'" data-sec="'+escHtml(k)+'"'+(open? ' open' : '')+'>'+
-        '<summary title="Fold or open">'+escHtml(g.title)+(g.n!=null? ' <span class="from">'+g.n+'</span>' : '')+
-        (g.edited? ' <span class="edDot" title="Changes are waiting here">●</span>' : '')+'</summary>'+g.html+'</details>';
-    }).join('');
-  },
-
   wireSections(body){
     const st=this.state().sections;
     body.querySelectorAll('details.edSec').forEach(d=>d.addEventListener('toggle', ()=>{
@@ -1166,13 +1155,6 @@ const WgUI={
       wgEl('input', {class:'fld', id:'edFieldFilter', placeholder:'Find a field…', spellcheck:'false', title:'Shows the fields whose name or value has this in it, their groups opened'}),
       wgEl('button', {class:'btn dim ic', 'data-secall':'1', title:'Open every group'}, '⊞'),
       wgEl('button', {class:'btn dim ic', 'data-secall':'0', title:'Fold every group'}, '⊟'));
-  },
-
-  /** The same, as a string: the record and reference dialogs, until they are converted (slices B and C2). */
-  sectionBarHtml(){
-    return '<div class="edSecBar"><input class="fld" id="edFieldFilter" placeholder="Find a field…" spellcheck="false" title="Shows the fields whose name or value has this in it, their groups opened">'+
-      '<button class="btn dim ic" data-secall="1" title="Open every group">⊞</button>'+
-      '<button class="btn dim ic" data-secall="0" title="Fold every group">⊟</button></div>';
   },
 
   wireSectionBar(body){

@@ -579,6 +579,56 @@ const WgPath={
     toast('Fixed '+n+' path grid point'+(n===1? '' : 's'),'ok',3500);
   },
 
+  /** What the engine's count of the load order's path grids says, in the Construction Set's words (`editPathgridsTest`
+   *  / `editPathgridsFix`: `message`, `changed` grids, `points`, `removed`, `raised`, `empty`, `over2000`). */
+  allWords(r){
+    const n=r.changed|0;
+    let t=r.message||'';
+    if(n) t+=' ('+r.points+' point'+(r.points===1? '' : 's')+': '+r.removed+' removed, '+r.raised+' raised)';
+    const w=[];
+    if(r.empty) w.push(r.empty+' empty');
+    if(r.over2000) w.push(r.over2000+' over 2000 points');
+    if(w.length) t+='. Only warned about, left as they are: '+w.join(', ');
+    return t;
+  },
+
+  /** Tools > Test all path grids, dry run: every path grid of the load order (each cell's winning one, the patch's
+   *  changes over it), what "Fix invalid points" would do to it, counted. Touches nothing. */
+  async testAll(){
+    const E=this.E();
+    if(!E.canEdit()) return toast('Testing the path grids needs the Editor open on an OpenMW setup (see Messages)','warn',5000);
+    let r;
+    try{ r=await E.ask('editPathgridsTest', {}); }
+    catch(e){ toast(String(e.message||e),'err',5000); return null; }
+    toast(this.allWords(r), r.changed? 'warn' : 'ok', 8000);
+    return r;
+  },
+
+  /** Fix all path grids, as the Construction Set's: the dry run's counts, a question naming how many grids
+   *  from which plugins go into the patch, then every changed grid fixed as one change (Undo takes it back
+   *  whole; nothing is saved) and the loaded cells' grids read again. */
+  async fixAll(){
+    const E=this.E();
+    if(!E.canEdit()) return toast('Fixing the path grids needs the Editor open on an OpenMW setup (see Messages)','warn',5000);
+    let r;
+    try{ r=await E.ask('editPathgridsTest', {}); }
+    catch(e){ toast(String(e.message||e),'err',5000); return null; }
+    if(!r.changed){ toast(this.allWords(r),'ok',5000); return r; }
+    const list=r.plugins||[], shown=list.slice(0,8).map(p=>p.plugin+' ('+p.grids+')');
+    const from=shown.join(', ')+(list.length>8? ' and '+(list.length-8)+' more plugin'+(list.length-8===1? '' : 's') : '');
+    const ok=await wgConfirm(this.allWords(r)+'.\n\n'+r.changed+' path grid'+(r.changed===1? '' : 's')+' will go into the patch, from: '+from+
+      '.\n\nA grid a plugin has becomes the patch\'s. This is one change: Undo takes it all back. Nothing is saved.', 'Fix all path grids');
+    if(!ok) return null;
+    let done;
+    try{ done=await E.ask('editPathgridsFix', {}); }
+    catch(e){ toast(String(e.message||e),'err',5000); return null; }
+    toast(done.message+' ('+done.points+' point'+(done.points===1? '' : 's')+')','ok',6000);
+    this.undoStack=[]; this.redoStack=[]; this.sel=[];
+    E.refreshPending();
+    if(this.on) await this.load();
+    return done;
+  },
+
   /** Drops the queued grid of the cells in view (Wraithguard's copy comes back). */
   async revertAll(){
     for(const spec of this.grids.keys()){

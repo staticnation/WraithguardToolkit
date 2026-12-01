@@ -312,7 +312,18 @@ Until one is decided, do not do the work that depends on it.
   They share `E.input`, so the inputs, `listTable`, `fieldRows`/`fieldGroups` and `WgForms.html` go in one slice,
   with a string-versus-node oracle in the test (Pattern 7).
 
+- **D9 (open, not decided; two old-code quirks C1 kept, C2 still has):** (a) *the textarea's leading newline:* the
+  old HTML parser dropped one newline that began a text box's text, so `inputEl` strips one (`\n`, `\r\n` or `\r`)
+  to match the goldens; as a DOM value that newline would be kept. Keeping the strip means a field whose text
+  begins with a newline shows without it, and a change sent back loses it; keeping it exactly as the old page did
+  is the no-change choice, dropping the strip is a behaviour fix with its own test. (b) *`data-c`:* the old code
+  left a list column's name unescaped in `data-c`; the node builder holds it whole (the names are fixed by the
+  engine, so not reachable from a mod). Nothing changes on screen for ordinary names; listed so Static can say
+  whether the first quirk stays.
+
 ## Next, in this order
+
+**Next: Phase 3** (below). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
 
 **Phase 1.** Slice 1 is done (above). **0b (optional,
 needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
@@ -335,12 +346,11 @@ the four slices below (D6), done in this order, one patch each:
   `fieldRowsEl` and `WgForms.el` beside the string `input`, `listTable`, `fieldRows` and `WgForms.html`
   (`53_wg_record_forms.js`), converted together because they share `E.input`; `record_dom.test.js` keeps the string
   builders as the oracle and compares string against node (Pattern 7).
-- **C2, the record dialog's frame (next):** `drawRecord`'s own `h` (the header rows, hints, button row, copy row, the
-  `INFO` result div) and the `.edAllFields` wrapper, on `sectionsEl`, `sectionBar`, `fieldRowsEl`, `inputEl` and
-  `WgForms.el`. It then deletes the old string builders: `input`, `listTable`, `fieldRows`, `WgForms.html`,
-  `sectionsHtml`, `sectionBarHtml` (nothing else calls them: `grep`), and the oracle halves of `record_dom.test.js`
-  and `sections_dom.test.js`; the `rec_*` golden files (made on the string code in C1) are what C2 must leave
-  unchanged. `drawRecord`'s sink is the last one of this chain, so the baseline falls there.
+- **C2, the record dialog's frame (done 2026-11-30, see Done 12):** `drawRecord`'s own `h`, the `.edAllFields`
+  wrapper and the `INFO` result div built with calls on `sectionsEl`, the node `sectionBar`, `fieldRowsEl` and
+  `WgForms.el`; the old string builders (`input`, `listTable`, `fieldRows`, `WgForms.html`, `sectionsHtml`,
+  `sectionBarHtml`) deleted, with the oracle halves of `record_dom.test.js` and `sections_dom.test.js`. The
+  `sectionsHtml` chain (D6) is finished.
 
 **Phase 3: cover first (its own tests-only patch, passing on old code), then convert:** `60_wg_conflicts` (21, none
 reached), `52_wg_dialogue_views` (17), `61_wg_tools` (24), `48_wg_tools` (12), `73_wg_scripts` (10),
@@ -466,3 +476,4 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | 9 | 2026-11-30 | Slice A of the section chain (D6): the build summary (`50_wg_editor_build.js` `drawBuild`: hint, carries table, "Where it goes" with its select, input, chips, radios and state line) built with calls; `WgUI.sectionsEl` (nodes) beside `sectionsHtml`, the node `sectionBar` beside `sectionBarHtml` (the record and reference dialogs call the string forms until B and C2); `build_dom.test.js` gains 10 golden files (`build_draw_*`, made on the string code), `editor/sections_dom.test.js` (string-versus-node oracle, wiring) | 1 | 152 |
 | 10 | 2026-11-30 | Slice B of the section chain (D6): the reference dialog (`50_wg_editor_ref.js` `drawRef`: header rows, hints, the field table with its rows, vec rows and nudge buttons, bool, grid, number and text inputs; `doorInputs`: checkbox, datalist, number inputs, buttons) built with calls on `WgUI.sectionsEl` and the node `sectionBar`; `ref_dom.test.js` (22 golden files `ref_*`, made on the string code: ordinary, warning and queued, door with and without a destination, door without cells, new reference, every field shape, hostile strings; wiring checks). The old code left a field's path unescaped in `data-rpath` (paths are names the engine fixes, so not reachable from a mod); the DOM escapes it, and the test's hostile path is in a door field, which has no `data-rpath`, so no golden changed. The `:25` message sink in `openRef` is left | 1 | 151 |
 | 11 | 2026-11-30 | Slice C1 of the section chain (D6, D8): the record dialog's inputs and forms as nodes, beside the string builders `drawRecord` still calls (D7; no baseline place is converted until C2): `Editor.inputEl` (the six shapes: checkbox, select, box, input with range, step, `maxlength` and datalist, list, group note), `listTableEl` (thead, per-cell range marks, the 300-row cut, Add and remove), `fieldRowsEl`, `fieldGroups` unchanged (it builds no markup), and `WgForms.el` (every part shape: field, flag, enum, radio, group, grid, list, text, color, armor class, art and icon); each returns nodes (an array for `inputEl` and `listTableEl`, `null` for a type with no form). `record_dom.test.js`: 108 golden files `rec_*` made on the string code (every field shape, read-only, hostile, ranges, long lists, all 23 forms, queued and read-only forms, hostile forms) and the oracle (string versus node over those shapes, every form in seven modes, edge-whitespace text, selects, flags, 20 list shapes, hostile strings, the list state `_lists`). Kept as the old code had it: the HTML parser dropped one newline that began a text box's text, so `inputEl` does the same. The old code left a list column's name unescaped in `data-c` (names the engine fixes, so not reachable from a mod); the node builder holds it whole, and the oracle's hostile columns are tested on the nodes only | 0 | 151 |
+| 12 | 2026-11-30 | Slice C2 of the section chain (D6), the last of it: the record dialog's frame (`50_wg_editor_record.js` `drawRecord`: the Defined-in row, the whole, new, lossy and kept hints, the button row, the copy and rename row, the `.edAllFields` wrapper with its summary, the `INFO` result div) built with calls on `WgUI.sectionsEl`, the node `sectionBar`, `fieldRowsEl` and `WgForms.el`, set with one `wgSet`; the sink `body.innerHTML=h+...` is gone. Deleted, with no caller left (searched all of `src/`; the `this.input(` of `82_wg_htn.js` and `09_ui.js` are their own methods): `Editor.input`, `listTable`, `fieldRows`, `WgForms.html`, `WgUI.sectionsHtml`, `WgUI.sectionBarHtml`. `record_dom.test.js` and `sections_dom.test.js` lose their string-versus-node halves and keep the node-only checks (every shape and form builds, list state, ranges, the leading-newline rule, hostile cases through `H.inert`, wiring); the 108 `rec_*` golden files and all other goldens are unchanged | 1 | 150 |

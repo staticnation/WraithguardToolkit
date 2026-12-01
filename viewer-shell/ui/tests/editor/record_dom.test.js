@@ -1,11 +1,11 @@
-/* The record dialog's inputs and forms (src/50_wg_editor_record.js `input`, `listTable`, `fieldRows`;
-   src/53_wg_record_forms.js `WgForms.html`), DOM API slice C1 (DOM-API-PLAN.md):
+/* The record dialog's inputs, forms and frame (src/50_wg_editor_record.js `inputEl`, `listTableEl`, `fieldRowsEl`,
+   `drawRecord`; src/53_wg_record_forms.js `WgForms.el`), DOM API slices C1 and C2 (DOM-API-PLAN.md):
 
    1. the whole dialog, opened for each shape of field and each Construction Set form, kept as golden files
-      made on the string-built code (`rec_*`; `drawRecord`'s own frame is slice C2);
-   2. the node builders (`inputEl`, `listTableEl`, `fieldRowsEl`, `WgForms.el`) against the string builders
-      they sit beside until C2 (Pattern 7, the oracle): the same DOM over every shape, every form, queued and
-      read-only fields, and the hostile strings;
+      made on the string-built code (`rec_*`, recorded in C1 and unchanged by C2, which builds the frame
+      with nodes too; the string builders and their oracle are gone);
+   2. the node builders (`inputEl`, `listTableEl`, `fieldRowsEl`, `WgForms.el`) on their own: every shape,
+      every form, queued and read-only fields, list state, ranges, and the leading-newline rule;
    3. what the builders put on the page is text only (hostile ids, names, values, options, cells). */
 'use strict';
 const { page, EDITOR } = require('./harness');
@@ -153,63 +153,63 @@ module.exports = async (t) => {
   }
 
   /* ===================================================================================================
-     The oracle: the nodes the new builders make are the DOM of the string builders they sit beside.
+     The node builders on their own (the string builders they were made beside are gone; the `rec_*` golden
+     files above, made on the string code, are what they must keep matching).
      =================================================================================================== */
-  const parse = (html) => { const x = d.createElement('div'); x.innerHTML = html; return x; };
   const nodes = (n) => { const x = d.createElement('div'); w.wgSet(x, n); return x; };
-  const same = (label, html, n) => {
-    const a = parse(html), b = nodes(n);
-    const bad = G.diff(G.sigOf(a, L), G.sigOf(b, L));
-    t.ok(bad === null, label + ': ' + bad);
-    return b;
-  };
   const tagOf = (tag) => { E.record = { tag, id: 'x', plugins: null }; };
 
-  // input(), one field at a time
+  // inputEl(), one field at a time: every shape in every mode builds, and hostile text stays text
   const lone = [];
   for (const mode of ['plain', 'ro', 'hostile']) for (const f of shapes(mode)) lone.push([mode, f]);
-  let n1 = 0;
   for (const tag of ['GMST', 'NPC_', 'SCPT', 'FACT', 'MISC', 'ACTI']) {
     tagOf(tag);
     for (const [mode, f] of lone) {
-      E._lists = {}; const html = E.input(f); const oldLists = JSON.stringify(E._lists);
-      E._lists = {}; const nd = E.inputEl(f);
-      t.ok(JSON.stringify(E._lists) === oldLists, tag + ' ' + mode + ' ' + f.path + ': the list state is the same');
-      same(tag + ' ' + mode + ' ' + f.path, html, nd); n1++;
+      E._lists = {};
+      const b = nodes(E.inputEl(f));
+      t.ok(b.firstChild !== null, tag + ' ' + mode + ' ' + f.path + ': builds');
+      if (mode === 'hostile') H.inert(t, tag + ' input ' + f.path, b, []);
+      if (Array.isArray(f.value)) t.ok(E._lists[f.path] && Array.isArray(E._lists[f.path].list), tag + ' ' + f.path + ': the list state is kept');
     }
   }
   // number inputs: step, range, the bad mark, a title; an integer and a float, queued and not
   tagOf('NPC_');
-  for (const [path, kind, v, q] of [['data.level', 'int:0:1', 0, undefined], ['data.level', 'int:0:1', 70000, undefined], ['data.level', 'int:0:1', 1, 70001], ['data.rank', 'int', 255, 256], ['data.rank', 'int', 5, NaN],
-    ['name', 'str', 'N', undefined], ['script', 'str', '', undefined], ['icon', 'str', 'a', 'b'], ['data.weight', 'float', 0, undefined], ['data.weight', 'float', -1.5, 1e21], ['data.rank', 'int', 5, null]]) {
-    const f = F(path, kind, v); if (q !== undefined) f.queued = q;
-    same('number ' + path + ' ' + v + ' ' + q, E.input(f), E.inputEl(f));
+  {
+    const num = (path, kind, v, q) => { const f = F(path, kind, v); if (q !== undefined) f.queued = q; return nodes(E.inputEl(f)).querySelector('input'); };
+    t.ok(num('data.level', 'int:0:1', 70000).classList.contains('bad') && num('data.level', 'int:0:1', 70000).max === '65535' && num('data.level', 'int:0:1', 70000).step === '1', 'a number out of range is marked, with its range and step');
+    t.ok(!num('data.level', 'int:0:1', 1).classList.contains('bad') && num('data.level', 'int:0:1', 1, 70001).classList.contains('bad') && num('data.level', 'int:0:1', 1, 70001).value === '70001', 'a queued number is the one checked');
+    t.ok(num('data.weight', 'float', -1.5).step === 'any' && num('data.weight', 'float', -1.5).type === 'number', 'a float steps by any');
+    t.ok(num('name', 'str', 'N').type === 'text' && !num('name', 'str', 'N').hasAttribute('step') && num('name', 'str', 'N').getAttribute('data-path') === 'name', 'a text input is a plain text input');
   }
-  // text values with edge whitespace and newlines, in a one-line input and in a box
-  for (const s of ['', ' ', '\n', '\nlead', '\r\nlead', '\rlead', '\n\nlead', 'trail\n', 'a\r\nb', 'a\rb', ' pad ', '"', "'", '<', '&amp;', 'x'.repeat(60) + '\n\n', 'tab\there', ' nbsp']) {
-    for (const path of ['name', 'text', 'notes', 'data.weight']) {
-      const f = F(path, 'str', s); same('text ' + JSON.stringify(s) + ' in ' + path, E.input(f), E.inputEl(f));
-      const g = F(path, 'str', 'was', { queued: s }); same('queued text ' + JSON.stringify(s) + ' in ' + path, E.input(g), E.inputEl(g));
-    }
+  // text values with edge whitespace and newlines: kept as the old code drew them. The HTML parser dropped one
+  // newline that began a text box's text; the node does the same (an open item in DOM-API-PLAN.md, Decisions).
+  for (const [s, shown] of [['', ''], ['\nlead', 'lead'], ['\r\nlead', 'lead'], ['\rlead', 'lead'], ['\n\nlead', '\nlead'], ['trail\n', 'trail\n'], ['a\r\nb', 'a\nb'], [' pad ', ' pad '], ['<b>&amp;"\'', '<b>&amp;"\'']]) {
+    const f = F('text', 'str', s); const ta = nodes(E.inputEl(f)).querySelector('textarea');
+    t.ok(!ta || ta.value === shown, 'a text box shows ' + JSON.stringify(s) + ' as ' + JSON.stringify(ta && ta.value));
+    const g = F('name', 'str', 'was', { queued: s }); const inp = nodes(E.inputEl(g)).querySelector('input');
+    t.ok(/\n/.test(s) ? !inp : (inp && (/\r/.test(s) || inp.value === s)), 'a one-line input holds ' + JSON.stringify(s) + ' whole (a text with a newline is a box)');
   }
-  // a select whose current value is among the options twice, or not at all; options with a number
-  for (const [cur, opts] of [['a', ['a', 'b', 'a']], ['z', ['a', 'b']], ['', ['a', '']], [3, ['1', '3']], [null, ['x']], ['', ['b', ' b', 'b ']]]) {
-    const f = F('pick', 'str', cur, { options: opts }); same('select ' + cur + ' in ' + opts, E.input(f), E.inputEl(f));
-    const g = F('pick', 'str', 'a', { options: opts, queued: cur }); same('queued select ' + cur + ' in ' + opts, E.input(g), E.inputEl(g));
+  // a select whose current value is among the options twice, or not at all
+  {
+    const sel = (cur, opts) => nodes(E.inputEl(F('pick', 'str', cur, { options: opts }))).querySelector('select');
+    t.ok([...sel('z', ['a', 'b']).options].map((o) => o.text).join() === 'z,a,b' && sel('z', ['a', 'b']).selectedIndex === 0, 'a current value that is not an option is added first and chosen');
+    t.ok(sel('b', ['a', 'b']).value === 'b', 'the current option is chosen');
   }
-  // flags with and without options, and a path hostile in the datalist id
+  // flags: with options a datalist follows the input, without none; a hostile path stays in the id
   for (const [kind, opts] of [['flags:x', ['A']], ['flags:x', []], ['flags:x', hostile], ['flags', ['A']], ['str', ['A']]]) {
     for (const path of ['flags', hostile[0], hostile[2], 'a b']) {
-      const f = F(path, kind, 'A | B', { options: opts }); same('flags ' + kind + ' ' + opts.length + ' ' + path, E.input(f), E.inputEl(f));
+      const b = nodes(E.inputEl(F(path, kind, 'A | B', { options: opts })));
+      const want = kind.startsWith('flags:') && opts.length;
+      t.ok(!!b.querySelector('datalist') === !!want, 'flags ' + kind + ' ' + opts.length + ' ' + path + ': datalist ' + !!want);
+      H.inert(t, 'flags ' + path, b, []);
     }
   }
-  // a flags field with the options list missing: the old code throws on it, and so must the new
+  // a flags field with the options list missing: it throws, as the old code did
   {
     const f = F('flags', 'flags:x', 'A'); delete f.options;
-    let a = 'none', b = 'none';
-    try { E.input(f); } catch (e) { a = e.constructor.name; }
-    try { E.inputEl(f); } catch (e) { b = e.constructor.name; }
-    t.ok(a === b, 'a flags field without options: ' + a + ' / ' + b);
+    let thrown = false;
+    try { E.inputEl(f); } catch (e) { thrown = true; }
+    t.ok(thrown, 'a flags field without options throws, as it did');
   }
   // list tables
   const fl = (path, value, o) => F(path, 'list', value, o);
@@ -226,11 +226,16 @@ module.exports = async (t) => {
   for (const tag of ['GMST', 'FACT', 'NPC_', 'INGR']) {
     tagOf(tag);
     for (const [label, f] of lists) {
-      E._lists = {}; const html = E.input(f); const oldState = JSON.stringify(E._lists);
-      E._lists = {}; const nd = E.inputEl(f);
-      t.ok(JSON.stringify(E._lists) === oldState, tag + ' ' + label + ': the list state is the same');
-      const b = same(tag + ' list ' + label, html, nd);
-      if (label === 'hostile rows') H.inert(t, 'list ' + label, b, []);
+      E._lists = {};
+      const b = nodes(E.inputEl(f));
+      t.ok(E._lists[f.path] && Array.isArray(E._lists[f.path].list), tag + ' ' + label + ': the list state is kept');
+      const rows = f.value.length || (Array.isArray(f.queued) && f.queued.length);
+      const cur = Array.isArray(f.queued) ? f.queued : f.value;
+      t.ok(b.querySelectorAll('[data-ldel]').length === (f.editable === false ? 0 : Math.min(cur.length, 300)), tag + ' ' + label + ': a remove button per row shown');
+      t.ok(!!b.querySelector('[data-ladd]') === (f.editable !== false && (cur.length || f.value.length) > 0), tag + ' ' + label + ': Add');
+      t.ok(!!b.querySelector('.from') === (cur.length > 300 || (!cur.length && !f.value.length)), tag + ' ' + label + ': the note');
+      void rows;
+      if (label.startsWith('hostile')) H.inert(t, 'list ' + label, b, []);
     }
   }
   // with a Construction Set range on the list column marked, and the cell wired
@@ -241,48 +246,51 @@ module.exports = async (t) => {
   t.ok(rc.length === 2 && rc[0].classList.contains('bad') && !rc[1].classList.contains('bad') && rc[0].min === '-128' && rc[0].max === '128' && /Out of range/.test(rc[0].title) && /between -128 and 128/.test(rc[1].title), 'list range marks');
   t.ok(rlist.querySelectorAll('th').length === 3 && rlist.querySelector('thead') && rlist.querySelector('[data-ladd="reactions"]') && rlist.querySelectorAll('[data-ldel="reactions"]').length === 2, 'thead, Add and remove');
 
-  // fieldRows and fieldGroups
+  // fieldRowsEl and fieldGroups
   for (const tag of ['GMST', 'NPC_', 'SCPT']) {
     tagOf(tag);
     for (const mode of ['plain', 'ro', 'hostile']) {
       const fs = shapes(mode);
-      E._lists = {}; const html = E.fieldRows(fs);
-      E._lists = {}; const nd = E.fieldRowsEl(fs);
-      same(tag + ' rows ' + mode, html, nd);
-      for (const g of E.fieldGroups(fs)) { E._lists = {}; const h2 = E.fieldRows(g.fields); E._lists = {}; same(tag + ' group ' + g.key + ' ' + mode, h2, E.fieldRowsEl(g.fields)); }
+      E._lists = {};
+      const b = nodes(E.fieldRowsEl(fs));
+      t.ok(b.querySelectorAll(':scope > table > tbody > tr').length === fs.length, tag + ' rows ' + mode + ': a row per field');
+      t.ok(b.querySelectorAll('[data-revert]').length === fs.filter((f) => 'queued' in f).length, tag + ' rows ' + mode + ': an undo per queued field');
+      if (mode === 'hostile') H.inert(t, tag + ' rows', b, []);
+      let n = 0; for (const g of E.fieldGroups(fs)) { E._lists = {}; n += nodes(E.fieldRowsEl(g.fields)).querySelectorAll(':scope > table > tbody > tr').length; }
+      t.ok(n === fs.length, tag + ' groups ' + mode + ': every field in a group');
     }
   }
-  same('no rows', E.fieldRows([]), E.fieldRowsEl([]));
+  t.ok(nodes(E.fieldRowsEl([])).querySelectorAll('tr').length === 0 && nodes(E.fieldRowsEl([])).querySelector('table.edFields'), 'no rows: an empty table');
   // a queued change that was typed: "was" is JSON; a source that is hostile; a path that is
   {
     const fs = [F('a', 'str', hostile[0], { queued: hostile[1], source: 'typed' }), F(hostile[2], 'str', 'x', { queued: 'y', source: hostile[3] }), F('b', 'list', [1, 2], { count: 5, queued: [1], source: hostile[4] }),
       F('c', 'list', [1], { count: 0 }), F('d', 'str', 'q' + '\n' + 'r', { queued: 'z', source: 'typed' }), F(hostile[5], 'str', 'x', { kind: hostile[6] }), F('e', null, 'x'), F('f', '', 'x')];
-    E._lists = {}; const html = E.fieldRows(fs);
-    E._lists = {}; same('rows with was lines', html, E.fieldRowsEl(fs));
+    E._lists = {};
+    const b = nodes(E.fieldRowsEl(fs));
+    t.ok([...b.querySelectorAll('.from')].some((x) => x.textContent === 'was ' + JSON.stringify(hostile[0])), 'a typed change shows what it was, as JSON');
+    t.ok([...b.querySelectorAll('.from')].some((x) => x.textContent === 'from ' + hostile[3]), 'a hostile source is text');
+    H.inert(t, 'rows with was lines', b, []);
   }
 
-  // ---- WgForms.html against WgForms.el ------------------------------------------------------------------
+  // ---- WgForms.el ----------------------------------------------------------------------------------------
   const Fm = w.WgForms;
   for (const tag of FORMS.concat(['GMST', 'XXXX'])) {
     tagOf(tag);
     const modes = [['plain'], ['queued', 1], ['ro', 2], ['hostile', 1], ['hostile', 0], ['hostile', 2], ['plain', 3]];
+    const has = FORMS.includes(tag);
     for (const [mode, shape] of modes) {
       const v = REC(tag, 'x', fieldsFor(tag, mode, shape));
-      E._lists = {}; const html = Fm.html(E, v); const oldF = JSON.stringify(Object.keys(Fm._F));
-      E._lists = {}; const el = Fm.el(E, v);
-      if (!html) { t.ok(el == null, tag + ': no form, no node'); continue; }
-      t.ok(JSON.stringify(Object.keys(Fm._F)) === oldF && Fm._E === E, tag + ' ' + mode + ': the form keeps its fields and editor');
-      const b = same(tag + ' form ' + mode + ' ' + shape, html, el);
-      if (mode === 'hostile') H.inert(t, tag + ' form oracle', b, []);
+      E._lists = {};
+      const el = Fm.el(E, v);
+      if (!has) { t.ok(el == null, tag + ': no form, no node'); continue; }
+      t.ok(el && el.classList.contains('edForm') && Fm._E === E && Object.keys(Fm._F).length === v.fields.length, tag + ' ' + mode + ' ' + shape + ': the form keeps its fields and editor');
+      if (mode === 'hostile') H.inert(t, tag + ' form', nodes(el), []);
     }
-    // a form for a record with only some of its fields
-    const part = fieldsFor(tag, 'plain').filter((f, i) => i % 3 === 0);
-    const v = REC(tag, 'x', part);
-    const html = Fm.html(E, v); const el = Fm.el(E, v);
-    if (html) same(tag + ' form with a third of its fields', html, el);
-    const none = REC(tag, 'x', []);
-    const h0 = Fm.html(E, none), e0 = Fm.el(E, none);
-    if (h0) same(tag + ' form with no fields', h0, e0);
+    if (has) {
+      // a form for a record with only some of its fields, and one with none
+      t.ok(Fm.el(E, REC(tag, 'x', fieldsFor(tag, 'plain').filter((f, i) => i % 3 === 0))).classList.contains('edForm'), tag + ' form with a third of its fields');
+      t.ok(Fm.el(E, REC(tag, 'x', [])).classList.contains('edForm'), tag + ' form with no fields');
+    }
   }
   // the form's own wiring still finds what it looks for
   tagOf('LIGH');

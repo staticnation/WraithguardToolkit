@@ -47,6 +47,7 @@ pub mod mergeobjects;
 pub mod key;
 pub mod links;
 pub mod mwscript;
+pub mod pathgrids_all;
 pub mod places;
 pub mod plugin;
 pub mod plugin_io;

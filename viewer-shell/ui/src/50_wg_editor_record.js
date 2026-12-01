@@ -335,41 +335,8 @@ Object.assign(WgEditor, {
     return d;
   },
 
-  /** One field's input, by what the field holds. */
-  input(f){
-    const cur=('queued' in f)? f.queued : f.value;
-    const dis=f.editable? '' : ' disabled';
-    if(Array.isArray(f.value)) return this.listTable(f, Array.isArray(cur)? cur : f.value);
-    if(f.value && typeof f.value==='object')
-      return '<span class="from">a group - not edited here yet</span>';
-    if(typeof f.value==='boolean')
-      return '<input type="checkbox" data-path="'+escHtml(f.path)+'"'+(cur?' checked':'')+dis+'>';
-    if(f.options && f.options.length && !String(f.kind).startsWith('flags:')){
-      const opts=f.options.includes(String(cur))? f.options : [String(cur), ...f.options];
-      return '<select class="fld" data-path="'+escHtml(f.path)+'"'+dis+'>'+opts.map(o=>
-        '<option'+(String(o)===String(cur)?' selected':'')+'>'+escHtml(o)+'</option>').join('')+'</select>';
-    }
-    const num=typeof f.value==='number';
-    if(!num && this.isLongText(f, cur)){
-      const mono=/script|bytecode/i.test(f.path) || (this.record && this.record.tag==='SCPT');
-      return '<textarea class="fld grow'+(mono? ' mono' : '')+'" rows="2" data-path="'+escHtml(f.path)+'"'+dis+
-        ' spellcheck="'+(mono? 'false' : 'true')+'" title="Ctrl+Enter, or leaving the box, sends the change">'+escHtml(cur==null? '' : String(cur))+'</textarea>';
-    }
-    const list=String(f.kind).startsWith('flags:') && f.options.length? ' list="edFlags_'+escHtml(f.path)+'"' : '';
-    const tag=this.record && this.record.tag;
-    const rg=num? this.csRange(tag, f.path, f.kind) : null;
-    const lim=!num? this.csTextMax(tag, f.path) : 0;
-    const bad=rg && typeof cur==='number' && this.outOfRange(cur, rg);
-    let h='<input class="fld'+(bad? ' bad' : '')+'" type="'+(num?'number':'text')+'"'+(num && Number.isInteger(f.value)? ' step="1"' : num? ' step="any"' : '')+
-      (rg? ' min="'+rg[0]+'" max="'+rg[1]+'" title="'+escHtml(this.rangeTitle(rg, bad))+'"' : '')+(lim? ' maxlength="'+lim+'"' : '')+
-      ' data-path="'+escHtml(f.path)+'" value="'+escHtml(cur==null?'':String(cur))+'"'+list+dis+' spellcheck="false">';
-    if(list) h+='<datalist id="edFlags_'+escHtml(f.path)+'">'+f.options.map(o=>'<option value="'+escHtml(o)+'">').join('')+'</datalist>';
-    return h;
-  },
-
-  /** `input(f)` as nodes (an array: the input, and a flags field's datalist after it, or a list's table, its
-   *  note and its Add button). The string `input` stays until the record dialog's frame is converted
-   *  (DOM-API-PLAN.md, slice C2); `record_dom.test.js` compares the two. */
+  /** One field's input, by what the field holds, as nodes (an array: the input, and a flags field's datalist
+   *  after it, or a list's table, its note and its Add button). */
   inputEl(f){
     const S=x=>x==null? '' : String(x);
     const cur=('queued' in f)? f.queued : f.value;
@@ -389,7 +356,7 @@ Object.assign(WgEditor, {
       const mono=/script|bytecode/i.test(f.path) || (this.record && this.record.tag==='SCPT');
       return [wgEl('textarea', {class:'fld grow'+(mono? ' mono' : ''), rows:'2', 'data-path':S(f.path), disabled:dis,
         spellcheck:mono? 'false' : 'true', title:'Ctrl+Enter, or leaving the box, sends the change'},
-        // (the HTML parser dropped one newline that began a textarea's text, so the string form did: kept)
+        // (the HTML parser dropped one newline that began a textarea's text, so the old string form did: kept)
         S(cur).replace(/^(\r\n|\n|\r)/, ''))];
     }
     const flagList=String(f.kind).startsWith('flags:') && f.options.length;
@@ -486,23 +453,6 @@ Object.assign(WgEditor, {
 
   /** One group's fields as rows: the name (its dotted path in the tooltip), the input,
    *  where a waiting change came from, and its undo. A list takes the row's whole width. */
-  fieldRows(fields){
-    let h='<table class="edT edFields"><tbody>';
-    for(const f of fields){
-      const q='queued' in f;
-      const was=q? '<div class="from">'+escHtml(f.source==='typed'? 'was '+JSON.stringify(f.value) : 'from '+f.source)+'</div>' : '';
-      const undo='<td class="u">'+(q? '<button class="btn dim ic" data-revert="'+escHtml(f.path)+'" title="Drop this change">&#x21B6;</button>' : '')+'</td>';
-      const tip=escHtml(f.path+(f.kind? ' ('+f.kind+')' : ''));
-      if(Array.isArray(f.value) || this.isLongText(f, q? f.queued : f.value))
-        h+='<tr class="wide'+(q?' edited':'')+'"><td colspan="2"><div class="k" title="'+tip+'">'+escHtml(WgUI.label(f.path))+
-           (Array.isArray(f.value)? ' <span class="from">'+(f.count!=null? f.count : f.value.length)+'</span>' : '')+'</div>'+this.input(f)+was+'</td>'+undo+'</tr>';
-      else
-        h+='<tr class="'+(q?'edited':'')+'"><td class="k" title="'+tip+'">'+escHtml(WgUI.label(f.path))+'</td><td>'+this.input(f)+was+'</td>'+undo+'</tr>';
-    }
-    return h+'</tbody></table>';
-  },
-
-  /** `fieldRows(fields)` as a node; the string form stays until slice C2. */
   fieldRowsEl(fields){
     return wgEl('table', {class:'edT edFields'}, wgEl('tbody', null, fields.map(f=>{
       const q='queued' in f;
@@ -520,44 +470,8 @@ Object.assign(WgEditor, {
   /** A list field as a table: one row per entry - an input for a value, one per column
    *  for a row (an inventory's count and item), the entry's JSON for a group (an AI
    *  package) - with a row removed by its ×, and added by "Add". Any change sends the
-   *  whole list; Wraithguard checks each entry against the first. */
-  listTable(f, list){
-    this._lists=this._lists||{};
-    const tpl=list.length? list[0] : (f.value.length? f.value[0] : null);
-    this._lists[f.path]={list:JSON.parse(JSON.stringify(list)), tpl};
-    const dis=f.editable? '' : ' disabled', P=escHtml(f.path);
-    const cell=(v, r, c, like)=>{
-      const num=typeof like==='number';
-      const rg=num && typeof c==='string'? this.csRange(this.record && this.record.tag, f.path+'.'+c, '') : null;
-      const bad=rg && typeof v==='number' && this.outOfRange(v, rg);
-      return '<input class="fld'+(bad? ' bad' : '')+'" type="'+(num?'number':'text')+'"'+(num? (Number.isInteger(like)?' step="1"':' step="any"') : '')+
-        (rg? ' min="'+rg[0]+'" max="'+rg[1]+'" title="'+escHtml(this.rangeTitle(rg, bad))+'"' : '')+
-        ' data-lpath="'+P+'" data-r="'+r+'"'+(c!=null? ' data-c="'+c+'"' : '')+' value="'+escHtml(v==null? '' : (typeof v==='object'? JSON.stringify(v) : String(v)))+'"'+dis+' spellcheck="false">';
-    };
-    // A group per entry (a dialogue condition, an AI package): a column per field.
-    const group=tpl && typeof tpl==='object' && !Array.isArray(tpl);
-    const cols=group? [...new Set(list.concat([tpl]).flatMap(e=>e && typeof e==='object'? Object.keys(e) : []))] : null;
-    this._lists[f.path].cols=cols;
-    let h='<table class="edT edList">'+(group? '<thead><tr>'+cols.map(k=>'<th>'+escHtml(k)+'</th>').join('')+'<th></th></tr></thead>' : '')+'<tbody>';
-    if(tpl===null && !list.length) h+='<tr><td class="from">empty</td></tr>';
-    list.slice(0,300).forEach((e,r)=>{
-      h+='<tr>';
-      if(Array.isArray(tpl) && Array.isArray(e)) e.forEach((v,c)=>{ h+='<td>'+cell(v, r, c, tpl[c])+'</td>'; });
-      else if(group && e && typeof e==='object') cols.forEach(k=>{
-        // A field this entry's kind does not have (AI packages differ): a blank, not an input.
-        h+='<td>'+(k in e? cell(e[k], r, k, k in tpl? tpl[k] : e[k]) : '')+'</td>';
-      });
-      else h+='<td>'+cell(e, r, null, tpl)+'</td>';
-      h+='<td>'+(f.editable? '<button class="btn dim ic" data-ldel="'+P+'" data-r="'+r+'" title="Remove this entry">&#x2715;</button>' : '')+'</td></tr>';
-    });
-    h+='</tbody></table>';
-    if(list.length>300) h+='<div class="from">'+(list.length-300)+' more entries, not shown</div>';
-    if(f.editable && tpl!==null) h+='<button class="btn sm" data-ladd="'+P+'" title="Another entry, like the last">Add</button>';
-    return h;
-  },
-
-  /** `listTable(f, list)` as nodes (an array: the table, the note of entries not shown, the Add button); the
-   *  string form stays until slice C2. */
+   *  whole list; Wraithguard checks each entry against the first. Built as an array of nodes: the table,
+   *  the note of entries not shown, the Add button. */
   listTableEl(f, list){
     this._lists=this._lists||{};
     const tpl=list.length? list[0] : (f.value.length? f.value[0] : null);
@@ -662,42 +576,42 @@ Object.assign(WgEditor, {
     const d=this.dialog(), body=d.querySelector('#edDlgBody');
     this.record.id=v.id;
     d.querySelector('#edDlgTitle').textContent=(this.NAMES[v.tag]||v.tag)+' - '+v.id;
-    let h='<div class="orirow"><span class="k">Defined in</span><span class="v">'+
-      v.plugins.map((p,i)=>i===v.plugins.length-1? '<b>'+escHtml(p)+'</b>' : escHtml(p)).join(' &gt; ')+'</span></div>';
+    const parts=[wgEl('div', {class:'orirow'}, wgEl('span', {class:'k'}, 'Defined in'),
+      wgEl('span', {class:'v'}, v.plugins.map((p,i)=>[i? ' > ' : null, i===v.plugins.length-1? wgEl('b', null, p) : p])))];
     // A plugin of the load order deletes it (the patch written earlier holds the Construction Set's stub, no body):
     // what is shown is the record as the plugins before the deletion have it, and Undelete brings that back.
-    if(v.deleted && !v.whole) h+='<div class="hint warn">A plugin of this load order deletes this record (it holds only the deletion, no body). This is the record as '+escHtml(v.plugins[v.plugins.length-1])+' has it; Undelete takes it back whole from there.</div>';
-    if(v.whole) h+='<div class="hint">Wraithguard\'s patch takes this whole record from '+escHtml(v.whole)+'; a change here replaces that choice.</div>';
-    if(v.new) h+='<div class="hint">Made by this patch: a change here is the record itself.</div>';
-    for(const [p,why] of (v.lossy||[])) h+='<div class="hint warn">Read from '+escHtml(p)+' past a subrecord its type does not know ('+escHtml(why)+'), because Settings has "Read past unknown subrecords" on. A patch can\'t carry this version: writing it would drop that subrecord.</div>';
-    for(const [p,tags] of (v.kept||[])) h+='<div class="hint">'+escHtml(p)+'\'s version has subrecords its type does not know ('+escHtml(tags)+'), read past with Settings\' "Read past unknown subrecords". They are kept and written back where they were.</div>';
+    if(v.deleted && !v.whole) parts.push(wgEl('div', {class:'hint warn'}, 'A plugin of this load order deletes this record (it holds only the deletion, no body). This is the record as '+v.plugins[v.plugins.length-1]+' has it; Undelete takes it back whole from there.'));
+    if(v.whole) parts.push(wgEl('div', {class:'hint'}, 'Wraithguard\'s patch takes this whole record from '+v.whole+'; a change here replaces that choice.'));
+    if(v.new) parts.push(wgEl('div', {class:'hint'}, 'Made by this patch: a change here is the record itself.'));
+    for(const [p,why] of (v.lossy||[])) parts.push(wgEl('div', {class:'hint warn'}, 'Read from '+p+' past a subrecord its type does not know ('+why+'), because Settings has "Read past unknown subrecords" on. A patch can\'t carry this version: writing it would drop that subrecord.'));
+    for(const [p,tags] of (v.kept||[])) parts.push(wgEl('div', {class:'hint'}, p+'\'s version has subrecords its type does not know ('+tags+'), read past with Settings\' "Read past unknown subrecords". They are kept and written back where they were.'));
     const flags=v.fields.find(f=>f.path==='flags');
     const flagsNow=flags? String(('queued' in flags)? flags.queued : flags.value||'') : null;
     const deleted=flagsNow!=null && flagsNow.split('|').some(x=>x.trim()==='DELETED');
-    h+='<div class="orirow"><span class="v">'+
-      (v.new? '' : '<button class="btn sm" id="edShow" title="Where it stands in the world">Show in world</button> ')+
-      (v.new? '' : '<button class="btn sm" id="edUses" title="Every record of the load order that names this one, and the cells it is placed in - the Construction Set\'s Use Report">Use Report</button> ')+
-      (v.tag==='SCPT'? '<button class="btn sm" id="edScriptBtn" title="The source, checked as you type, and the compiled listing">Script Edit</button> ' : '')+
-      (Ori.recordLink() && !v.new? '<button class="btn sm" id="edConf" title="This record on the Conflicts page, its fields across its plugins">Conflicts</button> ' : '')+
-      (v.new? '<button class="btn sm" id="edRevertAll" title="Take this record back out of the patch">Remove from the patch</button>'
-            : '<button class="btn sm" id="edRevertAll" title="Drop every change waiting for this record">Revert record</button>')+
-      (v.deleted && !v.whole? ' <button class="btn sm" id="edUndelete" title="Bring the record back: the patch takes it whole from the plugin before the deletion">Undelete</button>' : '')+
-      (flags && !v.new && !v.deleted? ' <button class="btn sm" id="edDelete" title="'+(deleted? 'Take the deleted flag off again' : 'Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag')+'">'+(deleted? 'Undelete' : 'Delete record')+'</button>' : '')+
-      '</span></div>'+
-      '<div class="orirow"><span class="v edVec"><input class="fld" id="edCopyId" placeholder="New id" spellcheck="false" maxlength="'+this.idMax(v.tag)+'">'+
-      '<button class="btn sm" id="edCopy" title="A copy of this record under a new id, made by the patch - the Construction Set\'s way of making a record">Make a copy as</button>'+
-      (v.new? '' : '<button class="btn sm" id="edRename" title="A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it">Rename to</button>')+'</span></div>';
+    parts.push(wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'},
+      v.new? null : [wgEl('button', {class:'btn sm', id:'edShow', title:'Where it stands in the world'}, 'Show in world'), ' '],
+      v.new? null : [wgEl('button', {class:'btn sm', id:'edUses', title:'Every record of the load order that names this one, and the cells it is placed in - the Construction Set\'s Use Report'}, 'Use Report'), ' '],
+      v.tag==='SCPT'? [wgEl('button', {class:'btn sm', id:'edScriptBtn', title:'The source, checked as you type, and the compiled listing'}, 'Script Edit'), ' '] : null,
+      Ori.recordLink() && !v.new? [wgEl('button', {class:'btn sm', id:'edConf', title:'This record on the Conflicts page, its fields across its plugins'}, 'Conflicts'), ' '] : null,
+      v.new? wgEl('button', {class:'btn sm', id:'edRevertAll', title:'Take this record back out of the patch'}, 'Remove from the patch')
+            : wgEl('button', {class:'btn sm', id:'edRevertAll', title:'Drop every change waiting for this record'}, 'Revert record'),
+      v.deleted && !v.whole? [' ', wgEl('button', {class:'btn sm', id:'edUndelete', title:'Bring the record back: the patch takes it whole from the plugin before the deletion'}, 'Undelete')] : null,
+      flags && !v.new && !v.deleted? [' ', wgEl('button', {class:'btn sm', id:'edDelete', title:deleted? 'Take the deleted flag off again' : 'Mark the record deleted, as the Construction Set deletes one: the patch carries it with its DELETED flag'}, deleted? 'Undelete' : 'Delete record')] : null)));
+    parts.push(wgEl('div', {class:'orirow'}, wgEl('span', {class:'v edVec'},
+      wgEl('input', {class:'fld', id:'edCopyId', placeholder:'New id', spellcheck:'false', maxlength:this.idMax(v.tag)}),
+      wgEl('button', {class:'btn sm', id:'edCopy', title:'A copy of this record under a new id, made by the patch - the Construction Set\'s way of making a record'}, 'Make a copy as'),
+      v.new? null : wgEl('button', {class:'btn sm', id:'edRename', title:'A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it'}, 'Rename to'))));
     this._lists={};
     const groups=this.fieldGroups(v.fields);
-    const all=WgUI.sectionBarHtml()+WgUI.sectionsHtml(v.tag, groups.map(g=>({key:g.key, title:g.title, n:g.fields.length,
-      edited:g.fields.some(f=>'queued' in f), html:this.fieldRows(g.fields)})));
+    const all=[WgUI.sectionBar(), WgUI.sectionsEl(v.tag, groups.map(g=>({key:g.key, title:g.title, n:g.fields.length,
+      edited:g.fields.some(f=>'queued' in f), kids:this.fieldRowsEl(g.fields)})))];
     // The Construction Set's form for the type (53_wg_record_forms.js), every field below it.
-    const form=typeof WgForms==='object'? WgForms.html(this, v) : '';
+    const form=typeof WgForms==='object'? WgForms.el(this, v) : null;
     if(form){
       const st=WgUI.state(), open=!!st.allFields;
-      h+=form+'<details class="edAllFields"'+(open? ' open' : '')+'><summary title="Every field of the record, in groups, with a filter">All fields</summary>'+all+'</details>';
-    }else h+=all;
-    body.innerHTML=h+(v.tag==='INFO'? '<div id="edResult" class="edFind"></div>' : '');
+      parts.push(form, wgEl('details', {class:'edAllFields', open}, wgEl('summary', {title:'Every field of the record, in groups, with a filter'}, 'All fields'), all));
+    }else parts.push(all);
+    wgSet(body, parts, v.tag==='INFO'? wgEl('div', {id:'edResult', class:'edFind'}) : null);
     WgUI.wireSections(body);
     WgUI.wireSectionBar(body);
     WgUI.autoGrow(body);

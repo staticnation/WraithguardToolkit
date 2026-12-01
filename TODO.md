@@ -13,7 +13,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **Weapon type above 13:** the `tes3` crate reads it as type 0 with no error (as the CS forces it), so the
   original value cannot be seen to warn about; it would need the raw WPDT bytes.
-- **Path grids:** a batch "Test/Fix all path grids" (the CS's "Fixed %i pathgrids with invalid points").
 - **Script compiler:** the CS's statement-form id checks (topic, script, sound, item, spell, faction, region, race,
   cell must exist) are mostly the Editor compiler's errors already; not compared one by one (`r1_signatures.tsv`).
   Stray words after a statement's arguments are ignored by the CS (no check of the line's end).
@@ -40,9 +39,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 151 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
+- **The innerHTML lint's 150 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
   proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them.
-  - The record and reference dialogs' chain: slices C1, C2 (DOM-API-PLAN, Next; Static's split, D6-D8).
+  - For Static (DOM-API-PLAN D9): a text box's value loses a leading newline (kept as the old code did); a list
+    column name went into `data-c` unescaped (now held whole).
   - The taint sweep reports 9 flows that throw where the plan's table says 5 (`build_dom` and `ref_dom` among them, by design): find the others.
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
