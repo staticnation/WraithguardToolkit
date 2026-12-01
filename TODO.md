@@ -100,11 +100,17 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## The Editor
 
-- Phase 2b check: `WG_Move_B.esp` moves a rock, `WG_Move_C.esp` edits its scale at home; load both in the CS.
-  If the rock stands where B moved it, Gardenfell patch 0023 and the Editor's rule turn round together
-  (`tests/fixtures/move_cases.json`).
-- Phase 2c: the viewer's own scene keys (`17_cell.js` lowercases the name, the others do not): fold onto
-  `CellKey.doorKey` if one shows a case bug.
+- **Phase 2b: turn the rule round** (answered in Ghidra, `cs-ghidra/r4.md`; the CS and Morrowind.exe agree). A
+  later plugin's plain record for a reference an earlier plugin moved is applied, field by field, to the same
+  reference (found by its index in the home cell and its neighbors); the earlier move (CNDT) is still carried out
+  after every plugin loads. So the reference stands in the moved-to cell with the later plugin's fields, its
+  position included when the record has DATA (a CS-written one always does). Two copies only when the lookup
+  misses (an interior destination, or an exterior more than one cell away). Gardenfell patch 0023 and the Editor's
+  rule ("the reference, at home") turn round together; `tests/fixtures/move_cases.json`'s "moved, then a plain
+  record in its home cell" case with them. Not yet confirmed by loading `WG_Move_B.esp` and `WG_Move_C.esp`.
+- **Phase 2c: fold the viewer's scene keys onto `CellKey.doorKey`** (`17_cell.js`, `18_cellpreview.js`,
+  `32_cellhistory.js`, `50_wg_editor_ref.js`): the CS and the game match interior cell names case-insensitively
+  everywhere (`_stricmp`; `r4.md`), so the keys should too, ASCII case only.
 - Verify's game settings: time Verify again on the real order.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
