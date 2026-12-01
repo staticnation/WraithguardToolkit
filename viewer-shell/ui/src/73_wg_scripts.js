@@ -731,7 +731,9 @@ const WgScripts={
       if(A.key==='player') continue;
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
-      const pace=W? W.speeds(A) : {walk, run};
+      let pace=W? W.speeds(A) : {walk, run};
+      // Swimming: the water's pace (the walk or the run, times the swim factor).
+      if(W && W.swimming(A)) pace={walk:pace.swimWalk, run:pace.swimRun};
       // One actor's failure is said once and does not stop the others' frame.
       if(!A.dead && !this.disabled.has(A.key)){
         try{

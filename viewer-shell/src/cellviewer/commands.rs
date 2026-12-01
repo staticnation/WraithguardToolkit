@@ -3608,9 +3608,10 @@ fn game_settings(state: State) -> Result<String, String> {
     .to_string())
 }
 
-/// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md): greeting, fleeing, fight
-/// start and wander idles. Sent as the load order has them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 10] = [
+/// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
+/// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
+/// them, or null (the page holds the exe's defaults).
+const AI_GMSTS: [&str; 19] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3621,6 +3622,15 @@ const AI_GMSTS: [&str; 10] = [
     "fFightDistanceMultiplier",
     "fFightDispMult",
     "fIdleChanceMultiplier",
+    "fMinWalkSpeed",
+    "fMaxWalkSpeed",
+    "fMinWalkSpeedCreature",
+    "fMaxWalkSpeedCreature",
+    "fEncumberedMoveEffect",
+    "fBaseRunMultiplier",
+    "fAthleticsRunBonus",
+    "fSwimRunBase",
+    "fSwimRunAthleticsMult",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.

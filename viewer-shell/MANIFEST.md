@@ -86,7 +86,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `42_wg_bloom.js` | 8 KB | Bloom: MGE XE's Bloom Fine (Hrnchamd). *GPL port.* |
 | `43_wg_rain.js` | 8 KB | Rain ripples: MGE XE's precipitation ripple simulation on the water. *GPL port.* |
 | `44_wg_precip.js` | 11 KB | Weather effects: OpenMW-style rain around the camera, and the game's snow, blizzard, ash and blight meshes. |
-| `45_wg_nav.js` | 3 KB | A record found where it stands, the cell opened on it. |
+| `45_wg_nav.js` | 2 KB | A record found where it stands, the cell opened on it (`go`; no loopback poll since 5.0). |
 | `46_wg_tfh.js` | 13 KB | The full help: owner, lock, contents and inventory with icons, leveled lists, services, travel, spells, dialogue. |
 | `47_wg_overlay.js` | 5 KB | Line overlays in the viewport: path grids, light radii, collision, door links, NPC reach, the review's markers, contested vertices, the tape, cell borders. |
 | `48_wg_tools.js` | 54 KB | The Preview's review, landscape, overlay and link tools. |
@@ -187,7 +187,6 @@ names a command that is not defined, or one is left unregistered.
 - **editor**: `editor_tags_bytes`, `editor_records`, `editor_rows`, `editor_actors`, `editor_cell_refs_bytes`, `editor_ref_names`, `editor_record_tag`, `editor_script_flowchart`, `editor_preview_patch`, `editor_open`, `editor_setup`, `editor_link`, `editor_land_link`
 - **htn**: `htn_deps`, `htn_read`, `htn_export` (Tools → HTN AI)
 - **lua**: `lua_scan`, `lua_chart`, `lua_scene`, `anim_groups`, `lua_run_start`, `lua_ui_font`, `lua_run_step`, `lua_run_stop`, `lua_deps`, `lua_check`, `lua_check_cancel`, `lua_find`, `lua_record`, `lua_settings_read`, `lua_settings_write`, `anim_blend_config`
-- **wg**: `wg_post`, `wg_save_edited` (not commands of the program: the page tests' seam to a stand-in host, which nothing serves since 5.0; they are not among the 167)
 - **scan**: `scan_cache_warm`
 - **loadorder**: `loadorder_drop_probe`, `loadorder_compute`, `loadorder_export`, `loadorder_rule_ages`, `loadorder_scan`, `loadorder_update_rules`, `loadorder_update_yml`, `loadorder_fetch_data_paths`, `loadorder_author`, `loadorder_plain_sort`, `loadorder_plain_write`, `loadorder_plain_restore_dates`, `loadorder_why`
 - **meshopt**: `meshopt_analyse`, `meshopt_write`, `meshopt_progress`

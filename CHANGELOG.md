@@ -5,6 +5,8 @@
 
 ### Fixed
 
+- **The page no longer polls a link nothing serves** (`45_wg_nav.js`): `WgNav.poll` asked the Python app's loopback
+  (`wg_post`, gone since 5.0) when a `poll` link was set; nothing sets one now. MANIFEST's stale `wg` line went with it.
 - **A GetFactionReaction statement is compiled with its amount** (`compiler.rs`; `cs-ghidra/r7.md`): the game reads an
   amount after the two factions for Get as for Set and Mod, and the Editor's compiler wrote none, so the game read the
   next instruction's first bytes as the amount and the rest of the script wrongly. It now writes the amount given, or
@@ -136,6 +138,13 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **The Preview's actors move at the game's speeds** (`77_wg_ai.js` `speeds`; `cs-ghidra/r9.md`): walk from Speed between
+  fMinWalkSpeed and fMaxWalkSpeed (creatures their own pair), run by fBaseRunMultiplier and fAthleticsRunBonus,
+  swimming by the SwimRun pair; the animation's rate follows the pace. Settings from the load order, else the game's.
+  Test: `speed.test.js`.
+- **An NPC says its Hello voice line when it greets** (`WgAI.hello`): the Voice topic's first matching response, as
+  the game picks it (speaker, cell, disposition, race, class, faction, rank, sex), through the Editor's dialogue
+  links, when the Preview's sounds are on. Test: `hello_voice.test.js`.
 - **The Preview's AI follows the game's rules** (`77_wg_ai.js`; read in Ghidra, `cs-ghidra/r8.md`): a greeting at Hello x
   iGreetDistanceMultiplier from the player (no disposition), armed once and again past twice that, the NPC turning to
   face for iGreetDuration; fleeing by the game's flee score (Flee, health, distance) to a path grid node or straight

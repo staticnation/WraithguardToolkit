@@ -148,11 +148,11 @@ module.exports = async (t) => {
   S.actorsFrame(0.1);
   t.ok(S._dirtyScene === true, 'one not drawn live waits for the scene to be drawn again');
 
-  // The record's own pace, by the game's formulas.
+  // The record's own pace, by the exe's formulas and defaults (150/300, run 1.5 + 1.5 x Athletics; speed.test.js has the rest).
   const sp = W.speeds({ move: { speed: 50, athletics: 40, creature: false } });
-  t.ok(Math.abs(sp.walk - 150) < 1e-6 && Math.abs(sp.run - 150 * (0.4 + 1.75)) < 1e-6, 'an NPC walks and runs by its Speed and Athletics ' + JSON.stringify(sp));
+  t.ok(Math.abs(sp.walk - 225) < 1e-6 && Math.abs(sp.run - 225 * (1.5 + 0.6)) < 1e-6, 'an NPC walks and runs by its Speed and Athletics ' + JSON.stringify(sp));
   const cr = W.speeds({ move: { speed: 20, athletics: -1, creature: true } });
-  t.ok(Math.abs(cr.walk - (5 + 0.2 * 295)) < 1e-6 && Math.abs(cr.run - cr.walk * 1.75) < 1e-6, 'a creature by its own settings ' + JSON.stringify(cr));
+  t.ok(Math.abs(cr.walk - (5 + 0.2 * 295)) < 1e-6 && Math.abs(cr.run - cr.walk * 1.5) < 1e-6, 'a creature by its own settings ' + JSON.stringify(cr));
 
   // Fleeing: Flee 40 runs once it has lost 60 of every 100 health, and stops once clear.
   ctx.App._liveRefs = new Map();

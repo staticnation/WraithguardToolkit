@@ -74,8 +74,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## The viewer
 
-- `45_wg_nav.js` `poll` still calls `wg_post`, the Python app's loopback link that went in 5.0: it runs only when a
-  `poll` link is set, which nothing sets now. Remove it (and `wg_post` from MANIFEST) once confirmed unused.
 - Orbit navigation: wants polish; the renderer's mouse handling has no page test.
 - Scripted actors glide (`18_cellpreview.js` `previewMoveRef`); not carried between rebuilds: a carried torch's
   light and flame, and a static or activator a script moves.
@@ -105,9 +103,18 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - MWSE-Lua for Morrowind.ini and MO2 setups: `mwse.*`, `tes3.*`, `event.register` on the same scene layer. Not
   started.
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
-  (`cs-ghidra/r8.md`): no disposition (base disposition is not read, 50 is used), no "Hello" Voice line (`onHello`
-  hook, nothing plays it), no player invisibility/Chameleon, crime or werewolves, no fight start by proximity, and
-  actors keep room by a fixed radius, not collision.
+  (`cs-ghidra/r8.md`, `r9.md`): no disposition unless the NPC record has one (else the Hello filter skips it),
+  no player invisibility/Chameleon, crime or werewolves, no fight start by proximity, actors keep room by a
+  fixed radius, not collision. Pace: the race-weight divisor of the NPC walk (`r9.md` 1, medium-low
+  confidence), sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
+  no item weights, so there is no encumbrance factor. Hello voice: the INFO's six condition slots and the
+  player's factions are not evaluated (no dialogue state), and it needs the Editor open on an OpenMW setup.
+- Preview head tracking: the Preview does not turn NPC heads at all. Rules from `cs-ghidra/r9.md` 3: any actor
+  with a head controller looks at the nearest other actor within 400 units (x 0.5 when the player's cell is an
+  interior without "behave like exterior"; exteriors unconfirmed, assume 400), scaled by the target/self scale
+  ratio, in front only (dot(forward, self - target) <= 0) and within |sin yaw| <= 0.7 or |sin pitch| <= 0.9;
+  output yaw = -sin(yaw) clamped to +/-0.6 and pitch = -sin(pitch) clamped to +/-0.8 (sine units, how the
+  animation consumes them not traced); skip invisible targets and Chameleon >= 75.
 - MWScript not run: a spell's effects (GetEffect); combat has no weapons, armor or fatigue.
 
 ## MWScript compiler

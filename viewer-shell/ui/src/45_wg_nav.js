@@ -5,17 +5,12 @@
    framed on it and the inspector opened (`find_record` in the shell). A CELL record
    opens that cell; anything else the first reference to it (and says how many more).
 
-   Wraithguard asks either by launching the viewer on `--cell find:<tag>:<id>`, or - while
-   a viewer from it is open - by queueing the request on its loopback server, which this
-   window asks for every second and a half (`links.poll` in the launch's extra file,
-   `wg_post` in the shell). Cell specs ("x,y", "int:<name>") work that way too.
+   Wraithguard asks by launching the viewer on `--cell find:<tag>:<id>`. Cell specs
+   ("x,y", "int:<name>") work that way too.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
 const WgNav={
-  _busy:false, _timer:null,
-  links(){ return (((window.__WG_VIEW__||{}).extra)||{}).links||{}; },
-
   /** Opens `spec`: "find:<tag>:<id>", "int:<name>", "x,y" or "plugin:<name>". */
   async go(spec){
     spec=String(spec||'').trim();
@@ -52,20 +47,5 @@ const WgNav={
     App._findOri=key;
     if(typeof syncCellButton==='function') syncCellButton();
     schedulePreview();
-  },
-
-  /** Asks Wraithguard, now and then, whether it has something to show here. */
-  poll(){
-    const url=this.links().poll;
-    if(!url || this._timer) return;
-    this._timer=setInterval(async()=>{
-      if(this._busy) return;
-      this._busy=true;
-      try{
-        const t=await Engine.call('wg_post',{url, body:''});
-        if(typeof t==='string' && t.trim()) await this.go(t.trim());
-      }catch(_){ /* Wraithguard closed: nothing to ask any more */ }
-      this._busy=false;
-    }, 1500);
   },
 };

@@ -2027,8 +2027,6 @@ async function openWraithguardSetup(){
     if(qs){ App.cellSel=qs.cell; if(qs.cam) App._camAfter=qs.cam; syncCellButton(); schedulePreview(); }
     else openCellPicker();
   }
-  // And whatever else it asks this window to show while it stays open.
-  if(typeof WgNav==='object') WgNav.poll();
   // Launched on `--editor`: straight into the Editor mode (50_wg_editor.js).
   if(want.editor && typeof WgEditor==='object'){ WgEditor.button(); WgEditor.enter(); }
   // The Load order page (59_wg_loadorder.js): its button always, the page itself on `--loadorder`.

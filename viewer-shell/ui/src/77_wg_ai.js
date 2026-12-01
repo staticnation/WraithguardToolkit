@@ -12,13 +12,16 @@
      points Morrowind's AI walks): A* from the grid point nearest the actor to the one nearest
      where it is going, the exterior cells' grids joined where their points meet across a
      border. With neither, a straight line;
-   - the record's own pace: walk and run from its Speed and Athletics by the game's settings
-     (fMinWalkSpeed ... fBaseRunMultiplier; a creature's fMinWalkSpeedCreature ...);
+   - the record's own pace, the exe's (cs-ghidra/r9.md section 1): walk from its Speed by
+     fMinWalkSpeed ... fMaxWalkSpeed (a creature's fMinWalkSpeedCreature ...), run and swim from
+     its Athletics (`speeds`); it moves at that pace, the walk or run animation is played at the
+     rate that matches it (`playRate`), not the other way round;
    - greetings (Morrowind.exe, viewer-shell/cs-ghidra/r8.md): only the player; within Hello x
      iGreetDistanceMultiplier units (3D, no disposition), armed once and again only past twice
      that; the actor turns to the player for iGreetDuration seconds, cancelled past
-     fGreetDistanceReset; not for a follow, escort or activate package. The "Hello" Voice line
-     has a hook (`onHello`), nothing plays it yet;
+     fGreetDistanceReset; not for a follow, escort or activate package. Its "Hello" Voice line
+     is picked as the exe does (r9.md section 2, `helloPick`: the first INFO of the topic, in its
+     order, whose filters pass) and played (`hello`, hook `onHello`);
    - fleeing: the exe's flee score against its fight score (`fleeScore`, `fightScore`), at 100
      it runs - to a random pathgrid node, else straight away - until fFleeDistance from its foe;
    - fight start: `fightScore` / `fightStarts` (Fight, the distance and, for an NPC, its
@@ -42,6 +45,10 @@ const AI_GMSTS={
   fAIFleeFleeMult:1.0, fAIFleeHealthMult:10.0, fFleeDistance:3000,
   iFightDistanceBase:20, fFightDistanceMultiplier:0.005, fFightDispMult:1.0,
   fIdleChanceMultiplier:1.0,
+  // Movement (r9.md section 1): the exe's defaults; Morrowind.esm sets its own.
+  fMinWalkSpeed:150, fMaxWalkSpeed:300, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300,
+  fEncumberedMoveEffect:0.75, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5,
+  fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
 };
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
@@ -53,19 +60,21 @@ const WgAI={
   /** The navmesh as a graph, when one was chosen and read: {polys:[{v, c}], adj:[[[j, mid]...]]}. */
   nav:null, _navFor:'',
   /** The game's settings the walk and the AI are worked out by (`game_settings`): `ai` starts as
-   *  the exe's defaults (`AI_GMSTS`) and takes the load order's where it sets them. */
-  gs:{ai:Object.assign({}, AI_GMSTS), move:{fMinWalkSpeed:100, fMaxWalkSpeed:200, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300, fBaseRunMultiplier:1.75, fAthleticsRunBonus:1}},
+   *  the exe's defaults (`AI_GMSTS`) and takes the load order's where it sets them. (`game_settings`'
+   *  `move` is the first-person body's, OpenMW's: 71_wg_walk.js.) */
+  gs:{ai:Object.assign({}, AI_GMSTS)},
   _gsRead:false,
+  /** Why the last Hello voice did not play (empty when it did). */
+  helloNote:'',
   /** How far apart two actors keep. */
   ROOM:56,
   /** How far an actor notices another to fight (FUN_00530750). */
   FIGHT_RANGE:7168,
   /** How far a fleeing actor runs from its foe before it stops (fFleeDistance). */
   get FLEE(){ return this.gs.ai.fFleeDistance; },
-  /** Called with the actor when its greeting starts: plays its "Hello" Voice line. The Preview
-   *  has no Voice-topic lookup (INFO choice by filters, then the line's sound file) to play it
-   *  with, so this is unset; whoever builds that sets it. */
-  onHello:null,
+  /** Called with the actor when its greeting starts: plays its "Hello" Voice line (`hello`).
+   *  Replaceable (a test, a script layer); null plays nothing. */
+  onHello(A){ return WgAI.hello(A); },
 
   /** The loaded cells' pathgrids as one graph, read when the cells change. */
   async load(){
@@ -89,7 +98,7 @@ const WgAI={
       await this.loadNav(specs, key);
       if(!this._gsRead){
         this._gsRead=true;
-        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null && k in this.gs.ai) this.gs.ai[k]=+v; Object.assign(this.gs.move, g.move||{}); } }catch(_){ }
+        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null && k in this.gs.ai) this.gs.ai[k]=+v; } }catch(_){ }
       }
       this._for=key; this._busy=null;
       return this.grid;
@@ -215,16 +224,32 @@ const WgAI={
 
   /* ---- pace, greetings, fleeing, room --------------------------------------------------- */
 
-  /** An actor's walk and run in units a second, by OpenMW's formulas over the game's settings:
-   *  walk = min + Speed% of (max - min) (a creature's own min and max), run = walk x (Athletics%
-   *  x fAthleticsRunBonus + fBaseRunMultiplier) (a creature: x fBaseRunMultiplier). */
+  /** An actor's pace in units a second, the exe's (r9.md section 1, over `gs.ai`):
+   *  - NPC walk = fMinWalkSpeed + (fMaxWalkSpeed - fMinWalkSpeed) x Speed/100, times
+   *    (1 - fEncumberedMoveEffect x burden/capacity) when `move.burden` and `move.capacity` are
+   *    known (the Preview has no item weights, so they usually are not: no factor);
+   *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100;
+   *  - run = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics/100) x walk (a creature has no Athletics: 0);
+   *  - swim = (fSwimRunBase + fSwimRunAthleticsMult x Athletics/100) x the walk (`swimWalk`) or the run (`swimRun`).
+   *  Not applied: the exe divides an NPC's walk by a race float (probably weight; r9.md calls
+   *  that medium-low confidence and says to leave it until checked in game), nor sneaking, Swift
+   *  Swim, flying, or the over-encumbered stop. Each at least 1, so a pace is never a divisor of 0. */
   speeds(A){
-    const g=this.gs.move, m=(A && A.move)||{speed:50, athletics:30, creature:false};
-    const sp=Math.max(0, +m.speed||0);
-    const walk=m.creature? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
-                         : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
-    const run=m.creature? walk*g.fBaseRunMultiplier : walk*(0.01*Math.max(0, +m.athletics||0)*g.fAthleticsRunBonus+g.fBaseRunMultiplier);
-    return {walk:Math.max(1, walk), run:Math.max(1, run)};
+    const g=this.gs.ai, m=(A && A.move)||{speed:50, athletics:30, creature:false};
+    const sp=Math.max(0, +m.speed||0), cr=!!m.creature, ath=cr? 0 : Math.max(0, +m.athletics||0);
+    let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
+              : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
+    if(!cr && +m.capacity>0 && +m.burden>=0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*m.burden/m.capacity);
+    const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
+    const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath, one=v=>Math.max(1, v);
+    return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run)};
+  },
+  /** Whether an actor is swimming: the water over its feet deeper than fSwimHeightScale (0.9)
+   *  of an actor's height (the Preview's 128 units, no bounding box read). False with no water. */
+  swimming(A){
+    const R=App.R, w=R && R.water; if(!w || !(w.z>-Infinity)) return false;
+    const p=WgScripts.posOf(A.t);
+    return w.z-p[2]>0.9*128;
   },
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
@@ -309,6 +334,108 @@ const WgAI={
       return true;
     }
     return false;
+  },
+  /* ---- the "Hello" Voice line (r9.md section 2) ------------------------------------------ */
+
+  /** Whether one Voice INFO passes for this speaker, in the exe's order of tests (FUN_004b0190):
+   *  deleted, speaker id, cell (a case-insensitive prefix of the player's cell name), the
+   *  player's faction and rank, disposition, race, class, faction, the speaker's rank, sex.
+   *  `info`: {deleted, speaker_id, speaker_race, speaker_class, speaker_faction, speaker_cell,
+   *  player_faction, disposition, speaker_rank, speaker_sex, player_rank}; `npc`: {id, race,
+   *  class, faction, rank, sex, disp}; `ctx`: {cells: the names of the player's cells, pcFactions:
+   *  Map of lowercased faction -> the player's rank}. Left out where the Preview cannot know it
+   *  (a field of `npc` or `ctx` missing): that test passes. Also left out: the INFO's 6 condition
+   *  slots (`filters`) and the Choice gate - the Preview has no dialogue state. */
+  helloMatch(info, npc, ctx){
+    const lo=v=>String(v==null? '' : v).trim().toLowerCase(), set=v=>v!=null && String(v).trim()!=='';
+    const n=npc||{}, c=ctx||{};
+    if(info.deleted) return false;
+    if(set(info.speaker_id) && lo(info.speaker_id)!==lo(n.id)) return false;
+    if(set(info.speaker_cell) && c.cells && c.cells.length && !c.cells.some(x=>lo(x).startsWith(lo(info.speaker_cell)))) return false;
+    if(set(info.player_faction) && c.pcFactions){
+      const have=c.pcFactions.get(lo(info.player_faction)), need=info.player_rank==null? -1 : +info.player_rank;
+      if(need===0? have!==undefined : (have===undefined || (need>0 && have<need))) return false;
+    }
+    if(info.disposition>0 && n.disp!=null && info.disposition>n.disp) return false;
+    if(set(info.speaker_race) && n.race!=null && lo(info.speaker_race)!==lo(n.race)) return false;
+    if(set(info.speaker_class) && n.class!=null && lo(info.speaker_class)!==lo(n.class)) return false;
+    if(set(info.speaker_faction) && n.faction!=null && lo(info.speaker_faction)!==lo(n.faction)) return false;
+    if(info.speaker_rank>0 && n.rank!=null && n.rank<info.speaker_rank) return false;
+    const sx=lo(info.speaker_sex);
+    if((sx==='male' || sx==='female') && n.sex && sx!==lo(n.sex)) return false;
+    return true;
+  },
+  /** The line the game plays: the first of `infos` (the topic's responses in its order) that
+   *  `helloMatch` passes, else null. No random choice: the variety is the order and the filters. */
+  helloPick(infos, npc, ctx){
+    for(const i of infos||[]) if(this.helloMatch(i, npc, ctx)) return i;
+    return null;
+  },
+  /** An editRecord view's fields as {path: value}. */
+  fieldMap(v){ const o={}; for(const f of (v && v.fields)||[]) o[f.path]=f.value; return o; },
+  /** A Voice INFO from its editRecord view. */
+  helloInfo(id, v){
+    const f=this.fieldMap(v), num=x=>(x==null || x==='' || isNaN(+x))? null : +x;
+    return {id, deleted:/DELETED/i.test(String(f.flags||'')), sound:String(f.sound_path||''),
+      speaker_id:f.speaker_id, speaker_race:f.speaker_race, speaker_class:f.speaker_class, speaker_faction:f.speaker_faction,
+      speaker_cell:f.speaker_cell, player_faction:f.player_faction, disposition:num(f['data.disposition']),
+      speaker_rank:num(f['data.speaker_rank']), speaker_sex:f['data.speaker_sex'], player_rank:num(f['data.player_rank'])};
+  },
+  /** The actor as the Voice filters see it, from its NPC_ record (editRecord). */
+  helloNpc(id, v){
+    const f=this.fieldMap(v), num=x=>(x==null || x==='' || isNaN(+x))? null : +x;
+    return {id, race:String(f.race||''), class:String(f.class||''), faction:String(f.faction||''), rank:num(f['data.rank']),
+      sex:/FEMALE/i.test(String(f.npc_flags||''))? 'Female' : 'Male', disp:num(f['data.disposition'])};
+  },
+  /** The Hello line for an actor, read through the Editor's links (`editTopics`, `editTopic`,
+   *  `editRecord`: the same the Dialogue window uses), the INFOs fetched one by one in the
+   *  topic's order until one passes. {info, file} (the Sound-relative path), null when none
+   *  passes, or {missing} naming what the Preview lacks (no Editor on an OpenMW setup). */
+  async helloLine(A){
+    const E=typeof WgEditor==='object'? WgEditor : null;
+    if(!E || !E.canEdit || !E.canEdit()) return {missing:'the Editor open on an OpenMW setup (the Preview reads dialogue through its links)'};
+    const sig=typeof GameData==='object'? String(GameData.sig) : '';
+    const C=(this._hello && this._hello.sig===sig)? this._hello : (this._hello={sig, topic:null, infos:new Map(), npcs:new Map()});
+    if(!C.topic){
+      const list=await E.ask('editTopics', {});
+      const voice=(list||[]).filter(t=>String(t.type).toLowerCase()==='voice');
+      const top=voice.find(t=>String(t.id).toLowerCase()==='hello') || voice.find(t=>/^hello/i.test(t.id));
+      if(!top) return {missing:'a Voice topic named Hello in the load order'};
+      C.topic=await E.ask('editTopic', {topic:top.id});
+    }
+    const key=String(A.id).toLowerCase();
+    let npc=C.npcs.get(key);
+    if(!npc){ npc=this.helloNpc(A.id, await E.ask('editRecord', {tag:'NPC_', id:A.id})); C.npcs.set(key, npc); }
+    if(A.disp!=null) npc=Object.assign({}, npc, {disp:+A.disp});
+    const cells=((App._scene && App._scene.cells)||[]).map(c=>c.name).filter(Boolean);
+    const ctx={cells};
+    const lo=v=>String(v||'').toLowerCase();
+    for(const r of (C.topic && C.topic.responses)||[]){
+      if(r.deleted) continue;
+      // The row's summary names who and what it is for ("who: x, race: y"): a plain mismatch there
+      // is skipped without reading the record.
+      const sm=String(r.speaker||''), who=/(?:^|, )who: (.*?)(?=, (?:race|class|faction|cell|player faction):|, \d+ condition|$)/.exec(sm);
+      if(who && lo(who[1])!==lo(npc.id)) continue;
+      let info=C.infos.get(r.id);
+      if(!info){ info=this.helloInfo(r.id, await E.ask('editRecord', {tag:'INFO', id:r.id})); C.infos.set(r.id, info); }
+      if(this.helloMatch(info, npc, ctx)) return info.sound? {info, file:info.sound} : {info, file:''};
+    }
+    return null;
+  },
+  /** Plays an actor's Hello line (the greeting's `onHello`): once at a time per actor, at the
+   *  actor, through the Preview's sounds (`WgScripts.voice`). Silent when it cannot be read;
+   *  `helloNote` says why. */
+  async hello(A){
+    const S=WgScripts;
+    if(A._helloBusy || (S.soundOn && A.t && S.soundOn(A.t, '\x23say'))) return null;
+    A._helloBusy=true;
+    try{
+      const r=await this.helloLine(A);
+      this.helloNote=r && r.missing? 'No Hello voice: needs '+r.missing : r? '' : 'No Hello line passes for '+A.id;
+      if(r && r.file){ S.say(A.id, 'do', A.id+' says '+r.info.id+' ('+r.file+')'); S.voice(r.file, A.t); }
+      return r;
+    }catch(e){ this.helloNote='Hello voice failed: '+String(e && e.message || e); return null; }
+    finally{ A._helloBusy=false; }
   },
   /** Room: `p`, where a moving actor is about to stand, pushed out of every other actor's. */
   room(key, p){
