@@ -138,6 +138,12 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **Preview NPCs turn their heads** toward the nearest actor, or the player (the camera), by the game's rules
+  (`cs-ghidra/r9.md` 3): within 400 units (half in a plain interior), front half only, the game's angle limits and
+  clamps, eased over 0.2 s. A setting beside "Fight on sight", on by default. The engine's animation links now carry
+  each node's name (`preview.rs`; Gardenfell patch 0029), and the renderer turns one actor's head without touching
+  others that share its skeleton (`R.setBoneTurn`). Tests: `head_turn.test.js`, `ai_headtrack.test.js`,
+  `ai_headframe.test.js`.
 - **A carried torch's light and flame follow its actor, and a static or activator a script moves glides** (drawn
   live once a script moves it; `previewMoveRef`, `movePlacedSystems`): both survive a scene rebuild. Test:
   `live_carried.test.js`.
