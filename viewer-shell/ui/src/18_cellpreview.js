@@ -1423,7 +1423,9 @@ async function _rebuildCellPreview(){
         /* Wraithguard: an actor's batches draw on their own, so the Scripts can move it in place
            every frame (`previewMoveRef`) and swap its mesh alone. Always, not only while they
            run: a scene built the other way had to be built again whole to start them. */
-        const live=!!actor;
+        /* A static or activator a script moves is drawn live too (`WgScripts.liveWanted`: one that has
+           a script of its own, or that a script has moved before), so it glides and keeps its place. */
+        const live=!!actor || !!(ref.key && typeof WgScripts==='object' && WgScripts.liveWanted && WgScripts.liveWanted(ref));
         const baseModel=model;   // before a script's group: what `previewSwapActor` builds from
         if(ref.anim && (actor || !ref.still)) model=animModel(model, ref.anim);
         const local=[ref.pos[0]-c.origin[0]+off[0], ref.pos[1]-c.origin[1]+off[1], ref.pos[2]];
@@ -1435,7 +1437,7 @@ async function _rebuildCellPreview(){
         const still=!actor && !!ref.still;
         /* Wraithguard: a live actor has batches of its own, so its mesh can be swapped alone
            when it starts or stops walking (`previewSwapActor`). */
-        const face=still? model+'|still' : (live && ref.key)? model+'|live|'+ref.key : model;
+        const face=(live && ref.key)? model+(still? '|still' : '')+'|live|'+ref.key : still? model+'|still' : model;
         let a=byMesh.get(face); if(!a){ a=[]; byMesh.set(face,a); }
         /* Round 18hi: the run key is a tile, not the cell. The renderer culls instances in
            runs (17r), one per key, and a run's box is the box of its instances; by cell a
@@ -1573,11 +1575,14 @@ async function _rebuildCellPreview(){
         if(!lamp){ lamp=new Float32Array(list.length*2); lamp.fill(-1); }
         lamp[k*2]=on; lamp[k*2+1]=off;
         r.lampHours=[on,off];
-        cellLights.push({
+        const lightEntry={
           p, on, off, always,
           r:Math.max(16, r.light.radius||0),
           c:[(r.light.colour[0]||0)/255, (r.light.colour[1]||0)/255, (r.light.colour[2]||0)/255],
-          neg:!!r.light.negative});
+          neg:!!r.light.negative};
+        cellLights.push(lightEntry);
+        // A live reference's light follows it (`previewMoveRef`): its entry and where it hangs on the mesh.
+        if(r.live) r.lightAt={entry:lightEntry, a:a.slice()};
       }
       /* Round 17x: a Glow in the Dahrk window keeps the mod's hours on every instance that
          is not already a lamp — the switch reads them the way the glow does. From the
@@ -1653,7 +1658,8 @@ async function _rebuildCellPreview(){
         if(liveMesh) (bin.all? list.map((_,k)=>k) : bin.idx).forEach((k,i)=>{
           const r=list[k]; if(!r.live || !r.ref.key) return;
           liveRefs.set(r.ref.key, {arr:sub.m, i, batches:binBatches, runs:sub.groups||[], vis:info.visAabb, full:m, k, pick:null,
-                                   model, base:r.baseModel||model, still:!!r.still, ask:0, spec:r.ref.anim||null});
+                                   model, base:r.baseModel||model, still:!!r.still, ask:0, spec:r.ref.anim||null,
+                                   light:r.lightAt||null, systems:null});
         });
       }
       /* Round 17w: the mesh's particle systems, one live set per placed instance — a
@@ -1662,7 +1668,7 @@ async function _rebuildCellPreview(){
         // Held until the old objects are disposed of below: disposing them clears the
         // runs, and these must outlive that.
         for(let k=0;k<list.length;k++)
-          pendingSystems.push([info.particles, m.slice(k*12,k*12+12), list[k].lampHours||null, model]);
+          pendingSystems.push([info.particles, m.slice(k*12,k*12+12), list[k].lampHours||null, model, list[k].live? list[k].ref.key : null]);
         systemsPlaced+=info.particles.length*list.length;
       }
       if(!hasParts) continue;
@@ -1789,7 +1795,12 @@ async function _rebuildCellPreview(){
             .then(()=>{ mark('farDone'); timing.far=WgDistantObjects.stats? Object.assign({},WgDistantObjects.stats) : null;
                         console.info('load timeline', timing.label, JSON.stringify(timing.marks)); });
         } }); }
-  for(const [sys,mm,lamp,model] of pendingSystems) R.addParticleSystems(sys,mm,lamp,model);
+  for(const [sys,mm,lamp,model,liveKey] of pendingSystems){
+    const made=R.addParticleSystems(sys,mm,lamp,model);
+    // A live reference's flames follow it (`previewMoveRef`); a rebuild places them again, here.
+    const L=liveKey && liveRefs.get(liveKey);
+    if(L && made) L.systems=(L.systems||[]).concat(made);
+  }
   R.setPickables(pickables);
   App._liveRefs=liveRefs;
   /* Wraithguard: a record the conflict viewer sent here (45_wg_nav.js) - inspect it once
@@ -2776,6 +2787,14 @@ function previewMoveRefNow(key, pos, rot, scale){
   if(L.full!==L.arr) L.full.set(m, L.k*12);
   // A move the renderer refuses is drawn by the next rebuild instead, never thrown into the frame.
   try{ for(const b of L.batches) if(!R.moveInstance(b, L.i, m)) return false; }catch(e){ console.warn('previewMoveRef', e); return false; }
+  /* What it carries goes with it: a torch's light and flame (the actor's equipped light, drawn at the
+     mesh's AttachLight), in the same frame as the matrix. */
+  if(L.light){
+    const a=L.light.a, p=L.light.entry.p;
+    p[0]=m[0]*a[0]+m[1]*a[1]+m[2]*a[2]+m[3]; p[1]=m[4]*a[0]+m[5]*a[1]+m[6]*a[2]+m[7]; p[2]=m[8]*a[0]+m[9]*a[1]+m[10]*a[2]+m[11];
+    R.dirty=true;
+  }
+  if(L.systems && R.movePlacedSystems) R.movePlacedSystems(L.systems, m);
   if(L.vis){
     const box=worldAabb(L.vis, m);
     for(const g of L.runs) if(L.i>=g.at && L.i<g.at+g.n){

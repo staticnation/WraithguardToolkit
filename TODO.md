@@ -12,7 +12,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
-  - Not done: QuickStart keeping the data files; icon overrides (icons load through the engine's data-files lookup
+  - Not done: icon overrides (icons load through the engine's data-files lookup
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
 
 ## Security
@@ -46,8 +46,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length:
   compare with OpenMW.
-- Walk velocity (`viewcore::anim::velocity`): OpenMW takes it between the last `Loop Start`/`Start` and
-  `Loop Stop`/`Stop` keys, interpolated; ours uses the translation keys inside that window. Make it the same.
 - Try a Dremora's, a spider's and the magic archer daedra's `.kf` (`cargo run --example kfdump` in
   `gardenfell-nif` shows a `.kf`'s root and keys).
 
@@ -68,8 +66,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 ## The viewer
 
 - Orbit navigation: polish it; add a page test for the renderer's mouse handling.
-- Scripted actors glide (`18_cellpreview.js` `previewMoveRef`); not carried between rebuilds: a carried torch's
-  light and flame, and a static or activator a script moves.
 - The Preview on a weak GPU: the "reflection: objects" and "objects" passes each on and off, on an Intel UHD;
   the Report's split of the OpenMW Lua round trip on Static's install.
 

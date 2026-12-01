@@ -193,19 +193,54 @@ fn strip_root_motion(d: &mut KfData, start: f32) {
     }
 }
 
-/// How fast a group carries `Bip01` across the ground, units a second, over its window
-/// (OpenMW's `calcAnimVelocity`): what the walk or run is played against, so its feet keep
-/// the ground at the actor's pace. 0 for a group that does not travel.
-pub fn velocity(kf: &KfSequence, a: f32, b: f32) -> f32 {
+/// The time of the *last* text-key line `marker` (`"Walk: Loop Start"`) in the `.kf`, as OpenMW's
+/// `addAnimSource` reads the keys (later keys of the same name win).
+fn last_key(kf: &KfSequence, marker: &str) -> Option<f32> {
+    let want = marker.to_ascii_lowercase();
+    kf.text_keys.iter().rev().find(|(_, k)| k.lines().any(|l| l.trim().to_ascii_lowercase() == want)).map(|(t, _)| *t)
+}
+
+/// A translation track's value at `t`: linear between its keys, held at the first and last.
+fn trans_at(keys: &[(f32, [f32; 3])], t: f32) -> Option<[f32; 3]> {
+    let first = keys.first()?;
+    let last = keys.last()?;
+    if t <= first.0 {
+        return Some(first.1);
+    }
+    if t >= last.0 {
+        return Some(last.1);
+    }
+    let i = keys.iter().position(|(k, _)| *k >= t)?;
+    let ((t0, p), (t1, q)) = (keys[i - 1], keys[i]);
+    let w = if t1 > t0 { (t - t0) / (t1 - t0) } else { 1.0 };
+    Some([p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w, p[2] + (q[2] - p[2]) * w])
+}
+
+/// How fast group `group` carries the accumulation node across the ground, units a second
+/// (OpenMW's `Animation::addAnimSource` / `calcAnimVelocity`): the node's translation, interpolated
+/// at the group's last `Loop Start` key (else `Start`) and last `Loop Stop` key (else `Stop`), the
+/// horizontal distance between the two over the time between them. If the loop keys give nothing,
+/// the `Start`/`Stop` window is measured instead. What the walk or run is played against, so its
+/// feet keep the ground at the actor's pace. 0 for a group that does not travel.
+pub fn velocity(kf: &KfSequence, group: &str) -> f32 {
     let Some(root) = accum_root(kf) else { return 0.0 };
     let Some(t) = kf.tracks.iter().find(|t| t.node.eq_ignore_ascii_case(root)) else { return 0.0 };
-    let keys: Vec<&(f32, [f32; 3])> = t.data.trans.iter().filter(|(k, _)| *k >= a - 1e-4 && *k <= b + 1e-4).collect();
-    let (Some(f), Some(l)) = (keys.first(), keys.last()) else { return 0.0 };
-    let dt = l.0 - f.0;
-    if dt <= 1e-4 {
-        return 0.0;
+    let key = |tail: &str| last_key(kf, &format!("{group}: {tail}"));
+    let measure = |a: Option<f32>, b: Option<f32>| -> f32 {
+        let (Some(a), Some(b)) = (a, b) else { return 0.0 };
+        let dt = b - a;
+        if dt <= 1e-4 {
+            return 0.0;
+        }
+        let (Some(p), Some(q)) = (trans_at(&t.data.trans, a), trans_at(&t.data.trans, b)) else { return 0.0 };
+        ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() / dt
+    };
+    let v = measure(key("loop start").or_else(|| key("start")), key("loop stop").or_else(|| key("stop")));
+    if v > 0.0 {
+        v
+    } else {
+        measure(key("start"), key("stop"))
     }
-    ((l.1[0] - f.1[0]).powi(2) + (l.1[1] - f.1[1]).powi(2)).sqrt() / dt
 }
 
 /// The `.kf` laid out for `windows` (see [`windows`]): each track's window of keys moved
@@ -377,7 +412,7 @@ pub fn groups_over(kfs: &[&KfSequence]) -> Vec<(String, f32, f32, f32)> {
     let mut out: Vec<(String, f32, f32, f32)> = Vec::new();
     for kf in kfs {
         for (g, a, b) in groups(kf) {
-            let row = (g, a, b, velocity(kf, a, b));
+            let row = (g.clone(), a, b, velocity(kf, &g));
             match out.iter_mut().find(|r| r.0.eq_ignore_ascii_case(&row.0)) {
                 Some(r) => *r = row,
                 None => out.push(row),
@@ -427,8 +462,8 @@ mod tests {
         k.text_keys.push((10.0, "WalkForward: Start".into()));
         k.text_keys.push((12.0, "WalkForward: Stop".into()));
         k.tracks.push(root);
-        assert!((velocity(&k, 10.0, 12.0) - 100.0).abs() < 1e-3);
-        assert_eq!(velocity(&k, 0.0, 2.0), 0.0);
+        assert!((velocity(&k, "WalkForward") - 100.0).abs() < 1e-3);
+        assert_eq!(velocity(&k, "Idle"), 0.0);
         let slots = parse_spec("WalkForward@0").unwrap();
         let (laid, _) = layered(&k, &slots).unwrap();
         let t = laid.tracks.iter().find(|t| t.node == "Bip01").unwrap();
@@ -439,6 +474,67 @@ mod tests {
         k2.tracks.last_mut().unwrap().node = "Bip01 Pelvis".into();
         let (laid2, _) = layered(&k2, &slots).unwrap();
         assert!(laid2.tracks.iter().any(|t| t.data.trans.iter().any(|(_, v)| v[1] == 200.0)));
+    }
+
+    /// OpenMW's walk velocity: the accumulation node interpolated at the last `Loop Start`/`Start`
+    /// and `Loop Stop`/`Stop` keys, not the translation keys that happen to lie inside.
+    #[test]
+    fn velocity_is_interpolated_at_the_loop_keys() {
+        let walk = |keys: &[(f32, &str)], trans: Vec<(f32, [f32; 3])>| {
+            let mut k = kf();
+            k.text_keys.extend(keys.iter().map(|(t, s)| (*t, s.to_string())));
+            let mut r = track("Bip01", &[]);
+            r.data.trans = trans;
+            k.tracks.push(r);
+            k
+        };
+        // Keys off the window's ends: 0 at t=9, 300 at t=12 (100 a second), z climbing, ignored.
+        let off = walk(
+            &[(10.0, "W: Start"), (11.0, "W: Loop Start"), (12.0, "W: Loop Stop"), (13.0, "W: Stop")],
+            vec![(9.0, [0.0, 0.0, 0.0]), (12.0, [0.0, 300.0, 50.0]), (15.0, [0.0, 300.0, 90.0])],
+        );
+        // Loop 11 -> 12: y 200 -> 300, in one second; the old keys-inside read (12 -> 12) found none.
+        assert!((velocity(&off, "W") - 100.0).abs() < 1e-3);
+        // Interpolated between keys, x and y both: 2 s of a 3 s run of 5 units.
+        let diag = walk(&[(0.5, "D: Start"), (2.5, "D: Stop")], vec![(0.0, [0.0, 0.0, 0.0]), (3.0, [3.0, 4.0, 0.0])]);
+        let v = 5.0 / 3.0;
+        assert!((velocity(&diag, "D") - v).abs() < 1e-3, "{}", velocity(&diag, "D"));
+        // The last of repeated keys wins.
+        let twice = walk(&[(10.0, "W: Start"), (11.0, "W: Start"), (12.0, "W: Stop")], vec![(10.0, [0.0, 0.0, 0.0]), (12.0, [0.0, 200.0, 0.0])]);
+        assert!((velocity(&twice, "W") - 100.0).abs() < 1e-3);
+    }
+
+    /// Keys on the window's ends read as before: first to last key over the time between.
+    #[test]
+    fn velocity_with_keys_on_the_window_ends_is_unchanged() {
+        let mut k = kf();
+        k.text_keys.push((10.0, "W: Start".into()));
+        k.text_keys.push((12.0, "W: Stop".into()));
+        let mut r = track("Root Bone", &[]);
+        r.data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (11.0, [30.0, 40.0, 9.0]), (12.0, [60.0, 80.0, 0.0])];
+        k.tracks.push(r);
+        assert!((velocity(&k, "W") - 50.0).abs() < 1e-3);
+        // With a loop on the same ends it is the same.
+        k.text_keys.push((10.0, "W: Loop Start".into()));
+        k.text_keys.push((12.0, "W: Loop Stop".into()));
+        assert!((velocity(&k, "W") - 50.0).abs() < 1e-3);
+    }
+
+    /// A loop that does not travel (or has no length) falls back to the Start/Stop window.
+    #[test]
+    fn velocity_falls_back_to_the_start_stop_window() {
+        let mut k = kf();
+        for (t, s) in [(10.0, "W: Start"), (11.0, "W: Loop Start"), (11.0, "W: Loop Stop"), (14.0, "W: Stop")] {
+            k.text_keys.push((t, s.into()));
+        }
+        let mut r = track("Bip01", &[]);
+        r.data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (14.0, [0.0, 400.0, 0.0])];
+        k.tracks.push(r);
+        assert!((velocity(&k, "W") - 100.0).abs() < 1e-3); // loop of no length
+        k.text_keys.retain(|(_, s)| s != "W: Loop Stop");
+        k.text_keys.push((13.0, "W: Loop Stop".into()));
+        k.tracks.last_mut().unwrap().data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (11.0, [0.0, 100.0, 0.0]), (13.0, [0.0, 100.0, 0.0]), (14.0, [0.0, 400.0, 0.0])];
+        assert!((velocity(&k, "W") - 100.0).abs() < 1e-3); // loop standing still: 0 -> 400 over 4 s
     }
 
     #[test]
@@ -541,20 +637,20 @@ mod tests {
         };
         let creature = walk(&["Root Bone"]);
         assert_eq!(accum_root(&creature), Some("Root Bone"));
-        assert!((velocity(&creature, 10.0, 12.0) - 100.0).abs() < 1e-3);
+        assert!((velocity(&creature, "WalkForward") - 100.0).abs() < 1e-3);
         let (laid, _) = layered(&creature, &parse_spec("WalkForward@0").unwrap()).unwrap();
         let t = laid.tracks.iter().find(|t| t.node == "Root Bone").unwrap();
         assert!(t.data.trans.iter().all(|(_, v)| v[0] == 0.0 && v[1] == 0.0), "{:?}", t.data.trans);
         // Both: Bip01 (the first, 100 a second) is the accumulation root; Root Bone keeps its travel.
         let both = walk(&["Bip01", "Root Bone"]);
         assert_eq!(accum_root(&both), Some("Bip01"));
-        assert!((velocity(&both, 10.0, 12.0) - 100.0).abs() < 1e-3);
+        assert!((velocity(&both, "WalkForward") - 100.0).abs() < 1e-3);
         let (laid, _) = layered(&both, &parse_spec("WalkForward@0").unwrap()).unwrap();
         let rb = laid.tracks.iter().find(|t| t.node == "Root Bone").unwrap();
         assert!(rb.data.trans.iter().any(|(_, v)| v[1] != 0.0));
         // Neither: nothing to measure, nothing to strip.
         let none = walk(&[]);
-        assert_eq!((accum_root(&none), velocity(&none, 10.0, 12.0)), (None, 0.0));
+        assert_eq!((accum_root(&none), velocity(&none, "WalkForward")), (None, 0.0));
     }
 
     /// A Biped creature's animation is two sources, `xbase_anim` under its own `.kf`: a group is the

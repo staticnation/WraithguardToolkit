@@ -138,6 +138,11 @@
 
 ### Added (Construction Set and CSSE render window)
 
+- **A carried torch's light and flame follow its actor, and a static or activator a script moves glides** (drawn
+  live once a script moves it; `previewMoveRef`, `movePlacedSystems`): both survive a scene rebuild. Test:
+  `live_carried.test.js`.
+- **A walk's velocity is measured as OpenMW measures it** (`viewcore::anim::velocity`): the accumulation node's
+  position interpolated at the last Loop Start and Loop Stop keys (else Start and Stop), not the keys inside them.
 - **Script Edit: three things the game does silently** (`check.rs`; `cs-ghidra/r10.md` 4, 5): a Set or Mod stat
   function on a reference that is not an NPC or creature does nothing; `ref.var` on a record with no script is
   skipped; a function after `Choice` on its line is taken as button text and never run.

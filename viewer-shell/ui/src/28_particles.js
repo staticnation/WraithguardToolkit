@@ -226,23 +226,11 @@ Object.assign(Renderer.prototype,{
     this._parts.buf=new Float32Array(9*4096);
   },
 
-  /** One placed instance's systems. `systems` is the mesh payload's list; `m` the
-   *  instance's 3x4 matrix (rows), `lamp` the instance's `[on, off]` hours or null. */
-  addParticleSystems(systems, m, lamp, meshKey){
-    this._partInit();
-    const P=this._parts;
+  /** Where a system stands for an instance's matrix `m` (3x4, rows): the frames its run reads. */
+  _runFrame(s, m){
     // Instance rotation-scale (3x3) and translation, from the rows of the 3x4.
     const R3=[m[0],m[1],m[2], m[4],m[5],m[6], m[8],m[9],m[10]];
     const T=[m[3],m[7],m[11]];
-    for(let si=0; si<systems.length; si++){
-      const s=systems[si];
-      const cap=Math.max(1, Math.min(2048, s.numParticles|0 || 16));
-      const key=(meshKey||'')+'#'+si;
-      let g=P.groups.get(key);
-      if(!g){
-        g={tpl:this._partTemplate(s), runs:[]};
-        P.groups.set(key,g);
-      }
       /* The emitter's transform in the world: the instance's rotation-scale times the
          emitter node's in the mesh (row-major 3x3 in the first nine, translation in the
          last three, the way `parse_particles` writes them). */
@@ -268,14 +256,43 @@ Object.assign(Renderer.prototype,{
                   R3[6]*nd[9]+R3[7]*nd[10]+R3[8]*nd[11]+T[2]];
       // A uniform scale on the instance scales speeds and sizes too, as it does the mesh.
       const sc=Math.cbrt(Math.abs(det3(R3)))||1;
-      g.runs.push({pos, rot, nrot, npos, ns, sc, lamp:lamp||null, cap, gdir:[], gpos:[],
+    return {pos, rot, nrot, npos, ns, sc};
+  },
+
+  /** One placed instance's systems. `systems` is the mesh payload's list; `m` the
+   *  instance's 3x4 matrix (rows), `lamp` the instance's `[on, off]` hours or null. */
+  addParticleSystems(systems, m, lamp, meshKey){
+    this._partInit();
+    const P=this._parts;
+    const made=[];
+    for(let si=0; si<systems.length; si++){
+      const s=systems[si];
+      const cap=Math.max(1, Math.min(2048, s.numParticles|0 || 16));
+      const key=(meshKey||'')+'#'+si;
+      let g=P.groups.get(key);
+      if(!g){
+        g={tpl:this._partTemplate(s), runs:[]};
+        P.groups.set(key,g);
+      }
+      const {pos, rot, nrot, npos, ns, sc}=this._runFrame(s, m);
+      const run={pos, rot, nrot, npos, ns, sc, lamp:lamp||null, cap, gdir:[], gpos:[],
                    p:new Float32Array(cap*12), n:0, acc:0,
                    // Each run starts its cycle at its own point, so a row of torches
                    // does not flicker in step.
                    phase:Math.random()*Math.max(0.001,(s.stop-s.start)||1),
-                   warm:true});
+                   warm:true};
+      g.runs.push(run); made.push({run, s});
       P.runs++;
     }
+    this.dirty=true;
+    return made;
+  },
+
+  /** The runs `addParticleSystems` made, put where a moved instance now stands (`m`, its 3x4): a
+   *  carried torch's flame following its bearer. Particles already in the air stay where they are. */
+  movePlacedSystems(made, m){
+    if(!made || !made.length) return;
+    for(const {run, s} of made){ Object.assign(run, this._runFrame(s, m)); run.gdir=[]; run.gpos=[]; }
     this.dirty=true;
   },
 

@@ -37,6 +37,7 @@ const WgScripts={
   inst:new Map(),        // ref key -> {key, id, script, locals, cell}
   globalRun:new Map(),   // lowercased script id -> {script, locals}: the start and started scripts
   parsed:new Map(),      // lowercased script id -> parsed script (or {error})
+  _liveWant:new Set(),   // keys of statics/activators to draw live (`liveWanted`)
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
   disabled:new Set(), moved:new Map(), placed:[], _placeN:0,
@@ -989,7 +990,22 @@ const WgScripts={
     const r=t._ref || t.ref || this.refByKey(t.key);
     const live=typeof previewMoveRef==='function' && r &&
       previewMoveRef(t.key, m.pos || r.pos || [0,0,0], m.rot || r.rot || [0,0,0], m.scale!=null? m.scale : (r.scale||1));
-    if(!live) this._dirtyScene=true;
+    if(!live){
+      this._dirtyScene=true;
+      /* A static or activator is drawn in the shared groups until a script moves it: it is drawn live
+         from the next build on (`liveWanted`), which `flushScene` asks for once, and a rebuild
+         puts it where it was moved (`overlay`) in the meantime. */
+      if(r && r.key && !this._liveWant.has(r.key) && !(App._liveRefs && App._liveRefs.has(r.key))){
+        this._liveWant.add(r.key); this._needLive=true;
+      }
+    }
+  },
+  /** Whether a reference is drawn live (its own batches, moved in place by matrix writes, 18_cellpreview.js
+   *  `previewMoveRef`): one that a script has moved. Actors always are. */
+  liveWanted(ref){
+    if(!this.on || !ref || !ref.key) return false;
+    // Only what a script moves: drawing every scripted reference live would cost a batch each (2026-12-01).
+    return this._liveWant.has(ref.key) || this.moved.has(ref.key);
   },
 
   /* ---- animation groups ------------------------------------------------------------------ */
@@ -1198,6 +1214,13 @@ const WgScripts={
     if(now-this._lastRebuild<350) return;
     this._dirtyScene=false; this._dirtyAI=false; this._lastRebuild=now;
     this._animSigDrawn=this.animSig();
+    /* A static or activator a script moved for the first time is built again, once, to be drawn live
+       (`liveWanted`). The scene key does not change, so its cached key is cleared (not the scene: the
+       one on screen stays, with its origin and references, until the new one replaces it). */
+    if(this._needLive){
+      this._needLive=false;
+      if(typeof schedulePreview==='function'){ if(App._scene) App._scene.key=null; schedulePreview(); }
+    }
   },
   fade(to, secs){
     let el=$('#wgScrFade');
@@ -1550,7 +1573,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this.moved.clear(); this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear();
+    this.disabled.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
