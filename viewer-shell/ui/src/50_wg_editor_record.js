@@ -356,8 +356,8 @@ Object.assign(WgEditor, {
       const mono=/script|bytecode/i.test(f.path) || (this.record && this.record.tag==='SCPT');
       return [wgEl('textarea', {class:'fld grow'+(mono? ' mono' : ''), rows:'2', 'data-path':S(f.path), disabled:dis,
         spellcheck:mono? 'false' : 'true', title:'Ctrl+Enter, or leaving the box, sends the change'},
-        // (the HTML parser dropped one newline that began a textarea's text, so the old string form did: kept)
-        S(cur).replace(/^(\r\n|\n|\r)/, ''))];
+        // The value whole: a leading newline stays (the old string form lost one to the HTML parser; Static, 2026-11-30).
+        S(cur))];
     }
     const flagList=String(f.kind).startsWith('flags:') && f.options.length;
     const tag=this.record && this.record.tag;

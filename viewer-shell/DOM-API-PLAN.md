@@ -312,14 +312,11 @@ Until one is decided, do not do the work that depends on it.
   They share `E.input`, so the inputs, `listTable`, `fieldRows`/`fieldGroups` and `WgForms.html` go in one slice,
   with a string-versus-node oracle in the test (Pattern 7).
 
-- **D9 (open, not decided; two old-code quirks C1 kept, C2 still has):** (a) *the textarea's leading newline:* the
-  old HTML parser dropped one newline that began a text box's text, so `inputEl` strips one (`\n`, `\r\n` or `\r`)
-  to match the goldens; as a DOM value that newline would be kept. Keeping the strip means a field whose text
-  begins with a newline shows without it, and a change sent back loses it; keeping it exactly as the old page did
-  is the no-change choice, dropping the strip is a behaviour fix with its own test. (b) *`data-c`:* the old code
-  left a list column's name unescaped in `data-c`; the node builder holds it whole (the names are fixed by the
-  engine, so not reachable from a mod). Nothing changes on screen for ordinary names; listed so Static can say
-  whether the first quirk stays.
+- **D9 (2026-11-30, Static: fix it):** (a) *the textarea's leading newline:* the old HTML parser dropped one
+  newline that began a text box's text, so the box showed it without and a change sent back lost it. Fixed:
+  `inputEl` keeps the value whole (`record_dom.test.js` holds it). (b) *`data-c`:* the old code left a list
+  column's name unescaped in `data-c`; the node builder holds it whole (the names are fixed by the engine, so not
+  reachable from a mod).
 
 ## Next, in this order
 

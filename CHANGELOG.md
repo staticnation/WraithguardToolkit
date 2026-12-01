@@ -5,6 +5,8 @@
 
 ### Fixed
 
+- **A text box keeps a newline its value begins with** (`50_wg_editor_record.js` `inputEl`): the old markup lost
+  one to the HTML parser, so such a field showed without it and a change sent back dropped it (DOM-API-PLAN D9).
 - **A creature's walk is played at its pace and keeps its feet on the ground** (`viewcore::anim`
   `accum_root`, `velocity`, `layout`). OpenMW accumulates an actor's movement on `bip01`, else
   `root bone` (`Animation::addAnimSource`, "bip01 is preferred"); the Preview knew only `Bip01`. A

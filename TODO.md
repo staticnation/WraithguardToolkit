@@ -33,8 +33,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   checksums and `--locked` are untested until a tag.
 - **The innerHTML lint's 150 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
   proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them.
-  - For Static (DOM-API-PLAN D9): a text box's value loses a leading newline (kept as the old code did); a list
-    column name went into `data-c` unescaped (now held whole).
   - The taint sweep reports 9 flows that throw where the plan's table says 5 (`build_dom` and `ref_dom` among them, by design): find the others.
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.

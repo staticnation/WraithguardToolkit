@@ -181,9 +181,9 @@ module.exports = async (t) => {
     t.ok(num('data.weight', 'float', -1.5).step === 'any' && num('data.weight', 'float', -1.5).type === 'number', 'a float steps by any');
     t.ok(num('name', 'str', 'N').type === 'text' && !num('name', 'str', 'N').hasAttribute('step') && num('name', 'str', 'N').getAttribute('data-path') === 'name', 'a text input is a plain text input');
   }
-  // text values with edge whitespace and newlines: kept as the old code drew them. The HTML parser dropped one
-  // newline that began a text box's text; the node does the same (an open item in DOM-API-PLAN.md, Decisions).
-  for (const [s, shown] of [['', ''], ['\nlead', 'lead'], ['\r\nlead', 'lead'], ['\rlead', 'lead'], ['\n\nlead', '\nlead'], ['trail\n', 'trail\n'], ['a\r\nb', 'a\nb'], [' pad ', ' pad '], ['<b>&amp;"\'', '<b>&amp;"\'']]) {
+  // text values with edge whitespace and newlines: a text box holds its value whole, a leading newline included
+  // (the old string form lost one to the HTML parser; fixed, Static 2026-11-30). Line breaks read back as \n.
+  for (const [s, shown] of [['', ''], ['\nlead', '\nlead'], ['\r\nlead', '\nlead'], ['\rlead', '\nlead'], ['\n\nlead', '\n\nlead'], ['trail\n', 'trail\n'], ['a\r\nb', 'a\nb'], [' pad ', ' pad '], ['<b>&amp;"\'', '<b>&amp;"\'']]) {
     const f = F('text', 'str', s); const ta = nodes(E.inputEl(f)).querySelector('textarea');
     t.ok(!ta || ta.value === shown, 'a text box shows ' + JSON.stringify(s) + ' as ' + JSON.stringify(ta && ta.value));
     const g = F('name', 'str', 'was', { queued: s }); const inp = nodes(E.inputEl(g)).querySelector('input');
