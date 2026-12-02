@@ -1,0 +1,143 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "C:\\Mods\\A.esm"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "0",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "0",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "0",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "C:\\Mods\\B.esp"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "1",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "1",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "1",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "D:/C.esp"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "2",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "2",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "2",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ }
+]

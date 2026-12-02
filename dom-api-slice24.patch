@@ -1,0 +1,213 @@
+Suggested-Commit: Page: the Tools page's Mesh optimizer, Check meshes and Merge settings build their markup with DOM calls (9 sinks gone)
+
+diff -ruN '--exclude=node_modules' '--exclude=.git' /tmp/base24/WraithguardToolkit-main/CHANGELOG.md t21/WraithguardToolkit-main/CHANGELOG.md
+--- a/CHANGELOG.md	2026-12-02 11:10:10.092649110 +0000
++++ b/CHANGELOG.md	2026-12-02 11:10:56.266876795 +0000
+@@ -518,6 +518,15 @@
+   fixed record-type list). Nothing is converted, so the baseline stays at 119; ids 59, script keys 8. `boot.js`
+   not run here.
+ 
++- **Slice 24: the Tools page's Mesh optimizer, Check meshes and Merge settings build their markup with calls**
++  (`61_wg_tools.js` `moRun`, `moDraw`, `moWrite`, `mcRun`, `mcDraw`, `mcWrite`, `mergeMine`, `mergeOpen`). A mesh's
++  path, folder, note and faults, the engine's error and the not-written lines, a plugin's name and path, the
++  settings' types, strategies and layer names were written into the markup with `loEsc`; they are text and
++  attribute values now. The tables are `table > tbody` as the parser had made them, and the not-written lines are
++  put in front of the table as before. The 54 golden files of slice 23 are untouched and pass. Nine places leave the
++  baseline (119 -> 110). The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js`
++  not run here.
++
+ 
+ ## 5.0.6
+ 
+diff -ruN '--exclude=node_modules' '--exclude=.git' /tmp/base24/WraithguardToolkit-main/viewer-shell/DOM-API-PLAN.md t21/WraithguardToolkit-main/viewer-shell/DOM-API-PLAN.md
+--- a/viewer-shell/DOM-API-PLAN.md	2026-12-02 11:10:10.097798634 +0000
++++ b/viewer-shell/DOM-API-PLAN.md	2026-12-02 11:10:56.257140119 +0000
+@@ -19,7 +19,7 @@
+    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-12-01 |
+    |---|---|
+    | `node editor/run.js` | `119 test file(s), 0 failed` (about 20 s) |
+-   | `node html_sinks.js` | `html sinks: 119 places, none new` |
++   | `node html_sinks.js` | `html sinks: 110 places, none new` |
+    | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 566 times in `tag dq sq ent`, 650 in `url`; `sinks reached: 16 of 126 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
+    | `node sink_inventory.js` | the tables under **State of play** |
+    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
+@@ -334,7 +334,7 @@
+ 
+ ## Next, in this order
+ 
+-**Next: Phase 3** (below; slices 13 to 23 are in (18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 onward converts `61_wg_tools.js`, whose 24 places its 54 `tools_*` golden files now cover): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
++**Next: Phase 3** (below; slices 13 to 23 are in (18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 converts the Mesh optimizer, Check meshes and Merge settings of `61_wg_tools.js`; 15 places left there: tes3cmd's lists and results, Journal, Save Check, masters, Backups, Lint and the pickers): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
+ 
+ **Phase 1.** Slice 1 is done (above). **0b (optional,
+ needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
+@@ -499,3 +499,4 @@
+ | 21 | 2026-12-02 | The Conflicts page's value panel (`60_wg_conflicts.js` `showValue`: the numbered table, the `name: value` lines), a LAND record's terrain (`terrain`: error line, the chips, Difference against and Choose the strategy selects, the canvas, the notes) and the patch row (`drawActs`: From select, the buttons, the field box, Terrain and strategies) built with calls; the 52 `cf_*` golden files unchanged | 5 | 125 |
+ | 22 | 2026-12-02 | The Conflicts page's plugin tree (`60_wg_conflicts.js` `drawTree`: plugin, type and record rows, the "N more" line, the empty line), the peers line (`peers`) and the bulk merge panel (`bulk`: error, nothing-to-take, the intro, the buttons, the field table) built with calls; the 52 `cf_*` golden files unchanged. `60_wg_conflicts.js` has no place left but literals and clears | 6 | 119 |
+ | 23 | 2026-12-02 | Tests only, Phase 3 "cover first": the Tools page (`61_wg_tools.js`, 24 places) through `editor/tools_dom.test.js` (54 golden files `tools_*`, made on the string code: the Mesh optimizer's table, "more" line, empty, error and not-written lines; Check meshes' table with guesses, sound, none, error and not-written; the Merge settings form and Your mods list; Merge to master's and tes3cmd's plugin lists; tes3cmd's record changes with kind chips, filter, undone and the 2000 cap; Journal quests and stages; Save Check's dependency lines; the masters list; Backups; Lint's chips and warnings; each with its hostile variant through `H.inert`; wiring checks). Passes on the old code, no hole found; the JSON answers go through the harness engine so the sweep taints them. A change's `kind` (tes3cmd) and a Mesh optimizer row's numbers are the engine's own words and numbers, which the old code writes unescaped: the test keeps them to the engine's vocabulary, as the `data-c` note in Phase 2 does | 0 | 119 |
++| 24 | 2026-12-02 | The Tools page's Mesh optimizer (`61_wg_tools.js` `moRun`, `moDraw`, `moWrite`: error line, the table, the "more" line, the not-written lines), Check meshes (`mcRun`, `mcDraw`, `mcWrite`: error, the empty line, the table with each fault and its guess mark, not-written) and Merge settings (`mergeMine` select, `mergeOpen` form) built with calls; the 54 `tools_*` golden files of slice 23 unchanged | 9 | 110 |
+diff -ruN '--exclude=node_modules' '--exclude=.git' /tmp/base24/WraithguardToolkit-main/viewer-shell/ui/src/61_wg_tools.js t21/WraithguardToolkit-main/viewer-shell/ui/src/61_wg_tools.js
+--- a/viewer-shell/ui/src/61_wg_tools.js	2026-12-02 11:10:10.055250746 +0000
++++ b/viewer-shell/ui/src/61_wg_tools.js	2026-12-02 11:09:56.895383750 +0000
+@@ -627,7 +627,7 @@
+       if(typeof r==='string') r=JSON.parse(r);
+       this.mo.rows=r.rows||[]; this.mo.stats=r.stats; this.mo.shown=r.shown||0;
+       stop(); this.moDraw();
+-    }catch(e){ stop(); $('#tlMoStats').textContent=''; $('#tlMoBody').innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }
++    }catch(e){ stop(); $('#tlMoStats').textContent=''; wgSet($('#tlMoBody'), wgEl('div',{class:'empty'},String(e.message||e))); toast(String(e.message||e),'err',6000); }
+     finally{ stop(); this.mo.running=false; btn.disabled=false; }
+   },
+   moDraw(){
+@@ -638,12 +638,14 @@
+     const tail=d=>String(d).replace(/[\\/]+$/,'').split(/[\\/]/).pop();
+     const body=rows.map((r,i)=>{
+       const ok=r.qualifies;
+-      return `<tr class="${ok?'':'no'}"><td>${ok?`<input type="checkbox" data-p="${i}" checked>`:''}</td><td class="p">${loEsc(r.path)}</td><td class="p" title="${loEsc(r.dir)}">${loEsc(tail(r.dir))}</td>`+
+-        `<td>${r.triangles.toLocaleString()}</td><td>${r.improvable?(r.gain*100).toFixed(1)+'%':''}</td>`+
+-        `<td>${r.improvable?two(r.acmr):''}</td><td>${r.improvable?two(r.overdraw):''}</td><td>${r.improvable?two(r.overfetch):''}</td><td class="p">${loEsc([r.note, (r.repaired&&r.repaired.length)? 'repaired first (Check meshes): '+r.repaired.join('; ') : ''].filter(Boolean).join(' · '))}</td></tr>`;
+-    }).join('');
+-    const more=s.meshes>this.mo.shown? `<div class="empty">The ${this.mo.shown.toLocaleString()} best of ${s.meshes.toLocaleString()} are listed; Write copies takes every mesh that qualifies when none is ticked.</div>` : '';
+-    $('#tlMoBody').innerHTML=`<table class="mo"><tr><th></th><th class="p">Mesh</th><th class="p">From</th><th>Triangles</th><th>Gain</th><th>Cache (ACMR)</th><th>Overdraw</th><th>Fetch</th><th class="p"></th></tr>${body}</table>${more}`;
++      return wgEl('tr',{class:ok?'':'no'}, wgEl('td',null,ok? wgEl('input',{type:'checkbox','data-p':i,checked:true}) : null), wgEl('td',{class:'p'},r.path), wgEl('td',{class:'p',title:r.dir},tail(r.dir)),
++        wgEl('td',null,r.triangles.toLocaleString()), wgEl('td',null,r.improvable?(r.gain*100).toFixed(1)+'%':null),
++        wgEl('td',null,r.improvable?two(r.acmr):null), wgEl('td',null,r.improvable?two(r.overdraw):null), wgEl('td',null,r.improvable?two(r.overfetch):null),
++        wgEl('td',{class:'p'},[r.note, (r.repaired&&r.repaired.length)? 'repaired first (Check meshes): '+r.repaired.join('; ') : ''].filter(Boolean).join(' · ')));
++    });
++    const more=s.meshes>this.mo.shown? wgEl('div',{class:'empty'},`The ${this.mo.shown.toLocaleString()} best of ${s.meshes.toLocaleString()} are listed; Write copies takes every mesh that qualifies when none is ticked.`) : null;
++    wgSet($('#tlMoBody'), wgEl('table',{class:'mo'}, wgEl('tbody',null, wgEl('tr',null, wgEl('th'), wgEl('th',{class:'p'},'Mesh'), wgEl('th',{class:'p'},'From'), wgEl('th',null,'Triangles'), wgEl('th',null,'Gain'),
++      wgEl('th',null,'Cache (ACMR)'), wgEl('th',null,'Overdraw'), wgEl('th',null,'Fetch'), wgEl('th',{class:'p'})), body)), more);
+     for(const b of document.querySelectorAll('#tlMoBody input[data-p]')) b.onchange=()=>this.moTicked();
+     this.moTicked();
+   },
+@@ -673,7 +675,7 @@
+       $('#tlMoStats').textContent=`${r.written} written${r.failed?`, ${r.failed} failed`:''} to ${out}`;
+       toast(`${r.written} optimized mesh(es) written`+(r.failed?`; ${r.failed} failed`:''), r.failed?'warn':'ok', 6000);
+       if(r.failures && r.failures.length){
+-        $('#tlMoBody').insertAdjacentHTML('afterbegin', `<div class="warn">Not written:\n${r.failures.map(f=>loEsc(f.path+': '+f.why)).join('\n')}</div>`);
++        $('#tlMoBody').prepend(wgEl('div',{class:'warn'},'Not written:\n'+r.failures.map(f=>f.path+': '+f.why).join('\n')));
+       }
+       void saved;
+     }catch(e){ stop(); toast(String(e.message||e),'err',6000); }
+@@ -724,21 +726,21 @@
+       const got=this.mcRead(unpackTables(await Engine.bytes('meshcheck_scan',{cfg:this.cfg(), opts:this.mcOpts(), outDir:$('#tlMcOut').value.trim()})));
+       this.mc.rows=got.rows; this.mc.head=got.head;
+       stop(); this.mcDraw();
+-    }catch(e){ stop(); $('#tlMcStats').textContent=''; $('#tlMcBody').innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }
++    }catch(e){ stop(); $('#tlMcStats').textContent=''; wgSet($('#tlMcBody'), wgEl('div',{class:'empty'},String(e.message||e))); toast(String(e.message||e),'err',6000); }
+     finally{ stop(); this.mc.running=false; btn.disabled=false; }
+   },
+   mcDraw(){
+     const h=this.mc.head, rows=this.mc.rows, guesses=$('#tlMcGuess').checked;
+     $('#tlMcStats').textContent=`${h.meshes} meshes · ${h.sound} sound · ${h.mendable} mendable · ${h.guesses} by a guess · ${h.unreadable} unreadable`;
+-    if(!rows.length){ $('#tlMcBody').innerHTML=`<div class="empty">${h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\'s data folders.'}</div>`; this.mcTicked(); return; }
++    if(!rows.length){ wgSet($('#tlMcBody'), wgEl('div',{class:'empty'},h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\'s data folders.')); this.mcTicked(); return; }
+     const tail=d=>String(d).replace(/[\\/]+$/,'').split(/[\\/]/).pop();
+     const body=rows.map((r,i)=>{
+       const can=r.status===1 || r.status===2;
+-      const box=can? `<input type="checkbox" data-c="${i}"${r.status===1||guesses?' checked':''}>` : '';
+-      const what=r.faults.map(f=>`<div>${loEsc(f.label)}${f.certain?'':' <b>(a guess)</b>'}: block ${f.block} (${loEsc(f.name)}): ${loEsc(f.note)}</div>`).join('')+(r.why? `<div>${loEsc(r.why)}</div>` : '');
+-      return `<tr class="${can?'':'no'}"><td>${box}</td><td class="p">${loEsc(r.path)}</td><td class="p" title="${loEsc(r.dir)}">${loEsc(tail(r.dir))}</td><td>${this.MC_STATUS[r.status]}</td><td class="p">${what}</td></tr>`;
+-    }).join('');
+-    $('#tlMcBody').innerHTML=`<table class="mo"><tr><th></th><th class="p">Mesh</th><th class="p">From</th><th>Stands</th><th class="p">What was found</th></tr>${body}</table>`;
++      const box=can? wgEl('input',{type:'checkbox','data-c':i,checked:r.status===1||guesses}) : null;
++      const what=[r.faults.map(f=>wgEl('div',null,f.label,f.certain? null : [' ',wgEl('b',null,'(a guess)')],`: block ${f.block} (${f.name}): ${f.note}`)), r.why? wgEl('div',null,r.why) : null];
++      return wgEl('tr',{class:can?'':'no'}, wgEl('td',null,box), wgEl('td',{class:'p'},r.path), wgEl('td',{class:'p',title:r.dir},tail(r.dir)), wgEl('td',null,this.MC_STATUS[r.status]), wgEl('td',{class:'p'},what));
++    });
++    wgSet($('#tlMcBody'), wgEl('table',{class:'mo'}, wgEl('tbody',null, wgEl('tr',null, wgEl('th'), wgEl('th',{class:'p'},'Mesh'), wgEl('th',{class:'p'},'From'), wgEl('th',null,'Stands'), wgEl('th',{class:'p'},'What was found')), body)));
+     for(const b of document.querySelectorAll('#tlMcBody input[data-c]')) b.onchange=()=>this.mcTicked();
+     this.mcTicked();
+   },
+@@ -765,7 +767,7 @@
+       const [written, failed]=tb.head[0];
+       $('#tlMcStats').textContent=`${written} written${failed?`, ${failed} failed`:''} to ${out}`;
+       toast(`${written} repaired mesh(es) written`+(failed?`; ${failed} failed`:''), failed?'warn':'ok', 6000);
+-      if(tb.failures.length) $('#tlMcBody').insertAdjacentHTML('afterbegin', `<div class="warn">Not written:\n${tb.failures.map(f=>loEsc(f[0]+': '+f[1])).join('\n')}</div>`);
++      if(tb.failures.length) $('#tlMcBody').prepend(wgEl('div',{class:'warn'},'Not written:\n'+tb.failures.map(f=>f[0]+': '+f[1]).join('\n')));
+     }catch(e){ stop(); toast(String(e.message||e),'err',6000); }
+     finally{ stop(); this.mc.running=false; $('#tlMcRun').disabled=false; this.mcTicked(); }
+   },
+@@ -812,7 +814,7 @@
+     if(!names.length){ sel.hidden=true; return; }
+     try{
+       let r=await Engine.call('tools_locate',{cfg:this.cfg(), names}); if(typeof r==='string') r=JSON.parse(r);
+-      sel.innerHTML='<option value="">Your mods...</option>'+r.filter(x=>x[1]).map(x=>`<option value="${loEsc(String(x[1]))}">${loEsc(x[0])}</option>`).join('');
++      wgSet(sel, wgEl('option',{value:''},'Your mods...'), r.filter(x=>x[1]).map(x=>wgEl('option',{value:String(x[1])},x[0])));
+       sel.dataset.filled='1';
+     }catch(_){ sel.hidden=true; }
+   },
+@@ -823,13 +825,17 @@
+       if(d.error) toast(`${this.base(d.path)} could not be read and will be replaced from the defaults: ${d.error}`,'warn',8000);
+       const blurb={height_map:'Vertex heights - and the normals stored with them.', vertex_colors:'Baked vertex colors (terrain lighting).',
+         texture_indices:'Which land texture paints each square.', world_map_data:'The low-resolution world-map heightmap.'};
+-      const opts=(list, cur)=>list.map(v=>`<option${v===cur?' selected':''}>${loEsc(v)}</option>`).join('');
+-      $('#tlMgForm').innerHTML=`<div style="margin-bottom:8px"><b>${loEsc(this.base(plugin))}</b> <span class="empty" style="padding:0">${d.exists? 'editing '+loEsc(d.path) : 'no file yet: '+loEsc(d.path)}</span></div>
+-        <label title="Patch = a hand-written settings file (the usual choice). Auto = default behaviour. MergedLands marks a plugin the tool generated so a re-run ignores it - do not set that on an ordinary mod.">meta_type <select id="tlMgType">${opts(d.metaTypes, d.metaType)}</select></label>
+-        <table style="margin-top:8px;border-collapse:collapse"><tr><th style="text-align:left;padding:2px 8px">include</th><th style="text-align:left;padding:2px 8px">layer</th><th style="text-align:left;padding:2px 8px">conflict strategy</th></tr>
+-        ${d.layers.map(l=>`<tr data-l="${loEsc(l.name)}"><td style="padding:2px 8px;text-align:center"><input type="checkbox"${l.included?' checked':''}></td>
+-          <td style="padding:2px 8px;font-family:var(--mono)" title="${loEsc(blurb[l.name]||'')}">${loEsc(l.name)}</td>
+-          <td style="padding:2px 8px"><select${l.included?'':' disabled'}>${opts(d.strategies, l.strategy)}</select></td></tr>`).join('')}</table>`;
++      const opts=(list, cur)=>list.map(v=>wgEl('option',{selected:v===cur},v));
++      wgSet($('#tlMgForm'),
++        wgEl('div',{style:'margin-bottom:8px'}, wgEl('b',null,this.base(plugin)), ' ', wgEl('span',{class:'empty',style:'padding:0'}, d.exists? 'editing '+d.path : 'no file yet: '+d.path)),
++        wgEl('label',{title:'Patch = a hand-written settings file (the usual choice). Auto = default behaviour. MergedLands marks a plugin the tool generated so a re-run ignores it - do not set that on an ordinary mod.'},
++          'meta_type ', wgEl('select',{id:'tlMgType'},opts(d.metaTypes, d.metaType))),
++        wgEl('table',{style:'margin-top:8px;border-collapse:collapse'}, wgEl('tbody',null,
++          wgEl('tr',null, ['include','layer','conflict strategy'].map(h=>wgEl('th',{style:'text-align:left;padding:2px 8px'},h))),
++          d.layers.map(l=>wgEl('tr',{'data-l':l.name},
++            wgEl('td',{style:'padding:2px 8px;text-align:center'}, wgEl('input',{type:'checkbox',checked:!!l.included})),
++            wgEl('td',{style:'padding:2px 8px;font-family:var(--mono)',title:blurb[l.name]||''}, l.name),
++            wgEl('td',{style:'padding:2px 8px'}, wgEl('select',{disabled:!l.included}, opts(d.strategies, l.strategy))))))));
+       for(const tr of document.querySelectorAll('#tlMgForm tr[data-l]')){
+         const box=tr.querySelector('input'), sel=tr.querySelector('select');
+         box.onchange=()=>{ sel.disabled=!box.checked; this.mergePreview(); };
+diff -ruN '--exclude=node_modules' '--exclude=.git' /tmp/base24/WraithguardToolkit-main/viewer-shell/ui/tests/html_sinks.baseline.json t21/WraithguardToolkit-main/viewer-shell/ui/tests/html_sinks.baseline.json
+--- a/viewer-shell/ui/tests/html_sinks.baseline.json	2026-12-02 11:10:10.058283387 +0000
++++ b/viewer-shell/ui/tests/html_sinks.baseline.json	2026-12-02 11:10:55.952651836 +0000
+@@ -70,14 +70,6 @@
+  "52_wg_dialogue_views.js | dl.innerHTML=this._npcs.slice(0, 5000).map(([id, name])=>'<option value=\"'+escHtml(id)+'\">'+escHtml(name||'')+'</option>').join('');": 1,
+  "52_wg_dialogue_views.js | lst.innerHTML=draw(fi.value); wireRows(); };": 1,
+  "52_wg_dialogue_views.js | seg.innerHTML=views.map(([k,l,t])=>'<button class=\"btn sm'+(k===this.view? ' on' : '')+'\" data-dview=\"'+k+'\" title=\"'+escHtml(t)+'\">'+l+'</button>').join('');": 1,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<div class=\"empty\">${h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\\'s data folders.'}</div>`; this.mcTicked(); return; }": 1,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }": 1,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<table class=\"mo\"><tr><th></th><th class=\"p\">Mesh</th><th class=\"p\">From</th><th>Stands</th><th class=\"p\">What was found</th></tr>${body}</table>`;": 1,
+- "61_wg_tools.js | $('#tlMcBody').insertAdjacentHTML('afterbegin', `<div class=\"warn\">Not written:\\n${tb.failures.map(f=>loEsc(f[0]+': '+f[1])).join('\\n')}</div>`);": 1,
+- "61_wg_tools.js | $('#tlMgForm').innerHTML=`<div style=\"margin-bottom:8px\"><b>${loEsc(this.base(plugin))}</b> <span class=\"empty\" style=\"padding:0\">${d.exists? 'editing '+loEsc(d.path) : 'no file yet: '+loEsc(d.path)}</span></div> <label title=\"Patch = a han": 1,
+- "61_wg_tools.js | $('#tlMoBody').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }": 1,
+- "61_wg_tools.js | $('#tlMoBody').innerHTML=`<table class=\"mo\"><tr><th></th><th class=\"p\">Mesh</th><th class=\"p\">From</th><th>Triangles</th><th>Gain</th><th>Cache (ACMR)</th><th>Overdraw</th><th>Fetch</th><th class=\"p\"></th></tr>${body}</table>${more}`;": 1,
+- "61_wg_tools.js | $('#tlMoBody').insertAdjacentHTML('afterbegin', `<div class=\"warn\">Not written:\\n${r.failures.map(f=>loEsc(f.path+': '+f.why)).join('\\n')}</div>`);": 1,
+  "61_wg_tools.js | $('#tlObTypes').innerHTML='<span title=\"The record types merged; FACT is off as in TES3Merge\">Types</span>'+this.OB_TYPES.map(t=>`<label style=\"font-family:var(--mono)\"><input type=\"checkbox\" data-obt=\"${t}\"${off.has(t)?'':' checked'}> ${t}": 1,
+  "61_wg_tools.js | $('#tlT3ResBody').innerHTML=shown.length ? `<table class=\"mo\"><tr><th></th><th class=\"p\">Plugin</th><th class=\"p\">Change</th><th class=\"p\">Type</th><th class=\"p\">Record</th><th class=\"p\">Subrecords</th></tr>${rows}</table>`+ (shown.length>c": 1,
+  "61_wg_tools.js | $('#tlT3ResKinds').innerHTML=[['','all',list.length],...Object.entries(counts).map(([k,n])=>[k,k,n])].filter(x=>x[2]||!x[0]) .map(([k,l,n])=>`<span class=\"chip${res.kind===k?' on':''}\" data-k=\"${k}\" style=\"cursor:pointer;margin-right:4px\">$": 1,
+@@ -93,7 +85,6 @@
+  "61_wg_tools.js | deps.innerHTML=r.saves.map(sv=>{ if(sv.error) return `<div class=\"warn FOGBUG\"><span class=\"kind\">${loEsc(sv.name)}</span>${loEsc(sv.error)}</div>`; if(sv.missing.length) return `<div class=\"warn FOGBUG\"><span class=\"kind\">${loEsc(sv.name)}": 1,
+  "61_wg_tools.js | el.innerHTML=`<div class=\"col\"><h3>Tools</h3><div class=\"scroll nav\" id=\"tlNav\">${ this.TOOLS.map(([k,l,h])=>`<div data-t=\"${k}\"${k===this.tool?' class=\"on\"':''}>${l}<small>${loEsc(h)}</small></div>`).join('')}</div></div> <div class=\"col p": 1,
+  "61_wg_tools.js | pick.innerHTML='<option value=\"\">every plugin ('+res.files.length+')</option>'+res.files.map((f,i)=>`<option value=\"${i}\">${loEsc(base(f.path))} (${f.count})</option>`).join('');": 1,
+- "61_wg_tools.js | sel.innerHTML='<option value=\"\">Your mods...</option>'+r.filter(x=>x[1]).map(x=>`<option value=\"${loEsc(String(x[1]))}\">${loEsc(x[0])}</option>`).join('');": 1,
+  "62_wg_help.js | $('#hpMain').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; }": 1,
+  "62_wg_help.js | $('#hpMain').innerHTML=`<div class=\"src\">${loEsc(d.path)}</div>${d.body}`;": 1,
+  "62_wg_help.js | $('#hpSide').innerHTML=out.join('');": 1,
+diff -ruN '--exclude=node_modules' '--exclude=.git' /tmp/base24/WraithguardToolkit-main/viewer-shell/ui/tests/html_sinks.coverage.json t21/WraithguardToolkit-main/viewer-shell/ui/tests/html_sinks.coverage.json
+--- a/viewer-shell/ui/tests/html_sinks.coverage.json	2026-12-02 11:10:10.099232647 +0000
++++ b/viewer-shell/ui/tests/html_sinks.coverage.json	2026-12-02 11:13:53.892662413 +0000
+@@ -70,14 +70,6 @@
+  "52_wg_dialogue_views.js | dl.innerHTML=this._npcs.slice(0, 5000).map(([id, name])=>'<option value=\"'+escHtml(id)+'\">'+escHtml(name||'')+'</option>').join('');": 0,
+  "52_wg_dialogue_views.js | lst.innerHTML=draw(fi.value); wireRows(); };": 0,
+  "52_wg_dialogue_views.js | seg.innerHTML=views.map(([k,l,t])=>'<button class=\"btn sm'+(k===this.view? ' on' : '')+'\" data-dview=\"'+k+'\" title=\"'+escHtml(t)+'\">'+l+'</button>').join('');": 0,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<div class=\"empty\">${h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\\'s data folders.'}</div>`; this.mcTicked(); return; }": 12,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }": 66,
+- "61_wg_tools.js | $('#tlMcBody').innerHTML=`<table class=\"mo\"><tr><th></th><th class=\"p\">Mesh</th><th class=\"p\">From</th><th>Stands</th><th class=\"p\">What was found</th></tr>${body}</table>`;": 144,
+- "61_wg_tools.js | $('#tlMcBody').insertAdjacentHTML('afterbegin', `<div class=\"warn\">Not written:\\n${tb.failures.map(f=>loEsc(f[0]+': '+f[1])).join('\\n')}</div>`);": 66,
+- "61_wg_tools.js | $('#tlMgForm').innerHTML=`<div style=\"margin-bottom:8px\"><b>${loEsc(this.base(plugin))}</b> <span class=\"empty\" style=\"padding:0\">${d.exists? 'editing '+loEsc(d.path) : 'no file yet: '+loEsc(d.path)}</span></div> <label title=\"Patch = a han": 78,
+- "61_wg_tools.js | $('#tlMoBody').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }": 66,
+- "61_wg_tools.js | $('#tlMoBody').innerHTML=`<table class=\"mo\"><tr><th></th><th class=\"p\">Mesh</th><th class=\"p\">From</th><th>Triangles</th><th>Gain</th><th>Cache (ACMR)</th><th>Overdraw</th><th>Fetch</th><th class=\"p\"></th></tr>${body}</table>${more}`;": 144,
+- "61_wg_tools.js | $('#tlMoBody').insertAdjacentHTML('afterbegin', `<div class=\"warn\">Not written:\\n${r.failures.map(f=>loEsc(f.path+': '+f.why)).join('\\n')}</div>`);": 66,
+  "61_wg_tools.js | $('#tlObTypes').innerHTML='<span title=\"The record types merged; FACT is off as in TES3Merge\">Types</span>'+this.OB_TYPES.map(t=>`<label style=\"font-family:var(--mono)\"><input type=\"checkbox\" data-obt=\"${t}\"${off.has(t)?'':' checked'}> ${t}": 6,
+  "61_wg_tools.js | $('#tlT3ResBody').innerHTML=shown.length ? `<table class=\"mo\"><tr><th></th><th class=\"p\">Plugin</th><th class=\"p\">Change</th><th class=\"p\">Type</th><th class=\"p\">Record</th><th class=\"p\">Subrecords</th></tr>${rows}</table>`+ (shown.length>c": 96,
+  "61_wg_tools.js | $('#tlT3ResKinds').innerHTML=[['','all',list.length],...Object.entries(counts).map(([k,n])=>[k,k,n])].filter(x=>x[2]||!x[0]) .map(([k,l,n])=>`<span class=\"chip${res.kind===k?' on':''}\" data-k=\"${k}\" style=\"cursor:pointer;margin-right:4px\">$": 96,
+@@ -93,7 +85,6 @@
+  "61_wg_tools.js | deps.innerHTML=r.saves.map(sv=>{ if(sv.error) return `<div class=\"warn FOGBUG\"><span class=\"kind\">${loEsc(sv.name)}</span>${loEsc(sv.error)}</div>`; if(sv.missing.length) return `<div class=\"warn FOGBUG\"><span class=\"kind\">${loEsc(sv.name)}": 72,
+  "61_wg_tools.js | el.innerHTML=`<div class=\"col\"><h3>Tools</h3><div class=\"scroll nav\" id=\"tlNav\">${ this.TOOLS.map(([k,l,h])=>`<div data-t=\"${k}\"${k===this.tool?' class=\"on\"':''}>${l}<small>${loEsc(h)}</small></div>`).join('')}</div></div> <div class=\"col p": 12,
+  "61_wg_tools.js | pick.innerHTML='<option value=\"\">every plugin ('+res.files.length+')</option>'+res.files.map((f,i)=>`<option value=\"${i}\">${loEsc(base(f.path))} (${f.count})</option>`).join('');": 96,
+- "61_wg_tools.js | sel.innerHTML='<option value=\"\">Your mods...</option>'+r.filter(x=>x[1]).map(x=>`<option value=\"${loEsc(String(x[1]))}\">${loEsc(x[0])}</option>`).join('');": 66,
+  "62_wg_help.js | $('#hpMain').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; }": 0,
+  "62_wg_help.js | $('#hpMain').innerHTML=`<div class=\"src\">${loEsc(d.path)}</div>${d.body}`;": 0,
+  "62_wg_help.js | $('#hpSide').innerHTML=out.join('');": 0,

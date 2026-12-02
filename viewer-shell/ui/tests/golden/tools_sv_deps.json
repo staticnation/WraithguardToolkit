@@ -1,0 +1,61 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--grow);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "one.omwsave"
+    ]
+   },
+   "All 2 content files it depends on are in this load order."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "two.omwsave: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "Gone.esp",
+   {
+    "t": "br"
+   },
+   "Other.esp"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "three.omwsave"
+    ]
+   },
+   "not a save"
+  ]
+ }
+]

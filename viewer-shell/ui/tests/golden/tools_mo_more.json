@@ -1,0 +1,165 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "mo"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "Mesh"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Triangles"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Gain"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Cache (ACMR)"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Overdraw"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Fetch"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        }
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "0",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "meshes\\f\\rock.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "C:\\Mods\\Rocks"
+        },
+        "c": [
+         "Rocks"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "The 1 best of 9,000 are listed; Write copies takes every mesh that qualifies when none is ticked."
+  ]
+ }
+]

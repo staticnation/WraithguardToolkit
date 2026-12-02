@@ -1,0 +1,122 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip on",
+   "data-k": "all"
+  },
+  "c": [
+   "All (20)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\"> (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\" (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "' data-hostile='1' x='"
+  },
+  "c": [
+   "' data-hostile='1' x=' (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\"> (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script> (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "a&b&amp;c&#60;"
+  },
+  "c": [
+   "a&b&amp;c&#60; (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "javascript:void(0)//"
+  },
+  "c": [
+   "javascript:void(0)// (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "line one\nline two"
+  },
+  "c": [
+   "line one line two (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "HEADER"
+  },
+  "c": [
+   "Headers (10)"
+  ]
+ }
+]

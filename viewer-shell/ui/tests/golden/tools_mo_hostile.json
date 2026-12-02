@@ -1,0 +1,897 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "mo"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "Mesh"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Triangles"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Gain"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Cache (ACMR)"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Overdraw"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Fetch"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        }
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "0",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b> · repaired first (Check meshes): <b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "1",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\"> · repaired first (Check meshes): <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "2",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\" · repaired first (Check meshes): \" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "3",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "' data-hostile='1' x=' · repaired first (Check meshes): ' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "4",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\"> · repaired first (Check meshes): </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "5",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script> · repaired first (Check meshes): <script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "6",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; · repaired first (Check meshes): &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "7",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "a&b&amp;c&#60; · repaired first (Check meshes): a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "8",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "javascript:void(0)// · repaired first (Check meshes): javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-p": "9",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "line one\nline two"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1,234"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "12.3%"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.20 → 0.90"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1.50 → 1.10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2.00 → 1.40"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "line one line two · repaired first (Check meshes): line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

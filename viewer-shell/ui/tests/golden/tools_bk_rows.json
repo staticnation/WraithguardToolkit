@@ -1,0 +1,73 @@
+[
+ {
+  "t": "label",
+  "a": {
+   "style": "display: block; font-family: var(--mono); padding: 1px 0px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-i": "0",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": false
+    }
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "style": "padding: 0px;"
+    },
+    "c": [
+     "[sort]"
+    ]
+   },
+   " C:\\B\\a.esp.bak"
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "style": "display: block; font-family: var(--mono); padding: 1px 0px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-i": "1",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": false
+    }
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "style": "padding: 0px;"
+    },
+    "c": [
+     "[clean]"
+    ]
+   },
+   " C:\\B\\b.esp.bak ",
+   {
+    "t": "span",
+    "a": {
+     "style": "color: var(--warn);"
+    },
+    "c": [
+     "[original missing]"
+    ]
+   }
+  ]
+ }
+]

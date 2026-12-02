@@ -1,0 +1,402 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "<b data-hostile=\"1\">x</b>",
+   {
+    "t": "br"
+   },
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   {
+    "t": "br"
+   },
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\": 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "\" data-hostile=\"1\" x=\"",
+   {
+    "t": "br"
+   },
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "' data-hostile='1' x=': 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "' data-hostile='1' x='",
+   {
+    "t": "br"
+   },
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "</td></tr></table></div><td data-hostile=\"1\">",
+   {
+    "t": "br"
+   },
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "<script data-hostile=\"1\">1</script>",
+   {
+    "t": "br"
+   },
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   {
+    "t": "br"
+   },
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "a&b&amp;c&#60;: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "a&b&amp;c&#60;",
+   {
+    "t": "br"
+   },
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "javascript:void(0)//: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "javascript:void(0)//",
+   {
+    "t": "br"
+   },
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   "line one line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "line one line two: 2 content file(s) missing - OpenMW will refuse to load it"
+    ]
+   },
+   "line one line two",
+   {
+    "t": "br"
+   },
+   "line one line two"
+  ]
+ }
+]

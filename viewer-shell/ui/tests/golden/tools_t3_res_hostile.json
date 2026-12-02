@@ -1,0 +1,980 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "acts",
+   "style": "display: flex; gap: 6px; padding: 6px 8px; align-items: center; flex-wrap: wrap;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "What changed"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "sp",
+     "id": "tlT3ResN",
+     "style": "color: var(--tx3);"
+    },
+    "c": [
+     "10 record(s) in 10 plugin(s), 1 ticked"
+    ]
+   },
+   " ",
+   {
+    "t": "input",
+    "a": {
+     "id": "tlT3ResFind",
+     "placeholder": "filter: type, id, plugin, subrecord",
+     "style": "flex: 1 1 0%; min-width: 160px;",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "id": "tlT3ResFile",
+     "title": "One plugin's changes, or every plugin's"
+    },
+    "p": {
+     "value": ""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "",
+       "selected": true
+      },
+      "c": [
+       "every plugin (10)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "0",
+       "selected": false
+      },
+      "c": [
+       "b> (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "1",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\"> (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "2",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\" (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "3",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x=' (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "4",
+       "selected": false
+      },
+      "c": [
+       "div><td data-hostile=\"1\"> (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "5",
+       "selected": false
+      },
+      "c": [
+       "script> (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "6",
+       "selected": false
+      },
+      "c": [
+       "b&gt; (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "7",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60; (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "8",
+       "selected": false
+      },
+      "c": [
+       "(1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "9",
+       "selected": false
+      },
+      "c": [
+       "line one line two (1)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "id": "tlT3ResKinds"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "chip on",
+       "data-k": "",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "all (10)"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "chip",
+       "data-k": "changed",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "changed (10)"
+      ]
+     }
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "tlT3ResAll",
+     "title": "Tick every change the filter shows"
+    },
+    "c": [
+     "Select shown"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn",
+     "id": "tlT3ResUndo",
+     "title": "Put the ticked records back as they were before the run: a removed record restored where it was, a changed one as it was, an added one taken out"
+    },
+    "c": [
+     "Undo selected"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "tlT3ResBody",
+   "style": "max-height: 340px; overflow: auto;"
+  },
+  "c": [
+   {
+    "t": "table",
+    "a": {
+     "class": "mo"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "th"
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Plugin"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Change"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Type"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Record"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Subrecords"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "<b data-hostile=\"1\">x</b>0",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": true
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "b>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "<img src=x onerror=\"1\" data-hostile=\"1\">1",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\"> ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "\" data-hostile=\"1\" x=\"2",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "' data-hostile='1' x='3",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "' data-hostile='1' x=' ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "</td></tr></table></div><td data-hostile=\"1\">4",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "<script data-hostile=\"1\">1</script>5",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "script>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script> ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;6",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "b&gt;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "a&b&amp;c&#60;7",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "a&b&amp;c&#60; ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "javascript:void(0)//8",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          }
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "line one\nline two9",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "line one line two ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

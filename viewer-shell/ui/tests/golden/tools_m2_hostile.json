@@ -1,0 +1,472 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "0",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "0",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "0",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "1",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "1",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "1",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "2",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "2",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "2",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "3",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "3",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "3",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "4",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "4",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "4",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "5",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "5",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "5",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "6",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "6",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "6",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "7",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "7",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "7",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "8",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "8",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "8",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-up": "9",
+     "href": "#"
+    },
+    "c": [
+     "up"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-dn": "9",
+     "href": "#"
+    },
+    "c": [
+     "down"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-rm": "9",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ }
+]

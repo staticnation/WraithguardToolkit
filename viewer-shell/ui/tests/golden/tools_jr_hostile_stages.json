@@ -1,0 +1,170 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "id": "jr_i0",
+   "style": "border-color: var(--line2);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "10 - <b data-hostile=\"1\">x</b> - <b data-hostile=\"1\">x</b>"
+    ]
+   },
+   "<b data-hostile=\"1\">x</b>",
+   {
+    "t": "div",
+    "a": {
+     "class": "empty",
+     "style": "padding: 2px 0px;"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Its script does"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "margin: 2px 0px 0px 12px;"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "style": "font-family: var(--mono);"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "empty",
+           "style": "padding: 0px;"
+          },
+          "c": [
+           "(<b data-hostile=\"1\">x</b>)"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Also sets"
+      ]
+     },
+     " ",
+     {
+      "t": "a",
+      "a": {
+       "data-ji": "<b data-hostile=\"1\">x</b>",
+       "data-jq": "<b data-hostile=\"1\">x</b>",
+       "href": "#"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b> 1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Set by"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "margin: 3px 0px 0px 12px;"
+      },
+      "c": [
+       "◂ script <b data-hostile=\"1\">x</b> ",
+       {
+        "t": "span",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "(<b data-hostile=\"1\">x</b>, from compiled code)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "style": "margin: 2px 0px 0px 12px;"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "style": "font-family: var(--mono);"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b> ",
+           {
+            "t": "span",
+            "a": {
+             "class": "empty",
+             "style": "padding: 0px;"
+            },
+            "c": [
+             "(<b data-hostile=\"1\">x</b>)"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

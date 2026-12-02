@@ -1,0 +1,135 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "acts",
+   "style": "display: flex; gap: 6px; padding: 6px 8px; align-items: center; flex-wrap: wrap;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "What changed"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "sp",
+     "id": "tlT3ResN",
+     "style": "color: var(--tx3);"
+    },
+    "c": [
+     "every change undone"
+    ]
+   },
+   " ",
+   {
+    "t": "input",
+    "a": {
+     "id": "tlT3ResFind",
+     "placeholder": "filter: type, id, plugin, subrecord",
+     "style": "flex: 1 1 0%; min-width: 160px;",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "id": "tlT3ResFile",
+     "title": "One plugin's changes, or every plugin's"
+    },
+    "p": {
+     "value": ""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "",
+       "selected": true
+      },
+      "c": [
+       "every plugin (1)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "0",
+       "selected": false
+      },
+      "c": [
+       "A.esp (0)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "id": "tlT3ResKinds"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "chip on",
+       "data-k": "",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "all (0)"
+      ]
+     }
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "tlT3ResAll",
+     "title": "Tick every change the filter shows"
+    },
+    "c": [
+     "Select shown"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn",
+     "id": "tlT3ResUndo",
+     "title": "Put the ticked records back as they were before the run: a removed record restored where it was, a changed one as it was, an added one taken out"
+    },
+    "c": [
+     "Undo selected"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "tlT3ResBody",
+   "style": "max-height: 340px; overflow: auto;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "empty"
+    },
+    "c": [
+     "Nothing left to undo."
+    ]
+   }
+  ]
+ }
+]

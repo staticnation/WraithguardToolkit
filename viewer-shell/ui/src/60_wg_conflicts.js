@@ -482,9 +482,11 @@ const WgConflicts={
     $('#cfValueT').textContent=title;
     const items=Array.isArray(v)? v : [v];
     const fmt=x=> x && typeof x==='object' && !Array.isArray(x)
-      ? Object.entries(x).map(([k,y])=>`<div><span class="t">${loEsc(k)}:</span> ${loEsc(this.text(y))}</div>`).join('')
-      : loEsc(this.text(x));
-    $('#cfValueB').innerHTML='<table class="vals" style="font-family:var(--mono);border-collapse:collapse">'+items.map((x,i)=>`<tr><td style="color:var(--tx3);vertical-align:top;padding:3px 8px">${i+1}</td><td style="padding:3px 8px;border-bottom:1px solid var(--line)">${fmt(x)}</td></tr>`).join('')+'</table>';
+      ? Object.entries(x).map(([k,y])=>wgEl('div',null,wgEl('span',{class:'t'},k+':'),' ',this.text(y)))
+      : this.text(x);
+    wgSet($('#cfValueB'), wgEl('table',{class:'vals',style:'font-family:var(--mono);border-collapse:collapse'},wgEl('tbody',null,items.map((x,i)=>
+      wgEl('tr',null,wgEl('td',{style:'color:var(--tx3);vertical-align:top;padding:3px 8px'},i+1),
+        wgEl('td',{style:'padding:3px 8px;border-bottom:1px solid var(--line)'},fmt(x)))))));
     p.hidden=false;
   },
 
@@ -493,14 +495,18 @@ const WgConflicts={
     const box=$('#cfFields'); box.innerHTML='<div class="empty">Reading each plugin\'s terrain...</div>';
     let d;
     try{ d=await Engine.call('conflicts_land_surfaces',{cfg:this.cfg(), id:c.id}); }
-    catch(e){ box.innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; return; }
+    catch(e){ wgSet(box, wgEl('div',{class:'empty'},String(e.message||e))); return; }
     const surfaces=[...d.plugins.map(p=>({label:p.name, h:p.heights})), ...d.strategies.map(s=>({label:'Merged: '+s.name, h:s.heights, merged:true}))];
     let shown=surfaces.length-d.strategies.length, against=-1;
-    box.innerHTML=`<div class="acts" id="cfTerChips"></div>
-      <div class="acts"><label>Difference against <select id="cfTerAgainst"><option value="-1">nothing (shade the terrain)</option>${surfaces.map((s,i)=>`<option value="${i}">${loEsc(s.label)}</option>`).join('')}</select></label><span id="cfTerStats" class="empty"></span></div>
-      <div style="padding:8px"><canvas id="cfTerCanvas" width="390" height="390" style="width:390px;height:390px;image-rendering:pixelated;border:1px solid var(--line)"></canvas></div>
-      <div class="empty">Shading follows slope rather than height, which reads as terrain; north is up. A difference is red where the shown surface is higher, blue where lower. Strategy choice only matters where two or more plugins move the same vertex.</div>
-      <div class="acts"><label>Choose the strategy in Merge settings for <select id="cfTerMerge"><option value="">a plugin...</option>${d.plugins.map(p=>`<option>${loEsc(p.name)}</option>`).join('')}</select></label></div>`;
+    wgSet(box,
+      wgEl('div',{class:'acts',id:'cfTerChips'}),
+      wgEl('div',{class:'acts'},wgEl('label',null,'Difference against ',wgEl('select',{id:'cfTerAgainst'},
+        wgEl('option',{value:'-1'},'nothing (shade the terrain)'),surfaces.map((s,i)=>wgEl('option',{value:i},s.label)))),
+        wgEl('span',{id:'cfTerStats',class:'empty'})),
+      wgEl('div',{style:'padding:8px'},wgEl('canvas',{id:'cfTerCanvas',width:390,height:390,style:'width:390px;height:390px;image-rendering:pixelated;border:1px solid var(--line)'})),
+      wgEl('div',{class:'empty'},'Shading follows slope rather than height, which reads as terrain; north is up. A difference is red where the shown surface is higher, blue where lower. Strategy choice only matters where two or more plugins move the same vertex.'),
+      wgEl('div',{class:'acts'},wgEl('label',null,'Choose the strategy in Merge settings for ',wgEl('select',{id:'cfTerMerge'},
+        wgEl('option',{value:''},'a plugin...'),d.plugins.map(p=>wgEl('option',null,p.name))))));
     // the strategy is a plugin's .mergedlands.toml (the Tools page's Merge settings), which
     // Merge Lands reads: the comparison above is what that choice does to this cell
     $('#cfTerMerge').onchange=async e=>{
@@ -513,7 +519,8 @@ const WgConflicts={
     };
     const draw=()=>{
       const chips=$('#cfTerChips');
-      chips.innerHTML=surfaces.map((s,i)=>`<span class="chip${i===shown?' on':''}" data-i="${i}" style="cursor:pointer;border:1px solid var(--line2);border-radius:10px;padding:2px 8px;${i===shown?'background:var(--acd)':''}">${loEsc(s.label)}</span>`).join(' ');
+      wgSet(chips, surfaces.map((s,i)=>[i? ' ' : null, wgEl('span',{class:'chip'+(i===shown?' on':''),'data-i':i,
+        style:'cursor:pointer;border:1px solid var(--line2);border-radius:10px;padding:2px 8px;'+(i===shown?'background:var(--acd)':'')},s.label)]));
       for(const ch of chips.querySelectorAll('[data-i]')) ch.onclick=()=>{ shown=+ch.dataset.i; draw(); };
       const h=surfaces[shown].h, base=against>=0? surfaces[against].h : null;
       const cv=$('#cfTerCanvas'), g=cv.getContext('2d'), N=65, px=6;
@@ -548,14 +555,13 @@ const WgConflicts={
   drawActs(c, d){
     const acts=$('#cfActs');
     if(c.plugins.length<2){ acts.innerHTML='<span class="empty">Only one plugin defines this record: nothing to patch.</span>'; return; }
-    const opts=c.plugins.map((p,i)=>`<option${i===c.plugins.length-1?' selected':''}>${loEsc(p)}</option>`).join('');
-    acts.innerHTML=`<label>From <select id="cfFrom">${opts}</select></label>
-      <button class="btn dim" id="cfTakeRec" title="The patch carries this plugin's whole record and loads last; your mods are not modified">Add record to patch</button>
-      <input type="text" id="cfField" placeholder="field (click a row)" style="width:180px">
-      <button class="btn dim" id="cfTakeField" title="Take this field from the chosen plugin, keeping the rest of the record as it is now">Take field</button>
-      <button class="btn dim" id="cfDefine" title="Type a value for the field; it is written to the patch as typed">Define value...</button>`;
+    wgSet(acts, wgEl('label',null,'From ',wgEl('select',{id:'cfFrom'},c.plugins.map((p,i)=>wgEl('option',{selected:i===c.plugins.length-1},p)))),
+      ' ', wgEl('button',{class:'btn dim',id:'cfTakeRec',title:'The patch carries this plugin\'s whole record and loads last; your mods are not modified'},'Add record to patch'),
+      ' ', wgEl('input',{type:'text',id:'cfField',placeholder:'field (click a row)',style:'width:180px'}),
+      ' ', wgEl('button',{class:'btn dim',id:'cfTakeField',title:'Take this field from the chosen plugin, keeping the rest of the record as it is now'},'Take field'),
+      ' ', wgEl('button',{class:'btn dim',id:'cfDefine',title:'Type a value for the field; it is written to the patch as typed'},'Define value...'));
     if(c.type==='Landscape'){
-      acts.insertAdjacentHTML('beforeend', '<button class="btn dim" id="cfTerrain" title="Each plugin\'s terrain for this cell, and what Overwrite, Resolve, Ignore and Curvature would make of it - preview here, then set the strategy in the plugin\'s .mergedlands.toml with Merge settings">Terrain and strategies...</button>');
+      acts.append(wgEl('button',{class:'btn dim',id:'cfTerrain',title:'Each plugin\'s terrain for this cell, and what Overwrite, Resolve, Ignore and Curvature would make of it - preview here, then set the strategy in the plugin\'s .mergedlands.toml with Merge settings'},'Terrain and strategies...'));
       $('#cfTerrain').onclick=()=>this.terrain(c);
     }
     $('#cfTakeRec').onclick=()=>this.patch('record', c, $('#cfFrom').value, '', '');
@@ -631,27 +637,32 @@ const WgConflicts={
     const q=$('#cfFind').value.trim().toLowerCase();
     const shown=this.branches.filter(b=>(!mine||b.mine) && (!q || b.plugin.toLowerCase().includes(q)));
     $('#cfPCount').textContent=this.branches.length? `${shown.length} of ${this.branches.length}` : '';
-    if(!this.branches.length){ box.innerHTML=`<div class="empty">${this.list.length? 'Reading...' : 'Scan to see the plugins.'}</div>`; return; }
+    if(!this.branches.length){ wgSet(box, wgEl('div',{class:'empty'},this.list.length? 'Reading...' : 'Scan to see the plugins.')); return; }
     const out=[];
     for(const b of shown){
       const j=this.judged[b.plugin], open=!!this.openP[b.plugin];
       const cls=j? (this.STATUS[j.worst]||'') : '';
       const note=j? this.tallyText(j.tally) : '';
-      out.push(`<div class="r${b.mine?' mine':''}${this.psel===b.plugin?' sel':''}" data-p="${loEsc(b.plugin)}"><span class="tw">${open?'-':'+'}</span><span class="${cls}" title="${loEsc(j? j.worst : 'not judged yet: open it')}">${loEsc(b.plugin)}</span> <span class="n">${b.records}</span>${note? ` <span class="note">${loEsc(note)}</span>` : ''}</div>`);
+      out.push(wgEl('div',{class:'r'+(b.mine?' mine':'')+(this.psel===b.plugin?' sel':''),'data-p':b.plugin},
+        wgEl('span',{class:'tw'},open?'-':'+'),wgEl('span',{class:cls,title:j? j.worst : 'not judged yet: open it'},b.plugin),' ',
+        wgEl('span',{class:'n'},b.records),note? [' ',wgEl('span',{class:'note'},note)] : null));
       if(!open) continue;
       for(const g of b.groups){
         const key=b.plugin+'\u0000'+g.type, topen=!!this.openT[key];
         const tc=j? (this.STATUS[j.byType[g.type]]||'') : '';
-        out.push(`<div class="r k" data-p="${loEsc(b.plugin)}" data-t="${loEsc(g.type)}"><span class="tw">${topen?'-':'+'}</span><span class="${tc}">${loEsc(g.type)}</span> <span class="n">${g.count}</span></div>`);
+        out.push(wgEl('div',{class:'r k','data-p':b.plugin,'data-t':g.type},
+          wgEl('span',{class:'tw'},topen?'-':'+'),wgEl('span',{class:tc},g.type),' ',wgEl('span',{class:'n'},g.count)));
         if(!topen || !j) continue;
         const recs=j.records.filter(r=>r.type===g.type);
         for(const r of recs.slice(0,3000)){
-          out.push(`<div class="r i${this.sel && this.sel.type===r.type && this.sel.id===r.id?' sel':''}" data-p="${loEsc(b.plugin)}" data-t="${loEsc(r.type)}" data-i="${loEsc(r.id)}" title="${loEsc(r.this+' - '+this.ALL[r.all]+'\n'+r.plugins.join('  ->  '))}"><span class="${this.STATUS[r.this]||''}">${loEsc(r.id)}</span> <span class="w">wins: ${loEsc(r.winner)}</span></div>`);
+          out.push(wgEl('div',{class:'r i'+(this.sel && this.sel.type===r.type && this.sel.id===r.id?' sel':''),'data-p':b.plugin,'data-t':r.type,'data-i':r.id,
+            title:r.this+' - '+this.ALL[r.all]+'\n'+r.plugins.join('  ->  ')},
+            wgEl('span',{class:this.STATUS[r.this]||''},r.id),' ',wgEl('span',{class:'w'},'wins: '+r.winner)));
         }
-        if(recs.length>3000) out.push(`<div class="r i empty">... and ${recs.length-3000} more</div>`);
+        if(recs.length>3000) out.push(wgEl('div',{class:'r i empty'},`... and ${recs.length-3000} more`));
       }
     }
-    box.innerHTML=out.join('');
+    wgSet(box, out);
     for(const d of box.querySelectorAll('div.r[data-p]')) d.onclick=()=>this.treeClick(d.dataset.p, d.dataset.t, d.dataset.i);
   },
 
@@ -684,8 +695,9 @@ const WgConflicts={
       c.plugins.forEach((p,i)=>{ if(p===plugin) return; shares.set(p,(shares.get(p)||0)+1); if(c.winner===plugin && i<at) beats.add(p); if(c.winner===p) beaten.add(p); });
     }
     const top=[...shares.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
-    $('#cfPeers').innerHTML=top.length? `${loEsc(plugin)} shares records with `+top.map(([p,n])=>`<span class="${beaten.has(p)?'peer':''}" title="${beaten.has(p)?'wins some of the records they share':''}">${loEsc(p)} (${n})</span>`).join(', ')
-      +(shares.size>top.length? ` and ${shares.size-top.length} more` : '')+(beaten.size? '. Highlighted: those that win records over it.' : '.') : '';
+    wgSet($('#cfPeers'), top.length? [plugin+' shares records with ', top.map(([p,n],i)=>[i? ', ' : null,
+      wgEl('span',{class:beaten.has(p)?'peer':'',title:beaten.has(p)?'wins some of the records they share':''},`${p} (${n})`)]),
+      (shares.size>top.length? ` and ${shares.size-top.length} more` : '')+(beaten.size? '. Highlighted: those that win records over it.' : '.')] : null);
   },
 
   async bulk(){
@@ -696,12 +708,13 @@ const WgConflicts={
     pane.innerHTML='<div class="empty">Reading every record it shares...</div>';
     let cands;
     try{ cands=await Engine.call('conflicts_plugin_bulk',{cfg:this.cfg(), plugin}); }
-    catch(e){ pane.innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; return; }
-    if(!cands.length){ pane.innerHTML=`<div class="empty">${loEsc(plugin)} either already wins, or matches the winner, for every field - so there is nothing to take.</div>`; return; }
+    catch(e){ wgSet(pane, wgEl('div',{class:'empty'},String(e.message||e))); return; }
+    if(!cands.length){ wgSet(pane, wgEl('div',{class:'empty'},plugin+' either already wins, or matches the winner, for every field - so there is nothing to take.')); return; }
     const val=v=>{ const t=this.text(v); return t.length>120? t.slice(0,117)+'...' : t; };
-    pane.innerHTML=`<div class="empty">Pick the fields ${loEsc(plugin)} should win, across every record it defines. The number is how many records each field would change. Your mods are not modified.</div>
-      <div class="acts"><button class="btn dim" id="cfBulkAll">Select all</button><button class="btn" id="cfBulkGo">Merge selected</button><span id="cfBulkN" class="empty"></span></div>
-      <table class="bulk"><tr><th></th><th>Field</th><th>Records</th><th>This plugin's value</th></tr>${cands.map(c=>`<tr><td><input type="checkbox" data-path="${loEsc(c.path)}"></td><td class="name">${loEsc(c.path)}</td><td class="c">${c.count}</td><td>${loEsc(val(c.value))}</td></tr>`).join('')}</table>`;
+    wgSet(pane, wgEl('div',{class:'empty'},'Pick the fields '+plugin+' should win, across every record it defines. The number is how many records each field would change. Your mods are not modified.'),
+      wgEl('div',{class:'acts'},wgEl('button',{class:'btn dim',id:'cfBulkAll'},'Select all'),wgEl('button',{class:'btn',id:'cfBulkGo'},'Merge selected'),wgEl('span',{id:'cfBulkN',class:'empty'})),
+      wgEl('table',{class:'bulk'},wgEl('tbody',null,wgEl('tr',null,wgEl('th'),wgEl('th',null,'Field'),wgEl('th',null,'Records'),wgEl('th',null,'This plugin\'s value')),
+        cands.map(c=>wgEl('tr',null,wgEl('td',null,wgEl('input',{type:'checkbox','data-path':c.path})),wgEl('td',{class:'name'},c.path),wgEl('td',{class:'c'},c.count),wgEl('td',null,val(c.value)))))));
     const picked=()=>[...pane.querySelectorAll('input[data-path]:checked')].map(i=>i.dataset.path);
     const recount=async()=>{
       const paths=picked();

@@ -1,0 +1,287 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "mo"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "Mesh"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Stands"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "What was found"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "0",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "meshes\\a.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "C:\\Mods\\Rocks"
+        },
+        "c": [
+         "Rocks"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "mendable"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         {
+          "t": "div",
+          "c": [
+           "bad block count: block 7 (NiNode): the count is wrong"
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           "odd link ",
+           {
+            "t": "b",
+            "c": [
+             "(a guess)"
+            ]
+           },
+           ": block 2 (NiTriShape): a guess"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": ""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-c": "1",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "meshes\\b.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "D:/Other/"
+        },
+        "c": [
+         "Other"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "mendable by a guess"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         {
+          "t": "div",
+          "c": [
+           "guessed"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "no"
+      },
+      "c": [
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "meshes\\c.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "C:\\Mods\\Rocks"
+        },
+        "c": [
+         "Rocks"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "sound"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        }
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "no"
+      },
+      "c": [
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         "meshes\\d.nif"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p",
+         "title": "D:/Other/"
+        },
+        "c": [
+         "Other"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "unreadable"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "p"
+        },
+        "c": [
+         {
+          "t": "div",
+          "c": [
+           "cannot read"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

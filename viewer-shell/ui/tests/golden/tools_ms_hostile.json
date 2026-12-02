@@ -1,0 +1,642 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "1. <b data-hostile=\"1\">x</b> ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(0 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "<b data-hostile=\"1\">x</b>",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "<b data-hostile=\"1\">x</b>",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "<b data-hostile=\"1\">x</b>",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "2. <img src=x onerror=\"1\" data-hostile=\"1\"> ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(1 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "3. \" data-hostile=\"1\" x=\" ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(2 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "\" data-hostile=\"1\" x=\"",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "\" data-hostile=\"1\" x=\"",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "\" data-hostile=\"1\" x=\"",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "4. ' data-hostile='1' x=' ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(3 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "' data-hostile='1' x='",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "' data-hostile='1' x='",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "' data-hostile='1' x='",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "5. </td></tr></table></div><td data-hostile=\"1\"> ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(4 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "6. <script data-hostile=\"1\">1</script> ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(5 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "<script data-hostile=\"1\">1</script>",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "<script data-hostile=\"1\">1</script>",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "<script data-hostile=\"1\">1</script>",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "7. &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(6 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "8. a&b&amp;c&#60; ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(7 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "a&b&amp;c&#60;",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "a&b&amp;c&#60;",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "a&b&amp;c&#60;",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "9. javascript:void(0)// ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(8 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "javascript:void(0)//",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "javascript:void(0)//",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "javascript:void(0)//",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "style": "border-color: var(--line2); display: flex; gap: 6px; align-items: center;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; font-family: var(--mono);"
+    },
+    "c": [
+     "10. line one line two ",
+     {
+      "t": "span",
+      "a": {
+       "class": "empty",
+       "style": "padding: 0px;"
+      },
+      "c": [
+       "(9 bytes)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "preview",
+     "data-m": "line one\nline two",
+     "title": "What removing it would do, without writing"
+    },
+    "c": [
+     "Preview"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "remove",
+     "data-m": "line one\nline two",
+     "title": "Remove it; references into it are dropped, those into later masters renumbered"
+    },
+    "c": [
+     "Remove"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "data-a": "rename",
+     "data-m": "line one\nline two",
+     "title": "Point it at another file (renamed on disk); every reference kept"
+    },
+    "c": [
+     "Rename..."
+    ]
+   }
+  ]
+ }
+]

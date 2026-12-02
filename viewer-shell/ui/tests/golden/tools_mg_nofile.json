@@ -1,0 +1,371 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-bottom: 8px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Land.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "style": "padding: 0px;"
+    },
+    "c": [
+     "no file yet: C:\\Mods\\Land\\Land.mergedlands.toml"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "title": "Patch = a hand-written settings file (the usual choice). Auto = default behaviour. MergedLands marks a plugin the tool generated so a re-run ignores it - do not set that on an ordinary mod."
+  },
+  "c": [
+   "meta_type",
+   {
+    "t": "select",
+    "a": {
+     "id": "tlMgType"
+    },
+    "p": {
+     "value": "Patch"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Patch",
+       "selected": true
+      },
+      "c": [
+       "Patch"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "Auto",
+       "selected": false
+      },
+      "c": [
+       "Auto"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "MergedLands",
+       "selected": false
+      },
+      "c": [
+       "MergedLands"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "style": "margin-top: 8px; border-collapse: collapse;"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "a": {
+         "style": "text-align: left; padding: 2px 8px;"
+        },
+        "c": [
+         "include"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "text-align: left; padding: 2px 8px;"
+        },
+        "c": [
+         "layer"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "text-align: left; padding: 2px 8px;"
+        },
+        "c": [
+         "conflict strategy"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-l": "height_map"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; text-align: center;"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; font-family: var(--mono);",
+         "title": "Vertex heights - and the normals stored with them."
+        },
+        "c": [
+         "height_map"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px;"
+        },
+        "c": [
+         {
+          "t": "select",
+          "p": {
+           "value": "Resolve"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "Overwrite",
+             "selected": false
+            },
+            "c": [
+             "Overwrite"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Resolve",
+             "selected": true
+            },
+            "c": [
+             "Resolve"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Ignore",
+             "selected": false
+            },
+            "c": [
+             "Ignore"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-l": "vertex_colors"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; text-align: center;"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; font-family: var(--mono);",
+         "title": "Baked vertex colors (terrain lighting)."
+        },
+        "c": [
+         "vertex_colors"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px;"
+        },
+        "c": [
+         {
+          "t": "select",
+          "a": {
+           "disabled": ""
+          },
+          "p": {
+           "value": "Overwrite"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "Overwrite",
+             "selected": true
+            },
+            "c": [
+             "Overwrite"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Resolve",
+             "selected": false
+            },
+            "c": [
+             "Resolve"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Ignore",
+             "selected": false
+            },
+            "c": [
+             "Ignore"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-l": "custom"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; text-align: center;"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": true
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px; font-family: var(--mono);",
+         "title": ""
+        },
+        "c": [
+         "custom"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 2px 8px;"
+        },
+        "c": [
+         {
+          "t": "select",
+          "p": {
+           "value": "Ignore"
+          },
+          "c": [
+           {
+            "t": "option",
+            "p": {
+             "value": "Overwrite",
+             "selected": false
+            },
+            "c": [
+             "Overwrite"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Resolve",
+             "selected": false
+            },
+            "c": [
+             "Resolve"
+            ]
+           },
+           {
+            "t": "option",
+            "p": {
+             "value": "Ignore",
+             "selected": true
+            },
+            "c": [
+             "Ignore"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,56 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "C:\\Mods\\A.esp"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-i": "0",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-family: var(--mono); padding: 1px 8px; display: flex; gap: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    },
+    "c": [
+     "D:/B.esp"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "data-i": "1",
+     "href": "#"
+    },
+    "c": [
+     "remove"
+    ]
+   }
+  ]
+ }
+]

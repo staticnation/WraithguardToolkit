@@ -1,0 +1,89 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Fog bug"
+    ]
+   },
+   "Mod.esp: a cell with fog"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "EVLGMST warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Evil GMSTs"
+    ]
+   },
+   "Mod.esp: a GMST"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "HEADER warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Headers"
+    ]
+   },
+   "wrong size"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ODDKIND warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "ODD KIND"
+    ]
+   },
+   "something"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    }
+   },
+   "no kind at all"
+  ]
+ }
+]

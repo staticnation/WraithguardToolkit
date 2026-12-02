@@ -1,0 +1,152 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "data-q": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\"",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "' data-hostile='1' x='"
+  },
+  "c": [
+   "' data-hostile='1' x='",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "a&b&amp;c&#60;"
+  },
+  "c": [
+   "a&b&amp;c&#60;",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "javascript:void(0)//"
+  },
+  "c": [
+   "javascript:void(0)//",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "data-q": "line one\nline two"
+  },
+  "c": [
+   "line one line two",
+   {
+    "t": "small",
+    "c": [
+     "1 stage(s)"
+    ]
+   }
+  ]
+ }
+]

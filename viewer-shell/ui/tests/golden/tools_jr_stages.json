@@ -1,0 +1,236 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "id": "jr_info1",
+   "style": "border-color: var(--line2);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "10 - Started - Morrowind.esm → Mod.esp"
+    ]
+   },
+   "Find the thing.",
+   {
+    "t": "div",
+    "a": {
+     "class": "empty",
+     "style": "padding: 2px 0px;"
+    },
+    "c": [
+     "Journal A >= 5",
+     {
+      "t": "br"
+     },
+     "Dead = 0"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Its script does"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "margin: 2px 0px 0px 12px;"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "style": "font-family: var(--mono);"
+        },
+        "c": [
+         "Journal, \"A\", 20 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "empty",
+           "style": "padding: 0px;"
+          },
+          "c": [
+           "(x > 1)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "style": "font-family: var(--mono);"
+        },
+        "c": [
+         "Set b to 1"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Also sets"
+      ]
+     },
+     " ",
+     {
+      "t": "a",
+      "a": {
+       "data-ji": "infoB",
+       "data-jq": "B",
+       "href": "#"
+      },
+      "c": [
+       "B 10"
+      ]
+     },
+     ", Gone 5 ",
+     {
+      "t": "span",
+      "a": {
+       "style": "color: var(--warn);"
+      },
+      "c": [
+       "(no such stage)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Set by"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "margin: 3px 0px 0px 12px;"
+      },
+      "c": [
+       "◂ script scr1 ",
+       {
+        "t": "span",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "(Morrowind.esm, from compiled code)"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "c1 › c2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "Fargoth",
+         {
+          "t": "br"
+         },
+         "Seyda"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "style": "margin: 2px 0px 0px 12px;"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "style": "font-family: var(--mono);"
+          },
+          "c": [
+           "StartScript x"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "margin: 3px 0px 0px 12px;"
+      },
+      "c": [
+       "◂ response topic ",
+       {
+        "t": "span",
+        "a": {
+         "class": "empty",
+         "style": "padding: 0px;"
+        },
+        "c": [
+         "(Mod.esp)"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warn",
+   "id": "jr_info2",
+   "style": "border-color: var(--grow);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "20 - Morrowind.esm → Mod.esp"
+    ]
+   },
+   "(no text)",
+   {
+    "t": "div",
+    "a": {
+     "class": "empty",
+     "style": "padding: 0px;"
+    },
+    "c": [
+     "Nothing in the load order sets this stage."
+    ]
+   }
+  ]
+ }
+]

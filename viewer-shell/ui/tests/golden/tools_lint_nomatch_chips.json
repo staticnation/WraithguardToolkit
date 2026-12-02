@@ -1,0 +1,22 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "all"
+  },
+  "c": [
+   "All (1)"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-k": "HEADER"
+  },
+  "c": [
+   "Headers (1)"
+  ]
+ }
+]

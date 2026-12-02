@@ -1,0 +1,38 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Fog bug"
+    ]
+   },
+   "a"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "FOGBUG warn"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "kind"
+    },
+    "c": [
+     "Fog bug"
+    ]
+   },
+   "c"
+  ]
+ }
+]

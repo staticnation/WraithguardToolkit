@@ -1,0 +1,439 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "acts",
+   "style": "display: flex; gap: 6px; padding: 6px 8px; align-items: center; flex-wrap: wrap;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "What changed"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "sp",
+     "id": "tlT3ResN",
+     "style": "color: var(--tx3);"
+    },
+    "c": [
+     "3 record(s) in 2 plugin(s), 1 ticked"
+    ]
+   },
+   " ",
+   {
+    "t": "input",
+    "a": {
+     "id": "tlT3ResFind",
+     "placeholder": "filter: type, id, plugin, subrecord",
+     "style": "flex: 1 1 0%; min-width: 160px;",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   },
+   {
+    "t": "select",
+    "a": {
+     "id": "tlT3ResFile",
+     "title": "One plugin's changes, or every plugin's"
+    },
+    "p": {
+     "value": ""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "",
+       "selected": true
+      },
+      "c": [
+       "every plugin (2)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "0",
+       "selected": false
+      },
+      "c": [
+       "A.esp (3)"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "1",
+       "selected": false
+      },
+      "c": [
+       "B.esp (1)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "id": "tlT3ResKinds"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "chip on",
+       "data-k": "",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "all (3)"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "chip",
+       "data-k": "removed",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "removed (1)"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "chip",
+       "data-k": "changed",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "changed (1)"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "chip",
+       "data-k": "added",
+       "style": "cursor: pointer; margin-right: 4px;"
+      },
+      "c": [
+       "added (1)"
+      ]
+     }
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "tlT3ResAll",
+     "title": "Tick every change the filter shows"
+    },
+    "c": [
+     "Select shown"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn",
+     "id": "tlT3ResUndo",
+     "title": "Put the ticked records back as they were before the run: a removed record restored where it was, a changed one as it was, an added one taken out"
+    },
+    "c": [
+     "Undo selected"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "tlT3ResBody",
+   "style": "max-height: 340px; overflow: auto;"
+  },
+  "c": [
+   {
+    "t": "table",
+    "a": {
+     "class": "mo"
+    },
+    "c": [
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "th"
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Plugin"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Change"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Type"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Record"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Subrecords"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "0:NPC_:fargoth:0",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": true
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "A.esp"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "changed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "NPC_"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "fargoth"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "AIDT"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "0:STAT:rock:1",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "A.esp"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "removed"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "STAT"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "rock ",
+           {
+            "t": "small",
+            "c": [
+             "(2)"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "whole record"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "td",
+          "c": [
+           {
+            "t": "input",
+            "a": {
+             "data-key": "1:CELL:Vault:0",
+             "type": "checkbox"
+            },
+            "p": {
+             "value": "on",
+             "checked": false
+            }
+           }
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "B.esp"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "added"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "CELL"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "Vault"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "p"
+          },
+          "c": [
+           "FRMR"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

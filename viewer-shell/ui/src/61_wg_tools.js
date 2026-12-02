@@ -627,7 +627,7 @@ const WgToolsPage={
       if(typeof r==='string') r=JSON.parse(r);
       this.mo.rows=r.rows||[]; this.mo.stats=r.stats; this.mo.shown=r.shown||0;
       stop(); this.moDraw();
-    }catch(e){ stop(); $('#tlMoStats').textContent=''; $('#tlMoBody').innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }
+    }catch(e){ stop(); $('#tlMoStats').textContent=''; wgSet($('#tlMoBody'), wgEl('div',{class:'empty'},String(e.message||e))); toast(String(e.message||e),'err',6000); }
     finally{ stop(); this.mo.running=false; btn.disabled=false; }
   },
   moDraw(){
@@ -638,12 +638,14 @@ const WgToolsPage={
     const tail=d=>String(d).replace(/[\\/]+$/,'').split(/[\\/]/).pop();
     const body=rows.map((r,i)=>{
       const ok=r.qualifies;
-      return `<tr class="${ok?'':'no'}"><td>${ok?`<input type="checkbox" data-p="${i}" checked>`:''}</td><td class="p">${loEsc(r.path)}</td><td class="p" title="${loEsc(r.dir)}">${loEsc(tail(r.dir))}</td>`+
-        `<td>${r.triangles.toLocaleString()}</td><td>${r.improvable?(r.gain*100).toFixed(1)+'%':''}</td>`+
-        `<td>${r.improvable?two(r.acmr):''}</td><td>${r.improvable?two(r.overdraw):''}</td><td>${r.improvable?two(r.overfetch):''}</td><td class="p">${loEsc([r.note, (r.repaired&&r.repaired.length)? 'repaired first (Check meshes): '+r.repaired.join('; ') : ''].filter(Boolean).join(' · '))}</td></tr>`;
-    }).join('');
-    const more=s.meshes>this.mo.shown? `<div class="empty">The ${this.mo.shown.toLocaleString()} best of ${s.meshes.toLocaleString()} are listed; Write copies takes every mesh that qualifies when none is ticked.</div>` : '';
-    $('#tlMoBody').innerHTML=`<table class="mo"><tr><th></th><th class="p">Mesh</th><th class="p">From</th><th>Triangles</th><th>Gain</th><th>Cache (ACMR)</th><th>Overdraw</th><th>Fetch</th><th class="p"></th></tr>${body}</table>${more}`;
+      return wgEl('tr',{class:ok?'':'no'}, wgEl('td',null,ok? wgEl('input',{type:'checkbox','data-p':i,checked:true}) : null), wgEl('td',{class:'p'},r.path), wgEl('td',{class:'p',title:r.dir},tail(r.dir)),
+        wgEl('td',null,r.triangles.toLocaleString()), wgEl('td',null,r.improvable?(r.gain*100).toFixed(1)+'%':null),
+        wgEl('td',null,r.improvable?two(r.acmr):null), wgEl('td',null,r.improvable?two(r.overdraw):null), wgEl('td',null,r.improvable?two(r.overfetch):null),
+        wgEl('td',{class:'p'},[r.note, (r.repaired&&r.repaired.length)? 'repaired first (Check meshes): '+r.repaired.join('; ') : ''].filter(Boolean).join(' · ')));
+    });
+    const more=s.meshes>this.mo.shown? wgEl('div',{class:'empty'},`The ${this.mo.shown.toLocaleString()} best of ${s.meshes.toLocaleString()} are listed; Write copies takes every mesh that qualifies when none is ticked.`) : null;
+    wgSet($('#tlMoBody'), wgEl('table',{class:'mo'}, wgEl('tbody',null, wgEl('tr',null, wgEl('th'), wgEl('th',{class:'p'},'Mesh'), wgEl('th',{class:'p'},'From'), wgEl('th',null,'Triangles'), wgEl('th',null,'Gain'),
+      wgEl('th',null,'Cache (ACMR)'), wgEl('th',null,'Overdraw'), wgEl('th',null,'Fetch'), wgEl('th',{class:'p'})), body)), more);
     for(const b of document.querySelectorAll('#tlMoBody input[data-p]')) b.onchange=()=>this.moTicked();
     this.moTicked();
   },
@@ -673,7 +675,7 @@ const WgToolsPage={
       $('#tlMoStats').textContent=`${r.written} written${r.failed?`, ${r.failed} failed`:''} to ${out}`;
       toast(`${r.written} optimized mesh(es) written`+(r.failed?`; ${r.failed} failed`:''), r.failed?'warn':'ok', 6000);
       if(r.failures && r.failures.length){
-        $('#tlMoBody').insertAdjacentHTML('afterbegin', `<div class="warn">Not written:\n${r.failures.map(f=>loEsc(f.path+': '+f.why)).join('\n')}</div>`);
+        $('#tlMoBody').prepend(wgEl('div',{class:'warn'},'Not written:\n'+r.failures.map(f=>f.path+': '+f.why).join('\n')));
       }
       void saved;
     }catch(e){ stop(); toast(String(e.message||e),'err',6000); }
@@ -724,21 +726,21 @@ const WgToolsPage={
       const got=this.mcRead(unpackTables(await Engine.bytes('meshcheck_scan',{cfg:this.cfg(), opts:this.mcOpts(), outDir:$('#tlMcOut').value.trim()})));
       this.mc.rows=got.rows; this.mc.head=got.head;
       stop(); this.mcDraw();
-    }catch(e){ stop(); $('#tlMcStats').textContent=''; $('#tlMcBody').innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; toast(String(e.message||e),'err',6000); }
+    }catch(e){ stop(); $('#tlMcStats').textContent=''; wgSet($('#tlMcBody'), wgEl('div',{class:'empty'},String(e.message||e))); toast(String(e.message||e),'err',6000); }
     finally{ stop(); this.mc.running=false; btn.disabled=false; }
   },
   mcDraw(){
     const h=this.mc.head, rows=this.mc.rows, guesses=$('#tlMcGuess').checked;
     $('#tlMcStats').textContent=`${h.meshes} meshes · ${h.sound} sound · ${h.mendable} mendable · ${h.guesses} by a guess · ${h.unreadable} unreadable`;
-    if(!rows.length){ $('#tlMcBody').innerHTML=`<div class="empty">${h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\'s data folders.'}</div>`; this.mcTicked(); return; }
+    if(!rows.length){ wgSet($('#tlMcBody'), wgEl('div',{class:'empty'},h.meshes? 'Every mesh is sound.' : 'No meshes found in the load order\'s data folders.')); this.mcTicked(); return; }
     const tail=d=>String(d).replace(/[\\/]+$/,'').split(/[\\/]/).pop();
     const body=rows.map((r,i)=>{
       const can=r.status===1 || r.status===2;
-      const box=can? `<input type="checkbox" data-c="${i}"${r.status===1||guesses?' checked':''}>` : '';
-      const what=r.faults.map(f=>`<div>${loEsc(f.label)}${f.certain?'':' <b>(a guess)</b>'}: block ${f.block} (${loEsc(f.name)}): ${loEsc(f.note)}</div>`).join('')+(r.why? `<div>${loEsc(r.why)}</div>` : '');
-      return `<tr class="${can?'':'no'}"><td>${box}</td><td class="p">${loEsc(r.path)}</td><td class="p" title="${loEsc(r.dir)}">${loEsc(tail(r.dir))}</td><td>${this.MC_STATUS[r.status]}</td><td class="p">${what}</td></tr>`;
-    }).join('');
-    $('#tlMcBody').innerHTML=`<table class="mo"><tr><th></th><th class="p">Mesh</th><th class="p">From</th><th>Stands</th><th class="p">What was found</th></tr>${body}</table>`;
+      const box=can? wgEl('input',{type:'checkbox','data-c':i,checked:r.status===1||guesses}) : null;
+      const what=[r.faults.map(f=>wgEl('div',null,f.label,f.certain? null : [' ',wgEl('b',null,'(a guess)')],`: block ${f.block} (${f.name}): ${f.note}`)), r.why? wgEl('div',null,r.why) : null];
+      return wgEl('tr',{class:can?'':'no'}, wgEl('td',null,box), wgEl('td',{class:'p'},r.path), wgEl('td',{class:'p',title:r.dir},tail(r.dir)), wgEl('td',null,this.MC_STATUS[r.status]), wgEl('td',{class:'p'},what));
+    });
+    wgSet($('#tlMcBody'), wgEl('table',{class:'mo'}, wgEl('tbody',null, wgEl('tr',null, wgEl('th'), wgEl('th',{class:'p'},'Mesh'), wgEl('th',{class:'p'},'From'), wgEl('th',null,'Stands'), wgEl('th',{class:'p'},'What was found')), body)));
     for(const b of document.querySelectorAll('#tlMcBody input[data-c]')) b.onchange=()=>this.mcTicked();
     this.mcTicked();
   },
@@ -765,7 +767,7 @@ const WgToolsPage={
       const [written, failed]=tb.head[0];
       $('#tlMcStats').textContent=`${written} written${failed?`, ${failed} failed`:''} to ${out}`;
       toast(`${written} repaired mesh(es) written`+(failed?`; ${failed} failed`:''), failed?'warn':'ok', 6000);
-      if(tb.failures.length) $('#tlMcBody').insertAdjacentHTML('afterbegin', `<div class="warn">Not written:\n${tb.failures.map(f=>loEsc(f[0]+': '+f[1])).join('\n')}</div>`);
+      if(tb.failures.length) $('#tlMcBody').prepend(wgEl('div',{class:'warn'},'Not written:\n'+tb.failures.map(f=>f[0]+': '+f[1]).join('\n')));
     }catch(e){ stop(); toast(String(e.message||e),'err',6000); }
     finally{ stop(); this.mc.running=false; $('#tlMcRun').disabled=false; this.mcTicked(); }
   },
@@ -812,7 +814,7 @@ const WgToolsPage={
     if(!names.length){ sel.hidden=true; return; }
     try{
       let r=await Engine.call('tools_locate',{cfg:this.cfg(), names}); if(typeof r==='string') r=JSON.parse(r);
-      sel.innerHTML='<option value="">Your mods...</option>'+r.filter(x=>x[1]).map(x=>`<option value="${loEsc(String(x[1]))}">${loEsc(x[0])}</option>`).join('');
+      wgSet(sel, wgEl('option',{value:''},'Your mods...'), r.filter(x=>x[1]).map(x=>wgEl('option',{value:String(x[1])},x[0])));
       sel.dataset.filled='1';
     }catch(_){ sel.hidden=true; }
   },
@@ -823,13 +825,17 @@ const WgToolsPage={
       if(d.error) toast(`${this.base(d.path)} could not be read and will be replaced from the defaults: ${d.error}`,'warn',8000);
       const blurb={height_map:'Vertex heights - and the normals stored with them.', vertex_colors:'Baked vertex colors (terrain lighting).',
         texture_indices:'Which land texture paints each square.', world_map_data:'The low-resolution world-map heightmap.'};
-      const opts=(list, cur)=>list.map(v=>`<option${v===cur?' selected':''}>${loEsc(v)}</option>`).join('');
-      $('#tlMgForm').innerHTML=`<div style="margin-bottom:8px"><b>${loEsc(this.base(plugin))}</b> <span class="empty" style="padding:0">${d.exists? 'editing '+loEsc(d.path) : 'no file yet: '+loEsc(d.path)}</span></div>
-        <label title="Patch = a hand-written settings file (the usual choice). Auto = default behaviour. MergedLands marks a plugin the tool generated so a re-run ignores it - do not set that on an ordinary mod.">meta_type <select id="tlMgType">${opts(d.metaTypes, d.metaType)}</select></label>
-        <table style="margin-top:8px;border-collapse:collapse"><tr><th style="text-align:left;padding:2px 8px">include</th><th style="text-align:left;padding:2px 8px">layer</th><th style="text-align:left;padding:2px 8px">conflict strategy</th></tr>
-        ${d.layers.map(l=>`<tr data-l="${loEsc(l.name)}"><td style="padding:2px 8px;text-align:center"><input type="checkbox"${l.included?' checked':''}></td>
-          <td style="padding:2px 8px;font-family:var(--mono)" title="${loEsc(blurb[l.name]||'')}">${loEsc(l.name)}</td>
-          <td style="padding:2px 8px"><select${l.included?'':' disabled'}>${opts(d.strategies, l.strategy)}</select></td></tr>`).join('')}</table>`;
+      const opts=(list, cur)=>list.map(v=>wgEl('option',{selected:v===cur},v));
+      wgSet($('#tlMgForm'),
+        wgEl('div',{style:'margin-bottom:8px'}, wgEl('b',null,this.base(plugin)), ' ', wgEl('span',{class:'empty',style:'padding:0'}, d.exists? 'editing '+d.path : 'no file yet: '+d.path)),
+        wgEl('label',{title:'Patch = a hand-written settings file (the usual choice). Auto = default behaviour. MergedLands marks a plugin the tool generated so a re-run ignores it - do not set that on an ordinary mod.'},
+          'meta_type ', wgEl('select',{id:'tlMgType'},opts(d.metaTypes, d.metaType))),
+        wgEl('table',{style:'margin-top:8px;border-collapse:collapse'}, wgEl('tbody',null,
+          wgEl('tr',null, ['include','layer','conflict strategy'].map(h=>wgEl('th',{style:'text-align:left;padding:2px 8px'},h))),
+          d.layers.map(l=>wgEl('tr',{'data-l':l.name},
+            wgEl('td',{style:'padding:2px 8px;text-align:center'}, wgEl('input',{type:'checkbox',checked:!!l.included})),
+            wgEl('td',{style:'padding:2px 8px;font-family:var(--mono)',title:blurb[l.name]||''}, l.name),
+            wgEl('td',{style:'padding:2px 8px'}, wgEl('select',{disabled:!l.included}, opts(d.strategies, l.strategy))))))));
       for(const tr of document.querySelectorAll('#tlMgForm tr[data-l]')){
         const box=tr.querySelector('input'), sel=tr.querySelector('select');
         box.onchange=()=>{ sel.disabled=!box.checked; this.mergePreview(); };
@@ -863,8 +869,8 @@ const WgToolsPage={
     const box=$('#tlM2Files'); if(!box || $('#tlM2Mode').value!=='order') return;
     if(!this.m2.files.length){ box.className='empty'; box.textContent='Add the plugins to merge, masters first, in load order.'; return; }
     box.className='';
-    box.innerHTML=this.m2.files.map((f,i)=>`<div style="font-family:var(--mono);padding:1px 8px;display:flex;gap:6px"><span style="flex:1">${loEsc(f)}</span>`+
-      `<a href="#" data-up="${i}">up</a><a href="#" data-dn="${i}">down</a><a href="#" data-rm="${i}">remove</a></div>`).join('');
+    wgSet(box, this.m2.files.map((f,i)=>wgEl('div',{style:'font-family:var(--mono);padding:1px 8px;display:flex;gap:6px'},wgEl('span',{style:'flex:1'},f),
+      wgEl('a',{href:'#','data-up':i},'up'),wgEl('a',{href:'#','data-dn':i},'down'),wgEl('a',{href:'#','data-rm':i},'remove'))));
     const move=(i,d)=>{ const j=i+d; if(j<0||j>=this.m2.files.length) return; [this.m2.files[i],this.m2.files[j]]=[this.m2.files[j],this.m2.files[i]]; this.m2Draw(); };
     box.querySelectorAll('a[data-up]').forEach(a=>a.onclick=e=>{ e.preventDefault(); move(+a.dataset.up,-1); });
     box.querySelectorAll('a[data-dn]').forEach(a=>a.onclick=e=>{ e.preventDefault(); move(+a.dataset.dn,1); });
@@ -894,7 +900,7 @@ const WgToolsPage={
     const box=$('#tlT3Files');
     if(!this.t3.files.length){ box.className='empty'; box.textContent='No plugins listed.'; return; }
     box.className='';
-    box.innerHTML=this.t3.files.map((f,i)=>`<div style="font-family:var(--mono);padding:1px 8px;display:flex;gap:6px"><span style="flex:1">${loEsc(f)}</span><a href="#" data-i="${i}">remove</a></div>`).join('');
+    wgSet(box, this.t3.files.map((f,i)=>wgEl('div',{style:'font-family:var(--mono);padding:1px 8px;display:flex;gap:6px'},wgEl('span',{style:'flex:1'},f),wgEl('a',{href:'#','data-i':i},'remove'))));
     for(const a of box.querySelectorAll('a[data-i]')) a.onclick=e=>{ e.preventDefault(); this.t3.files.splice(+a.dataset.i,1); this.t3Draw(); };
   },
   async t3Run(){
@@ -944,23 +950,23 @@ const WgToolsPage={
     if(box.hidden) return;
     const base=p=>String(p).split(/[\\/]/).pop();
     const pick=$('#tlT3ResFile'), was=pick.value;
-    pick.innerHTML='<option value="">every plugin ('+res.files.length+')</option>'+res.files.map((f,i)=>`<option value="${i}">${loEsc(base(f.path))} (${f.count})</option>`).join('');
+    wgSet(pick, wgEl('option',{value:''},'every plugin ('+res.files.length+')'), res.files.map((f,i)=>wgEl('option',{value:i},base(f.path)+' ('+f.count+')')));
     pick.value=[...pick.options].some(o=>o.value===was)? was : '';
     const counts={removed:0, changed:0, added:0}; for(const c of list) counts[c.kind]=(counts[c.kind]||0)+1;
-    $('#tlT3ResKinds').innerHTML=[['','all',list.length],...Object.entries(counts).map(([k,n])=>[k,k,n])].filter(x=>x[2]||!x[0])
-      .map(([k,l,n])=>`<span class="chip${res.kind===k?' on':''}" data-k="${k}" style="cursor:pointer;margin-right:4px">${l} (${n})</span>`).join('');
+    wgSet($('#tlT3ResKinds'), [['','all',list.length],...Object.entries(counts).map(([k,n])=>[k,k,n])].filter(x=>x[2]||!x[0])
+      .map(([k,l,n])=>wgEl('span',{class:'chip'+(res.kind===k?' on':''),'data-k':k,style:'cursor:pointer;margin-right:4px'},`${l} (${n})`)));
     for(const s of $('#tlT3ResKinds').querySelectorAll('[data-k]')) s.onclick=()=>{ res.kind=s.dataset.k; this.t3ResDraw(); };
     const shown=this.t3Shown(), cap=2000;
     // A tick stays only on a change still listed (an undo takes changes off the list).
     const live=new Set(list.map(c=>c.key)); for(const k of [...res.sel]) if(!live.has(k)) res.sel.delete(k);
     $('#tlT3ResN').textContent=list.length? `${list.length} record(s) in ${res.files.length} plugin(s), ${res.sel.size} ticked` : 'every change undone';
-    const rows=shown.slice(0,cap).map(c=>`<tr><td><input type="checkbox" data-key="${loEsc(c.key)}"${res.sel.has(c.key)?' checked':''}></td>`+
-      `<td class="p">${loEsc(base(res.files[c.file].path))}</td><td class="p">${c.kind}</td><td class="p">${loEsc(c.tag)}</td>`+
-      `<td class="p">${loEsc(c.id)}${c.nth?' <small>('+(c.nth+1)+')</small>':''}</td><td class="p">${loEsc(c.detail)}</td></tr>`).join('');
-    $('#tlT3ResBody').innerHTML=shown.length
-      ? `<table class="mo"><tr><th></th><th class="p">Plugin</th><th class="p">Change</th><th class="p">Type</th><th class="p">Record</th><th class="p">Subrecords</th></tr>${rows}</table>`+
-        (shown.length>cap? `<div class="empty">${shown.length-cap} more: narrow the filter to see them.</div>` : '')
-      : `<div class="empty">${list.length? 'Nothing matches the filter.' : 'Nothing left to undo.'}</div>`;
+    const rows=shown.slice(0,cap).map(c=>wgEl('tr',null,wgEl('td',null,wgEl('input',{type:'checkbox','data-key':c.key,checked:res.sel.has(c.key)})),
+      wgEl('td',{class:'p'},base(res.files[c.file].path)),wgEl('td',{class:'p'},c.kind),wgEl('td',{class:'p'},c.tag),
+      wgEl('td',{class:'p'},c.id,c.nth? [' ',wgEl('small',null,'('+(c.nth+1)+')')] : null),wgEl('td',{class:'p'},c.detail)));
+    wgSet($('#tlT3ResBody'), shown.length
+      ? [wgEl('table',{class:'mo'},wgEl('tbody',null,wgEl('tr',null,wgEl('th'),wgEl('th',{class:'p'},'Plugin'),wgEl('th',{class:'p'},'Change'),wgEl('th',{class:'p'},'Type'),wgEl('th',{class:'p'},'Record'),wgEl('th',{class:'p'},'Subrecords')),rows)),
+        shown.length>cap? wgEl('div',{class:'empty'},`${shown.length-cap} more: narrow the filter to see them.`) : null]
+      : wgEl('div',{class:'empty'},list.length? 'Nothing matches the filter.' : 'Nothing left to undo.'));
     for(const b of $('#tlT3ResBody').querySelectorAll('input[data-key]')) b.onchange=()=>{ if(b.checked) res.sel.add(b.dataset.key); else res.sel.delete(b.dataset.key); $('#tlT3ResN').textContent=`${list.length} record(s) in ${res.files.length} plugin(s), ${res.sel.size} ticked`; };
   },
   /** Undo the ticked changes, a plugin at a time (`tools_tes3cmd_undo`); the list is redrawn
@@ -1005,7 +1011,8 @@ const WgToolsPage={
     const q=$('#tlJrFind').value.trim().toLowerCase();
     const shown=d.quests.filter(x=>!q || x.id.toLowerCase().includes(q) || x.stages.some(s=>s.text.toLowerCase().includes(q)));
     const box=$('#tlJrQuests');
-    box.innerHTML=shown.slice(0,3000).map(x=>`<div data-q="${loEsc(x.id)}"${this.jr.quest===x.id?' class="on"':''}>${loEsc(x.id)}<small>${x.stages.length} stage(s)</small></div>`).join('')||'<div class="empty">No quest matches.</div>';
+    const items=shown.slice(0,3000).map(x=>wgEl('div',{'data-q':x.id,class:this.jr.quest===x.id?'on':null},x.id,wgEl('small',null,x.stages.length+' stage(s)')));
+    wgSet(box, items.length? items : wgEl('div',{class:'empty'},'No quest matches.'));
     for(const el of box.querySelectorAll('[data-q]')) el.onclick=()=>this.showQuest(el.dataset.q);
   },
   showQuest(id, infoId){
@@ -1014,17 +1021,22 @@ const WgToolsPage={
     for(const el of document.querySelectorAll('#tlJrQuests [data-q]')) el.classList.toggle('on', el.dataset.q===id);
     const vw=$('#tlJrView');
     if(vw && vw.value==='graph' && typeof WgGraph==='object') return this.questGraph(quest);
-    const conds=c=>c.length? `<div class="empty" style="padding:0">${c.map(loEsc).join(' &rsaquo; ')}</div>` : '';
-    const eff=list=>list.length? `<div style="margin:2px 0 0 12px">${list.map(e=>`<div style="font-family:var(--mono)">${loEsc(e.raw)}${e.conditions.length?' <span class="empty" style="padding:0">('+e.conditions.map(loEsc).join(' &rsaquo; ')+')</span>':''}</div>`).join('')}</div>` : '';
-    const link=c=>c.target? `<a href="#" data-jq="${loEsc(c.target.quest)}" data-ji="${loEsc(c.target.infoId)}">${loEsc(c.target.quest)} ${c.index}</a>` : `${loEsc(c.quest)} ${c.index} <span style="color:var(--warn)">(no such stage)</span>`;
+    const brs=list=>list.map((x,i)=>[i? wgEl('br') : null, x]);
+    const conds=c=>c.length? wgEl('div',{class:'empty',style:'padding:0'},c.join(' \u203a ')) : null;
+    const eff=list=>list.length? wgEl('div',{style:'margin:2px 0 0 12px'},list.map(e=>wgEl('div',{style:'font-family:var(--mono)'},e.raw,
+      e.conditions.length? [' ',wgEl('span',{class:'empty',style:'padding:0'},'('+e.conditions.join(' \u203a ')+')')] : null))) : null;
+    const link=c=>c.target? wgEl('a',{href:'#','data-jq':c.target.quest,'data-ji':c.target.infoId},c.target.quest+' '+c.index) : [c.quest+' '+c.index+' ',wgEl('span',{style:'color:var(--warn)'},'(no such stage)')];
     const box=$('#tlJrStages');
-    box.innerHTML=quest.stages.map(st=>`<div class="warn" id="jr_${loEsc(st.infoId)}" style="border-color:${st.finished?'var(--grow)':'var(--line2)'}">
-      <span class="kind">${st.index}${st.state? ' - '+loEsc(st.state) : ''} - ${st.plugins.map(loEsc).join(' &rarr; ')}</span>${loEsc(st.text||'(no text)')}
-      ${st.conditions.length? `<div class="empty" style="padding:2px 0">${st.conditions.map(loEsc).join('<br>')}</div>` : ''}
-      ${st.effects.length? '<div><b>Its script does</b>'+eff(st.effects)+'</div>' : ''}
-      ${st.alsoSets.length? '<div><b>Also sets</b> '+st.alsoSets.map(link).join(', ')+'</div>' : ''}
-      ${st.setBy.length? '<div><b>Set by</b>'+st.setBy.map(c=>`<div style="margin:3px 0 0 12px">&#9666; ${loEsc(c.ownerType==='Script'?'script ':'response ')}${loEsc(c.ownerId)} <span class="empty" style="padding:0">(${loEsc(c.plugin)}${c.fromBytecode?', from compiled code':''})</span>${conds(c.conditions)}${c.speaker&&c.speaker.length?'<div class="empty" style="padding:0">'+c.speaker.map(loEsc).join('<br>')+'</div>':''}${eff(c.effects||[])}</div>`).join('')+'</div>' : '<div class="empty" style="padding:0">Nothing in the load order sets this stage.</div>'}
-    </div>`).join('');
+    wgSet(box, quest.stages.map(st=>wgEl('div',{class:'warn',id:'jr_'+st.infoId,style:'border-color:'+(st.finished?'var(--grow)':'var(--line2)')},
+      wgEl('span',{class:'kind'},st.index+(st.state? ' - '+st.state : '')+' - '+st.plugins.join(' \u2192 ')), st.text||'(no text)',
+      st.conditions.length? wgEl('div',{class:'empty',style:'padding:2px 0'},brs(st.conditions)) : null,
+      st.effects.length? wgEl('div',null,wgEl('b',null,'Its script does'),eff(st.effects)) : null,
+      st.alsoSets.length? wgEl('div',null,wgEl('b',null,'Also sets'),' ',st.alsoSets.map((c,i)=>[i? ', ' : null, link(c)])) : null,
+      st.setBy.length? wgEl('div',null,wgEl('b',null,'Set by'),st.setBy.map(c=>wgEl('div',{style:'margin:3px 0 0 12px'},
+          '\u25c2 '+(c.ownerType==='Script'?'script ':'response ')+c.ownerId+' ',
+          wgEl('span',{class:'empty',style:'padding:0'},'('+c.plugin+(c.fromBytecode?', from compiled code':'')+')'),
+          conds(c.conditions), c.speaker&&c.speaker.length? wgEl('div',{class:'empty',style:'padding:0'},brs(c.speaker)) : null, eff(c.effects||[]))))
+        : wgEl('div',{class:'empty',style:'padding:0'},'Nothing in the load order sets this stage.'))));
     for(const a of box.querySelectorAll('a[data-jq]')) a.onclick=e=>{ e.preventDefault(); this.showQuest(a.dataset.jq, a.dataset.ji); };
     const at=infoId && document.getElementById('jr_'+infoId);
     if(at){ at.scrollIntoView({block:'center'}); at.style.outline='1px solid var(--ac)'; setTimeout(()=>at.style.outline='',1500); } else box.scrollTop=0;
@@ -1073,11 +1085,12 @@ const WgToolsPage={
         mods:words('#tlSvMods'), all:$('#tlSvAll').checked, dump:words('#tlSvDump')});
       if(typeof r==='string') r=JSON.parse(r);
       deps.className='';      // not the placeholder's dim text any more
-      deps.innerHTML=r.saves.map(sv=>{
-        if(sv.error) return `<div class="warn FOGBUG"><span class="kind">${loEsc(sv.name)}</span>${loEsc(sv.error)}</div>`;
-        if(sv.missing.length) return `<div class="warn FOGBUG"><span class="kind">${loEsc(sv.name)}: ${sv.missing.length} content file(s) missing - OpenMW will refuse to load it</span>${sv.missing.map(loEsc).join('<br>')}</div>`;
-        return `<div class="warn" style="border-color:var(--grow)"><span class="kind">${loEsc(sv.name)}</span>All ${sv.files.length} content files it depends on are in this load order.</div>`;
-      }).join('');
+      wgSet(deps, r.saves.map(sv=>{
+        if(sv.error) return wgEl('div',{class:'warn FOGBUG'},wgEl('span',{class:'kind'},sv.name),sv.error);
+        if(sv.missing.length) return wgEl('div',{class:'warn FOGBUG'},wgEl('span',{class:'kind'},`${sv.name}: ${sv.missing.length} content file(s) missing - OpenMW will refuse to load it`),
+          sv.missing.map((m,i)=>[i? wgEl('br') : null, m]));
+        return wgEl('div',{class:'warn',style:'border-color:var(--grow)'},wgEl('span',{class:'kind'},sv.name),`All ${sv.files.length} content files it depends on are in this load order.`);
+      }));
       out.textContent=r.report;
     }catch(e){ deps.textContent=String(e.message||e); }
   },
@@ -1098,11 +1111,11 @@ const WgToolsPage={
       this.ms.list=list;
       const box=$('#tlMsList');
       if(!list.length){ box.innerHTML='<div class="empty">This plugin has no masters.</div>'; return; }
-      box.innerHTML=list.map(([n,size],i)=>`<div class="warn" style="border-color:var(--line2);display:flex;gap:6px;align-items:center">`+
-        `<span style="flex:1;font-family:var(--mono)">${i+1}. ${loEsc(n)} <span class="empty" style="padding:0">(${size} bytes)</span></span>`+
-        `<button class="btn dim" data-a="preview" data-m="${loEsc(n)}" title="What removing it would do, without writing">Preview</button>`+
-        `<button class="btn dim" data-a="remove" data-m="${loEsc(n)}" title="Remove it; references into it are dropped, those into later masters renumbered">Remove</button>`+
-        `<button class="btn dim" data-a="rename" data-m="${loEsc(n)}" title="Point it at another file (renamed on disk); every reference kept">Rename...</button></div>`).join('');
+      wgSet(box, list.map(([n,size],i)=>wgEl('div',{class:'warn',style:'border-color:var(--line2);display:flex;gap:6px;align-items:center'},
+        wgEl('span',{style:'flex:1;font-family:var(--mono)'},`${i+1}. ${n} `,wgEl('span',{class:'empty',style:'padding:0'},`(${size} bytes)`)),
+        wgEl('button',{class:'btn dim','data-a':'preview','data-m':n,title:'What removing it would do, without writing'},'Preview'),
+        wgEl('button',{class:'btn dim','data-a':'remove','data-m':n,title:'Remove it; references into it are dropped, those into later masters renumbered'},'Remove'),
+        wgEl('button',{class:'btn dim','data-a':'rename','data-m':n,title:'Point it at another file (renamed on disk); every reference kept'},'Rename...'))));
       for(const b of box.querySelectorAll('button')) b.onclick=()=>this.masterAct(b.dataset.a, b.dataset.m);
     }catch(e){ toast(String(e.message||e),'err',6000); }
   },
@@ -1149,8 +1162,8 @@ const WgToolsPage={
   drawBackups(){
     const box=$('#tlBkBody');
     if(!this.bk.rows.length){ box.innerHTML='<div class="empty">No backups.</div>'; return; }
-    box.innerHTML=this.bk.rows.map((b,i)=>`<label style="display:block;font-family:var(--mono);padding:1px 0"><input type="checkbox" data-i="${i}"> `+
-      `<span class="empty" style="padding:0">[${loEsc(b.kind)}]</span> ${loEsc(b.path)}${b.originalExists?'':' <span style="color:var(--warn)">[original missing]</span>'}</label>`).join('');
+    wgSet(box, this.bk.rows.map((b,i)=>wgEl('label',{style:'display:block;font-family:var(--mono);padding:1px 0'},wgEl('input',{type:'checkbox','data-i':i}),' ',
+      wgEl('span',{class:'empty',style:'padding:0'},`[${b.kind}]`),' '+b.path,b.originalExists? null : [' ',wgEl('span',{style:'color:var(--warn)'},'[original missing]')])));
   },
   picked(){ return [...document.querySelectorAll('#tlBkBody input:checked')].map(c=>this.bk.rows[+c.dataset.i]); },
   async restoreBackups(){
@@ -1195,19 +1208,19 @@ const WgToolsPage={
     const ws=this.lint.warnings, counts={};
     for(const w of ws){ const k=this.kindOf(w); counts[k]=(counts[k]||0)+1; }
     const chips=$('#tlLintChips');
-    chips.innerHTML=['all',...Object.keys(counts)].map(k=>
-      `<span class="chip${this.lint.filter===k?' on':''}" data-k="${loEsc(k)}">${k==='all'? 'All ('+ws.length+')' : loEsc(this.KINDS[k]||k)+' ('+counts[k]+')'}</span>`).join('');
+    wgSet(chips, ['all',...Object.keys(counts)].map(k=>
+      wgEl('span',{class:'chip'+(this.lint.filter===k?' on':''),'data-k':k},k==='all'? 'All ('+ws.length+')' : (this.KINDS[k]||k)+' ('+counts[k]+')')));
     for(const c of chips.querySelectorAll('.chip')) c.onclick=()=>{ this.lint.filter=c.dataset.k; this.drawLint(); };
     const box=$('#tlLintBody');
     const shown=ws.filter(w=>this.lint.filter==='all' || this.kindOf(w)===this.lint.filter);
-    if(!shown.length){ box.innerHTML=`<div class="empty">${ws.length||!this.lint.stats? '-' : 'Nothing to report.'}</div>`; return; }
+    if(!shown.length){ wgSet(box, wgEl('div',{class:'empty'},ws.length||!this.lint.stats? '-' : 'Nothing to report.')); return; }
     box.innerHTML='';
     for(const w of shown){
       const k=this.kindOf(w);
       const d=document.createElement('div');
       d.className='warn '+k.replace(/\s+/g,'');
       if(k==='FOGBUG'||k==='EVLGMST') d.classList.add(k);
-      d.innerHTML=`<span class="kind">${loEsc(this.KINDS[k]||k)}</span>${loEsc(w.replace(/^\[[^\]]+\]\s*/,''))}`;
+      wgSet(d, wgEl('span',{class:'kind'},this.KINDS[k]||k), w.replace(/^\[[^\]]+\]\s*/,''));
       box.appendChild(d);
     }
   },

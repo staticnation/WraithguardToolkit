@@ -1,0 +1,32 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "Your mods..."
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "C:\\Mods\\Land\\Land.esp",
+   "selected": false
+  },
+  "c": [
+   "Land.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "D:/Mods/Other.esp",
+   "selected": false
+  },
+  "c": [
+   "Other.esp"
+  ]
+ }
+]
