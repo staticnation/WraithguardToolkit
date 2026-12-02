@@ -1,5 +1,130 @@
 # Changelog
 
+## 5.0.8
+
+### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)
+
+- **Slice 13: the cell picker's Heat plugin list builds its options with calls** (`39_wg_coverage.js` `bindPicker`).
+  The list of plugins was written into the markup with `escHtml`; it is `wgOptions(ps, this.plugins)` now, so a
+  plugin's file name is text and cannot become an element. Nothing reached this place before: `coverage_dom.test.js`
+  (new) holds four golden files made on the string-built code and unchanged by the conversion (ordinary names, hidden
+  list, no plugins, the ten hostile names), each hostile name shown whole as text, and the wiring (the first plugin
+  chosen when none was, the focus kept, the list not rebuilt while its count matches, Heat's and the list's
+  `onchange`). One place leaves the baseline (150 -> 149). The sweep finds nothing in any of its modes; ids 59,
+  script keys 8, as before. `boot.js` not run here.
+
+- **Slice 14: the render window's cell labels and the region bar build their markup with calls** (`68_wg_cellgrid.js`
+  `build`; `70_wg_regions.js` `bar`). A cell's name and region, and a region's id and name, were written into the
+  markup with `escHtml`; they are text and attribute values now. Nothing reached either place: `cellgrid_dom.test.js`
+  and `regions_dom.test.js` (new) hold eight golden files made on the string-built code and unchanged by the
+  conversion (ordinary, blank and trimmed names, an interior skipped, each tool, a region that is not in the list,
+  no Editor, the ten hostile strings), and check the wiring (tool buttons, the chosen region kept through a rebuild,
+  Make cells). Two places leave the baseline (149 -> 147). The sweep finds nothing; ids 59, script keys 8, as
+  before. `boot.js` not run here.
+
+- **Slice 15: the Use Report and the reference dialog's error line build their markup with calls**
+  (`50_wg_editor_uses.js` `showUses`, `drawUses`; `50_wg_editor_ref.js` `openRef`). The record id, the keys, plugin
+  names, paths, the other types' names and the engine's error were written into the markup with `escHtml`; they are
+  text and attribute values now (the reading hint and the error through `wgHint`). The error places had no test:
+  `uses_dom.test.js` (new) makes the engine fail, and holds 22 golden files made on the string-built code and
+  unchanged by the conversion (reading, error, none, records, one live use, the index filling and full, twins,
+  cells with and without a cell on screen, only overridden uses, the ten hostile strings in every field), the Replace
+  row's wiring and the record row's click. Four places leave the baseline (147 -> 143). The sweep finds nothing and no
+  flow throws; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 16: the first-person body's panel builds its markup with calls** (`71_wg_walk.js` `draw`). Nothing from
+  a mod reaches it (its labels are the page's, the rest numbers the page rounds), so this is for the baseline, not a
+  found hole: one place fewer to read. `walk_dom.test.js` (new) holds three golden files made on the string-built
+  code and unchanged by the conversion (the defaults, levitating with a collision world and a long triangle count,
+  stats out of range), and checks the sliders, number boxes, preset, buttons, volume and feet. One place leaves the
+  baseline (143 -> 142). The sweep finds nothing; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 17: the Q menu's body and the Transform panel build their markup with calls** (`50_wg_editor_qmenu.js`
+  `showMenu`, `showTransform`). A menu item's label, key hint and action name (a layer's name among them) and a
+  submenu's label were written into the markup with `escHtml`; they are text and an attribute value now, and the
+  Transform panel (the page's own words and numbers) is built with calls too. The panel had no test:
+  `qmenu_dom.test.js` (new) holds five golden files made on the string-built code and unchanged by the conversion
+  (an ordinary menu with rules, key hints and two submenus, one item, an empty submenu, the ten hostile strings as
+  labels, keys, action names and submenu items, the Transform panel), and checks the wiring (an item's action and
+  the menu closing, a submenu's own click, a hostile action name handed over whole; Apply, Reset, the snap buttons,
+  Scale together, Close, Enter in a box). Two places leave the baseline (142 -> 140). The sweep finds nothing in
+  any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 18 (tests only): the Conflicts page's markup is covered before it is converted** (`60_wg_conflicts.js`, 21
+  places, none reached by a test before). `conflicts_dom.test.js` (new) runs the page through the harness with the
+  engine's tables and answers stood in, and holds 52 golden files `cf_*` made on the string-built code: the record
+  list (empty, found, nothing matching, the "N more" line past 5000, the ten hostile strings in every column), the
+  cell plugins' select, the file list and one file's providers, mesh note and texture comparison (success and
+  error), a record's patch row and fields across its plugins with the value panel (a list, an object, a scalar)
+  and the error line, a Landscape record's terrain (chips, the Difference select, the Merge settings hand-off,
+  error), the plugin tree (scanning, reading, open, a type, a record, only yours, Color all), the plugins a plugin
+  shares records with, and the bulk merge panel (none, error, table). Every one has its hostile variant through
+  `H.inert`; it passed on the old code, so no hole was found. The wiring is checked as well (the patch buttons,
+  Define value, a row's click, a list's click, Select all, Merge selected, the tick counts). The test needed a
+  canvas context and `ImageData` stood in, as jsdom has neither. All 21 places are now reached (`taint_sweep.js
+  --only conflicts_dom --modes tag --list`); the baseline stays at 140. The sweep finds nothing in any of its modes
+  and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 19: the Conflicts page's record list, file list and cell plugins' select build their markup with calls**
+  (`60_wg_conflicts.js` `scan`, `draw`). The select's plugin names, a row's type, record id, winner and the
+  deleted mark, the "N more" line and a file row's path, winner, identical and mesh marks were written into the
+  markup with `loEsc`; they are text now (`wgOptions` for the select). The 52 golden files of slice 18 are
+  untouched and pass. Five places leave the baseline (140 -> 135). The sweep finds nothing in any of its modes and
+  no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 20: the Conflicts page's fields table, one file's detail and the texture comparison build their markup with
+  calls** (`60_wg_conflicts.js` `fields`, `file`, `texture`). A record's plugin names and statuses, field names,
+  values and the "click to view" links, the legend, a file's providers, mesh note and texture verdict and detail,
+  and the engine's error lines were written into the markup with `loEsc`; they are text and attribute values now.
+  The table is a `table > tbody` as the parser had made it. The 52 golden files of slice 18 are untouched and pass.
+  Five places leave the baseline (135 -> 130). The sweep finds nothing in any of its modes and no new flow throws
+  (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 21: the Conflicts page's value panel, terrain and patch row build their markup with calls**
+  (`60_wg_conflicts.js` `showValue`, `terrain`, `drawActs`). A field's value (its keys and text), the engine's error,
+  the plugins' names in the terrain's chips and selects, and the plugin names in the patch row's From list were
+  written into the markup with `loEsc`; they are text and attribute values now. The values table is a
+  `table > tbody` as the parser had made it, and the patch row keeps the space the template had between its
+  controls. The 52 golden files of slice 18 are untouched and pass. Five places leave the baseline (130 -> 125).
+  The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 22: the Conflicts page's plugin tree, peers line and bulk merge panel build their markup with calls**
+  (`60_wg_conflicts.js` `drawTree`, `peers`, `bulk`). The plugin, type and record names in the tree (and in its
+  `data-` attributes and titles), the peers' names and counts, the engine's error, the plugin's name in the bulk
+  panel and each field's path and value were written into the markup with `loEsc`; they are text and attribute
+  values now (an empty class or title is still an empty attribute, as the template had it). The 52 golden files of
+  slice 18 are untouched and pass. Six places leave the baseline (125 -> 119), and `60_wg_conflicts.js` is finished.
+  The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 23: tests only, the Tools page's markup before it is converted** (`61_wg_tools.js`, 24 places).
+  `tools_dom.test.js` (new) holds 54 golden files made on the string-built code: the Mesh optimizer's table (rows, a
+  "more" line, none, the engine's error, the not-written lines), Check meshes' (with and without guesses, all
+  sound, none, error, not-written), the Merge settings form and its Your mods list, the plugin lists of Merge to
+  master and tes3cmd, tes3cmd's record changes (kind chips, the filter, nothing left, the 2000 cap), the Journal's
+  quests and stages, Save Check's dependency lines, the masters list, Backups and Lint's chips and warnings; each
+  also with the ten hostile strings in every field the engine sends, shown whole as text through `H.inert`. It
+  passes on the old code: no hole found. Every place is reached (23 of 24 by this test alone; the last is the
+  fixed record-type list). Nothing is converted, so the baseline stays at 119; ids 59, script keys 8. `boot.js`
+  not run here.
+
+- **Slice 24: the Tools page's Mesh optimizer, Check meshes and Merge settings build their markup with calls**
+  (`61_wg_tools.js` `moRun`, `moDraw`, `moWrite`, `mcRun`, `mcDraw`, `mcWrite`, `mergeMine`, `mergeOpen`). A mesh's
+  path, folder, note and faults, the engine's error and the not-written lines, a plugin's name and path, the
+  settings' types, strategies and layer names were written into the markup with `loEsc`; they are text and
+  attribute values now. The tables are `table > tbody` as the parser had made them, and the not-written lines are
+  put in front of the table as before. The 54 golden files of slice 23 are untouched and pass. Nine places leave the
+  baseline (119 -> 110). The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js`
+  not run here.
+
+- **Slice 25: the Tools page's lists and panes build their markup with calls** (`61_wg_tools.js` `m2Draw`, `t3Draw`,
+  `t3ResDraw`, `drawQuests`, `showQuest`, `saveCheck`, `loadMasters`, `drawBackups`, `drawLint`). The plugin file
+  names, tes3cmd's change kinds, tags, ids and details, each quest's id, stages, conditions, effects and links,
+  the saves' names, errors and missing files, the masters' names and sizes, the backups' kinds and paths and the
+  lint warnings were written into the markup with `loEsc` (a change's kind and the kind chips, not at all); they are
+  text and attribute values now. The 54 golden files of slice 23 are untouched and pass. Thirteen places leave the
+  baseline (110 -> 97). Two stay in `61_wg_tools.js`, both the page's own fixed text (the page template, whose Tools
+  list is a constant, and the record-type boxes). The sweep finds nothing in any of its modes; ids 59, script keys 8,
+  as before. `boot.js` not run here.
 
 ## 5.0.7
 
@@ -414,129 +539,6 @@
   (`editor_ui_dom.test.js`; eleven failures on the old code), and with them as the preview card's placed count
   and as Workflow's engine counts and script line (`workflow_dom.test.js`; 33 failures on the string-built boxes),
   which slices 6 and 7 made text. One place leaves the baseline (155 -> 154; the ledger is 10 of 150).
-
-- **Slice 13: the cell picker's Heat plugin list builds its options with calls** (`39_wg_coverage.js` `bindPicker`).
-  The list of plugins was written into the markup with `escHtml`; it is `wgOptions(ps, this.plugins)` now, so a
-  plugin's file name is text and cannot become an element. Nothing reached this place before: `coverage_dom.test.js`
-  (new) holds four golden files made on the string-built code and unchanged by the conversion (ordinary names, hidden
-  list, no plugins, the ten hostile names), each hostile name shown whole as text, and the wiring (the first plugin
-  chosen when none was, the focus kept, the list not rebuilt while its count matches, Heat's and the list's
-  `onchange`). One place leaves the baseline (150 -> 149). The sweep finds nothing in any of its modes; ids 59,
-  script keys 8, as before. `boot.js` not run here.
-
-- **Slice 14: the render window's cell labels and the region bar build their markup with calls** (`68_wg_cellgrid.js`
-  `build`; `70_wg_regions.js` `bar`). A cell's name and region, and a region's id and name, were written into the
-  markup with `escHtml`; they are text and attribute values now. Nothing reached either place: `cellgrid_dom.test.js`
-  and `regions_dom.test.js` (new) hold eight golden files made on the string-built code and unchanged by the
-  conversion (ordinary, blank and trimmed names, an interior skipped, each tool, a region that is not in the list,
-  no Editor, the ten hostile strings), and check the wiring (tool buttons, the chosen region kept through a rebuild,
-  Make cells). Two places leave the baseline (149 -> 147). The sweep finds nothing; ids 59, script keys 8, as
-  before. `boot.js` not run here.
-
-- **Slice 15: the Use Report and the reference dialog's error line build their markup with calls**
-  (`50_wg_editor_uses.js` `showUses`, `drawUses`; `50_wg_editor_ref.js` `openRef`). The record id, the keys, plugin
-  names, paths, the other types' names and the engine's error were written into the markup with `escHtml`; they are
-  text and attribute values now (the reading hint and the error through `wgHint`). The error places had no test:
-  `uses_dom.test.js` (new) makes the engine fail, and holds 22 golden files made on the string-built code and
-  unchanged by the conversion (reading, error, none, records, one live use, the index filling and full, twins,
-  cells with and without a cell on screen, only overridden uses, the ten hostile strings in every field), the Replace
-  row's wiring and the record row's click. Four places leave the baseline (147 -> 143). The sweep finds nothing and no
-  flow throws; ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 16: the first-person body's panel builds its markup with calls** (`71_wg_walk.js` `draw`). Nothing from
-  a mod reaches it (its labels are the page's, the rest numbers the page rounds), so this is for the baseline, not a
-  found hole: one place fewer to read. `walk_dom.test.js` (new) holds three golden files made on the string-built
-  code and unchanged by the conversion (the defaults, levitating with a collision world and a long triangle count,
-  stats out of range), and checks the sliders, number boxes, preset, buttons, volume and feet. One place leaves the
-  baseline (143 -> 142). The sweep finds nothing; ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 17: the Q menu's body and the Transform panel build their markup with calls** (`50_wg_editor_qmenu.js`
-  `showMenu`, `showTransform`). A menu item's label, key hint and action name (a layer's name among them) and a
-  submenu's label were written into the markup with `escHtml`; they are text and an attribute value now, and the
-  Transform panel (the page's own words and numbers) is built with calls too. The panel had no test:
-  `qmenu_dom.test.js` (new) holds five golden files made on the string-built code and unchanged by the conversion
-  (an ordinary menu with rules, key hints and two submenus, one item, an empty submenu, the ten hostile strings as
-  labels, keys, action names and submenu items, the Transform panel), and checks the wiring (an item's action and
-  the menu closing, a submenu's own click, a hostile action name handed over whole; Apply, Reset, the snap buttons,
-  Scale together, Close, Enter in a box). Two places leave the baseline (142 -> 140). The sweep finds nothing in
-  any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 18 (tests only): the Conflicts page's markup is covered before it is converted** (`60_wg_conflicts.js`, 21
-  places, none reached by a test before). `conflicts_dom.test.js` (new) runs the page through the harness with the
-  engine's tables and answers stood in, and holds 52 golden files `cf_*` made on the string-built code: the record
-  list (empty, found, nothing matching, the "N more" line past 5000, the ten hostile strings in every column), the
-  cell plugins' select, the file list and one file's providers, mesh note and texture comparison (success and
-  error), a record's patch row and fields across its plugins with the value panel (a list, an object, a scalar)
-  and the error line, a Landscape record's terrain (chips, the Difference select, the Merge settings hand-off,
-  error), the plugin tree (scanning, reading, open, a type, a record, only yours, Color all), the plugins a plugin
-  shares records with, and the bulk merge panel (none, error, table). Every one has its hostile variant through
-  `H.inert`; it passed on the old code, so no hole was found. The wiring is checked as well (the patch buttons,
-  Define value, a row's click, a list's click, Select all, Merge selected, the tick counts). The test needed a
-  canvas context and `ImageData` stood in, as jsdom has neither. All 21 places are now reached (`taint_sweep.js
-  --only conflicts_dom --modes tag --list`); the baseline stays at 140. The sweep finds nothing in any of its modes
-  and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 19: the Conflicts page's record list, file list and cell plugins' select build their markup with calls**
-  (`60_wg_conflicts.js` `scan`, `draw`). The select's plugin names, a row's type, record id, winner and the
-  deleted mark, the "N more" line and a file row's path, winner, identical and mesh marks were written into the
-  markup with `loEsc`; they are text now (`wgOptions` for the select). The 52 golden files of slice 18 are
-  untouched and pass. Five places leave the baseline (140 -> 135). The sweep finds nothing in any of its modes and
-  no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 20: the Conflicts page's fields table, one file's detail and the texture comparison build their markup with
-  calls** (`60_wg_conflicts.js` `fields`, `file`, `texture`). A record's plugin names and statuses, field names,
-  values and the "click to view" links, the legend, a file's providers, mesh note and texture verdict and detail,
-  and the engine's error lines were written into the markup with `loEsc`; they are text and attribute values now.
-  The table is a `table > tbody` as the parser had made it. The 52 golden files of slice 18 are untouched and pass.
-  Five places leave the baseline (135 -> 130). The sweep finds nothing in any of its modes and no new flow throws
-  (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 21: the Conflicts page's value panel, terrain and patch row build their markup with calls**
-  (`60_wg_conflicts.js` `showValue`, `terrain`, `drawActs`). A field's value (its keys and text), the engine's error,
-  the plugins' names in the terrain's chips and selects, and the plugin names in the patch row's From list were
-  written into the markup with `loEsc`; they are text and attribute values now. The values table is a
-  `table > tbody` as the parser had made it, and the patch row keeps the space the template had between its
-  controls. The 52 golden files of slice 18 are untouched and pass. Five places leave the baseline (130 -> 125).
-  The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 22: the Conflicts page's plugin tree, peers line and bulk merge panel build their markup with calls**
-  (`60_wg_conflicts.js` `drawTree`, `peers`, `bulk`). The plugin, type and record names in the tree (and in its
-  `data-` attributes and titles), the peers' names and counts, the engine's error, the plugin's name in the bulk
-  panel and each field's path and value were written into the markup with `loEsc`; they are text and attribute
-  values now (an empty class or title is still an empty attribute, as the template had it). The 52 golden files of
-  slice 18 are untouched and pass. Six places leave the baseline (125 -> 119), and `60_wg_conflicts.js` is finished.
-  The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
-
-- **Slice 23: tests only, the Tools page's markup before it is converted** (`61_wg_tools.js`, 24 places).
-  `tools_dom.test.js` (new) holds 54 golden files made on the string-built code: the Mesh optimizer's table (rows, a
-  "more" line, none, the engine's error, the not-written lines), Check meshes' (with and without guesses, all
-  sound, none, error, not-written), the Merge settings form and its Your mods list, the plugin lists of Merge to
-  master and tes3cmd, tes3cmd's record changes (kind chips, the filter, nothing left, the 2000 cap), the Journal's
-  quests and stages, Save Check's dependency lines, the masters list, Backups and Lint's chips and warnings; each
-  also with the ten hostile strings in every field the engine sends, shown whole as text through `H.inert`. It
-  passes on the old code: no hole found. Every place is reached (23 of 24 by this test alone; the last is the
-  fixed record-type list). Nothing is converted, so the baseline stays at 119; ids 59, script keys 8. `boot.js`
-  not run here.
-
-- **Slice 24: the Tools page's Mesh optimizer, Check meshes and Merge settings build their markup with calls**
-  (`61_wg_tools.js` `moRun`, `moDraw`, `moWrite`, `mcRun`, `mcDraw`, `mcWrite`, `mergeMine`, `mergeOpen`). A mesh's
-  path, folder, note and faults, the engine's error and the not-written lines, a plugin's name and path, the
-  settings' types, strategies and layer names were written into the markup with `loEsc`; they are text and
-  attribute values now. The tables are `table > tbody` as the parser had made them, and the not-written lines are
-  put in front of the table as before. The 54 golden files of slice 23 are untouched and pass. Nine places leave the
-  baseline (119 -> 110). The sweep finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js`
-  not run here.
-
-- **Slice 25: the Tools page's lists and panes build their markup with calls** (`61_wg_tools.js` `m2Draw`, `t3Draw`,
-  `t3ResDraw`, `drawQuests`, `showQuest`, `saveCheck`, `loadMasters`, `drawBackups`, `drawLint`). The plugin file
-  names, tes3cmd's change kinds, tags, ids and details, each quest's id, stages, conditions, effects and links,
-  the saves' names, errors and missing files, the masters' names and sizes, the backups' kinds and paths and the
-  lint warnings were written into the markup with `loEsc` (a change's kind and the kind chips, not at all); they are
-  text and attribute values now. The 54 golden files of slice 23 are untouched and pass. Thirteen places leave the
-  baseline (110 -> 97). Two stay in `61_wg_tools.js`, both the page's own fixed text (the page template, whose Tools
-  list is a constant, and the record-type boxes). The sweep finds nothing in any of its modes; ids 59, script keys 8,
-  as before. `boot.js` not run here.
-
 
 ## 5.0.6
 
