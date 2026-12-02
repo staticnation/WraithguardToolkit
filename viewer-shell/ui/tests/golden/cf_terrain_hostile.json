@@ -1,0 +1,256 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "acts",
+   "id": "cfTerChips"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "0",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "1",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "2",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip on",
+     "data-i": "3",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px; background: var(--acd);"
+    },
+    "c": [
+     "Merged: ' data-hostile='1' x='"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "4",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "Merged: </td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Difference against",
+     {
+      "t": "select",
+      "a": {
+       "id": "cfTerAgainst"
+      },
+      "p": {
+       "value": "-1"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "-1",
+         "selected": true
+        },
+        "c": [
+         "nothing (shade the terrain)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "0",
+         "selected": false
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "1",
+         "selected": false
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "2",
+         "selected": false
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "3",
+         "selected": false
+        },
+        "c": [
+         "Merged: ' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "4",
+         "selected": false
+        },
+        "c": [
+         "Merged: </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "id": "cfTerStats"
+    },
+    "c": [
+     "Merged: ' data-hostile='1' x=': 2 to 2 units"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "padding: 8px;"
+  },
+  "c": [
+   {
+    "t": "canvas",
+    "a": {
+     "height": "390",
+     "id": "cfTerCanvas",
+     "style": "width: 390px; height: 390px; image-rendering: pixelated; border: 1px solid var(--line);",
+     "width": "390"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Shading follows slope rather than height, which reads as terrain; north is up. A difference is red where the shown surface is higher, blue where lower. Strategy choice only matters where two or more plugins move the same vertex."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Choose the strategy in Merge settings for",
+     {
+      "t": "select",
+      "a": {
+       "id": "cfTerMerge"
+      },
+      "p": {
+       "value": ""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": true
+        },
+        "c": [
+         "a plugin..."
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<b data-hostile=\"1\">x</b>",
+         "selected": false
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "selected": false
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "\" data-hostile=\"1\" x=\"",
+         "selected": false
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

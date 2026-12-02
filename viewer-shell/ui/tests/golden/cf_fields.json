@@ -1,0 +1,332 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "legend"
+  },
+  "c": [
+   "Conflict (an edit is lost) - 3 of 4 field(s) differ. ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va4"
+    },
+    "c": [
+     "RED"
+    ]
+   },
+   " a plugin's edit is lost · ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va3"
+    },
+    "c": [
+     "AMBER"
+    ]
+   },
+   " overridden, nothing lost · ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va2"
+    },
+    "c": [
+     "GREEN"
+    ]
+   },
+   " all agree · the last column wins · click a list to see it"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "diff"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-cf-master",
+         "title": "master"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-cf-ovr",
+         "title": "override, wins"
+        },
+        "c": [
+         "A.esp (not read)"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-cf-cw",
+         "title": "conflict, wins"
+        },
+        "c": [
+         "B.esp (wins)"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va4",
+       "data-f": "name"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Conflict (an edit is lost)"
+        },
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master\nFargoth"
+        },
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "identical to master\nFargoth"
+        },
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "conflict, wins\nFargo"
+        },
+        "c": [
+         "Fargo"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "items"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "items"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "0"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "conflict, loses"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "1"
+          },
+          "c": [
+           "[1 item] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "conflict, wins"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "empty"
+          },
+          "c": [
+           "-"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va2",
+       "data-f": "level"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "No conflict"
+        },
+        "c": [
+         "level"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master\n1"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master\n1"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master\n1"
+        },
+        "c": [
+         "1"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "ai"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "ai"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "master"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "2"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "override, wins"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "3"
+          },
+          "c": [
+           "[2 fields] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "conflict, wins"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "4"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

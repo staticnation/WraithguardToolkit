@@ -1,0 +1,53 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "vals",
+   "style": "font-family: var(--mono); border-collapse: collapse;"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "color: var(--tx3); vertical-align: top; padding: 3px 8px;"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 3px 8px; border-bottom: 1px solid var(--line);"
+        },
+        "c": [
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "span",
+            "a": {
+             "class": "t"
+            },
+            "c": [
+             "a:"
+            ]
+           },
+           " 1"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

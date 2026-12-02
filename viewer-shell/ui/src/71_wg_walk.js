@@ -361,35 +361,37 @@ const WgWalk={
   draw(){
     const box=this._el && this._el.querySelector('#wgWalkBody'); if(!box) return;
     const s=this.st, sp=this.speeds();
-    const opt=(v, t)=>'<option value="'+v+'">'+escHtml(t)+'</option>';
+    const opt=(v, t)=>wgEl('option', {value:v}, t);
     // Whole numbers, 0-255, as the game keeps them (Static, 2026-11-03: "0-255 better call,
     // whole numbers not floats").
     const whole=v=>Math.max(0, Math.min(255, Math.round(+v||0)));
-    let h='<div class="row"><label>Preset</label><div class="ctl"><select class="fld" id="wgWalkPre"><option value="">Choose…</option>'+
-      Object.entries(this.PRESETS).map(([k,p])=>opt(k, p.label+' ('+p.speed+' / '+p.athletics+' / '+p.acrobatics+')')).join('')+
-      '</select> <button class="btn sm" id="wgWalkSave" title="The player\'s Speed, Athletics, Acrobatics and fatigue from an OpenMW save">From a save…</button></div></div>';
+    const rows=[wgEl('div', {class:'row'}, wgEl('label', null, 'Preset'), wgEl('div', {class:'ctl'},
+      wgEl('select', {class:'fld', id:'wgWalkPre'}, opt('', 'Choose…'),
+        Object.entries(this.PRESETS).map(([k,p])=>opt(k, p.label+' ('+p.speed+' / '+p.athletics+' / '+p.acrobatics+')'))),
+      ' ', wgEl('button', {class:'btn sm', id:'wgWalkSave', title:'The player\'s Speed, Athletics, Acrobatics and fatigue from an OpenMW save'}, 'From a save…')))];
     for(const [k, label, tip] of this.STATS){
       const pct=k==='encumbrance' || k==='fatigue';
       const max=k==='encumbrance'? 110 : k==='fatigue'? 100 : 255;
       const v=pct? Math.round(+s[k]||0) : whole(s[k]);
       s[k]=v;
-      h+='<div class="row"><label title="'+escHtml(tip)+'">'+escHtml(label)+'</label><div class="ctl"><div class="rng">'+
-        '<input type="range" min="0" max="'+max+'" step="1" value="'+v+'" data-k="'+k+'">'+
-        '<input class="fld val" style="width:62px" type="number" min="0" max="'+max+'" step="1" value="'+v+'" data-n="'+k+'"></div></div></div>';
+      rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:tip}, label), wgEl('div', {class:'ctl'}, wgEl('div', {class:'rng'},
+        wgEl('input', {type:'range', min:0, max, step:1, value:v, 'data-k':k}),
+        wgEl('input', {class:'fld val', style:'width:62px', type:'number', min:0, max, step:1, value:v, 'data-n':k})))));
     }
-    h+='<div class="row"><label title="What the steps sound like: the boots\' armor weight">Feet</label><div class="ctl"><select class="fld" id="wgWalkFeet">'+
-      opt('bare','Bare (or shoes)')+opt('light','Light boots')+opt('medium','Medium boots')+opt('heavy','Heavy boots')+'</select></div></div>';
-    h+='<div class="row"><label title="How loud the steps are, under the Preview\'s sound volume (OpenMW\'s footsteps volume is 20 by default)">Footsteps</label><div class="ctl"><div class="rng">'+
-      '<input type="range" min="0" max="100" step="1" value="'+(+s.footVol||0)+'" id="wgWalkVol"><span class="val">'+(+s.footVol||0)+'</span></div></div></div>';
-    h+='<div class="lrow" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+
-      '<button class="btn sm'+(this.levitating()? ' pri' : '')+'" id="wgWalkLev" title="Levitate (L): fly where you look, E up and Q down">Levitate</button>'+
-      '<button class="btn sm'+(s.collide? ' pri' : '')+'" id="wgWalkCol" title="Collide with the objects\' collision shapes, as the game does; off, with what is drawn">Collision shapes</button></div>';
+    rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:'What the steps sound like: the boots\' armor weight'}, 'Feet'), wgEl('div', {class:'ctl'},
+      wgEl('select', {class:'fld', id:'wgWalkFeet'}, opt('bare','Bare (or shoes)'), opt('light','Light boots'), opt('medium','Medium boots'), opt('heavy','Heavy boots')))));
+    rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:'How loud the steps are, under the Preview\'s sound volume (OpenMW\'s footsteps volume is 20 by default)'}, 'Footsteps'),
+      wgEl('div', {class:'ctl'}, wgEl('div', {class:'rng'},
+        wgEl('input', {type:'range', min:0, max:100, step:1, value:(+s.footVol||0), id:'wgWalkVol'}), wgEl('span', {class:'val'}, String(+s.footVol||0))))));
+    rows.push(wgEl('div', {class:'lrow', style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0'},
+      wgEl('button', {class:'btn sm'+(this.levitating()? ' pri' : ''), id:'wgWalkLev', title:'Levitate (L): fly where you look, E up and Q down'}, 'Levitate'),
+      wgEl('button', {class:'btn sm'+(s.collide? ' pri' : ''), id:'wgWalkCol', title:'Collide with the objects\' collision shapes, as the game does; off, with what is drawn'}, 'Collision shapes')));
     const n=v=>Math.round(v);
-    h+='<div class="hint">Walk '+n(sp.walk)+' · run '+n(sp.run)+' · sneak '+n(sp.sneak)+' · swim '+n(sp.swimWalk)+'/'+n(sp.swimRun)+
+    rows.push(wgEl('div', {class:'hint'}, 'Walk '+n(sp.walk)+' · run '+n(sp.run)+' · sneak '+n(sp.sneak)+' · swim '+n(sp.swimWalk)+'/'+n(sp.swimRun)+
       ' · levitate '+n(sp.fly)+' units a second · jump '+n(sp.jump*sp.jump/(2*sp.gravity))+' units high. '+
       'Shift walks, Ctrl sneaks, Space jumps, L levitates; in water or levitating, W goes where you look, E up, Q down.'+
-      (this._world? ' Colliding with '+this._world.count.toLocaleString()+' triangles nearby.' : '')+'</div>';
-    box.innerHTML=h;
+      (this._world? ' Colliding with '+this._world.count.toLocaleString()+' triangles nearby.' : '')));
+    wgSet(box, rows);
     const feet=box.querySelector('#wgWalkFeet'); feet.value=s.feet||'bare';
     feet.onchange=()=>{ s.feet=feet.value; this.keep(); };
     box.querySelectorAll('input[data-k]').forEach(r=>r.oninput=()=>{

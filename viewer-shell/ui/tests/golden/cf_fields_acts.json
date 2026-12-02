@@ -1,0 +1,99 @@
+[
+ {
+  "t": "label",
+  "c": [
+   "From",
+   {
+    "t": "select",
+    "a": {
+     "id": "cfFrom"
+    },
+    "p": {
+     "value": "B.esp"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Morrowind.esm",
+       "selected": false
+      },
+      "c": [
+       "Morrowind.esm"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "A.esp",
+       "selected": false
+      },
+      "c": [
+       "A.esp"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "B.esp",
+       "selected": true
+      },
+      "c": [
+       "B.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeRec",
+   "title": "The patch carries this plugin's whole record and loads last; your mods are not modified"
+  },
+  "c": [
+   "Add record to patch"
+  ]
+ },
+ " ",
+ {
+  "t": "input",
+  "a": {
+   "id": "cfField",
+   "placeholder": "field (click a row)",
+   "style": "width: 180px;",
+   "type": "text"
+  },
+  "p": {
+   "value": "",
+   "checked": false
+  }
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeField",
+   "title": "Take this field from the chosen plugin, keeping the rest of the record as it is now"
+  },
+  "c": [
+   "Take field"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfDefine",
+   "title": "Type a value for the field; it is written to the patch as typed"
+  },
+  "c": [
+   "Define value..."
+  ]
+ }
+]

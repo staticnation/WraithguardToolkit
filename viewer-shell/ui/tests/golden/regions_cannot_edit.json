@@ -1,0 +1,136 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "seg",
+   "id": "cellRegionTools"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "data-tool": "look"
+    },
+    "c": [
+     "Look"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "paint",
+     "disabled": "",
+     "title": "Needs the Editor open on an OpenMW setup"
+    },
+    "c": [
+     "Paint region"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "box",
+     "disabled": "",
+     "title": "Needs the Editor open on an OpenMW setup"
+    },
+    "c": [
+     "Make exteriors"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "style": "display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line2); background: rgb(198, 181, 57);",
+   "title": "The region painted, and given to the exteriors made"
+  }
+ },
+ {
+  "t": "select",
+  "a": {
+   "class": "fld sm",
+   "id": "cellRegionPick",
+   "style": "max-width: 240px;"
+  },
+  "p": {
+   "value": "Grazelands Region"
+  },
+  "c": [
+   {
+    "t": "option",
+    "p": {
+     "value": "",
+     "selected": false
+    },
+    "c": [
+     "(no region)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "Bitter Coast Region",
+     "selected": false
+    },
+    "c": [
+     "Bitter Coast (Bitter Coast Region)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "ascadian isles region",
+     "selected": false
+    },
+    "c": [
+     "ascadian isles region"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "Grazelands Region",
+     "selected": true
+    },
+    "c": [
+     "Grazelands (Grazelands Region)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "from",
+   "title": "Painting a square with no cell anywhere gives it the patch's own cell first"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "id": "cellRegionMake",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   " Make cells"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "from",
+   "id": "cellRegionSt"
+  },
+  "c": [
+   "3 regions · the colors are their map colors"
+  ]
+ }
+]

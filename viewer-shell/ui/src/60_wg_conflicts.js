@@ -330,7 +330,7 @@ const WgConflicts={
       $('#cfStats').textContent=`${s.scanned} plugin(s), ${s.records} record(s): ${s.found} ${this.mode==='conflicts'?'conflicting':'single'}`
         +(s.unreadable.length? `; ${s.unreadable.length} not found` : '')+(s.excluded.length? `; ${s.excluded.length} left out` : '');
       const plugins=new Set(); for(const c of this.cells) for(const p of c.plugins) plugins.add(p);
-      $('#cfFocus').innerHTML='<option value="">Every plugin</option>'+[...plugins].sort().map(p=>`<option>${loEsc(p)}</option>`).join('');
+      wgOptions($('#cfFocus'), [...plugins].sort(), [{ value: '', label: 'Every plugin' }]);
       this.focus='';
       this.branches=[]; this.judged={}; this.openP={}; this.openT={}; this.psel='';
       this.draw();
@@ -385,19 +385,21 @@ const WgConflicts={
     const recs=this.list.filter(c=>(!mine||c.involvesSubset) && this.match(c.type+' '+c.id+' '+c.plugins.join(' ')));
     const box=$('#cfList');
     $('#cfCount').textContent=this.list.length? recs.length+' of '+this.list.length : '';
-    box.innerHTML=this.list.length? '<div class="hdr"><span>★</span><span>Type</span><span>Record</span><span>#</span><span>Winner (loads last)</span></div>' : '';
+    wgSet(box, this.list.length? wgEl('div',{class:'hdr'},wgEl('span',null,'★'),wgEl('span',null,'Type'),wgEl('span',null,'Record'),wgEl('span',null,'#'),wgEl('span',null,'Winner (loads last)')) : null);
     const shown=recs.slice(0,5000);
     for(const c of shown){
       const d=document.createElement('div');
       d.className='r'+(c.involvesSubset?' mine':'')+(this.sel===c?' sel':'')+(c.verdict!=null?' v'+c.verdict:'');
       if(c.verdict!=null) d.dataset.v=this.ALL[c.verdict]||'';
       // columns, as the Tk list had them: yours, type, record, how many, the winner
-      d.innerHTML=`<span>${c.involvesSubset?'★':''}</span><span>${loEsc(c.type)}</span><span class="id">${loEsc(c.id)}${c.deletedBy.length? ' <span class="note">deleted</span>' : ''}</span><span class="n">${c.plugins.length}</span><span class="wn">${loEsc(c.winner)}</span>`;
+      wgSet(d, wgEl('span',null,c.involvesSubset?'★':''), wgEl('span',null,c.type),
+        wgEl('span',{class:'id'},c.id,c.deletedBy.length? [' ',wgEl('span',{class:'note'},'deleted')] : null),
+        wgEl('span',{class:'n'},c.plugins.length), wgEl('span',{class:'wn'},c.winner));
       d.title=(c.verdict!=null? this.ALL[c.verdict]+'\n' : '')+c.plugins.join('  ->  ');
       d.onclick=()=>{ this.sel=c; for(const x of box.querySelectorAll('.sel')) x.classList.remove('sel'); d.classList.add('sel'); this.fields(c); };
       box.appendChild(d);
     }
-    if(recs.length>shown.length) box.insertAdjacentHTML('beforeend', `<div class="empty">... and ${recs.length-shown.length} more: narrow it with Find.</div>`);
+    if(recs.length>shown.length) box.append(wgEl('div',{class:'empty'},`... and ${recs.length-shown.length} more: narrow it with Find.`));
     if(!this.list.length) box.innerHTML='<div class="empty">Scan to see the records.</div>';
 
     const files=this.files.filter(f=>(!mine||f.involvesSubset) && this.match(f.path+' '+f.providers.join(' ')));
@@ -407,8 +409,8 @@ const WgConflicts={
     for(const f of files.slice(0,5000)){
       const d=document.createElement('div');
       d.className='r'+(f.involvesSubset?' mine':'')+(this.fsel===f?' sel':'');
-      d.innerHTML=`${loEsc(f.path)} <span class="w">- ${f.providers.length}, wins: ${loEsc(this.base(f.winner))}</span>`
-        +(f.identical? ' <span class="same">[identical]</span>' : '')+(f.mesh? ` <span class="note">${loEsc(f.mesh)}</span>` : '');
+      wgSet(d, f.path, ' ', wgEl('span',{class:'w'},`- ${f.providers.length}, wins: ${this.base(f.winner)}`),
+        f.identical? [' ',wgEl('span',{class:'same'},'[identical]')] : null, f.mesh? [' ',wgEl('span',{class:'note'},f.mesh)] : null);
       d.title=f.providers.join('  ->  ');
       d.onclick=()=>{ this.fsel=f; for(const x of fb.querySelectorAll('.sel')) x.classList.remove('sel'); d.classList.add('sel'); this.file(f); };
       fb.appendChild(d);
@@ -434,23 +436,24 @@ const WgConflicts={
       // overridden-but-nothing-lost amber, an edit lost red), each plugin's name by what it
       // does, the winner marked; a list or table shown as its size, opened on a click.
       const last=d.plugins.length-1;
-      const head='<tr><th>Field</th>'+d.plugins.map((p,i)=>`<th class="h-${this.STATUS[d.this[i]]||''}" title="${loEsc(d.this[i])}">${loEsc(p)}${i===last?' (wins)':''}${d.read[i]?'':' (not read)'}</th>`).join('')+'</tr>';
+      const head=wgEl('tr',null,wgEl('th',null,'Field'),d.plugins.map((p,i)=>wgEl('th',{class:'h-'+(this.STATUS[d.this[i]]||''),title:String(d.this[i])},p,i===last?' (wins)':'',d.read[i]?'':' (not read)')));
       const big=[];
       const cell=(v,present)=>{
-        if(!present) return '<span class="empty">-</span>';
+        if(!present) return wgEl('span',{class:'empty'},'-');
         if(v && typeof v==='object'){
           const n=Array.isArray(v)? v.length : Object.keys(v).length;
           big.push(v);
-          return `<a class="open" data-b="${big.length-1}">[${n} ${Array.isArray(v)?'item':'field'}${n===1?'':'s'}] - click to view</a>`;
+          return wgEl('a',{class:'open','data-b':big.length-1},`[${n} ${Array.isArray(v)?'item':'field'}${n===1?'':'s'}] - click to view`);
         }
-        return loEsc(this.text(v));
+        return this.text(v);
       };
-      const rows=d.fields.map(f=>{
-        const cells=f.values.map((v,i)=>`<td title="${loEsc(f.this[i])}${v!=null && typeof v!=='object'? '\n'+loEsc(this.text(v)) : ''}">${cell(v, f.present[i])}</td>`).join('');
-        return `<tr class="va${f.all}${f.differs?'':' same'}" data-f="${loEsc(f.name)}"><td class="name" title="${loEsc(this.ALL[f.all]||'')}">${loEsc(f.name)}</td>${cells}</tr>`;
-      }).join('');
-      box.innerHTML=`<div class="legend">${loEsc(this.ALL[d.all]||'')} - ${d.fields.filter(f=>f.differs).length} of ${d.fields.length} field(s) differ.
-        <span class="k va4">RED</span> a plugin's edit is lost · <span class="k va3">AMBER</span> overridden, nothing lost · <span class="k va2">GREEN</span> all agree · the last column wins · click a list to see it</div><table class="diff">${head}${rows}</table>`;
+      const rows=d.fields.map(f=>wgEl('tr',{class:`va${f.all}${f.differs?'':' same'}`,'data-f':f.name},
+        wgEl('td',{class:'name',title:this.ALL[f.all]||''},f.name),
+        f.values.map((v,i)=>wgEl('td',{title:String(f.this[i])+(v!=null && typeof v!=='object'? '\n'+this.text(v) : '')},cell(v, f.present[i])))));
+      wgSet(box, wgEl('div',{class:'legend'},`${this.ALL[d.all]||''} - ${d.fields.filter(f=>f.differs).length} of ${d.fields.length} field(s) differ.`,' ',
+        wgEl('span',{class:'k va4'},'RED'),' a plugin\'s edit is lost · ',wgEl('span',{class:'k va3'},'AMBER'),' overridden, nothing lost · ',
+        wgEl('span',{class:'k va2'},'GREEN'),' all agree · the last column wins · click a list to see it'),
+        wgEl('table',{class:'diff'},wgEl('tbody',null,head,rows)));
       for(const tr of box.querySelectorAll('tr[data-f]')) tr.onclick=()=>{ $('#cfField').value=tr.dataset.f; };
       for(const a of box.querySelectorAll('a.open')) a.onclick=e=>{
         e.stopPropagation();
@@ -458,7 +461,7 @@ const WgConflicts={
         this.showValue(tr.dataset.f+' - '+(d.plugins[col]||''), big[+a.dataset.b]);
       };
       this._diff=d;
-    }catch(e){ if(tok===this._fieldsTok) box.innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; }
+    }catch(e){ if(tok===this._fieldsTok) wgSet(box, wgEl('div',{class:'empty'},String(e.message||e))); }
   },
 
   text(v){ return v==null? 'null' : typeof v==='string'? v : JSON.stringify(v); },
@@ -722,11 +725,11 @@ const WgConflicts={
   file(f){
     $('#cfFTitle').textContent=f.path;
     const box=$('#cfFDetail');
-    const prov=f.providers.map((p,i)=>`<div class="r">${i+1}. ${loEsc(p)}${p===f.winner?' <span class="note">(wins)</span>':''}</div>`).join('');
+    const prov=f.providers.map((p,i)=>wgEl('div',{class:'r'},`${i+1}. ${p}`,p===f.winner? [' ',wgEl('span',{class:'note'},'(wins)')] : null));
     const tex=/\.(dds|tga|bmp|png)$/i.test(f.path) && f.providers.length>1;
-    const mesh=f.meshColumns? `<pre>${loEsc(f.mesh||'Nothing lost against the meshes it overrides.')}${f.meshColumns[3]? '\nTriangles against the one it replaced: '+f.meshColumns[3] : ''}</pre>` : '';
-    box.innerHTML=`<div class="rows">${prov}</div>${mesh}${f.identical?'<div class="empty">Every provider holds the same bytes: nothing to decide.</div>':''}`
-      +(tex? '<div class="acts"><button class="btn dim" id="cfCompareTex">Compare with what it replaced</button></div><div id="cfTex"></div>' : '');
+    const mesh=f.meshColumns? wgEl('pre',null,(f.mesh||'Nothing lost against the meshes it overrides.')+(f.meshColumns[3]? '\nTriangles against the one it replaced: '+f.meshColumns[3] : '')) : null;
+    wgSet(box, wgEl('div',{class:'rows'},prov), mesh, f.identical? wgEl('div',{class:'empty'},'Every provider holds the same bytes: nothing to decide.') : null,
+      tex? [wgEl('div',{class:'acts'},wgEl('button',{class:'btn dim',id:'cfCompareTex'},'Compare with what it replaced')),wgEl('div',{id:'cfTex'})] : null);
     if(tex) $('#cfCompareTex').onclick=()=>this.texture(f);
   },
 
@@ -734,7 +737,7 @@ const WgConflicts={
     const out=$('#cfTex'); out.innerHTML='<div class="empty">Reading...</div>';
     try{
       const t=await Engine.call('conflicts_texture',{path:f.path, providers:f.providers, max:1024});
-      out.innerHTML=`<div class="empty">${loEsc(t.verdict)}: ${loEsc(t.detail)}</div><div class="imgs"></div>`;
+      wgSet(out, wgEl('div',{class:'empty'},`${t.verdict}: ${t.detail}`), wgEl('div',{class:'imgs'}));
       const imgs=out.querySelector('.imgs');
       const fig=(label, img)=>{
         const fg=document.createElement('figure');
@@ -749,7 +752,7 @@ const WgConflicts={
       };
       fig(t.left.label, t.left); fig(t.right.label+' (wins)', t.right);
       if(t.diff) fig('Where they differ (amplified)', t.diff);
-    }catch(e){ out.innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; }
+    }catch(e){ wgSet(out, wgEl('div',{class:'empty'},String(e.message||e))); }
   },
 
   /* ---- the map ---- */

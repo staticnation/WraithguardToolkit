@@ -22,7 +22,7 @@ Object.assign(WgEditor, {
     body.innerHTML='<div class="hint">Reading the cell from every plugin that has it…</div>';
     const mine=this.refRec;
     try{ const v=await this.ask(ref.uid? 'editNew' : 'editRef', this.refReq()); if(this.refRec===mine) this.drawRef(v); }
-    catch(e){ if(this.refRec!==mine) return; body.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; }
+    catch(e){ if(this.refRec!==mine) return; wgHint(body, String(e.message||e)); }
   },
 
   refReq(extra){ return Object.assign(this.refBody(this.refRec), extra||{}); },

@@ -1,0 +1,79 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "title": "/g/base  ->  /g/mods/A"
+  },
+  "c": [
+   "meshes/a.nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: A"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "loses the collision"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "/g/base  ->  /g/mods/A  ->  /g/mods/B/"
+  },
+  "c": [
+   "textures/b.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 3, wins: B"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "same"
+    },
+    "c": [
+     "[identical]"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "/g/base  ->  /g/mods/B/"
+  },
+  "c": [
+   "sound/c.wav ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: base"
+    ]
+   }
+  ]
+ }
+]

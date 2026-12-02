@@ -90,8 +90,8 @@ const WgCellGrid={
       const named=(c.name||'').trim();
       const el=document.createElement('div');
       el.className='wgCellName';
-      el.innerHTML=(named? '<b>'+escHtml(named)+'</b> ' : '')+'<span>('+c.gx+', '+c.gy+')</span>'+
-        (c.region? '<div class="r">'+escHtml(c.region)+'</div>' : '');
+      wgSet(el, named? [wgEl('b', null, named), ' '] : null, wgEl('span', null, '('+c.gx+', '+c.gy+')'),
+        c.region? wgEl('div', {class:'r'}, c.region) : null);
       box.appendChild(el);
       const mx=(x0+x1)/2, my=(y0+y1)/2;
       this._labels.push({el, p:[mx, my, this.z(mx, my)+160]});

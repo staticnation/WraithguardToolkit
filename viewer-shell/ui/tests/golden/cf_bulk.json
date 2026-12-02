@@ -1,0 +1,223 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Pick the fields A.esp should win, across every record it defines. The number is how many records each field would change. Your mods are not modified."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "cfBulkAll"
+    },
+    "c": [
+     "Select all"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn",
+     "id": "cfBulkGo"
+    },
+    "c": [
+     "Merge selected"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "id": "cfBulkN"
+    },
+    "c": [
+     "0 field(s) selected, 0 record change(s) queued."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "bulk"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th"
+       },
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Records"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "This plugin's value"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-path": "name",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "name"
+        },
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "c"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Fargoth"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-path": "data.items",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "name"
+        },
+        "c": [
+         "data.items"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "c"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "{\"a\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "data-path": "level",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "name"
+        },
+        "c": [
+         "level"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "c"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "7"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

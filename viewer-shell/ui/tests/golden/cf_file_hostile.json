@@ -1,0 +1,67 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "rows"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "r"
+    },
+    "c": [
+     "1. <img src=x onerror=\"1\" data-hostile=\"1\"> ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "(wins)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "r"
+    },
+    "c": [
+     "2. B<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">\nTriangles against the one it replaced: 5"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "cfCompareTex"
+    },
+    "c": [
+     "Compare with what it replaced"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "cfTex"
+  }
+ }
+]

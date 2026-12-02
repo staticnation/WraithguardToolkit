@@ -1,0 +1,284 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "data-p": "Morrowind.esm"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-cl",
+     "title": "conflict, loses"
+    },
+    "c": [
+     "Morrowind.esm"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "1"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "loses 1, 1 unchanged"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r sel",
+   "data-p": "A.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "-"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-cl",
+     "title": "conflict, loses"
+    },
+    "c": [
+     "A.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "3"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "loses 1, 1 unchanged"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "k r",
+   "data-p": "A.esp",
+   "data-t": "NPC_"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "-"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-cl"
+    },
+    "c": [
+     "NPC_"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r sel",
+   "data-i": "a",
+   "data-p": "A.esp",
+   "data-t": "NPC_",
+   "title": "conflict, loses - Conflict (an edit is lost)\nMorrowind.esm  ->  A.esp  ->  B.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-cl"
+    },
+    "c": [
+     "a"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: B.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "c",
+   "data-p": "A.esp",
+   "data-t": "NPC_",
+   "title": "override, wins - Override (nothing lost)\nA.esp  ->  B.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-ovr"
+    },
+    "c": [
+     "c"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: A.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "k r",
+   "data-p": "A.esp",
+   "data-t": "CELL"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-itm"
+    },
+    "c": [
+     "CELL"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "data-p": "B.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "cf-cl",
+     "title": "conflict, loses"
+    },
+    "c": [
+     "B.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "loses 1, 1 unchanged"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,124 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "1 live use. Greyed: in a version a later plugin overrides."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "padding: 4px 6px;"
+  },
+  "c": [
+   "Use index: 2 of 9 plugins indexed (in the background); reports are quicker once all are."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Records"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "0",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "name"
+        },
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow",
+   "style": "margin-top: 6px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edReplId",
+       "placeholder": "Another NPC id",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRepl",
+       "title": "Every live use above names that record instead, and every placed one becomes it - queued in the patch pool. Scripts are left as they are"
+      },
+      "c": [
+       "Replace with"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

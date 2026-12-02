@@ -1,0 +1,49 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-i": "0",
+   "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+  },
+  "c": [
+   "Morrowind.esm"
+  ]
+ },
+ " ",
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-i": "1",
+   "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+  },
+  "c": [
+   "A.esp"
+  ]
+ },
+ " ",
+ {
+  "t": "span",
+  "a": {
+   "class": "chip on",
+   "data-i": "2",
+   "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px; background: var(--acd);"
+  },
+  "c": [
+   "Merged: Overwrite"
+  ]
+ },
+ " ",
+ {
+  "t": "span",
+  "a": {
+   "class": "chip",
+   "data-i": "3",
+   "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+  },
+  "c": [
+   "Merged: Resolve"
+  ]
+ }
+]

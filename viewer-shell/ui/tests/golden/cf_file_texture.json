@@ -1,0 +1,79 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "rows"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "r"
+    },
+    "c": [
+     "1. /g/base"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "r"
+    },
+    "c": [
+     "2. /g/mods/A"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "r"
+    },
+    "c": [
+     "3. /g/mods/B/ ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "(wins)"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Every provider holds the same bytes: nothing to decide."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim",
+     "id": "cfCompareTex"
+    },
+    "c": [
+     "Compare with what it replaced"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "cfTex"
+  }
+ }
+]

@@ -1,0 +1,190 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hdr"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Type"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Record"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "#"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Winner (loads last)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v4",
+   "data-v": "Conflict (an edit is lost)",
+   "title": "Conflict (an edit is lost)\nMorrowind.esm  ->  A.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "NPC_"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "fargoth"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "A.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v3",
+   "data-v": "Override (nothing lost)",
+   "title": "Override (nothing lost)\nMorrowind.esm  ->  A.esp  ->  B.esp"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "CELL"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "Balmora ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "deleted"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "3"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "B.esp"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v2",
+   "data-v": "No conflict",
+   "title": "No conflict\nMorrowind.esm  ->  B.esp"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "Landscape"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "(1, 2)"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "B.esp"
+    ]
+   }
+  ]
+ }
+]

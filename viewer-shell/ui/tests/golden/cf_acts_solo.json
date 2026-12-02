@@ -1,0 +1,11 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Only one plugin defines this record: nothing to patch."
+  ]
+ }
+]

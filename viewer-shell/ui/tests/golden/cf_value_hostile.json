@@ -1,0 +1,114 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "vals",
+   "style": "font-family: var(--mono); border-collapse: collapse;"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "color: var(--tx3); vertical-align: top; padding: 3px 8px;"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 3px 8px; border-bottom: 1px solid var(--line);"
+        },
+        "c": [
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "span",
+            "a": {
+             "class": "t"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">:"
+            ]
+           },
+           " \" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "div",
+          "c": [
+           {
+            "t": "span",
+            "a": {
+             "class": "t"
+            },
+            "c": [
+             "b:"
+            ]
+           },
+           " ' data-hostile='1' x='"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "color: var(--tx3); vertical-align: top; padding: 3px 8px;"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 3px 8px; border-bottom: 1px solid var(--line);"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "style": "color: var(--tx3); vertical-align: top; padding: 3px 8px;"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "padding: 3px 8px; border-bottom: 1px solid var(--line);"
+        },
+        "c": [
+         "[\"<script data-hostile=\\\"1\\\">1</script>\"]"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

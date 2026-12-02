@@ -1,0 +1,32 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "Morrowind.esm",
+   "selected": true
+  },
+  "c": [
+   "Morrowind.esm"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Tribunal.esm",
+   "selected": false
+  },
+  "c": [
+   "Tribunal.esm"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Bloodmoon.esm",
+   "selected": false
+  },
+  "c": [
+   "Bloodmoon.esm"
+  ]
+ }
+]

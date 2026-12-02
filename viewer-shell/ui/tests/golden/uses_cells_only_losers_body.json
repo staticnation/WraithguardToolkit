@@ -1,0 +1,75 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "0 live uses. Greyed: in a version a later plugin overrides."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Records"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "0",
+       "style": "cursor: pointer;",
+       "title": "Morrowind.esm's version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "name"
+        },
+        "c": [
+         "name"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

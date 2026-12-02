@@ -1,0 +1,202 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "seg",
+   "id": "cellRegionTools"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "look"
+    },
+    "c": [
+     "Look"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "paint"
+    },
+    "c": [
+     "Paint region"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "data-tool": "box"
+    },
+    "c": [
+     "Make exteriors"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "style": "display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line2); background: rgb(57, 76, 198);",
+   "title": "The region painted, and given to the exteriors made"
+  }
+ },
+ {
+  "t": "select",
+  "a": {
+   "class": "fld sm",
+   "id": "cellRegionPick",
+   "style": "max-width: 240px;"
+  },
+  "p": {
+   "value": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "option",
+    "p": {
+     "value": "",
+     "selected": false
+    },
+    "c": [
+     "(no region)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "<b data-hostile=\"1\">x</b>",
+     "selected": true
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "selected": false
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\"> (<img src=x onerror=\"1\" data-hostile=\"1\">)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "\" data-hostile=\"1\" x=\"",
+     "selected": false
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "' data-hostile='1' x='",
+     "selected": false
+    },
+    "c": [
+     "' data-hostile='1' x=' (' data-hostile='1' x=')"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "</td></tr></table></div><td data-hostile=\"1\">",
+     "selected": false
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "<script data-hostile=\"1\">1</script>",
+     "selected": false
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script> (<script data-hostile=\"1\">1</script>)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "selected": false
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "a&b&amp;c&#60;",
+     "selected": false
+    },
+    "c": [
+     "a&b&amp;c&#60; (a&b&amp;c&#60;)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "javascript:void(0)//",
+     "selected": false
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "line one\nline two",
+     "selected": false
+    },
+    "c": [
+     "line one line two (line one line two)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "from",
+   "title": "Painting a square with no cell anywhere gives it the patch's own cell first"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "id": "cellRegionMake",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   " Make cells"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "from",
+   "id": "cellRegionSt"
+  },
+  "c": [
+   "Drag a box over the sea: each empty square in it gets flat land and its cell, in <b data-hostile=\"1\">x</b>"
+  ]
+ }
+]

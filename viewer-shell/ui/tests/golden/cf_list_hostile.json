@@ -1,0 +1,551 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hdr"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Type"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Record"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "#"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "Winner (loads last)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v0",
+   "data-v": "Unknown",
+   "title": "Unknown\n<b data-hostile=\"1\">x</b>  ->  B<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>0 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "deleted"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v1",
+   "data-v": "Only one",
+   "title": "Only one\n<img src=x onerror=\"1\" data-hostile=\"1\">  ->  B<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">1"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v2",
+   "data-v": "No conflict",
+   "title": "No conflict\n\" data-hostile=\"1\" x=\"  ->  B\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\"2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v3",
+   "data-v": "Override (nothing lost)",
+   "title": "Override (nothing lost)\n' data-hostile='1' x='  ->  B' data-hostile='1' x='"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "' data-hostile='1' x='3 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "deleted"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v4",
+   "data-v": "Conflict (an edit is lost)",
+   "title": "Conflict (an edit is lost)\n</td></tr></table></div><td data-hostile=\"1\">  ->  B</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">4"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v0",
+   "data-v": "Unknown",
+   "title": "Unknown\n<script data-hostile=\"1\">1</script>  ->  B<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>5"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v1",
+   "data-v": "Only one",
+   "title": "Only one\n&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;  ->  B&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;6 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "deleted"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v2",
+   "data-v": "No conflict",
+   "title": "No conflict\na&b&amp;c&#60;  ->  Ba&b&amp;c&#60;"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "a&b&amp;c&#60;7"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r v3",
+   "data-v": "Override (nothing lost)",
+   "title": "Override (nothing lost)\njavascript:void(0)//  ->  Bjavascript:void(0)//"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "★"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "javascript:void(0)//8"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r v4",
+   "data-v": "Conflict (an edit is lost)",
+   "title": "Conflict (an edit is lost)\nline one\nline two  ->  Bline one\nline two"
+  },
+  "c": [
+   {
+    "t": "span"
+   },
+   {
+    "t": "span",
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "id"
+    },
+    "c": [
+     "line one line two9 ",
+     {
+      "t": "span",
+      "a": {
+       "class": "note"
+      },
+      "c": [
+       "deleted"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wn"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ }
+]

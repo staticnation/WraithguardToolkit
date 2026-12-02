@@ -73,7 +73,7 @@ const WgCoverage={
       if(!ps) return;
       ps.hidden=sel.value!=='plugin';
       if(ps.options.length!==this.plugins.length){
-        ps.innerHTML=this.plugins.map(p=>'<option>'+escHtml(p)+'</option>').join('');
+        wgOptions(ps, this.plugins);
       }
       if(this.focus) ps.value=this.focus;
       if(!this.focus && ps.options.length) this.focus=ps.value;

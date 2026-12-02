@@ -1,0 +1,41 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>: \" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "imgs"
+  },
+  "c": [
+   {
+    "t": "figure",
+    "c": [
+     {
+      "t": "figcaption",
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "figure",
+    "c": [
+     {
+      "t": "figcaption",
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\"> (wins) - <script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

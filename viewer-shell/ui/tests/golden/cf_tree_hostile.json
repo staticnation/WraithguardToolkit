@@ -1,0 +1,778 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "-"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "loses 2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "k r",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "-"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "<b data-hostile=\"1\">x</b>",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "<b data-hostile=\"1\">x</b> - Override (nothing lost)\n<b data-hostile=\"1\">x</b>  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: <b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> - Override (nothing lost)\n<img src=x onerror=\"1\" data-hostile=\"1\">  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: <img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "\" data-hostile=\"1\" x=\"",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "\" data-hostile=\"1\" x=\" - Override (nothing lost)\n\" data-hostile=\"1\" x=\"  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: \" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "' data-hostile='1' x='",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "' data-hostile='1' x=' - Override (nothing lost)\n' data-hostile='1' x='  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: ' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "</td></tr></table></div><td data-hostile=\"1\">",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "</td></tr></table></div><td data-hostile=\"1\"> - Override (nothing lost)\n</td></tr></table></div><td data-hostile=\"1\">  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: </td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "<script data-hostile=\"1\">1</script>",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "<script data-hostile=\"1\">1</script> - Override (nothing lost)\n<script data-hostile=\"1\">1</script>  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: <script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - Override (nothing lost)\n&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "a&b&amp;c&#60;",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "a&b&amp;c&#60; - Override (nothing lost)\na&b&amp;c&#60;  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "javascript:void(0)//",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "javascript:void(0)// - Override (nothing lost)\njavascript:void(0)//  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "i r",
+   "data-i": "line one\nline two",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "<b data-hostile=\"1\">x</b>",
+   "title": "line one\nline two - Override (nothing lost)\nline one\nline two  ->  <b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "wins: line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "k r",
+   "data-p": "<b data-hostile=\"1\">x</b>",
+   "data-t": "x"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": ""
+    },
+    "c": [
+     "x"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "' data-hostile='1' x='"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "a&b&amp;c&#60;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "javascript:void(0)//"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "line one\nline two"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ }
+]

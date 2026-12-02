@@ -1,0 +1,469 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "oribody"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "<b data-hostile=\"1\">x</b>",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: <b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "layer:<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: <img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "\" data-hostile=\"1\" x=\"",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: \" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "layer:' data-hostile='1' x='",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: ' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "</td></tr></table></div><td data-hostile=\"1\">",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "layer:<script data-hostile=\"1\">1</script>",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: <script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "layer:a&b&amp;c&#60;",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "javascript:void(0)//",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "layer:line one\nline two",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Move to layer: line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "aria-expanded": "false",
+     "aria-haspopup": "menu",
+     "class": "it sub",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "ar"
+      },
+      "c": [
+       "▸"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFly edFlySub ori",
+       "role": "menu"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "<b data-hostile=\"1\">x</b>",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to layer: <b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "layer:<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to layer: <img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "kb"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "\" data-hostile=\"1\" x=\"",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to layer: \" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "kb"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "layer:' data-hostile='1' x='",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to layer: ' data-hostile='1' x='"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "aria-expanded": "false",
+     "aria-haspopup": "menu",
+     "class": "it sub",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "ar"
+      },
+      "c": [
+       "▸"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFly edFlySub ori",
+       "role": "menu"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "' data-hostile='1' x='",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "kb"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

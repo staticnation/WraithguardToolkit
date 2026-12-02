@@ -1,0 +1,825 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "2 live uses, 1 placed in cells. Greyed: in a version a later plugin overrides."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "padding: 4px 6px;"
+  },
+  "c": [
+   "Use index: 1 of 2 plugins indexed (in the background); reports are quicker once all are."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint warn",
+   "style": "padding: 4px 6px;"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> is also a <b data-hostile=\"1\">x</b> (<b data-hostile=\"1\">x</b>) and a <img src=x onerror=\"1\" data-hostile=\"1\"> (<img src=x onerror=\"1\" data-hostile=\"1\">) and a \" data-hostile=\"1\" x=\" (\" data-hostile=\"1\" x=\") and a ' data-hostile='1' x=' (' data-hostile='1' x=') and a </td></tr></table></div><td data-hostile=\"1\"> (</td></tr></table></div><td data-hostile=\"1\">) and a <script data-hostile=\"1\">1</script> (<script data-hostile=\"1\">1</script>) and a &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; (&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;) and a a&b&amp;c&#60; (a&b&amp;c&#60;) and a javascript:void(0)// (javascript:void(0)//) and a line one line two (line one line two). Morrowind.exe will not load the two; OpenMW keeps both and places only one, so a placed <b data-hostile=\"1\">x</b> may not be this record."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Records"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "0",
+       "style": "cursor: pointer;",
+       "title": "<b data-hostile=\"1\">x</b>'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<b data-hostile=\"1\">x</b>, <b data-hostile=\"1\">x</b>, <b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>, <b data-hostile=\"1\">x</b>…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "1",
+       "style": "cursor: pointer;",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\">'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">, <img src=x onerror=\"1\" data-hostile=\"1\">, <img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">, <img src=x onerror=\"1\" data-hostile=\"1\">…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "2",
+       "style": "cursor: pointer;",
+       "title": "\" data-hostile=\"1\" x=\"'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "\" data-hostile=\"1\" x=\", \" data-hostile=\"1\" x=\", \" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\", \" data-hostile=\"1\" x=\"…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "3",
+       "style": "cursor: pointer;",
+       "title": "' data-hostile='1' x=''s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "' data-hostile='1' x=', ' data-hostile='1' x=', ' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x=', ' data-hostile='1' x='…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "4",
+       "style": "cursor: pointer;",
+       "title": "</td></tr></table></div><td data-hostile=\"1\">'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "</td></tr></table></div><td data-hostile=\"1\">, </td></tr></table></div><td data-hostile=\"1\">, </td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">, </td></tr></table></div><td data-hostile=\"1\">…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "5",
+       "style": "cursor: pointer;",
+       "title": "<script data-hostile=\"1\">1</script>'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<script data-hostile=\"1\">1</script>, <script data-hostile=\"1\">1</script>, <script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>, <script data-hostile=\"1\">1</script>…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "6",
+       "style": "cursor: pointer;",
+       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "7",
+       "style": "cursor: pointer;",
+       "title": "a&b&amp;c&#60;'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "a&b&amp;c&#60;, a&b&amp;c&#60;, a&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;, a&b&amp;c&#60;…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "8",
+       "style": "cursor: pointer;",
+       "title": "javascript:void(0)//'s version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "javascript:void(0)//, javascript:void(0)//, javascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//, javascript:void(0)//…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "from",
+       "data-u": "9",
+       "style": "cursor: pointer;",
+       "title": "line one\nline two's version is overridden by a later plugin"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "NPC"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "line one\nline two, line one\nline two, line one\nline two"
+        },
+        "c": [
+         "line one line two, line one line two…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Placed in"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "10",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "11",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "12",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "13",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "14",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "15",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "16",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "17",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "18",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-u": "19",
+       "style": "cursor: pointer;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2×"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,224 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "acts",
+   "id": "cfTerChips"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "0",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "Morrowind.esm"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "1",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "A.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip on",
+     "data-i": "2",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px; background: var(--acd);"
+    },
+    "c": [
+     "Merged: Overwrite"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "chip",
+     "data-i": "3",
+     "style": "cursor: pointer; border: 1px solid var(--line2); border-radius: 10px; padding: 2px 8px;"
+    },
+    "c": [
+     "Merged: Resolve"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Difference against",
+     {
+      "t": "select",
+      "a": {
+       "id": "cfTerAgainst"
+      },
+      "p": {
+       "value": "-1"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "-1",
+         "selected": true
+        },
+        "c": [
+         "nothing (shade the terrain)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "0",
+         "selected": false
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "1",
+         "selected": false
+        },
+        "c": [
+         "A.esp"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "2",
+         "selected": false
+        },
+        "c": [
+         "Merged: Overwrite"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "3",
+         "selected": false
+        },
+        "c": [
+         "Merged: Resolve"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "empty",
+     "id": "cfTerStats"
+    },
+    "c": [
+     "Merged: Overwrite: 0 to 6 units"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "padding: 8px;"
+  },
+  "c": [
+   {
+    "t": "canvas",
+    "a": {
+     "height": "390",
+     "id": "cfTerCanvas",
+     "style": "width: 390px; height: 390px; image-rendering: pixelated; border: 1px solid var(--line);",
+     "width": "390"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Shading follows slope rather than height, which reads as terrain; north is up. A difference is red where the shown surface is higher, blue where lower. Strategy choice only matters where two or more plugins move the same vertex."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "acts"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Choose the strategy in Merge settings for",
+     {
+      "t": "select",
+      "a": {
+       "id": "cfTerMerge"
+      },
+      "p": {
+       "value": ""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": true
+        },
+        "c": [
+         "a plugin..."
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "Morrowind.esm",
+         "selected": false
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "A.esp",
+         "selected": false
+        },
+        "c": [
+         "A.esp"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

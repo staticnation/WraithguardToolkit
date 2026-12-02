@@ -86,18 +86,20 @@ const WgRegions={
     }
     b.hidden=false;
     const can=typeof WgEditor==='object' && WgEditor.canEdit && WgEditor.canEdit();
-    const opts=['<option value="">(no region)</option>'].concat(this.list.map(r=>
-      '<option value="'+escHtml(r.id)+'"'+(String(r.id).toLowerCase()===this.region.toLowerCase()? ' selected' : '')+'>'+escHtml(r.name? r.name+'  ('+r.id+')' : r.id)+'</option>')).join('');
     const col=this.color(this.region);
-    b.innerHTML=
-      '<span class="seg" id="cellRegionTools">'+
+    const opts=[wgEl('option', {value:''}, '(no region)')].concat(this.list.map(r=>
+      wgEl('option', {value:r.id, selected:String(r.id).toLowerCase()===this.region.toLowerCase()}, r.name? r.name+'  ('+r.id+')' : r.id)));
+    wgSet(b,
+      wgEl('span', {class:'seg', id:'cellRegionTools'},
         [['look','Look'],['paint','Paint region'],['box','Make exteriors']].map(([k,t])=>
-          '<button class="btn sm'+(this.tool===k? ' pri' : '')+'" data-tool="'+k+'"'+(k!=='look' && !can? ' disabled title="Needs the Editor open on an OpenMW setup"' : '')+'>'+t+'</button>').join('')+
-      '</span>'+
-      '<span title="The region painted, and given to the exteriors made" style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line2);background:'+(this.region? 'rgb('+col.join(',')+')' : 'transparent')+'"></span>'+
-      '<select class="fld sm" id="cellRegionPick" style="max-width:240px">'+opts+'</select>'+
-      '<label class="from" title="Painting a square with no cell anywhere gives it the patch\'s own cell first"><input type="checkbox" id="cellRegionMake"'+(this.makeCells? ' checked' : '')+'> Make cells</label>'+
-      '<span class="from" id="cellRegionSt"></span>';
+          wgEl('button', {class:'btn sm'+(this.tool===k? ' pri' : ''), 'data-tool':k, disabled:k!=='look' && !can,
+            title:k!=='look' && !can? 'Needs the Editor open on an OpenMW setup' : null}, t))),
+      wgEl('span', {title:'The region painted, and given to the exteriors made',
+        style:'display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line2);background:'+(this.region? 'rgb('+col.join(',')+')' : 'transparent')}),
+      wgEl('select', {class:'fld sm', id:'cellRegionPick', style:'max-width:240px'}, opts),
+      wgEl('label', {class:'from', title:'Painting a square with no cell anywhere gives it the patch\'s own cell first'},
+        wgEl('input', {type:'checkbox', id:'cellRegionMake', checked:!!this.makeCells}), ' Make cells'),
+      wgEl('span', {class:'from', id:'cellRegionSt'}));
     b.querySelectorAll('[data-tool]').forEach(x=>x.onclick=()=>{ this.tool=x.dataset.tool; this.bar(); this.say(this.hint()); });
     b.querySelector('#cellRegionPick').onchange=e=>{ this.region=e.target.value; this.bar(); };
     b.querySelector('#cellRegionMake').onchange=e=>{ this.makeCells=e.target.checked; };

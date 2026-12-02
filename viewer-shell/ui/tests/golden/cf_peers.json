@@ -1,0 +1,36 @@
+[
+ "A.esp shares records with ",
+ {
+  "t": "span",
+  "a": {
+   "class": "peer",
+   "title": "wins some of the records they share"
+  },
+  "c": [
+   "B.esp (2)"
+  ]
+ },
+ ", ",
+ {
+  "t": "span",
+  "a": {
+   "class": "",
+   "title": ""
+  },
+  "c": [
+   "Morrowind.esm (1)"
+  ]
+ },
+ ", ",
+ {
+  "t": "span",
+  "a": {
+   "class": "",
+   "title": ""
+  },
+  "c": [
+   "C.esp (1)"
+  ]
+ },
+ ". Highlighted: those that win records over it."
+]

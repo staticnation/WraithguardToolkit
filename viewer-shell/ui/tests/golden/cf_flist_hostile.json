@@ -1,0 +1,282 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "<b data-hostile=\"1\">x</b>  ->  B<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>.nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "same"
+    },
+    "c": [
+     "[identical]"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "<img src=x onerror=\"1\" data-hostile=\"1\">  ->  B<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: <img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "\" data-hostile=\"1\" x=\"  ->  B\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\".nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: \" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "' data-hostile='1' x='  ->  B' data-hostile='1' x='"
+  },
+  "c": [
+   "' data-hostile='1' x='.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: ' data-hostile='1' x='"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "same"
+    },
+    "c": [
+     "[identical]"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "</td></tr></table></div><td data-hostile=\"1\">  ->  B</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">.nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "<script data-hostile=\"1\">1</script>  ->  B<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: script>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;  ->  B&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;.nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: b&gt;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "same"
+    },
+    "c": [
+     "[identical]"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "a&b&amp;c&#60;  ->  Ba&b&amp;c&#60;"
+  },
+  "c": [
+   "a&b&amp;c&#60;.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: a&b&amp;c&#60;"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "javascript:void(0)//  ->  Bjavascript:void(0)//"
+  },
+  "c": [
+   "javascript:void(0)//.nif ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: javascript:void(0)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "title": "line one\nline two  ->  Bline one\nline two"
+  },
+  "c": [
+   "line one line two.dds ",
+   {
+    "t": "span",
+    "a": {
+     "class": "w"
+    },
+    "c": [
+     "- 2, wins: line one line two"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "same"
+    },
+    "c": [
+     "[identical]"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "note"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ }
+]

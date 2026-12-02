@@ -1,0 +1,100 @@
+[
+ {
+  "t": "label",
+  "c": [
+   "From",
+   {
+    "t": "select",
+    "a": {
+     "id": "cfFrom"
+    },
+    "p": {
+     "value": "A.esp"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "Morrowind.esm",
+       "selected": false
+      },
+      "c": [
+       "Morrowind.esm"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "A.esp",
+       "selected": true
+      },
+      "c": [
+       "A.esp"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeRec",
+   "title": "The patch carries this plugin's whole record and loads last; your mods are not modified"
+  },
+  "c": [
+   "Add record to patch"
+  ]
+ },
+ " ",
+ {
+  "t": "input",
+  "a": {
+   "id": "cfField",
+   "placeholder": "field (click a row)",
+   "style": "width: 180px;",
+   "type": "text"
+  },
+  "p": {
+   "value": "",
+   "checked": false
+  }
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeField",
+   "title": "Take this field from the chosen plugin, keeping the rest of the record as it is now"
+  },
+  "c": [
+   "Take field"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfDefine",
+   "title": "Type a value for the field; it is written to the patch as typed"
+  },
+  "c": [
+   "Define value..."
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTerrain",
+   "title": "Each plugin's terrain for this cell, and what Overwrite, Resolve, Ignore and Curvature would make of it - preview here, then set the strategy in the plugin's .mergedlands.toml with Merge settings"
+  },
+  "c": [
+   "Terrain and strategies..."
+  ]
+ }
+]

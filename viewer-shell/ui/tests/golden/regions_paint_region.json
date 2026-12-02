@@ -1,0 +1,132 @@
+[
+ {
+  "t": "span",
+  "a": {
+   "class": "seg",
+   "id": "cellRegionTools"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "look"
+    },
+    "c": [
+     "Look"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "data-tool": "paint"
+    },
+    "c": [
+     "Paint region"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-tool": "box"
+    },
+    "c": [
+     "Make exteriors"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "style": "display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line2); background: rgb(198, 57, 109);",
+   "title": "The region painted, and given to the exteriors made"
+  }
+ },
+ {
+  "t": "select",
+  "a": {
+   "class": "fld sm",
+   "id": "cellRegionPick",
+   "style": "max-width: 240px;"
+  },
+  "p": {
+   "value": "Bitter Coast Region"
+  },
+  "c": [
+   {
+    "t": "option",
+    "p": {
+     "value": "",
+     "selected": false
+    },
+    "c": [
+     "(no region)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "Bitter Coast Region",
+     "selected": true
+    },
+    "c": [
+     "Bitter Coast (Bitter Coast Region)"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "ascadian isles region",
+     "selected": false
+    },
+    "c": [
+     "ascadian isles region"
+    ]
+   },
+   {
+    "t": "option",
+    "p": {
+     "value": "Grazelands Region",
+     "selected": false
+    },
+    "c": [
+     "Grazelands (Grazelands Region)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "from",
+   "title": "Painting a square with no cell anywhere gives it the patch's own cell first"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "id": "cellRegionMake",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   " Make cells"
+  ]
+ },
+ {
+  "t": "span",
+  "a": {
+   "class": "from",
+   "id": "cellRegionSt"
+  },
+  "c": [
+   "Drag over cells to give them bitter coast region · middle button pans"
+  ]
+ }
+]

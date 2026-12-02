@@ -1,0 +1,42 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "Every plugin"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "A.esp",
+   "selected": false
+  },
+  "c": [
+   "A.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "B.esp",
+   "selected": false
+  },
+  "c": [
+   "B.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Morrowind.esm",
+   "selected": false
+  },
+  "c": [
+   "Morrowind.esm"
+  ]
+ }
+]

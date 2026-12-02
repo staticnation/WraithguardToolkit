@@ -1,0 +1,327 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "oribody"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "ref",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Edit reference"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "F3"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "transform",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Transform… (move, turn, scale by numbers)"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "Ctrl+T"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "hr",
+    "a": {
+     "class": "edQsep"
+    }
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "drop",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Drop to ground"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "kb"
+      },
+      "c": [
+       "F"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "phys",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Physics…"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "aria-expanded": "false",
+     "aria-haspopup": "menu",
+     "class": "it sub",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Layers"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "ar"
+      },
+      "c": [
+       "▸"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFly edFlySub ori",
+       "role": "menu"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "unhide",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Restore hidden references"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "layer:Walls",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to layer: Walls"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "newlayer",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Move to a new layer"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "aria-expanded": "false",
+     "aria-haspopup": "menu",
+     "class": "it sub",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Render window"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "ar"
+      },
+      "c": [
+       "▸"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFly edFlySub ori",
+       "role": "menu"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "snap",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Alt-drag snap axis: keep the turn"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "hr",
+        "a": {
+         "class": "edQsep"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "it",
+         "data-q": "land",
+         "role": "menuitem",
+         "tabindex": "-1"
+        },
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "lb"
+          },
+          "c": [
+           "Hide landscape"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "it",
+     "data-q": "del",
+     "role": "menuitem",
+     "tabindex": "-1"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lb"
+      },
+      "c": [
+       "Delete reference"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

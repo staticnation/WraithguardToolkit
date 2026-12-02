@@ -1,0 +1,735 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "legend"
+  },
+  "c": [
+   "Conflict (an edit is lost) - 5 of 10 field(s) differ. ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va4"
+    },
+    "c": [
+     "RED"
+    ]
+   },
+   " a plugin's edit is lost · ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va3"
+    },
+    "c": [
+     "AMBER"
+    ]
+   },
+   " overridden, nothing lost · ",
+   {
+    "t": "span",
+    "a": {
+     "class": "k va2"
+    },
+    "c": [
+     "GREEN"
+    ]
+   },
+   " all agree · the last column wins · click a list to see it"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "diff"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "Field"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-",
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\"> (not read)"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "class": "h-",
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\" (wins)"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<b data-hostile=\"1\">x</b>\n<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "0"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "1"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va3",
+       "data-f": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">\n<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "2"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "3"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "\" data-hostile=\"1\" x=\"\n\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "4"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "5"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va3",
+       "data-f": "' data-hostile='1' x='"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "' data-hostile='1' x='\n' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "6"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "7"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "</td></tr></table></div><td data-hostile=\"1\">\n</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "8"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "9"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va3",
+       "data-f": "<script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<script data-hostile=\"1\">1</script>\n<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "10"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "11"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;\n&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "12"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "13"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va3",
+       "data-f": "a&b&amp;c&#60;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a&b&amp;c&#60;\na&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "14"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "15"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "va3",
+       "data-f": "javascript:void(0)//"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "javascript:void(0)//\njavascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "16"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "17"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "same va3",
+       "data-f": "line one\nline two"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "name",
+         "title": "Override (nothing lost)"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "line one\nline two\nline one\nline two"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "line one\nline two"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "18"
+          },
+          "c": [
+           "[1 field] - click to view"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "title": "line one\nline two"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "open",
+           "data-b": "19"
+          },
+          "c": [
+           "[2 items] - click to view"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

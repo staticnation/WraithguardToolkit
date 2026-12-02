@@ -1,0 +1,48 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "Differs: by a shade"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "imgs"
+  },
+  "c": [
+   {
+    "t": "figure",
+    "c": [
+     {
+      "t": "canvas",
+      "a": {
+       "height": "1",
+       "width": "1"
+      }
+     },
+     {
+      "t": "figcaption",
+      "c": [
+       "base"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "figure",
+    "c": [
+     {
+      "t": "figcaption",
+      "c": [
+       "B (wins) - cut short"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

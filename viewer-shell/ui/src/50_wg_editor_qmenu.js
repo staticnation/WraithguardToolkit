@@ -684,17 +684,21 @@ Object.assign(WgEditor, {
     if(!this.trEl){
       const d=document.createElement('div');
       d.id='edTransform'; d.className='ori'; d.hidden=true;
-      const row=(k, label, title, step)=>'<div class="orirow" title="'+title+'"><span class="k">'+label+'</span><span class="v">'+
-        ['X','Y','Z'].map(a=>'<input class="fld edTrN" data-'+k+'="'+a+'" type="number" step="'+step+'" placeholder="'+a+'" value="0">').join(' ')+'</span></div>';
-      d.innerHTML='<div class="orihead"><b>Transform</b><span style="flex:1"></span><span class="from" id="edTrWhat"></span> '+
-        '<button class="btn dim ic" id="edTrX" title="Close">&#x2715;</button></div><div class="oribody">'+
-        row('mv', 'Move by', 'Units along the world\'s axes', 1)+
-        row('tn', 'Turn by', 'Degrees about the world\'s axes, about their middle (one object: about itself)', 1)+
-        '<div class="orirow" title="Each one\'s scale times this (kept within 0.5 - 2). With Scale together on, several scale about their middle too: the positions spread"><span class="k">Scale by</span><span class="v"><input class="fld edTrN" id="edTrS" type="number" step="0.05" min="0.1" value="1"></span></div>'+
-        '<div class="orirow"><span class="v"><button class="btn sm pri" id="edTrGo">Apply</button> <button class="btn sm dim" id="edTrZero">Reset</button></span></div>'+
-        '<div class="orirow" title="Ctrl+click the objects, the one to snap to last"><span class="k">Snap to the last picked</span><span class="v">'+
-          '<button class="btn sm" data-snap="pos">Position</button> <button class="btn sm" data-snap="rot">Rotation</button> <button class="btn sm" data-snap="scl">Scale</button></span></div>'+
-        '</div>';
+      const row=(k, label, title, step)=>wgEl('div',{class:'orirow',title},wgEl('span',{class:'k'},label),
+        wgEl('span',{class:'v'},['X','Y','Z'].map((a,i)=>[i? ' ' : null, wgEl('input',{class:'fld edTrN',['data-'+k]:a,type:'number',step,placeholder:a,value:'0'})])));
+      wgSet(d,
+        wgEl('div',{class:'orihead'},wgEl('b',null,'Transform'),wgEl('span',{style:'flex:1'}),wgEl('span',{class:'from',id:'edTrWhat'}),' ',
+          wgEl('button',{class:'btn dim ic',id:'edTrX',title:'Close'},'\u2715')),
+        wgEl('div',{class:'oribody'},
+          row('mv','Move by','Units along the world\'s axes',1),
+          row('tn','Turn by','Degrees about the world\'s axes, about their middle (one object: about itself)',1),
+          wgEl('div',{class:'orirow',title:'Each one\'s scale times this (kept within 0.5 - 2). With Scale together on, several scale about their middle too: the positions spread'},
+            wgEl('span',{class:'k'},'Scale by'),
+            wgEl('span',{class:'v'},wgEl('input',{class:'fld edTrN',id:'edTrS',type:'number',step:'0.05',min:'0.1',value:'1'}))),
+          wgEl('div',{class:'orirow'},wgEl('span',{class:'v'},
+            wgEl('button',{class:'btn sm pri',id:'edTrGo'},'Apply'),' ',wgEl('button',{class:'btn sm dim',id:'edTrZero'},'Reset'))),
+          wgEl('div',{class:'orirow',title:'Ctrl+click the objects, the one to snap to last'},wgEl('span',{class:'k'},'Snap to the last picked'),
+            wgEl('span',{class:'v'},wgEl('button',{class:'btn sm','data-snap':'pos'},'Position'),' ',wgEl('button',{class:'btn sm','data-snap':'rot'},'Rotation'),' ',wgEl('button',{class:'btn sm','data-snap':'scl'},'Scale')))));
       d.querySelector('.oribody').appendChild(wgEl('div',{class:'orirow',title:'On: several scale about their middle, the spacing too. Off: each scales in place'},
         wgEl('span',{class:'k'},'Scale together'),wgEl('span',{class:'v'},wgEl('input',{type:'checkbox',id:'edTrTog',checked:!!this.scaleTogether}))));
       d.querySelector('#edTrTog').onchange=e=>{ this.scaleTogether=e.target.checked; this.savePrefs(); };
@@ -778,12 +782,12 @@ Object.assign(WgEditor, {
 
   /** The Q menu's body, with its submenus (they open to the side on hover or a click). */
   showMenu(m, x, y, items, act){
-    const render=list=>list.map(it=>it[0]==='-'? '<hr class="edQsep">'
-      : it[0]==='>'? '<div class="it sub"><span class="lb">'+escHtml(it[1])+'</span><span class="ar">▸</span><div class="edFly edFlySub ori">'+render(it[2])+'</div></div>'
-      : '<div class="it" data-q="'+escHtml(it[0])+'"><span class="lb">'+escHtml(it[1])+'</span>'+(it[2]? '<span class="kb">'+escHtml(it[2])+'</span>' : '')+'</div>').join('');
+    const render=list=>list.map(it=>it[0]==='-'? wgEl('hr',{class:'edQsep'})
+      : it[0]==='>'? wgEl('div',{class:'it sub'},wgEl('span',{class:'lb'},it[1]),wgEl('span',{class:'ar'},'▸'),wgEl('div',{class:'edFly edFlySub ori'},render(it[2])))
+      : wgEl('div',{class:'it','data-q':it[0]},wgEl('span',{class:'lb'},it[1]),it[2]? wgEl('span',{class:'kb'},it[2]) : null));
     const opener=document.activeElement;
     m.classList.add('edFly');
-    m.innerHTML='<div class="oribody">'+render(items)+'</div>';
+    wgSet(m, wgEl('div',{class:'oribody'},render(items)));
     m.hidden=false;
     const W=window.innerWidth||1200, H=window.innerHeight||800;
     const h=m.offsetHeight||items.length*24+20, w=m.offsetWidth||240;

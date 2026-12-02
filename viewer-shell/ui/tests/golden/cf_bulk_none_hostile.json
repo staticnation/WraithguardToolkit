@@ -1,0 +1,11 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> either already wins, or matches the winner, for every field - so there is nothing to take."
+  ]
+ }
+]

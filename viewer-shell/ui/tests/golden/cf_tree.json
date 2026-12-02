@@ -1,0 +1,116 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "data-p": "Morrowind.esm"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "Morrowind.esm"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mine r",
+   "data-p": "A.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "A.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "r",
+   "data-p": "B.esp"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "tw"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "",
+     "title": "not judged yet: open it"
+    },
+    "c": [
+     "B.esp"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "n"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ }
+]

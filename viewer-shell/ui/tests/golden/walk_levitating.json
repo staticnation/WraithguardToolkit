@@ -1,0 +1,784 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Preset"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "class": "fld",
+       "id": "wgWalkPre"
+      },
+      "p": {
+       "value": ""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": true
+        },
+        "c": [
+         "Choose…"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "fresh",
+         "selected": false
+        },
+        "c": [
+         "A new character (40 / 5 / 5)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "trained",
+         "selected": false
+        },
+        "c": [
+         "Athletics and Acrobatics as majors (50 / 30 / 30)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "seasoned",
+         "selected": false
+        },
+        "c": [
+         "Well into the game (70 / 60 / 60)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "master",
+         "selected": false
+        },
+        "c": [
+         "Mastered (100) (100 / 100 / 100)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "boosted",
+         "selected": false
+        },
+        "c": [
+         "Fortified to 255 (255 / 255 / 255)"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgWalkSave",
+       "title": "The player's Speed, Athletics, Acrobatics and fatigue from an OpenMW save"
+      },
+      "c": [
+       "From a save…"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The attribute: walking, running and levitating speed"
+    },
+    "c": [
+     "Speed"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "speed",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "255",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "speed",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "255",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The skill: running and swimming speed"
+    },
+    "c": [
+     "Athletics"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "athletics",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "30",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "athletics",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "30",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The skill: how high the body jumps"
+    },
+    "c": [
+     "Acrobatics"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "acrobatics",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "30",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "acrobatics",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "30",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "How much of what the body can carry it carries: slower, and lower jumps; over 100 it cannot move"
+    },
+    "c": [
+     "Encumbrance %"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "encumbrance",
+         "max": "110",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "90",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "encumbrance",
+         "max": "110",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "90",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "How rested the body is: a tired body jumps lower"
+    },
+    "c": [
+     "Fatigue %"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "fatigue",
+         "max": "100",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "12",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "fatigue",
+         "max": "100",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "12",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The effect's magnitude (L turns levitation on and off)"
+    },
+    "c": [
+     "Levitate"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "levitate",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "40",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "levitate",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "40",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The effect's magnitude: 64 units of jump a point"
+    },
+    "c": [
+     "Jump"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "jump",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "jump",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The effect's magnitude: a percent faster in water"
+    },
+    "c": [
+     "Swift Swim"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "swiftSwim",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "swiftSwim",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "What the steps sound like: the boots' armor weight"
+    },
+    "c": [
+     "Feet"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "class": "fld",
+       "id": "wgWalkFeet"
+      },
+      "p": {
+       "value": "heavy"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "bare",
+         "selected": false
+        },
+        "c": [
+         "Bare (or shoes)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "light",
+         "selected": false
+        },
+        "c": [
+         "Light boots"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "medium",
+         "selected": false
+        },
+        "c": [
+         "Medium boots"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "heavy",
+         "selected": true
+        },
+        "c": [
+         "Heavy boots"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "How loud the steps are, under the Preview's sound volume (OpenMW's footsteps volume is 20 by default)"
+    },
+    "c": [
+     "Footsteps"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgWalkVol",
+         "max": "100",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "75",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "val"
+        },
+        "c": [
+         "75"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "lrow",
+   "style": "display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0px;"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "id": "wgWalkLev",
+     "title": "Levitate (L): fly where you look, E up and Q down"
+    },
+    "c": [
+     "Levitate"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWalkCol",
+     "title": "Collide with the objects' collision shapes, as the game does; off, with what is drawn"
+    },
+    "c": [
+     "Collision shapes"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Walk 259 · run 531 · sneak 194 · swim 137/282 · levitate 101 units a second · jump 46 units high. Shift walks, Ctrl sneaks, Space jumps, L levitates; in water or levitating, W goes where you look, E up, Q down. Colliding with 1,234,567 triangles nearby."
+  ]
+ }
+]

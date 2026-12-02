@@ -1,0 +1,99 @@
+[
+ {
+  "t": "label",
+  "c": [
+   "From",
+   {
+    "t": "select",
+    "a": {
+     "id": "cfFrom"
+    },
+    "p": {
+     "value": "\" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": true
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeRec",
+   "title": "The patch carries this plugin's whole record and loads last; your mods are not modified"
+  },
+  "c": [
+   "Add record to patch"
+  ]
+ },
+ " ",
+ {
+  "t": "input",
+  "a": {
+   "id": "cfField",
+   "placeholder": "field (click a row)",
+   "style": "width: 180px;",
+   "type": "text"
+  },
+  "p": {
+   "value": "",
+   "checked": false
+  }
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfTakeField",
+   "title": "Take this field from the chosen plugin, keeping the rest of the record as it is now"
+  },
+  "c": [
+   "Take field"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn dim",
+   "id": "cfDefine",
+   "title": "Type a value for the field; it is written to the patch as typed"
+  },
+  "c": [
+   "Define value..."
+  ]
+ }
+]
