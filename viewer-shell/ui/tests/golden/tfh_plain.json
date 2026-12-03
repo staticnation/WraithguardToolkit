@@ -1,0 +1,1070 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "fargoth"
+        ]
+       },
+       " Fargoth"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "Fighters Guild"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "rank 2 and up may take it"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owned while"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "rented"
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "is 0 (a rented bed, a gift)"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Lock"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "level 25"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Key"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "key_a"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Trap"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "trap_x"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Soul"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "rat"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Charge"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "100"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Health / uses"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "5"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Count"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "3"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Blocked"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "yes"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "NPC_"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Name"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "Fargoth Hlaalu"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Script"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "fargothScript"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Race"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "Dark Elf"
+        ]
+       },
+       " · male"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Class"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "Thief"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "Thieves Guild"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Level"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "4"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "AI"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "hello 30 · fight 20 · flee 10 · alarm 0"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Capacity"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "30"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Flags"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "Essential, Respawn"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Services"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Barter, Training"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Travel to"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Seyda Neen (0, -9)"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Somewhere"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Inventory"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "Gold - gold_001 (MISC)"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "Ring - ring (CLOT)"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "m\\ring.nif"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Ring"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "potion - restocks 3"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "p.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "↻3"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "potion"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "list tfhitem",
+       "title": "Random loot - lvl (MISC)"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "ph"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Random loot"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     "Random loot (leveled)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "25% chance of nothing · Calculate for each item"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 1"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "Dagger - dagger (MISC)"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "m\\d.nif"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Dagger"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "Bow - bow (MISC)"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Bow"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 5"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "title": "Axe - axe (MISC)"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Axe"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "tfhView",
+       "title": "Every item's mesh in the mesh viewer; Back to cell returns here"
+      },
+      "c": [
+       "View contents"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Spells"
+    ]
+   },
+   {
+    "t": "code",
+    "c": [
+     "fireball"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "code",
+    "c": [
+     "heal"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Dialogue"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "tfhDialogue"
+    },
+    "c": [
+     "Topics and quests…"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "tfhDialogueBox"
+    }
+   }
+  ]
+ }
+]

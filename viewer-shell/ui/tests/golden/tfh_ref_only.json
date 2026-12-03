@@ -1,0 +1,46 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Lock"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "locked (level 0)"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

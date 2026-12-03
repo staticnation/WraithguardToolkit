@@ -171,8 +171,8 @@ const Ori={
   /** A record id: a link into the Editor or the conflict viewer when there is one. */
   recId(tag,id){
     if(!id) return '—';
-    if(!this.linked()) return '<code>'+escHtml(id)+'</code>';
-    return '<a class="orimod" data-rec="'+escHtml(id)+'" data-tag="'+escHtml(tag||'')+'" title="'+escHtml(this.linkNote())+'"><code>'+escHtml(id)+'</code></a>';
+    if(!this.linked()) return wgEl('code',null,id);
+    return wgEl('a',{class:'orimod','data-rec':id,'data-tag':tag||'',title:this.linkNote()},wgEl('code',null,id));
   },
   conflictBtn(tag,id){
     if(!this.linked() || !id) return null;

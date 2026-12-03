@@ -1,0 +1,312 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Topics"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "latest rumors",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "latest rumors"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "2 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm, A.esp"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Balmora",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Balmora"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "1 line · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Greetings"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Greeting 1",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Greeting 1"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "4 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Tribunal.esm"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Journal"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "A1_1",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "A1_1"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "1 line · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Quests its lines touch"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "A1_1",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "A1_1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "B2",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "B2"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

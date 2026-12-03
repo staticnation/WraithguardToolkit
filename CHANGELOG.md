@@ -259,6 +259,21 @@
   places leave the baseline (63 -> 60). The sweep finds nothing in any of its modes and no new flow throws (the
   same 8); ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 40: the full help builds its markup with calls, and the numbers it was sent can no longer put an element in
+  it** (`46_wg_tfh.js` `show`, `render`, `renderList`, `tile`, `renderDialogue`; and `Ori.recId` in `24_ori.js`, a
+  part of Robin Hjelte's page, which now answers a node). The owner, lock, key, base record, services, travel, spells,
+  leveled lists, the tiles of a container's or an actor's items (their ids, names and tags in attributes), the door's
+  way through, the dialogue read on request and its error line were written into the markup with `escHtml`; they
+  are text and attribute values now. Seven places took a number the engine sends (an AI value, a rank, a lock, a
+  count, an entry's level, a topic's line count) into the markup as it came; they are text too, which
+  `tfh_dom.test.js` (new) checks with hostile strings in them (`tfh_hostile_numbers`, recorded on the fixed code).
+  The test holds 16 golden files `tfh_*`: 15 made on the string-built code and unchanged by the conversion (plain and
+  linked ids, a door with and without a way through, containers empty and owned by a faction, reference-only and
+  lock rows, the dialogue with topics, with none, and its error, the loading line, the ten hostile strings in every
+  string place) and the one above. Its wiring is checked (a record link, a tile, View contents, Go through). Three
+  places leave the baseline (60 -> 57). The sweep finds nothing in any of its modes and no new flow throws (the
+  same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed

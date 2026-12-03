@@ -1,0 +1,378 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Fighters Guild",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Fighters Guild"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Lock"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "locked (level 0)"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Count"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "NPC_"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Name"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "N"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Level"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "AI"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "hello <img src=x onerror=\"1\" data-hostile=\"1\"> · fight \" data-hostile=\"1\" x=\" · flee ' data-hostile='1' x=' · alarm </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Inventory"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "list tfhitem",
+       "data-rec": "<b data-hostile=\"1\">x</b>",
+       "data-tag": "\" data-hostile=\"1\" x=\"",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> - <b data-hostile=\"1\">x</b> (\" data-hostile=\"1\" x=\")\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "ph"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\"> (leveled)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>% chance of nothing"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "gold_001",
+       "data-tag": "MISC",
+       "title": "Gold - gold_001 (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Dialogue"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "tfhDialogue"
+    },
+    "c": [
+     "Topics and quests…"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "tfhDialogueBox"
+    }
+   }
+  ]
+ }
+]

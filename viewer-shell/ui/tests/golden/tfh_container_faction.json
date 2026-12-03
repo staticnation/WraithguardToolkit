@@ -1,0 +1,133 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Mages Guild",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Mages Guild"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Contents"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "Owned with the container: Mages Guild."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "gold_001",
+       "data-tag": "MISC",
+       "title": "Gold - gold_001 (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

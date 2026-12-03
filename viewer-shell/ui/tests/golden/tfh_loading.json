@@ -1,0 +1,54 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orihead"
+  },
+  "c": [
+   {
+    "t": "b",
+    "a": {
+     "id": "tfhTitle"
+    },
+    "c": [
+     "abc"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "id": "tfhX",
+     "title": "Close"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "oribody",
+   "id": "tfhBody"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "…"
+    ]
+   }
+  ]
+ }
+]

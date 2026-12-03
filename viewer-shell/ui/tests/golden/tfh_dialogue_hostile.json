@@ -1,0 +1,817 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Topics"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "<b data-hostile=\"1\">x</b>",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "1 line · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "<script data-hostile=\"1\">1</script>",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "6 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Voice"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "2 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "7 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Greetings"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "\" data-hostile=\"1\" x=\"",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "3 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\", ' data-hostile='1' x='"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "a&b&amp;c&#60;",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "8 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;, javascript:void(0)//"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Persuasion"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "' data-hostile='1' x='",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "4 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "javascript:void(0)//",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "javascript:void(0)//"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "9 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//, line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Journal"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "</td></tr></table></div><td data-hostile=\"1\">",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "5 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "line one\nline two",
+         "data-tag": "DIAL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "10 lines · ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two, <b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Quests its lines touch"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "<b data-hostile=\"1\">x</b>",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "\" data-hostile=\"1\" x=\"",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "' data-hostile='1' x='",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "</td></tr></table></div><td data-hostile=\"1\">",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "<script data-hostile=\"1\">1</script>",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "a&b&amp;c&#60;",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "javascript:void(0)//",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "line one\nline two",
+     "data-tag": "DIAL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

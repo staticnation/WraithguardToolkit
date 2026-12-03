@@ -54,10 +54,10 @@ const Tfh={
     this._r=r; this._hit=hit||null;
     const d=this.box();
     const h=this.render(r, hit);
-    if(!h){ this.hide(); return; }
+    if(!h.length){ this.hide(); return; }
     d.querySelector('#tfhTitle').textContent=((r.base&&r.base.name)||r.name||r.id||'Full help');
     const body=d.querySelector('#tfhBody');
-    body.innerHTML=h;
+    wgSet(body, h);
     d.hidden=false;
     Ori.wire(body, r);
     this.icons(body);
@@ -68,10 +68,10 @@ const Tfh={
       dlg.disabled=true; box.innerHTML='<div class="hint">Reading the dialogue of every plugin…</div>';
       try{
         const dd=await Engine.call('ori_dialogue',{id:r.id});
-        box.innerHTML=this.renderDialogue(dd);
+        wgSet(box, this.renderDialogue(dd));
         Ori.wire(box, r);
         if(typeof OriAcc==='object') OriAcc.apply(box,'tfh-dialogue');
-      }catch(e){ box.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; }
+      }catch(e){ wgHint(box, String(e.message||e)); }
       dlg.hidden=true;
     };
     const go=body.querySelector('#tfhDoorGo');
@@ -122,109 +122,108 @@ const Tfh={
     const title=(it.name? it.name+' - ' : '')+it.id+(it.tag? ' ('+it.tag+')' : '')+
       (it.count<0? ' - restocks '+(-it.count) : '')+(Ori.linked()? '\nClick: '+Ori.linkNote().toLowerCase() : '');
     const n=it.count==null? '' : it.count<0? '↻'+(-it.count) : (it.count>1? String(it.count) : '');
-    return '<div class="tfhitem'+(it.list? ' list' : '')+'"'+(Ori.linked()? ' data-rec="'+escHtml(it.id)+'" data-tag="'+escHtml(it.tag||'')+'"' : '')+
-      ' title="'+escHtml(title)+'">'+
-      (it.icon? '<img data-icon="'+escHtml(it.icon)+'" alt="">'
-       : it.model? '<img data-model="'+escHtml(it.model)+'" alt="">'
-       : '<div class="ph"></div>')+
-      (n? '<span class="n">'+escHtml(n)+'</span>' : '')+
-      '<div class="l">'+escHtml(it.name||it.id)+'</div></div>';
+    return wgEl('div',{class:'tfhitem'+(it.list? ' list' : ''),'data-rec':Ori.linked()? it.id : null,'data-tag':Ori.linked()? (it.tag||'') : null,title},
+      it.icon? wgEl('img',{'data-icon':it.icon,alt:''})
+       : it.model? wgEl('img',{'data-model':it.model,alt:''})
+       : wgEl('div',{class:'ph'}),
+      n? wgEl('span',{class:'n'},n) : null,
+      wgEl('div',{class:'l'},it.name||it.id));
   },
 
   /** A leveled list: its entries by level, and what it rolls. */
   renderList(l){
-    if(!l) return '';
-    let h='';
+    if(!l) return null;
+    const out=[];
     const notes=[];
     if(l.chanceNone) notes.push(l.chanceNone+'% chance of nothing');
     for(const f of (l.flags||[])) notes.push(f);
-    if(notes.length) h+='<div class="hint">'+escHtml(notes.join(' · '))+'</div>';
+    if(notes.length) out.push(wgEl('div',{class:'hint'},notes.join(' · ')));
     const byLevel=new Map();
     for(const e of (l.entries||[])){ if(!byLevel.has(e.level)) byLevel.set(e.level,[]); byLevel.get(e.level).push(e); }
     for(const [lv,es] of [...byLevel.entries()].sort((a,b)=>a[0]-b[0]))
-      h+='<div class="from" style="margin-top:4px">Level '+lv+'</div><div class="tfhgrid">'+es.map(e=>this.tile(e)).join('')+'</div>';
-    return h;
+      out.push(wgEl('div',{class:'from',style:'margin-top:4px'},'Level '+lv), wgEl('div',{class:'tfhgrid'},es.map(e=>this.tile(e))));
+    return out;
   },
 
   render(r, hit){
-    const row=(k,v)=>'<div class="orirow"><span class="k">'+escHtml(k)+'</span><span class="v">'+v+'</span></div>';
+    const row=(k,v)=>wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},k),wgEl('span',{class:'v'},v));
     const rd=r.refData||{}, b=r.base||{};
     const id=(t,x)=>Ori.recId(t,x);
-    let own='';
-    if(rd.owner) own+=row('Owner', id('NPC_', rd.owner)+(rd.ownerName? ' '+escHtml(rd.ownerName) : ''));
-    if(rd.faction) own+=row('Faction owner', id('FACT', rd.faction)+(rd.rank!=null && rd.rank>=0? ' <span class="from">rank '+rd.rank+' and up may take it</span>' : ''));
-    if(rd.ownerGlobal) own+=row('Owned while', id('GLOB', rd.ownerGlobal)+' <span class="from">is 0 (a rented bed, a gift)</span>');
-    if(rd.lock!=null) own+=row('Lock', rd.lock>0? 'level '+rd.lock : 'locked (level 0)');
-    if(rd.key) own+=row('Key', id('MISC', rd.key));
-    if(rd.trap) own+=row('Trap', id('SPEL', rd.trap));
-    if(rd.soul) own+=row('Soul', id('CREA', rd.soul));
-    if(rd.charge!=null) own+=row('Charge', escHtml(String(rd.charge)));
-    if(rd.uses!=null) own+=row('Health / uses', escHtml(String(rd.uses)));
-    if(rd.count!=null && rd.count!==1) own+=row('Count', escHtml(String(rd.count)));
-    if(rd.blocked) own+=row('Blocked', 'yes');
+    const own=[];
+    if(rd.owner) own.push(row('Owner', [id('NPC_', rd.owner), rd.ownerName? ' '+rd.ownerName : null]));
+    if(rd.faction) own.push(row('Faction owner', [id('FACT', rd.faction), rd.rank!=null && rd.rank>=0? [' ',wgEl('span',{class:'from'},'rank '+rd.rank+' and up may take it')] : null]));
+    if(rd.ownerGlobal) own.push(row('Owned while', [id('GLOB', rd.ownerGlobal), ' ', wgEl('span',{class:'from'},'is 0 (a rented bed, a gift)')]));
+    if(rd.lock!=null) own.push(row('Lock', rd.lock>0? 'level '+rd.lock : 'locked (level 0)'));
+    if(rd.key) own.push(row('Key', id('MISC', rd.key)));
+    if(rd.trap) own.push(row('Trap', id('SPEL', rd.trap)));
+    if(rd.soul) own.push(row('Soul', id('CREA', rd.soul)));
+    if(rd.charge!=null) own.push(row('Charge', String(rd.charge)));
+    if(rd.uses!=null) own.push(row('Health / uses', String(rd.uses)));
+    if(rd.count!=null && rd.count!==1) own.push(row('Count', String(rd.count)));
+    if(rd.blocked) own.push(row('Blocked', 'yes'));
     const actor=b.tag==='NPC_'||b.tag==='CREA';
-    let base='';
-    if(b.name) base+=row('Name', escHtml(b.name));
-    if(b.script) base+=row('Script', id('SCPT', b.script));
+    const base=[];
+    if(b.name) base.push(row('Name', b.name));
+    if(b.script) base.push(row('Script', id('SCPT', b.script)));
     if(actor){
-      if(b.race) base+=row('Race', id('RACE', b.race)+(b.tag==='NPC_'? (b.female? ' · female' : ' · male') : ''));
-      if(b.class) base+=row('Class', id('CLAS', b.class));
-      if(b.faction) base+=row('Faction', id('FACT', b.faction));
-      if(b.level!=null) base+=row('Level', escHtml(String(b.level)));
-      if(Array.isArray(b.ai)) base+=row('AI', 'hello '+b.ai[0]+' · fight '+b.ai[1]+' · flee '+b.ai[2]+' · alarm '+b.ai[3]);
+      if(b.race) base.push(row('Race', [id('RACE', b.race), b.tag==='NPC_'? (b.female? ' · female' : ' · male') : null]));
+      if(b.class) base.push(row('Class', id('CLAS', b.class)));
+      if(b.faction) base.push(row('Faction', id('FACT', b.faction)));
+      if(b.level!=null) base.push(row('Level', String(b.level)));
+      if(Array.isArray(b.ai)) base.push(row('AI', 'hello '+b.ai[0]+' · fight '+b.ai[1]+' · flee '+b.ai[2]+' · alarm '+b.ai[3]));
     }
-    if(b.capacity!=null) base+=row('Capacity', escHtml(String(b.capacity)));
-    if((b.flags||[]).length) base+=row('Flags', escHtml(b.flags.join(', ')));
+    if(b.capacity!=null) base.push(row('Capacity', String(b.capacity)));
+    if((b.flags||[]).length) base.push(row('Flags', b.flags.join(', ')));
     const items=b.items||[];
-    let h='';
+    const h=[];
     const door=hit && typeof doorTarget==='function'? doorTarget(hit.door) : null;
     if(door)
-      h+='<div class="orisec">Door</div>'+row('Leads to', escHtml(door.label||door.name||'exterior'))+
-         '<div style="margin-top:4px"><button class="btn sm" id="tfhDoorGo" title="Open the cell this door leads to, at its landing marker (Shift+click on a door does the same)">Go through</button></div>';
-    if(own) h+='<div class="orisec">Reference</div>'+own;
-    if(base) h+='<div class="orisec">'+escHtml(b.tag||'Record')+'</div>'+base;
-    if((b.services||[]).length) h+='<div class="orisec">Services</div><div>'+escHtml(b.services.join(', '))+'</div>';
+      h.push(wgEl('div',{class:'orisec'},'Door'), row('Leads to', door.label||door.name||'exterior'),
+         wgEl('div',{style:'margin-top:4px'},wgEl('button',{class:'btn sm',id:'tfhDoorGo',title:'Open the cell this door leads to, at its landing marker (Shift+click on a door does the same)'},'Go through')));
+    if(own.length) h.push(wgEl('div',{class:'orisec'},'Reference'), own);
+    if(base.length) h.push(wgEl('div',{class:'orisec'},b.tag||'Record'), base);
+    if((b.services||[]).length) h.push(wgEl('div',{class:'orisec'},'Services'), wgEl('div',null,b.services.join(', ')));
     if((b.travel||[]).length){
-      h+='<div class="orisec">Travel to</div>'+b.travel.map(t=>{
+      h.push(wgEl('div',{class:'orisec'},'Travel to'), b.travel.map(t=>{
         const m=/^(-?\d+), (-?\d+)$/.exec(t);
         const g=m && typeof GameData==='object' && GameData.grid? GameData.grid.get(m[1]+','+m[2]) : null;
-        return '<div>'+escHtml(g&&g.name? g.name+' ('+t+')' : t)+'</div>';
-      }).join('');
+        return wgEl('div',null,g&&g.name? g.name+' ('+t+')' : t);
+      }));
     }
-    if(b.list) h+='<div class="orisec">Leveled list</div>'+this.renderList(b.list);
+    if(b.list) h.push(wgEl('div',{class:'orisec'},'Leveled list'), this.renderList(b.list));
     if(items.length || b.tag==='CONT'){
-      h+='<div class="orisec">'+(b.tag==='CONT'? 'Contents' : 'Inventory')+'</div>';
+      h.push(wgEl('div',{class:'orisec'},b.tag==='CONT'? 'Contents' : 'Inventory'));
       if(b.tag==='CONT' && (rd.owner||rd.faction))
-        h+='<div class="hint">Owned with the container: '+escHtml(rd.ownerName||rd.owner||rd.faction)+'.</div>';
+        h.push(wgEl('div',{class:'hint'},'Owned with the container: '+(rd.ownerName||rd.owner||rd.faction)+'.'));
       if(items.length){
-        h+='<div class="tfhgrid">'+items.map(it=>this.tile(it)).join('')+'</div>';
+        h.push(wgEl('div',{class:'tfhgrid'},items.map(it=>this.tile(it))));
         for(const it of items) if(it.list)
-          h+='<div class="from" style="margin-top:6px">'+escHtml(it.name||it.id)+' (leveled)</div>'+this.renderList(it.list);
+          h.push(wgEl('div',{class:'from',style:'margin-top:6px'},(it.name||it.id)+' (leveled)'), this.renderList(it.list));
         if(items.some(it=>it.model || (it.list && it.list.entries.some(e=>e.model))))
-          h+='<div style="margin-top:6px"><button class="btn sm" id="tfhView" title="Every item\'s mesh in the mesh viewer; Back to cell returns here">View contents</button></div>';
-      } else h+='<div class="hint">Empty.</div>';
+          h.push(wgEl('div',{style:'margin-top:6px'},wgEl('button',{class:'btn sm',id:'tfhView',title:'Every item\'s mesh in the mesh viewer; Back to cell returns here'},'View contents')));
+      } else h.push(wgEl('div',{class:'hint'},'Empty.'));
     }
-    if((b.spells||[]).length) h+='<div class="orisec">Spells</div>'+b.spells.map(x=>id('SPEL',x)).join('<br>');
-    if(actor) h+='<div class="orisec">Dialogue</div><button class="btn sm" id="tfhDialogue">Topics and quests…</button><div id="tfhDialogueBox"></div>';
+    if((b.spells||[]).length) h.push(wgEl('div',{class:'orisec'},'Spells'), b.spells.map((x,i)=>[i? wgEl('br') : null, id('SPEL',x)]));
+    if(actor) h.push(wgEl('div',{class:'orisec'},'Dialogue'), wgEl('button',{class:'btn sm',id:'tfhDialogue'},'Topics and quests…'), wgEl('div',{id:'tfhDialogueBox'}));
     return h;
   },
 
   renderDialogue(d){
     const kinds=['Topics','Voice','Greetings','Persuasion','Journal'];
-    let h='';
+    const h=[];
     const topics=(d&&d.topics)||[];
-    if(!topics.length) h+='<div class="hint">No lines of its own in any plugin.</div>';
+    if(!topics.length) h.push(wgEl('div',{class:'hint'},'No lines of its own in any plugin.'));
     for(let k=0;k<kinds.length;k++){
       const rows=topics.filter(t=>t.kind===k);
       if(!rows.length) continue;
-      h+='<div class="orisec">'+kinds[k]+'</div>';
+      h.push(wgEl('div',{class:'orisec'},kinds[k]));
       for(const t of rows)
-        h+='<div class="orirow"><span class="k">'+Ori.recId('DIAL',t.topic)+'</span><span class="v">'+
-           t.lines+' line'+(t.lines===1?'':'s')+' · <span class="from">'+escHtml((t.plugins||[]).join(', '))+'</span></span></div>';
+        h.push(wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},Ori.recId('DIAL',t.topic)),
+          wgEl('span',{class:'v'},t.lines+' line'+(t.lines===1?'':'s')+' · ',wgEl('span',{class:'from'},(t.plugins||[]).join(', ')))));
     }
     const q=(d&&d.quests)||[];
-    h+='<div class="orisec">Quests its lines touch</div>';
-    h+=q.length? q.map(x=>Ori.recId('DIAL',x)).join('<br>') : '<div class="hint">None.</div>';
+    h.push(wgEl('div',{class:'orisec'},'Quests its lines touch'));
+    h.push(q.length? q.map((x,i)=>[i? wgEl('br') : null, Ori.recId('DIAL',x)]) : wgEl('div',{class:'hint'},'None.'));
     return h;
   },
 

@@ -1,0 +1,1216 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "fargoth",
+         "data-tag": "NPC_",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "fargoth"
+          ]
+         }
+        ]
+       },
+       " Fargoth"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Fighters Guild",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Fighters Guild"
+          ]
+         }
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "rank 2 and up may take it"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owned while"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "rented",
+         "data-tag": "GLOB",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "rented"
+          ]
+         }
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "is 0 (a rented bed, a gift)"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Lock"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "level 25"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Key"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "key_a",
+         "data-tag": "MISC",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "key_a"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Trap"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "trap_x",
+         "data-tag": "SPEL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "trap_x"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Soul"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "rat",
+         "data-tag": "CREA",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "rat"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Charge"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "100"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Health / uses"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "5"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Count"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "3"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Blocked"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "yes"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "NPC_"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Name"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "Fargoth Hlaalu"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Script"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "fargothScript",
+         "data-tag": "SCPT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "fargothScript"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Race"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Dark Elf",
+         "data-tag": "RACE",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Dark Elf"
+          ]
+         }
+        ]
+       },
+       " · male"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Class"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Thief",
+         "data-tag": "CLAS",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Thief"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "Thieves Guild",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "Thieves Guild"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Level"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "4"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "AI"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "hello 30 · fight 20 · flee 10 · alarm 0"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Capacity"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "30"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Flags"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "Essential, Respawn"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Services"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Barter, Training"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Travel to"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Seyda Neen (0, -9)"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Somewhere"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Inventory"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "gold_001",
+       "data-tag": "MISC",
+       "title": "Gold - gold_001 (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Gold"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "ring",
+       "data-tag": "CLOT",
+       "title": "Ring - ring (CLOT)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "m\\ring.nif"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Ring"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "potion",
+       "data-tag": "",
+       "title": "potion - restocks 3\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "p.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "↻3"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "potion"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "list tfhitem",
+       "data-rec": "lvl",
+       "data-tag": "MISC",
+       "title": "Random loot - lvl (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "ph"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Random loot"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     "Random loot (leveled)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "25% chance of nothing · Calculate for each item"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 1"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "dagger",
+       "data-tag": "MISC",
+       "title": "Dagger - dagger (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "m\\d.nif"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Dagger"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "bow",
+       "data-tag": "MISC",
+       "title": "Bow - bow (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "100"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Bow"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 5"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "axe",
+       "data-tag": "MISC",
+       "title": "Axe - axe (MISC)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "m\\gold.tga"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "Axe"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "tfhView",
+       "title": "Every item's mesh in the mesh viewer; Back to cell returns here"
+      },
+      "c": [
+       "View contents"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Spells"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "fireball",
+     "data-tag": "SPEL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "fireball"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "heal",
+     "data-tag": "SPEL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "heal"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Dialogue"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "tfhDialogue"
+    },
+    "c": [
+     "Topics and quests…"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "tfhDialogueBox"
+    }
+   }
+  ]
+ }
+]

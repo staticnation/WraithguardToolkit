@@ -1,0 +1,1281 @@
+[
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Door"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Leads to"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "tfhDoorGo",
+       "title": "Open the cell this door leads to, at its landing marker (Shift+click on a door does the same)"
+      },
+      "c": [
+       "Go through"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "</td></tr></table></div><td data-hostile=\"1\">",
+         "data-tag": "NPC_",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       " <script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction owner"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "rank 1 and up may take it"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Owned while"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "a&b&amp;c&#60;",
+         "data-tag": "GLOB",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         }
+        ]
+       },
+       " ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "is 0 (a rented bed, a gift)"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Lock"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "level 3"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Key"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "javascript:void(0)//",
+         "data-tag": "MISC",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "javascript:void(0)//"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Trap"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "line one\nline two",
+         "data-tag": "SPEL",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Soul"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "<b data-hostile=\"1\">x</b>",
+         "data-tag": "CREA",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Charge"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Health / uses"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Count"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Blocked"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "yes"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "NPC_"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Name"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Script"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "' data-hostile='1' x='",
+         "data-tag": "SCPT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Race"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "</td></tr></table></div><td data-hostile=\"1\">",
+         "data-tag": "RACE",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       " · male"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Class"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "<script data-hostile=\"1\">1</script>",
+         "data-tag": "CLAS",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Faction"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-rec": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "data-tag": "FACT",
+         "title": "Show this record on the Conflicts page"
+        },
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Level"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "AI"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "hello 1 · fight 2 · flee 3 · alarm 4"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Capacity"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Flags"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Services"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "<script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Travel to"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Inventory"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "<b data-hostile=\"1\">x</b>",
+       "data-tag": "\" data-hostile=\"1\" x=\"",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> - <b data-hostile=\"1\">x</b> (\" data-hostile=\"1\" x=\")\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "' data-hostile='1' x='"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "' data-hostile='1' x='",
+       "data-tag": "<script data-hostile=\"1\">1</script>",
+       "title": "</td></tr></table></div><td data-hostile=\"1\"> - ' data-hostile='1' x=' (<script data-hostile=\"1\">1</script>)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "a&b&amp;c&#60;"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "data-tag": "javascript:void(0)//",
+       "title": "a&b&amp;c&#60; - &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; (javascript:void(0)//)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "ph"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "list tfhitem",
+       "data-rec": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "data-tag": "' data-hostile='1' x='",
+       "title": "\" data-hostile=\"1\" x=\" - <img src=x onerror=\"1\" data-hostile=\"1\"> (' data-hostile='1' x=')\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "<script data-hostile=\"1\">1</script>"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\" (leveled)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "1% chance of nothing · \" data-hostile=\"1\" x=\" · ' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 1"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "</td></tr></table></div><td data-hostile=\"1\">",
+       "data-tag": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "<script data-hostile=\"1\">1</script> - </td></tr></table></div><td data-hostile=\"1\"> (&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-icon": "a&b&amp;c&#60;"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "from",
+     "style": "margin-top: 4px;"
+    },
+    "c": [
+     "Level 2"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "tfhgrid"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "tfhitem",
+       "data-rec": "<script data-hostile=\"1\">1</script>",
+       "data-tag": "a&b&amp;c&#60;",
+       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - <script data-hostile=\"1\">1</script> (a&b&amp;c&#60;)\nClick: show this record on the conflicts page"
+      },
+      "c": [
+       {
+        "t": "img",
+        "a": {
+         "alt": "",
+         "data-model": "line one\nline two"
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "n"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "l"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "style": "margin-top: 6px;"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "tfhView",
+       "title": "Every item's mesh in the mesh viewer; Back to cell returns here"
+      },
+      "c": [
+       "View contents"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Spells"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "line one\nline two",
+     "data-tag": "SPEL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "<b data-hostile=\"1\">x</b>",
+     "data-tag": "SPEL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "orimod",
+     "data-rec": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "data-tag": "SPEL",
+     "title": "Show this record on the Conflicts page"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Dialogue"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "tfhDialogue"
+    },
+    "c": [
+     "Topics and quests…"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "id": "tfhDialogueBox"
+    }
+   }
+  ]
+ }
+]
