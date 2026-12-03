@@ -1,0 +1,107 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_cfg"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_openmwInstall"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_rules"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_userRules"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_customizations"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_subsetFile"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_scanDir"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_pluginOrderYml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_listName"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_dataPathsCache"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_emitToml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_groundcover"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_tes3cmd"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_mergeLandsFolder"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_exclude"
+  }
+ }
+]

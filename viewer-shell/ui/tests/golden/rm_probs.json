@@ -1,0 +1,29 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: A.esp is not in the load order - the guidelines, 2.1"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: No Ref: given"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: Discouraged"
+  ]
+ }
+]

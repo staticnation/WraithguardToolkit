@@ -1,0 +1,143 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ok su-c",
+   "id": "suc_cfg"
+  },
+  "c": [
+   {
+    "t": "div",
+    "c": [
+     "Found openmw.cfg"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "in C:\\Games\\OpenMW"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c warn",
+   "id": "suc_openmwInstall"
+  },
+  "c": [
+   {
+    "t": "div",
+    "c": [
+     "Two folders named alike"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error su-c",
+   "id": "suc_rules"
+  },
+  "c": [
+   {
+    "t": "div",
+    "c": [
+     "Not a folder: C:\\nope"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "Try the Find button"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ok su-c",
+   "id": "suc_userRules"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_customizations"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_subsetFile"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_scanDir"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_pluginOrderYml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_listName"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_dataPathsCache"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_emitToml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_groundcover"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_tes3cmd"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_mergeLandsFolder"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_exclude"
+  }
+ }
+]

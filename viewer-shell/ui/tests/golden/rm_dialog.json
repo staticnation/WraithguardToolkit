@@ -1,0 +1,741 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDragBar orihead"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "New mlox rule"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "edPanTools"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-pan": "fold",
+       "title": "Fold the panel to its title bar, or open it again (double-click the title bar does the same)"
+      },
+      "c": [
+       "▾"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-pan": "dock",
+       "title": "Where the panel sits: over the render window, or docked in a column beside it. Drag the title bar to move it; let go on the window's right edge, or on the Object Window column's edge, to dock it"
+      },
+      "c": [
+       "⧉"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim ic",
+     "id": "rmX",
+     "title": "Close"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "rm-body"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "lbl"
+      },
+      "c": [
+       "Rule file"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "id": "rmFile",
+       "spellcheck": "false",
+       "title": "Your own rule file: the rule is added to its end (made with a header when new). Not mlox_base / mlox_user - Update rules writes over those. Keep it last among the rule files, so your rules win.",
+       "type": "text"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim",
+       "id": "rmFilePick"
+      },
+      "c": [
+       "…"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "fieldset",
+    "c": [
+     {
+      "t": "legend",
+      "c": [
+       "Rule type"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "kinds"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "These plugins load in this order, first one first. The rule most people need, and the one the guidelines steer you towards."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "Order",
+           "checked": true
+          }
+         },
+         " [Order]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "Pull each plugin toward the start of the load order. Discouraged: prefer [Order] to place plugins against each other."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "NearStart",
+           "checked": false
+          }
+         },
+         " [NearStart]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "Pull each plugin toward the end. Also discouraged, and it means \"closer to the end where possible\", not \"last\"."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "NearEnd",
+           "checked": false
+          }
+         },
+         " [NearEnd]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "Print a message when the listed expressions are all true. The general-purpose rule."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "Note",
+           "checked": false
+          }
+         },
+         " [Note]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "The first plugin needs the second to be present. Warns, in red, when it is not."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "Requires",
+           "checked": false
+          }
+         },
+         " [Requires]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "Warns, in yellow, when any two of the listed plugins are active at once."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "Conflict",
+           "checked": false
+          }
+         },
+         " [Conflict]"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "A mutual dependency: the patch is pointless without what it patches, and what it patches wants the patch. Warns both ways."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmKind",
+           "type": "radio"
+          },
+          "p": {
+           "value": "Patch",
+           "checked": false
+          }
+         },
+         " [Patch]"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "help",
+       "id": "rmKindHelp"
+      },
+      "c": [
+       "These plugins load in this order, first one first. The rule most people need, and the one the guidelines steer you towards."
+      ]
+     }
+    ]
+   },
+   {
+    "t": "fieldset",
+    "c": [
+     {
+      "t": "legend",
+      "a": {
+       "id": "rmListL"
+      },
+      "c": [
+       "Plugins (order matters for [Order])"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "list"
+      },
+      "c": [
+       {
+        "t": "ol",
+        "a": {
+         "id": "rmList"
+        }
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "btns"
+        },
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmFromOrder",
+           "title": "Add the rows picked in the Load order page's content= list (click, Ctrl+click, Shift+click there), in their order"
+          },
+          "c": [
+           "From load order"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmRemove"
+          },
+          "c": [
+           "Remove"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmClear"
+          },
+          "c": [
+           "Clear"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmAny",
+           "title": "Wrap the picked rows in [ANY ...]: satisfied by whichever of several versions is installed (an XB edition, a Tribunal edition ...). Pick a group and press again to take it apart."
+          },
+          "c": [
+           "Group as ANY"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmAll",
+           "title": "Wrap the picked rows in [ALL ...]: true only when every one is"
+          },
+          "c": [
+           "Group as ALL"
+          ]
+         },
+         " ",
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim",
+           "id": "rmNot",
+           "title": "Wrap the picked row in [NOT ...]: true when it is not (a [Patch] cannot say NOT)"
+          },
+          "c": [
+           "NOT"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 6px;"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "rmAdd",
+         "placeholder": "A plugin name (? * <VER> allowed), or [DESC /regex/ a.esp], [SIZE 1234 a.esp], [VER < 1.2 a.esp] ... then Enter",
+         "spellcheck": "false",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn dim",
+         "id": "rmAddBtn"
+        },
+        "c": [
+         "Add"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "help"
+      },
+      "c": [
+       "Drag rows into order; double-click one to edit it. For Requires and Patch the first is the subject."
+      ]
+     }
+    ]
+   },
+   {
+    "t": "fieldset",
+    "c": [
+     {
+      "t": "legend",
+      "c": [
+       "Message and source"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "lbl"
+        },
+        "c": [
+         "Message"
+        ]
+       },
+       {
+        "t": "textarea",
+        "a": {
+         "disabled": "",
+         "id": "rmMsg",
+         "rows": "3",
+         "title": "What to tell the person, and what to do about it. Ordering rules carry none. One with a ] is written in the block form."
+        },
+        "p": {
+         "value": ""
+        }
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 4px;"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "lbl"
+        },
+        "c": [
+         "(Ref:) source"
+        ]
+       },
+       {
+        "t": "input",
+        "a": {
+         "id": "rmRef",
+         "title": "Where the rule's claim comes from: a readme, a forum post, a URL. The guidelines ask for one on every rule.",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 4px;"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "lbl"
+        },
+        "c": [
+         "@section"
+        ]
+       },
+       {
+        "t": "input",
+        "a": {
+         "id": "rmSection",
+         "title": "A heading written above the rule; the rule-base groups rules by mod.",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 4px;"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "lbl"
+        },
+        "c": [
+         "Highlight"
+        ]
+       },
+       {
+        "t": "label",
+        "a": {
+         "title": "no highlight"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmPri",
+           "type": "radio"
+          },
+          "p": {
+           "value": "0",
+           "checked": true
+          }
+         },
+         " none"
+        ]
+       },
+       " ",
+       {
+        "t": "label",
+        "a": {
+         "title": "blue: worth noticing, little or no effect on play"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmPri",
+           "type": "radio"
+          },
+          "p": {
+           "value": "1",
+           "checked": false
+          }
+         },
+         " !"
+        ]
+       },
+       " ",
+       {
+        "t": "label",
+        "a": {
+         "title": "yellow: could affect the game, should be seen to"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmPri",
+           "type": "radio"
+          },
+          "p": {
+           "value": "2",
+           "checked": false
+          }
+         },
+         " !!"
+        ]
+       },
+       " ",
+       {
+        "t": "label",
+        "a": {
+         "title": "red: could break the mod or the game, should be fixed"
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "name": "rmPri",
+           "type": "radio"
+          },
+          "p": {
+           "value": "3",
+           "checked": false
+          }
+         },
+         " !!!"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "row",
+       "style": "margin-top: 4px;"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "lbl"
+        },
+        "c": [
+         "; comment"
+        ]
+       },
+       {
+        "t": "input",
+        "a": {
+         "id": "rmComment",
+         "title": "A ; comment above the rule; mlox skips it.",
+         "type": "text"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "fieldset",
+    "c": [
+     {
+      "t": "legend",
+      "c": [
+       "Preview"
+      ]
+     },
+     {
+      "t": "pre",
+      "a": {
+       "id": "rmPreview"
+      },
+      "c": [
+       "[Order]\nA.esp\nB.esp"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "probs",
+       "id": "rmProbs"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "style": "color: var(--tx3);"
+        },
+        "c": [
+         "No problems."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "row"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "id": "rmAppend",
+       "title": "Add the rule to the rule file. Refused while there is an error: mlox drops a rule it cannot read without a word."
+      },
+      "c": [
+       "Append rule"
+      ]
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim",
+       "id": "rmGuide",
+       "title": "What each rule says, how expressions nest, and the rule-base's conventions"
+      },
+      "c": [
+       "Rule guide"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim",
+       "id": "rmClose"
+      },
+      "c": [
+       "Close"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

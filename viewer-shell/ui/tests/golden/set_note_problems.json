@@ -1,0 +1,31 @@
+[
+ "settings.lang_note [dir=C:\\Packs]",
+ {
+  "t": "br"
+ },
+ "settings.lang_pack_note [name=Spanish; author=Ana; madeFor=5.0; translated=120; total=140]",
+ {
+  "t": "br"
+ },
+ "settings.lang_orphans_note [n=3]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problems_note [n=6]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=1; key=k1; what=unknown 1]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=2; key=k2; what=unknown 2]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=3; key=k3; what=unknown 3]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=4; key=k4; what=unknown 4]"
+]

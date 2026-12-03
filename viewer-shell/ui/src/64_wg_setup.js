@@ -176,7 +176,7 @@ const WgSetup={
       const r=c[k], box=$('#suc_'+k);
       if(!r || r.level==='empty'){ box.innerHTML=''; box.className='su-c'; continue; }
       box.className='su-c '+r.level;
-      box.innerHTML=r.lines.map(l=>'<div>'+escHtml(l)+'</div>').join('');
+      wgSet(box, r.lines.map(l=>wgEl('div',null,l)));
     }
     const bad=Object.values(c).filter(r=>r.level==='error').length;
     $('#suSum').textContent=bad? bad+' field'+(bad===1?'':'s')+' cannot be used as '+(bad===1?'it is':'they are') : 'Nothing in the way';

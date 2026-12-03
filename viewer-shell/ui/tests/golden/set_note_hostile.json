@@ -1,0 +1,31 @@
+[
+ "settings.lang_note [dir=<b data-hostile=\"1\">x</b>]",
+ {
+  "t": "br"
+ },
+ "settings.lang_pack_note [name=<img src=x onerror=\"1\" data-hostile=\"1\">; author=\" data-hostile=\"1\" x=\"; madeFor=' data-hostile='1' x='; translated=120; total=140]",
+ {
+  "t": "br"
+ },
+ "settings.lang_orphans_note [n=2]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problems_note [n=10]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=<b data-hostile=\"1\">x</b>; key=<b data-hostile=\"1\">x</b>; what=<b data-hostile=\"1\">x</b>]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=<img src=x onerror=\"1\" data-hostile=\"1\">; key=<img src=x onerror=\"1\" data-hostile=\"1\">; what=<img src=x onerror=\"1\" data-hostile=\"1\">]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=\" data-hostile=\"1\" x=\"; key=\" data-hostile=\"1\" x=\"; what=\" data-hostile=\"1\" x=\"]",
+ {
+  "t": "br"
+ },
+ "settings.lang_problem_line [line=' data-hostile='1' x='; key=' data-hostile='1' x='; what=' data-hostile='1' x=']"
+]

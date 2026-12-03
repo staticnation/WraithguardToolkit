@@ -1,0 +1,107 @@
+[
+ {
+  "t": "summary",
+  "c": [
+   "Sound"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "font-family: var(--mono);"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<IMG SRC=X ONERROR=\"1\" DATA-HOSTILE=\"1\"> (\" data-hostile=\"1\" x=\") · 22050 Hz · mono · 16-bit, 1.50 s · peak -1.9 dB, RMS -14.0 dB",
+   {
+    "t": "br"
+   },
+   "From </td></tr></table></div><td data-hostile=\"1\"> (over <script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;, javascript:void(0)//)"
+  ]
+ },
+ {
+  "t": "canvas",
+  "a": {
+   "class": "edWave",
+   "height": "56",
+   "style": "width: 100%; height: 56px; display: block; cursor: pointer; background: var(--bg3); border: 1px solid var(--line);",
+   "width": "400"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn edSndPlay sm"
+    },
+    "c": [
+     "Play"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn dim edSndStop sm"
+    },
+    "c": [
+     "Stop"
+    ]
+   },
+   " ",
+   {
+    "t": "label",
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "edSndLoop",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": false
+      }
+     },
+     " Loop"
+    ]
+   },
+   " ",
+   {
+    "t": "label",
+    "c": [
+     "Volume ",
+     {
+      "t": "input",
+      "a": {
+       "class": "edSndVol",
+       "max": "1",
+       "min": "0",
+       "step": "0.01",
+       "style": "width: 90px;",
+       "type": "range"
+      },
+      "p": {
+       "value": "1",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

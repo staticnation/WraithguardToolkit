@@ -659,7 +659,7 @@ const Lang={
         for(const q of p.problems.slice(0,4)) lines.push(T('settings.lang_problem_line',{line:q.line, key:q.key, what:q.what}));
       }
     }
-    n.innerHTML=lines.map(escHtml).join('<br>');
+    wgSet(n, lines.map((l,i)=>[i? wgEl('br') : null, l]));
     const u=$('#setLangUpdate'); if(u) u.disabled=!(p && !p.error);
   },
 
@@ -873,10 +873,8 @@ const Themes={
       el.setAttribute('aria-selected', r.code===code? 'true':'false');
       el.dataset.code=r.code;
       if(r.wear) el.dataset.theme=r.wear;
-      el.innerHTML='<span class="thmini"></span>'+
-                   '<span class="thn">'+escHtml(r.label)+'</span>'+
-                   (r.tag? '<span class="thtag">'+escHtml(r.tag)+'</span>' : '')+
-                   '<span class="thsw"><i></i><i></i><i></i></span>';
+      wgSet(el, wgEl('span',{class:'thmini'}), wgEl('span',{class:'thn'},r.label), r.tag? wgEl('span',{class:'thtag'},r.tag) : null,
+        wgEl('span',{class:'thsw'},wgEl('i'),wgEl('i'),wgEl('i')));
       el.onclick=()=>{ this.close(); this.choose(r.code); };
       list.appendChild(el);
     }

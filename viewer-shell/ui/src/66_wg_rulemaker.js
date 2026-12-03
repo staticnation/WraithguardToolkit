@@ -248,11 +248,11 @@ const WgRuleMaker={
     this.draw();
     let got;
     try{ got=await Engine.call('loadorder_author',{op:'check', rule:JSON.stringify(this.rule()), path:''}); }
-    catch(e){ $('#rmPreview').textContent=''; $('#rmProbs').innerHTML=`<div class="error">${loEsc(String(e.message||e))}</div>`; this.problems=[['error']]; $('#rmAppend').disabled=true; return; }
+    catch(e){ $('#rmPreview').textContent=''; wgSet($('#rmProbs'), wgEl('div',{class:'error'},String(e.message||e))); this.problems=[['error']]; $('#rmAppend').disabled=true; return; }
     $('#rmPreview').textContent=got.text||'';
     this.problems=got.problems||[];
-    $('#rmProbs').innerHTML=this.problems.map(([sev,m,r])=>`<div class="${loEsc(sev)}">${loEsc(sev)}: ${loEsc(m)}${r? ' - '+loEsc(r) : ''}</div>`).join('')
-      || '<div style="color:var(--tx3)">No problems.</div>';
+    wgSet($('#rmProbs'), this.problems.length? this.problems.map(([sev,m,r])=>wgEl('div',{class:String(sev)},`${sev}: ${m}`,r? ' - '+r : null))
+      : wgEl('div',{style:'color:var(--tx3)'},'No problems.'));
     $('#rmAppend').disabled=this.problems.some(p=>p[0]==='error');
   },
 

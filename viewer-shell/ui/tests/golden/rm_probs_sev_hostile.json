@@ -1,0 +1,92 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>: <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "<img data-hostile=\"1\"> onerror=\"1\" src=x"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">: <img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\": \" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "' data-hostile='1' x='"
+  },
+  "c": [
+   "' data-hostile='1' x=': ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">: </td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>: <script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "a&b&amp;c&#60;"
+  },
+  "c": [
+   "a&b&amp;c&#60;: a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "javascript:void(0)//"
+  },
+  "c": [
+   "javascript:void(0)//: javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "line one two"
+  },
+  "c": [
+   "line one line two: line one line two"
+  ]
+ }
+]

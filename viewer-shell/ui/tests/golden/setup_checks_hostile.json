@@ -1,0 +1,231 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "error su-c",
+   "id": "suc_cfg"
+  },
+  "c": [
+   {
+    "t": "div",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "ok su-c",
+   "id": "suc_openmwInstall"
+  },
+  "c": [
+   {
+    "t": "div",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "div",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_rules"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_userRules"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_customizations"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_subsetFile"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_scanDir"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_pluginOrderYml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_listName"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_dataPathsCache"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_emitToml"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_groundcover"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_tes3cmd"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_mergeLandsFolder"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "su-c",
+   "id": "suc_exclude"
+  }
+ }
+]

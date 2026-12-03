@@ -1,0 +1,489 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c0",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c1",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c2",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c3",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c4",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c5",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c6",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c7",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c8",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "c9",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "true",
+   "class": "on thopt",
+   "data-code": "<b data-hostile=\"1\">x</b>",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "settings.theme_unknown"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thtag"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ }
+]

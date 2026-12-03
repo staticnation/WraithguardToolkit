@@ -1,0 +1,133 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "true",
+   "class": "on thopt",
+   "data-code": "telvanni",
+   "data-theme": "dark",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "Telvanni"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "redoran",
+   "data-theme": "light",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "settings.theme_redoran"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "aria-selected": "false",
+   "class": "thopt",
+   "data-code": "plain",
+   "role": "option"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "thmini"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thn"
+    },
+    "c": [
+     "Plain"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "thsw"
+    },
+    "c": [
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     },
+     {
+      "t": "i"
+     }
+    ]
+   }
+  ]
+ }
+]

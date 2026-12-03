@@ -88,12 +88,6 @@ const WgDial={
       : s.macro? wgEl('span',{class:'edDMacro',title:'Filled in by the game'},s.t) : s.t);
   },
 
-  /** The same as markup, for the In game log (until that is built with calls too). */
-  textHtml(segs){
-    return (segs||[]).map(s=> s.topic? '<a class="edDLink" data-dtopic="'+escHtml(s.topic)+'" title="Topic: '+escHtml(s.topic)+'">'+escHtml(s.t)+'</a>'
-      : s.macro? '<span class="edDMacro" title="Filled in by the game">'+escHtml(s.t)+'</span>' : escHtml(s.t)).join('');
-  },
-
   /* ---- graph ----------------------------------------------------------------------------
      The Flow drawn as a tree (83_wg_graph.js): the topic, its responses left to right in the
      order the engine tries them (the first whose conditions all hold is said), under a response
@@ -255,35 +249,37 @@ const WgDial={
     const W=Math.ceil(reach*1.35*2+260), H=Math.ceil(reach*2+120), cx=W/2, cy=H/2;
     for(const [k, p] of pos) pos.set(k, [p[0]+cx, p[1]+cy]);
     const COL={addtopic:'#6cb6ff', link:'#9a9a9a', quest:'#c9a227', sets:'#3fb950', reads:'#e5534b'};
-    let svg='<svg class="edDMap" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">'+
-      '<defs>'+Object.entries(COL).map(([k,c])=>'<marker id="edAr_'+k+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="'+c+'"/></marker>').join('')+'</defs>'+
-      '<rect class="edDBack" x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/><g class="edDMapG">';
+    const lines=[], nodes=[];
     for(const e of m.edges){
       const a=pos.get(e.from), b=pos.get(e.to); if(!a || !b) continue;
       const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1, k=Math.min(0.42, 46/L);
-      svg+='<line x1="'+(a[0]+dx*k).toFixed(1)+'" y1="'+(a[1]+dy*k).toFixed(1)+'" x2="'+(b[0]-dx*k).toFixed(1)+'" y2="'+(b[1]-dy*k).toFixed(1)+'" stroke="'+COL[e.kind]+'" stroke-width="1.4"'+
-        (e.kind==='link'? ' stroke-dasharray="4 3"' : '')+' marker-end="url(#edAr_'+e.kind+')"><title>'+escHtml(e.kind)+'</title></line>';
+      lines.push(wgEl('svg:line',{x1:(a[0]+dx*k).toFixed(1), y1:(a[1]+dy*k).toFixed(1), x2:(b[0]-dx*k).toFixed(1), y2:(b[1]-dy*k).toFixed(1), stroke:String(COL[e.kind]), 'stroke-width':'1.4',
+        'stroke-dasharray':e.kind==='link'? '4 3' : null, 'marker-end':'url(#edAr_'+e.kind+')'}, wgEl('svg:title',null,e.kind)));
     }
     for(const n of m.nodes){
       const p=pos.get(n.id); if(!p) continue;
       const label=short(n.label), w=width(label), h=24;
       const cls='edDNode '+(n.kind==='quest'? 'quest' : n.kind==='var'? 'var' : n.depth===0? 'centre' : 'topic');
-      svg+='<g class="'+cls+'" data-nid="'+escHtml(n.id)+'" transform="translate('+p[0].toFixed(1)+','+p[1].toFixed(1)+')">'+
-        '<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" rx="'+(n.kind==='var'? 12 : 4)+'" data-w="'+w+'" data-fw="'+width(n.label)+'"/>'+
-        '<text text-anchor="middle" dy="4" data-short="'+escHtml(label)+'" data-full="'+escHtml(n.label)+'">'+escHtml(label)+'</text><title>'+escHtml(n.label+(n.responses? ' - '+n.responses+' responses' : '')+
-        (n.kind==='quest'? ' (quest)' : n.kind==='var'? ' (variable)' : ''))+'</title></g>';
+      nodes.push(wgEl('svg:g',{class:cls,'data-nid':n.id,transform:'translate('+p[0].toFixed(1)+','+p[1].toFixed(1)+')'},
+        wgEl('svg:rect',{x:-w/2, y:-h/2, width:w, height:h, rx:n.kind==='var'? 12 : 4, 'data-w':w, 'data-fw':width(n.label)}),
+        wgEl('svg:text',{'text-anchor':'middle', dy:'4', 'data-short':label, 'data-full':n.label},label),
+        wgEl('svg:title',null,n.label+(n.responses? ' - '+n.responses+' responses' : '')+(n.kind==='quest'? ' (quest)' : n.kind==='var'? ' (variable)' : ''))));
     }
-    svg+='</g>';
-    svg+='</svg>';
-    box.innerHTML='<div class="edDTop"><b>'+escHtml(topic)+'</b> <span class="from">'+m.nodes.length+' nodes'+(m.capped? ' (the first '+m.nodes.length+')' : '')+'</span><span style="flex:1"></span>'+
-      '<label class="from" title="Two steps out: the neighbours\' neighbours too"><input type="checkbox" id="edDDepth"'+(this.depth===2?' checked':'')+'> 2 steps</label> '+
-      '<button class="btn sm" id="edDZoomOut" title="Zoom out (or the wheel)">−</button><button class="btn sm" id="edDZoomIn" title="Zoom in (or the wheel)">+</button>'+
-      '<button class="btn sm" id="edDFit" title="The whole map in view">Fit</button> '+
-      '<button class="btn sm" id="edDFlowIt">Flow</button></div>'+
-      '<div class="edDLegend">'+Object.entries({addtopic:'AddTopic', link:'hyperlinked word', quest:'advances a quest', sets:'sets a variable', reads:'tests it'})
-        .map(([k,l])=>'<span><i style="background:'+COL[k]+'"></i>'+l+'</span>').join('')+'</div>'+
-      '<div class="hint">Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller.</div>'+
-      '<div class="edDMapWrap">'+svg+'</div>';
+    const svg=wgEl('svg:svg',{class:'edDMap', viewBox:'0 0 '+W+' '+H, xmlns:'http://www.w3.org/2000/svg', preserveAspectRatio:'xMidYMid meet'},
+      wgEl('svg:defs',null,Object.entries(COL).map(([k,c])=>wgEl('svg:marker',{id:'edAr_'+k, viewBox:'0 0 10 10', refX:'9', refY:'5', markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse'},
+        wgEl('svg:path',{d:'M0 0L10 5L0 10z', fill:c})))),
+      wgEl('svg:rect',{class:'edDBack', x:'0', y:'0', width:W, height:H, fill:'transparent'}),
+      wgEl('svg:g',{class:'edDMapG'},lines,nodes));
+    wgSet(box,
+      wgEl('div',{class:'edDTop'},wgEl('b',null,topic),' ',wgEl('span',{class:'from'},m.nodes.length+' nodes'+(m.capped? ' (the first '+m.nodes.length+')' : '')),wgEl('span',{style:'flex:1'}),
+        wgEl('label',{class:'from',title:'Two steps out: the neighbours\' neighbours too'},wgEl('input',{type:'checkbox',id:'edDDepth',checked:this.depth===2}),' 2 steps'),' ',
+        wgEl('button',{class:'btn sm',id:'edDZoomOut',title:'Zoom out (or the wheel)'},'−'),wgEl('button',{class:'btn sm',id:'edDZoomIn',title:'Zoom in (or the wheel)'},'+'),
+        wgEl('button',{class:'btn sm',id:'edDFit',title:'The whole map in view'},'Fit'),' ',
+        wgEl('button',{class:'btn sm',id:'edDFlowIt'},'Flow')),
+      wgEl('div',{class:'edDLegend'},Object.entries({addtopic:'AddTopic', link:'hyperlinked word', quest:'advances a quest', sets:'sets a variable', reads:'tests it'})
+        .map(([k,l])=>wgEl('span',null,wgEl('i',{style:'background:'+COL[k]}),l))),
+      wgEl('div',{class:'hint'},'Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller.'),
+      wgEl('div',{class:'edDMapWrap'},svg));
     this.zoomPan(box.querySelector('.edDMap'));
     box.querySelector('#edDDepth').onchange=e=>{ this.depth=e.target.checked? 2 : 1; this.map(topic); };
     box.querySelector('#edDFlowIt').onclick=()=>this.show('flow', topic);
@@ -409,33 +405,34 @@ const WgDial={
     const box=this.box;
     const P=this._play=this._play||{speaker:'', log:[], cell:'', cellFrom:'set', disposition:50, strict:false, topics:[], name:'',
       pcSex:'Any', pcRace:'', pcFaction:'', pcRank:'', pcLevel:'', npcRank:'', newGame:true};
-    const opt=(v, l, on)=>'<option value="'+v+'"'+(on? ' selected' : '')+'>'+l+'</option>';
-    box.innerHTML='<div class="edDTop edVec">'+
-      '<input class="fld" id="edPSpeaker" list="edPNpcs" placeholder="Talk to: an NPC or creature id" value="'+escHtml(P.speaker)+'" spellcheck="false" title="Who the player talks to">'+
-      '<datalist id="edPNpcs"></datalist>'+
-      '<label class="from" title="The NPC\'s disposition: responses needing more are not said">Disp <input type="number" class="fld" id="edPDisp" min="0" max="100" value="'+P.disposition+'" style="width:56px"></label>'+
-      '<label class="from" title="Skip responses with conditions only the running game knows, rather than assuming they hold"><input type="checkbox" id="edPStrict"'+(P.strict?' checked':'')+'> Strict</label>'+
-      '<button class="btn sm pri" id="edPGreet" title="Start the conversation: their greeting">Talk</button></div>'+
-      '<div class="edDTop edVec">'+
-      '<label class="from" title="Where the conversation is: responses for one cell (and NotCell) are checked against it">Cell</label>'+
-      '<select class="fld" id="edPCellFrom" style="max-width:150px">'+opt('set','Chosen', P.cellFrom==='set')+opt('current','The Preview\'s cell', P.cellFrom==='current')+opt('npc','Where they are', P.cellFrom==='npc')+'</select>'+
-      '<input class="fld" id="edPCell" list="edPCells" placeholder="Any cell (assumed to fit)" value="'+escHtml(P.cell)+'" spellcheck="false" style="max-width:220px">'+
-      '<datalist id="edPCells"></datalist></div>'+
-      '<details class="edPState"'+(P.stateOpen? ' open' : '')+'><summary>The player and the game <span class="from" id="edPStateSum"></span></summary>'+
-      '<div class="edDTop edVec">'+
-        '<label class="from">Sex <select class="fld" id="edPSex">'+['Any','Male','Female'].map(x=>opt(x, x, P.pcSex===x)).join('')+'</select></label>'+
-        '<label class="from">Race <input class="fld" id="edPRace" list="edPRaces" value="'+escHtml(P.pcRace)+'" placeholder="Any" style="width:110px"></label><datalist id="edPRaces"></datalist>'+
-        '<label class="from">Faction <input class="fld" id="edPFaction" list="edPFactions" value="'+escHtml(P.pcFaction)+'" placeholder="None set" style="width:130px"></label><datalist id="edPFactions"></datalist>'+
-        '<label class="from" title="The player\'s rank in that faction">Rank <input type="number" class="fld" id="edPRank" min="0" max="9" value="'+escHtml(P.pcRank)+'" style="width:50px"></label>'+
-        '<label class="from">Level <input type="number" class="fld" id="edPLevel" min="1" value="'+escHtml(P.pcLevel)+'" style="width:56px"></label>'+
-        '<label class="from" title="The speaker\'s rank in their faction; empty: their record\'s">Their rank <input type="number" class="fld" id="edPNpcRank" min="0" max="9" value="'+escHtml(P.npcRank)+'" placeholder="theirs" style="width:60px"></label></div>'+
-      '<div class="edDTop edVec">'+
-        '<label class="from" title="Quests, items and deaths not set are at 0, as when a game starts; off, they are only assumed"><input type="checkbox" id="edPNew"'+(P.newGame?' checked':'')+'> New game</label>'+
-        '<button class="btn sm" id="edPSave" title="The player, globals and quest indexes from an OpenMW save">From a save…</button>'+
-        '<button class="btn sm" id="edPGlobals" title="Globals and quest indexes: the Scripts panel\'s game state, shared">Globals and journal…</button>'+
-        '<span class="from" id="edPGameSum"></span></div></details>'+
-      '<div class="mwDlg"><div class="mwDlgL"><div class="mwDlgName" id="edPName">'+escHtml(P.name||'')+'</div><div class="mwDlgLog" id="edPLog"></div></div>'+
-      '<div class="mwDlgR"><div class="mwDlgTopics" id="edPTopics"></div><div class="mwDlgBye"><button class="mwBtn" id="edPBye">Goodbye</button></div></div></div>';
+    const opt=(v, l, on)=>wgEl('option',{value:v,selected:on},l);
+    wgSet(box,
+      wgEl('div',{class:'edDTop edVec'},
+        wgEl('input',{class:'fld',id:'edPSpeaker',list:'edPNpcs',placeholder:'Talk to: an NPC or creature id',value:P.speaker,spellcheck:'false',title:'Who the player talks to'}),
+        wgEl('datalist',{id:'edPNpcs'}),
+        wgEl('label',{class:'from',title:'The NPC\'s disposition: responses needing more are not said'},'Disp ',wgEl('input',{type:'number',class:'fld',id:'edPDisp',min:'0',max:'100',value:P.disposition,style:'width:56px'})),
+        wgEl('label',{class:'from',title:'Skip responses with conditions only the running game knows, rather than assuming they hold'},wgEl('input',{type:'checkbox',id:'edPStrict',checked:P.strict}),' Strict'),
+        wgEl('button',{class:'btn sm pri',id:'edPGreet',title:'Start the conversation: their greeting'},'Talk')),
+      wgEl('div',{class:'edDTop edVec'},
+        wgEl('label',{class:'from',title:'Where the conversation is: responses for one cell (and NotCell) are checked against it'},'Cell'),
+        wgEl('select',{class:'fld',id:'edPCellFrom',style:'max-width:150px'},opt('set','Chosen', P.cellFrom==='set'),opt('current','The Preview\'s cell', P.cellFrom==='current'),opt('npc','Where they are', P.cellFrom==='npc')),
+        wgEl('input',{class:'fld',id:'edPCell',list:'edPCells',placeholder:'Any cell (assumed to fit)',value:P.cell,spellcheck:'false',style:'max-width:220px'}),
+        wgEl('datalist',{id:'edPCells'})),
+      wgEl('details',{class:'edPState',open:P.stateOpen},wgEl('summary',null,'The player and the game ',wgEl('span',{class:'from',id:'edPStateSum'})),
+        wgEl('div',{class:'edDTop edVec'},
+          wgEl('label',{class:'from'},'Sex ',wgEl('select',{class:'fld',id:'edPSex'},['Any','Male','Female'].map(x=>opt(x, x, P.pcSex===x)))),
+          wgEl('label',{class:'from'},'Race ',wgEl('input',{class:'fld',id:'edPRace',list:'edPRaces',value:P.pcRace,placeholder:'Any',style:'width:110px'})),wgEl('datalist',{id:'edPRaces'}),
+          wgEl('label',{class:'from'},'Faction ',wgEl('input',{class:'fld',id:'edPFaction',list:'edPFactions',value:P.pcFaction,placeholder:'None set',style:'width:130px'})),wgEl('datalist',{id:'edPFactions'}),
+          wgEl('label',{class:'from',title:'The player\'s rank in that faction'},'Rank ',wgEl('input',{type:'number',class:'fld',id:'edPRank',min:'0',max:'9',value:P.pcRank,style:'width:50px'})),
+          wgEl('label',{class:'from'},'Level ',wgEl('input',{type:'number',class:'fld',id:'edPLevel',min:'1',value:P.pcLevel,style:'width:56px'})),
+          wgEl('label',{class:'from',title:'The speaker\'s rank in their faction; empty: their record\'s'},'Their rank ',wgEl('input',{type:'number',class:'fld',id:'edPNpcRank',min:'0',max:'9',value:P.npcRank,placeholder:'theirs',style:'width:60px'}))),
+        wgEl('div',{class:'edDTop edVec'},
+          wgEl('label',{class:'from',title:'Quests, items and deaths not set are at 0, as when a game starts; off, they are only assumed'},wgEl('input',{type:'checkbox',id:'edPNew',checked:P.newGame}),' New game'),
+          wgEl('button',{class:'btn sm',id:'edPSave',title:'The player, globals and quest indexes from an OpenMW save'},'From a save…'),
+          wgEl('button',{class:'btn sm',id:'edPGlobals',title:'Globals and quest indexes: the Scripts panel\'s game state, shared'},'Globals and journal…'),
+          wgEl('span',{class:'from',id:'edPGameSum'}))),
+      wgEl('div',{class:'mwDlg'},wgEl('div',{class:'mwDlgL'},wgEl('div',{class:'mwDlgName',id:'edPName'},P.name||''),wgEl('div',{class:'mwDlgLog',id:'edPLog'})),
+        wgEl('div',{class:'mwDlgR'},wgEl('div',{class:'mwDlgTopics',id:'edPTopics'}),wgEl('div',{class:'mwDlgBye'},wgEl('button',{class:'mwBtn',id:'edPBye'},'Goodbye')))));
     const $b=s=>box.querySelector(s);
     const read=()=>{
       P.speaker=$b('#edPSpeaker').value.trim(); P.cell=$b('#edPCell').value.trim(); P.cellFrom=$b('#edPCellFrom').value;
@@ -486,7 +483,7 @@ const WgDial={
 
   /** The cells, races and factions the boxes offer. */
   async fillLists(){
-    const b=this.box, fill=(sel, items)=>{ const dl=b.querySelector(sel); if(dl) dl.innerHTML=items.slice(0, 5000).map(v=>'<option value="'+escHtml(v)+'">').join(''); };
+    const b=this.box, fill=(sel, items)=>{ const dl=b.querySelector(sel); if(dl) wgSet(dl, items.slice(0, 5000).map(v=>wgEl('option',{value:v}))); };
     fill('#edPCells', [...new Set((this.E.cells||[]).map(c=>c.name).filter(Boolean))].sort());
     if(!this._lists){
       this._lists={race:[], fact:[]};
@@ -551,7 +548,7 @@ const WgDial={
         this._npcs=[...n.rows, ...c.rows].map(r=>[r[0], r[1]]);
       }catch(e){ if(typeof WgLog==='object') WgLog.add('The actor list did not load: '+String(e && e.message || e), 'err'); }
     }
-    dl.innerHTML=this._npcs.slice(0, 5000).map(([id, name])=>'<option value="'+escHtml(id)+'">'+escHtml(name||'')+'</option>').join('');
+    wgSet(dl, this._npcs.slice(0, 5000).map(([id, name])=>wgEl('option',{value:id},name||'')));
   },
 
   /** Asks the rehearsal: a topic (or the greeting), with a choice made. */
@@ -569,29 +566,29 @@ const WgDial={
   drawTopics(){
     const P=this._play, box=this.box.querySelector('#edPTopics'); if(!box) return;
     const name=this.box.querySelector('#edPName'); if(name) name.textContent=P.name||'';
-    box.innerHTML=(P.topics||[]).map(t=>'<a class="mwTopic" data-ptopic="'+escHtml(t)+'">'+escHtml(t)+'</a>').join('')||'<div class="from">Talk to someone to see their topics.</div>';
+    wgSet(box, (P.topics||[]).length? P.topics.map(t=>wgEl('a',{class:'mwTopic','data-ptopic':t},t)) : wgEl('div',{class:'from'},'Talk to someone to see their topics.'));
     box.querySelectorAll('[data-ptopic]').forEach(a=>a.onclick=()=>this.say(a.dataset.ptopic, 0));
   },
 
   drawLog(){
     const P=this._play, box=this.box.querySelector('#edPLog'); if(!box) return;
-    let h='';
+    const out=[];
     P.log.forEach((x, i)=>{
-      if(x.error){ h+='<div class="mwErr">'+escHtml(x.error)+'</div>'; return; }
-      if(x.bye){ h+='<div class="mwSys">(the conversation ends)</div>'; return; }
-      if(x.topic) h+='<div class="mwHead">'+escHtml(x.topic)+(x.choice? ' <span class="from">- choice '+x.choice+'</span>' : '')+'</div>';
+      if(x.error){ out.push(wgEl('div',{class:'mwErr'},x.error)); return; }
+      if(x.bye){ out.push(wgEl('div',{class:'mwSys'},'(the conversation ends)')); return; }
+      if(x.topic) out.push(wgEl('div',{class:'mwHead'},x.topic,x.choice? [' ',wgEl('span',{class:'from'},'- choice '+x.choice)] : null));
       const l=x.line;
-      if(!l){ h+='<div class="mwSys">'+(x.topic? 'They have nothing to say about that.' : 'No greeting fits.')+'</div>'; return; }
+      if(!l){ out.push(wgEl('div',{class:'mwSys'},x.topic? 'They have nothing to say about that.' : 'No greeting fits.')); return; }
       const tip=(l.conditions.length? 'Its conditions:\n'+l.conditions.join('\n') : 'No conditions')+(l.unchecked.length? '\n\nAssumed to hold (only the game knows):\n'+l.unchecked.join('\n') : '');
-      h+='<div class="mwLine" title="'+escHtml(tip)+'">'+this.textHtml(l.segments)+
-        ' <a class="mwEdit" data-dedit="'+escHtml(l.id)+'" title="'+escHtml(l.topic)+' #'+l.n+' - open it">✎</a>'+
-        (l.unchecked.length? ' <span class="mwAssumed" title="'+escHtml(l.unchecked.join('\n'))+'">⚠ '+l.unchecked.length+' assumed</span>' : '')+'</div>';
-      if(l.journal.length) h+='<div class="mwSys">Your journal has been updated.</div>';
-      if(l.goodbye) h+='<div class="mwSys">(Goodbye)</div>';
+      out.push(wgEl('div',{class:'mwLine',title:tip},this.textNodes(l.segments),' ',
+        wgEl('a',{class:'mwEdit','data-dedit':l.id,title:l.topic+' #'+l.n+' - open it'},'✎'),
+        l.unchecked.length? [' ',wgEl('span',{class:'mwAssumed',title:l.unchecked.join('\n')},'⚠ '+l.unchecked.length+' assumed')] : null));
+      if(l.journal.length) out.push(wgEl('div',{class:'mwSys'},'Your journal has been updated.'));
+      if(l.goodbye) out.push(wgEl('div',{class:'mwSys'},'(Goodbye)'));
       if(l.choices.length && i===P.log.length-1)
-        h+='<div class="mwChoices">'+l.choices.map(c=>'<a class="mwChoice" data-pchoice="'+c.n+'" data-ptopicc="'+escHtml(l.topic)+'">'+escHtml(c.label)+'</a>').join('')+'</div>';
+        out.push(wgEl('div',{class:'mwChoices'},l.choices.map(c=>wgEl('a',{class:'mwChoice','data-pchoice':c.n,'data-ptopicc':l.topic},c.label))));
     });
-    box.innerHTML=h||'<div class="mwSys">Choose who to talk to, and Talk.</div>';
+    wgSet(box, out.length? out : wgEl('div',{class:'mwSys'},'Choose who to talk to, and Talk.'));
     box.scrollTop=box.scrollHeight;
     box.querySelectorAll('[data-dtopic]').forEach(a=>a.onclick=e=>{ e.preventDefault(); this.say(a.dataset.dtopic, 0); });
     box.querySelectorAll('[data-pchoice]').forEach(a=>a.onclick=()=>this.say(a.dataset.ptopicc, +a.dataset.pchoice));

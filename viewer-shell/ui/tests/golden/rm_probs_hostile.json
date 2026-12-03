@@ -1,0 +1,92 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: <img src=x onerror=\"1\" data-hostile=\"1\"> - \" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: \" data-hostile=\"1\" x=\" - ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: </td></tr></table></div><td data-hostile=\"1\"> - <script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: <script data-hostile=\"1\">1</script> - &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: a&b&amp;c&#60; - javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warning"
+  },
+  "c": [
+   "warning: javascript:void(0)// - line one line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "error: line one line two"
+  ]
+ }
+]

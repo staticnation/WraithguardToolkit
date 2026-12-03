@@ -152,6 +152,79 @@
   untouched and pass. Eleven places leave the baseline (97 -> 86). The sweep finds nothing in any of its modes;
   ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 29: the Dialogue window's Map drawing and In game view build their markup with calls**
+  (`52_wg_dialogue_views.js` `map`, `play`, `fillLists`, `fillNpcs`, `drawTopics`, `drawLog`). The Map's header and its
+  SVG (each edge's kind, each node's id, label and title, the legend), the In game form (the speaker, cell, race,
+  faction, rank and level boxes, the three selects' options), the NPC, cell, race and faction lists, the topics and the
+  conversation log (each line's words and links, its conditions and assumptions, the choices, the engine's error) were
+  written into the markup with `escHtml`; they are text and attribute values now, the SVG made with `svg:` elements.
+  `textHtml` is gone: `textNodes` serves the log too. The 38 golden files of slices 26 and 27 are untouched and
+  pass. `52_wg_dialogue_views.js` has no place left but literals. Six places leave the baseline (86 -> 80). The sweep
+  finds nothing in any of its modes and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js`
+  not run here.
+
+- **Slice 30 (tests only): the record dialog's sound player is covered before it is converted** (`63_wg_sound.js`
+  `player`, 3 places, none reached by a test before). `sound_player_dom.test.js` (new) runs the player through the
+  harness with the engine's `sound_info` stood in, and holds 10 golden files `snd_*` made on the string-built code:
+  the player (path, facts, where the file comes from, waveform and controls), the clip and silent warnings, a
+  stereo and a six-channel file, one source and none, the reading line and the error line, each with its hostile
+  variant through `H.inert` (the container is shown in capitals, so it is left out of that check). It passed on the
+  old code, so no hole was found. The wiring is checked (Play, Stop, the volume at the record's). All 3 places are
+  reached; the baseline stays at 80. The sweep finds nothing in any of its modes and no new flow throws (the same
+  8); ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 31: the record dialog's sound player builds its markup with calls** (`63_wg_sound.js` `player`). The
+  reading line, the error line and the player (the path the engine read, the container, codec and folders it came
+  from, the warnings, the waveform and the Play, Stop, Loop and Volume controls) were written into the markup with
+  `escHtml`; they are text and attribute values now. The 10 golden files of slice 30 are untouched and pass.
+  Three places leave the baseline (80 -> 77). The sweep finds nothing in any of its modes and no new flow throws
+  (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 32 (tests only): the rule maker's problems list is covered before it is converted** (`66_wg_rulemaker.js`,
+  3 places, none reached by a test before). `rulemaker_dom.test.js` (new) opens the window through the harness with
+  the engine's `loadorder_author` stood in, and holds 7 golden files `rm_*` made on the string-built code: the
+  window as it is built, the problems list (none, an error and two warnings with and without a source, the engine's
+  error line), and the hostile severities, messages, sources and error through `H.inert`. It passed on the old code,
+  so no hole was found. The wiring is checked (a typed row, the rule asked about, Append, a warning leaving Append
+  open and an error shutting it). The window's own template holds only the page's fixed kinds and highlights, so it
+  has its golden file but no hostile variant. All 3 places are reached; the baseline stays at 77. The sweep finds
+  nothing in any of its modes and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not
+  run here.
+
+- **Slice 33: the rule maker's problems list builds its markup with calls** (`66_wg_rulemaker.js` `refresh`). Each
+  problem's severity, message and source, and the engine's error line, were written into the markup with `loEsc`;
+  they are text and a class value now. The 7 golden files of slice 32 are untouched and pass. Two places leave the
+  baseline (77 -> 75). The window's whole-page template in `build` stays: its only dynamic parts are the page's own
+  `KINDS` and `PRIORITY` text. The sweep finds nothing in any of its modes and no new flow throws (the same 8); ids
+  59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 34: the record dialog's error line and the object panel's Edit row build their markup with calls**
+  (`50_wg_editor_record.js` `openRecord`, `decorateOri`). The engine's error, shown in place of a record, was
+  written into the markup with `escHtml`; it is `wgHint` now. The Edit record / Edit reference row of the preview's
+  object panel took no text from the object (its ids go to the buttons' handlers), so that one is for the baseline,
+  not a found hole. Neither place had a test: `record_ori_dom.test.js` (new) holds three golden files made on the
+  string-built code and unchanged by the conversion (the row for a placed object and for a base record, the error),
+  the hostile error text shown whole, and the buttons' wiring. Two places leave the baseline (75 -> 73). The sweep
+  finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 35: the old settings' language line and theme rows build their markup with calls** (`19_settings.js`
+  `Lang.note`, `Themes.fill`). The line under the language picker carries a pack's own words (its name, author,
+  file, the error it broke on, the lines it was faulted at) and was written into the markup with `escHtml`; it is
+  text with a `<br>` between the lines now. The theme rows' label and tag likewise. Neither place had a test:
+  `settings_dom.test.js` (new) holds eleven golden files made on the string-built code and unchanged by the
+  conversion (the line with no pack, a missing one, a broken one, a good one, more than four problems, no known
+  packs; the rows, an unknown code, none), the hostile text in every field shown whole, and the rows' wiring.
+  Two places leave the baseline (73 -> 71). The sweep finds nothing in any of its modes; ids 59, script keys 8, as
+  before. `boot.js` not run here.
+
+- **Slice 36: the Setup page's check lines build their markup with calls** (`64_wg_setup.js` `check`). What the
+  engine says under each field (its lines carry the paths and names it found) was written into the markup with
+  `escHtml`; each line is a `div` of text now. It had no test: `setup_dom.test.js` (new) holds three golden files
+  made on the string-built code and unchanged by the conversion (every level, a box that comes back empty and is
+  cleared, the ten hostile strings in every line). One place leaves the baseline (71 -> 70). The page's own
+  template in the same file (built from the constant `SECTIONS`) stays for the constant templates, last. The sweep
+  finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed

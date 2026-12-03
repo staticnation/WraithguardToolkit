@@ -12,12 +12,11 @@ Object.assign(WgEditor, {
     const defs=r.definedIn||[];
     const tag=defs.length? defs[defs.length-1].tag : '';
     if(!tag || !r.id) return;
-    const row=document.createElement('div');
-    row.className='orirow';
     const ref=(r.refCell && r.createdBy && r.refIndex!=null)
       ? {cell:r.refCell, origin:r.createdBy, refr:r.refIndex|0, plugins:r.cellPlugins||null} : null;
-    row.innerHTML='<span class="k"></span><span class="v"><button class="btn sm" id="edOriEdit" title="This object\'s base record in the editor (F2)">Edit record</button>'+
-      (ref? ' <button class="btn sm" id="edOriRef" title="This placed object: where it stands, its owner, lock and the rest (F3)">Edit reference</button>' : '')+'</span>';
+    const row=wgEl('div',{class:'orirow'},wgEl('span',{class:'k'}),wgEl('span',{class:'v'},
+      wgEl('button',{class:'btn sm',id:'edOriEdit',title:'This object\'s base record in the editor (F2)'},'Edit record'),
+      ref? [' ',wgEl('button',{class:'btn sm',id:'edOriRef',title:'This placed object: where it stands, its owner, lock and the rest (F3)'},'Edit reference')] : null));
     body.insertBefore(row, body.firstChild);
     row.querySelector('#edOriEdit').onclick=()=>this.openRecord(tag, r.id, defs.map(d=>d.plugin));
     if(ref) row.querySelector('#edOriRef').onclick=()=>this.openRef(ref);
@@ -256,7 +255,7 @@ Object.assign(WgEditor, {
       say();
     }, 1000);
     try{ const v=await this.ask('editRecord', this.req()); if(this.record===mine) this.drawRecord(v); }
-    catch(e){ if(this.record!==mine) return; body.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; }
+    catch(e){ if(this.record!==mine) return; wgHint(body, String(e.message||e)); }
     finally{
       clearInterval(tick);
       const ms=Date.now()-t0;

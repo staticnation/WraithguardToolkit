@@ -1,0 +1,11 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "error"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ }
+]

@@ -124,25 +124,25 @@ const WgSound={
 
   /** A player for one file into `box`: facts, waveform, controls. */
   async player(box, path, gain){
-    box.innerHTML='<summary>Sound</summary><div class="hint">Reading '+escHtml(path)+'...</div>';
+    wgSet(box, wgEl('summary',null,'Sound'), wgEl('div',{class:'hint'},'Reading '+path+'...'));
     let info;
     let c;
     try{ c=await this.infoOf(path, true); info=c.info; }
-    catch(e){ box.innerHTML='<summary>Sound</summary><div class="hint">'+escHtml(String(e.message||e))+'</div>'; return; }
+    catch(e){ wgSet(box, wgEl('summary',null,'Sound'), wgEl('div',{class:'hint'},String(e.message||e))); return; }
     const db=x=> x>0? (20*Math.log10(x)).toFixed(1)+' dB' : 'silent';
     const facts=[info.container.toUpperCase()+(info.codec? ' ('+info.codec+')' : ''), info.rate+' Hz',
       info.channels===1? 'mono' : info.channels===2? 'stereo' : info.channels+' channels', (info.bits? info.bits+'-bit, ' : '')+info.seconds.toFixed(2)+' s',
       'peak '+db(info.peak)+', RMS '+db(info.rms)];
     const from=(info.from||[]);
-    box.innerHTML='<summary>Sound</summary>'+
-      '<div class="hint" style="font-family:var(--mono)">'+escHtml(info.path)+'</div>'+
-      '<div class="hint">'+escHtml(facts.join(' · '))+(from.length? '<br>From '+escHtml(from[0])+(from.length>1? ' (over '+escHtml(from.slice(1).join(', '))+')' : '') : '')+'</div>'+
-      (info.peak>=0.999? '<div class="hint" style="color:var(--warn)">It reaches full scale: it may clip.</div>' : '')+
-      (info.peak===0? '<div class="hint" style="color:var(--warn)">It is silent.</div>' : '')+
-      '<canvas class="edWave" width="400" height="56" style="width:100%;height:56px;display:block;cursor:pointer;background:var(--bg3);border:1px solid var(--line)"></canvas>'+
-      '<div class="orirow"><button class="btn sm edSndPlay">Play</button> <button class="btn sm dim edSndStop">Stop</button> '+
-      '<label><input type="checkbox" class="edSndLoop"> Loop</label> '+
-      '<label>Volume <input type="range" class="edSndVol" min="0" max="1" step="0.01" value="'+Math.min(1,Math.max(0,gain))+'" style="width:90px"></label></div>';
+    wgSet(box, wgEl('summary',null,'Sound'),
+      wgEl('div',{class:'hint',style:'font-family:var(--mono)'},info.path),
+      wgEl('div',{class:'hint'},facts.join(' · '),from.length? [wgEl('br'),'From '+from[0],from.length>1? ' (over '+from.slice(1).join(', ')+')' : ''] : null),
+      info.peak>=0.999? wgEl('div',{class:'hint',style:'color:var(--warn)'},'It reaches full scale: it may clip.') : null,
+      info.peak===0? wgEl('div',{class:'hint',style:'color:var(--warn)'},'It is silent.') : null,
+      wgEl('canvas',{class:'edWave',width:'400',height:'56',style:'width:100%;height:56px;display:block;cursor:pointer;background:var(--bg3);border:1px solid var(--line)'}),
+      wgEl('div',{class:'orirow'},wgEl('button',{class:'btn sm edSndPlay'},'Play'),' ',wgEl('button',{class:'btn sm dim edSndStop'},'Stop'),' ',
+        wgEl('label',null,wgEl('input',{type:'checkbox',class:'edSndLoop'}),' Loop'),' ',
+        wgEl('label',null,'Volume ',wgEl('input',{type:'range',class:'edSndVol',min:'0',max:'1',step:'0.01',value:Math.min(1,Math.max(0,gain)),style:'width:90px'}))));
     const cv=box.querySelector('.edWave');
     const st={info, path, box, cv, at:0, cache:c};
     this.drawWave(st, -1);
