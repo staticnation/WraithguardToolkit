@@ -1,0 +1,47 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "k"
+  },
+  "c": [
+   "Result script (with its speaker's script's locals)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "1"
+    ]
+   },
+   " Unknown command"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   " Odd"
+  ]
+ }
+]

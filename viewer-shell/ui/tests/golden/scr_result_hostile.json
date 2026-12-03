@@ -1,0 +1,191 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "k"
+  },
+  "c": [
+   "Result script"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "0"
+    ]
+   },
+   " <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "1"
+    ]
+   },
+   " <img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   " \" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "3"
+    ]
+   },
+   " ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "4"
+    ]
+   },
+   " </td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "5"
+    ]
+   },
+   " <script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "6"
+    ]
+   },
+   " &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "7"
+    ]
+   },
+   " a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "8"
+    ]
+   },
+   " javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "9"
+    ]
+   },
+   " line one line two"
+  ]
+ }
+]

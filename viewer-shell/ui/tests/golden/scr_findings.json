@@ -1,0 +1,59 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it",
+   "data-f": "0"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "1"
+    ]
+   },
+   " Bad thing"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "it",
+   "data-f": "1"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "2"
+    ]
+   },
+   " Unused variable"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad it",
+   "data-f": "2"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "3"
+    ]
+   },
+   " Compiler: Missing end"
+  ]
+ }
+]

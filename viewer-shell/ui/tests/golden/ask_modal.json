@@ -1,0 +1,120 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mbox",
+   "style": "max-width: 440px;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "mhead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "a": {
+       "id": "anTitle"
+      },
+      "c": [
+       "New language"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "id": "anX"
+      },
+      "c": [
+       "✕"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "mbody"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "hint",
+       "id": "anBody",
+       "style": "margin: 0px 0px 10px;"
+      },
+      "c": [
+       "Pick a code"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "anField",
+       "style": "width: 100%;"
+      },
+      "p": {
+       "value": "sp",
+       "checked": false
+      }
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "hint",
+       "id": "anWarn",
+       "style": "margin: 8px 0px 0px; min-height: 16px;"
+      },
+      "c": [
+       "That code is taken"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "mfoot"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "id": "anCancel"
+      },
+      "c": [
+       "Cancel"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn pri",
+       "id": "anGo"
+      },
+      "c": [
+       "Next"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

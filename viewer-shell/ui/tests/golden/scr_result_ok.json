@@ -1,0 +1,20 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "k"
+  },
+  "c": [
+   "Result script"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "It compiles."
+  ]
+ }
+]

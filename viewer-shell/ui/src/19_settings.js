@@ -705,10 +705,10 @@ const Lang={
   async create(){
     if(!Engine.has()){ toast(T('profiles.no_engine'),'err',5000); return; }
     const taken=((this.known||{}).packs||[]).map(p=>p.code);
-    const code=await askName({title:T('settings.lang_new_head'), body:escHtml(T('settings.lang_new_code_body')),
+    const code=await askName({title:T('settings.lang_new_head'), body:T('settings.lang_new_code_body'),
                               go:T('settings.lang_new_next'), value:'', taken, takenText:T('settings.lang_new_taken')});
     if(!code) return;
-    const name=await askName({title:T('settings.lang_new_head'), body:escHtml(T('settings.lang_new_name_body',{file:'gardenfell.'+code+'.toml'})),
+    const name=await askName({title:T('settings.lang_new_head'), body:T('settings.lang_new_name_body',{file:'gardenfell.'+code+'.toml'}),
                               go:T('name.create'), value:code});
     if(!name) return;
     try{

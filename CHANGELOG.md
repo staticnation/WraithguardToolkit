@@ -225,6 +225,27 @@
   template in the same file (built from the constant `SECTIONS`) stays for the constant templates, last. The sweep
   finds nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 37: the script editor's findings, result-script messages and error lines build their markup with
+  calls** (`50_wg_editor_script.js` `openScript`, `checkResult`, `drawFindings`). A script's findings and the
+  compiler's messages carry names and text from the script itself, and an engine error carries whatever it
+  echoes; they were written into the markup with `escHtml`, and are text now. Three of the four places had no
+  test: `script_dom.test.js` (new) holds ten golden files made on the string-built code and unchanged by the
+  conversion (the findings in line order with errors marked, none, the open error; the result script's messages
+  with and without the speaker's script, "It compiles", empty, reading, error), the ten hostile strings in every
+  message, and a finding's click selecting its line. Four places leave the baseline (70 -> 66). The sweep finds
+  nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 38: the name dialog and the hint line build their markup with calls, and a language pack can no longer put
+  an element in the dialog** (`09_ui.js` `askName`, `hint`; `19_settings.js` `create`). The dialog wrote the page's
+  own word for Cancel, `T('dlg.cancel')`, into its markup unescaped, so a language pack (a file anyone can write)
+  could put an element there; it is text now, as are the title, the button and the words a caller hands over (its
+  two callers in `19_settings.js` passed them escaped, and now pass them as they are; `body` is documented as text).
+  `hint(text, tip)` takes text, not markup (it has no callers). `askname_dom.test.js` (new) holds golden files
+  for the window, its defaults and the hint made on the string-built code and unchanged by the conversion, one for
+  the window with hostile words recorded on the fixed code, the ten hostile strings in every place a caller or a
+  pack can reach, and the buttons' and keys' wiring. Three places leave the baseline (66 -> 63). The sweep finds
+  nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed

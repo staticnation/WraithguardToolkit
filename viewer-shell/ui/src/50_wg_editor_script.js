@@ -59,7 +59,7 @@ Object.assign(WgEditor, {
     d.querySelector('[data-stab="src"]').onclick();
     let v;
     try{ v=await this.ask('editScript', Object.assign({tag, id}, plugins? {plugins} : {})); }
-    catch(e){ d.querySelector('#edScriptFind').innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return null; }
+    catch(e){ wgHint(d.querySelector('#edScriptFind'), String(e.message||e)); return null; }
     d.querySelector('#edScriptText').value=v.text;
     d.querySelector('#edScriptListing').textContent=v.listing||'; no compiled data in this record';
     d.querySelector('#edScriptNote').textContent=(v.queued? 'A changed text waits in the pool. ' : '')+
@@ -78,13 +78,13 @@ Object.assign(WgEditor, {
     box.innerHTML='<div class="hint">Compiling the result…</div>';
     let r;
     try{ r=await this.ask('editResult', this.req()); }
-    catch(e){ box.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return; }
+    catch(e){ wgHint(box, String(e.message||e)); return; }
     if(!this.dlg.contains(box)) return;
     const msgs=r.messages||[];
-    box.innerHTML='<div class="k">Result script'+(r.speaker_script? ' (with its speaker\'s script\'s locals)' : '')+'</div>'+
-      (msgs.length
-        ? msgs.map(m=>'<div class="it '+(m.level==='error'?'bad':'')+'"><span class="k">'+m.line+'</span> '+escHtml(m.message)+'</div>').join('')
-        : '<div class="hint">It compiles.</div>');
+    wgSet(box, wgEl('div',{class:'k'},'Result script'+(r.speaker_script? ' (with its speaker\'s script\'s locals)' : '')),
+      msgs.length
+        ? msgs.map(m=>wgEl('div',{class:'it '+(m.level==='error'?'bad':'')},wgEl('span',{class:'k'},m.line),' '+m.message))
+        : wgEl('div',{class:'hint'},'It compiles.'));
   },
 
   async checkScript(){
@@ -106,9 +106,9 @@ Object.assign(WgEditor, {
   drawFindings(list){
     const box=this.scr.querySelector('#edScriptFind');
     this._findings=list||[];
-    box.innerHTML=this._findings.length
-      ? this._findings.map((f,i)=>'<div class="it '+(f.level==='error'?'bad':'')+'" data-f="'+i+'"><span class="k">'+f.line+'</span> '+escHtml(f.message)+'</div>').join('')
-      : '<div class="hint">No problems found.</div>';
+    wgSet(box, this._findings.length
+      ? this._findings.map((f,i)=>wgEl('div',{class:'it '+(f.level==='error'?'bad':''),'data-f':i},wgEl('span',{class:'k'},f.line),' '+f.message))
+      : wgEl('div',{class:'hint'},'No problems found.'));
     box.querySelectorAll('[data-f]').forEach(el=>el.onclick=()=>{
       const f=this._findings[+el.dataset.f], ta=this.scr.querySelector('#edScriptText');
       const lines=ta.value.split('\n'); let a=0;

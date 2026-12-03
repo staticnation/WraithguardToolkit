@@ -397,6 +397,8 @@ function fitMiddle(el, text, suffix){
  *  the rule first and calling it "Paint rule 4" meant every one of them was named twice:
  *  once by the tool and once by you, in a field you had to go and find.
  *
+ *  `o.body` is the words to show, as text (not markup).
+ *
  *  `o.taken` is the names already in use, checked as you type rather than on submit. Two
  *  paint rules may legitimately share a name — they are told apart by their identity, not
  *  by what they are called (§71) — so this warns rather than refuses.
@@ -407,21 +409,18 @@ function askName(o){
     let m=document.getElementById('mAskName');
     if(!m){
       m=document.createElement('div'); m.className='modal'; m.id='mAskName';
-      m.innerHTML='<div class="mbox" style="max-width:440px">'+
-        '<div class="mhead"><b id="anTitle"></b><span style="flex:1"></span>'+
-        '<button class="btn dim ic" id="anX">✕</button></div>'+
-        '<div class="mbody"><div class="hint" id="anBody" style="margin:0 0 10px"></div>'+
-        '<input class="fld" id="anField" style="width:100%">'+
-        '<div class="hint" id="anWarn" style="margin:8px 0 0;min-height:16px"></div></div>'+
-        '<div class="mfoot"><button class="btn" id="anCancel">'+T('dlg.cancel')+'</button>'+
-        '<span style="flex:1"></span>'+
-        '<button class="btn pri" id="anGo"></button></div></div>';
+      wgSet(m, wgEl('div',{class:'mbox',style:'max-width:440px'},
+        wgEl('div',{class:'mhead'},wgEl('b',{id:'anTitle'}),wgEl('span',{style:'flex:1'}),wgEl('button',{class:'btn dim ic',id:'anX'},'✕')),
+        wgEl('div',{class:'mbody'},wgEl('div',{class:'hint',id:'anBody',style:'margin:0 0 10px'}),
+          wgEl('input',{class:'fld',id:'anField',style:'width:100%'}),
+          wgEl('div',{class:'hint',id:'anWarn',style:'margin:8px 0 0;min-height:16px'})),
+        wgEl('div',{class:'mfoot'},wgEl('button',{class:'btn',id:'anCancel'},T('dlg.cancel')),wgEl('span',{style:'flex:1'}),wgEl('button',{class:'btn pri',id:'anGo'}))));
       document.body.appendChild(m);
     }
     const f=document.getElementById('anField');
     const warn=document.getElementById('anWarn');
     document.getElementById('anTitle').textContent=o.title||T('name.default_title');
-    document.getElementById('anBody').innerHTML=o.body||'';
+    document.getElementById('anBody').textContent=o.body||'';
     document.getElementById('anGo').textContent=o.go||T('name.create');
     f.value=o.value||'';
     const taken=(o.taken||[]).map(x=>String(x).toLowerCase());
@@ -596,10 +595,9 @@ const Scrub=(()=>{
 
 
 
-/** A hint line; the optional second string becomes its hover tooltip — where the
- *  distilled sentence's detail lives. */
-function hint(html,tip){ const d=document.createElement('div'); d.className='hint';
-  d.innerHTML=html; if(tip) d.title=tip; return d; }
+/** A hint line, `text` as text (not markup); the optional second string becomes its hover
+ *  tooltip — where the distilled sentence's detail lives. */
+function hint(text,tip){ return wgEl('div',{class:'hint',title:tip||null},text); }
 
 
 
