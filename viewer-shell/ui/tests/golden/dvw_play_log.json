@@ -1,0 +1,265 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mwErr"
+  },
+  "c": [
+   "No such speaker"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "(the conversation ends)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwLine",
+   "title": "Its conditions:\nDead = 0\n\nAssumed to hold (only the game knows):\nSex = Male\nRace = Nord"
+  },
+  "c": [
+   "Hello, ",
+   {
+    "t": "span",
+    "a": {
+     "class": "edDMacro",
+     "title": "Filled in by the game"
+    },
+    "c": [
+     "%PCName"
+    ]
+   },
+   " - ",
+   {
+    "t": "a",
+    "a": {
+     "class": "edDLink",
+     "data-dtopic": "work",
+     "title": "Topic: work"
+    },
+    "c": [
+     "work"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "mwEdit",
+     "data-dedit": "r1",
+     "title": "Greeting 1 #2 - open it"
+    },
+    "c": [
+     "✎"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "mwAssumed",
+     "title": "Sex = Male\nRace = Nord"
+    },
+    "c": [
+     "⚠ 2 assumed"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "Your journal has been updated."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwHead"
+  },
+  "c": [
+   "Rumors ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "- choice 2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwLine",
+   "title": "No conditions"
+  },
+  "c": [
+   "Hello, ",
+   {
+    "t": "span",
+    "a": {
+     "class": "edDMacro",
+     "title": "Filled in by the game"
+    },
+    "c": [
+     "%PCName"
+    ]
+   },
+   " - ",
+   {
+    "t": "a",
+    "a": {
+     "class": "edDLink",
+     "data-dtopic": "work",
+     "title": "Topic: work"
+    },
+    "c": [
+     "work"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "mwEdit",
+     "data-dedit": "r1",
+     "title": "Rumors #2 - open it"
+    },
+    "c": [
+     "✎"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "(Goodbye)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwHead"
+  },
+  "c": [
+   "work"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "They have nothing to say about that."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "No greeting fits."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwHead"
+  },
+  "c": [
+   "last"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwLine",
+   "title": "Its conditions:\nDead = 0"
+  },
+  "c": [
+   "Hello, ",
+   {
+    "t": "span",
+    "a": {
+     "class": "edDMacro",
+     "title": "Filled in by the game"
+    },
+    "c": [
+     "%PCName"
+    ]
+   },
+   " - ",
+   {
+    "t": "a",
+    "a": {
+     "class": "edDLink",
+     "data-dtopic": "work",
+     "title": "Topic: work"
+    },
+    "c": [
+     "work"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "mwEdit",
+     "data-dedit": "r1",
+     "title": "last #2 - open it"
+    },
+    "c": [
+     "✎"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwChoices"
+  },
+  "c": [
+   {
+    "t": "a",
+    "a": {
+     "class": "mwChoice",
+     "data-pchoice": "1",
+     "data-ptopicc": "last"
+    },
+    "c": [
+     "Yes"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "mwChoice",
+     "data-pchoice": "2",
+     "data-ptopicc": "last"
+    },
+    "c": [
+     "No"
+    ]
+   }
+  ]
+ }
+]

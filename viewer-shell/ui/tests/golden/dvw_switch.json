@@ -1,0 +1,68 @@
+[
+ {
+  "t": "button",
+  "a": {
+   "class": "btn on sm",
+   "data-dview": "list",
+   "title": "The topics and their responses, as the Construction Set lists them"
+  },
+  "c": [
+   "List"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-dview": "flow",
+   "title": "The selected topic as the engine reads it: each response falls through to the next, choices open their own branches"
+  },
+  "c": [
+   "Flow"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-dview": "graph",
+   "title": "The selected topic as a tree: its responses in the order they are tried, the choices they offer and the responses answering them, and what each one does (Static 2026-11-23)"
+  },
+  "c": [
+   "Graph"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-dview": "map",
+   "title": "The topics around the selected one: what it leads to, what leads to it, the quests and variables in between"
+  },
+  "c": [
+   "Map"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-dview": "flags",
+   "title": "Every variable, quest index and item the dialogue writes or tests - who writes it, who reads it"
+  },
+  "c": [
+   "Flags"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-dview": "play",
+   "title": "The game's dialogue window, rehearsed with an NPC of your choice"
+  },
+  "c": [
+   "In game"
+  ]
+ }
+]

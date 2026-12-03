@@ -1,0 +1,978 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "10 nodes (the first 10)"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "label",
+    "a": {
+     "class": "from",
+     "title": "Two steps out: the neighbours' neighbours too"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "edDDepth",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": false
+      }
+     },
+     " 2 steps"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDZoomOut",
+     "title": "Zoom out (or the wheel)"
+    },
+    "c": [
+     "−"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDZoomIn",
+     "title": "Zoom in (or the wheel)"
+    },
+    "c": [
+     "+"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDFit",
+     "title": "The whole map in view"
+    },
+    "c": [
+     "Fit"
+    ]
+   },
+   " ",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDFlowIt"
+    },
+    "c": [
+     "Flow"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDLegend"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     {
+      "t": "i",
+      "a": {
+       "style": "background: rgb(108, 182, 255);"
+      }
+     },
+     "AddTopic"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     {
+      "t": "i",
+      "a": {
+       "style": "background: rgb(154, 154, 154);"
+      }
+     },
+     "hyperlinked word"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     {
+      "t": "i",
+      "a": {
+       "style": "background: rgb(201, 162, 39);"
+      }
+     },
+     "advances a quest"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     {
+      "t": "i",
+      "a": {
+       "style": "background: rgb(63, 185, 80);"
+      }
+     },
+     "sets a variable"
+    ]
+   },
+   {
+    "t": "span",
+    "c": [
+     {
+      "t": "i",
+      "a": {
+       "style": "background: rgb(229, 83, 75);"
+      }
+     },
+     "tests it"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDMapWrap"
+  },
+  "c": [
+   {
+    "t": "svg",
+    "ns": "http://www.w3.org/2000/svg",
+    "a": {
+     "class": "edDMap",
+     "preserveAspectRatio": "xMidYMid meet",
+     "viewBox": "0 0 1205 820",
+     "xmlns": "http://www.w3.org/2000/svg"
+    },
+    "c": [
+     {
+      "t": "defs",
+      "ns": "http://www.w3.org/2000/svg",
+      "c": [
+       {
+        "t": "marker",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "id": "edAr_addtopic",
+         "markerHeight": "7",
+         "markerWidth": "7",
+         "orient": "auto-start-reverse",
+         "refX": "9",
+         "refY": "5",
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "t": "path",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "d": "M0 0L10 5L0 10z",
+           "fill": "#6cb6ff"
+          }
+         }
+        ]
+       },
+       {
+        "t": "marker",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "id": "edAr_link",
+         "markerHeight": "7",
+         "markerWidth": "7",
+         "orient": "auto-start-reverse",
+         "refX": "9",
+         "refY": "5",
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "t": "path",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "d": "M0 0L10 5L0 10z",
+           "fill": "#9a9a9a"
+          }
+         }
+        ]
+       },
+       {
+        "t": "marker",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "id": "edAr_quest",
+         "markerHeight": "7",
+         "markerWidth": "7",
+         "orient": "auto-start-reverse",
+         "refX": "9",
+         "refY": "5",
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "t": "path",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "d": "M0 0L10 5L0 10z",
+           "fill": "#c9a227"
+          }
+         }
+        ]
+       },
+       {
+        "t": "marker",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "id": "edAr_sets",
+         "markerHeight": "7",
+         "markerWidth": "7",
+         "orient": "auto-start-reverse",
+         "refX": "9",
+         "refY": "5",
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "t": "path",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "d": "M0 0L10 5L0 10z",
+           "fill": "#3fb950"
+          }
+         }
+        ]
+       },
+       {
+        "t": "marker",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "id": "edAr_reads",
+         "markerHeight": "7",
+         "markerWidth": "7",
+         "orient": "auto-start-reverse",
+         "refX": "9",
+         "refY": "5",
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "t": "path",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "d": "M0 0L10 5L0 10z",
+           "fill": "#e5534b"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "rect",
+      "ns": "http://www.w3.org/2000/svg",
+      "a": {
+       "class": "edDBack",
+       "fill": "transparent",
+       "height": "820",
+       "width": "1205",
+       "x": "0",
+       "y": "0"
+      }
+     },
+     {
+      "t": "g",
+      "ns": "http://www.w3.org/2000/svg",
+      "a": {
+       "class": "edDMapG",
+       "transform": "translate(0.0,0.0) scale(1.0000)"
+      },
+      "c": [
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_addtopic)",
+         "stroke": "#6cb6ff",
+         "stroke-width": "1.4",
+         "x1": "584.0",
+         "x2": "475.0",
+         "y1": "367.9",
+         "y2": "119.3"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "addtopic"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_link)",
+         "stroke": "#9a9a9a",
+         "stroke-dasharray": "4 3",
+         "stroke-width": "1.4",
+         "x1": "590.6",
+         "x2": "556.5",
+         "y1": "365.6",
+         "y2": "238.7"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "link"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_quest)",
+         "stroke": "#c9a227",
+         "stroke-width": "1.4",
+         "x1": "634.7",
+         "x2": "848.0",
+         "y1": "377.2",
+         "y2": "159.7"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "quest"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_sets)",
+         "stroke": "#3fb950",
+         "stroke-width": "1.4",
+         "x1": "643.7",
+         "x2": "808.2",
+         "y1": "389.6",
+         "y2": "308.2"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "sets"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_reads)",
+         "stroke": "#e5534b",
+         "stroke-width": "1.4",
+         "x1": "648.5",
+         "x2": "1029.0",
+         "y1": "410.0",
+         "y2": "410.0"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "reads"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_addtopic)",
+         "stroke": "#6cb6ff",
+         "stroke-width": "1.4",
+         "x1": "643.7",
+         "x2": "808.2",
+         "y1": "430.4",
+         "y2": "511.8"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "addtopic"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_link)",
+         "stroke": "#9a9a9a",
+         "stroke-dasharray": "4 3",
+         "stroke-width": "1.4",
+         "x1": "634.7",
+         "x2": "848.0",
+         "y1": "442.8",
+         "y2": "660.3"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "link"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_quest)",
+         "stroke": "#c9a227",
+         "stroke-width": "1.4",
+         "x1": "590.6",
+         "x2": "556.5",
+         "y1": "454.4",
+         "y2": "581.3"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "quest"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "line",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "marker-end": "url(#edAr_sets)",
+         "stroke": "#3fb950",
+         "stroke-width": "1.4",
+         "x1": "584.0",
+         "x2": "475.0",
+         "y1": "452.1",
+         "y2": "700.7"
+        },
+        "c": [
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "sets"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "centre edDNode",
+         "data-nid": "t:<b data-hostile=\"1\">x</b>",
+         "transform": "translate(602.5,410.0)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "181",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "4",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "<b data-hostile=\"1\">x</b>",
+           "data-short": "<b data-hostile=\"1\">x…",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x…"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode quest",
+         "data-nid": "q:<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "transform": "translate(456.5,77.1)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "280",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "4",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "data-short": "<img src=x onerror=\"1…",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "<img src=x onerror=\"1…"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\"> - 1 responses (quest)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode var",
+         "data-nid": "v:\" data-hostile=\"1\" x=\"",
+         "transform": "translate(544.6,194.2)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "161.2",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "12",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "\" data-hostile=\"1\" x=\"",
+           "data-short": "\" data-hostile=\"1\" x=\"",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "\" data-hostile=\"1\" x=\" - 2 responses (variable)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode topic",
+         "data-nid": "t:' data-hostile='1' x='",
+         "transform": "translate(880.2,126.8)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "161.2",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "4",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "' data-hostile='1' x='",
+           "data-short": "' data-hostile='1' x='",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "' data-hostile='1' x=' - 3 responses"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode quest",
+         "data-nid": "q:</td></tr></table></div><td data-hostile=\"1\">",
+         "transform": "translate(849.4,287.8)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "313",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "4",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "</td></tr></table></div><td data-hostile=\"1\">",
+           "data-short": "</td></tr></table></d…",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "</td></tr></table></d…"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\"> - 4 responses (quest)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode var",
+         "data-nid": "v:<script data-hostile=\"1\">1</script>",
+         "transform": "translate(1075.0,410.0)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "247",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "12",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "<script data-hostile=\"1\">1</script>",
+           "data-short": "<script data-hostile=…",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "<script data-hostile=…"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "<script data-hostile=\"1\">1</script> - 5 responses (variable)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode topic",
+         "data-nid": "t:&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "transform": "translate(849.4,532.2)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "326.2",
+           "data-w": "161.2",
+           "height": "24",
+           "rx": "4",
+           "width": "161.2",
+           "x": "-80.6",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "data-short": "&lt;b data-hostile=&q…",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "&lt;b data-hostile=&q…"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - 6 responses"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode quest",
+         "data-nid": "q:a&b&amp;c&#60;",
+         "transform": "translate(880.2,693.2)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "108.39999999999999",
+           "data-w": "108.39999999999999",
+           "height": "24",
+           "rx": "4",
+           "width": "108.39999999999999",
+           "x": "-54.199999999999996",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "a&b&amp;c&#60;",
+           "data-short": "a&b&amp;c&#60;",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "a&b&amp;c&#60; - 7 responses (quest)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode var",
+         "data-nid": "v:javascript:void(0)//",
+         "transform": "translate(544.6,625.8)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "148",
+           "data-w": "148",
+           "height": "24",
+           "rx": "12",
+           "width": "148",
+           "x": "-74",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "javascript:void(0)//",
+           "data-short": "javascript:void(0)//",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "javascript:void(0)// - 8 responses (variable)"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "g",
+        "ns": "http://www.w3.org/2000/svg",
+        "a": {
+         "class": "edDNode topic",
+         "data-nid": "t:line one\nline two",
+         "transform": "translate(456.5,742.9)"
+        },
+        "c": [
+         {
+          "t": "rect",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-fw": "128.2",
+           "data-w": "128.2",
+           "height": "24",
+           "rx": "4",
+           "width": "128.2",
+           "x": "-64.1",
+           "y": "-12"
+          }
+         },
+         {
+          "t": "text",
+          "ns": "http://www.w3.org/2000/svg",
+          "a": {
+           "data-full": "line one\nline two",
+           "data-short": "line one\nline two",
+           "dy": "4",
+           "text-anchor": "middle"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "title",
+          "ns": "http://www.w3.org/2000/svg",
+          "c": [
+           "line one line two - 9 responses"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

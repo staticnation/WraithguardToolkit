@@ -1,0 +1,72 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Lonely"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " · 0 responses"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDMapIt",
+     "title": "This topic's neighbourhood as a map"
+    },
+    "c": [
+     "Map it"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDPlayIt",
+     "title": "Rehearse it in the game's window"
+    },
+    "c": [
+     "In game"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "The engine tries these in order and says the first whose conditions all hold."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "No responses."
+  ]
+ }
+]

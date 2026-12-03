@@ -1,0 +1,131 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDFlagsBack"
+    },
+    "c": [
+     "‹ All flags"
+    ]
+   },
+   " ",
+   {
+    "t": "b",
+    "c": [
+     "w"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "item"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Written by (1)"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "Rumors"
+          },
+          "c": [
+           "Rumors"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "AddTopic"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "Hello there"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "r1",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Tested by (0)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Nothing in the dialogue tests it."
+  ]
+ }
+]

@@ -1,0 +1,32 @@
+[
+ {
+  "t": "a",
+  "a": {
+   "class": "mwTopic",
+   "data-ptopic": "Rumors"
+  },
+  "c": [
+   "Rumors"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "mwTopic",
+   "data-ptopic": "Latest rumors"
+  },
+  "c": [
+   "Latest rumors"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "mwTopic",
+   "data-ptopic": "work"
+  },
+  "c": [
+   "work"
+  ]
+ }
+]

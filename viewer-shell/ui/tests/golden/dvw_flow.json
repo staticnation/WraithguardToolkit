@@ -1,0 +1,916 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Rumors"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Topic · 5 responses"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDMapIt",
+     "title": "This topic's neighbourhood as a map"
+    },
+    "c": [
+     "Map it"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDPlayIt",
+     "title": "Rehearse it in the game's window"
+    },
+    "c": [
+     "In game"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDEdges"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Led to from"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "Greeting 1",
+     "title": "AddTopic (response r9)"
+    },
+    "c": [
+     "Greeting 1"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "Seyda",
+     "title": "a hyperlinked word (response r8)"
+    },
+    "c": [
+     "Seyda"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDEdges"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Leads to"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "Fargoth",
+     "title": "AddTopic (response r1)"
+    },
+    "c": [
+     "Fargoth"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "The engine tries these in order and says the first whose conditions all hold."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "r1"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#1"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Fargoth"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "Morrowind.esm > Mod.esp"
+      },
+      "c": [
+       "Mod.esp"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "r1",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if Dead = 0"
+      ]
+     },
+     {
+      "t": "div",
+      "c": [
+       "if Journal A >= 5"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "Hello, ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "%PCName"
+      ]
+     },
+     ", ask me about ",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "Rumors",
+       "title": "Topic: Rumors"
+      },
+      "c": [
+       "Rumors"
+      ]
+     },
+     "."
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "Fargoth",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ Fargoth"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "Seyda Neen",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ Seyda Neen"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "A1_1_FindSpymaster",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 A1_1_FindSpymaster 10"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "myVar",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ fargoth->myVar"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "plain",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ plain"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Gives an item"
+      },
+      "c": [
+       "＋ gold_001"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ ring_a"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "bye edChip",
+       "title": "Ends the conversation"
+      },
+      "c": [
+       "Goodbye"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "a"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "b"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "c"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "d"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "e"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "f"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDChoices"
+    },
+    "c": [
+     {
+      "t": "details",
+      "a": {
+       "class": "edDChoice",
+       "open": ""
+      },
+      "c": [
+       {
+        "t": "summary",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "choice edChip"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         " Yes ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "2 answers"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edDCard edited",
+         "data-rid": "r2"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "class": "edDHead"
+          },
+          "c": [
+           {
+            "t": "b",
+            "c": [
+             "#2"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from"
+            }
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip gate",
+             "title": "Said only after this choice"
+            },
+            "c": [
+             "Choice 1"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "style": "flex: 1 1 0%;"
+            }
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from",
+             "title": ""
+            }
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-dedit": "r2",
+             "title": "Open it in the record dialog"
+            },
+            "c": [
+             "✎"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDCond from"
+          },
+          "c": [
+           "always (no conditions)"
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDText"
+          },
+          "c": [
+           "Good."
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edDElse"
+        },
+        "c": [
+         "else ↓"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edDCard edMod",
+         "data-rid": "r3"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "class": "edDHead"
+          },
+          "c": [
+           {
+            "t": "b",
+            "c": [
+             "#3"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "Fargoth"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip gate",
+             "title": "Said only after this choice"
+            },
+            "c": [
+             "Choice 1"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "style": "flex: 1 1 0%;"
+            }
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from",
+             "title": "Morrowind.esm > Mod.esp"
+            },
+            "c": [
+             "Mod.esp"
+            ]
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-dedit": "r3",
+             "title": "Open it in the record dialog"
+            },
+            "c": [
+             "✎"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDCond"
+          },
+          "c": [
+           {
+            "t": "div",
+            "c": [
+             "if x"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDText"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "details",
+      "a": {
+       "class": "edDChoice",
+       "open": ""
+      },
+      "c": [
+       {
+        "t": "summary",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "choice edChip"
+          },
+          "c": [
+           "2"
+          ]
+         },
+         " No ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "1 answer"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edDCard orphan",
+         "data-rid": "r4"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "class": "edDHead"
+          },
+          "c": [
+           {
+            "t": "b",
+            "c": [
+             "#4"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "Fargoth"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip gate",
+             "title": "Said only after this choice"
+            },
+            "c": [
+             "Choice 2"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "bad",
+             "title": "Its predecessor is not in the topic: the engine reads it last"
+            },
+            "c": [
+             "read last"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "style": "flex: 1 1 0%;"
+            }
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from",
+             "title": "Morrowind.esm > Mod.esp"
+            },
+            "c": [
+             "Mod.esp"
+            ]
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-dedit": "r4",
+             "title": "Open it in the record dialog"
+            },
+            "c": [
+             "✎"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDCond"
+          },
+          "c": [
+           {
+            "t": "div",
+            "c": [
+             "if y"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDText"
+          },
+          "c": [
+           "Hello, ",
+           {
+            "t": "span",
+            "a": {
+             "class": "edDMacro",
+             "title": "Filled in by the game"
+            },
+            "c": [
+             "%PCName"
+            ]
+           },
+           ", ask me about ",
+           {
+            "t": "a",
+            "a": {
+             "class": "edDLink",
+             "data-dtopic": "Rumors",
+             "title": "Topic: Rumors"
+            },
+            "c": [
+             "Rumors"
+            ]
+           },
+           "."
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "details",
+      "a": {
+       "class": "edDChoice",
+       "open": ""
+      },
+      "c": [
+       {
+        "t": "summary",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "choice edChip"
+          },
+          "c": [
+           "3"
+          ]
+         },
+         " Maybe ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "nothing answers it"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "r5"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#5"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Fargoth"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "Morrowind.esm > Mod.esp"
+      },
+      "c": [
+       "Mod.esp"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "r5",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond from"
+    },
+    "c": [
+     "always (no conditions)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "Hello, ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "%PCName"
+      ]
+     },
+     ", ask me about ",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "Rumors",
+       "title": "Topic: Rumors"
+      },
+      "c": [
+       "Rumors"
+      ]
+     },
+     "."
+    ]
+   }
+  ]
+ }
+]

@@ -126,6 +126,32 @@
   list is a constant, and the record-type boxes). The sweep finds nothing in any of its modes; ids 59, script keys 8,
   as before. `boot.js` not run here.
 
+- **Slice 26: tests only, the Dialogue window's view switch, Flow and Map before they are converted**
+  (`52_wg_dialogue_views.js`). `dialogue_views_dom.test.js` (new) holds 15 golden files made on the string-built
+  code: the view switch, a Flow with every kind of chip, choices and their answers, an orphan, an edited and a
+  modified response, the edges, empty, one response, no topic, the reading line and the error; the Map with every
+  node and edge kind, two steps out and capped, alone, no topic, reading and error; each also with the ten hostile
+  strings in every field the engine sends, shown whole as text. It passes on the old code: no hole found. Nothing
+  is converted, so the baseline stays at 97. The Flags and In game views follow. `boot.js` not run here.
+
+- **Slice 27: tests only, the Dialogue window's Flags and In game views before they are converted**
+  (`52_wg_dialogue_views.js`). `dialogue_views_dom.test.js` now also holds 23 more golden files made on the
+  string-built code: the Flags table (filtered, no match, the 800 cap, none), a name's writers and readers (with
+  none, with one side), the reading line and the errors; the In game form (default, filled in, the cell from where
+  the speaker is placed, no lists), the topics, and the log (an error, a goodbye, lines with assumed conditions,
+  journal and goodbye notes, empty lines, the choices of the last line); each also with the ten hostile strings
+  in every field, shown whole as text. Passes on the old code: no hole found, and every place of the file is
+  reached. Nothing is converted, so the baseline stays at 97. `boot.js` not run here.
+
+- **Slice 28: the Dialogue window's view switch, Flow and Flags build their markup with calls**
+  (`52_wg_dialogue_views.js` `attach`, `flow`, `flags`, and the Map's reading and error lines). A topic's id, type,
+  speakers, conditions, the words and links of each line, its chips (topics, quests, variables, items), choices,
+  the edges between topics, a flag's name, kind, writers and readers, and the engine's error were written into the
+  markup with `escHtml`; they are text and attribute values now. `err` gives the message and `textNodes` gives a
+  line's text as nodes (`textHtml` stays for the In game log). The 38 golden files of slices 26 and 27 are
+  untouched and pass. Eleven places leave the baseline (97 -> 86). The sweep finds nothing in any of its modes;
+  ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed

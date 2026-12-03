@@ -1,0 +1,1161 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDFlagsBack"
+    },
+    "c": [
+     "‹ All flags"
+    ]
+   },
+   " ",
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Written by (10)"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<b data-hostile=\"1\">x</b>"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<b data-hostile=\"1\">x</b>",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "\" data-hostile=\"1\" x=\""
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "\" data-hostile=\"1\" x=\"",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "' data-hostile='1' x='"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "' data-hostile='1' x='",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<script data-hostile=\"1\">1</script>"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<script data-hostile=\"1\">1</script>",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "a&b&amp;c&#60;"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "a&b&amp;c&#60;",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "javascript:void(0)//"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "javascript:void(0)//",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "line one\nline two"
+          },
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "line one\nline two",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Tested by (10)"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<b data-hostile=\"1\">x</b>"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<b data-hostile=\"1\">x</b>",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "\" data-hostile=\"1\" x=\""
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "\" data-hostile=\"1\" x=\"",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "' data-hostile='1' x='"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "' data-hostile='1' x='",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<script data-hostile=\"1\">1</script>"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "<script data-hostile=\"1\">1</script>",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "a&b&amp;c&#60;"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "a&b&amp;c&#60;",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "javascript:void(0)//"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "javascript:void(0)//",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "line one\nline two"
+          },
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "edWrapCell"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-dedit": "line one\nline two",
+           "title": "Open the response"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

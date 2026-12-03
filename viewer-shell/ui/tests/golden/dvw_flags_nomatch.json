@@ -1,0 +1,53 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "Kind"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Name"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "title": "Responses that set it"
+        },
+        "c": [
+         "Written"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "title": "Responses whose conditions test it"
+        },
+        "c": [
+         "Tested"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody"
+   }
+  ]
+ }
+]

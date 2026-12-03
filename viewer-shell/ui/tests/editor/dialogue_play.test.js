@@ -21,6 +21,7 @@ module.exports = async (t) => {
   w.eval(`var Engine={ async pick(){ return 'C:/saves/Mage.omwsave'; }, async call(c){ if(c==='dialogue_state_from_save') return {name:'Barelos Mothran', sex:'Male', race:'Dark Elf', class:'Mage', level:3,
     factions:[['Mages Guild', 1], ['Blades', 4]], inventory:[['gold_001', 87]], globals:[{name:'PCRace', kind:'s', value:5}, {name:'GameHour', kind:'f', value:9.5}], journal:[['CS_BasicChargen', 190]]}; return {}; } };`);
   w.eval('var WgEditor={recordRows: async tag=>({rows: tag==="RACE"? [["Dark Elf"],["Nord"]] : [["Mages Guild"],["Fighters Guild"]]})};');
+  w.eval(require('./harness').source('src/04_dom.js'));   // the DOM helpers the view builds its markup with
   w.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'src', '52_wg_dialogue_views.js'), 'utf8').replace(/^const WgDial=/m, 'var WgDial='));
   const D = w.WgDial;
 

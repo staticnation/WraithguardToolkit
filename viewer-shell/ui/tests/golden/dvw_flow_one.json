@@ -1,0 +1,174 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Solo"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Greeting · 1 response"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDMapIt",
+     "title": "This topic's neighbourhood as a map"
+    },
+    "c": [
+     "Map it"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDPlayIt",
+     "title": "Rehearse it in the game's window"
+    },
+    "c": [
+     "In game"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "The engine tries these in order and says the first whose conditions all hold."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "r1"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#1"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Fargoth"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "Morrowind.esm > Mod.esp"
+      },
+      "c": [
+       "Mod.esp"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "r1",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if Dead = 0"
+      ]
+     },
+     {
+      "t": "div",
+      "c": [
+       "if Journal A >= 5"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "Hello, ",
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "%PCName"
+      ]
+     },
+     ", ask me about ",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "Rumors",
+       "title": "Topic: Rumors"
+      },
+      "c": [
+       "Rumors"
+      ]
+     },
+     "."
+    ]
+   }
+  ]
+ }
+]

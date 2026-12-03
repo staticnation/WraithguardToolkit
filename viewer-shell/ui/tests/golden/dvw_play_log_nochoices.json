@@ -1,0 +1,84 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mwErr"
+  },
+  "c": [
+   "No such speaker"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "(the conversation ends)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwLine",
+   "title": "Its conditions:\nDead = 0\n\nAssumed to hold (only the game knows):\nSex = Male\nRace = Nord"
+  },
+  "c": [
+   "Hello, ",
+   {
+    "t": "span",
+    "a": {
+     "class": "edDMacro",
+     "title": "Filled in by the game"
+    },
+    "c": [
+     "%PCName"
+    ]
+   },
+   " - ",
+   {
+    "t": "a",
+    "a": {
+     "class": "edDLink",
+     "data-dtopic": "work",
+     "title": "Topic: work"
+    },
+    "c": [
+     "work"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "mwEdit",
+     "data-dedit": "r1",
+     "title": "Greeting 1 #2 - open it"
+    },
+    "c": [
+     "✎"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "mwAssumed",
+     "title": "Sex = Male\nRace = Nord"
+    },
+    "c": [
+     "⚠ 2 assumed"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwSys"
+  },
+  "c": [
+   "Your journal has been updated."
+  ]
+ }
+]

@@ -1,0 +1,2082 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\"> · 10 responses"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%;"
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDMapIt",
+     "title": "This topic's neighbourhood as a map"
+    },
+    "c": [
+     "Map it"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "edDPlayIt",
+     "title": "Rehearse it in the game's window"
+    },
+    "c": [
+     "In game"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDEdges"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Led to from"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "<b data-hostile=\"1\">x</b>",
+     "title": "a hyperlinked word (response <b data-hostile=\"1\">x</b>)"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "a hyperlinked word (response <img src=x onerror=\"1\" data-hostile=\"1\">)"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "\" data-hostile=\"1\" x=\"",
+     "title": "a hyperlinked word (response \" data-hostile=\"1\" x=\")"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "' data-hostile='1' x='",
+     "title": "a hyperlinked word (response ' data-hostile='1' x=')"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "a hyperlinked word (response </td></tr></table></div><td data-hostile=\"1\">)"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "<script data-hostile=\"1\">1</script>",
+     "title": "a hyperlinked word (response <script data-hostile=\"1\">1</script>)"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "a hyperlinked word (response &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;)"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "a&b&amp;c&#60;",
+     "title": "a hyperlinked word (response a&b&amp;c&#60;)"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "javascript:void(0)//",
+     "title": "a hyperlinked word (response javascript:void(0)//)"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "edChip link",
+     "data-dtopic": "line one\nline two",
+     "title": "a hyperlinked word (response line one\nline two)"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDEdges"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "Leads to"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "<b data-hostile=\"1\">x</b>",
+     "title": "AddTopic (response <b data-hostile=\"1\">x</b>)"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "title": "AddTopic (response <img src=x onerror=\"1\" data-hostile=\"1\">)"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "\" data-hostile=\"1\" x=\"",
+     "title": "AddTopic (response \" data-hostile=\"1\" x=\")"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "' data-hostile='1' x='",
+     "title": "AddTopic (response ' data-hostile='1' x=')"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+     "title": "AddTopic (response </td></tr></table></div><td data-hostile=\"1\">)"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "<script data-hostile=\"1\">1</script>",
+     "title": "AddTopic (response <script data-hostile=\"1\">1</script>)"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "title": "AddTopic (response &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;)"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "a&b&amp;c&#60;",
+     "title": "AddTopic (response a&b&amp;c&#60;)"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "javascript:void(0)//",
+     "title": "AddTopic (response javascript:void(0)//)"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "a",
+    "a": {
+     "class": "addtopic edChip",
+     "data-dtopic": "line one\nline two",
+     "title": "AddTopic (response line one\nline two)"
+    },
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "The engine tries these in order and says the first whose conditions all hold."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#1"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "<b data-hostile=\"1\">x</b>",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if <b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "<b data-hostile=\"1\">x</b>",
+       "title": "Topic: <b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "<b data-hostile=\"1\">x</b>",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ <b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "<b data-hostile=\"1\">x</b>",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 <b data-hostile=\"1\">x</b> 0"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "<b data-hostile=\"1\">x</b>",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ <b data-hostile=\"1\">x</b>-><b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ <b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDChoices"
+    },
+    "c": [
+     {
+      "t": "details",
+      "a": {
+       "class": "edDChoice",
+       "open": ""
+      },
+      "c": [
+       {
+        "t": "summary",
+        "c": [
+         {
+          "t": "span",
+          "a": {
+           "class": "choice edChip"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         " <b data-hostile=\"1\">x</b> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "1 answer"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "edDCard",
+         "data-rid": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         {
+          "t": "div",
+          "a": {
+           "class": "edDHead"
+          },
+          "c": [
+           {
+            "t": "b",
+            "c": [
+             "#2"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip gate",
+             "title": "Said only after this choice"
+            },
+            "c": [
+             "Choice 1"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "style": "flex: 1 1 0%;"
+            }
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "from",
+             "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "button",
+            "a": {
+             "class": "btn dim ic",
+             "data-dedit": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "title": "Open it in the record dialog"
+            },
+            "c": [
+             "✎"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDCond"
+          },
+          "c": [
+           {
+            "t": "div",
+            "c": [
+             "if <img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edDText"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           {
+            "t": "a",
+            "a": {
+             "class": "edDLink",
+             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "title": "Topic: <img src=x onerror=\"1\" data-hostile=\"1\">"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edDMacro",
+             "title": "Filled in by the game"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           }
+          ]
+         },
+         {
+          "t": "div",
+          "a": {
+           "class": "edChips"
+          },
+          "c": [
+           {
+            "t": "a",
+            "a": {
+             "class": "add edChip",
+             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "title": "AddTopic: the player learns it"
+            },
+            "c": [
+             "+ <img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "a",
+            "a": {
+             "class": "edChip quest",
+             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "title": "Sets the quest's journal index"
+            },
+            "c": [
+             "📜 <img src=x onerror=\"1\" data-hostile=\"1\"> 1"
+            ]
+           },
+           {
+            "t": "a",
+            "a": {
+             "class": "edChip var",
+             "data-dflag": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+             "title": "Sets a variable: who else reads it is in Flags"
+            },
+            "c": [
+             "⚑ <img src=x onerror=\"1\" data-hostile=\"1\">-><img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip item",
+             "title": "Gives an item"
+            },
+            "c": [
+             "＋ <img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           },
+           {
+            "t": "span",
+            "a": {
+             "class": "edChip",
+             "title": "Called by its result script"
+            },
+            "c": [
+             "<img src=x onerror=\"1\" data-hostile=\"1\">"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#3"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "\" data-hostile=\"1\" x=\"",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if \" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\"",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "\" data-hostile=\"1\" x=\"",
+       "title": "Topic: \" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "\" data-hostile=\"1\" x=\"",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ \" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "\" data-hostile=\"1\" x=\"",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 \" data-hostile=\"1\" x=\" 2"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "\" data-hostile=\"1\" x=\"",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ \" data-hostile=\"1\" x=\"->\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ \" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "' data-hostile='1' x='"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#4"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "' data-hostile='1' x='"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "' data-hostile='1' x='",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if ' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "' data-hostile='1' x='",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "' data-hostile='1' x='",
+       "title": "Topic: ' data-hostile='1' x='"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "' data-hostile='1' x='",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ ' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "' data-hostile='1' x='",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 ' data-hostile='1' x=' 3"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "' data-hostile='1' x='",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ ' data-hostile='1' x='->' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Gives an item"
+      },
+      "c": [
+       "＋ ' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#5"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "Topic: </td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 </td></tr></table></div><td data-hostile=\"1\"> 4"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ </td></tr></table></div><td data-hostile=\"1\">-></td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ </td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#6"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "<script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "<script data-hostile=\"1\">1</script>",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if <script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "<script data-hostile=\"1\">1</script>",
+       "title": "Topic: <script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "<script data-hostile=\"1\">1</script>",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ <script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "<script data-hostile=\"1\">1</script>",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 <script data-hostile=\"1\">1</script> 5"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "<script data-hostile=\"1\">1</script>",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ <script data-hostile=\"1\">1</script>-><script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Gives an item"
+      },
+      "c": [
+       "＋ <script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#7"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "Topic: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; 6"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;->&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "a&b&amp;c&#60;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#8"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "a&b&amp;c&#60;"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "a&b&amp;c&#60;",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "a&b&amp;c&#60;",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "a&b&amp;c&#60;",
+       "title": "Topic: a&b&amp;c&#60;"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "a&b&amp;c&#60;",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "a&b&amp;c&#60;",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 a&b&amp;c&#60; 7"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "a&b&amp;c&#60;",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ a&b&amp;c&#60;->a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Gives an item"
+      },
+      "c": [
+       "＋ a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "javascript:void(0)//"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#9"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "javascript:void(0)//"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "javascript:void(0)//",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if javascript:void(0)//"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "javascript:void(0)//",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "javascript:void(0)//",
+       "title": "Topic: javascript:void(0)//"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "javascript:void(0)//",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "javascript:void(0)//",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 javascript:void(0)// 8"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "javascript:void(0)//",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ javascript:void(0)//->javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Takes an item"
+      },
+      "c": [
+       "－ javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDElse"
+  },
+  "c": [
+   "else ↓"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDCard",
+   "data-rid": "line one\nline two"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "edDHead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "#10"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "title": "line one\nline two"
+      },
+      "c": [
+       "line one line two"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "data-dedit": "line one\nline two",
+       "title": "Open it in the record dialog"
+      },
+      "c": [
+       "✎"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDCond"
+    },
+    "c": [
+     {
+      "t": "div",
+      "c": [
+       "if line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDText"
+    },
+    "c": [
+     "line one line two",
+     {
+      "t": "a",
+      "a": {
+       "class": "edDLink",
+       "data-dtopic": "line one\nline two",
+       "title": "Topic: line one\nline two"
+      },
+      "c": [
+       "line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edDMacro",
+       "title": "Filled in by the game"
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edChips"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "class": "add edChip",
+       "data-dtopic": "line one\nline two",
+       "title": "AddTopic: the player learns it"
+      },
+      "c": [
+       "+ line one line two"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip quest",
+       "data-dtopic": "line one\nline two",
+       "title": "Sets the quest's journal index"
+      },
+      "c": [
+       "📜 line one line two 9"
+      ]
+     },
+     {
+      "t": "a",
+      "a": {
+       "class": "edChip var",
+       "data-dflag": "line one\nline two",
+       "title": "Sets a variable: who else reads it is in Flags"
+      },
+      "c": [
+       "⚑ line one line two->line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip item",
+       "title": "Gives an item"
+      },
+      "c": [
+       "＋ line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "edChip",
+       "title": "Called by its result script"
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

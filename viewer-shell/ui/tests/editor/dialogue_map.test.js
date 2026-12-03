@@ -11,6 +11,7 @@ module.exports = async (t) => {
   const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, d = w.document;
   w.eval('var escHtml=s=>String(s==null?"":s).replace(/[&<>"\']/g,c=>"&#"+c.charCodeAt(0)+";"); var toast=()=>{};');
+  w.eval(require('./harness').source('src/04_dom.js'));   // the DOM helpers the view builds its markup with
   w.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'src', '52_wg_dialogue_views.js'), 'utf8').replace(/^const WgDial=/m, 'var WgDial='));
   const D = w.WgDial;
 

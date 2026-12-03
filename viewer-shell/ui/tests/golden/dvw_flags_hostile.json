@@ -1,0 +1,530 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Flags"
+    ]
+   },
+   " ",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "10 names the dialogue writes or tests - the links between trees that never name each other"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "input",
+  "a": {
+   "class": "fld",
+   "id": "edDFlagFilter",
+   "placeholder": "Filter: a name, or variable / journal / item / dead",
+   "spellcheck": "false"
+  },
+  "p": {
+   "value": "",
+   "checked": false
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "edDFlagList"
+  },
+  "c": [
+   {
+    "t": "table",
+    "a": {
+     "class": "edT"
+    },
+    "c": [
+     {
+      "t": "thead",
+      "c": [
+       {
+        "t": "tr",
+        "c": [
+         {
+          "t": "th",
+          "c": [
+           "Kind"
+          ]
+         },
+         {
+          "t": "th",
+          "c": [
+           "Name"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "title": "Responses that set it"
+          },
+          "c": [
+           "Written"
+          ]
+         },
+         {
+          "t": "th",
+          "a": {
+           "title": "Responses whose conditions test it"
+          },
+          "c": [
+           "Tested"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tbody",
+      "c": [
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDROnly",
+         "data-dflag": "<b data-hostile=\"1\">x</b>",
+         "title": "Tested, and nothing in the dialogue sets it (a script may)"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDWOnly",
+         "data-dflag": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "title": "Set, and nothing in the dialogue tests it"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDROnly",
+         "data-dflag": "\" data-hostile=\"1\" x=\"",
+         "title": "Tested, and nothing in the dialogue sets it (a script may)"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDWOnly",
+         "data-dflag": "' data-hostile='1' x='",
+         "title": "Set, and nothing in the dialogue tests it"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDROnly",
+         "data-dflag": "</td></tr></table></div><td data-hostile=\"1\">",
+         "title": "Tested, and nothing in the dialogue sets it (a script may)"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDWOnly",
+         "data-dflag": "<script data-hostile=\"1\">1</script>",
+         "title": "Set, and nothing in the dialogue tests it"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDROnly",
+         "data-dflag": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "title": "Tested, and nothing in the dialogue sets it (a script may)"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDWOnly",
+         "data-dflag": "a&b&amp;c&#60;",
+         "title": "Set, and nothing in the dialogue tests it"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDROnly",
+         "data-dflag": "javascript:void(0)//",
+         "title": "Tested, and nothing in the dialogue sets it (a script may)"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "tr",
+        "a": {
+         "class": "edDWOnly",
+         "data-dflag": "line one\nline two",
+         "title": "Set, and nothing in the dialogue tests it"
+        },
+        "c": [
+         {
+          "t": "td",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "td",
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "1"
+          ]
+         },
+         {
+          "t": "td",
+          "a": {
+           "class": "num"
+          },
+          "c": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

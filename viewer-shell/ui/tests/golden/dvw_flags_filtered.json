@@ -1,0 +1,98 @@
+[
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "Kind"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Name"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "title": "Responses that set it"
+        },
+        "c": [
+         "Written"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "title": "Responses whose conditions test it"
+        },
+        "c": [
+         "Tested"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "edDWOnly",
+       "data-dflag": "A1_1_Spy",
+       "title": "Set, and nothing in the dialogue tests it"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "journal"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "A1_1_Spy"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "0"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

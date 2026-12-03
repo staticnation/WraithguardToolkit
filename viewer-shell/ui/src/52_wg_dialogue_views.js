@@ -48,7 +48,7 @@ const WgDial={
       ['map','Map','The topics around the selected one: what it leads to, what leads to it, the quests and variables in between'],
       ['flags','Flags','Every variable, quest index and item the dialogue writes or tests - who writes it, who reads it'],
       ['play','In game','The game\'s dialogue window, rehearsed with an NPC of your choice']];
-    seg.innerHTML=views.map(([k,l,t])=>'<button class="btn sm'+(k===this.view? ' on' : '')+'" data-dview="'+k+'" title="'+escHtml(t)+'">'+l+'</button>').join('');
+    wgSet(seg, views.map(([k,l,t])=>wgEl('button',{class:'btn sm'+(k===this.view? ' on' : ''),'data-dview':k,title:t},l)));
     head.insertBefore(seg, head.querySelector('span[style]')||null);
     seg.querySelectorAll('[data-dview]').forEach(b=>b.onclick=()=>this.show(b.dataset.dview));
     const body=d.querySelector('.oribody');
@@ -80,9 +80,15 @@ const WgDial={
     if(view==='play') return this.play();
   },
 
-  err(e){ return '<div class="hint">'+escHtml(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''))+'</div>'; },
+  err(e){ return String(e.message||e).replace(/^Wraithguard answered 400:\s*/,''); },
 
-  /** A line's text with its links and macros, the links clickable (data-dtopic). */
+  /** A line's text with its links and macros, as nodes, the links clickable (data-dtopic). */
+  textNodes(segs){
+    return (segs||[]).map(s=> s.topic? wgEl('a',{class:'edDLink','data-dtopic':s.topic,title:'Topic: '+s.topic},s.t)
+      : s.macro? wgEl('span',{class:'edDMacro',title:'Filled in by the game'},s.t) : s.t);
+  },
+
+  /** The same as markup, for the In game log (until that is built with calls too). */
   textHtml(segs){
     return (segs||[]).map(s=> s.topic? '<a class="edDLink" data-dtopic="'+escHtml(s.topic)+'" title="Topic: '+escHtml(s.topic)+'">'+escHtml(s.t)+'</a>'
       : s.macro? '<span class="edDMacro" title="Filled in by the game">'+escHtml(s.t)+'</span>' : escHtml(s.t)).join('');
@@ -144,9 +150,9 @@ const WgDial={
   async flow(topic){
     const box=this.box;
     if(!topic){ box.innerHTML='<div class="hint">Choose a topic in the List view (or a link anywhere) to see its flow.</div>'; return; }
-    box.innerHTML='<div class="hint">Reading '+escHtml(topic)+'…</div>';
+    wgHint(box, 'Reading '+topic+'…');
     let f;
-    try{ f=await this.E.ask('editDialogueFlow', {topic}); }catch(e){ box.innerHTML=this.err(e); return; }
+    try{ f=await this.E.ask('editDialogueFlow', {topic}); }catch(e){ wgHint(box, this.err(e)); return; }
     this._last=f.id;
     const rows=f.responses;
     // The choice tree: a response's options hold the responses answering them.
@@ -162,43 +168,40 @@ const WgDial={
     });
     const chips=r=>{
       const c=[];
-      r.addtopics.forEach(t=>c.push('<a class="edChip add" data-dtopic="'+escHtml(t)+'" title="AddTopic: the player learns it">+ '+escHtml(t)+'</a>'));
-      r.journal.forEach(j=>c.push('<a class="edChip quest" data-dtopic="'+escHtml(j.quest)+'" title="Sets the quest\'s journal index">📜 '+escHtml(j.quest)+' '+j.index+'</a>'));
-      r.sets.forEach(s=>c.push('<a class="edChip var" data-dflag="'+escHtml(s.name)+'" title="Sets a variable: who else reads it is in Flags">⚑ '+escHtml((s.target? s.target+'->' : '')+s.name)+'</a>'));
-      r.items.forEach(i=>c.push('<span class="edChip item" title="'+(i.verb==='add'? 'Gives' : 'Takes')+' an item">'+(i.verb==='add'? '＋' : '－')+' '+escHtml(i.item)+'</span>'));
-      if(r.goodbye) c.push('<span class="edChip bye" title="Ends the conversation">Goodbye</span>');
-      r.other.slice(0,6).forEach(o=>c.push('<span class="edChip" title="Called by its result script">'+escHtml(o)+'</span>'));
-      return c.length? '<div class="edChips">'+c.join('')+'</div>' : '';
+      r.addtopics.forEach(t=>c.push(wgEl('a',{class:'edChip add','data-dtopic':t,title:'AddTopic: the player learns it'},'+ '+t)));
+      r.journal.forEach(j=>c.push(wgEl('a',{class:'edChip quest','data-dtopic':j.quest,title:'Sets the quest\'s journal index'},'📜 '+j.quest+' '+j.index)));
+      r.sets.forEach(s=>c.push(wgEl('a',{class:'edChip var','data-dflag':s.name,title:'Sets a variable: who else reads it is in Flags'},'⚑ '+(s.target? s.target+'->' : '')+s.name)));
+      r.items.forEach(i=>c.push(wgEl('span',{class:'edChip item',title:(i.verb==='add'? 'Gives' : 'Takes')+' an item'},(i.verb==='add'? '＋' : '－')+' '+i.item)));
+      if(r.goodbye) c.push(wgEl('span',{class:'edChip bye',title:'Ends the conversation'},'Goodbye'));
+      r.other.slice(0,6).forEach(o=>c.push(wgEl('span',{class:'edChip',title:'Called by its result script'},o)));
+      return c.length? wgEl('div',{class:'edChips'},c) : null;
     };
-    const card=(r, depth)=>{
-      let h='<div class="edDCard'+(r.orphan? ' orphan' : '')+(this.E.isEditedInfo(r.id)? ' edited' : '')+(this.E.infoModified(r)? ' edMod' : '')+'" data-rid="'+escHtml(r.id)+'">'+
-        '<div class="edDHead"><b>#'+r.n+'</b><span class="from">'+escHtml(r.speaker)+'</span>'+
-        (r.gate!=null? '<span class="edChip gate" title="Said only after this choice">Choice '+r.gate+'</span>' : '')+
-        (r.orphan? '<span class="bad" title="Its predecessor is not in the topic: the engine reads it last">read last</span>' : '')+
-        '<span style="flex:1"></span><span class="from" title="'+escHtml(r.plugins.join(' > '))+'">'+escHtml(r.plugins[r.plugins.length-1]||'')+'</span>'+
-        '<button class="btn dim ic" data-dedit="'+escHtml(r.id)+'" title="Open it in the record dialog">✎</button></div>'+
-        (r.conditions.length? '<div class="edDCond">'+r.conditions.map(c=>'<div>if '+escHtml(c)+'</div>').join('')+'</div>' : '<div class="edDCond from">always (no conditions)</div>')+
-        '<div class="edDText">'+this.textHtml(r.segments)+'</div>'+chips(r);
-      if(r.choices.length && depth<6){
-        h+='<div class="edDChoices">';
-        for(const c of r.choices){
-          const ans=kids.get(r.id+':'+c.n)||[];
-          h+='<details class="edDChoice" open><summary><span class="edChip choice">'+c.n+'</span> '+escHtml(c.label)+' <span class="from">'+(ans.length? ans.length+' answer'+(ans.length===1?'':'s') : 'nothing answers it')+'</span></summary>'+
-            ans.map(a=>card(a, depth+1)).join('<div class="edDElse">else ↓</div>')+'</details>';
-        }
-        h+='</div>';
-      }
-      return h+'</div>';
-    };
+    const between=(list, sep)=>list.map((x,i)=>[i? sep() : null, x]);
+    const card=(r, depth)=>wgEl('div',{class:'edDCard'+(r.orphan? ' orphan' : '')+(this.E.isEditedInfo(r.id)? ' edited' : '')+(this.E.infoModified(r)? ' edMod' : ''),'data-rid':r.id},
+      wgEl('div',{class:'edDHead'},wgEl('b',null,'#'+r.n),wgEl('span',{class:'from'},r.speaker),
+        r.gate!=null? wgEl('span',{class:'edChip gate',title:'Said only after this choice'},'Choice '+r.gate) : null,
+        r.orphan? wgEl('span',{class:'bad',title:'Its predecessor is not in the topic: the engine reads it last'},'read last') : null,
+        wgEl('span',{style:'flex:1'}),wgEl('span',{class:'from',title:r.plugins.join(' > ')},r.plugins[r.plugins.length-1]||''),
+        wgEl('button',{class:'btn dim ic','data-dedit':r.id,title:'Open it in the record dialog'},'✎')),
+      r.conditions.length? wgEl('div',{class:'edDCond'},r.conditions.map(c=>wgEl('div',null,'if '+c))) : wgEl('div',{class:'edDCond from'},'always (no conditions)'),
+      wgEl('div',{class:'edDText'},this.textNodes(r.segments)), chips(r),
+      r.choices.length && depth<6? wgEl('div',{class:'edDChoices'},r.choices.map(c=>{
+        const ans=kids.get(r.id+':'+c.n)||[];
+        return wgEl('details',{class:'edDChoice',open:true},wgEl('summary',null,wgEl('span',{class:'edChip choice'},c.n),' '+c.label+' ',
+          wgEl('span',{class:'from'},ans.length? ans.length+' answer'+(ans.length===1?'':'s') : 'nothing answers it')),
+          between(ans.map(a=>card(a, depth+1)), ()=>wgEl('div',{class:'edDElse'},'else ↓')));
+      })) : null);
     const top=rows.filter(r=>!nested.has(r.id));
-    const edges=(list, dir)=>list.map(e=>'<a class="edChip '+e.kind+'" data-dtopic="'+escHtml(dir==='in'? e.from : e.to)+'" title="'+(e.kind==='addtopic'? 'AddTopic' : 'a hyperlinked word')+' (response '+escHtml(e.via)+')">'+escHtml(dir==='in'? e.from : e.to)+'</a>').join('');
-    box.innerHTML='<div class="edDTop"><b>'+escHtml(f.id)+'</b> <span class="from">'+escHtml(f.type||'')+' · '+rows.length+' response'+(rows.length===1?'':'s')+'</span>'+
-      '<span style="flex:1"></span><button class="btn sm" id="edDMapIt" title="This topic\'s neighbourhood as a map">Map it</button>'+
-      '<button class="btn sm" id="edDPlayIt" title="Rehearse it in the game\'s window">In game</button></div>'+
-      (f.into.length? '<div class="edDEdges"><span class="from">Led to from</span> '+edges(f.into,'in')+'</div>' : '')+
-      (f.outof.length? '<div class="edDEdges"><span class="from">Leads to</span> '+edges(f.outof,'out')+'</div>' : '')+
-      '<div class="hint">The engine tries these in order and says the first whose conditions all hold.</div>'+
-      (top.length? top.map(r=>card(r,0)).join('<div class="edDElse">else ↓</div>') : '<div class="hint">No responses.</div>');
+    const edges=(list, dir)=>list.map(e=>wgEl('a',{class:'edChip '+e.kind,'data-dtopic':dir==='in'? e.from : e.to,
+      title:(e.kind==='addtopic'? 'AddTopic' : 'a hyperlinked word')+' (response '+e.via+')'},dir==='in'? e.from : e.to));
+    wgSet(box,
+      wgEl('div',{class:'edDTop'},wgEl('b',null,f.id),' ',wgEl('span',{class:'from'},(f.type||'')+' · '+rows.length+' response'+(rows.length===1?'':'s')),
+        wgEl('span',{style:'flex:1'}),wgEl('button',{class:'btn sm',id:'edDMapIt',title:'This topic\'s neighbourhood as a map'},'Map it'),
+        wgEl('button',{class:'btn sm',id:'edDPlayIt',title:'Rehearse it in the game\'s window'},'In game')),
+      f.into.length? wgEl('div',{class:'edDEdges'},wgEl('span',{class:'from'},'Led to from'),' ',edges(f.into,'in')) : null,
+      f.outof.length? wgEl('div',{class:'edDEdges'},wgEl('span',{class:'from'},'Leads to'),' ',edges(f.outof,'out')) : null,
+      wgEl('div',{class:'hint'},'The engine tries these in order and says the first whose conditions all hold.'),
+      top.length? between(top.map(r=>card(r,0)), ()=>wgEl('div',{class:'edDElse'},'else ↓')) : wgEl('div',{class:'hint'},'No responses.'));
     this.wire(box);
     box.querySelector('#edDMapIt').onclick=()=>this.show('map', f.id);
     box.querySelector('#edDPlayIt').onclick=()=>this.show('play');
@@ -216,9 +219,9 @@ const WgDial={
   async map(topic){
     const box=this.box;
     if(!topic){ box.innerHTML='<div class="hint">Choose a topic first (List view, or a link).</div>'; return; }
-    box.innerHTML='<div class="hint">Reading the topics around '+escHtml(topic)+'… (the first map reads every topic once)</div>';
+    wgHint(box, 'Reading the topics around '+topic+'… (the first map reads every topic once)');
     let m;
-    try{ m=await this.E.ask('editDialogueMap', {topic, depth:this.depth}); }catch(e){ box.innerHTML=this.err(e); return; }
+    try{ m=await this.E.ask('editDialogueMap', {topic, depth:this.depth}); }catch(e){ wgHint(box, this.err(e)); return; }
     this._last=topic;
     /* Rings by depth, each as wide as its topics need (Static, 2026-11-02: "it gets crowded
        and unreadable"): a ring's length is its labels' widths, so a busy ring is a big one.
@@ -347,35 +350,36 @@ const WgDial={
     box.innerHTML='<div class="hint">Reading what the dialogue writes and tests…</div>';
     if(name){
       let f;
-      try{ f=await this.E.ask('editDialogueFlags', {name}); }catch(e){ box.innerHTML=this.err(e); return; }
-      const list=(rows, verb)=>rows.length? '<table class="edT"><tbody>'+rows.map(r=>
-        '<tr><td><a class="edDLink" data-dtopic="'+escHtml(r.topic)+'">'+escHtml(r.topic)+'</a></td><td class="from">'+escHtml(r.how)+'</td>'+
-        '<td class="edWrapCell">'+escHtml(r.text)+'</td><td><button class="btn dim ic" data-dedit="'+escHtml(r.id)+'" title="Open the response">✎</button></td></tr>').join('')+'</tbody></table>'
-        : '<div class="hint">Nothing in the dialogue '+verb+' it'+(verb==='writes'? ' (a script may)' : '')+'.</div>';
-      box.innerHTML='<div class="edDTop"><button class="btn sm" id="edDFlagsBack">‹ All flags</button> <b>'+escHtml(f.name)+'</b> <span class="from">'+escHtml(f.kind)+'</span></div>'+
-        '<div class="orisec">Written by ('+f.writers.length+')</div>'+list(f.writers, 'writes')+
-        '<div class="orisec">Tested by ('+f.readers.length+')</div>'+list(f.readers, 'tests');
+      try{ f=await this.E.ask('editDialogueFlags', {name}); }catch(e){ wgHint(box, this.err(e)); return; }
+      const list=(rows, verb)=>rows.length? wgEl('table',{class:'edT'},wgEl('tbody',null,rows.map(r=>wgEl('tr',null,
+        wgEl('td',null,wgEl('a',{class:'edDLink','data-dtopic':r.topic},r.topic)),wgEl('td',{class:'from'},r.how),wgEl('td',{class:'edWrapCell'},r.text),
+        wgEl('td',null,wgEl('button',{class:'btn dim ic','data-dedit':r.id,title:'Open the response'},'✎'))))))
+        : wgEl('div',{class:'hint'},'Nothing in the dialogue '+verb+' it'+(verb==='writes'? ' (a script may)' : '')+'.');
+      wgSet(box, wgEl('div',{class:'edDTop'},wgEl('button',{class:'btn sm',id:'edDFlagsBack'},'‹ All flags'),' ',wgEl('b',null,f.name),' ',wgEl('span',{class:'from'},f.kind)),
+        wgEl('div',{class:'orisec'},'Written by ('+f.writers.length+')'),list(f.writers, 'writes'),
+        wgEl('div',{class:'orisec'},'Tested by ('+f.readers.length+')'),list(f.readers, 'tests'));
       box.querySelector('#edDFlagsBack').onclick=()=>this.flags();
       this.wire(box);
       return;
     }
     let r;
-    try{ r=await this.E.ask('editDialogueFlags', {}); }catch(e){ box.innerHTML=this.err(e); return; }
+    try{ r=await this.E.ask('editDialogueFlags', {}); }catch(e){ wgHint(box, this.err(e)); return; }
     const all=r.flags;
     const draw=q=>{
       const f=q.trim().toLowerCase();
       const rows=all.filter(x=>!f || x.name.toLowerCase().includes(f) || x.kind.includes(f));
-      return '<table class="edT"><thead><tr><th>Kind</th><th>Name</th><th title="Responses that set it">Written</th><th title="Responses whose conditions test it">Tested</th></tr></thead><tbody>'+
-        rows.slice(0,800).map(x=>'<tr data-dflag="'+escHtml(x.name)+'" class="'+(x.writers&&!x.readers? 'edDWOnly' : !x.writers&&x.readers? 'edDROnly' : '')+'" title="'+
-          (x.writers&&!x.readers? 'Set, and nothing in the dialogue tests it' : !x.writers&&x.readers? 'Tested, and nothing in the dialogue sets it (a script may)' : 'Set in one place, tested in another')+'">'+
-          '<td class="from">'+escHtml(x.kind)+'</td><td>'+escHtml(x.name)+'</td><td class="num">'+x.writers+'</td><td class="num">'+x.readers+'</td></tr>').join('')+'</tbody></table>'+
-        (rows.length>800? '<div class="hint">'+(rows.length-800)+' more - filter to narrow.</div>' : '');
+      return [wgEl('table',{class:'edT'},wgEl('thead',null,wgEl('tr',null,wgEl('th',null,'Kind'),wgEl('th',null,'Name'),
+          wgEl('th',{title:'Responses that set it'},'Written'),wgEl('th',{title:'Responses whose conditions test it'},'Tested'))),
+        wgEl('tbody',null,rows.slice(0,800).map(x=>wgEl('tr',{'data-dflag':x.name,class:x.writers&&!x.readers? 'edDWOnly' : !x.writers&&x.readers? 'edDROnly' : '',
+          title:x.writers&&!x.readers? 'Set, and nothing in the dialogue tests it' : !x.writers&&x.readers? 'Tested, and nothing in the dialogue sets it (a script may)' : 'Set in one place, tested in another'},
+          wgEl('td',{class:'from'},x.kind),wgEl('td',null,x.name),wgEl('td',{class:'num'},x.writers),wgEl('td',{class:'num'},x.readers))))),
+        rows.length>800? wgEl('div',{class:'hint'},(rows.length-800)+' more - filter to narrow.') : null];
     };
-    box.innerHTML='<div class="edDTop"><b>Flags</b> <span class="from">'+all.length+' names the dialogue writes or tests - the links between trees that never name each other</span></div>'+
-      '<input class="fld" id="edDFlagFilter" placeholder="Filter: a name, or variable / journal / item / dead" spellcheck="false"><div id="edDFlagList">'+draw('')+'</div>';
+    wgSet(box, wgEl('div',{class:'edDTop'},wgEl('b',null,'Flags'),' ',wgEl('span',{class:'from'},all.length+' names the dialogue writes or tests - the links between trees that never name each other')),
+      wgEl('input',{class:'fld',id:'edDFlagFilter',placeholder:'Filter: a name, or variable / journal / item / dead',spellcheck:'false'}),wgEl('div',{id:'edDFlagList'},draw('')));
     const fi=box.querySelector('#edDFlagFilter'), lst=box.querySelector('#edDFlagList');
     const wireRows=()=>lst.querySelectorAll('tr[data-dflag]').forEach(tr=>tr.onclick=()=>this.flags(tr.dataset.dflag));
-    fi.oninput=()=>{ lst.innerHTML=draw(fi.value); wireRows(); };
+    fi.oninput=()=>{ wgSet(lst, draw(fi.value)); wireRows(); };
     fi.onkeydown=e=>e.stopPropagation();
     wireRows();
   },

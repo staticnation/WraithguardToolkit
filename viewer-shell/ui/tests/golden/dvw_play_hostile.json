@@ -1,0 +1,1732 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop edVec"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edPSpeaker",
+     "list": "edPNpcs",
+     "placeholder": "Talk to: an NPC or creature id",
+     "spellcheck": "false",
+     "title": "Who the player talks to"
+    },
+    "p": {
+     "value": "<b data-hostile=\"1\">x</b>",
+     "checked": false
+    }
+   },
+   {
+    "t": "datalist",
+    "a": {
+     "id": "edPNpcs"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one\nline two",
+       "selected": false
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "label",
+    "a": {
+     "class": "from",
+     "title": "The NPC's disposition: responses needing more are not said"
+    },
+    "c": [
+     "Disp ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edPDisp",
+       "max": "100",
+       "min": "0",
+       "style": "width: 56px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "50",
+       "checked": false
+      }
+     }
+    ]
+   },
+   {
+    "t": "label",
+    "a": {
+     "class": "from",
+     "title": "Skip responses with conditions only the running game knows, rather than assuming they hold"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "edPStrict",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": false
+      }
+     },
+     " Strict"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "id": "edPGreet",
+     "title": "Start the conversation: their greeting"
+    },
+    "c": [
+     "Talk"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "edDTop edVec"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "class": "from",
+     "title": "Where the conversation is: responses for one cell (and NotCell) are checked against it"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "id": "edPCellFrom",
+     "style": "max-width: 150px;"
+    },
+    "p": {
+     "value": "set"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "set",
+       "selected": true
+      },
+      "c": [
+       "Chosen"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "current",
+       "selected": false
+      },
+      "c": [
+       "The Preview's cell"
+      ]
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "npc",
+       "selected": false
+      },
+      "c": [
+       "Where they are"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "fld",
+     "id": "edPCell",
+     "list": "edPCells",
+     "placeholder": "Any cell (assumed to fit)",
+     "spellcheck": "false",
+     "style": "max-width: 220px;"
+    },
+    "p": {
+     "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "checked": false
+    }
+   },
+   {
+    "t": "datalist",
+    "a": {
+     "id": "edPCells"
+    },
+    "c": [
+     {
+      "t": "option",
+      "p": {
+       "value": "\" data-hostile=\"1\" x=\"",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "' data-hostile='1' x='",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "</td></tr></table></div><td data-hostile=\"1\">",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<b data-hostile=\"1\">x</b>",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "<script data-hostile=\"1\">1</script>",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "a&b&amp;c&#60;",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "javascript:void(0)//",
+       "selected": false
+      }
+     },
+     {
+      "t": "option",
+      "p": {
+       "value": "line one\nline two",
+       "selected": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "edPState"
+  },
+  "c": [
+   {
+    "t": "summary",
+    "c": [
+     "The player and the game ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "id": "edPStateSum"
+      },
+      "c": [
+       "- \" data-hostile=\"1\" x=\", ' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDTop edVec"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Sex",
+       {
+        "t": "select",
+        "a": {
+         "class": "fld",
+         "id": "edPSex"
+        },
+        "p": {
+         "value": "Any"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "Any",
+           "selected": true
+          },
+          "c": [
+           "Any"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "Male",
+           "selected": false
+          },
+          "c": [
+           "Male"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "Female",
+           "selected": false
+          },
+          "c": [
+           "Female"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Race ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "edPRace",
+         "list": "edPRaces",
+         "placeholder": "Any",
+         "style": "width: 110px;"
+        },
+        "p": {
+         "value": "\" data-hostile=\"1\" x=\"",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "datalist",
+      "a": {
+       "id": "edPRaces"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "<b data-hostile=\"1\">x</b>",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "\" data-hostile=\"1\" x=\"",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "' data-hostile='1' x='",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "</td></tr></table></div><td data-hostile=\"1\">",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<script data-hostile=\"1\">1</script>",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "a&b&amp;c&#60;",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "javascript:void(0)//",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "line one\nline two",
+         "selected": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Faction ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "edPFaction",
+         "list": "edPFactions",
+         "placeholder": "None set",
+         "style": "width: 130px;"
+        },
+        "p": {
+         "value": "' data-hostile='1' x='",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "datalist",
+      "a": {
+       "id": "edPFactions"
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "<b data-hostile=\"1\">x</b>",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "\" data-hostile=\"1\" x=\"",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "' data-hostile='1' x='",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "</td></tr></table></div><td data-hostile=\"1\">",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "<script data-hostile=\"1\">1</script>",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "a&b&amp;c&#60;",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "javascript:void(0)//",
+         "selected": false
+        }
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "line one\nline two",
+         "selected": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "from",
+       "title": "The player's rank in that faction"
+      },
+      "c": [
+       "Rank ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "edPRank",
+         "max": "9",
+         "min": "0",
+         "style": "width: 50px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "from"
+      },
+      "c": [
+       "Level ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "edPLevel",
+         "min": "1",
+         "style": "width: 56px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "from",
+       "title": "The speaker's rank in their faction; empty: their record's"
+      },
+      "c": [
+       "Their rank ",
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "id": "edPNpcRank",
+         "max": "9",
+         "min": "0",
+         "placeholder": "theirs",
+         "style": "width: 60px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "edDTop edVec"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "from",
+       "title": "Quests, items and deaths not set are at 0, as when a game starts; off, they are only assumed"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "edPNew",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " New game"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edPSave",
+       "title": "The player, globals and quest indexes from an OpenMW save"
+      },
+      "c": [
+       "From a save…"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edPGlobals",
+       "title": "Globals and quest indexes: the Scripts panel's game state, shared"
+      },
+      "c": [
+       "Globals and journal…"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "id": "edPGameSum"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mwDlg"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "mwDlgL"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "mwDlgName",
+       "id": "edPName"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "mwDlgLog",
+       "id": "edPLog"
+      },
+      "c": [
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<b data-hostile=\"1\">x</b>",
+           "title": "Topic: <b data-hostile=\"1\">x</b>"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "<b data-hostile=\"1\">x</b>",
+           "title": "<b data-hostile=\"1\">x</b> #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\"> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n<img src=x onerror=\"1\" data-hostile=\"1\">\n\nAssumed to hold (only the game knows):\n<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "Topic: <img src=x onerror=\"1\" data-hostile=\"1\">"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         },
+         " ",
+         {
+          "t": "span",
+          "a": {
+           "class": "mwAssumed",
+           "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          },
+          "c": [
+           "⚠ 1 assumed"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\" ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 2"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\"",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "\" data-hostile=\"1\" x=\"",
+           "title": "Topic: \" data-hostile=\"1\" x=\""
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "\" data-hostile=\"1\" x=\"",
+           "title": "\" data-hostile=\"1\" x=\" #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n' data-hostile='1' x='\n\nAssumed to hold (only the game knows):\n' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "' data-hostile='1' x='",
+           "title": "Topic: ' data-hostile='1' x='"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "' data-hostile='1' x='",
+           "title": "' data-hostile='1' x=' #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         },
+         " ",
+         {
+          "t": "span",
+          "a": {
+           "class": "mwAssumed",
+           "title": "' data-hostile='1' x='"
+          },
+          "c": [
+           "⚠ 1 assumed"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\"> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "Topic: </td></tr></table></div><td data-hostile=\"1\">"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "</td></tr></table></div><td data-hostile=\"1\"> #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 2"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n<script data-hostile=\"1\">1</script>\n\nAssumed to hold (only the game knows):\n<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "<script data-hostile=\"1\">1</script>",
+           "title": "Topic: <script data-hostile=\"1\">1</script>"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "<script data-hostile=\"1\">1</script>",
+           "title": "<script data-hostile=\"1\">1</script> #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         },
+         " ",
+         {
+          "t": "span",
+          "a": {
+           "class": "mwAssumed",
+           "title": "<script data-hostile=\"1\">1</script>"
+          },
+          "c": [
+           "⚠ 1 assumed"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\n&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "Topic: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "a&b&amp;c&#60; ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 1"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\na&b&amp;c&#60;\n\nAssumed to hold (only the game knows):\na&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "a&b&amp;c&#60;",
+           "title": "Topic: a&b&amp;c&#60;"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "a&b&amp;c&#60;",
+           "title": "a&b&amp;c&#60; #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         },
+         " ",
+         {
+          "t": "span",
+          "a": {
+           "class": "mwAssumed",
+           "title": "a&b&amp;c&#60;"
+          },
+          "c": [
+           "⚠ 1 assumed"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "javascript:void(0)// ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "- choice 2"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\njavascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "javascript:void(0)//",
+           "title": "Topic: javascript:void(0)//"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "javascript:void(0)//",
+           "title": "javascript:void(0)// #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwSys"
+        },
+        "c": [
+         "Your journal has been updated."
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwHead"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwLine",
+         "title": "Its conditions:\nline one\nline two\n\nAssumed to hold (only the game knows):\nline one\nline two"
+        },
+        "c": [
+         "line one line two",
+         {
+          "t": "a",
+          "a": {
+           "class": "edDLink",
+           "data-dtopic": "line one\nline two",
+           "title": "Topic: line one\nline two"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "edDMacro",
+           "title": "Filled in by the game"
+          },
+          "c": [
+           "line one line two"
+          ]
+         },
+         " ",
+         {
+          "t": "a",
+          "a": {
+           "class": "mwEdit",
+           "data-dedit": "line one\nline two",
+           "title": "line one\nline two #2 - open it"
+          },
+          "c": [
+           "✎"
+          ]
+         },
+         " ",
+         {
+          "t": "span",
+          "a": {
+           "class": "mwAssumed",
+           "title": "line one\nline two"
+          },
+          "c": [
+           "⚠ 1 assumed"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "div",
+        "a": {
+         "class": "mwChoices"
+        },
+        "c": [
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "0",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "<b data-hostile=\"1\">x</b>"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "1",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "<img src=x onerror=\"1\" data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "2",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "\" data-hostile=\"1\" x=\""
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "3",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "' data-hostile='1' x='"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "4",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "</td></tr></table></div><td data-hostile=\"1\">"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "5",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "<script data-hostile=\"1\">1</script>"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "6",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "7",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "a&b&amp;c&#60;"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "8",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "javascript:void(0)//"
+          ]
+         },
+         {
+          "t": "a",
+          "a": {
+           "class": "mwChoice",
+           "data-pchoice": "9",
+           "data-ptopicc": "line one\nline two"
+          },
+          "c": [
+           "line one line two"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "mwDlgR"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "mwDlgTopics",
+       "id": "edPTopics"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "' data-hostile='1' x='"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "a&b&amp;c&#60;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "javascript:void(0)//"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "mwTopic",
+         "data-ptopic": "line one\nline two"
+        },
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "mwDlgBye"
+      },
+      "c": [
+       {
+        "t": "button",
+        "a": {
+         "class": "mwBtn",
+         "id": "edPBye"
+        },
+        "c": [
+         "Goodbye"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

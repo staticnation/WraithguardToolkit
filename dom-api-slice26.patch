@@ -1,0 +1,6463 @@
+Suggested-Commit: Tests: the Dialogue window's switch, Flow and Map hostile names and golden DOM, before their markup is converted
+
+diff -ruN cltree25/CHANGELOG.md cltree26/CHANGELOG.md
+--- a/CHANGELOG.md	2026-12-03 00:16:27.128323634 +0000
++++ b/CHANGELOG.md	2026-12-03 00:16:27.197539329 +0000
+@@ -126,6 +126,14 @@
+   list is a constant, and the record-type boxes). The sweep finds nothing in any of its modes; ids 59, script keys 8,
+   as before. `boot.js` not run here.
+ 
++- **Slice 26: tests only, the Dialogue window's view switch, Flow and Map before they are converted**
++  (`52_wg_dialogue_views.js`). `dialogue_views_dom.test.js` (new) holds 15 golden files made on the string-built
++  code: the view switch, a Flow with every kind of chip, choices and their answers, an orphan, an edited and a
++  modified response, the edges, empty, one response, no topic, the reading line and the error; the Map with every
++  node and edge kind, two steps out and capped, alone, no topic, reading and error; each also with the ten hostile
++  strings in every field the engine sends, shown whole as text. It passes on the old code: no hole found. Nothing
++  is converted, so the baseline stays at 97. The Flags and In game views follow. `boot.js` not run here.
++
+ ## 5.0.7
+ 
+ ### Fixed
+diff -ruN cltree25/viewer-shell/DOM-API-PLAN.md cltree26/viewer-shell/DOM-API-PLAN.md
+--- a/viewer-shell/DOM-API-PLAN.md	2026-12-02 23:35:35.657936717 +0000
++++ b/viewer-shell/DOM-API-PLAN.md	2026-12-03 00:02:49.932424040 +0000
+@@ -18,7 +18,7 @@
+ 
+    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-12-01 |
+    |---|---|
+-   | `node editor/run.js` | `119 test file(s), 0 failed` (about 20 s) |
++   | `node editor/run.js` | `120 test file(s), 0 failed` (about 20 s) |
+    | `node html_sinks.js` | `html sinks: 97 places, none new` |
+    | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 566 times in `tag dq sq ent`, 650 in `url`; `sinks reached: 16 of 126 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
+    | `node sink_inventory.js` | the tables under **State of play** |
+@@ -334,7 +334,7 @@
+ 
+ ## Next, in this order
+ 
+-**Next: Phase 3** (below; slices 13 to 23 are in (18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
++**Next: Phase 3** (below; slices 13 to 23 are in (18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text; 26 is tests only for the Dialogue window's switch, Flow and Map): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
+ 
+ **Phase 1.** Slice 1 is done (above). **0b (optional,
+ needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
+@@ -501,3 +501,4 @@
+ | 23 | 2026-12-02 | Tests only, Phase 3 "cover first": the Tools page (`61_wg_tools.js`, 24 places) through `editor/tools_dom.test.js` (54 golden files `tools_*`, made on the string code: the Mesh optimizer's table, "more" line, empty, error and not-written lines; Check meshes' table with guesses, sound, none, error and not-written; the Merge settings form and Your mods list; Merge to master's and tes3cmd's plugin lists; tes3cmd's record changes with kind chips, filter, undone and the 2000 cap; Journal quests and stages; Save Check's dependency lines; the masters list; Backups; Lint's chips and warnings; each with its hostile variant through `H.inert`; wiring checks). Passes on the old code, no hole found; the JSON answers go through the harness engine so the sweep taints them. A change's `kind` (tes3cmd) and a Mesh optimizer row's numbers are the engine's own words and numbers, which the old code writes unescaped: the test keeps them to the engine's vocabulary, as the `data-c` note in Phase 2 does | 0 | 119 |
+ | 24 | 2026-12-02 | The Tools page's Mesh optimizer (`61_wg_tools.js` `moRun`, `moDraw`, `moWrite`: error line, the table, the "more" line, the not-written lines), Check meshes (`mcRun`, `mcDraw`, `mcWrite`: error, the empty line, the table with each fault and its guess mark, not-written) and Merge settings (`mergeMine` select, `mergeOpen` form) built with calls; the 54 `tools_*` golden files of slice 23 unchanged | 9 | 110 |
+ | 25 | 2026-12-02 | The rest of the Tools page's dynamic markup (`61_wg_tools.js`): the Merge to master and tes3cmd plugin lists (`m2Draw`, `t3Draw`), tes3cmd's results (`t3ResDraw`: the plugin select, the kind chips, the changes table and its "more" line), the Journal (`drawQuests`; `showQuest`'s stages with their conditions, effects, Also sets links and Set by rows), Save Check's dependency lines, the masters list, Backups and Lint (`drawLint`: chips, the empty line, each warning) built with calls; the 54 `tools_*` golden files unchanged. Two places stay in the file, both the page's own fixed text: the whole-page template in `build` (its Tools list is the constant `TOOLS`) and the record-type boxes in `obInit` (the constant `OB_TYPES`) | 13 | 97 |
++| 26 | 2026-12-02 | Tests only, Phase 3 "cover first": the Dialogue window's view switch, Flow and Map (`52_wg_dialogue_views.js`: `attach`, `flow`, `map`) through `editor/dialogue_views_dom.test.js` (15 golden files `dvw_*`, made on the string code: the switch, a Flow with every chip kind, choices and answers, an orphan, an edited and a modified response, the edges, empty, one response, no topic, reading, error; the Map with every node and edge kind, two steps and capped, alone, no topic, reading, error; each with its hostile variant through `H.inert`; wiring checks). Passes on the old code, no hole found. Left for slice 27: the Flags view and the In game view (8 places); `err` and `textHtml` are shared helpers that return markup, so the conversion changes their callers together | 0 | 97 |
+diff -ruN cltree25/viewer-shell/ui/tests/editor/dialogue_views_dom.test.js cltree26/viewer-shell/ui/tests/editor/dialogue_views_dom.test.js
+--- a/viewer-shell/ui/tests/editor/dialogue_views_dom.test.js	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/editor/dialogue_views_dom.test.js	2026-12-03 00:02:49.932424040 +0000
+@@ -0,0 +1,114 @@
++/* The Dialogue window's other views (src/52_wg_dialogue_views.js): the view switch, the Flow's cards, chips, choices
++   and edges, the Map's drawing and header, and their reading and error lines, kept as golden files made on the
++   string-built code (DOM API slice 26: tests only; the Flags and In game views follow in slice 27); and every string
++   the engine sends (topic ids, speakers, conditions, the line's words and links, quests, variables, items, plugins,
++   map labels, an error) shown as text whatever it holds. */
++'use strict';
++const { page } = require('./harness');
++const G = require('../golden/golden');
++const H = require('../golden/hostile');
++const L = { layout: true };
++const HS = H.HOSTILE.map((h) => h.text);
++
++module.exports = async (t) => {
++  const { w, d } = page({ modules: ['src/52_wg_dialogue_views.js'], html: '<div id="dial"><div class="orihead"><span style="flex:1"></span></div><div class="oribody"></div></div>' });
++  w.eval('if (typeof WgDial === "undefined") var WgDial = window.WgDial;');
++  const D = w.WgDial;
++  const golden = (name, shape) => { const bad = G.check(name, shape); t.ok(bad === null, bad); };
++  const state = { flow: null, map: { centre: 't:rumors', capped: false, nodes: [{ id: 't:rumors', label: 'Rumors', depth: 0, kind: 'topic' }], edges: [] }, fail: null, edited: new Set(), modified: new Set() };
++  const asked = [];
++  const E = { dial: d.getElementById('dial'), ask: async (k, b) => { asked.push([k, b]); if (state.fail) throw new Error(state.fail); return k === 'editDialogueFlow' ? state.flow : state.map; },
++    isEditedInfo: (id) => state.edited.has(id), infoModified: (r) => state.modified.has(r.id), openRecord: (...a) => { E.opened = a; } };
++  D.attach(E);
++  const box = () => d.getElementById('edDialView');
++  const flow = async (f, topic) => { state.fail = null; state.flow = f; await D.show('flow', topic || 'Rumors'); return box(); };
++  const map = async (m, topic, depth) => { state.fail = null; state.map = m; D.depth = depth || 1; await D.show('map', topic || 'Rumors'); return box(); };
++
++  golden('dvw_switch', G.sigOf(d.getElementById('edDialViews'), L));
++
++  // ---- Flow
++  const resp = (o) => Object.assign({ id: 'r1', n: 1, speaker: 'Fargoth', gate: null, orphan: false, plugins: ['Morrowind.esm', 'Mod.esp'], conditions: ['Dead = 0', 'Journal A >= 5'],
++    segments: [{ t: 'Hello, ' }, { t: '%PCName', macro: true }, { t: ', ask me about ' }, { t: 'Rumors', topic: 'Rumors' }, { t: '.' }],
++    choices: [], addtopics: [], journal: [], sets: [], items: [], goodbye: false, other: [] }, o);
++  const ordinary = {
++    id: 'Rumors', type: 'Topic',
++    responses: [
++      resp({ id: 'r1', n: 1, choices: [{ n: 1, label: 'Yes' }, { n: 2, label: 'No' }, { n: 3, label: 'Maybe' }], addtopics: ['Fargoth', 'Seyda Neen'], journal: [{ quest: 'A1_1_FindSpymaster', index: 10 }],
++        sets: [{ name: 'myVar', target: 'fargoth' }, { name: 'plain', target: '' }], items: [{ verb: 'add', item: 'gold_001' }, { verb: 'remove', item: 'ring_a' }], goodbye: true, other: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] }),
++      resp({ id: 'r2', n: 2, gate: 1, speaker: '', conditions: [], segments: [{ t: 'Good.' }], plugins: [] }),
++      resp({ id: 'r3', n: 3, gate: 1, conditions: ['x'], segments: [] }),
++      resp({ id: 'r4', n: 4, gate: 2, orphan: true, conditions: ['y'] }),
++      resp({ id: 'r5', n: 5, conditions: [] }),
++    ],
++    into: [{ from: 'Greeting 1', to: 'Rumors', kind: 'addtopic', via: 'r9' }, { from: 'Seyda', to: 'Rumors', kind: 'link', via: 'r8' }],
++    outof: [{ from: 'Rumors', to: 'Fargoth', kind: 'addtopic', via: 'r1' }],
++  };
++  state.edited.add('r2'); state.modified.add('r3');
++  golden('dvw_flow', G.sigOf(await flow(ordinary), L));
++  t.ok(box().querySelectorAll('.edDCard').length === 5 && box().querySelectorAll('details.edDChoice').length === 3, 'a card for each response, a branch for each choice');
++  t.ok(D._last === 'Rumors', 'the topic is remembered');
++  box().querySelector('[data-dedit="r2"]').onclick({ stopPropagation() {} });
++  t.ok(E.opened && E.opened[0] === 'INFO' && E.opened[1] === 'r2', 'the edit button opens the response');
++  const n0 = asked.length;
++  box().querySelector('#edDMapIt').onclick();
++  t.ok(asked[asked.length - 1][0] === 'editDialogueMap' && asked.length === n0 + 1, 'Map it asks for the map');
++  await new Promise((r) => setTimeout(r, 10));
++  await flow(ordinary);
++  golden('dvw_flow_empty', G.sigOf(await flow({ id: 'Lonely', type: '', responses: [], into: [], outof: [] }, 'Lonely'), L));
++  golden('dvw_flow_one', G.sigOf(await flow({ id: 'Solo', type: 'Greeting', responses: [resp({})], into: [], outof: [] }, 'Solo'), L));
++  golden('dvw_flow_notopic', G.sigOf(await (async () => { E._dialSel = ''; D._last = ''; D.view = 'flow'; await D.flow(''); return box(); })(), L));
++  D._last = 'Rumors';
++  // The reading line is there until the answer comes.
++  state.fail = null; state.flow = ordinary;
++  const pend = D.flow('Rumors & <b>more</b>');
++  golden('dvw_flow_reading', G.sigOf(box(), L));
++  await pend;
++  golden('dvw_flow_error', G.sigOf((state.fail = 'Wraithguard answered 400: no such topic', await D.flow('Gone'), box()), L));
++  t.ok(/no such topic/.test(box().textContent) && !/answered 400/.test(box().textContent), 'the error said, without the status');
++  state.fail = null;
++  // Every string from the engine is text.
++  for (const h of H.HOSTILE) {
++    const x = h.text;
++    const f = { id: x, type: x, into: [{ from: x, to: x, kind: 'link', via: x }], outof: [{ from: x, to: x, kind: 'addtopic', via: x }],
++      responses: [resp({ id: x, speaker: x, plugins: [x, x], conditions: [x], segments: [{ t: x }, { t: x, topic: x }, { t: x, macro: true }],
++        choices: [{ n: 1, label: x }], addtopics: [x], journal: [{ quest: x, index: 1 }], sets: [{ name: x, target: x }], items: [{ verb: 'add', item: x }], other: [x] }),
++        resp({ id: x + '2', gate: 1, speaker: x, conditions: [x], segments: [{ t: x }] })] };
++    H.inert(t, 'flow, ' + h.id, await flow(f, x), [x]);
++    state.fail = x; await D.flow(x); H.inert(t, 'flow error, ' + h.id, box(), [x]); state.fail = null;
++    state.fail = null; const p2 = D.flow(x); H.inert(t, 'flow reading, ' + h.id, box(), [x]); await p2;
++  }
++  golden('dvw_flow_hostile', G.sigOf(await flow({ id: HS[0], type: HS[1], into: HS.map((x) => ({ from: x, to: HS[0], kind: 'link', via: x })), outof: HS.map((x) => ({ from: HS[0], to: x, kind: 'addtopic', via: x })),
++    responses: HS.map((x, i) => resp({ id: x, n: i + 1, speaker: x, plugins: [x], conditions: [x], segments: [{ t: x }, { t: x, topic: x }, { t: x, macro: true }], choices: i === 0 ? [{ n: 1, label: x }] : [], gate: i === 1 ? 1 : null,
++      addtopics: [x], journal: [{ quest: x, index: i }], sets: [{ name: x, target: x }], items: [{ verb: i % 2 ? 'add' : 'remove', item: x }], other: [x] })) }, HS[0]), L));
++
++  // ---- Map
++  const nodes = [{ id: 't:rumors', label: 'Rumors', depth: 0, kind: 'topic', responses: 4 }, { id: 't:fargoth', label: 'Fargoth', depth: 1, kind: 'topic', responses: 1 }, { id: 'q:A1', label: 'A1_1_FindSpymaster_with_a_very_long_name', depth: 1, kind: 'quest' },
++    { id: 'v:myvar', label: 'myVar', depth: 1, kind: 'var' }, { id: 't:far', label: 'Far away', depth: 2, kind: 'topic', responses: 0 }, { id: 't:other', label: 'Another', depth: 2, kind: 'topic' }];
++  const edges = [{ from: 't:rumors', to: 't:fargoth', kind: 'addtopic' }, { from: 't:fargoth', to: 't:rumors', kind: 'link' }, { from: 't:rumors', to: 'q:A1', kind: 'quest' }, { from: 't:rumors', to: 'v:myvar', kind: 'sets' }, { from: 't:far', to: 'v:myvar', kind: 'reads' }, { from: 't:fargoth', to: 't:far', kind: 'link' }, { from: 't:fargoth', to: 't:gone', kind: 'link' }];
++  golden('dvw_map', G.sigOf(await map({ centre: 't:rumors', capped: false, nodes, edges }), L));
++  golden('dvw_map_depth2_capped', G.sigOf(await map({ centre: 't:rumors', capped: true, nodes, edges }, 'Rumors', 2), L));
++  t.ok(d.getElementById('edDDepth').checked === true, 'two steps ticked');
++  golden('dvw_map_alone', G.sigOf(await map({ centre: 't:rumors', capped: false, nodes: [nodes[0]], edges: [] }, 'Rumors'), L));
++  golden('dvw_map_notopic', G.sigOf(await (async () => { D._last = ''; D.view = 'map'; await D.map(''); return box(); })(), L));
++  D._last = 'Rumors';
++  state.fail = null; state.map = { centre: 't:rumors', capped: false, nodes, edges };
++  const pm = D.map('Rumors & <i>x</i>');
++  golden('dvw_map_reading', G.sigOf(box(), L));
++  await pm;
++  golden('dvw_map_error', G.sigOf((state.fail = 'Wraithguard answered 400: topic not found', await D.map('Gone'), box()), L));
++  state.fail = null;
++  const g0 = (await map({ centre: 't:rumors', capped: false, nodes, edges })).querySelector('g[data-nid="t:fargoth"]');
++  const before = asked.length; g0.ondblclick();
++  t.ok(asked[asked.length - 1][0] === 'editDialogueFlow' && asked.length === before + 1, 'a double click opens its flow');
++  state.flow = ordinary; await new Promise((r) => setTimeout(r, 10));
++  for (const h of H.HOSTILE) {
++    const x = h.text;
++    const m = { centre: 't:' + x, capped: true, nodes: [{ id: 't:' + x, label: x, depth: 0, kind: 'topic', responses: 2 }, { id: 'q:' + x, label: x, depth: 1, kind: 'quest' }, { id: 'v:' + x, label: x, depth: 1, kind: 'var' }, { id: 't:b' + x, label: x + x, depth: 2, kind: 'topic' }],
++      edges: [{ from: 't:' + x, to: 'q:' + x, kind: 'quest' }, { from: 'v:' + x, to: 't:' + x, kind: 'reads' }, { from: 't:b' + x, to: 'v:' + x, kind: 'sets' }] };
++    H.inert(t, 'map, ' + h.id, await map(m, x), [x]);
++    state.fail = x; await D.map(x); H.inert(t, 'map error, ' + h.id, box(), [x]); state.fail = null;
++    state.map = m; const p3 = D.map(x); H.inert(t, 'map reading, ' + h.id, box(), [x]); await p3;
++  }
++  golden('dvw_map_hostile', G.sigOf(await map({ centre: 't:' + HS[0], capped: true, nodes: HS.map((x, i) => ({ id: (i % 3 === 0 ? 't:' : i % 3 === 1 ? 'q:' : 'v:') + x, label: x, depth: i === 0 ? 0 : 1 + (i % 2), kind: i % 3 === 0 ? 'topic' : i % 3 === 1 ? 'quest' : 'var', responses: i })),
++    edges: HS.slice(1).map((x, i) => ({ from: 't:' + HS[0], to: (( i + 1) % 3 === 0 ? 't:' : (i + 1) % 3 === 1 ? 'q:' : 'v:') + x, kind: ['addtopic', 'link', 'quest', 'sets', 'reads'][i % 5] })) }, HS[0]), L));
++};
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow.json cltree26/viewer-shell/ui/tests/golden/dvw_flow.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow.json	2026-12-03 00:02:49.932424040 +0000
+@@ -0,0 +1,916 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Rumors"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Topic · 5 responses"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDMapIt",
++     "title": "This topic's neighbourhood as a map"
++    },
++    "c": [
++     "Map it"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDPlayIt",
++     "title": "Rehearse it in the game's window"
++    },
++    "c": [
++     "In game"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDEdges"
++  },
++  "c": [
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Led to from"
++    ]
++   },
++   " ",
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "Greeting 1",
++     "title": "AddTopic (response r9)"
++    },
++    "c": [
++     "Greeting 1"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "Seyda",
++     "title": "a hyperlinked word (response r8)"
++    },
++    "c": [
++     "Seyda"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDEdges"
++  },
++  "c": [
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Leads to"
++    ]
++   },
++   " ",
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "Fargoth",
++     "title": "AddTopic (response r1)"
++    },
++    "c": [
++     "Fargoth"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "The engine tries these in order and says the first whose conditions all hold."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "r1"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#1"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "Fargoth"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "Morrowind.esm > Mod.esp"
++      },
++      "c": [
++       "Mod.esp"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "r1",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if Dead = 0"
++      ]
++     },
++     {
++      "t": "div",
++      "c": [
++       "if Journal A >= 5"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "Hello, ",
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "%PCName"
++      ]
++     },
++     ", ask me about ",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "Rumors",
++       "title": "Topic: Rumors"
++      },
++      "c": [
++       "Rumors"
++      ]
++     },
++     "."
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "Fargoth",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ Fargoth"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "Seyda Neen",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ Seyda Neen"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "A1_1_FindSpymaster",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 A1_1_FindSpymaster 10"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "myVar",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ fargoth->myVar"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "plain",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ plain"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Gives an item"
++      },
++      "c": [
++       "＋ gold_001"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ ring_a"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "bye edChip",
++       "title": "Ends the conversation"
++      },
++      "c": [
++       "Goodbye"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "a"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "b"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "c"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "d"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "e"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "f"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDChoices"
++    },
++    "c": [
++     {
++      "t": "details",
++      "a": {
++       "class": "edDChoice",
++       "open": ""
++      },
++      "c": [
++       {
++        "t": "summary",
++        "c": [
++         {
++          "t": "span",
++          "a": {
++           "class": "choice edChip"
++          },
++          "c": [
++           "1"
++          ]
++         },
++         " Yes ",
++         {
++          "t": "span",
++          "a": {
++           "class": "from"
++          },
++          "c": [
++           "2 answers"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "div",
++        "a": {
++         "class": "edDCard edited",
++         "data-rid": "r2"
++        },
++        "c": [
++         {
++          "t": "div",
++          "a": {
++           "class": "edDHead"
++          },
++          "c": [
++           {
++            "t": "b",
++            "c": [
++             "#2"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from"
++            }
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip gate",
++             "title": "Said only after this choice"
++            },
++            "c": [
++             "Choice 1"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "style": "flex: 1 1 0%;"
++            }
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from",
++             "title": ""
++            }
++           },
++           {
++            "t": "button",
++            "a": {
++             "class": "btn dim ic",
++             "data-dedit": "r2",
++             "title": "Open it in the record dialog"
++            },
++            "c": [
++             "✎"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDCond from"
++          },
++          "c": [
++           "always (no conditions)"
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDText"
++          },
++          "c": [
++           "Good."
++          ]
++         }
++        ]
++       },
++       {
++        "t": "div",
++        "a": {
++         "class": "edDElse"
++        },
++        "c": [
++         "else ↓"
++        ]
++       },
++       {
++        "t": "div",
++        "a": {
++         "class": "edDCard edMod",
++         "data-rid": "r3"
++        },
++        "c": [
++         {
++          "t": "div",
++          "a": {
++           "class": "edDHead"
++          },
++          "c": [
++           {
++            "t": "b",
++            "c": [
++             "#3"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from"
++            },
++            "c": [
++             "Fargoth"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip gate",
++             "title": "Said only after this choice"
++            },
++            "c": [
++             "Choice 1"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "style": "flex: 1 1 0%;"
++            }
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from",
++             "title": "Morrowind.esm > Mod.esp"
++            },
++            "c": [
++             "Mod.esp"
++            ]
++           },
++           {
++            "t": "button",
++            "a": {
++             "class": "btn dim ic",
++             "data-dedit": "r3",
++             "title": "Open it in the record dialog"
++            },
++            "c": [
++             "✎"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDCond"
++          },
++          "c": [
++           {
++            "t": "div",
++            "c": [
++             "if x"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDText"
++          }
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "details",
++      "a": {
++       "class": "edDChoice",
++       "open": ""
++      },
++      "c": [
++       {
++        "t": "summary",
++        "c": [
++         {
++          "t": "span",
++          "a": {
++           "class": "choice edChip"
++          },
++          "c": [
++           "2"
++          ]
++         },
++         " No ",
++         {
++          "t": "span",
++          "a": {
++           "class": "from"
++          },
++          "c": [
++           "1 answer"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "div",
++        "a": {
++         "class": "edDCard orphan",
++         "data-rid": "r4"
++        },
++        "c": [
++         {
++          "t": "div",
++          "a": {
++           "class": "edDHead"
++          },
++          "c": [
++           {
++            "t": "b",
++            "c": [
++             "#4"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from"
++            },
++            "c": [
++             "Fargoth"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip gate",
++             "title": "Said only after this choice"
++            },
++            "c": [
++             "Choice 2"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "bad",
++             "title": "Its predecessor is not in the topic: the engine reads it last"
++            },
++            "c": [
++             "read last"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "style": "flex: 1 1 0%;"
++            }
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from",
++             "title": "Morrowind.esm > Mod.esp"
++            },
++            "c": [
++             "Mod.esp"
++            ]
++           },
++           {
++            "t": "button",
++            "a": {
++             "class": "btn dim ic",
++             "data-dedit": "r4",
++             "title": "Open it in the record dialog"
++            },
++            "c": [
++             "✎"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDCond"
++          },
++          "c": [
++           {
++            "t": "div",
++            "c": [
++             "if y"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDText"
++          },
++          "c": [
++           "Hello, ",
++           {
++            "t": "span",
++            "a": {
++             "class": "edDMacro",
++             "title": "Filled in by the game"
++            },
++            "c": [
++             "%PCName"
++            ]
++           },
++           ", ask me about ",
++           {
++            "t": "a",
++            "a": {
++             "class": "edDLink",
++             "data-dtopic": "Rumors",
++             "title": "Topic: Rumors"
++            },
++            "c": [
++             "Rumors"
++            ]
++           },
++           "."
++          ]
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "details",
++      "a": {
++       "class": "edDChoice",
++       "open": ""
++      },
++      "c": [
++       {
++        "t": "summary",
++        "c": [
++         {
++          "t": "span",
++          "a": {
++           "class": "choice edChip"
++          },
++          "c": [
++           "3"
++          ]
++         },
++         " Maybe ",
++         {
++          "t": "span",
++          "a": {
++           "class": "from"
++          },
++          "c": [
++           "nothing answers it"
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "r5"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#5"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "Fargoth"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "Morrowind.esm > Mod.esp"
++      },
++      "c": [
++       "Mod.esp"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "r5",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond from"
++    },
++    "c": [
++     "always (no conditions)"
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "Hello, ",
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "%PCName"
++      ]
++     },
++     ", ask me about ",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "Rumors",
++       "title": "Topic: Rumors"
++      },
++      "c": [
++       "Rumors"
++      ]
++     },
++     "."
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_empty.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_empty.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_empty.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_empty.json	2026-12-03 00:02:49.932501859 +0000
+@@ -0,0 +1,72 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Lonely"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     " · 0 responses"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDMapIt",
++     "title": "This topic's neighbourhood as a map"
++    },
++    "c": [
++     "Map it"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDPlayIt",
++     "title": "Rehearse it in the game's window"
++    },
++    "c": [
++     "In game"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "The engine tries these in order and says the first whose conditions all hold."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "No responses."
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_error.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_error.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_error.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_error.json	2026-12-03 00:02:49.932512204 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "no such topic"
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_hostile.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_hostile.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_hostile.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_hostile.json	2026-12-03 00:02:49.932522507 +0000
+@@ -0,0 +1,2082 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "<b data-hostile=\"1\">x</b>"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "<img src=x onerror=\"1\" data-hostile=\"1\"> · 10 responses"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDMapIt",
++     "title": "This topic's neighbourhood as a map"
++    },
++    "c": [
++     "Map it"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDPlayIt",
++     "title": "Rehearse it in the game's window"
++    },
++    "c": [
++     "In game"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDEdges"
++  },
++  "c": [
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Led to from"
++    ]
++   },
++   " ",
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "<b data-hostile=\"1\">x</b>",
++     "title": "a hyperlinked word (response <b data-hostile=\"1\">x</b>)"
++    },
++    "c": [
++     "<b data-hostile=\"1\">x</b>"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++     "title": "a hyperlinked word (response <img src=x onerror=\"1\" data-hostile=\"1\">)"
++    },
++    "c": [
++     "<img src=x onerror=\"1\" data-hostile=\"1\">"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "\" data-hostile=\"1\" x=\"",
++     "title": "a hyperlinked word (response \" data-hostile=\"1\" x=\")"
++    },
++    "c": [
++     "\" data-hostile=\"1\" x=\""
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "' data-hostile='1' x='",
++     "title": "a hyperlinked word (response ' data-hostile='1' x=')"
++    },
++    "c": [
++     "' data-hostile='1' x='"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
++     "title": "a hyperlinked word (response </td></tr></table></div><td data-hostile=\"1\">)"
++    },
++    "c": [
++     "</td></tr></table></div><td data-hostile=\"1\">"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "<script data-hostile=\"1\">1</script>",
++     "title": "a hyperlinked word (response <script data-hostile=\"1\">1</script>)"
++    },
++    "c": [
++     "<script data-hostile=\"1\">1</script>"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++     "title": "a hyperlinked word (response &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;)"
++    },
++    "c": [
++     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "a&b&amp;c&#60;",
++     "title": "a hyperlinked word (response a&b&amp;c&#60;)"
++    },
++    "c": [
++     "a&b&amp;c&#60;"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "javascript:void(0)//",
++     "title": "a hyperlinked word (response javascript:void(0)//)"
++    },
++    "c": [
++     "javascript:void(0)//"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "edChip link",
++     "data-dtopic": "line one\nline two",
++     "title": "a hyperlinked word (response line one\nline two)"
++    },
++    "c": [
++     "line one line two"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDEdges"
++  },
++  "c": [
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Leads to"
++    ]
++   },
++   " ",
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "<b data-hostile=\"1\">x</b>",
++     "title": "AddTopic (response <b data-hostile=\"1\">x</b>)"
++    },
++    "c": [
++     "<b data-hostile=\"1\">x</b>"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++     "title": "AddTopic (response <img src=x onerror=\"1\" data-hostile=\"1\">)"
++    },
++    "c": [
++     "<img src=x onerror=\"1\" data-hostile=\"1\">"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "\" data-hostile=\"1\" x=\"",
++     "title": "AddTopic (response \" data-hostile=\"1\" x=\")"
++    },
++    "c": [
++     "\" data-hostile=\"1\" x=\""
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "' data-hostile='1' x='",
++     "title": "AddTopic (response ' data-hostile='1' x=')"
++    },
++    "c": [
++     "' data-hostile='1' x='"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
++     "title": "AddTopic (response </td></tr></table></div><td data-hostile=\"1\">)"
++    },
++    "c": [
++     "</td></tr></table></div><td data-hostile=\"1\">"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "<script data-hostile=\"1\">1</script>",
++     "title": "AddTopic (response <script data-hostile=\"1\">1</script>)"
++    },
++    "c": [
++     "<script data-hostile=\"1\">1</script>"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++     "title": "AddTopic (response &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;)"
++    },
++    "c": [
++     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "a&b&amp;c&#60;",
++     "title": "AddTopic (response a&b&amp;c&#60;)"
++    },
++    "c": [
++     "a&b&amp;c&#60;"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "javascript:void(0)//",
++     "title": "AddTopic (response javascript:void(0)//)"
++    },
++    "c": [
++     "javascript:void(0)//"
++    ]
++   },
++   {
++    "t": "a",
++    "a": {
++     "class": "addtopic edChip",
++     "data-dtopic": "line one\nline two",
++     "title": "AddTopic (response line one\nline two)"
++    },
++    "c": [
++     "line one line two"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "The engine tries these in order and says the first whose conditions all hold."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "<b data-hostile=\"1\">x</b>"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#1"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "<b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "<b data-hostile=\"1\">x</b>"
++      },
++      "c": [
++       "<b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "<b data-hostile=\"1\">x</b>",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if <b data-hostile=\"1\">x</b>"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "<b data-hostile=\"1\">x</b>",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "<b data-hostile=\"1\">x</b>",
++       "title": "Topic: <b data-hostile=\"1\">x</b>"
++      },
++      "c": [
++       "<b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "<b data-hostile=\"1\">x</b>"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "<b data-hostile=\"1\">x</b>",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ <b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "<b data-hostile=\"1\">x</b>",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 <b data-hostile=\"1\">x</b> 0"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "<b data-hostile=\"1\">x</b>",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ <b data-hostile=\"1\">x</b>-><b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ <b data-hostile=\"1\">x</b>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "<b data-hostile=\"1\">x</b>"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDChoices"
++    },
++    "c": [
++     {
++      "t": "details",
++      "a": {
++       "class": "edDChoice",
++       "open": ""
++      },
++      "c": [
++       {
++        "t": "summary",
++        "c": [
++         {
++          "t": "span",
++          "a": {
++           "class": "choice edChip"
++          },
++          "c": [
++           "1"
++          ]
++         },
++         " <b data-hostile=\"1\">x</b> ",
++         {
++          "t": "span",
++          "a": {
++           "class": "from"
++          },
++          "c": [
++           "1 answer"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "div",
++        "a": {
++         "class": "edDCard",
++         "data-rid": "<img src=x onerror=\"1\" data-hostile=\"1\">"
++        },
++        "c": [
++         {
++          "t": "div",
++          "a": {
++           "class": "edDHead"
++          },
++          "c": [
++           {
++            "t": "b",
++            "c": [
++             "#2"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from"
++            },
++            "c": [
++             "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip gate",
++             "title": "Said only after this choice"
++            },
++            "c": [
++             "Choice 1"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "style": "flex: 1 1 0%;"
++            }
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "from",
++             "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            },
++            "c": [
++             "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "button",
++            "a": {
++             "class": "btn dim ic",
++             "data-dedit": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++             "title": "Open it in the record dialog"
++            },
++            "c": [
++             "✎"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDCond"
++          },
++          "c": [
++           {
++            "t": "div",
++            "c": [
++             "if <img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edDText"
++          },
++          "c": [
++           "<img src=x onerror=\"1\" data-hostile=\"1\">",
++           {
++            "t": "a",
++            "a": {
++             "class": "edDLink",
++             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++             "title": "Topic: <img src=x onerror=\"1\" data-hostile=\"1\">"
++            },
++            "c": [
++             "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edDMacro",
++             "title": "Filled in by the game"
++            },
++            "c": [
++             "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           }
++          ]
++         },
++         {
++          "t": "div",
++          "a": {
++           "class": "edChips"
++          },
++          "c": [
++           {
++            "t": "a",
++            "a": {
++             "class": "add edChip",
++             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++             "title": "AddTopic: the player learns it"
++            },
++            "c": [
++             "+ <img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "a",
++            "a": {
++             "class": "edChip quest",
++             "data-dtopic": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++             "title": "Sets the quest's journal index"
++            },
++            "c": [
++             "📜 <img src=x onerror=\"1\" data-hostile=\"1\"> 1"
++            ]
++           },
++           {
++            "t": "a",
++            "a": {
++             "class": "edChip var",
++             "data-dflag": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++             "title": "Sets a variable: who else reads it is in Flags"
++            },
++            "c": [
++             "⚑ <img src=x onerror=\"1\" data-hostile=\"1\">-><img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip item",
++             "title": "Gives an item"
++            },
++            "c": [
++             "＋ <img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           },
++           {
++            "t": "span",
++            "a": {
++             "class": "edChip",
++             "title": "Called by its result script"
++            },
++            "c": [
++             "<img src=x onerror=\"1\" data-hostile=\"1\">"
++            ]
++           }
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "\" data-hostile=\"1\" x=\""
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#3"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "\" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "\" data-hostile=\"1\" x=\""
++      },
++      "c": [
++       "\" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "\" data-hostile=\"1\" x=\"",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if \" data-hostile=\"1\" x=\""
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "\" data-hostile=\"1\" x=\"",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "\" data-hostile=\"1\" x=\"",
++       "title": "Topic: \" data-hostile=\"1\" x=\""
++      },
++      "c": [
++       "\" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "\" data-hostile=\"1\" x=\""
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "\" data-hostile=\"1\" x=\"",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ \" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "\" data-hostile=\"1\" x=\"",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 \" data-hostile=\"1\" x=\" 2"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "\" data-hostile=\"1\" x=\"",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ \" data-hostile=\"1\" x=\"->\" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ \" data-hostile=\"1\" x=\""
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "\" data-hostile=\"1\" x=\""
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "' data-hostile='1' x='"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#4"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "' data-hostile='1' x='"
++      },
++      "c": [
++       "' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "' data-hostile='1' x='",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if ' data-hostile='1' x='"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "' data-hostile='1' x='",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "' data-hostile='1' x='",
++       "title": "Topic: ' data-hostile='1' x='"
++      },
++      "c": [
++       "' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "' data-hostile='1' x='"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "' data-hostile='1' x='",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ ' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "' data-hostile='1' x='",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 ' data-hostile='1' x=' 3"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "' data-hostile='1' x='",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ ' data-hostile='1' x='->' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Gives an item"
++      },
++      "c": [
++       "＋ ' data-hostile='1' x='"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "' data-hostile='1' x='"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "</td></tr></table></div><td data-hostile=\"1\">"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#5"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "</td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "</td></tr></table></div><td data-hostile=\"1\">"
++      },
++      "c": [
++       "</td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "</td></tr></table></div><td data-hostile=\"1\">",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if </td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "</td></tr></table></div><td data-hostile=\"1\">",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
++       "title": "Topic: </td></tr></table></div><td data-hostile=\"1\">"
++      },
++      "c": [
++       "</td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "</td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ </td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "</td></tr></table></div><td data-hostile=\"1\">",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 </td></tr></table></div><td data-hostile=\"1\"> 4"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "</td></tr></table></div><td data-hostile=\"1\">",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ </td></tr></table></div><td data-hostile=\"1\">-></td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ </td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "</td></tr></table></div><td data-hostile=\"1\">"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "<script data-hostile=\"1\">1</script>"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#6"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "<script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "<script data-hostile=\"1\">1</script>"
++      },
++      "c": [
++       "<script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "<script data-hostile=\"1\">1</script>",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if <script data-hostile=\"1\">1</script>"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "<script data-hostile=\"1\">1</script>",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "<script data-hostile=\"1\">1</script>",
++       "title": "Topic: <script data-hostile=\"1\">1</script>"
++      },
++      "c": [
++       "<script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "<script data-hostile=\"1\">1</script>"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "<script data-hostile=\"1\">1</script>",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ <script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "<script data-hostile=\"1\">1</script>",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 <script data-hostile=\"1\">1</script> 5"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "<script data-hostile=\"1\">1</script>",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ <script data-hostile=\"1\">1</script>-><script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Gives an item"
++      },
++      "c": [
++       "＋ <script data-hostile=\"1\">1</script>"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "<script data-hostile=\"1\">1</script>"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#7"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      },
++      "c": [
++       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++       "title": "Topic: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      },
++      "c": [
++       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; 6"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;->&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "a&b&amp;c&#60;"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#8"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "a&b&amp;c&#60;"
++      },
++      "c": [
++       "a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "a&b&amp;c&#60;",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if a&b&amp;c&#60;"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "a&b&amp;c&#60;",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "a&b&amp;c&#60;",
++       "title": "Topic: a&b&amp;c&#60;"
++      },
++      "c": [
++       "a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "a&b&amp;c&#60;"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "a&b&amp;c&#60;",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "a&b&amp;c&#60;",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 a&b&amp;c&#60; 7"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "a&b&amp;c&#60;",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ a&b&amp;c&#60;->a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Gives an item"
++      },
++      "c": [
++       "＋ a&b&amp;c&#60;"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "a&b&amp;c&#60;"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "javascript:void(0)//"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#9"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "javascript:void(0)//"
++      },
++      "c": [
++       "javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "javascript:void(0)//",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if javascript:void(0)//"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "javascript:void(0)//",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "javascript:void(0)//",
++       "title": "Topic: javascript:void(0)//"
++      },
++      "c": [
++       "javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "javascript:void(0)//"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "javascript:void(0)//",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "javascript:void(0)//",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 javascript:void(0)// 8"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "javascript:void(0)//",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ javascript:void(0)//->javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Takes an item"
++      },
++      "c": [
++       "－ javascript:void(0)//"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "javascript:void(0)//"
++      ]
++     }
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDElse"
++  },
++  "c": [
++   "else ↓"
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "line one\nline two"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#10"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "line one line two"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "line one\nline two"
++      },
++      "c": [
++       "line one line two"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "line one\nline two",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if line one line two"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "line one line two",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "line one\nline two",
++       "title": "Topic: line one\nline two"
++      },
++      "c": [
++       "line one line two"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "line one line two"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edChips"
++    },
++    "c": [
++     {
++      "t": "a",
++      "a": {
++       "class": "add edChip",
++       "data-dtopic": "line one\nline two",
++       "title": "AddTopic: the player learns it"
++      },
++      "c": [
++       "+ line one line two"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip quest",
++       "data-dtopic": "line one\nline two",
++       "title": "Sets the quest's journal index"
++      },
++      "c": [
++       "📜 line one line two 9"
++      ]
++     },
++     {
++      "t": "a",
++      "a": {
++       "class": "edChip var",
++       "data-dflag": "line one\nline two",
++       "title": "Sets a variable: who else reads it is in Flags"
++      },
++      "c": [
++       "⚑ line one line two->line one line two"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip item",
++       "title": "Gives an item"
++      },
++      "c": [
++       "＋ line one line two"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "edChip",
++       "title": "Called by its result script"
++      },
++      "c": [
++       "line one line two"
++      ]
++     }
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_notopic.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_notopic.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_notopic.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_notopic.json	2026-12-03 00:02:49.932541121 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Choose a topic in the List view (or a link anywhere) to see its flow."
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_one.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_one.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_one.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_one.json	2026-12-03 00:02:49.932552712 +0000
+@@ -0,0 +1,174 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Solo"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "Greeting · 1 response"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDMapIt",
++     "title": "This topic's neighbourhood as a map"
++    },
++    "c": [
++     "Map it"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDPlayIt",
++     "title": "Rehearse it in the game's window"
++    },
++    "c": [
++     "In game"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "The engine tries these in order and says the first whose conditions all hold."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDCard",
++   "data-rid": "r1"
++  },
++  "c": [
++   {
++    "t": "div",
++    "a": {
++     "class": "edDHead"
++    },
++    "c": [
++     {
++      "t": "b",
++      "c": [
++       "#1"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from"
++      },
++      "c": [
++       "Fargoth"
++      ]
++     },
++     {
++      "t": "span",
++      "a": {
++       "style": "flex: 1 1 0%;"
++      }
++     },
++     {
++      "t": "span",
++      "a": {
++       "class": "from",
++       "title": "Morrowind.esm > Mod.esp"
++      },
++      "c": [
++       "Mod.esp"
++      ]
++     },
++     {
++      "t": "button",
++      "a": {
++       "class": "btn dim ic",
++       "data-dedit": "r1",
++       "title": "Open it in the record dialog"
++      },
++      "c": [
++       "✎"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDCond"
++    },
++    "c": [
++     {
++      "t": "div",
++      "c": [
++       "if Dead = 0"
++      ]
++     },
++     {
++      "t": "div",
++      "c": [
++       "if Journal A >= 5"
++      ]
++     }
++    ]
++   },
++   {
++    "t": "div",
++    "a": {
++     "class": "edDText"
++    },
++    "c": [
++     "Hello, ",
++     {
++      "t": "span",
++      "a": {
++       "class": "edDMacro",
++       "title": "Filled in by the game"
++      },
++      "c": [
++       "%PCName"
++      ]
++     },
++     ", ask me about ",
++     {
++      "t": "a",
++      "a": {
++       "class": "edDLink",
++       "data-dtopic": "Rumors",
++       "title": "Topic: Rumors"
++      },
++      "c": [
++       "Rumors"
++      ]
++     },
++     "."
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_flow_reading.json cltree26/viewer-shell/ui/tests/golden/dvw_flow_reading.json
+--- a/viewer-shell/ui/tests/golden/dvw_flow_reading.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_flow_reading.json	2026-12-03 00:02:49.932562741 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Reading Rumors & <b>more</b>…"
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map.json cltree26/viewer-shell/ui/tests/golden/dvw_map.json
+--- a/viewer-shell/ui/tests/golden/dvw_map.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map.json	2026-12-03 00:02:49.932572857 +0000
+@@ -0,0 +1,736 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Rumors"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "6 nodes"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "label",
++    "a": {
++     "class": "from",
++     "title": "Two steps out: the neighbours' neighbours too"
++    },
++    "c": [
++     {
++      "t": "input",
++      "a": {
++       "id": "edDDepth",
++       "type": "checkbox"
++      },
++      "p": {
++       "value": "on",
++       "checked": false
++      }
++     },
++     " 2 steps"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomOut",
++     "title": "Zoom out (or the wheel)"
++    },
++    "c": [
++     "−"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomIn",
++     "title": "Zoom in (or the wheel)"
++    },
++    "c": [
++     "+"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFit",
++     "title": "The whole map in view"
++    },
++    "c": [
++     "Fit"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFlowIt"
++    },
++    "c": [
++     "Flow"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDLegend"
++  },
++  "c": [
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(108, 182, 255);"
++      }
++     },
++     "AddTopic"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(154, 154, 154);"
++      }
++     },
++     "hyperlinked word"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(201, 162, 39);"
++      }
++     },
++     "advances a quest"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(63, 185, 80);"
++      }
++     },
++     "sets a variable"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(229, 83, 75);"
++      }
++     },
++     "tests it"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDMapWrap"
++  },
++  "c": [
++   {
++    "t": "svg",
++    "ns": "http://www.w3.org/2000/svg",
++    "a": {
++     "class": "edDMap",
++     "preserveAspectRatio": "xMidYMid meet",
++     "viewBox": "0 0 1205 820",
++     "xmlns": "http://www.w3.org/2000/svg"
++    },
++    "c": [
++     {
++      "t": "defs",
++      "ns": "http://www.w3.org/2000/svg",
++      "c": [
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_addtopic",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#6cb6ff"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_link",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#9a9a9a"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_quest",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#c9a227"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_sets",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#3fb950"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_reads",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#e5534b"
++          }
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "rect",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDBack",
++       "fill": "transparent",
++       "height": "820",
++       "width": "1205",
++       "x": "0",
++       "y": "0"
++      }
++     },
++     {
++      "t": "g",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDMapG",
++       "transform": "translate(0.0,0.0) scale(1.0000)"
++      },
++      "c": [
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_addtopic)",
++         "stroke": "#6cb6ff",
++         "stroke-width": "1.4",
++         "x1": "556.5",
++         "x2": "351.5",
++         "y1": "410.0",
++         "y2": "410.0"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "addtopic"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "351.5",
++         "x2": "556.5",
++         "y1": "410.0",
++         "y2": "410.0"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_quest)",
++         "stroke": "#c9a227",
++         "stroke-width": "1.4",
++         "x1": "630.8",
++         "x2": "722.7",
++         "y1": "373.7",
++         "y2": "255.8"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "quest"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_sets)",
++         "stroke": "#3fb950",
++         "stroke-width": "1.4",
++         "x1": "630.8",
++         "x2": "722.7",
++         "y1": "446.3",
++         "y2": "564.2"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "sets"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_reads)",
++         "stroke": "#e5534b",
++         "stroke-width": "1.4",
++         "x1": "780.4",
++         "x2": "753.9",
++         "y1": "132.6",
++         "y2": "554.6"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "reads"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "343.6",
++         "x2": "745.2",
++         "y1": "384.2",
++         "y2": "112.4"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "centre edDNode",
++         "data-nid": "t:rumors",
++         "transform": "translate(602.5,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "60",
++           "data-w": "60",
++           "height": "24",
++           "rx": "4",
++           "width": "60",
++           "x": "-30",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Rumors",
++           "data-short": "Rumors",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Rumors"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Rumors - 4 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:fargoth",
++         "transform": "translate(305.5,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "62.199999999999996",
++           "data-w": "62.199999999999996",
++           "height": "24",
++           "rx": "4",
++           "width": "62.199999999999996",
++           "x": "-31.099999999999998",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Fargoth",
++           "data-short": "Fargoth",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Fargoth"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Fargoth - 1 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode quest",
++         "data-nid": "q:A1",
++         "transform": "translate(751.0,219.5)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "280",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "A1_1_FindSpymaster_with_a_very_long_name",
++           "data-short": "A1_1_FindSpymaster_wi…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "A1_1_FindSpymaster_wi…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "A1_1_FindSpymaster_with_a_very_long_name (quest)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode var",
++         "data-nid": "v:myvar",
++         "transform": "translate(751.0,600.5)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "60",
++           "data-w": "60",
++           "height": "24",
++           "rx": "12",
++           "width": "60",
++           "x": "-30",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "myVar",
++           "data-short": "myVar",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "myVar"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "myVar (variable)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:far",
++         "transform": "translate(783.3,86.6)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "68.8",
++           "data-w": "68.8",
++           "height": "24",
++           "rx": "4",
++           "width": "68.8",
++           "x": "-34.4",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Far away",
++           "data-short": "Far away",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Far away"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Far away"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:other",
++         "transform": "translate(783.3,733.4)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "62.199999999999996",
++           "data-w": "62.199999999999996",
++           "height": "24",
++           "rx": "4",
++           "width": "62.199999999999996",
++           "x": "-31.099999999999998",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Another",
++           "data-short": "Another",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Another"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Another"
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_alone.json cltree26/viewer-shell/ui/tests/golden/dvw_map_alone.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_alone.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_alone.json	2026-12-03 00:02:49.932588661 +0000
+@@ -0,0 +1,382 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Rumors"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "1 nodes"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "label",
++    "a": {
++     "class": "from",
++     "title": "Two steps out: the neighbours' neighbours too"
++    },
++    "c": [
++     {
++      "t": "input",
++      "a": {
++       "id": "edDDepth",
++       "type": "checkbox"
++      },
++      "p": {
++       "value": "on",
++       "checked": false
++      }
++     },
++     " 2 steps"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomOut",
++     "title": "Zoom out (or the wheel)"
++    },
++    "c": [
++     "−"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomIn",
++     "title": "Zoom in (or the wheel)"
++    },
++    "c": [
++     "+"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFit",
++     "title": "The whole map in view"
++    },
++    "c": [
++     "Fit"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFlowIt"
++    },
++    "c": [
++     "Flow"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDLegend"
++  },
++  "c": [
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(108, 182, 255);"
++      }
++     },
++     "AddTopic"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(154, 154, 154);"
++      }
++     },
++     "hyperlinked word"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(201, 162, 39);"
++      }
++     },
++     "advances a quest"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(63, 185, 80);"
++      }
++     },
++     "sets a variable"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(229, 83, 75);"
++      }
++     },
++     "tests it"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDMapWrap"
++  },
++  "c": [
++   {
++    "t": "svg",
++    "ns": "http://www.w3.org/2000/svg",
++    "a": {
++     "class": "edDMap",
++     "preserveAspectRatio": "xMidYMid meet",
++     "viewBox": "0 0 584 360",
++     "xmlns": "http://www.w3.org/2000/svg"
++    },
++    "c": [
++     {
++      "t": "defs",
++      "ns": "http://www.w3.org/2000/svg",
++      "c": [
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_addtopic",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#6cb6ff"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_link",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#9a9a9a"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_quest",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#c9a227"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_sets",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#3fb950"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_reads",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#e5534b"
++          }
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "rect",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDBack",
++       "fill": "transparent",
++       "height": "360",
++       "width": "584",
++       "x": "0",
++       "y": "0"
++      }
++     },
++     {
++      "t": "g",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDMapG",
++       "transform": "translate(0.0,0.0) scale(1.0000)"
++      },
++      "c": [
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "centre edDNode",
++         "data-nid": "t:rumors",
++         "transform": "translate(292.0,180.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "60",
++           "data-w": "60",
++           "height": "24",
++           "rx": "4",
++           "width": "60",
++           "x": "-30",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Rumors",
++           "data-short": "Rumors",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Rumors"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Rumors - 4 responses"
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_depth2_capped.json cltree26/viewer-shell/ui/tests/golden/dvw_map_depth2_capped.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_depth2_capped.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_depth2_capped.json	2026-12-03 00:02:49.932604776 +0000
+@@ -0,0 +1,736 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "Rumors"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "6 nodes (the first 6)"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "label",
++    "a": {
++     "class": "from",
++     "title": "Two steps out: the neighbours' neighbours too"
++    },
++    "c": [
++     {
++      "t": "input",
++      "a": {
++       "id": "edDDepth",
++       "type": "checkbox"
++      },
++      "p": {
++       "value": "on",
++       "checked": true
++      }
++     },
++     " 2 steps"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomOut",
++     "title": "Zoom out (or the wheel)"
++    },
++    "c": [
++     "−"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomIn",
++     "title": "Zoom in (or the wheel)"
++    },
++    "c": [
++     "+"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFit",
++     "title": "The whole map in view"
++    },
++    "c": [
++     "Fit"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFlowIt"
++    },
++    "c": [
++     "Flow"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDLegend"
++  },
++  "c": [
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(108, 182, 255);"
++      }
++     },
++     "AddTopic"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(154, 154, 154);"
++      }
++     },
++     "hyperlinked word"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(201, 162, 39);"
++      }
++     },
++     "advances a quest"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(63, 185, 80);"
++      }
++     },
++     "sets a variable"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(229, 83, 75);"
++      }
++     },
++     "tests it"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDMapWrap"
++  },
++  "c": [
++   {
++    "t": "svg",
++    "ns": "http://www.w3.org/2000/svg",
++    "a": {
++     "class": "edDMap",
++     "preserveAspectRatio": "xMidYMid meet",
++     "viewBox": "0 0 1205 820",
++     "xmlns": "http://www.w3.org/2000/svg"
++    },
++    "c": [
++     {
++      "t": "defs",
++      "ns": "http://www.w3.org/2000/svg",
++      "c": [
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_addtopic",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#6cb6ff"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_link",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#9a9a9a"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_quest",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#c9a227"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_sets",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#3fb950"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_reads",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#e5534b"
++          }
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "rect",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDBack",
++       "fill": "transparent",
++       "height": "820",
++       "width": "1205",
++       "x": "0",
++       "y": "0"
++      }
++     },
++     {
++      "t": "g",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDMapG",
++       "transform": "translate(0.0,0.0) scale(1.0000)"
++      },
++      "c": [
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_addtopic)",
++         "stroke": "#6cb6ff",
++         "stroke-width": "1.4",
++         "x1": "556.5",
++         "x2": "351.5",
++         "y1": "410.0",
++         "y2": "410.0"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "addtopic"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "351.5",
++         "x2": "556.5",
++         "y1": "410.0",
++         "y2": "410.0"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_quest)",
++         "stroke": "#c9a227",
++         "stroke-width": "1.4",
++         "x1": "630.8",
++         "x2": "722.7",
++         "y1": "373.7",
++         "y2": "255.8"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "quest"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_sets)",
++         "stroke": "#3fb950",
++         "stroke-width": "1.4",
++         "x1": "630.8",
++         "x2": "722.7",
++         "y1": "446.3",
++         "y2": "564.2"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "sets"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_reads)",
++         "stroke": "#e5534b",
++         "stroke-width": "1.4",
++         "x1": "780.4",
++         "x2": "753.9",
++         "y1": "132.6",
++         "y2": "554.6"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "reads"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "343.6",
++         "x2": "745.2",
++         "y1": "384.2",
++         "y2": "112.4"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "centre edDNode",
++         "data-nid": "t:rumors",
++         "transform": "translate(602.5,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "60",
++           "data-w": "60",
++           "height": "24",
++           "rx": "4",
++           "width": "60",
++           "x": "-30",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Rumors",
++           "data-short": "Rumors",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Rumors"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Rumors - 4 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:fargoth",
++         "transform": "translate(305.5,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "62.199999999999996",
++           "data-w": "62.199999999999996",
++           "height": "24",
++           "rx": "4",
++           "width": "62.199999999999996",
++           "x": "-31.099999999999998",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Fargoth",
++           "data-short": "Fargoth",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Fargoth"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Fargoth - 1 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode quest",
++         "data-nid": "q:A1",
++         "transform": "translate(751.0,219.5)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "280",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "A1_1_FindSpymaster_with_a_very_long_name",
++           "data-short": "A1_1_FindSpymaster_wi…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "A1_1_FindSpymaster_wi…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "A1_1_FindSpymaster_with_a_very_long_name (quest)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode var",
++         "data-nid": "v:myvar",
++         "transform": "translate(751.0,600.5)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "60",
++           "data-w": "60",
++           "height": "24",
++           "rx": "12",
++           "width": "60",
++           "x": "-30",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "myVar",
++           "data-short": "myVar",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "myVar"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "myVar (variable)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:far",
++         "transform": "translate(783.3,86.6)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "68.8",
++           "data-w": "68.8",
++           "height": "24",
++           "rx": "4",
++           "width": "68.8",
++           "x": "-34.4",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Far away",
++           "data-short": "Far away",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Far away"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Far away"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:other",
++         "transform": "translate(783.3,733.4)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "62.199999999999996",
++           "data-w": "62.199999999999996",
++           "height": "24",
++           "rx": "4",
++           "width": "62.199999999999996",
++           "x": "-31.099999999999998",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "Another",
++           "data-short": "Another",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "Another"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "Another"
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_error.json cltree26/viewer-shell/ui/tests/golden/dvw_map_error.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_error.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_error.json	2026-12-03 00:02:49.932618127 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "topic not found"
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_hostile.json cltree26/viewer-shell/ui/tests/golden/dvw_map_hostile.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_hostile.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_hostile.json	2026-12-03 00:02:49.932630926 +0000
+@@ -0,0 +1,978 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "edDTop"
++  },
++  "c": [
++   {
++    "t": "b",
++    "c": [
++     "<b data-hostile=\"1\">x</b>"
++    ]
++   },
++   " ",
++   {
++    "t": "span",
++    "a": {
++     "class": "from"
++    },
++    "c": [
++     "10 nodes (the first 10)"
++    ]
++   },
++   {
++    "t": "span",
++    "a": {
++     "style": "flex: 1 1 0%;"
++    }
++   },
++   {
++    "t": "label",
++    "a": {
++     "class": "from",
++     "title": "Two steps out: the neighbours' neighbours too"
++    },
++    "c": [
++     {
++      "t": "input",
++      "a": {
++       "id": "edDDepth",
++       "type": "checkbox"
++      },
++      "p": {
++       "value": "on",
++       "checked": false
++      }
++     },
++     " 2 steps"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomOut",
++     "title": "Zoom out (or the wheel)"
++    },
++    "c": [
++     "−"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDZoomIn",
++     "title": "Zoom in (or the wheel)"
++    },
++    "c": [
++     "+"
++    ]
++   },
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFit",
++     "title": "The whole map in view"
++    },
++    "c": [
++     "Fit"
++    ]
++   },
++   " ",
++   {
++    "t": "button",
++    "a": {
++     "class": "btn sm",
++     "id": "edDFlowIt"
++    },
++    "c": [
++     "Flow"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDLegend"
++  },
++  "c": [
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(108, 182, 255);"
++      }
++     },
++     "AddTopic"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(154, 154, 154);"
++      }
++     },
++     "hyperlinked word"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(201, 162, 39);"
++      }
++     },
++     "advances a quest"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(63, 185, 80);"
++      }
++     },
++     "sets a variable"
++    ]
++   },
++   {
++    "t": "span",
++    "c": [
++     {
++      "t": "i",
++      "a": {
++       "style": "background: rgb(229, 83, 75);"
++      }
++     },
++     "tests it"
++    ]
++   }
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Click a topic to centre it, double-click for its flow; a quest opens its stages, a variable its readers and writers. Wheel to zoom, drag to move; the corner makes the map taller."
++  ]
++ },
++ {
++  "t": "div",
++  "a": {
++   "class": "edDMapWrap"
++  },
++  "c": [
++   {
++    "t": "svg",
++    "ns": "http://www.w3.org/2000/svg",
++    "a": {
++     "class": "edDMap",
++     "preserveAspectRatio": "xMidYMid meet",
++     "viewBox": "0 0 1205 820",
++     "xmlns": "http://www.w3.org/2000/svg"
++    },
++    "c": [
++     {
++      "t": "defs",
++      "ns": "http://www.w3.org/2000/svg",
++      "c": [
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_addtopic",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#6cb6ff"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_link",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#9a9a9a"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_quest",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#c9a227"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_sets",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#3fb950"
++          }
++         }
++        ]
++       },
++       {
++        "t": "marker",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "id": "edAr_reads",
++         "markerHeight": "7",
++         "markerWidth": "7",
++         "orient": "auto-start-reverse",
++         "refX": "9",
++         "refY": "5",
++         "viewBox": "0 0 10 10"
++        },
++        "c": [
++         {
++          "t": "path",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "d": "M0 0L10 5L0 10z",
++           "fill": "#e5534b"
++          }
++         }
++        ]
++       }
++      ]
++     },
++     {
++      "t": "rect",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDBack",
++       "fill": "transparent",
++       "height": "820",
++       "width": "1205",
++       "x": "0",
++       "y": "0"
++      }
++     },
++     {
++      "t": "g",
++      "ns": "http://www.w3.org/2000/svg",
++      "a": {
++       "class": "edDMapG",
++       "transform": "translate(0.0,0.0) scale(1.0000)"
++      },
++      "c": [
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_addtopic)",
++         "stroke": "#6cb6ff",
++         "stroke-width": "1.4",
++         "x1": "584.0",
++         "x2": "475.0",
++         "y1": "367.9",
++         "y2": "119.3"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "addtopic"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "590.6",
++         "x2": "556.5",
++         "y1": "365.6",
++         "y2": "238.7"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_quest)",
++         "stroke": "#c9a227",
++         "stroke-width": "1.4",
++         "x1": "634.7",
++         "x2": "848.0",
++         "y1": "377.2",
++         "y2": "159.7"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "quest"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_sets)",
++         "stroke": "#3fb950",
++         "stroke-width": "1.4",
++         "x1": "643.7",
++         "x2": "808.2",
++         "y1": "389.6",
++         "y2": "308.2"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "sets"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_reads)",
++         "stroke": "#e5534b",
++         "stroke-width": "1.4",
++         "x1": "648.5",
++         "x2": "1029.0",
++         "y1": "410.0",
++         "y2": "410.0"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "reads"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_addtopic)",
++         "stroke": "#6cb6ff",
++         "stroke-width": "1.4",
++         "x1": "643.7",
++         "x2": "808.2",
++         "y1": "430.4",
++         "y2": "511.8"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "addtopic"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_link)",
++         "stroke": "#9a9a9a",
++         "stroke-dasharray": "4 3",
++         "stroke-width": "1.4",
++         "x1": "634.7",
++         "x2": "848.0",
++         "y1": "442.8",
++         "y2": "660.3"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "link"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_quest)",
++         "stroke": "#c9a227",
++         "stroke-width": "1.4",
++         "x1": "590.6",
++         "x2": "556.5",
++         "y1": "454.4",
++         "y2": "581.3"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "quest"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "line",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "marker-end": "url(#edAr_sets)",
++         "stroke": "#3fb950",
++         "stroke-width": "1.4",
++         "x1": "584.0",
++         "x2": "475.0",
++         "y1": "452.1",
++         "y2": "700.7"
++        },
++        "c": [
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "sets"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "centre edDNode",
++         "data-nid": "t:<b data-hostile=\"1\">x</b>",
++         "transform": "translate(602.5,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "181",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "<b data-hostile=\"1\">x</b>",
++           "data-short": "<b data-hostile=\"1\">x…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "<b data-hostile=\"1\">x…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "<b data-hostile=\"1\">x</b>"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode quest",
++         "data-nid": "q:<img src=x onerror=\"1\" data-hostile=\"1\">",
++         "transform": "translate(456.5,77.1)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "280",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "<img src=x onerror=\"1\" data-hostile=\"1\">",
++           "data-short": "<img src=x onerror=\"1…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "<img src=x onerror=\"1…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "<img src=x onerror=\"1\" data-hostile=\"1\"> - 1 responses (quest)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode var",
++         "data-nid": "v:\" data-hostile=\"1\" x=\"",
++         "transform": "translate(544.6,194.2)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "161.2",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "12",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "\" data-hostile=\"1\" x=\"",
++           "data-short": "\" data-hostile=\"1\" x=\"",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "\" data-hostile=\"1\" x=\""
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "\" data-hostile=\"1\" x=\" - 2 responses (variable)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:' data-hostile='1' x='",
++         "transform": "translate(880.2,126.8)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "161.2",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "' data-hostile='1' x='",
++           "data-short": "' data-hostile='1' x='",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "' data-hostile='1' x='"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "' data-hostile='1' x=' - 3 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode quest",
++         "data-nid": "q:</td></tr></table></div><td data-hostile=\"1\">",
++         "transform": "translate(849.4,287.8)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "313",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "</td></tr></table></div><td data-hostile=\"1\">",
++           "data-short": "</td></tr></table></d…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "</td></tr></table></d…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "</td></tr></table></div><td data-hostile=\"1\"> - 4 responses (quest)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode var",
++         "data-nid": "v:<script data-hostile=\"1\">1</script>",
++         "transform": "translate(1075.0,410.0)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "247",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "12",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "<script data-hostile=\"1\">1</script>",
++           "data-short": "<script data-hostile=…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "<script data-hostile=…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "<script data-hostile=\"1\">1</script> - 5 responses (variable)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++         "transform": "translate(849.4,532.2)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "326.2",
++           "data-w": "161.2",
++           "height": "24",
++           "rx": "4",
++           "width": "161.2",
++           "x": "-80.6",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
++           "data-short": "&lt;b data-hostile=&q…",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "&lt;b data-hostile=&q…"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; - 6 responses"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode quest",
++         "data-nid": "q:a&b&amp;c&#60;",
++         "transform": "translate(880.2,693.2)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "108.39999999999999",
++           "data-w": "108.39999999999999",
++           "height": "24",
++           "rx": "4",
++           "width": "108.39999999999999",
++           "x": "-54.199999999999996",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "a&b&amp;c&#60;",
++           "data-short": "a&b&amp;c&#60;",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "a&b&amp;c&#60;"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "a&b&amp;c&#60; - 7 responses (quest)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode var",
++         "data-nid": "v:javascript:void(0)//",
++         "transform": "translate(544.6,625.8)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "148",
++           "data-w": "148",
++           "height": "24",
++           "rx": "12",
++           "width": "148",
++           "x": "-74",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "javascript:void(0)//",
++           "data-short": "javascript:void(0)//",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "javascript:void(0)//"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "javascript:void(0)// - 8 responses (variable)"
++          ]
++         }
++        ]
++       },
++       {
++        "t": "g",
++        "ns": "http://www.w3.org/2000/svg",
++        "a": {
++         "class": "edDNode topic",
++         "data-nid": "t:line one\nline two",
++         "transform": "translate(456.5,742.9)"
++        },
++        "c": [
++         {
++          "t": "rect",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-fw": "128.2",
++           "data-w": "128.2",
++           "height": "24",
++           "rx": "4",
++           "width": "128.2",
++           "x": "-64.1",
++           "y": "-12"
++          }
++         },
++         {
++          "t": "text",
++          "ns": "http://www.w3.org/2000/svg",
++          "a": {
++           "data-full": "line one\nline two",
++           "data-short": "line one\nline two",
++           "dy": "4",
++           "text-anchor": "middle"
++          },
++          "c": [
++           "line one line two"
++          ]
++         },
++         {
++          "t": "title",
++          "ns": "http://www.w3.org/2000/svg",
++          "c": [
++           "line one line two - 9 responses"
++          ]
++         }
++        ]
++       }
++      ]
++     }
++    ]
++   }
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_notopic.json cltree26/viewer-shell/ui/tests/golden/dvw_map_notopic.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_notopic.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_notopic.json	2026-12-03 00:02:49.932649163 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Choose a topic first (List view, or a link)."
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_map_reading.json cltree26/viewer-shell/ui/tests/golden/dvw_map_reading.json
+--- a/viewer-shell/ui/tests/golden/dvw_map_reading.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_map_reading.json	2026-12-03 00:02:49.932657554 +0000
+@@ -0,0 +1,11 @@
++[
++ {
++  "t": "div",
++  "a": {
++   "class": "hint"
++  },
++  "c": [
++   "Reading the topics around Rumors & <i>x</i>… (the first map reads every topic once)"
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/golden/dvw_switch.json cltree26/viewer-shell/ui/tests/golden/dvw_switch.json
+--- a/viewer-shell/ui/tests/golden/dvw_switch.json	1970-01-01 00:00:00.000000000 +0000
++++ b/viewer-shell/ui/tests/golden/dvw_switch.json	2026-12-03 00:02:49.932666024 +0000
+@@ -0,0 +1,68 @@
++[
++ {
++  "t": "button",
++  "a": {
++   "class": "btn on sm",
++   "data-dview": "list",
++   "title": "The topics and their responses, as the Construction Set lists them"
++  },
++  "c": [
++   "List"
++  ]
++ },
++ {
++  "t": "button",
++  "a": {
++   "class": "btn sm",
++   "data-dview": "flow",
++   "title": "The selected topic as the engine reads it: each response falls through to the next, choices open their own branches"
++  },
++  "c": [
++   "Flow"
++  ]
++ },
++ {
++  "t": "button",
++  "a": {
++   "class": "btn sm",
++   "data-dview": "graph",
++   "title": "The selected topic as a tree: its responses in the order they are tried, the choices they offer and the responses answering them, and what each one does (Static 2026-11-23)"
++  },
++  "c": [
++   "Graph"
++  ]
++ },
++ {
++  "t": "button",
++  "a": {
++   "class": "btn sm",
++   "data-dview": "map",
++   "title": "The topics around the selected one: what it leads to, what leads to it, the quests and variables in between"
++  },
++  "c": [
++   "Map"
++  ]
++ },
++ {
++  "t": "button",
++  "a": {
++   "class": "btn sm",
++   "data-dview": "flags",
++   "title": "Every variable, quest index and item the dialogue writes or tests - who writes it, who reads it"
++  },
++  "c": [
++   "Flags"
++  ]
++ },
++ {
++  "t": "button",
++  "a": {
++   "class": "btn sm",
++   "data-dview": "play",
++   "title": "The game's dialogue window, rehearsed with an NPC of your choice"
++  },
++  "c": [
++   "In game"
++  ]
++ }
++]
+diff -ruN cltree25/viewer-shell/ui/tests/html_sinks.coverage.json cltree26/viewer-shell/ui/tests/html_sinks.coverage.json
+--- a/viewer-shell/ui/tests/html_sinks.coverage.json	2026-12-02 23:35:35.658002057 +0000
++++ b/viewer-shell/ui/tests/html_sinks.coverage.json	2026-12-03 00:02:49.932666024 +0000
+@@ -57,19 +57,19 @@
+  "50_wg_editor_script.js | box.innerHTML=this._findings.length ? this._findings.map((f,i)=>'<div class=\"it '+(f.level==='error'?'bad':'')+'\" data-f=\"'+i+'\"><span class=\"k\">'+f.line+'</span> '+escHtml(f.message)+'</div>').join('') : '<div class=\"hint\">No problems foun": 21,
+  "50_wg_editor_script.js | d.querySelector('#edScriptFind').innerHTML='<div class=\"hint\">'+escHtml(String(e.message||e))+'</div>'; return null; }": 0,
+  "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop edVec\">'+ '<input class=\"fld\" id=\"edPSpeaker\" list=\"edPNpcs\" placeholder=\"Talk to: an NPC or creature id\" value=\"'+escHtml(P.speaker)+'\" spellcheck=\"false\" title=\"Who the player talks to\">'+ '<datalist id=\"": 0,
+- "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><b>'+escHtml(f.id)+'</b> <span class=\"from\">'+escHtml(f.type||'')+' · '+rows.length+' response'+(rows.length===1?'':'s')+'</span>'+ '<span style=\"flex:1\"></span><button class=\"btn sm\" id=\"edDMapIt\" title=\"": 0,
+- "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><b>'+escHtml(topic)+'</b> <span class=\"from\">'+m.nodes.length+' nodes'+(m.capped? ' (the first '+m.nodes.length+')' : '')+'</span><span style=\"flex:1\"></span>'+ '<label class=\"from\" title=\"Two steps out: t": 0,
++ "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><b>'+escHtml(f.id)+'</b> <span class=\"from\">'+escHtml(f.type||'')+' · '+rows.length+' response'+(rows.length===1?'':'s')+'</span>'+ '<span style=\"flex:1\"></span><button class=\"btn sm\" id=\"edDMapIt\" title=\"": 162,
++ "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><b>'+escHtml(topic)+'</b> <span class=\"from\">'+m.nodes.length+' nodes'+(m.capped? ' (the first '+m.nodes.length+')' : '')+'</span><span style=\"flex:1\"></span>'+ '<label class=\"from\" title=\"Two steps out: t": 162,
+  "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><b>Flags</b> <span class=\"from\">'+all.length+' names the dialogue writes or tests - the links between trees that never name each other</span></div>'+ '<input class=\"fld\" id=\"edDFlagFilter\" placeholder=\"Fil": 0,
+  "52_wg_dialogue_views.js | box.innerHTML='<div class=\"edDTop\"><button class=\"btn sm\" id=\"edDFlagsBack\">‹ All flags</button> <b>'+escHtml(f.name)+'</b> <span class=\"from\">'+escHtml(f.kind)+'</span></div>'+ '<div class=\"orisec\">Written by ('+f.writers.length+')</div>'+": 0,
+- "52_wg_dialogue_views.js | box.innerHTML='<div class=\"hint\">Reading '+escHtml(topic)+'…</div>';": 0,
+- "52_wg_dialogue_views.js | box.innerHTML='<div class=\"hint\">Reading the topics around '+escHtml(topic)+'… (the first map reads every topic once)</div>';": 0,
++ "52_wg_dialogue_views.js | box.innerHTML='<div class=\"hint\">Reading '+escHtml(topic)+'…</div>';": 228,
++ "52_wg_dialogue_views.js | box.innerHTML='<div class=\"hint\">Reading the topics around '+escHtml(topic)+'… (the first map reads every topic once)</div>';": 228,
+  "52_wg_dialogue_views.js | box.innerHTML=(P.topics||[]).map(t=>'<a class=\"mwTopic\" data-ptopic=\"'+escHtml(t)+'\">'+escHtml(t)+'</a>').join('')||'<div class=\"from\">Talk to someone to see their topics.</div>';": 0,
+  "52_wg_dialogue_views.js | box.innerHTML=h||'<div class=\"mwSys\">Choose who to talk to, and Talk.</div>';": 0,
+- "52_wg_dialogue_views.js | box.innerHTML=this.err(e); return; }": 0,
++ "52_wg_dialogue_views.js | box.innerHTML=this.err(e); return; }": 132,
+  "52_wg_dialogue_views.js | dl.innerHTML=items.slice(0, 5000).map(v=>'<option value=\"'+escHtml(v)+'\">').join(''); };": 0,
+  "52_wg_dialogue_views.js | dl.innerHTML=this._npcs.slice(0, 5000).map(([id, name])=>'<option value=\"'+escHtml(id)+'\">'+escHtml(name||'')+'</option>').join('');": 0,
+  "52_wg_dialogue_views.js | lst.innerHTML=draw(fi.value); wireRows(); };": 0,
+- "52_wg_dialogue_views.js | seg.innerHTML=views.map(([k,l,t])=>'<button class=\"btn sm'+(k===this.view? ' on' : '')+'\" data-dview=\"'+k+'\" title=\"'+escHtml(t)+'\">'+l+'</button>').join('');": 0,
++ "52_wg_dialogue_views.js | seg.innerHTML=views.map(([k,l,t])=>'<button class=\"btn sm'+(k===this.view? ' on' : '')+'\" data-dview=\"'+k+'\" title=\"'+escHtml(t)+'\">'+l+'</button>').join('');": 6,
+  "61_wg_tools.js | $('#tlObTypes').innerHTML='<span title=\"The record types merged; FACT is off as in TES3Merge\">Types</span>'+this.OB_TYPES.map(t=>`<label style=\"font-family:var(--mono)\"><input type=\"checkbox\" data-obt=\"${t}\"${off.has(t)?'':' checked'}> ${t}": 6,
+  "61_wg_tools.js | el.innerHTML=`<div class=\"col\"><h3>Tools</h3><div class=\"scroll nav\" id=\"tlNav\">${ this.TOOLS.map(([k,l,h])=>`<div data-t=\"${k}\"${k===this.tool?' class=\"on\"':''}>${l}<small>${loEsc(h)}</small></div>`).join('')}</div></div> <div class=\"col p": 12,
+  "62_wg_help.js | $('#hpMain').innerHTML=`<div class=\"empty\">${loEsc(String(e.message||e))}</div>`; }": 0,
