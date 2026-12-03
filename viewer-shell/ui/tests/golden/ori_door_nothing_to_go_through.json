@@ -1,0 +1,553 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Reference"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "12345"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Base"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "fargoth"
+      ]
+     },
+     " ",
+     {
+      "t": "span",
+      "a": {
+       "class": "tag"
+      },
+      "c": [
+       "NPC_"
+      ]
+     },
+     " Fargoth ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-rec": "fargoth",
+       "data-tag": "NPC_",
+       "title": "Show this record on the Conflicts page"
+      },
+      "c": [
+       "Conflicts"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Seyda Neen ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "data-rec": "0,-9",
+       "data-tag": "CELL",
+       "title": "Show this record on the Conflicts page"
+      },
+      "c": [
+       "Conflicts"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Door to"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Somewhere"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Load order"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Created by"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-mod": "Morrowind.esm",
+         "title": "Highlight everything this plugin placed in the loaded cells"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Changed by"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-mod": "Mod.esp",
+         "title": "Highlight everything this plugin placed in the loaded cells"
+        },
+        "c": [
+         "Mod.esp"
+        ]
+       },
+       {
+        "t": "br"
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "orimod",
+         "data-mod": "Other.esp",
+         "title": "Highlight everything this plugin placed in the loaded cells"
+        },
+        "c": [
+         "Other.esp"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Base defined in"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "br"
+       },
+       {
+        "t": "code",
+        "c": [
+         "Mod.esp"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Assets"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Mesh"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "meshes\\f\\fargoth.nif"
+        ]
+       },
+       {
+        "t": "br"
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "C:\\Mods\\Fargoth"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Texture"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "textures\\a.dds"
+        ]
+       },
+       {
+        "t": "br"
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "C:\\Mods\\A"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Texture"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "embedded (record 3)"
+        ]
+       },
+       {
+        "t": "br"
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "not found"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "class": "oriacc",
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "orisec"
+    },
+    "c": [
+     "Placement"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Position"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "1, 2, 3.5"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Rotation"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "0, 0, 1.57"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k"
+      },
+      "c": [
+       "Scale"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "code",
+        "c": [
+         "1"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

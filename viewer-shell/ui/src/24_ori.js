@@ -47,7 +47,7 @@ const OriAcc={
       det.open = st[key]!==false;
       const sum=document.createElement('summary');
       sum.className='orisec';
-      sum.innerHTML=h.innerHTML;
+      while(h.firstChild) sum.appendChild(h.firstChild);
       det.appendChild(sum);
       root.insertBefore(det,h);
       h.remove();
@@ -122,9 +122,9 @@ const Ori={
     if(typeof Tfh==='object') Tfh.loading(hit);
     let r;
     try{ r=await Engine.call('ori',{key:hit.refKey, model:hit.model||''}); }
-    catch(e){ if(ask===this._ask) body.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return; }
+    catch(e){ if(ask===this._ask) wgHint(body, String(e.message||e)); return; }
     if(ask!==this._ask) return;          // a later click has the panel now
-    body.innerHTML=this.render(r);
+    wgSet(body, this.render(r));
     const go=body.querySelector('#oriDoorGo');
     if(go) go.onclick=()=>{ this.hide(); goThroughDoor(hit); };
     this.wire(body, r);
@@ -175,40 +175,41 @@ const Ori={
     return '<a class="orimod" data-rec="'+escHtml(id)+'" data-tag="'+escHtml(tag||'')+'" title="'+escHtml(this.linkNote())+'"><code>'+escHtml(id)+'</code></a>';
   },
   conflictBtn(tag,id){
-    if(!this.linked() || !id) return '';
-    return ' <button class="btn sm" data-rec="'+escHtml(id)+'" data-tag="'+escHtml(tag||'')+'" title="'+escHtml(this.linkNote())+'">'+(this.inEditor()? 'Edit' : 'Conflicts')+'</button>';
+    if(!this.linked() || !id) return null;
+    return [' ',wgEl('button',{class:'btn sm','data-rec':id,'data-tag':tag||'',title:this.linkNote()},this.inEditor()? 'Edit' : 'Conflicts')];
   },
+  /** The inspector's rows, as nodes. */
   render(r){
-    const row=(k,v)=>'<div class="orirow"><span class="k">'+escHtml(k)+'</span><span class="v">'+v+'</span></div>';
-    const mono=v=>'<code>'+escHtml(String(v||'—'))+'</code>';
-    const list=a=>(a&&a.length)? a.map(x=>mod(x)).join('<br>') : '—';
+    const row=(k,v)=>wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},k),wgEl('span',{class:'v'},v));
+    const mono=v=>wgEl('code',null,String(v||'—'));
+    const brs=items=>items.map((x,i)=>[i? wgEl('br') : null, x]);
     // A plugin name, clickable: highlights (or stops highlighting) everything it placed.
-    const mod=v=>v? '<a class="orimod" data-mod="'+escHtml(v)+'" title="Highlight everything this plugin placed in the loaded cells">'+escHtml(v)+'</a>' : '—';
+    const mod=v=>v? wgEl('a',{class:'orimod','data-mod':v,title:'Highlight everything this plugin placed in the loaded cells'},v) : '—';
+    const list=a=>(a&&a.length)? brs(a.map(x=>mod(x))) : '—';
     const defs=(r.definedIn||[]);
-    let h='';
-    h+=row('Reference', mono(r.key));
     const baseTag=defs.length? defs[defs.length-1].tag : '';
-    h+=row('Base', mono(r.id)+(baseTag? ' <span class="tag">'+escHtml(baseTag)+'</span>' : '')+
-                   (r.name? ' '+escHtml(r.name) : '')+this.conflictBtn(baseTag, r.id));
-    h+=row('Cell', escHtml(r.cell||'—')+this.conflictBtn('CELL', r.cellKey||''));
-    if(r.doorTo) h+=row('Door to', escHtml(r.doorTo)+
-      (this._hit && doorTarget(this._hit.door)? ' <button class="btn sm" id="oriDoorGo">Go through</button>' : ''));
-    h+='<div class="orisec">Load order</div>';
-    h+=row('Created by', mod(r.createdBy));
-    h+=row('Changed by', list(r.touchedBy));
-    h+=row('Base defined in', defs.length? defs.map(x=>mono(x.plugin)).join('<br>') : '—');
-    h+='<div class="orisec">Assets</div>';
-    h+=row('Mesh', mono(r.mesh)+'<br><span class="from">'+escHtml(r.meshFrom||'not found')+'</span>');
+    const out=[];
+    out.push(row('Reference', mono(r.key)));
+    out.push(row('Base', [mono(r.id), baseTag? [' ',wgEl('span',{class:'tag'},baseTag)] : null, r.name? ' '+r.name : null, this.conflictBtn(baseTag, r.id)]));
+    out.push(row('Cell', [r.cell||'—', this.conflictBtn('CELL', r.cellKey||'')]));
+    if(r.doorTo) out.push(row('Door to', [r.doorTo,
+      (this._hit && doorTarget(this._hit.door)? [' ',wgEl('button',{class:'btn sm',id:'oriDoorGo'},'Go through')] : null)]));
+    out.push(wgEl('div',{class:'orisec'},'Load order'));
+    out.push(row('Created by', mod(r.createdBy)));
+    out.push(row('Changed by', list(r.touchedBy)));
+    out.push(row('Base defined in', defs.length? brs(defs.map(x=>mono(x.plugin))) : '—'));
+    out.push(wgEl('div',{class:'orisec'},'Assets'));
+    out.push(row('Mesh', [mono(r.mesh), wgEl('br'), wgEl('span',{class:'from'},r.meshFrom||'not found')]));
     for(const t of (r.textures||[])){
       // Wraithguard: a texture the mesh carries inside itself (NiPixelData) has no file.
       const emb=/^__nifpx\/(\d+)/.exec(String(t.texture||''));
-      h+=row('Texture', (emb? mono('embedded (record '+emb[1]+')') : mono(t.texture))+'<br><span class="from">'+escHtml(t.from||'not found')+'</span>');
+      out.push(row('Texture', [emb? mono('embedded (record '+emb[1]+')') : mono(t.texture), wgEl('br'), wgEl('span',{class:'from'},t.from||'not found')]));
     }
-    h+='<div class="orisec">Placement</div>';
-    h+=row('Position', mono((r.pos||[]).join(', ')));
-    h+=row('Rotation', mono((r.rot||[]).join(', ')));
-    h+=row('Scale', mono(r.scale));
-    return h;
+    out.push(wgEl('div',{class:'orisec'},'Placement'));
+    out.push(row('Position', mono((r.pos||[]).join(', '))));
+    out.push(row('Rotation', mono((r.rot||[]).join(', '))));
+    out.push(row('Scale', mono(r.scale)));
+    return out;
   },
 };
 

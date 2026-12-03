@@ -246,6 +246,19 @@
   pack can reach, and the buttons' and keys' wiring. Three places leave the baseline (66 -> 63). The sweep finds
   nothing in any of its modes; ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 39: the object inspector builds its markup with calls** (`24_ori.js` `Ori.show`, `Ori.render`,
+  `Ori.conflictBtn`, `OriAcc.apply`; a part of Robin Hjelte's page, so only these places changed). The reference, base
+  record, cell, door, load order, mesh, texture and placement rows (ids, names, cells, plugins, folders and files the
+  engine sends), the Edit / Conflicts buttons, the plugin links and the engine's error line were written into the
+  markup with `escHtml`; they are text and attribute values now, `render` answers a list of nodes and `conflictBtn`
+  a node (or nothing), and an accordion's heading moves its children instead of copying `innerHTML`. `Ori.recId`
+  stays a string for `Tfh`, which builds its own markup until its slice. `ori_dom.test.js` (new) holds 8 golden
+  files `ori_*` made on the string-built code and unchanged by the conversion (plain and linked ids, a door with
+  and without a way through, sparse answers, the error, a closed section, the ten hostile strings in every place),
+  and checks the buttons', the door's and the plugin links' wiring and that a closed section stays closed. Three
+  places leave the baseline (63 -> 60). The sweep finds nothing in any of its modes and no new flow throws (the
+  same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed
