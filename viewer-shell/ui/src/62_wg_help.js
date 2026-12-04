@@ -105,23 +105,23 @@ const WgHelp={
       const box=$('#hpDoc');
       const at=anchor? document.getElementById(anchor) : null;
       box.scrollTop= at? at.offsetTop-8 : 0;
-    }catch(e){ $('#hpMain').innerHTML=`<div class="empty">${loEsc(String(e.message||e))}</div>`; }
+    }catch(e){ wgSet($('#hpMain'), wgEl('div',{class:'empty'},String(e.message||e))); }
   },
 
   /* The documents, and the open one's contents (`_contents`: levels 2 and 3, when there are three or more). */
   drawSide(d){
-    const out=['<b>Documents</b>'];
+    const out=[wgEl('b',null,'Documents')];
     for(const doc of this.docs){
-      out.push(doc.found? `<a data-doc="${loEsc(doc.name)}" class="${doc.name===this.doc?'on':''}">${loEsc(doc.title)}</a>`
-        : `<div class="missing" title="Not found beside the program">${loEsc(doc.title)} (not found)</div>`);
+      out.push(doc.found? wgEl('a',{'data-doc':doc.name,class:doc.name===this.doc?'on':''},doc.title)
+        : wgEl('div',{class:'missing',title:'Not found beside the program'},doc.title+' (not found)'));
     }
-    if(!this.docs.some(x=>x.found)) out.push('<div class="empty">None of the documents was found beside the program. They ship with it; in a checkout they are in the project folder.</div>');
+    if(!this.docs.some(x=>x.found)) out.push(wgEl('div',{class:'empty'},'None of the documents was found beside the program. They ship with it; in a checkout they are in the project folder.'));
     const entries=d? d.headings.filter(h=>h[0]===2||h[0]===3) : [];
     if(entries.length>=3){
-      out.push('<b>On this page</b>');
-      for(const [level,text,id] of entries) out.push(`<a data-anchor="${loEsc(id)}" class="${level===3?'sub2':''}">${loEsc(text)}</a>`);
+      out.push(wgEl('b',null,'On this page'));
+      for(const [level,text,id] of entries) out.push(wgEl('a',{'data-anchor':id,class:level===3?'sub2':''},text));
     }
-    $('#hpSide').innerHTML=out.join('');
+    wgSet($('#hpSide'), out);
   },
 
   /* Links: an anchor scrolls, another document opens here, the web goes to the browser. */

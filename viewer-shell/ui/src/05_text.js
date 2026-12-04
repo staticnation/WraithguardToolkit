@@ -1251,7 +1251,7 @@ const Text={
     const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
     document.querySelectorAll('[data-tx]').forEach(el=>{
       const k=el.dataset.tx;
-      if(norm(el.innerHTML)===norm(outgoing(k))) el.innerHTML=Text.current(k);
+      if(norm(el.textContent)===norm(outgoing(k))) el.textContent=Text.current(k);
     });
     document.querySelectorAll('[data-txt]').forEach(el=>{
       const k=el.dataset.txt;

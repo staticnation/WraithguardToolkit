@@ -18,9 +18,9 @@ same as before**, so that nothing the user sees or does changes.
 
    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-12-01 |
    |---|---|
-   | `node editor/run.js` | `129 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 57 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 1422 times in `tag dq sq ent`, 1629 in `url`; `sinks reached: 6 of 56 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
+   | `node editor/run.js` | `131 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 53 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 1422 times in `tag dq sq ent`, 1633 in `url`; `sinks reached: 6 of 52 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
@@ -298,22 +298,24 @@ Each is *the old string and the call that makes the same DOM*. `layout` golden i
 
 Until one is decided, do not do the work that depends on it.
 
-- **D1: what a language pack's text may be.** *Recommended:* **plain text everywhere.** `T()` output is set with
+- **D1 (decided 2026-12-03, Static: as recommended): what a language pack's text may be.** *Recommended:* **plain text everywhere.** `T()` output is set with
   `textContent`; the one built-in key that has a `<code>` becomes two keys or a `{code}` variable the call fills
   with an element; `data-tx` elements are set with `textContent`; a pack that has markup in it shows the markup
   as text. The alternative is a small allow-list renderer (`b i code br`, `&amp; &lt; &gt;`) written with DOM
   calls; it keeps packs able to bold a word and costs a parser. 161 keys, one with markup, says the first is
   enough. *Until decided:* leave the 10 `T()` places and `05_text.js` alone.
-- **D2: names and place of the helpers.** *Recommended:* as above (`wgEl`, `wgSet`, `wgKids`, `wgLines`, `wgHint`,
+- **D2 (decided 2026-12-03, as recommended): names and place of the helpers.** *Recommended:* as above (`wgEl`, `wgSet`, `wgKids`, `wgLines`, `wgHint`,
   `wgOptions` in `src/04_dom.js`).
-- **D3: places that are only numbers.** Some places build SVG or markup from numbers the page itself formats
+- **D3 (decided 2026-12-03, as recommended): places that are only numbers.** Some places build SVG or markup from numbers the page itself formats
   (curves, bars). *Recommended:* convert everything that can carry text first; leave number-only ones for last,
   and if kept, mark each with `// html-ok: numbers only` and list it in this file under **Left alone**, so the
   baseline can still end at "only these, each said why".
-- **D4: Robin's parts.** *Recommended:* convert the places in them that show data, minimal diff, one patch for all
+- **D4 (decided 2026-12-03, as recommended): Robin's parts.** *Recommended:* convert the places in them that show data, minimal diff, one patch for all
   of his parts at the end of Phase 4, with a note per part, so Static can send it as a page-source patch.
-- **D5: `escHtml` afterwards.** *Recommended:* keep it for the few attribute values built by hand that remain;
-  rename nothing.
+- **D5 (decided 2026-12-03, Static: changed from the recommendation): `escHtml` afterwards.** It does not stay. The
+  few hand-built attribute values that remain are built with DOM calls too, so `escHtml` (`03_core.js`) and `loEsc`
+  (`59_wg_loadorder.js`), and `tests/escape.test.js`, are deleted in Phase 6 once nothing calls them. (Today they
+  are called only in the files that still have sinks.)
 - **D6 (decided 2026-11-30): `WgUI.sectionsHtml` is converted in four slices, not one.** The chain is too big for
   one patch (the sections builder, its bar, the build summary, the reference dialog, the record dialog's inputs,
   forms and frame). Slices **A** (the build summary), **B** (the reference dialog), **C1** (the record dialog's
@@ -332,9 +334,22 @@ Until one is decided, do not do the work that depends on it.
   column's name unescaped in `data-c`; the node builder holds it whole (the names are fixed by the engine, so not
   reachable from a mod).
 
+- **D10 (proposed 2026-12-03, waiting for Static): the Help page's document body.** `62_wg_help.js` writes
+  `d.body` (one `help_doc` answer) with `innerHTML`. It is the engine's rendering of a markdown file
+  (`toolscore::docs::render`: everything escaped, raw HTML not passed through, link schemes vetted, tests in
+  `docs.rs`), so it is markup by design; one place. *Recommended:* **keep it as the one place the page writes
+  markup**, marked `// html-ok: the engine's escaped rendering of a program document (toolscore::docs)` and listed
+  under **Left alone**, with a Rust test that pins hostile markdown coming out as text. The alternatives: *(b)* parse
+  the string with `DOMParser` (inert), walk it and rebuild only allowed tags and attributes with `wgEl` (links keep
+  http, https, mailto and `#anchor`), which bends D7's "no adapter parses a string into nodes" and keeps a second
+  allow-list beside the Rust one; *(c)* `help_doc` answers a block tree and the page builds it, which closes the
+  sink with no parsing but changes `docs.rs`, its tests and the byte-for-byte comparison with the Python renderer.
+  *Until decided:* leave line 103 of `62_wg_help.js` alone and keep tests from running it (the sweep taints the
+  body, as it should).
+
 ## Next, in this order
 
-**Next: Phase 3** (below; slices 13 to 40 are in (34 to 38 are the record dialog, settings, Setup, the script editor and the name dialog, each with its golden files; 39 is the object inspector, `24_ori.js`, a part of Robin's; 40 is the full help beside it, `46_wg_tfh.js`, and `Ori.recId`; 18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text; 26 and 27 are tests only for the Dialogue window's views: 38 `dvw_*` golden files cover all 14 places of `52_wg_dialogue_views.js`, 28 and 29 convert it, and `52_wg_dialogue_views.js` is finished; 30 and 31 cover and convert the sound player in `63_wg_sound.js`; 32 and 33 cover and convert the rule maker's problems list in `66_wg_rulemaker.js`, which keeps one place of the page's own fixed text): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
+**Next: Phase 3** (below; slices 13 to 42 are in (34 to 38 are the record dialog, settings, Setup, the script editor and the name dialog, each with its golden files; 39 is the object inspector, `24_ori.js`, a part of Robin's; 40 is the full help beside it, `46_wg_tfh.js`, and `Ori.recId`; 41 is the Help page's list and error line, `62_wg_help.js`, whose document body waits on D10; 42 is the core of D1, a language pack's words as text (`05_text.js` `Text.apply`, the wording table, the report title); 18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text; 26 and 27 are tests only for the Dialogue window's views: 38 `dvw_*` golden files cover all 14 places of `52_wg_dialogue_views.js`, 28 and 29 convert it, and `52_wg_dialogue_views.js` is finished; 30 and 31 cover and convert the sound player in `63_wg_sound.js`; 32 and 33 cover and convert the rule maker's problems list in `66_wg_rulemaker.js`, which keeps one place of the page's own fixed text): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
 
 **Phase 1.** Slice 1 is done (above). **0b (optional,
 needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
@@ -516,3 +531,5 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | 38 | 2026-12-03 | The name dialog and the hint line of the page's helpers (`09_ui.js`): `askName`'s built window and its body line, and `hint`; `editor/askname_dom.test.js` (4 golden files `ask_*`: the window, its defaults, the hint made on the string code before the conversion and unchanged by it; the window with hostile words recorded on the fixed code, since the old code could not hold them). **A hole found and closed:** the window wrote `T('dlg.cancel')`, the page's own word for Cancel, into its markup unescaped, so a language pack could put an element there (the sweep's `pack` mode is report-only and the Editor tests stub `T`, which is why it never showed). `o.body` is text now, its two callers in `19_settings.js` hand over the words unescaped, and `hint(text, tip)` takes text (it has no callers). Wiring: Go, Cancel, the cross, Esc, Enter, the taken warning | 3 | 63 |
 | 39 | 2026-12-03 | The object inspector (`24_ori.js`, Robin's part: `Ori.show`'s error line and panel, `Ori.render` as a list of nodes, `Ori.conflictBtn` as a node, `OriAcc.apply`'s heading moved instead of copied); `editor/ori_dom.test.js` (8 golden files `ori_*`, made on the string code before the conversion and unchanged by it: plain and linked ids, a door with and without a way through, sparse answers, the error, a closed section, the ten hostile strings in every place; wiring: the buttons, the door, the plugin links, a closed section kept). `Ori.recId` stays a string for `Tfh` | 3 | 60 |
 | 40 | 2026-12-03 | The full help (`46_wg_tfh.js`: `Tfh.show`, `render`, `renderList`, `tile`, `renderDialogue`, its error line) built with calls, and `Ori.recId` (`24_ori.js`, Robin's part) answering a node; `editor/tfh_dom.test.js` (16 golden files `tfh_*`: 15 made on the string code before the conversion and unchanged by it, plus `tfh_hostile_numbers` recorded on the fixed code: the numbers the engine sends (an AI value, a rank, a lock, a count, an entry's level, a line count) were written into the markup unescaped and are text now; wiring: record links, tiles, View contents, Go through, the dialogue) | 3 | 57 |
+| 41 | 2026-12-03 | The Help page's documents and contents list (`62_wg_help.js` `drawSide`) and its error line (`open`) built with calls; `editor/help_dom.test.js` (7 golden files `hp_*`, made on the string code and unchanged by it: the list with an open document, a missing one and the contents, fewer than three headings, none open, none found, the error, the hostile names, titles, headings, anchors and error; wiring: a document link asks for the document, a contents link only scrolls). The document body (`open`, one place) is the engine's escaped rendering of a markdown file and waits on D10; no test runs it | 2 | 55 |
+| 42 | 2026-12-03 | D1, the core: a language pack's words are plain text. `Text.apply` compares and sets a `data-tx` element with `textContent` (it set `innerHTML`, so a pack could put an element in any `data-tx` element: closed), the wording table `04_tx_markup.js` holds text (`report.title` is "Load order & asset report", not `&amp;`), `gen_tx_markup.js` makes it from `textContent`, and the report dialog's title (`11_events.js`) is set as text. `editor/text_apply_dom.test.js`: the ten hostile strings through `Text.apply`, a rewritten element left alone, English back with its ampersand, `T()` handing the words back whole. The `<code>` in `gardenfell.<code>.toml` (three keys) was already text since slices 35 and 38 and stays text. 9 `T()`-in-markup places are left: 11_events (4), 18_cellpreview (5) | 2 | 53 |

@@ -1,0 +1,47 @@
+[
+ {
+  "t": "b",
+  "c": [
+   "Documents"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "missing",
+   "title": "Not found beside the program"
+  },
+  "c": [
+   "Quick start (not found)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "missing",
+   "title": "Not found beside the program"
+  },
+  "c": [
+   "Read me (not found)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "missing",
+   "title": "Not found beside the program"
+  },
+  "c": [
+   "Writing mlox rules (not found)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "empty"
+  },
+  "c": [
+   "None of the documents was found beside the program. They ship with it; in a checkout they are in the project folder."
+  ]
+ }
+]

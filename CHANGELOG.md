@@ -274,6 +274,27 @@
   places leave the baseline (60 -> 57). The sweep finds nothing in any of its modes and no new flow throws (the
   same 8); ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 41: the Help page's documents list and error line build their markup with calls** (`62_wg_help.js`
+  `drawSide`, `open`). The documents' names and titles, the contents' headings and anchors, and the engine's error
+  line were written into the markup with `loEsc`; they are text and attribute values now. `help_dom.test.js` (new)
+  holds 7 golden files `hp_*` made on the string-built code and unchanged by the conversion (the list with an open
+  document, a missing one and the contents, fewer than three headings, no open document, none found, the error, and
+  the hostile names, titles, headings, anchors and error). The document's own body is not touched: it is the
+  engine's rendering of a markdown file (`toolscore::docs` escapes everything, passes no raw HTML and vets link
+  schemes), written as markup by design, which waits on decision D10 in the plan; no test runs that line. Two places
+  leave the baseline (57 -> 55). The sweep finds nothing in any of its modes and no new flow throws (the same 8);
+  ids 59, script keys 8, as before. `boot.js` not run here.
+
+- **Slice 42: a language pack's words are set as text, never markup** (`05_text.js` `Text.apply`, `04_tx_markup.js`,
+  `tests/gen_tx_markup.js`, `11_events.js`). `Text.apply` wrote a pack's text into every `data-tx` element with
+  `innerHTML`, so a pack (a file anyone can write) could put an element, a link or a script URL into any of those
+  elements; it uses `textContent` now, and compares with it. The wording table holds the markup's text, so
+  `report.title` is "Load order & asset report" and the report dialog's title is set as text. `text_apply_dom.test.js`
+  (new) runs the ten hostile strings through `Text.apply` (they made elements before), checks that an element a script
+  rewrote is left alone and that English comes back with its ampersand. Nine places still put `T()` text into
+  markup (11_events, 18_cellpreview). Two places leave the baseline (55 -> 53). The sweep finds nothing in any of its
+  modes and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed

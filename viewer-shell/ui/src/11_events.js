@@ -1461,10 +1461,11 @@ function openLog(){
      as well, so switching language while it is open re-applies the load-order name; that
      is a stale label on an open dialogue rather than anything wrong, and the alternative
      is a second modal to keep in step with this one.
-     Round 18dj: written as markup, the way `Text.apply` writes every `data-tx` element -
-     the wording of a `data-tx` key is the element's own innerHTML, and this one holds an
-     ampersand as `&amp;`. Written as text it read "Load order &amp; asset report" (Robin). */
-  { const ttl=$('#mLogTitle'); if(ttl) ttl.innerHTML=T('report.title'); }
+     Round 18dj: it read "Load order &amp; asset report" when written as text, because the
+     wording of a `data-tx` key was the element's own innerHTML and held the ampersand as `&amp;`
+     (Robin). Since the DOM API plan's D1 the wording of a `data-tx` key is plain text, `Text.apply`
+     writes it as text, and so does this; the ampersand is an ampersand. */
+  { const ttl=$('#mLogTitle'); if(ttl) ttl.textContent=T('report.title'); }
 
   // --- plugin load order, so it can be checked against MO2's right pane ---
   if(GameData.scanned || GameData.plugins.length || GameData.missing.length){

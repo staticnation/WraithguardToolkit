@@ -1,0 +1,214 @@
+[
+ {
+  "t": "b",
+  "c": [
+   "Documents"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "on",
+   "data-doc": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "missing",
+   "title": "Not found beside the program"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\"> (not found)"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "missing",
+   "title": "Not found beside the program"
+  },
+  "c": [
+   "javascript:void(0)// (not found)"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "javascript:void(0)//"
+  },
+  "c": [
+   "line one line two"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-doc": "line one\nline two"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "b",
+  "c": [
+   "On this page"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-anchor": "' data-hostile='1' x='"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "sub2",
+   "data-anchor": "</td></tr></table></div><td data-hostile=\"1\">"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-anchor": "<script data-hostile=\"1\">1</script>"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "sub2",
+   "data-anchor": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-anchor": "a&b&amp;c&#60;"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "sub2",
+   "data-anchor": "javascript:void(0)//"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-anchor": "line one\nline two"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "sub2",
+   "data-anchor": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "",
+   "data-anchor": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ {
+  "t": "a",
+  "a": {
+   "class": "sub2",
+   "data-anchor": "\" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]
