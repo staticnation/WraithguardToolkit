@@ -316,6 +316,21 @@
   new flow throws (the same 8); ids 59, script keys 8, as before. The Rust tests of `docs.rs` were run on their own
   here (7 pass, clippy clean); the rest of the workspace and `boot.js` were not.
 
+- **Slice 44: the Help page reads its Markdown with comrak** (`viewer-shell/toolscore`: `docs.rs`, `Cargo.toml`,
+  `Cargo.lock`; `62_wg_help.js`). The hand-written subset parser, held byte for byte to the Python's HTML, is gone;
+  `docs.rs` reads a document with comrak (CommonMark, and GitHub's tables, strikethrough, task lists and autolinks)
+  and maps its syntax tree onto the blocks the page builds with DOM calls, so there is no HTML between the engine and
+  the page. New in a document: task lists with their boxes, columns aligned left, centre or right, a list that starts
+  at its own number, hard line breaks, bare addresses as links, setext headings, nested quotes. Raw HTML in a document
+  comes out as text wherever it is, a link or image address with a scheme other than http, https, mailto or `#` is
+  only its words (in Rust, and again in the page), and the heading ids are made as they were, so the links inside the
+  documents still land (a Rust test reads the three shipped documents and checks every `#anchor`). Several things the
+  old parser read wrongly are right now: `FUN_0045a3f0` and `A*` in running text, a table with an empty last cell,
+  indented code, a link whose address ends in a space. `help_body_dom.test.js` takes only `left`, `center` and `right`
+  for a column, a number for a list's start and a true or false for a box. comrak is BSD-2-Clause (`License/comrak`,
+  `CREDITS.md`); `deny.toml` allows `Unicode-DFS-2016`, the data license of its dependency finl_unicode. `Cargo.lock`
+  gains nine packages and nothing else changes in it. `boot.js` and the app build not run here.
+
 ## 5.0.7
 
 ### Fixed

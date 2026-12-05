@@ -31,6 +31,10 @@ indexmap = "2"
 serde_json = "1"
 # The Setup page's checks (setup.rs): a customizations TOML parsed for its error, as ordercore reads it.
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
+# The Help page's documents (docs.rs): Markdown read to a syntax tree, which docs.rs turns into the page's blocks
+# (CommonMark and GitHub's tables, strikethrough, task lists and autolinks). BSD-2-Clause. No default features:
+# its command line, syntax highlighting and builders are not needed.
+comrak = { version = "1.3", default-features = false }
 
 [dev-dependencies]
 

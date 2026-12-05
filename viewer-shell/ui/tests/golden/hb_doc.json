@@ -96,7 +96,21 @@
      "src": "img/a.png"
     }
    },
-   "."
+   ". A bare address, ",
+   {
+    "t": "a",
+    "a": {
+     "href": "https://example.org/bare"
+    },
+    "c": [
+     "https://example.org/bare"
+    ]
+   },
+   ", is a link too.",
+   {
+    "t": "br"
+   },
+   "This line follows a hard break."
   ]
  },
  {
@@ -200,6 +214,77 @@
   ]
  },
  {
+  "t": "p",
+  "c": [
+   "Another list, numbered from seven:"
+  ]
+ },
+ {
+  "t": "ol",
+  "a": {
+   "start": "7"
+  },
+  "c": [
+   {
+    "t": "li",
+    "c": [
+     "a list that starts at seven"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "and goes on"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "ul",
+  "c": [
+   {
+    "t": "li",
+    "a": {
+     "class": "task"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "disabled": "",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": true
+      }
+     },
+     "a task that is done"
+    ]
+   },
+   {
+    "t": "li",
+    "a": {
+     "class": "task"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "disabled": "",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": false
+      }
+     },
+     "a task still to do"
+    ]
+   }
+  ]
+ },
+ {
   "t": "blockquote",
   "c": [
    {
@@ -267,8 +352,20 @@
        },
        {
         "t": "th",
+        "a": {
+         "style": "text-align: center;"
+        },
         "c": [
          "Meaning"
+        ]
+       },
+       {
+        "t": "th",
+        "a": {
+         "style": "text-align: right;"
+        },
+        "c": [
+         "Count"
         ]
        }
       ]
@@ -294,8 +391,20 @@
        },
        {
         "t": "td",
+        "a": {
+         "style": "text-align: center;"
+        },
         "c": [
          "first & best"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "text-align: right;"
+        },
+        "c": [
+         "1"
         ]
        }
       ]
@@ -311,6 +420,9 @@
        },
        {
         "t": "td",
+        "a": {
+         "style": "text-align: center;"
+        },
         "c": [
          {
           "t": "del",
@@ -319,6 +431,15 @@
           ]
          },
          " new"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "style": "text-align: right;"
+        },
+        "c": [
+         "22"
         ]
        }
       ]
@@ -350,7 +471,7 @@
  {
   "t": "p",
   "c": [
-   "Last paragraph, with a bad link) and a bad img."
+   "Last paragraph, with a bad link and a bad img, and <b>raw html</b> shown as text."
   ]
  }
 ]

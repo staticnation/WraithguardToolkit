@@ -1,8 +1,10 @@
-/* The Help page's document (src/62_wg_help.js `open`): the path line and the body, kept as a golden file made on the
-   string-built code (DOM API slice 43, DOM-API-PLAN.md D10): the same document, as the HTML the Python renderer
-   wrote then, and as the block tree `toolscore::docs` answers now, builds the same page. The fixture
-   (`help_sample.json`) is made by the Rust renderer and pinned by a Rust test, so it cannot drift from it. Every
-   string a document can carry shown as text whatever it holds; links and images vetted; the links' wiring. */
+/* The Help page's document (src/62_wg_help.js `open`): the path line and the body the page builds from the block tree
+   `toolscore::docs` answers (DOM API slices 43 and 44, DOM-API-PLAN.md D10). Slice 43 held `hb_doc` to the page the
+   old HTML made; slice 44 reads the documents with comrak and the sample has grown (task lists, aligned columns, a
+   list that starts at seven, a hard break, a bare address), so the golden files were made again, on the new
+   builder. The fixture (`help_sample.json`) is made by the Rust reader and pinned by a Rust test, so it cannot drift
+   from it. Every string a document can carry shown as text whatever it holds; links and images vetted; the links'
+   wiring; the words the page takes for a column's alignment, a list's start and a task's box. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +23,7 @@ module.exports = async (t) => {
   const golden = (name, shape) => { const bad = G.check(name, shape); t.ok(bad === null, bad); };
   const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); };
   const Hp = w.WgHelp, $ = (s) => d.querySelector(s);
-  const ans = (name, blocks) => ({ name, title: name, path: 'C:\\Program Files\\Wraith\\' + name, body: FX.body, blocks, headings: FX.headings });
+  const ans = (name, blocks) => ({ name, title: name, path: 'C:\\Program Files\\Wraith\\' + name, blocks, headings: FX.headings });
   // under the sweep's taint every string the engine sends is changed, the tree's kind names too, so a link may not be made: nothing to click then
   const link = (text) => [...$('#hpMain').querySelectorAll('a')].find((a) => a.textContent.startsWith(text)) || { click() { } };
   Hp.build(); Hp.on = true; $('#wgHP').hidden = false;
@@ -31,6 +33,12 @@ module.exports = async (t) => {
   t.ok($('#hpMain .src').textContent === 'C:\\Program Files\\Wraith\\QUICKSTART.md' && $('#quick-start').tagName === 'H1' && $('#section-two').tagName === 'H2', 'the path line, the headings with their ids');
   t.ok($('#hpMain ul ul ul li') && $('#hpMain ol li ul') && $('#hpMain blockquote ul') && $('#hpMain table thead th') && $('#hpMain pre code'), 'nested lists, a list in a quote, the table, the code');
   t.ok(!$('#hpMain a[href^="javascript"]') && !$('#hpMain img[src^="data"]'), 'the bad link and image of the document are text');
+  // the extensions: task boxes, a list that starts at seven, aligned columns, a hard break, a bare address that is a link
+  const boxes = [...$('#hpMain').querySelectorAll('li.task input[type=checkbox]')];
+  t.ok(boxes.length === 2 && boxes[0].checked === true && boxes[1].checked === false && boxes.every((b) => b.disabled), 'task boxes: ticked, not ticked, and not to be changed');
+  t.ok($('#hpMain ol[start="7"]'), 'a list that starts at seven');
+  t.ok([...$('#hpMain').querySelectorAll('th')].map((c) => c.style.textAlign).join() === ',center,right' && [...$('#hpMain').querySelectorAll('td')].map((c) => c.style.textAlign).join() === ',center,right,,center,right', 'the columns\' alignment');
+  t.ok($('#hpMain p br') && [...$('#hpMain').querySelectorAll('a')].some((a) => a.textContent.startsWith('https://example.org/bare')), 'a hard break; a bare address is a link');
 
   // wiring: the links of the body
   A.asked.length = 0; link('here').click(); await settle();
@@ -66,4 +74,21 @@ module.exports = async (t) => {
   const odd = await open([{ t: 'script', c: ['x'] }, { t: 'h', level: 0, id: 'a', c: ['zero'] }, { t: 'h', level: 9, id: 'b', c: ['nine'] }, { t: 'h', level: 'x', id: 'c', c: ['nan'] }, { t: 'p', c: [{ t: 'iframe', src: 'x' }, 42, null, ['nested']] }, 'loose', null, { t: 'ul', c: [{ t: 'script' }, { t: 'li', c: ['ok'] }] }, { t: 'table', head: [], rows: [] }]);
   golden('hb_odd', G.sigOf(odd, L));
   t.ok(!odd.querySelector('script, iframe') && odd.querySelector('h1,h2,h3,h4,h5,h6'), 'a tree with kinds the page does not know: skipped, never made into elements');
+
+  // the new fields, hostile: only left, center and right align a column; a start is a number; a box is true or false
+  const ext = await open([
+    { t: 'table', align: ['left', 'center', 'right', 'justify', 'left;color:red', '__proto__', 7, null, { x: 1 }], head: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((x) => [x]), rows: [['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((x) => [x])] },
+    { t: 'table', align: 'center', head: [['x']], rows: [] },
+    { t: 'ol', start: 7, c: [{ t: 'li', c: ['seven'], n: [] }] }, { t: 'ol', start: '9', c: [{ t: 'li', c: ['nine'], n: [] }] }, { t: 'ol', start: '" onclick="1', c: [{ t: 'li', c: ['bad'], n: [] }] },
+    { t: 'ol', start: -3, c: [{ t: 'li', c: ['negative'], n: [] }] }, { t: 'ol', start: 1, c: [{ t: 'li', c: ['one'], n: [] }] }, { t: 'ul', start: 4, c: [{ t: 'li', c: ['bullets have no start'], n: [] }] },
+    { t: 'ul', c: [{ t: 'li', c: ['t'], n: [], check: true }, { t: 'li', c: ['f'], n: [], check: false }, { t: 'li', c: ['s'], n: [], check: 'true' }, { t: 'li', c: ['n'], n: [], check: null }] },
+    { t: 'p', c: ['a', { t: 'br' }, 'b', { t: 'br', c: ['ignored'] }, 'c'] }]);
+  golden('hb_ext', G.sigOf(ext, L));
+  const tb = ext.querySelector('table'); // (under the sweep's taint the tree's kind names are changed, so there may be no table)
+  const th = tb ? [...tb.querySelectorAll('th')].map((c) => c.style.textAlign) : [];
+  t.ok(tb ? JSON.stringify(th) === JSON.stringify(['left', 'center', 'right', '', '', '', '', '', '']) && String(tb.querySelector('th').getAttribute('style')).indexOf('color') < 0 : false, 'a column\'s alignment is one of three words: ' + JSON.stringify(th));
+  const starts = [...ext.querySelectorAll('ol')].map((o) => o.getAttribute('start'));
+  t.ok(JSON.stringify(starts) === JSON.stringify(['7', '9', null, '0', null]) || JSON.stringify(starts) === JSON.stringify(['7', '9', null, null, null]), 'a start is a number, not below nothing: ' + JSON.stringify(starts));
+  t.ok(!ext.querySelector('[onclick]') && !ext.querySelector('ul[start]'), 'nothing hostile became an attribute');
+  t.ok([...ext.querySelectorAll('li.task input')].map((b) => b.checked).join() === 'true,false', 'only a true or a false makes a box');
 };

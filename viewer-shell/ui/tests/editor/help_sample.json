@@ -1,6 +1,5 @@
 {
- "md": "# Quick start\n\nSome *text* with `code`, **bold**, ~~gone~~, [a link](https://example.org/a?b=1&c=2), [mail](mailto:a@b.c), [here](#section-two), [other doc](README.md#top) and ![the pic](img/a.png).\n\n## Section one\n\n- first item\n- second item with `code`\n  - nested one\n  - nested two\n    - deeper\n- third\n\n1. step one\n2. step two\n   - a bullet under a step\n3. step three\n\n> A quote with **bold** and a [link](https://x.org).\n>\n> - a list in a quote\n\n---\n\n## Section two\n\n| Name | Meaning |\n|---|:--:|\n| `a` | first & best |\n| b | ~~old~~ new |\n\n```text\n<run> me & \"quote\"\nsecond line\n```\n\n### A level three\n\nLast paragraph, with a bad [link](javascript:alert(1)) and a bad ![img](data:image/png;base64,AAAA).\n",
- "body": "<h1 id=\"quick-start\">Quick start</h1><p>Some <em>text</em> with <code>code</code>, <strong>bold</strong>, <del>gone</del>, <a href=\"https://example.org/a?b=1&amp;c=2\">a link</a>, <a href=\"mailto:a@b.c\">mail</a>, <a href=\"#section-two\">here</a>, <a href=\"README.md#top\">other doc</a> and <img src=\"img/a.png\" alt=\"the pic\">.</p><h2 id=\"section-one\">Section one</h2><ul><li>first item</li><li>second item with <code>code</code><ul><li>nested one</li><li>nested two<ul><li>deeper</li></ul></li></ul></li><li>third</li></ul><ol><li>step one</li><li>step two<ul><li>a bullet under a step</li></ul></li><li>step three</li></ol><blockquote><p>A quote with <strong>bold</strong> and a <a href=\"https://x.org\">link</a>.</p><ul><li>a list in a quote</li></ul></blockquote><hr><h2 id=\"section-two\">Section two</h2><table><thead><tr><th>Name</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a</code></td><td>first &amp; best</td></tr><tr><td>b</td><td><del>old</del> new</td></tr></tbody></table><pre><code>&lt;run&gt; me &amp; &quot;quote&quot;\nsecond line</code></pre><h3 id=\"a-level-three\">A level three</h3><p>Last paragraph, with a bad link) and a bad img.</p>",
+ "md": "# Quick start\n\nSome *text* with `code`, **bold**, ~~gone~~, [a link](https://example.org/a?b=1&c=2), [mail](mailto:a@b.c), [here](#section-two), [other doc](README.md#top) and ![the pic](img/a.png).\nA bare address, https://example.org/bare, is a link too.  \nThis line follows a hard break.\n\n## Section one\n\n- first item\n- second item with `code`\n  - nested one\n  - nested two\n    - deeper\n- third\n\n1. step one\n2. step two\n   - a bullet under a step\n3. step three\n\nAnother list, numbered from seven:\n\n7. a list that starts at seven\n8. and goes on\n\n- [x] a task that is done\n- [ ] a task still to do\n\n> A quote with **bold** and a [link](https://x.org).\n>\n> - a list in a quote\n\n---\n\n## Section two\n\n| Name | Meaning | Count |\n|---|:--:|--:|\n| `a` | first & best | 1 |\n| b | ~~old~~ new | 22 |\n\n```text\n<run> me & \"quote\"\nsecond line\n```\n\n### A level three\n\nLast paragraph, with a bad [link](javascript:alert(1)) and a bad ![img](data:image/png;base64,AAAA), and <b>raw html</b> shown as text.\n",
  "blocks": [
   {
    "c": [
@@ -76,7 +75,19 @@
      "src": "img/a.png",
      "t": "img"
     },
-    "."
+    ". A bare address, ",
+    {
+     "c": [
+      "https://example.org/bare"
+     ],
+     "href": "https://example.org/bare",
+     "t": "a"
+    },
+    ", is a link too.",
+    {
+     "t": "br"
+    },
+    "This line follows a hard break."
    ],
    "t": "p"
   },
@@ -192,6 +203,53 @@
   },
   {
    "c": [
+    "Another list, numbered from seven:"
+   ],
+   "t": "p"
+  },
+  {
+   "c": [
+    {
+     "c": [
+      "a list that starts at seven"
+     ],
+     "n": [],
+     "t": "li"
+    },
+    {
+     "c": [
+      "and goes on"
+     ],
+     "n": [],
+     "t": "li"
+    }
+   ],
+   "start": 7,
+   "t": "ol"
+  },
+  {
+   "c": [
+    {
+     "c": [
+      "a task that is done"
+     ],
+     "check": true,
+     "n": [],
+     "t": "li"
+    },
+    {
+     "c": [
+      "a task still to do"
+     ],
+     "check": false,
+     "n": [],
+     "t": "li"
+    }
+   ],
+   "t": "ul"
+  },
+  {
+   "c": [
     {
      "c": [
       "A quote with ",
@@ -240,12 +298,20 @@
    "t": "h"
   },
   {
+   "align": [
+    null,
+    "center",
+    "right"
+   ],
    "head": [
     [
      "Name"
     ],
     [
      "Meaning"
+    ],
+    [
+     "Count"
     ]
    ],
    "rows": [
@@ -258,6 +324,9 @@
      ],
      [
       "first & best"
+     ],
+     [
+      "1"
      ]
     ],
     [
@@ -272,6 +341,9 @@
        "t": "del"
       },
       " new"
+     ],
+     [
+      "22"
      ]
     ]
    ],
@@ -291,11 +363,7 @@
   },
   {
    "c": [
-    "Last paragraph, with a bad ",
-    "link",
-    ") and a bad ",
-    "img",
-    "."
+    "Last paragraph, with a bad link and a bad img, and <b>raw html</b> shown as text."
    ],
    "t": "p"
   }

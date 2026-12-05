@@ -76,6 +76,8 @@ const WgHelp={
 #wgHP main th,#wgHP main td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 #wgHP main th{background:var(--bg3)}
 #wgHP main hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+#wgHP main li.task{list-style:none;margin-left:-1.3em}
+#wgHP main li.task input{margin-right:.5em;vertical-align:middle}
 #wgHP main img{max-width:100%}`;
     document.head.appendChild(st);
     const el=document.createElement('div');
@@ -110,8 +112,9 @@ const WgHelp={
 
   /* A document is a tree of blocks (`toolscore::docs::blocks_json`, the `help_doc` answer): strings are text, and
      the page makes an element for each kind it knows and for nothing else, so a document cannot carry markup.
-     Blocks: h (level, id), p, pre, hr, quote, ul / ol (li with its nested lists), table. Inline: a string, code,
-     strong, em, del, a (href), img (src, alt). */
+     Blocks: h (level, id), p, pre, hr, quote, ul / ol (li with its words `c` and its blocks `n`, `check` on a task
+     item, `start` on an ordered list), table (`align` per column). Inline: a string, code, strong, em, del, a
+     (href), img (src, alt), br. */
   _hrefOk(h){
     // The same rule as the engine's (`safe_href`), kept as a second line: http, https, mailto, a `#`, or a
     // relative path; any other scheme is not a link.
@@ -129,6 +132,7 @@ const WgHelp={
         case 'strong': return wgEl('strong',null,kids());
         case 'em': return wgEl('em',null,kids());
         case 'del': return wgEl('del',null,kids());
+        case 'br': return wgEl('br');
         case 'a': return this._hrefOk(n.href)? wgEl('a',{href:String(n.href)},kids()) : kids();
         case 'img': return this._hrefOk(n.src)? wgEl('img',{src:String(n.src),alt:String(n.alt==null? '' : n.alt)}) : String(n.alt==null? '' : n.alt);
         default: return null;
@@ -147,11 +151,19 @@ const WgHelp={
       case 'pre': return wgEl('pre',null,wgEl('code',null,String(b.s==null? '' : b.s)));
       case 'hr': return wgEl('hr');
       case 'quote': return wgEl('blockquote',null,this.blocks(b.c, depth+1));
-      case 'ul': case 'ol':
-        return wgEl(b.t,null,Array.isArray(b.c)? b.c.map(it=> it && it.t==='li'? wgEl('li',null,this.inl(it.c),this.blocks(it.n, depth+1))
-          : (it && (it.t==='ul' || it.t==='ol')? this.block(it, depth+1) : null)) : null);
+      case 'ul': case 'ol': {
+        const start=Math.round(+b.start);
+        const li=it=>{
+          const task=typeof it.check==='boolean';
+          return wgEl('li',{class:task? 'task' : null},task? wgEl('input',{type:'checkbox',disabled:true,checked:it.check}) : null,this.inl(it.c),this.blocks(it.n, depth+1));
+        };
+        return wgEl(b.t,{start:b.t==='ol' && Number.isFinite(start) && start>=0 && start!==1? String(start) : null},
+          Array.isArray(b.c)? b.c.map(it=> it && it.t==='li'? li(it) : (it && (it.t==='ul' || it.t==='ol')? this.block(it, depth+1) : null)) : null);
+      }
       case 'table': {
-        const cells=(tag,row)=>Array.isArray(row)? row.map(c=>wgEl(tag,null,this.inl(c))) : null;
+        // a column's alignment: only these three words are taken, whatever the tree says
+        const al=i=>{ const a=Array.isArray(b.align)? b.align[i] : null; return a==='left' || a==='center' || a==='right'? 'text-align:'+a : null; };
+        const cells=(tag,row)=>Array.isArray(row)? row.map((c,i)=>wgEl(tag,{style:al(i)},this.inl(c))) : null;
         return wgEl('table',null,wgEl('thead',null,wgEl('tr',null,cells('th',b.head))),
           wgEl('tbody',null,Array.isArray(b.rows)? b.rows.map(r=>wgEl('tr',null,cells('td',r))) : null));
       }

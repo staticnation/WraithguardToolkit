@@ -44,6 +44,9 @@ allow = [
     "Unlicense",
     "CC0-1.0",
     "Unicode-3.0",
+    # finl_unicode (comrak, the Help page's Markdown reader) says "(MIT OR Apache-2.0) AND Unicode-DFS-2016": the
+    # earlier Unicode data-files license, permissive as Unicode-3.0 is, on its character tables.
+    "Unicode-DFS-2016",
     "MPL-2.0",
     "CDLA-Permissive-2.0",
 ]

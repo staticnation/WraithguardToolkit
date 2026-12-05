@@ -553,6 +553,14 @@ plus their own dependencies. Each is used unmodified, from crates.io.
 - **[clap](https://github.com/clap-rs/clap)** and
   **[chrono](https://github.com/chronotope/chrono)** - the `wraithguard` command line's
   arguments and its clock (`viewer-shell/cli`).
+- **[comrak](https://github.com/kivikakk/comrak)** (**BSD-2-Clause**, © 2017-2025 Comrak
+  contributors; it carries **cmark-gfm**'s notice, © 2014 John MacFarlane, in the same file) - the Help
+  page's Markdown reader (`viewer-shell/toolscore/src/docs.rs`): CommonMark with GitHub's tables,
+  strikethrough, task lists and autolinks, read into a tree the page builds with DOM calls. Used
+  unmodified, from crates.io, with its default features off (no command line, no syntax
+  highlighting). The notice is kept in `License/comrak`. Its own few dependencies (caseless,
+  entities, finl_unicode, memchr-n, typed-arena and what they use) are MIT and/or Apache-2.0, with
+  Unicode's license on the data of finl_unicode and unicode-normalization.
 
 **FluadHTN is a dependency of the mods Tools → HTN AI exports, not part of Wraithguard.**
 [FluadHTN](https://www.nexusmods.com/morrowind/mods/52111) (formerly OdaiHTN, by Safebox) is not
