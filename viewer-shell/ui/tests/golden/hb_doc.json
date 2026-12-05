@@ -1,0 +1,356 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "src"
+  },
+  "c": [
+   "C:\\Program Files\\Wraith\\QUICKSTART.md"
+  ]
+ },
+ {
+  "t": "h1",
+  "a": {
+   "id": "quick-start"
+  },
+  "c": [
+   "Quick start"
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "Some ",
+   {
+    "t": "em",
+    "c": [
+     "text"
+    ]
+   },
+   " with ",
+   {
+    "t": "code",
+    "c": [
+     "code"
+    ]
+   },
+   ", ",
+   {
+    "t": "strong",
+    "c": [
+     "bold"
+    ]
+   },
+   ", ",
+   {
+    "t": "del",
+    "c": [
+     "gone"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "href": "https://example.org/a?b=1&c=2"
+    },
+    "c": [
+     "a link"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "href": "mailto:a@b.c"
+    },
+    "c": [
+     "mail"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "href": "#section-two"
+    },
+    "c": [
+     "here"
+    ]
+   },
+   ", ",
+   {
+    "t": "a",
+    "a": {
+     "href": "README.md#top"
+    },
+    "c": [
+     "other doc"
+    ]
+   },
+   " and ",
+   {
+    "t": "img",
+    "a": {
+     "alt": "the pic",
+     "src": "img/a.png"
+    }
+   },
+   "."
+  ]
+ },
+ {
+  "t": "h2",
+  "a": {
+   "id": "section-one"
+  },
+  "c": [
+   "Section one"
+  ]
+ },
+ {
+  "t": "ul",
+  "c": [
+   {
+    "t": "li",
+    "c": [
+     "first item"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "second item with ",
+     {
+      "t": "code",
+      "c": [
+       "code"
+      ]
+     },
+     {
+      "t": "ul",
+      "c": [
+       {
+        "t": "li",
+        "c": [
+         "nested one"
+        ]
+       },
+       {
+        "t": "li",
+        "c": [
+         "nested two",
+         {
+          "t": "ul",
+          "c": [
+           {
+            "t": "li",
+            "c": [
+             "deeper"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "third"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "ol",
+  "c": [
+   {
+    "t": "li",
+    "c": [
+     "step one"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "step two",
+     {
+      "t": "ul",
+      "c": [
+       {
+        "t": "li",
+        "c": [
+         "a bullet under a step"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "step three"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "blockquote",
+  "c": [
+   {
+    "t": "p",
+    "c": [
+     "A quote with ",
+     {
+      "t": "strong",
+      "c": [
+       "bold"
+      ]
+     },
+     " and a ",
+     {
+      "t": "a",
+      "a": {
+       "href": "https://x.org"
+      },
+      "c": [
+       "link"
+      ]
+     },
+     "."
+    ]
+   },
+   {
+    "t": "ul",
+    "c": [
+     {
+      "t": "li",
+      "c": [
+       "a list in a quote"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "hr"
+ },
+ {
+  "t": "h2",
+  "a": {
+   "id": "section-two"
+  },
+  "c": [
+   "Section two"
+  ]
+ },
+ {
+  "t": "table",
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "Name"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Meaning"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "code",
+          "c": [
+           "a"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "first & best"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "b"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "del",
+          "c": [
+           "old"
+          ]
+         },
+         " new"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<run> me & \"quote\" second line"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "h3",
+  "a": {
+   "id": "a-level-three"
+  },
+  "c": [
+   "A level three"
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "Last paragraph, with a bad link) and a bad img."
+  ]
+ }
+]

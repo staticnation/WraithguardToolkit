@@ -100,12 +100,63 @@ const WgHelp={
     try{
       const d=await Engine.call('help_doc',{name, dirs:this.dirs()});
       this.doc=name;
-      $('#hpMain').innerHTML=`<div class="src">${loEsc(d.path)}</div>${d.body}`;
+      wgSet($('#hpMain'), wgEl('div',{class:'src'},d.path), this.blocks(d.blocks));
       this.drawSide(d);
       const box=$('#hpDoc');
       const at=anchor? document.getElementById(anchor) : null;
       box.scrollTop= at? at.offsetTop-8 : 0;
     }catch(e){ wgSet($('#hpMain'), wgEl('div',{class:'empty'},String(e.message||e))); }
+  },
+
+  /* A document is a tree of blocks (`toolscore::docs::blocks_json`, the `help_doc` answer): strings are text, and
+     the page makes an element for each kind it knows and for nothing else, so a document cannot carry markup.
+     Blocks: h (level, id), p, pre, hr, quote, ul / ol (li with its nested lists), table. Inline: a string, code,
+     strong, em, del, a (href), img (src, alt). */
+  _hrefOk(h){
+    // The same rule as the engine's (`safe_href`), kept as a second line: http, https, mailto, a `#`, or a
+    // relative path; any other scheme is not a link.
+    const low=String(h==null? '' : h).trim().toLowerCase();
+    return /^(https?:\/\/|mailto:|#)/.test(low) || !low.split('/')[0].includes(':');
+  },
+  inl(list){
+    if(!Array.isArray(list)) return typeof list==='string'? list : null;
+    return list.map(n=>{
+      if(typeof n==='string' || Array.isArray(n)) return this.inl(n);
+      if(!n || typeof n!=='object') return null;
+      const kids=()=>this.inl(n.c);
+      switch(n.t){
+        case 'code': return wgEl('code',null,String(n.s==null? '' : n.s));
+        case 'strong': return wgEl('strong',null,kids());
+        case 'em': return wgEl('em',null,kids());
+        case 'del': return wgEl('del',null,kids());
+        case 'a': return this._hrefOk(n.href)? wgEl('a',{href:String(n.href)},kids()) : kids();
+        case 'img': return this._hrefOk(n.src)? wgEl('img',{src:String(n.src),alt:String(n.alt==null? '' : n.alt)}) : String(n.alt==null? '' : n.alt);
+        default: return null;
+      }
+    });
+  },
+  blocks(list, depth=0){
+    return Array.isArray(list)? list.map(b=>this.block(b, depth)) : null;
+  },
+  block(b, depth=0){
+    if(!b || typeof b!=='object' || depth>40) return null;
+    switch(b.t){
+      case 'h': { const lv=Math.round(+b.level); const tag='h'+((lv>=1 && lv<=6)? lv : 6);
+        return wgEl(tag,{id:b.id==null? null : String(b.id)},this.inl(b.c)); }
+      case 'p': return wgEl('p',null,this.inl(b.c));
+      case 'pre': return wgEl('pre',null,wgEl('code',null,String(b.s==null? '' : b.s)));
+      case 'hr': return wgEl('hr');
+      case 'quote': return wgEl('blockquote',null,this.blocks(b.c, depth+1));
+      case 'ul': case 'ol':
+        return wgEl(b.t,null,Array.isArray(b.c)? b.c.map(it=> it && it.t==='li'? wgEl('li',null,this.inl(it.c),this.blocks(it.n, depth+1))
+          : (it && (it.t==='ul' || it.t==='ol')? this.block(it, depth+1) : null)) : null);
+      case 'table': {
+        const cells=(tag,row)=>Array.isArray(row)? row.map(c=>wgEl(tag,null,this.inl(c))) : null;
+        return wgEl('table',null,wgEl('thead',null,wgEl('tr',null,cells('th',b.head))),
+          wgEl('tbody',null,Array.isArray(b.rows)? b.rows.map(r=>wgEl('tr',null,cells('td',r))) : null));
+      }
+      default: return null;
+    }
   },
 
   /* The documents, and the open one's contents (`_contents`: levels 2 and 3, when there are three or more). */

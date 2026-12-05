@@ -295,6 +295,27 @@
   markup (11_events, 18_cellpreview). Two places leave the baseline (55 -> 53). The sweep finds nothing in any of its
   modes and no new flow throws (the same 8); ids 59, script keys 8, as before. `boot.js` not run here.
 
+- **Slice 43: the Help page's documents are a tree the page builds, not HTML it writes** (`toolscore/src/docs.rs`,
+  `src/cellviewer/commands/help.rs`, `62_wg_help.js`). `help_doc` answered the document as an HTML string and the page
+  wrote it with `innerHTML`, the last such place on the page. `toolscore::docs::render` now reads a document into
+  blocks (`Block`, `Inline`: headings, paragraphs, code, rules, quotes, lists, tables; text, code, strong, emphasis,
+  strikethrough, links, images), `blocks_json` hands the page that tree and the page makes an element for each kind
+  it knows and for nothing else (`WgHelp.blocks`); a link or image whose target is not http, https, mailto, `#` or a
+  relative path is its words, in the engine and again in the page. The HTML the Python wrote is still made from the
+  tree (`blocks_html`, `Rendered.body`), so the renderer's own tests and the comparison with the Python hold the
+  tree to the same document: the old and new renderers give the same HTML for all 40 Markdown files in the project,
+  and the page builds the same elements from the tree as from that HTML for all 40. **A hole closed in the
+  renderer:** a list item, or a line continuing one, that began with `<` was taken for a list it had already
+  rendered and passed through unescaped (`- <img src=x onerror=alert(1)>` made an element in a program document);
+  it is text now (`markup_in_a_document_is_text`). `help_doc` answers `blocks` and no longer `body`.
+  `help_body_dom.test.js` (new) holds 4 golden files `hb_*`: the sample document made on the string-built page
+  and unchanged by the conversion, and the hostile strings in every kind of block and inline, links and images
+  vetted again in the page, and a tree with kinds the page does not know; the fixture (`help_sample.json`) is made by
+  the Rust renderer and pinned by a Rust test. This decides D10 as (c). One place leaves the baseline (53 -> 52);
+  `62_wg_help.js` has no `innerHTML` left but its page template. The sweep finds nothing in any of its modes and no
+  new flow throws (the same 8); ids 59, script keys 8, as before. The Rust tests of `docs.rs` were run on their own
+  here (7 pass, clippy clean); the rest of the workspace and `boot.js` were not.
+
 ## 5.0.7
 
 ### Fixed

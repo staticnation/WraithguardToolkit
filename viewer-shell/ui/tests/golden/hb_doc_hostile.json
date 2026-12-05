@@ -1,0 +1,256 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "src"
+  },
+  "c": [
+   "C:\\Program Files\\Wraith\\QUICKSTART.md"
+  ]
+ },
+ {
+  "t": "h2",
+  "a": {
+   "id": "<b data-hostile=\"1\">x</b>"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   {
+    "t": "a",
+    "a": {
+     "href": "#x"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "<b data-hostile=\"1\">x</b><img src=x onerror=\"1\" data-hostile=\"1\">\" data-hostile=\"1\" x=\"' data-hostile='1' x='</td></tr></table></div><td data-hostile=\"1\"><script data-hostile=\"1\">1</script>&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;a&b&amp;c&#60;javascript:void(0)//line one line two"
+  ]
+ },
+ {
+  "t": "ul",
+  "c": [
+   {
+    "t": "li",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "li",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ }
+]

@@ -46,7 +46,8 @@ pub(super) fn help_docs(dirs: Vec<String>) -> Result<String, String> {
 }
 
 /// Wraithguard: one document rendered (`_open_document`, `render_markdown`): `name` a `.md`
-/// file name, no folders. Answers `{name, title, path, body, headings: [[level, text, id]]}`.
+/// file name, no folders. Answers `{name, title, path, blocks, headings: [[level, text, id]]}`: `blocks` is the
+/// document as a tree the page builds with DOM calls (`toolscore::docs::blocks_json`), not HTML.
 #[tauri::command(async)]
 pub(super) fn help_doc(name: String, dirs: Vec<String>) -> Result<String, String> {
     if name.contains(['/', '\\']) || name.starts_with('.') || !name.to_lowercase().ends_with(".md") {
@@ -58,7 +59,7 @@ pub(super) fn help_doc(name: String, dirs: Vec<String>) -> Result<String, String
     let r = toolscore::docs::render(&String::from_utf8_lossy(&bytes));
     let title = toolscore::docs::DOCUMENTS.iter().find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| name.clone());
     Ok(serde_json::json!({
-        "name": name, "title": title, "path": path.display().to_string(), "body": r.body,
+        "name": name, "title": title, "path": path.display().to_string(), "blocks": toolscore::docs::blocks_json(&r.blocks),
         "headings": r.headings.iter().map(|(l, t, i)| serde_json::json!([l, t, i])).collect::<Vec<_>>(),
     })
     .to_string())

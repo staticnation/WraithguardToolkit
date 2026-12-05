@@ -18,9 +18,9 @@ same as before**, so that nothing the user sees or does changes.
 
    | Command (in `viewer-shell/ui/tests`) | Expect on 2026-12-01 |
    |---|---|
-   | `node editor/run.js` | `131 test file(s), 0 failed` (about 20 s) |
-   | `node html_sinks.js` | `html sinks: 53 places, none new` |
-   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 1422 times in `tag dq sq ent`, 1633 in `url`; `sinks reached: 6 of 52 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
+   | `node editor/run.js` | `132 test file(s), 0 failed` (about 20 s) |
+   | `node html_sinks.js` | `html sinks: 52 places, none new` |
+   | `node taint_sweep.js --write-ledger` (run it in the background: about 150 s) | 0 injections in `tag dq sq ent url`; payload shown as text 1482 times in `tag dq sq ent`, 1693 in `url`; `sinks reached: 6 of 51 known places` (the 150 places of `html_sinks.js` are 146 distinct lines); 8 flows throw in each of those five modes and none in `pack` (the eight are listed under the table) |
    | `node sink_inventory.js` | the tables under **State of play** |
    | `python tools/page_guard/ids.py viewer-shell/ui \| wc -l` (from the repository root) | 59 (must not grow) |
    | `python tools/page_guard/keys.py viewer-shell/ui script \| wc -l` | 8 (must not grow) |
@@ -334,22 +334,18 @@ Until one is decided, do not do the work that depends on it.
   column's name unescaped in `data-c`; the node builder holds it whole (the names are fixed by the engine, so not
   reachable from a mod).
 
-- **D10 (proposed 2026-12-03, waiting for Static): the Help page's document body.** `62_wg_help.js` writes
-  `d.body` (one `help_doc` answer) with `innerHTML`. It is the engine's rendering of a markdown file
-  (`toolscore::docs::render`: everything escaped, raw HTML not passed through, link schemes vetted, tests in
-  `docs.rs`), so it is markup by design; one place. *Recommended:* **keep it as the one place the page writes
-  markup**, marked `// html-ok: the engine's escaped rendering of a program document (toolscore::docs)` and listed
-  under **Left alone**, with a Rust test that pins hostile markdown coming out as text. The alternatives: *(b)* parse
-  the string with `DOMParser` (inert), walk it and rebuild only allowed tags and attributes with `wgEl` (links keep
-  http, https, mailto and `#anchor`), which bends D7's "no adapter parses a string into nodes" and keeps a second
-  allow-list beside the Rust one; *(c)* `help_doc` answers a block tree and the page builds it, which closes the
-  sink with no parsing but changes `docs.rs`, its tests and the byte-for-byte comparison with the Python renderer.
-  *Until decided:* leave line 103 of `62_wg_help.js` alone and keep tests from running it (the sweep taints the
-  body, as it should).
+- **D10 (decided 2026-12-04, Static: the block tree): the Help page's document body.** `62_wg_help.js` wrote `d.body`
+  (one `help_doc` answer, the engine's HTML rendering of a markdown file) with `innerHTML`. Three ways were weighed:
+  keep it as the one place the page writes markup, with a marked exemption; parse it in the page with `DOMParser`
+  and rebuild an allow-list of tags (bending D7, and a second allow-list beside the Rust one); or have the engine
+  answer a tree. *Decided:* the tree: `toolscore::docs::render` makes blocks, `help_doc` answers them as JSON
+  (`blocks_json`) and the page builds elements from them, because that page's Markdown presentation is to be worked on
+  anyway, and the tree is what that work builds on (a better parser, such as `comrak`, would produce the same tree).
+  The HTML the Python wrote is still made from the tree (`blocks_html`) for the renderer's tests. Done in slice 43.
 
 ## Next, in this order
 
-**Next: Phase 3** (below; slices 13 to 42 are in (34 to 38 are the record dialog, settings, Setup, the script editor and the name dialog, each with its golden files; 39 is the object inspector, `24_ori.js`, a part of Robin's; 40 is the full help beside it, `46_wg_tfh.js`, and `Ori.recId`; 41 is the Help page's list and error line, `62_wg_help.js`, whose document body waits on D10; 42 is the core of D1, a language pack's words as text (`05_text.js` `Text.apply`, the wording table, the report title); 18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text; 26 and 27 are tests only for the Dialogue window's views: 38 `dvw_*` golden files cover all 14 places of `52_wg_dialogue_views.js`, 28 and 29 convert it, and `52_wg_dialogue_views.js` is finished; 30 and 31 cover and convert the sound player in `63_wg_sound.js`; 32 and 33 cover and convert the rule maker's problems list in `66_wg_rulemaker.js`, which keeps one place of the page's own fixed text): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
+**Next: Phase 3** (below; slices 13 to 43 are in (34 to 38 are the record dialog, settings, Setup, the script editor and the name dialog, each with its golden files; 39 is the object inspector, `24_ori.js`, a part of Robin's; 40 is the full help beside it, `46_wg_tfh.js`, and `Ori.recId`; 41 is the Help page's list and error line, `62_wg_help.js`, whose document body is 43 (D10); 42 is the core of D1, a language pack's words as text (`05_text.js` `Text.apply`, the wording table, the report title); 18 and 23 are tests only; 19 to 22 are `60_wg_conflicts.js`, which is finished; 24 and 25 convert `61_wg_tools.js`, which keeps two places of the page's own fixed text; 26 and 27 are tests only for the Dialogue window's views: 38 `dvw_*` golden files cover all 14 places of `52_wg_dialogue_views.js`, 28 and 29 convert it, and `52_wg_dialogue_views.js` is finished; 30 and 31 cover and convert the sound player in `63_wg_sound.js`; 32 and 33 cover and convert the rule maker's problems list in `66_wg_rulemaker.js`, which keeps one place of the page's own fixed text): `50_wg_editor_qmenu.js`, `71_wg_walk.js`, `39_wg_coverage.js`, `68_wg_cellgrid.js`, `70_wg_regions.js`, `50_wg_editor_uses.js` and the error line of `50_wg_editor_ref.js`). Phase 2 is finished: slices A, B, C1 and C2 closed the `sectionsHtml` chain.
 
 **Phase 1.** Slice 1 is done (above). **0b (optional,
 needs the engine binary):** make `boot.js` write which sinks it ran (`WG_SINKS_OUT`: in `beforeParse`, wrap the
@@ -533,3 +529,4 @@ slices to take next (a file at a time; fewest places the tests do not reach, few
 | 40 | 2026-12-03 | The full help (`46_wg_tfh.js`: `Tfh.show`, `render`, `renderList`, `tile`, `renderDialogue`, its error line) built with calls, and `Ori.recId` (`24_ori.js`, Robin's part) answering a node; `editor/tfh_dom.test.js` (16 golden files `tfh_*`: 15 made on the string code before the conversion and unchanged by it, plus `tfh_hostile_numbers` recorded on the fixed code: the numbers the engine sends (an AI value, a rank, a lock, a count, an entry's level, a line count) were written into the markup unescaped and are text now; wiring: record links, tiles, View contents, Go through, the dialogue) | 3 | 57 |
 | 41 | 2026-12-03 | The Help page's documents and contents list (`62_wg_help.js` `drawSide`) and its error line (`open`) built with calls; `editor/help_dom.test.js` (7 golden files `hp_*`, made on the string code and unchanged by it: the list with an open document, a missing one and the contents, fewer than three headings, none open, none found, the error, the hostile names, titles, headings, anchors and error; wiring: a document link asks for the document, a contents link only scrolls). The document body (`open`, one place) is the engine's escaped rendering of a markdown file and waits on D10; no test runs it | 2 | 55 |
 | 42 | 2026-12-03 | D1, the core: a language pack's words are plain text. `Text.apply` compares and sets a `data-tx` element with `textContent` (it set `innerHTML`, so a pack could put an element in any `data-tx` element: closed), the wording table `04_tx_markup.js` holds text (`report.title` is "Load order & asset report", not `&amp;`), `gen_tx_markup.js` makes it from `textContent`, and the report dialog's title (`11_events.js`) is set as text. `editor/text_apply_dom.test.js`: the ten hostile strings through `Text.apply`, a rewritten element left alone, English back with its ampersand, `T()` handing the words back whole. The `<code>` in `gardenfell.<code>.toml` (three keys) was already text since slices 35 and 38 and stays text. 9 `T()`-in-markup places are left: 11_events (4), 18_cellpreview (5) | 2 | 53 |
+| 43 | 2026-12-04 | D10, the Help page's document body, as a tree: `toolscore::docs` reads a document into blocks and inlines (`render`, `blocks_json`), `help_doc` answers `blocks` (not `body`), and `62_wg_help.js` builds elements from them (`WgHelp.blocks`) and nothing else; the HTML the Python wrote is made from the tree (`blocks_html`) so the renderer's tests and the Python comparison still hold, and old and new give the same HTML for all 40 Markdown files in the project and the page the same elements from either. A hole closed in the renderer: a list item that began with `<` was passed through as markup. `editor/help_body_dom.test.js` (4 golden files `hb_*`, the sample made on the string page and unchanged by the conversion; hostile strings in every kind; links and images vetted again; kinds the page does not know), `editor/help_sample.json` (made by the Rust renderer, pinned by `the_pages_fixture_is_current`); four Rust tests added to `docs.rs` | 1 | 52 |

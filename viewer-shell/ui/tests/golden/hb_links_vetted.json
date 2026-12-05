@@ -1,0 +1,54 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "src"
+  },
+  "c": [
+   "C:\\Program Files\\Wraith\\QUICKSTART.md"
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "js js2 data vb ",
+   {
+    "t": "a",
+    "a": {
+     "href": "https://ok.org/"
+    },
+    "c": [
+     "ok"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "href": "mailto:a@b.c"
+    },
+    "c": [
+     "mail"
+    ]
+   },
+   " ",
+   {
+    "t": "a",
+    "a": {
+     "href": "OTHER.md#a"
+    },
+    "c": [
+     "rel"
+    ]
+   },
+   " bad image",
+   {
+    "t": "img",
+    "a": {
+     "alt": "good image",
+     "src": "img/a.png"
+    }
+   }
+  ]
+ }
+]
