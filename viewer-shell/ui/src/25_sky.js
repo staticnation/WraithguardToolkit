@@ -16,11 +16,13 @@
    in 06_gl.js are a port of MGE's formulas fed from here. Nothing in it touches where
    grass goes.
 
-   The interpolation is OpenMW's `TimeOfDayInterpolator`, which reproduces the game's:
-   night → sunrise colour → day → sunset colour → night, with each of the four colour
-   kinds (sky, fog, ambient, sun) starting and finishing its transitions at its own
-   pre/post times. Night ends at Sunrise Time, day starts Sunrise Duration after it,
-   day ends at Sunset Time, night starts Sunset Duration after that.
+   The interpolation is the game's own (Morrowind.exe, cs-ghidra/r20.md): night → sunrise
+   colour → day → sunset colour → night, with each of the four colour kinds (sky, fog,
+   ambient, sun) having its own pre/post times. The sunrise window runs from Sunrise Time
+   minus pre to Sunrise Time plus Sunrise Duration plus post; the first half of it fades
+   night into the sunrise colour, the second half the sunrise colour into day, so the
+   sunrise colour peaks at the window's midpoint, not at Sunrise Time. The sunset window
+   is the same around Sunset Time.
    ===================================================================================== */
 const Sky={
   data:null,          // the engine's `atmosphere` reply, once an install is connected
@@ -171,62 +173,69 @@ const Sky={
       ambient: [g('ambientPreSunrise',0.5), g('ambientPostSunrise',2), g('ambientPreSunset',1), g('ambientPostSunset',1.25)],
       fog:     [g('fogPreSunrise',0.5), g('fogPostSunrise',1), g('fogPreSunset',2), g('fogPostSunset',1)],
       sun:     [g('sunPreSunrise',0), g('sunPostSunrise',0), g('sunPreSunset',1), g('sunPostSunset',1.25)],
+      /* r20 section 5/3: keys the game reads that the engine's `timing` block may not carry
+         yet (the Rust reader lives in the vendored gardenfell crate); the game's own code
+         defaults stand in then. */
+      fogDepthChangeSpeed: g('fogDepthChangeSpeed',1), sunGlareFaderMax: g('sunGlareFaderMax',0.8),
       precipGravity: g('precipGravity',575),   // round 17b: the rain's fall, units a second
       snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
     };
   },
 
-  /* One colour kind at one hour: OpenMW's TimeOfDayInterpolator, which is the game's
-     rule. `stops` is [sunrise, day, sunset, night]; `pp` the kind's four pre/post times. */
+  /* One colour kind at one hour, by the game's rule (r20 section 4, high confidence). `stops`
+     is [sunrise, day, sunset, night]; `pp` the kind's four pre/post times. Each window
+     is split at its midpoint: the first half fades into the sunrise (sunset) colour, the
+     second half out of it. */
   _lerp(a,b,t){ t=Math.max(0,Math.min(1,t)); return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; },
   interp(stops,pp,hour,T){
     const [preSunrise,postSunrise,preSunset,postSunset]=pp;
-    const nightEnd=T.sunrise, dayStart=T.sunrise+T.sunriseDuration;
-    const dayEnd=T.sunset, nightStart=T.sunset+T.sunsetDuration;
     const [sunrise,day,sunset,night]=stops;
-    if(hour < nightEnd-preSunrise || hour > nightStart+postSunset) return night.slice();
-    if(hour >= nightEnd-preSunrise && hour <= dayStart+postSunrise){
-      if(hour < T.sunrise){
-        const t=(hour-(nightEnd-preSunrise))/Math.max(1e-4,T.sunrise-(nightEnd-preSunrise));
-        return this._lerp(night,sunrise,t);
-      }
-      const t=(hour-T.sunrise)/Math.max(1e-4,(dayStart+postSunrise)-T.sunrise);
-      return this._lerp(sunrise,day,t);
+    const riseA=T.sunrise-preSunrise, riseB=T.sunrise+T.sunriseDuration+postSunrise;
+    const setA=T.sunset-preSunset,   setB=T.sunset+T.sunsetDuration+postSunset;
+    const riseM=(riseA+riseB)/2, setM=(setA+setB)/2;
+    const f=(h,a,b)=>(h-a)/Math.max(1e-4,b-a);
+    if(hour < riseA || hour > setB) return night.slice();
+    if(hour <= riseB){
+      return hour<=riseM? this._lerp(night,sunrise,f(hour,riseA,riseM)) : this._lerp(sunrise,day,f(hour,riseM,riseB));
     }
-    if(hour > dayStart+postSunrise && hour < dayEnd-preSunset) return day.slice();
-    if(hour < T.sunset){
-      const t=(hour-(dayEnd-preSunset))/Math.max(1e-4,T.sunset-(dayEnd-preSunset));
-      return this._lerp(day,sunset,t);
-    }
-    const t=(hour-T.sunset)/Math.max(1e-4,(nightStart+postSunset)-T.sunset);
-    return this._lerp(sunset,night,t);
+    if(hour < setA) return day.slice();
+    return hour<=setM? this._lerp(day,sunset,f(hour,setA,setM)) : this._lerp(sunset,night,f(hour,setM,setB));
   },
 
-  /* Where the sun is. The game's arc (OpenMW's `Sky::setSunDirection` rule) runs from
-     sunrise over the top to the west by the end of the sunset, and then starts *again
-     in the east* for the night light — which on screen was the sun teleporting 180°
-     at half past seven while its disc was still fading (round 17, Robin: "it feels
-     like the sun teleports"). So the arc is one circle now: the day's half above the
-     horizon, sunrise to the end of the sunset, and the night's half below it, back to
-     the east by sunrise. Continuous everywhere, and the disc sets on the horizon as it
-     fades. The fixed tilt of -0.268 in y is the game's. `sunLight` (below) is what the
-     night's light comes from. */
+  /* Where the sun is, by the game's own constants (r20 section 2). The game (Morrowind.exe
+     FUN_0043ff80) sets -400, 75 and -100 in its constructor and moves along a straight
+     line, not a circle: over the day x = (1 - 2f) * -400 with f the fraction from
+     Sunrise Time to Sunset Time + Sunset Duration, and the light sits at (-x, -75,
+     400 - |x|), a tent peaking at x = 0. High confidence for the constants and the light.
+     At night the same formula runs with x = (2g - 1) * -400, g being the fraction of the
+     night, so the light goes back over the top. The tilt of -0.268 is OpenMW's, not the
+     game's.
+     The disc's own frame (where node (x, 75, -100) lands on screen) is not resolved in
+     r20 (medium), so it is left as before: the day's tent above the horizon, and the
+     night's mirror image below it so the disc continues smoothly and sets on the horizon
+     (round 17, Robin: "it feels like the sun teleports"). `sunLight` (below) mirrors the
+     night half back above the horizon, which is exactly the game's night light. */
   sunDir(hour,T){
     const dayEnd=T.sunset+T.sunsetDuration;
-    let theta;
+    let lx, up;   // lx = -x of the game's formulas; up = sign of the elevation
     if(hour>=T.sunrise && hour<=dayEnd){
-      theta=Math.PI*(hour-T.sunrise)/Math.max(1e-4,dayEnd-T.sunrise);
+      const f=(hour-T.sunrise)/Math.max(1e-4,dayEnd-T.sunrise);
+      lx=400*(1-2*f); up=1;
     } else {
       const h = hour < T.sunrise ? hour+24 : hour;
-      theta=Math.PI + Math.PI*(h-dayEnd)/Math.max(1e-4,24-dayEnd+T.sunrise);
+      const g=(h-dayEnd)/Math.max(1e-4,24-dayEnd+T.sunrise);
+      lx=400*(2*g-1); up=-1;    // x = (2g - 1) * -400, so -x = 400 * (2g - 1)
     }
-    const d=[Math.cos(theta),-0.268,Math.sin(theta)];
+    const d=[lx,-75,up*(400-Math.abs(lx))];
     const l=Math.hypot(d[0],d[1],d[2]);
     return [d[0]/l,d[1]/l,d[2]/l];
   },
   /* How much of the sun is showing: one through the day, gone at night, faded over
      the half hour either side. MGE flips its sun below the horizon when this is zero,
-     so the sky at night is lit from below rather than by a sun that never set. */
+     so the sky at night is lit from below rather than by a sun that never set.
+     UNCONFIRMED: this is the disc's / MGE's sun visibility, not the game's glare (that is
+     `sunGlare`, below). The half-hour ramps are invented; r20 found no game constant for
+     the disc's own alpha. */
   sunVis(hour,T){
     const nightStart=T.sunset+T.sunsetDuration;
     const rise=(a,b)=>Math.max(0,Math.min(1,(hour-a)/Math.max(1e-4,b-a)));
@@ -235,22 +244,38 @@ const Sky={
     if(hour > nightStart-0.5) return 1-rise(nightStart-0.5,nightStart);
     return 1;
   },
+  /* The game's sun glare strength (r20 section 3, FUN_00442570; the lens-glare overlay,
+     not the disc): zero before Sunrise Time and after Sunset Time, a triangle peaking at
+     1 at the midpoint, times Sun Glare Fader Max (clamped 0-1, default 0.8), times the
+     weather's Glare View. Nothing in the renderer reads it yet. */
+  sunGlare(hour,T,glareView){
+    const a=T.sunrise, b=T.sunset;
+    if(!(hour>a && hour<b)) return 0;
+    const m=(a+b)/2;
+    const tri=hour<=m? (hour-a)/Math.max(1e-4,m-a) : (b-hour)/Math.max(1e-4,b-m);
+    const fader=Math.max(0,Math.min(1,T.sunGlareFaderMax!=null? T.sunGlareFaderMax : 0.8));
+    return tri*fader*(glareView==null? 1 : glareView);
+  },
 
-  /* How visible the stars are, 0..1 (round 15 item 2): the game's [Weather] timing -
-     Stars Post-Sunset Start (1h after sunset they begin), Stars Fading Duration (2h),
-     Stars Pre-Sunrise Finish (gone 2h before sunrise). The clock wraps past midnight. */
-  stars(hour,T){
+  /* How visible the stars are, 0..1, by the game's rule (r20 section 1, FUN_00440940, high
+     confidence). Stars Post-Sunset Start puts the fade-in at Sunset Time + post, and
+     Stars Pre-Sunrise Finish puts the fade-out's START at Sunrise Time - pre (not its
+     end); each fade lasts Stars Fading Duration. Vanilla: in 19-21, full 21-04, out
+     04-06. No midnight wrap; `glare` (the weather's Glare View) multiplies the result,
+     which is hidden below 0.001. */
+  stars(hour,T,glare){
     const t=(this.has() && this.data.ini.timing) || {};
     const g=(k,d)=> (t[k]!=null && isFinite(t[k]))? +t[k] : d;
     const post=g('starsPostSunsetStart',1), fade=g('starsFadingDuration',2), pre=g('starsPreSunriseFinish',2);
     const on0=T.sunset+post, on1=on0+fade;             // fading in
-    const off1=T.sunrise-pre, off0=off1-fade;          // fading out
-    const h = hour<T.sunrise? hour+24 : hour;          // one night, sunset → next sunrise
-    const O1=off1+24, O0=off0+24;
-    if(h<=on0 || h>=O1) return 0;
-    if(h<on1) return (h-on0)/Math.max(1e-4,on1-on0);
-    if(h>O0) return 1-(h-O0)/Math.max(1e-4,O1-O0);
-    return 1;
+    const off0=T.sunrise-pre, off1=off0+fade;          // fading out
+    const q=Math.max(1e-4,fade);
+    let v;
+    if(hour>=on0 && hour<on1) v=(hour-on0)/q;
+    else if(hour>=off0 && hour<off1) v=1-(hour-off0)/q;
+    else v=(hour>=on1 || hour<off0)? 1 : 0;
+    v*=(glare==null? 1 : glare);
+    return v<0.001? 0 : v;
   },
 
   /** Everything the frame needs at one hour, for the chosen weather. */
@@ -269,8 +294,10 @@ const Sky={
     const wi=this.has()? this.data.ini.weathers[weather] : null;
     const glare=(wi && wi.glareView!=null && isFinite(wi.glareView))? Math.max(0, Math.min(1, +wi.glareView)) : 1;
     const vis=this.sunVis(hour,T)*glare;
+    const sunGlare=this.sunGlare(hour,T,glare);
     /* The disc's colour: the sunset disc colour near sunrise and sunset, white in the
-       day — the game only names one, and uses it at both ends. */
+       day — the game only names one, and uses it at both ends. UNCONFIRMED: the linear
+       two-hour `dusk` is a guess (r20 section 3 did not trace the game's blend). */
     const dusk=Math.max(0, 1-Math.abs(hour-T.sunset)/2, 1-Math.abs(hour-T.sunrise)/2);
     const sunDisc=this._lerp([1,1,1],r.sunDisc,dusk);
     /* MGE's sunPos is the sun, or its reflection under the horizon once it has gone;
@@ -283,9 +310,9 @@ const Sky={
     /* MGE's niceWeather (distantland.cpp): the scattering runs in Clear and Cloudy - weather
        index 0 and 1 - and not in anything heavier. */
     const nice = /^(clear|cloudy)$/i.test(weather)? 1 : 0;
-    return {sky,fog,ambient,sun,sunDir,sunPos,sunLight,sunVis:vis,sunDisc,nice,scatter:r.scatter,cloud:r.cloud,
+    return {hour,sky,fog,ambient,sun,sunDir,sunPos,sunLight,sunVis:vis,sunGlare,sunDisc,nice,scatter:r.scatter,cloud:r.cloud,
             cloudSpeed:r.cloudSpeed, weather,
-            stars:this.stars(hour,T),
+            stars:this.stars(hour,T,glare),
             night: hour<T.sunrise || hour>T.sunset+T.sunsetDuration};
   },
 
@@ -316,10 +343,23 @@ const Sky={
        `use distant fog = true`: `start = factor x (dlStart - offset x dlEnd)`, `end =
          factor x (1 - offset) x dlEnd`, off `[Fog] distant land fog start`/`end` and the
          weather's own factor and offset.
-     The night depth is read and carried and deliberately not used yet: the game crossfades
-     between the two over the sunrise and sunset windows, and guessing that blend would be
-     inventing a rule rather than reading one. Day is what the preview's default hour is. */
-  openmwFog(){
+     The depth itself follows the game (r20 section 5, FUN_00443fb0, high confidence):
+     `landFogDepth` ramps between Land Fog Night Depth and Day Depth over Fog Depth Change
+     Speed hours (default 1.0) starting at sunrise and at sunset. The depth-to-distance
+     formulas above are OpenMW's; r20 did not confirm them against the game. Without an
+     hour the day depth is used. */
+  /** The weather's land fog depth at one hour: night depth to day depth over `speed` hours
+      from sunrise, day depth until sunset, day to night over `speed` hours from sunset,
+      night depth otherwise. A missing night depth falls back to the day's. */
+  landFogDepth(hour,T,day,night){
+    if(night==null || !isFinite(night)) night=day;
+    const sp=Math.max(1e-4, T.fogDepthChangeSpeed!=null? T.fogDepthChangeSpeed : 1);
+    if(hour>T.sunrise && hour<=T.sunrise+sp) return night+(day-night)*(hour-T.sunrise)/sp;
+    if(hour>T.sunrise+sp && hour<=T.sunset) return day;
+    if(hour>T.sunset && hour<=T.sunset+sp) return day+(night-day)*(hour-T.sunset)/sp;
+    return night;
+  },
+  openmwFog(hour){
     const r=this.data && this.data.renderer;
     const f=r && r.fog;
     // Only when the install really is OpenMW: an MGE install's renderer block has no fog.
@@ -334,16 +374,17 @@ const Sky={
               exp:!!f.exponential, why:'distant', depth:null};   // `why` is a tag, not prose
     }
     const vd=+f.viewingDistance || 7168;
-    const depth=w.fogDepthDay!=null? +w.fogDepthDay : 0.7;
+    const dayD=w.fogDepthDay!=null? +w.fogDepthDay : 0.7;
+    const depth=(hour!=null && isFinite(hour))? this.landFogDepth(((+hour%24)+24)%24, this.timing(), dayD, w.fogDepthNight!=null? +w.fogDepthNight : null) : dayD;
     /* Depth nought is the game's "no fog": start 0, end the largest float there is. The
        preview wants a number it can divide by, so the fog is pushed out past anything
        drawn rather than given an infinity that would come back NaN. */
     if(!(depth>0)) return {start:1e4/CELL, end:1e5/CELL, exp:!!f.exponential, why:'nofog', depth:0};
     return {start:(vd*(1-depth))/CELL, end:vd/CELL, exp:!!f.exponential, why:'viewdist', depth};
   },
-  fogRange(){
+  fogRange(hour){
     const weather=this.weather;
-    const o=this.openmwFog();
+    const o=this.openmwFog(hour);
     if(o){
       const CELL=8192, SCALE=4.4;
       const s=o.start*CELL, e=Math.max(o.start+0.001, o.end)*CELL;
@@ -579,6 +620,21 @@ const Sky={
   },
   /** Whether the mod acts on this install at all - for the sources line. */
   wondersActive(){ return !!this.wondersOfWater(0); },
+  /* The game's underwater fog amount (r20 section 6, FUN_00444250): a lerp by hour on fixed
+     anchors, not the Fog timings - 0 to Sunrise Time night to sunrise, Sunrise Time to the
+     midpoint of sunrise and sunset sunrise to day, midpoint to Sunset Time day to sunset,
+     Sunset Time to 24 sunset to night. `v` = {sunrise, day, sunset, night}. */
+  underwaterAmount(hour,T,v){
+    const sr=T.sunrise, ss=T.sunset, mid=(sr+ss)/2;
+    const f=(h,a,b)=>Math.max(0,Math.min(1,(h-a)/Math.max(1e-4,b-a)));
+    const L=(a,b,t)=>a+(b-a)*t;
+    let r;
+    if(hour<sr) r=L(v.night,v.sunrise,f(hour,0,sr));
+    else if(hour<mid) r=L(v.sunrise,v.day,f(hour,sr,mid));
+    else if(hour<ss) r=L(v.day,v.sunset,f(hour,mid,ss));
+    else r=L(v.sunset,v.night,f(hour,ss,24));
+    return Math.max(0,r);
+  },
   /* Round 18dt: the game's fog with the eye under the water, for this install at this
      hour. Robin: "Fog range and color should be dependant on install."
 
@@ -591,7 +647,7 @@ const Sky={
      **The range** is the game's own underwater fog, for every install:
        start = min(view, 7168) x (1 - f),  end = min(view, 7168)
      where f is `UnderwaterSunriseFog / DayFog / SunsetFog / NightFog` interpolated by the
-     hour with the Fog timings (OpenMW `weather.cpp`, `fogmanager.cpp`), or
+     hour on fixed anchors (`underwaterAmount`; r20 section 6 - not the Fog timings), or
      `UnderwaterIndoorFog` in a room. Vanilla's day is 2.5 - sixty per cent of the colour
      is already the water at the eye, which is what makes the game's underwater read as
      one tinted wash rather than a clear view with haze behind it.
@@ -641,9 +697,8 @@ const Sky={
     const r=d.renderer||{};
     const eng=r.engine||'vanilla';
     const T3=this.timing();
-    const one=v=>[v,v,v];
     const amount = room? g('indoorFog',3)
-           : this.interp([one(g('sunriseFog',3)), one(g('dayFog',2.5)), one(g('sunsetFog',3)), one(g('nightFog',4))], T3.fog, hour, T3)[0];
+           : this.underwaterAmount(hour, T3, {sunrise:g('sunriseFog',3), day:g('dayFog',2.5), sunset:g('sunsetFog',3), night:g('nightFog',4)});
     const fog=r.fog||{};
     let start, end, source;
     if(eng==='openmw' && fog.useDistantFog){

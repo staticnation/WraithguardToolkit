@@ -1,0 +1,21 @@
+[
+ {
+  "t": "b",
+  "c": [
+   "<b data-hostile=\"1\">x</b> (1, 1)"
+  ]
+ },
+ " ground: <img src=x onerror=\"1\" data-hostile=\"1\"> → \" data-hostile=\"1\" x=\" → ' data-hostile='1' x='",
+ {
+  "t": "br"
+ },
+ {
+  "t": "span",
+  "a": {
+   "style": "color: var(--tx3);"
+  },
+  "c": [
+   "The load order keeps ' data-hostile='1' x=''s ground whole."
+  ]
+ }
+]

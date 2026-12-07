@@ -4,12 +4,17 @@
 //! `move_response`, `new_response`, `copy_topic`). Port step 4.1, slice 5c. Cases:
 //! `tests/fixtures/dialogue_cases.json`, run here and by `tests/test_dialogue_cases.py`.
 //!
-//! **The rule.** Responses are read plugin by plugin in load order. Each names, in
-//! `prev_id`, the response it follows: seen for the first time, it goes straight after
-//! that one (an empty `prev_id` is the top; one naming a response not yet seen is the
-//! end - the engine has nowhere else to put it); seen before, a changed `prev_id` moves
-//! it; a deletion takes it out (a later plugin adding the id again puts it in afresh).
-//! The rule is yampt's (`scanner/dial_info_align.cpp`, MIT, Rafał Wierzchoś).
+//! **The rule** (Morrowind.exe's INFO loader, read in Ghidra: `cs-ghidra/r14.md` section 1).
+//! Responses are read plugin by plugin in load order. Each names, in `prev_id`, the response
+//! it follows; only that PNAM places a response (NNAM is stored and never read). Seen for the
+//! first time, it goes straight after that one (an empty `prev_id` is the top; one naming a
+//! response not yet seen is the END). Seen before (a later plugin), a changed `prev_id` moves
+//! it: after the response it names, or to the TOP when it names none or one the topic does
+//! not have; naming itself leaves it where it is. A deletion does not remove it: the response
+//! stays in the chain as a position anchor (so responses naming it keep their place), and a
+//! later plugin defining it again changes its fields but leaves it deleted.
+//! The rule was yampt's (`scanner/dial_info_align.cpp`, MIT, Rafał Wierzchoś), corrected
+//! against the game.
 
 use indexmap::IndexMap;
 use serde_json::{json, Value};
@@ -41,83 +46,73 @@ pub struct Placed {
     pub prev: String,
     /// Every file defining it, in the order read; the last is the one the game uses.
     pub plugins: Vec<String>,
+    /// A deletion marked it: it stays in the chain as an anchor, but is never said or listed.
+    pub deleted: bool,
+    /// A later plugin's change gave it a predecessor the topic does not have, and the game put it at the top.
+    pub top: bool,
 }
 
-/// Where a response claiming to follow `prev` goes.
-fn slot_for(prev: &str, order: &[Placed]) -> usize {
+/// Where a response claiming to follow `prev` goes. A response read for the first time with an
+/// unknown `prev` goes to the end; one a later plugin moves (`moved`) to the top.
+fn slot_for(prev: &str, order: &[Placed], moved: bool) -> usize {
     if prev.is_empty() {
         return 0;
     }
     match order.iter().position(|p| p.key == prev) {
         Some(at) => at + 1,
-        // The chain is broken: it lands at the end, filtered last.
+        None if moved => 0,
         None => order.len(),
     }
 }
 
-/// A response a plugin (or the patch) deletes and nothing adds back: where it stood when it was deleted.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Gone {
-    pub key: String,
-    /// Every file that defined or deleted it, in the order read; the last is the one that deleted it.
-    pub plugins: Vec<String>,
-    /// The response it followed when it was deleted (empty: the top); `None` when no definition of it came first.
-    pub after: Option<String>,
-}
-
 /// A topic's responses (every definition, in load order) in the order the engine reads
-/// them, each naming every plugin that defined it.
+/// them, each naming every plugin that defined it. Deleted ones are included, flagged
+/// `deleted` (they anchor the responses that follow them); skip those to list what is said.
 pub fn topic_order(responses: &[Response]) -> Vec<Placed> {
-    resolve(responses).0
+    resolve(responses)
 }
 
-/// [`topic_order`], and the responses left deleted at the end, in the order they were deleted.
-pub fn resolve(responses: &[Response]) -> (Vec<Placed>, Vec<Gone>) {
+/// [`topic_order`]: the chain the game builds from the definitions in load order.
+pub fn resolve(responses: &[Response]) -> Vec<Placed> {
     let mut order: Vec<Placed> = Vec::new();
-    let mut gone: Vec<Gone> = Vec::new();
     for r in responses {
         let existing = order.iter().position(|p| p.key == r.key);
-        if r.deleted {
-            let mut plugins = existing.map(|at| order[at].plugins.clone()).unwrap_or_default();
-            let after = existing.map(|at| if at == 0 { String::new() } else { order[at - 1].key.clone() });
-            if let Some(at) = existing {
-                order.remove(at);
-            }
-            if let Some(i) = gone.iter().position(|g| g.key == r.key) {
-                let old = gone.remove(i);
-                plugins = old.plugins.into_iter().chain(plugins).collect();
-            }
-            if !r.plugin.is_empty() {
-                plugins.push(r.plugin.clone());
-            }
-            gone.push(Gone { key: r.key.clone(), plugins, after });
-            continue;
-        }
-        gone.retain(|g| g.key != r.key);
         if let Some(at) = existing {
             if !r.plugin.is_empty() {
                 order[at].plugins.push(r.plugin.clone());
             }
+            if r.deleted {
+                // Marked, in place: a deletion record is not read for a new place.
+                order[at].deleted = true;
+                continue;
+            }
+            // A redefinition leaves a deleted response deleted.
             if order[at].prev == r.prev {
+                continue;
+            }
+            if r.prev == r.key {
+                order[at].prev = r.prev.clone();
                 continue;
             }
             let mut moved = order.remove(at);
             moved.prev = r.prev.clone();
-            let slot = slot_for(&r.prev, &order);
+            moved.top = !r.prev.is_empty() && !order.iter().any(|p| p.key == r.prev);
+            let slot = slot_for(&r.prev, &order, true);
             order.insert(slot, moved);
             continue;
         }
-        let placed = Placed { key: r.key.clone(), prev: r.prev.clone(), plugins: if r.plugin.is_empty() { Vec::new() } else { vec![r.plugin.clone()] } };
-        let slot = slot_for(&r.prev, &order);
+        let placed = Placed { key: r.key.clone(), prev: r.prev.clone(), plugins: if r.plugin.is_empty() { Vec::new() } else { vec![r.plugin.clone()] }, deleted: r.deleted, top: false };
+        let slot = slot_for(&r.prev, &order, false);
         order.insert(slot, placed);
     }
-    (order, gone)
+    order
 }
 
-/// The responses whose declared predecessor is nowhere in the topic: the ones the engine
-/// pushes to the end.
+/// The live responses whose declared predecessor is nowhere in the topic (a deleted one still
+/// counts as there): the ones the engine puts at the end when it first reads them, or at the top
+/// when a later plugin moves them.
 pub fn orphans(order: &[Placed]) -> Vec<String> {
-    order.iter().filter(|p| !p.prev.is_empty() && !order.iter().any(|q| q.key == p.prev)).map(|p| p.key.clone()).collect()
+    order.iter().filter(|p| !p.deleted && !p.prev.is_empty() && !order.iter().any(|q| q.key == p.prev)).map(|p| p.key.clone()).collect()
 }
 
 /// Python's `str(v or "")`.
@@ -222,7 +217,7 @@ impl Editor {
     /// A topic's responses in the order the engine reads them: `{id, type, responses:
     /// [{id, text, speaker, disposition, plugins, winner, orphan, quest}]}` - `speaker`
     /// the response's conditions in a few words, `orphan` one whose predecessor is not in
-    /// the topic (it goes last), `quest` a journal entry's state.
+    /// the topic (the game puts it last when it first reads it, first when a later plugin moves it), `quest` a journal entry's state.
     pub fn topic(&self, topic_id: &str) -> Result<Value, EditError> {
         let want = topic_id.trim().to_lowercase();
         let mut defs: Vec<Response> = Vec::new();
@@ -291,7 +286,7 @@ impl Editor {
                 }
             }
         }
-        let (mut order, gone) = resolve(&defs);
+        let mut order = resolve(&defs);
         // A response the patch makes that names no predecessor the topic has, but the one it precedes (its
         // `next_id`): it goes before that one, not last.
         for made in self.queue.new_records().filter(|m| m.record_type == "DialogueInfo" && m.topic.to_lowercase() == want) {
@@ -308,21 +303,9 @@ impl Editor {
             }
         }
         let lost = orphans(&order);
-        // The deleted ones go back where they stood, after the response they followed, struck by the page.
+        // The deleted ones stay in the chain where they stand (the game keeps them as anchors), struck by the page.
         let live_text = self.latest_versions(&want, true);
-        let mut shown: Vec<(Placed, bool)> = order.iter().map(|p| (p.clone(), false)).collect();
-        let mut anchored: IndexMap<String, usize> = IndexMap::new();
-        for g in &gone {
-            let at = match &g.after {
-                Some(a) if a.is_empty() => 0,
-                Some(a) => shown.iter().position(|(p, _)| &p.key == a).map_or(shown.len(), |i| i + 1),
-                None => shown.len(),
-            };
-            let nth = anchored.entry(g.after.clone().unwrap_or_else(|| "\u{0}".into())).or_insert(0);
-            let at = (at + *nth).min(shown.len());
-            *nth += 1;
-            shown.insert(at, (Placed { key: g.key.clone(), prev: String::new(), plugins: g.plugins.clone() }, true));
-        }
+        let shown: Vec<(Placed, bool)> = order.iter().map(|p| (p.clone(), p.deleted)).collect();
         let rows: Vec<Value> = shown
             .iter()
             .map(|(placed, deleted)| {
@@ -348,7 +331,7 @@ impl Editor {
                     bits.push(format!("{} condition(s)", f.as_array().map_or(0, Vec::len)));
                 }
                 let disposition = rec.get("data").filter(|d| d.is_object()).and_then(|d| d.get("disposition")).cloned().unwrap_or(Value::Null);
-                json!({
+                let mut row = json!({
                     "id": placed.key,
                     "text": text(rec.get("text")),
                     "speaker": bits.join(", "),
@@ -359,7 +342,12 @@ impl Editor {
                     "quest": text(rec.get("quest_state")),
                     "deleted": deleted,
                     "new": !deleted && placed.plugins.iter().all(|p| p == PATCH) && self.queue.new_record("DialogueInfo", &placed.key).is_some(),
-                })
+                });
+                // Where the game put an orphan: the top when a later plugin moved it there (else the end).
+                if placed.top && lost.contains(&placed.key) {
+                    row["orphanTop"] = json!(true);
+                }
+                row
             })
             .collect();
         Ok(json!({"id": if spelled.is_empty() { topic_id.to_string() } else { spelled }, "type": kind, "responses": rows}))
@@ -477,6 +465,10 @@ impl Editor {
         }
         let mut record = blank("DialogueInfo").expect("the crate has a blank response");
         record["id"] = json!(rid);
+        // "No rank asked" is -1: the blank's 0 would make the game ask for an NPC in a faction.
+        if let Some(data) = record.get_mut("data").and_then(Value::as_object_mut) {
+            data.insert("speaker_rank".into(), json!(-1));
+        }
         record["prev_id"] = json!(after);
         record["next_id"] = json!(following);
         let kind = view["type"].as_str().unwrap_or("");
@@ -555,23 +547,48 @@ mod tests {
         assert_eq!(o[1].plugins, ["M", "P"]);
         let mut del = r("a", "", "P");
         del.deleted = true;
-        assert_eq!(keys(&topic_order(&[r("a", "", "M"), r("b", "a", "M"), del])), ["b"]);
+        // A deletion keeps the response in the chain (flagged), as an anchor.
+        let o = topic_order(&[r("a", "", "M"), r("b", "a", "M"), del]);
+        assert_eq!(keys(&o), ["a", "b"]);
+        assert_eq!(o.iter().filter(|p| !p.deleted).count(), 1);
         let id = new_info_id();
         assert_eq!(id.len(), 19);
     }
 
     #[test]
-    fn a_deleted_response_is_remembered_where_it_stood() {
+    fn a_deleted_response_stays_in_the_chain_as_an_anchor() {
+        let keys = |o: &[Placed]| o.iter().map(|p| p.key.clone()).collect::<Vec<_>>();
         let mut del = r("b", "", "P");
         del.deleted = true;
-        let (order, gone) = resolve(&[r("a", "", "M"), r("b", "a", "M"), r("c", "b", "M"), del.clone()]);
-        assert_eq!(order.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(), ["a", "c"]);
-        assert_eq!(gone, vec![Gone { key: "b".into(), plugins: vec!["M".into(), "P".into()], after: Some("a".into()) }]);
-        // Added again by a later plugin, it is live and not gone; a deletion with nothing before it has no place.
-        let (order, gone) = resolve(&[r("a", "", "M"), del.clone(), r("b", "a", "Q")]);
-        assert_eq!(order.len(), 2);
-        assert!(gone.is_empty());
-        let (_, gone) = resolve(&[del]);
-        assert_eq!(gone[0].after, None);
+        // c follows the deleted b: it keeps its place and is no orphan.
+        let o = resolve(&[r("a", "", "M"), r("b", "a", "M"), r("c", "b", "M"), del.clone()]);
+        assert_eq!(keys(&o), ["a", "b", "c"]);
+        assert!(o[1].deleted && !o[0].deleted && !o[2].deleted);
+        assert_eq!(o[1].plugins, ["M", "P"]);
+        assert!(orphans(&o).is_empty());
+        // A later plugin defining it again (no DELE) leaves it deleted, in place.
+        let o = resolve(&[r("a", "", "M"), r("b", "a", "M"), r("c", "b", "M"), del.clone(), r("b", "a", "Q")]);
+        assert_eq!(keys(&o), ["a", "b", "c"]);
+        assert!(o[1].deleted);
+        assert_eq!(o[1].plugins, ["M", "P", "Q"]);
+        // A deletion of a response nothing defined is still a node: it anchors what names it.
+        let o = resolve(&[del, r("c", "b", "Q")]);
+        assert_eq!(keys(&o), ["b", "c"]);
+        assert!(o[0].deleted);
+    }
+
+    #[test]
+    fn a_later_plugin_that_unplaces_a_response_sends_it_to_the_top() {
+        let keys = |o: &[Placed]| o.iter().map(|p| p.key.clone()).collect::<Vec<_>>();
+        let base = [r("a", "", "M"), r("b", "a", "M"), r("c", "b", "M")];
+        let with = |extra: Response| keys(&resolve(&[base.to_vec(), vec![extra]].concat()));
+        // Unknown prev, first read: the end. Moved by a later plugin: the top.
+        assert_eq!(keys(&resolve(&[base.to_vec(), vec![r("x", "zz", "P")]].concat())), ["a", "b", "c", "x"]);
+        assert_eq!(with(r("c", "zz", "P")), ["c", "a", "b"]);
+        // Empty prev: the top; a known prev: right after it.
+        assert_eq!(with(r("c", "", "P")), ["c", "a", "b"]);
+        assert_eq!(with(r("a", "b", "P")), ["b", "a", "c"]);
+        // Naming itself: it stays.
+        assert_eq!(with(r("b", "b", "P")), ["a", "b", "c"]);
     }
 }

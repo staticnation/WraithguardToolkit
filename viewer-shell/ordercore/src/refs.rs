@@ -85,6 +85,17 @@ pub struct Standing {
     pub cell: Option<(i64, i64)>,
 }
 
+/// Which version a field the standing version lacks is taken from: the nearest version at or
+/// before `at` that has it (`has[i]`), `None` when none does. A later reference record keeps
+/// the earlier position, rotation and scale when it has no DATA or XSCL: the reused reference
+/// is never reset in those, only its extra data is cleared and the record's own subrecords
+/// are applied (`cs-ghidra/r13.md` section 1; Construction Set `FUN_005369f0`, Morrowind.exe
+/// `FUN_004de380`). So a scale of 1, which the Construction Set never writes, cannot undo an
+/// earlier plugin's scale.
+pub fn inherited_from(has: &[bool], at: usize) -> Option<usize> {
+    (0..=at.min(has.len().saturating_sub(1))).rev().find(|&i| has.get(i).copied().unwrap_or(false))
+}
+
 /// The reference that stands for one reference's versions (all in its home cell's records, in
 /// load order), each version `(deleted, move)` with `move` the exterior grid its MVRF/CNDT sends
 /// it to. `home` is the home cell's grid (`None` for an interior). A deletion sticks and leaves
@@ -109,6 +120,16 @@ pub fn standing(home: Option<(i64, i64)>, versions: &[(bool, Option<(i64, i64)>)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_field_comes_from_the_nearest_earlier_version() {
+        assert_eq!(inherited_from(&[true, false, false], 2), Some(0));
+        assert_eq!(inherited_from(&[true, true, false], 2), Some(1));
+        assert_eq!(inherited_from(&[false, true, true], 2), Some(2));
+        assert_eq!(inherited_from(&[false, false, true], 1), None);
+        assert_eq!(inherited_from(&[true], 0), Some(0));
+        assert_eq!(inherited_from(&[], 0), None);
+    }
 
     #[test]
     fn a_plain_record_edits_a_moved_reference_where_it_stands() {

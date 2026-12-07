@@ -1,0 +1,71 @@
+[
+ {
+  "t": "b",
+  "c": [
+   "✓ <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "br"
+ },
+ "  <img src=x onerror=\"1\" data-hostile=\"1\">",
+ {
+  "t": "br"
+ },
+ "  \" data-hostile=\"1\" x=\"",
+ {
+  "t": "br"
+ },
+ {
+  "t": "b",
+  "c": [
+   "✓ ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "br"
+ },
+ "  </td></tr></table></div><td data-hostile=\"1\">",
+ {
+  "t": "br"
+ },
+ "  <script data-hostile=\"1\">1</script>",
+ {
+  "t": "br"
+ },
+ {
+  "t": "b",
+  "c": [
+   "✓ &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "br"
+ },
+ "  a&b&amp;c&#60;",
+ {
+  "t": "br"
+ },
+ "  javascript:void(0)//",
+ {
+  "t": "br"
+ },
+ {
+  "t": "b",
+  "c": [
+   "✓ line one line two"
+  ]
+ },
+ {
+  "t": "br"
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm"
+  },
+  "c": [
+   "Compare 5 side by side"
+  ]
+ }
+]

@@ -421,7 +421,10 @@ fn push(rbs: &mut RigidBodySet, handles: &[Option<RigidBodyHandle>], b: &Blast) 
 }
 
 /// The land of an exterior square as triangles: its 65 x 65 heights (rows from the south,
-/// 128 units apart), each quad cut from (x+1, y) to (x, y+1) as the game cuts it.
+/// 128 units apart). Land quads are cut by checkerboard parity, as both Morrowind.exe and the
+/// Construction Set build them: a quad whose x and y indices are both even or both odd is cut
+/// from (x, y) to (x+1, y+1); any other quad from (x+1, y) to (x, y+1). A square is 64 quads
+/// wide, so the pattern is one checkerboard across squares and the local index has the parity.
 pub fn land_tris(grid: (i32, i32), heights: &[f32]) -> Vec<[f32; 9]> {
     const N: usize = 65;
     const STEP: f32 = 128.0;
@@ -432,8 +435,13 @@ pub fn land_tris(grid: (i32, i32), heights: &[f32]) -> Vec<[f32; 9]> {
     for y in 0..N - 1 {
         for x in 0..N - 1 {
             let (a, b, c, d) = (p(x, y), p(x + 1, y), p(x, y + 1), p(x + 1, y + 1));
-            out.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]);
-            out.push([b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2]]);
+            if (x + y) % 2 == 0 {
+                out.push([a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2]]);
+                out.push([a[0], a[1], a[2], d[0], d[1], d[2], c[0], c[1], c[2]]);
+            } else {
+                out.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]);
+                out.push([b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2]]);
+            }
         }
     }
     out
@@ -620,5 +628,29 @@ mod tests {
         // Without the blast nothing moves.
         let out = drop(&[floor], &crates, &Settings::default());
         assert!((0..5).all(|i| (out.frames.last().unwrap()[i].0[0] - crates[i].pos[0]).abs() < 1.0));
+    }
+
+    #[test]
+    fn land_quads_are_cut_by_parity() {
+        // A square of zeros but for a peak at vertex (1, 0) and one at (0, 1).
+        let mut hs = vec![0.0f32; 65 * 65];
+        hs[1] = 100.0;
+        hs[65] = 300.0;
+        let tris = land_tris((0, 0), &hs);
+        let has = |t: &[f32; 9], x: f32, y: f32| (0..3).any(|k| t[k * 3] == x && t[k * 3 + 1] == y);
+        // Quads are emitted row by row, two triangles each: quad (x, y) is at 2 * (y * 64 + x).
+        let cut_through = |x: usize, y: usize, (ax, ay): (f32, f32), (bx, by): (f32, f32)| {
+            let k = 2 * (y * 64 + x);
+            tris[k..k + 2].iter().all(|t| has(t, ax, ay) && has(t, bx, by))
+        };
+        // Same parity: from (x, y) to (x+1, y+1). Quads (0, 0) and (1, 1).
+        assert!(cut_through(0, 0, (0.0, 0.0), (128.0, 128.0)));
+        assert!(cut_through(1, 1, (128.0, 128.0), (256.0, 256.0)));
+        // Different parity: from (x+1, y) to (x, y+1). Quads (1, 0) and (0, 1).
+        assert!(cut_through(1, 0, (256.0, 0.0), (128.0, 128.0)));
+        assert!(cut_through(0, 1, (128.0, 128.0), (0.0, 256.0)));
+        // The cut also alternates across the square's edge: quad (63, 0) is odd, (62, 0) even.
+        assert!(cut_through(63, 0, (8192.0, 0.0), (8064.0, 128.0)));
+        assert!(cut_through(62, 0, (7936.0, 0.0), (8064.0, 128.0)));
     }
 }

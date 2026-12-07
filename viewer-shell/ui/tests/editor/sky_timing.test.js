@@ -1,0 +1,74 @@
+/* 25_sky.js timings against Morrowind.exe (cs-ghidra/r20.md): the star fade-out, the sunrise and sunset colour
+   windows (peak at the window midpoint), the sun's constants, land fog depth, underwater fog anchors, sun glare. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async (t) => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '25_sky.js'), 'utf8');
+  const Sky = new Function(src + '\nreturn Sky;')();
+  const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
+  const T = Sky.timing();   // no engine data: the vanilla numbers
+  t.ok(T.sunrise === 6 && T.sunset === 18 && T.fogDepthChangeSpeed === 1 && T.sunGlareFaderMax === 0.8, 'defaults');
+
+  // 1. Stars: in 19-21, full 21-04, out 04-06.
+  const st = (h, g) => Sky.stars(h, T, g);
+  t.ok(st(12) === 0 && st(19) === 0 && near(st(20), 0.5) && st(21) === 1, 'stars fade in 19-21');
+  t.ok(st(0) === 1 && st(3) === 1 && st(3.99) > 0.99, 'stars full until 04:00');
+  t.ok(near(st(5), 0.5) && st(6) === 0 && st(7) === 0, 'stars fade out 04-06');
+  t.ok(near(st(5, 0.5), 0.25) && st(2, 0) === 0, 'stars times Glare View');
+  t.ok(st(5.999, 0.1) === 0 && st(2, 0.0005) === 0, 'hidden below 0.001');
+
+  // 2. Colors: peak at the window midpoint. Vanilla sky pre 0.5, post 1, duration 2: window 5.5..9, mid 7.25.
+  const A = [1, 0, 0], D = [0, 1, 0], S = [0, 0, 1], N = [0, 0, 0];
+  const stops = [A, D, S, N];
+  const I = (h) => Sky.interp(stops, T.sky, h, T);
+  const eq = (c, d) => c.every((v, i) => near(v, d[i], 1e-9));
+  t.ok(eq(I(5.4), N) && eq(I(5.5), N), 'night before the window');
+  t.ok(eq(I(6), [(6 - 5.5) / 1.75, 0, 0]), 'sunrise time is only 29 percent of the way to the sunrise color');
+  t.ok(eq(I(7.25), A), 'sunrise color at the window midpoint (sunrise + 1.25 h)');
+  t.ok(eq(I(9), D) && eq(I(12), D), 'day after the window');
+  t.ok(near(I(8.125)[0], 0.5) && near(I(8.125)[1], 0.5), 'halfway from sunrise color to day');
+  // Sunset window: 18 - 1.5 = 16.5 .. 18 + 2 + 0.5 = 20.5, midpoint 18.5.
+  t.ok(eq(I(16.4), D) && eq(I(18.5), S) && eq(I(20.5), N) && eq(I(23), N), 'sunset window peaks at its midpoint');
+  t.ok(eq(I(17.5), [0, 0.5, 0.5]), 'half the first half: day to sunset');
+
+  // 3. Sun path: light = (-x, -75, 400 - |x|), x = (1 - 2f) * -400.
+  const norm = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
+  const dEnd = T.sunset + T.sunsetDuration;                       // 20
+  const f = (h) => (h - T.sunrise) / (dEnd - T.sunrise);
+  const light = (h) => { const lx = 400 * (1 - 2 * f(h)); return norm([lx, -75, 400 - Math.abs(lx)]); };
+  const same = (a, b) => a.every((v, i) => near(v, b[i], 1e-9));
+  t.ok(same(Sky.sunDir(13, T), norm([0, -75, 400])), 'noon-ish (midday of the day window): (0, -75, 400), tilt 0.1875');
+  t.ok(near(Sky.sunDir(13, T)[1] / Sky.sunDir(13, T)[2], -0.1875), 'y over height is 0.1875, not 0.268');
+  t.ok(same(Sky.sunDir(9, T), light(9)) && same(Sky.sunDir(17, T), light(17)), 'straight-line path');
+  t.ok(near(Sky.sunDir(6, T)[2], 0) && Sky.sunDir(6, T)[0] > 0.9 && near(Sky.sunDir(20, T)[2], 0) && Sky.sunDir(20, T)[0] < -0.9, 'ends on the horizon, east to west');
+  // Night: the light (mirrored above) follows the same formula with x = (2g - 1) * -400 and comes back over the top.
+  const nl = Sky.at(1.0).sunLight;
+  const g = (1 + 24 - 20) / (24 - 20 + 6);
+  const lx = 400 * (2 * g - 1);
+  t.ok(same(nl, norm([lx, -75, 400 - Math.abs(lx)])), 'night light: the game\'s formula');
+  t.ok(Sky.at(1.0).sunDir[2] < 0 && Sky.at(13).sunDir[2] > 0, 'the disc stays below the horizon at night (frame unchanged)');
+  t.ok(same(Sky.sunDir(20.0001, T).map((c) => +c.toFixed(3)), Sky.sunDir(19.9999, T).map((c) => +c.toFixed(3))), 'continuous at the end of sunset');
+  t.ok(Math.abs(Sky.sunDir(5.9999, T)[0] - Sky.sunDir(6.0001, T)[0]) < 1e-3, 'continuous at sunrise');
+
+  // 4. Land fog depth over Fog Depth Change Speed.
+  const L = (h) => Sky.landFogDepth(h, T, 0.8, 0.2);
+  t.ok(near(L(3), 0.2) && near(L(6), 0.2) && near(L(6.5), 0.5) && near(L(7), 0.8) && near(L(12), 0.8) && near(L(18), 0.8), 'dawn ramp and day');
+  t.ok(near(L(18.5), 0.5) && near(L(19), 0.2) && near(L(23), 0.2), 'dusk ramp and night');
+  t.ok(near(Sky.landFogDepth(6.5, Object.assign({}, T, { fogDepthChangeSpeed: 2 }), 0.8, 0.2), 0.35), 'ramp length is the key, not Sunrise Duration');
+  t.ok(near(Sky.landFogDepth(6.5, T, 0.8, null), 0.8), 'missing night depth falls back to day');
+
+  // 5. Underwater fog anchors.
+  const v = { sunrise: 3, day: 2.5, sunset: 3, night: 4 }, U = (h) => Sky.underwaterAmount(h, T, v);
+  t.ok(near(U(0), 4) && near(U(3), 3.5) && near(U(6), 3) && near(U(12), 2.5) && near(U(9), 2.75), 'night to sunrise to day');
+  t.ok(near(U(15), 2.75) && near(U(18), 3) && near(U(21), 3.5) && near(U(24), 4), 'day to sunset to night');
+  t.ok(near(Sky.underwaterAmount(12, T, { sunrise: -5, day: -1, sunset: -5, night: -5 }), 0), 'clamped at zero');
+
+  // 6. Sun glare: triangle sunrise..sunset, x 0.8 x Glare View.
+  const G = (h, gv) => Sky.sunGlare(h, T, gv);
+  t.ok(G(5.9) === 0 && G(6) === 0 && G(18) === 0 && G(19) === 0, 'zero outside Sunrise..Sunset (not the duration)');
+  t.ok(near(G(12), 0.8) && near(G(9), 0.4) && near(G(15), 0.4), 'peak at midday x 0.8');
+  t.ok(near(G(12, 0.25), 0.2), 'x Glare View');
+  t.ok(near(Sky.sunGlare(12, Object.assign({}, T, { sunGlareFaderMax: 2 })), 1), 'fader max clamped to 1');
+};

@@ -559,6 +559,7 @@ fn place_cases_place_as_the_python_editor_does() {
     for case in cases("place_cases.json") {
         let got = run_place(&case);
         assert_eq!(got["results"].as_array().map(Vec::len), case["ops"].as_array().map(Vec::len));
+        keep_got("place_cases.json", &case, &got);
         if got != case["expect"] {
             let d = first_difference(&got, &case["expect"], "").unwrap_or_else(|| "a key missing on one side".into());
             failed.push(format!("{}: {d}", case["name"]));

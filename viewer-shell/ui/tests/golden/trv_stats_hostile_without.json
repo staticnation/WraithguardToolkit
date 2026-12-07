@@ -1,0 +1,19 @@
+[
+ "<b data-hostile=\"1\">x</b>\" data-hostile=\"1\" x=\" left out: ",
+ {
+  "t": "span",
+  "a": {
+   "class": "wgKey",
+   "style": "background: rgb(102, 184, 255);"
+  }
+ },
+ "1 changed back · ",
+ {
+  "t": "span",
+  "a": {
+   "class": "wgKey",
+   "style": "background: rgb(255, 89, 77);"
+  }
+ },
+ "3 restored"
+]

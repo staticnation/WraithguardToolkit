@@ -1,0 +1,32 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "A.esm",
+   "selected": true
+  },
+  "c": [
+   "A.esm"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "B.esp",
+   "selected": false
+  },
+  "c": [
+   "B.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "C.esp",
+   "selected": false
+  },
+  "c": [
+   "C.esp"
+  ]
+ }
+]

@@ -309,9 +309,12 @@ const CellData={
   /** Ground height at a cell-local point, on the triangle the game draws.
    *
    *  Only the camera asks — everything about placement is the engine's — but it asks the
-   *  same question, so it has to get the same answer. Morrowind cuts every land quad from
-   *  (x+1, y) to (x, y+1); this was a bilinear tap until the surface was measured, and a
-   *  bilinear tap is out by up to 320 units on real terrain (§11a). A camera aimed at a
+   *  same question, so it has to get the same answer. Land quads are cut by checkerboard
+   *  parity, as both Morrowind.exe and the Construction Set build them: a quad whose x and y
+   *  indices are both even or both odd is cut from (x, y) to (x+1, y+1); any other quad from
+   *  (x+1, y) to (x, y+1). A cell is 64 quads wide, so the pattern is one checkerboard across
+   *  cells and a cell-local index has the right parity. This was a bilinear tap until the
+   *  surface was measured, and a bilinear tap is out by up to 320 units on real terrain (§11a). A camera aimed at a
    *  surface nothing else uses is a small bug, but it is also how a second surface gets
    *  back in.
    */
@@ -321,6 +324,11 @@ const CellData={
     const fx=clamp(lx/s,0,N-1.001), fy=clamp(ly/s,0,N-1.001);
     const x0=Math.floor(fx), y0=Math.floor(fy), tx=fx-x0, ty=fy-y0;
     const h=(x,y)=>H[y*N+x];
+    if(((x0+y0)&1)===0){
+      return tx>=ty
+        ? h(x0,y0)*(1-tx) + h(x0+1,y0)*(tx-ty) + h(x0+1,y0+1)*ty
+        : h(x0,y0)*(1-ty) + h(x0,y0+1)*(ty-tx) + h(x0+1,y0+1)*tx;
+    }
     return tx+ty<=1
       ? h(x0,y0)*(1-tx-ty) + h(x0+1,y0)*tx + h(x0,y0+1)*ty
       : h(x0+1,y0+1)*(tx+ty-1) + h(x0,y0+1)*(1-tx) + h(x0+1,y0)*(1-ty);

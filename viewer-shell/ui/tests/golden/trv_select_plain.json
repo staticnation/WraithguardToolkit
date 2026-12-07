@@ -1,0 +1,62 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "",
+   "selected": true
+  },
+  "c": [
+   "None"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Morrowind.esm",
+   "selected": false
+  },
+  "c": [
+   "Morrowind.esm"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Tribunal.esm",
+   "selected": false
+  },
+  "c": [
+   "Tribunal.esm"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Mod.esp",
+   "selected": false
+  },
+  "c": [
+   "Mod.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "zzz_last.esp",
+   "selected": false
+  },
+  "c": [
+   "zzz_last.esp"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "Land.esp",
+   "selected": false
+  },
+  "c": [
+   "Land.esp"
+  ]
+ }
+]

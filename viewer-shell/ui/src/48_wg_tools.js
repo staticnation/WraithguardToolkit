@@ -229,13 +229,13 @@ const WgTools={
     const sel=$('#wgRvMod');
     if(sel){
       if(this.review && !list.some(n=>n.toLowerCase()===this.review.toLowerCase())) list.push(this.review);
-      sel.innerHTML='<option value="">None</option>'+list.map(n=>'<option>'+escHtml(n)+'</option>').join('');
+      wgOptions(sel, list, [{ value:'', label:'None' }]);
       sel.value=this.review;
     }
     const pc=$('#wgPlugCells');
     if(pc){
       const all=(typeof WgCoverage==='object' && WgCoverage.plugins.length)? WgCoverage.plugins : order;
-      if(pc.options.length!==all.length){ const was=pc.value; pc.innerHTML=all.map(n=>'<option>'+escHtml(n)+'</option>').join(''); if(was) pc.value=was; }
+      if(pc.options.length!==all.length){ const was=pc.value; wgOptions(pc, all); if(was) pc.value=was; }
     }
     this.syncReviewBtns();
   },
@@ -262,12 +262,12 @@ const WgTools={
       if(typeof WgModHl==='object' && WgModHl.active()) WgModHl.choose('');
       R.hlMode='outline'; R.setStaticHighlight(marked); this._hl=true;
     }
-    const key=(k,t)=>'<span class="wgKey" style="background:rgb('+this.COL[k].map(v=>Math.round(v*255)).join(',')+')"></span>'+t;
+    const key=(k,t)=>[wgEl('span',{class:'wgKey',style:'background:rgb('+this.COL[k].map(v=>Math.round(v*255)).join(',')+')'}), t];
     if(st){
-      st.innerHTML=this.without
-        ? escHtml(this.review)+' left out: '+key('reverted',n.reverted+' changed back')+' · '+key('restored',n.restored+' restored')
-        : escHtml(this.review)+': '+key('added',n.added+' placed')+' · '+key('changed',n.changed+' changed')+
-          '<br><span style="color:var(--tx3)">Without it shows what it deleted or moved away.</span>';
+      wgSet(st, this.without
+        ? [this.review+' left out: ', key('reverted',n.reverted+' changed back'), ' · ', key('restored',n.restored+' restored')]
+        : [this.review+': ', key('added',n.added+' placed'), ' · ', key('changed',n.changed+' changed'),
+          wgEl('br'), wgEl('span',{style:'color:var(--tx3)'},'Without it shows what it deleted or moved away.')]);
     }
   },
 
@@ -290,7 +290,7 @@ const WgTools={
     if(st) st.textContent=rows.length? rows.length+' '+what+(rows.length>300? ' (first 300 listed)' : '') : 'No '+what+' in the loaded cells.';
     if(list){
       list.hidden=!rows.length;
-      list.innerHTML=rows.slice(0,300).map((r,i)=>'<div class="it" data-i="'+i+'" title="'+escHtml(r.title||'')+'"><span class="k">'+escHtml(r.label)+'</span><span class="n">'+escHtml(r.note||'')+'</span></div>').join('');
+      wgSet(list, rows.slice(0,300).map((r,i)=>wgEl('div',{class:'it','data-i':i,title:r.title||''},wgEl('span',{class:'k'},r.label),wgEl('span',{class:'n'},r.note||''))));
       list.querySelectorAll('.it').forEach(el=>el.onclick=()=>{ const r=rows[+el.dataset.i]; if(r && r.p) this.focus(r.p, true); else if(r && r.act) r.act(); });
     }
     if(!quiet && !rows.length) toast(st? st.textContent : '','ok',2500);
@@ -381,16 +381,16 @@ const WgTools={
     const centre=(s.cells||[])[0];
     if(!centre || centre.kind==='int'){ st.textContent='A room has no landscape.'; return; }
     const ed=centre.landEditors||[];
-    let h='<b>'+escHtml(centre.name||'')+' ('+centre.gx+', '+centre.gy+')</b> ground: '+
-      (ed.length? ed.map(escHtml).join(' → ') : 'no landscape');
+    const h=[wgEl('b',null,(centre.name||'')+' ('+centre.gx+', '+centre.gy+')'), ' ground: '+
+      (ed.length? ed.join(' → ') : 'no landscape')];
     if(this.land){
       let merged=0, contested=0, major=0;
       for(const c of (s.cells||[])){ const m=c.landMerged; if(m){ merged++; contested+=m.contested.length; major+=m.major.length; } }
-      h+='<br>'+merged+' of the loaded cells have two or more editors'+(merged? ': '+contested+' vertices contested'+(major? ', '+major+' far from an edit' : '') : '')+'.';
+      h.push(wgEl('br'), merged+' of the loaded cells have two or more editors'+(merged? ': '+contested+' vertices contested'+(major? ', '+major+' far from an edit' : '') : '')+'.');
     } else if(ed.length>1){
-      h+='<br><span style="color:var(--tx3)">The load order keeps '+escHtml(ed[ed.length-1])+'\'s ground whole.</span>';
+      h.push(wgEl('br'), wgEl('span',{style:'color:var(--tx3)'},'The load order keeps '+ed[ed.length-1]+'\'s ground whole.'));
     }
-    st.innerHTML=h;
+    wgSet(st, h);
   },
   landMarks(){
     const R=App.R; if(!R) return;
@@ -678,8 +678,8 @@ const WgTools={
       if(row) row.hidden=false;
       const sel=$('#wgNavAgent'), d=this.nav.data;
       if(this.nav.agent>=d.agents.length) this.nav.agent=0;
-      if(sel) sel.innerHTML=d.agents.map((a,i)=>'<option value="'+i+'"'+(i===this.nav.agent?' selected':'')+'>'+
-        escHtml(['Box','Rotating box','Cylinder'][a.shape]||'Shape '+a.shape)+' '+a.h.map(v=>Math.round(v*2)).join('×')+'</option>').join('');
+      if(sel) wgSet(sel, d.agents.map((a,i)=>wgEl('option',{value:i,selected:i===this.nav.agent},
+        (['Box','Rotating box','Cylinder'][a.shape]||'Shape '+a.shape)+' '+a.h.map(v=>Math.round(v*2)).join('×'))));
       if(!d.polys.length) toast('No navmesh tiles for the loaded cells','ok',3000);
       this.drawNav();
       return;
@@ -919,7 +919,7 @@ const WgTools={
       : 'Not used in any cell.';
     if(list){
       list.hidden=!places.length;
-      list.innerHTML=places.slice(0,400).map((p,i)=>'<div class="it" data-i="'+i+'"><span class="k">'+escHtml(p.label)+'</span><span class="n">'+(p.ground? 'ground ' : '')+p.count+'×</span></div>').join('');
+      wgSet(list, places.slice(0,400).map((p,i)=>wgEl('div',{class:'it','data-i':i},wgEl('span',{class:'k'},p.label),wgEl('span',{class:'n'},(p.ground? 'ground ' : '')+p.count+'×'))));
       list.querySelectorAll('.it').forEach(el=>el.onclick=()=>{
         const p=places[+el.dataset.i]; if(!p) return;
         if(typeof WgNav==='object') WgNav.go(p.spec).then(()=>{ App._doorAim={pos:p.pos, rot:p.rot||0, key:CellKey.doorKey(p.spec)}; });
@@ -949,7 +949,7 @@ const WgTools={
       bar.querySelector('[data-a=prov]').onclick=async()=>{
         let list=[];
         try{ list=await Engine.call('asset_providers',{path, kind:isMesh? 'mesh' : 'texture'}); }catch(e){ out.textContent=String(e.message||e); return; }
-        out.innerHTML=list.length? list.map(p=>(p.winner? '<b>✓ ' : '&nbsp;&nbsp;')+escHtml(p.label)+(p.winner? '</b>' : '')).join('<br>') : 'not supplied by anything';
+        wgSet(out, list.length? list.map((p,i)=>[i? wgEl('br') : null, p.winner? wgEl('b',null,'✓ '+p.label) : '\u00a0\u00a0'+p.label]) : 'not supplied by anything');
         const loose=list.filter(p=>p.disk);
         if(isMesh && loose.length>1 && typeof WgMeshView==='object'){
           const b=document.createElement('button'); b.className='btn sm'; b.textContent='Compare '+loose.length+' side by side';

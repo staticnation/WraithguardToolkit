@@ -340,7 +340,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -364,7 +364,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -394,7 +394,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -2344,7 +2344,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -2368,7 +2368,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -2398,7 +2398,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -3800,7 +3800,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -3824,7 +3824,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -3854,7 +3854,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4694,7 +4694,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4718,7 +4718,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4748,7 +4748,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -5922,7 +5922,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -5946,7 +5946,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -5976,7 +5976,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -6541,7 +6541,13 @@
       ]
      },
      {
-      "error": "scale is 0.5 to 2.0"
+      "changed": 2,
+      "cells": [
+       [
+        "U2",
+        "(1, 1)"
+       ]
+      ]
      },
      {
       "cell": "(1, 1)",
@@ -6575,7 +6581,7 @@
        },
        {
         "path": "scale",
-        "value": 1.5,
+        "value": 0.5,
         "kind": "float",
         "editable": true
        },
@@ -6769,7 +6775,7 @@
         },
         {
          "path": "scale",
-         "value": 1.5
+         "value": 0.5
         }
        ]
       }
@@ -6823,7 +6829,7 @@
          0.0
         ],
         "temporary": true,
-        "scale": 1.5
+        "scale": 0.5
        },
        "base": "Morrowind.esm",
        "plugins": [
@@ -7182,7 +7188,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -7206,7 +7212,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -7236,7 +7242,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8247,7 +8253,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8271,7 +8277,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8301,7 +8307,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8904,7 +8910,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8928,7 +8934,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -8958,7 +8964,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -9223,7 +9229,7 @@
        },
        {
         "path": "data.speaker_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -9758,7 +9764,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -9800,7 +9806,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -9830,7 +9836,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -9860,7 +9866,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -10253,7 +10259,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -10277,7 +10283,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -10307,7 +10313,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -10965,7 +10971,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -10989,7 +10995,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -11019,7 +11025,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -11489,7 +11495,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -11513,7 +11519,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -11543,7 +11549,7 @@
        "data": {
         "dialogue_type": "Greeting",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },

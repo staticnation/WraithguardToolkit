@@ -1,0 +1,102 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "0",
+   "selected": false
+  },
+  "c": [
+   "Shape <b data-hostile=\"1\">x</b> 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "1",
+   "selected": false
+  },
+  "c": [
+   "Shape <img src=x onerror=\"1\" data-hostile=\"1\"> 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "2",
+   "selected": false
+  },
+  "c": [
+   "Shape \" data-hostile=\"1\" x=\" 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "3",
+   "selected": true
+  },
+  "c": [
+   "Shape ' data-hostile='1' x=' 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "4",
+   "selected": false
+  },
+  "c": [
+   "Shape </td></tr></table></div><td data-hostile=\"1\"> 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "5",
+   "selected": false
+  },
+  "c": [
+   "Shape <script data-hostile=\"1\">1</script> 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "6",
+   "selected": false
+  },
+  "c": [
+   "Shape &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "7",
+   "selected": false
+  },
+  "c": [
+   "Shape a&b&amp;c&#60; 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "8",
+   "selected": false
+  },
+  "c": [
+   "Shape javascript:void(0)// 10×12"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "9",
+   "selected": false
+  },
+  "c": [
+   "Shape line one line two 10×12"
+  ]
+ }
+]

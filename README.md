@@ -398,10 +398,13 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
     or from a save, with conditions you didn't set listed as assumed.
 - **Scripts and Lua.**
   - **Script Edit** checks MWScript as you type and compiles it the way the Construction
-    Set does, and says where the Construction Set itself would refuse a line (ifs nested ten
-    deep, MessageBox text over 511 bytes, a volume, fade or weather chance out of its range, a
+    Set does, and says where the Construction Set itself would refuse a line (ifs nested more
+    than ten deep, a line of 512 characters, a `;` or `->` inside a string, `else if`,
+    MessageBox text over 511 bytes, a volume, fade or weather chance out of its range, a
     global or a variable where the compiler wants a literal or a plain number, an object
-    reference nothing places, a leveled-list call with the wrong kind of id). Ctrl+Space completes a record id or one of the script's variables, and
+    reference nothing places, a leveled-list call with the wrong kind of id), and where the
+    game would act otherwise than the line reads (a float compared with `0.1`, a division by
+    zero, `Journal` inside an `if`, a short set out of its range). Ctrl+Space completes a record id or one of the script's variables, and
     **Where is it set?** lists every script line that sets the variable under the caret.
   - **The Lua panel** checks the load order's OpenMW Lua (Teal included), with charts of
     each script.

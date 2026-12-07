@@ -1,0 +1,31 @@
+[
+ "<b data-hostile=\"1\">x</b>\" data-hostile=\"1\" x=\": ",
+ {
+  "t": "span",
+  "a": {
+   "class": "wgKey",
+   "style": "background: rgb(89, 242, 115);"
+  }
+ },
+ "2 placed · ",
+ {
+  "t": "span",
+  "a": {
+   "class": "wgKey",
+   "style": "background: rgb(255, 209, 51);"
+  }
+ },
+ "1 changed",
+ {
+  "t": "br"
+ },
+ {
+  "t": "span",
+  "a": {
+   "style": "color: var(--tx3);"
+  },
+  "c": [
+   "Without it shows what it deleted or moved away."
+  ]
+ }
+]

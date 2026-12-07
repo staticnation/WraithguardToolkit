@@ -49,6 +49,8 @@ const AI_GMSTS={
   fMinWalkSpeed:150, fMaxWalkSpeed:300, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300,
   fEncumberedMoveEffect:0.75, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5,
   fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
+  // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
+  fEncumbranceStrMult:5, iWereWolfFightMod:100,
 };
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
@@ -66,7 +68,8 @@ const WgAI={
   _gsRead:false,
   /** Why the last Hello voice did not play (empty when it did). */
   helloNote:'',
-  /** How far apart two actors keep. */
+  /** How far apart two actors keep. The Preview's own number: the exe has no such constant (it
+   *  measures with the actors' bounding boxes; r16.md 1d), so do not call it the game's. */
   ROOM:56,
   /** How far an actor notices another to fight (FUN_00530750). */
   FIGHT_RANGE:7168,
@@ -227,25 +230,43 @@ const WgAI={
   /** An actor's pace in units a second, the exe's (r9.md section 1, over `gs.ai`):
    *  - NPC walk = fMinWalkSpeed + (fMaxWalkSpeed - fMinWalkSpeed) x Speed/100, times
    *    (1 - fEncumberedMoveEffect x burden/capacity) when `move.burden` and `move.capacity` are
-   *    known (the Preview has no item weights, so they usually are not: no factor);
-   *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100;
+   *    known (capacity may be given as `move.strength`: fEncumbranceStrMult x Strength; the Preview
+   *    has no item weights, so `encumbrance` derives the burden when the caller has them), then
+   *    divided by the race's weight for its sex, `move.weight` (RADT; r16.md 2; unknown: no divisor);
+   *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100
+   *    (no race weight);
    *  - run = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics/100) x walk (a creature has no Athletics: 0);
    *  - swim = (fSwimRunBase + fSwimRunAthleticsMult x Athletics/100) x the walk (`swimWalk`) or the run (`swimRun`).
-   *  Not applied: the exe divides an NPC's walk by a race float (probably weight; r9.md calls
-   *  that medium-low confidence and says to leave it until checked in game), nor sneaking, Swift
-   *  Swim, flying, or the over-encumbered stop. Each at least 1, so a pace is never a divisor of 0. */
+   *  An NPC or creature whose burden is above its capacity (strictly) does not move (r16.md 1e):
+   *  every pace is 1 and `stopped` is true. Not applied: sneaking, Swift Swim, flying. Each pace
+   *  is at least 1, so a pace is never a divisor of 0. */
   speeds(A){
     const g=this.gs.ai, m=(A && A.move)||{speed:50, athletics:30, creature:false};
     const sp=Math.max(0, +m.speed||0), cr=!!m.creature, ath=cr? 0 : Math.max(0, +m.athletics||0);
+    const one=v=>Math.max(1, v), enc=this.encumbrance(m);
+    if(enc.stopped) return {walk:1, run:1, swimWalk:1, swimRun:1, stopped:true};
     let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
               : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
-    if(!cr && +m.capacity>0 && +m.burden>=0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*m.burden/m.capacity);
+    if(!cr && enc.known) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
+    if(!cr && +m.weight>0) walk/=+m.weight;
     const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
-    const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath, one=v=>Math.max(1, v);
-    return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run)};
+    const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath;
+    return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), stopped:false};
   },
-  /** Whether an actor is swimming: the water over its feet deeper than fSwimHeightScale (0.9)
-   *  of an actor's height (the Preview's 128 units, no bounding box read). False with no water. */
+  /** An actor's burden against its capacity (r16.md 4): capacity = `move.capacity`, else
+   *  fEncumbranceStrMult x `move.strength`; burden = `move.burden`, else the sum of weight x |count|
+   *  over `move.items` (a Map or [[id, count]]) by `move.itemWeight(id)`. `known` when both are;
+   *  `stopped` when burden is above capacity (equal still moves). */
+  encumbrance(m){
+    const g=this.gs.ai; m=m||{};
+    const capacity=+m.capacity>0? +m.capacity : (+m.strength>0? g.fEncumbranceStrMult*m.strength : 0);
+    let burden=(m.burden!=null && +m.burden>=0)? +m.burden : NaN;
+    if(isNaN(burden) && m.items && typeof m.itemWeight==='function'){
+      burden=0; for(const [id, n] of (m.items instanceof Map? m.items.entries() : m.items)) burden+=(+m.itemWeight(id)||0)*Math.abs(+n||0);
+    }
+    const known=capacity>0 && burden>=0;
+    return {capacity, burden: burden>=0? burden : 0, known, stopped: known && burden>capacity};
+  },
   swimming(A){
     const R=App.R, w=R && R.water; if(!w || !(w.z>-Infinity)) return false;
     const p=WgScripts.posOf(A.t);
@@ -260,20 +281,30 @@ const WgAI={
     const v=f>=100? f : g.fAIFleeFleeMult*f+(1-Math.min(1, Math.max(0, hpFrac)))*g.fAIFleeHealthMult;
     return v===0? 0 : g.iFightDistanceBase-g.fFightDistanceMultiplier*dist+v;
   },
-  /** The exe's fight score against a target `dist` away (FUN_00530a20): Fight, plus the distance
-   *  term when Fight is above 0, plus fFightDispMult x (50 - disposition) for an NPC (`disp`: the
-   *  live disposition, else its base; unknown is 50, no term). Attacks at 100 (`fightStarts`).
-   *  (Left out: werewolves, crime and witnesses, guards' special cases, flyers' vertical.) */
-  fightScore(fight, dist, disp, npc){
-    const g=this.gs.ai, f=+fight||0;
-    let s=f;
-    if(f>0) s+=g.iFightDistanceBase-g.fFightDistanceMultiplier*dist;
+  /** The exe's fight score against a target `dist` away (FUN_00530a20, r16.md 1c): Fight, plus
+   *  iWereWolfFightMod for an NPC against a werewolf, plus the distance term when that is above 0
+   *  (the distance less the vertical separation for a flying or swimming actor), plus
+   *  fFightDispMult x (50 - disposition) for an NPC (`disp`: the live disposition, else its base;
+   *  unknown is 50, no term). Attacks at 100 (`fightStarts`).
+   *  `x` (all optional, all off unless a caller knows them; the Preview has no werewolves and
+   *  reads no class, so nothing passes them yet): `guard` (the actor's class is guard) with
+   *  `werewolf` (the target is one) or `creatureVsNpc` (the target is a creature fighting an NPC):
+   *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
+   *  two, for a flying or swimming actor).
+   *  (Left out: crime and witnesses, the wanted-player guard branch, invisibility/chameleon.) */
+  fightScore(fight, dist, disp, npc, x){
+    const g=this.gs.ai, f=+fight||0; x=x||{};
+    if(npc && x.guard && (x.werewolf || x.creatureVsNpc)) return 100;
+    let v=f;
+    if(npc && x.werewolf) v+=g.iWereWolfFightMod;
+    let s=v;
+    if(v>0) s+=g.iFightDistanceBase-g.fFightDistanceMultiplier*Math.max(0, dist-Math.abs(+x.vertical||0));
     if(npc) s+=g.fFightDispMult*(50-(disp==null? 50 : +disp));
     return s;
   },
   /** Whether an actor starts a fight: score at 100 and the other within 7168 units. */
-  fightStarts(fight, dist, disp, npc){
-    return dist<=this.FIGHT_RANGE && this.fightScore(fight, dist, disp, npc)>=100;
+  fightStarts(fight, dist, disp, npc, x){
+    return dist<=this.FIGHT_RANGE && this.fightScore(fight, dist, disp, npc, x)>=100;
   },
   /** Whether the Preview's actors start a fight on their own by proximity (r8.md 3): off unless
    *  asked (Scripts panel, "Game state"), because a mod that sets Fight high makes a town
@@ -378,7 +409,10 @@ const WgAI={
   startsFight(A, d){
     if(!this.fightNear || !A || A.dead || A.combat || A.key==='player') return false;
     const fight=(A.rates && A.rates[1])||0, npc=A.tag==='NPC_';
-    if(!this.fightStarts(fight, d, A.disp, npc)) return false;
+    // A swimming actor's vertical separation is taken off the distance (the exe does it for flyers too: no creature flag read yet).
+    let x=null;
+    if(typeof WgScripts==='object' && A.t && this.swimming(A)){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); x={vertical:p[2]-q[2]}; }
+    if(!this.fightStarts(fight, d, A.disp, npc, x)) return false;
     return !this.flees(A, d);
   },
   /** Whether a fighter runs from a foe `dist` away: its flee score counts at 100 and wins when

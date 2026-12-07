@@ -361,6 +361,81 @@
   places, and the wiring (a button chooses, a field sets, Set carries or drops an item). Six places leave the
   baseline. The Which list and the state panel stay for the next slice. `boot.js` not run here.
 
+- **Slice 47: the Scripts panel's Which list, state panel and globals list build their markup with calls**
+  (`73_wg_scripts.js` `drawWhich`, `drawStateNow`). Script names, ids, locals and globals were written into the
+  markup with `escHtml`; they are text now. `scripts_state_dom.test.js` (new) holds 22 golden files made on the
+  string-built code and unchanged by the conversion (`wch_*`, `stt_*`), the ten hostile strings in every field.
+  Three places leave the baseline (45 -> 42). `73_wg_scripts.js` is finished. `boot.js` not run here.
+
+- **Slices 48 to 50: the Tools panel builds its markup with calls** (`48_wg_tools.js`). 48: the four fixed panes
+  (Review, Landscape, Overlays, Links), `row` and `sw` return nodes. 49: the plugin selects, the review line and
+  the check list. 50: the Landscape info line, the navmesh agent select, the where-used list and the providers
+  output. Cell names, plugin and review names, notes, paths and labels are text now. 37 golden files made on the
+  string-built code and unchanged by the conversion (`tpn_*`, `trv_*`, `tli_*`, `tlu_*`, `tlp_*`; the ten hostile
+  strings in every field, the 300 and 400 caps, the wiring). Twelve places leave the baseline (42 -> 30); the sweep
+  finds nothing in any mode and reaches 5 of the 30. `48_wg_tools.js` is finished. `boot.js` not run here.
+
+### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/r11.md` to `r20.md`)
+
+- **Script Edit warns where the CS's compiler or the game goes wrong** (`check.rs`; `r11.md`, `r12.md`, `r15.md`).
+  The compiler's output is unchanged. The CS: a `;` inside a string starts a comment; MessageBox `%`s counted over
+  the whole line, 10 or more refused; `else if` (read as `else`, the condition dropped); `->` inside a string or
+  twice on a line; a line of 512 characters or more; a lone CR; a Say text over 511 bytes; `Random` without a
+  literal non-zero maximum, `GetArmorType` without a literal part (0, the helmet, is fine); `2.5`, `1e3` or `0x10`
+  in an integer slot (`cs_slots` now tells integer, float and SetDelete's 0/1 apart); `set x to-1`; the 4096-byte
+  block of local names; a name hidden in its own keyword (`short s`, `float f`); a comma in an expression; a leading
+  symbol. The game: `==` between a float and a literal a 32-bit float cannot hold (never true); a literal `/ 0`
+  (the script is killed); a second comparator in one condition (dropped); `Journal` inside an `if` (fails);
+  PlaceAtPC/PlaceAtMe with a count of 0 or less; a short or long set to a literal out of its range. A new **info**
+  level: OnActivate after an earlier `return`, a `while` whose body sets none of its condition's variables, and a
+  start script calling a function that needs a reference with no `ref->`. Nesting now warns at the 11th level, where
+  the CS refuses (it was the 10th); the 20-`elseif` warning is softer (the game has no limit); a reference with no
+  placed object says the whole script stops working.
+- **The Preview runs MWScript as the game does** (`73_wg_scripts.js`; `r12.md`). A script that errors is dead for
+  the session, for every reference using it; division by zero kills it; int/int arithmetic truncates and a
+  function's result is a float; floats are 32-bit (`set f to 0.1` then `f == 0.1` is false); shorts wrap at 16 bits
+  and longs at 32; a condition takes one comparator; OnActivate is cleared when read; MenuMode is 1 while a
+  MessageBox with buttons or the dialogue rehearsal is open; StopScript then StartScript keeps the locals;
+  GetDistance to a target that is not loaded or in another interior is 3.4028235e38; PlaceAtPC/PlaceAtMe with a
+  count of 0 or less places nothing; an endless `while` is stopped with a line saying the game would hang.
+  `scripts_quirks.test.js` (new).
+- **Dialogue as the game reads it** (`dialogue.rs`, `dialogue_graph.rs`, `verify.rs`; `r14.md`). Hyperlinked
+  words: a case-insensitive prefix after the text's start, a space, a newline or a quote, no end-of-word check
+  ("Balmora" links inside "Balmoran"), the first topic in load order wins, `@word#` marks are honored; Map and Flags
+  follow. A deleted response stays in the chain as an anchor, and a later plugin re-adding it leaves it deleted
+  in place. A response a later plugin gives an empty or unknown previous response goes to the top of the topic,
+  not the end. The player's faction rank: a member at or above the rank, -1 for any. The topic list ignores
+  disposition, a click and a greeting test it; a click with no response falls back to Info Refusal; Service
+  Refusal's test is reversed. Only Greeting 0 to 9 are tried, the first match wins. The speaker's rank is compared
+  whenever it is not -1, and a new response starts at -1. A duplicate journal index or a second quest name is a
+  warning naming the response the game uses, not an error.
+- **References and land** (`r13.md`). A later plugin's record for a reference that leaves out its position,
+  rotation or scale keeps the earlier plugin's (`ordercore::refs::inherited_from`, `build::carry_geometry`): so a
+  later plugin cannot reset a scale to 1, since the CS never writes a scale of 1. A scale outside 0.5-2.0 is
+  clamped, as both programs do, not refused (`places.rs`); Verify warns on a loaded one, and on a patch LAND that
+  drops the heights an earlier plugin's LAND has. The land's triangles are cut as the game's and the CS's mesh
+  is, a checkerboard: a quad whose x and y are both even or both odd from (x,y) to (x+1,y+1), any other from
+  (x+1,y) to (x,y+1) (`physcore`, `luarun.rs` `ground`, `17_cell.js`, `18_cellpreview.js`). Gardenfell's
+  groundcover sampler keeps its fixed cut, which matches Groundcover Generator's placements.
+- **Sky and fog** (`25_sky.js`; `r20.md`). Stars fade out from Sunrise Time minus Stars Pre-Sunrise Finish, over
+  one fade (04:00-06:00 in vanilla), and fade with the weather's Glare View; sunrise and sunset colors peak at the
+  middle of their window; the sun moves on the game's straight path with its constants (the -0.268 tilt was
+  OpenMW's); land fog depth ramps between night and day over Fog Depth Change Speed from sunrise and sunset;
+  underwater fog follows the game's four fixed anchors. `sky_timing.test.js` (new). The ini's Fog Depth Change
+  Speed and Sun Glare Fader Max are not read yet (the game's defaults are used).
+- **Actors and the first-person body** (`77_wg_ai.js`, `71_wg_walk.js`; `r16.md`). An actor over its capacity
+  (fEncumbranceStrMult x Strength) stops; an NPC's walk is divided by its race's weight; a guard fights a werewolf,
+  or a creature fighting an NPC, at 100; iWereWolfFightMod; a flyer's height comes off the fight distance; a
+  running jump launches 0.707 up and 0.707 forward, and fJumpRunMultiplier's default is the exe's 1.2 (OpenMW's is
+  1, so a jump is higher where the load order leaves it out). The weights, burden, werewolf and guard states are not
+  fed by the scene yet, so only the jump changes what the Preview does today. `ai_r16.test.js` (new).
+
+### Changed (internal)
+
+- **GLAM step 1: the NIF node transforms in glam, bit for bit** (Gardenfell patch 0030, `GLAM-PLAN.md`).
+  `apply`, `rotate` and `mul` use glam's `Mat3`/`Vec3`; a test compares them with the old code on 200,000 random
+  cases (both zeros, subnormals, large values) and the shapes a node tree makes.
+
 ## 5.0.7
 
 ### Fixed

@@ -58,7 +58,11 @@ module.exports = async (t) => {
   const near = (a, b) => Math.abs(a - b) < 0.01;
   t.ok(near(sp.walk, 150) && near(sp.run, 307.5) && near(sp.sneak, 112.5), 'walk, run, sneak: ' + [sp.walk, sp.run, sp.sneak]);
   t.ok(near(sp.swimRun, 307.5 * 0.53) && near(sp.fly, 32), 'swim and levitate: ' + [sp.swimRun, sp.fly]);
-  t.ok(near(sp.jump, (128 + 16) * 1.5 * 1.25 / 3 + W.GRAVITY / 3), 'the jump: ' + sp.jump);
+  t.ok(near(sp.jump, (128 + 16) * 1.5 * 1.25 * 1.2 / 3 + W.GRAVITY / 3), 'the jump, with the exe\'s fJumpRunMultiplier fallback 1.2: ' + sp.jump);
+  // r16 5a: a standing jump goes straight up; a moving one 0.707 up and 0.707 forward.
+  const ls = W.launch(300, false), lm = W.launch(300, true);
+  t.ok(ls.up === 300 && ls.fwd === 0, 'a standing jump: all up');
+  t.ok(Math.abs(lm.up - 212.132) < 1e-3 && Math.abs(lm.fwd - 212.132) < 1e-3, 'a moving jump: 0.707 up, 0.707 forward ' + JSON.stringify(lm));
   W.st.encumbrance = 110;
   t.ok(W.speeds().run === 0, 'over-encumbered, the body cannot move');
   W.st.encumbrance = 0;

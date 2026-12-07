@@ -57,7 +57,7 @@ pub const REF_FIELDS: [&str; 19] = [
 /// An exterior cell's side, in units.
 pub const CELL_SIZE: f64 = 8192.0;
 
-/// The scale the game allows a reference (the Construction Set's limits).
+/// The scale range both the game and the Construction Set clamp a reference to.
 const SCALE: (f64, f64) = (0.5, 2.0);
 
 /// The tags placed persistent: the game expects actors to be.
@@ -180,8 +180,13 @@ pub fn coerce_ref(name: &str, raw: &Value) -> Result<Value, EditError> {
             let Some(value) = pyval::float_of(&pyval::str_of(raw)) else {
                 return err(format!("{} is not a number", pyval::repr(raw)));
             };
-            if name == "scale" && !(SCALE.0..=SCALE.1).contains(&value) {
-                return err("scale is 0.5 to 2.0");
+            if name == "scale" {
+                if !value.is_finite() {
+                    return err(format!("{} is not a number", pyval::repr(raw)));
+                }
+                // Both programs clamp a scale to 0.5-2.0 when they set it, without a word
+                // (`cs-ghidra/r13.md` section 5); so does this.
+                return Ok(pyval::float_value(value.clamp(SCALE.0, SCALE.1)));
             }
             Ok(pyval::float_value(value))
         }

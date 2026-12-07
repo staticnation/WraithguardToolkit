@@ -1,0 +1,42 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "0",
+   "selected": false
+  },
+  "c": [
+   "Box 61×200"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "1",
+   "selected": false
+  },
+  "c": [
+   "Rotating box 60×200×16"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "2",
+   "selected": true
+  },
+  "c": [
+   "Cylinder 40×180"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "3",
+   "selected": false
+  },
+  "c": [
+   "Shape 7 2×4"
+  ]
+ }
+]

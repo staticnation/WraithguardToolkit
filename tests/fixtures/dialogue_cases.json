@@ -23,7 +23,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -47,7 +47,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -83,7 +83,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -113,7 +113,7 @@
        "data": {
         "dialogue_type": "Journal",
         "disposition": 10,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -138,7 +138,7 @@
        "data": {
         "dialogue_type": "Journal",
         "disposition": 20,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -162,7 +162,7 @@
        "data": {
         "dialogue_type": "Journal",
         "disposition": 100,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -193,7 +193,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -229,7 +229,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -265,7 +265,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -289,7 +289,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -353,7 +353,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -384,7 +384,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -408,7 +408,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -631,7 +631,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -655,7 +655,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -679,7 +679,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -703,7 +703,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -727,7 +727,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 10,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -757,7 +757,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -1169,7 +1169,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -1248,7 +1248,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -1387,7 +1387,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -1482,7 +1482,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -1566,7 +1566,7 @@
        },
        {
         "path": "data.speaker_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -1736,7 +1736,7 @@
        },
        {
         "path": "data.speaker_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -1882,6 +1882,20 @@
         "new": false
        },
        {
+        "id": "R1",
+        "text": "",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": false,
+        "new": true
+       },
+       {
         "id": "c",
         "text": "Third.",
         "speaker": "",
@@ -1897,20 +1911,6 @@
         "new": false
        },
        {
-        "id": "R1",
-        "text": "",
-        "speaker": "",
-        "disposition": 0,
-        "plugins": [
-         "(this patch)"
-        ],
-        "winner": "(this patch)",
-        "orphan": false,
-        "quest": "",
-        "deleted": false,
-        "new": true
-       },
-       {
         "id": "b",
         "text": "Second, moved last.",
         "speaker": "race: Dark Elf",
@@ -1920,7 +1920,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -1991,21 +1991,6 @@
         "new": false
        },
        {
-        "id": "c",
-        "text": "Third.",
-        "speaker": "",
-        "disposition": 0,
-        "plugins": [
-         "Morrowind.esm",
-         "Mod.esp"
-        ],
-        "winner": "Mod.esp",
-        "orphan": false,
-        "quest": "",
-        "deleted": true,
-        "new": false
-       },
-       {
         "id": "b",
         "text": "Second, moved last.",
         "speaker": "race: Dark Elf",
@@ -2019,6 +2004,21 @@
         "orphan": false,
         "quest": "",
         "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
         "new": false
        }
       ]
@@ -3679,21 +3679,6 @@
         "new": false
        },
        {
-        "id": "c",
-        "text": "Third.",
-        "speaker": "",
-        "disposition": 0,
-        "plugins": [
-         "Morrowind.esm",
-         "Mod.esp"
-        ],
-        "winner": "Mod.esp",
-        "orphan": false,
-        "quest": "",
-        "deleted": true,
-        "new": false
-       },
-       {
         "id": "b",
         "text": "Second, moved last.",
         "speaker": "race: Dark Elf",
@@ -3707,6 +3692,21 @@
         "orphan": false,
         "quest": "",
         "deleted": false,
+        "new": false
+       },
+       {
+        "id": "c",
+        "text": "Third.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
         "new": false
        }
       ]
@@ -3960,7 +3960,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -3990,7 +3990,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4032,7 +4032,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4062,7 +4062,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4092,7 +4092,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 10,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4122,7 +4122,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4152,7 +4152,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },
@@ -4197,7 +4197,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4221,7 +4221,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4245,7 +4245,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4269,7 +4269,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4305,7 +4305,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4329,7 +4329,7 @@
        "data": {
         "dialogue_type": "Topic",
         "disposition": 0,
-        "speaker_rank": 0,
+        "speaker_rank": -1,
         "speaker_sex": "Any",
         "player_rank": 0
        },
@@ -4437,21 +4437,6 @@
         "new": false
        },
        {
-        "id": "t3",
-        "text": "Three.",
-        "speaker": "",
-        "disposition": 0,
-        "plugins": [
-         "Morrowind.esm",
-         "Mod.esp"
-        ],
-        "winner": "Mod.esp",
-        "orphan": false,
-        "quest": "",
-        "deleted": true,
-        "new": false
-       },
-       {
         "id": "t4",
         "text": "Four, moved up.",
         "speaker": "",
@@ -4464,6 +4449,21 @@
         "orphan": false,
         "quest": "",
         "deleted": false,
+        "new": false
+       },
+       {
+        "id": "t3",
+        "text": "Three.",
+        "speaker": "",
+        "disposition": 0,
+        "plugins": [
+         "Morrowind.esm",
+         "Mod.esp"
+        ],
+        "winner": "Mod.esp",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
         "new": false
        }
       ]
@@ -4512,7 +4512,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -4608,7 +4608,7 @@
        },
        {
         "path": "data.speaker_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -4761,7 +4761,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -4854,7 +4854,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -4947,7 +4947,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -5040,7 +5040,7 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
         "new": false
@@ -5148,9 +5148,23 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": true,
+        "orphan": false,
         "quest": "",
         "deleted": false,
+        "new": false
+       },
+       {
+        "id": "R3",
+        "text": "Made m_gone.",
+        "speaker": "",
+        "disposition": null,
+        "plugins": [
+         "(this patch)"
+        ],
+        "winner": "(this patch)",
+        "orphan": false,
+        "quest": "",
+        "deleted": true,
         "new": false
        },
        {
@@ -5163,20 +5177,6 @@
          "Mod.esp"
         ],
         "winner": "Mod.esp",
-        "orphan": false,
-        "quest": "",
-        "deleted": true,
-        "new": false
-       },
-       {
-        "id": "R3",
-        "text": "Made m_gone.",
-        "speaker": "",
-        "disposition": null,
-        "plugins": [
-         "(this patch)"
-        ],
-        "winner": "(this patch)",
         "orphan": false,
         "quest": "",
         "deleted": true,
@@ -5215,7 +5215,7 @@
         "data": {
          "dialogue_type": "Topic",
          "disposition": 0,
-         "speaker_rank": 0,
+         "speaker_rank": -1,
          "speaker_sex": "Any",
          "player_rank": 0
         },

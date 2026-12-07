@@ -615,6 +615,27 @@ pub(crate) fn move_of(r: &Value) -> (bool, Option<(i64, i64)>) {
 /// earlier move's. `mine` are the versions in
 /// load order, all from the home cell `cell` (a CELL record); `at` the winner among them.
 pub(crate) fn carry_move(cell: &Value, mine: &mut [(String, Value)], at: usize) {
+    carry_geometry(mine, at);
+    carry_where(cell, mine, at);
+}
+
+/// A version with no DATA or XSCL keeps the position, rotation and scale an earlier version
+/// gave (`ordercore::refs::inherited_from`): each is taken from the nearest earlier version
+/// that has it. Extra data is not carried: the last version's set stands.
+pub(crate) fn carry_geometry(mine: &mut [(String, Value)], at: usize) {
+    for key in ["translation", "rotation", "scale"] {
+        let has: Vec<bool> = mine.iter().map(|(_, r)| r.get(key).is_some_and(|v| !v.is_null())).collect();
+        if has.get(at) != Some(&false) {
+            continue;
+        }
+        if let Some(from) = ordercore::refs::inherited_from(&has, at) {
+            let v = mine[from].1[key].clone();
+            mine[at].1[key] = v;
+        }
+    }
+}
+
+fn carry_where(cell: &Value, mine: &mut [(String, Value)], at: usize) {
     let versions: Vec<(bool, Option<(i64, i64)>)> = mine.iter().map(|(_, r)| move_of(r)).collect();
     if versions[at].0 || versions[at].1.is_some() {
         return;
@@ -1566,6 +1587,32 @@ pub fn written_note(result: &PatchResult) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_later_reference_without_data_or_xscl_keeps_the_earlier_geometry() {
+        let cell = json!({"type": "Cell", "references": []});
+        let b = json!({"id": "rock", "translation": [1.0, 2.0, 3.0], "rotation": [0.0, 0.0, 0.5], "scale": 1.5, "owner": "Bob"});
+        let c = json!({"id": "rock"});
+        let d = json!({"id": "rock", "translation": [9.0, 9.0, 9.0], "scale": 1.0});
+        let mut mine = vec![("B.esp".to_string(), b.clone()), ("C.esp".to_string(), c)];
+        carry_move(&cell, &mut mine, 1);
+        let got = &mine[1].1;
+        assert_eq!((&got["translation"], &got["rotation"], &got["scale"]), (&b["translation"], &b["rotation"], &b["scale"]));
+        // Extra data is the last version's own: none.
+        assert!(got.get("owner").is_none());
+        // A field the last version has is its own, a scale of 1 written included.
+        mine.push(("D.esp".to_string(), d.clone()));
+        carry_move(&cell, &mut mine, 2);
+        let got = &mine[2].1;
+        assert_eq!((&got["translation"], &got["scale"]), (&d["translation"], &d["scale"]));
+        assert_eq!(got["rotation"], b["rotation"], "the rotation comes from the nearest version that has one");
+        // The earlier versions are left as they were.
+        assert!(mine[1].1.get("scale").is_some() && mine[0].1 == b);
+        // A single version has nothing to inherit.
+        let mut one = vec![("A.esp".to_string(), json!({"id": "rock"}))];
+        carry_move(&cell, &mut one, 0);
+        assert!(one[0].1.get("scale").is_none());
+    }
 
     #[test]
     fn empty_lua_data_reads() {

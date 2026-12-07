@@ -13,14 +13,24 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
   - Not done: icon overrides (icons load through the engine's data-files lookup
-    via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page).
+    via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
+    order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
+    `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
+- **Ghidra notes still to act on:** `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
+  OpenMW's 4), `r20.md` (read Fog Depth Change Speed and Sun Glare Fader Max from the ini; `sunGlare` is not drawn),
+  `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; feed the AI
+  each NPC's race weight (RACE RADT, by sex), item weights and Strength, so the walk divisor and the
+  over-encumbered stop take effect; `06_gl.js` ~8167, Robin's, still sends a running jump's whole speed up:
+  `WgWalk.launch` has the split).
 
 ## Security
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 150 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`). `npm run taint` reaches 8 of them (146 distinct lines).
+- **The innerHTML lint's 30 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
+  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: `18_cellpreview.js`,
+  `50_wg_editor_lua.js`, `41_wg_meshview.js`, `50_wg_editor_dialogue.js`, then Robin's parts). `npm run taint`
+  reaches 5 of them.
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
   - Left as literals for now: Land's texture tip card, the Load order hint and clears, Workflow's "Reading..."
@@ -44,8 +54,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Creature animation (Preview)
 
-- A filled bone (a base key for a bone the creature's `.kf` leaves out) plays on the creature's window length:
-  compare with OpenMW.
+- A filled bone (a base key for a bone the creature's `.kf` leaves out): vanilla leaves such a bone undriven
+  (`cs-ghidra/r19.md`), Wraithguard fills it from the base as OpenMW does. A vanilla switch, if wanted.
 - Try a Dremora's, a spider's and the magic archer daedra's `.kf` (`cargo run --example kfdump` in
   `gardenfell-nif` shows a `.kf`'s root and keys).
 
@@ -78,8 +88,6 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## The Editor
 
-- Confirm Phase 2b in the CS (DECISIONS.md): load `WG_Move_B.esp` and `WG_Move_C.esp`; the rock should stand in
-  B's cell with C's scale. A field C's record leaves out (a scale of 1) reads as its default, not B's.
 - Verify's game settings: time Verify again on the real order.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
@@ -139,8 +147,8 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 ## Meshes and distant view
 
 - "Optimize draw order": compare with G7's Blender exporter on the same mesh.
-- The 40 corpus meshes at NIF 4.0.0.0 (patch 0028): run Check meshes on the corpus to see all 40 read, and see
-  what OpenMW does with 4.0.0.0 (its source is not in the container).
+- The 40 corpus meshes at NIF 4.0.0.0 (patch 0028): the game reads 4.0.0.0 to 4.0.0.2 alike (`cs-ghidra/r19.md`);
+  run Check meshes on the corpus to see all 40 read, and see what OpenMW does with 4.0.0.0.
 - Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots): see the mesh in OpenMW before and after;
   the first root's guess is the one that decides what the game shows.
 - From MGE XE: VRAM streaming with eviction, a frame-budgeted upload pump, terrain horizon culling, static
@@ -155,4 +163,5 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - An installer.
 - Lint on the scan cache.
 - First person: encumbrance from what the body wears rather than a slider.
-- glam (`viewer-shell/GLAM-PLAN.md`): the NIF transform pipeline, with tests against the current code first.
+- glam (`viewer-shell/GLAM-PLAN.md`): step 1 (the NIF node transforms) is done; left, a benchmark and a test on a
+  real skinned fixture (Robin's `fixture/`).

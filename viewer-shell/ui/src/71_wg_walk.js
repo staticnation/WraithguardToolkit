@@ -9,7 +9,8 @@
      levitate fMinFlySpeed + (Speed + Levitate)% of (fMaxFlySpeed - fMinFlySpeed); the jump
      fJumpAcrobaticsBase + (Acrobatics up to 50 / 15) ^ fJumpAcroMultiplier, 3 x
      fJumpAcroMultiplier a point past 50, 64 a point of Jump, by the encumbrance, the run and
-     fatigue terms, then (x + gravity) / 3; a sideways step is 3/4 (OpenMW's strafing). The
+     fatigue terms, then (x + gravity) / 3; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
+     it scales is an inference: medium confidence, r16.md 5c). The
      stats are sliders (whole numbers, 0-255), a preset, or a save's player (`walk_player_from_save`).
    - It collides with the objects' collision shapes (`collision_bundle`): a mesh's
      RootCollisionNode, else its drawn triangles, and nothing for a mesh with no collision,
@@ -42,10 +43,11 @@ const WgWalk={
     master:{label:'Mastered (100)', speed:100, athletics:100, acrobatics:100},
     boosted:{label:'Fortified to 255', speed:255, athletics:255, acrobatics:255},
   },
-  // Morrowind's defaults, until the load order's are read.
+  // Morrowind's defaults, until the load order's are read. fJumpRunMultiplier is the exe's own
+  // fallback, 1.2 (cs-ghidra/r16.md 5a; OpenMW's is 1); Morrowind.esm sets its own, which wins.
   GM:{fMinWalkSpeed:100, fMaxWalkSpeed:200, fBaseRunMultiplier:1.75, fAthleticsRunBonus:1, fEncumberedMoveEffect:0.3,
       fSneakSpeedMultiplier:0.75, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
-      fMaxFlySpeed:50, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1, fJumpEncumbranceBase:0.5,
+      fMaxFlySpeed:50, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
       fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5},
   GRAVITY:9.8*69.99125,   // OpenMW: GravityConst x UnitsPerMeter
   BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
@@ -100,6 +102,12 @@ const WgWalk={
     if(App.R) App.R.walkSt.ground=false;
     if(typeof toast==='function') toast(on? 'Levitating (L to stop)' : 'Levitation off', 'ok', 1500);
   },
+
+  /** How a jump's launch speed `vz` splits (the exe, FUN_00541ca0, r16.md 5a; medium confidence on
+   *  the split): a standing jump goes straight up; one while walking or running goes 0.707 up and
+   *  0.707 forward along the move direction. Returns {up, fwd}, both in the units of `vz`. The
+   *  walking camera (06_gl.js `_walkStep`, Robin's part) still sends all of `vz` up. */
+  launch(vz, moving){ const k=moving? Math.SQRT1_2 : 1; return {up:vz*k, fwd:moving? vz*Math.SQRT1_2 : 0}; },
 
   /** OpenMW's speeds for the body as it stands (units a second), and its jump. */
   speeds(){

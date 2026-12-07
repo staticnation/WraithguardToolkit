@@ -463,7 +463,7 @@ Object.assign(Renderer.prototype,{
     const o=this.opts;
     const k=1/Math.max(0.05, o.fogDensity==null? 1 : o.fogDensity);
     if(scat && now && typeof Sky==='object'){
-      const fr=Sky.fogRange();
+      const fr=Sky.fogRange(now.hour);
       if(fr.exp===false) return [fr.linearStart*k, Math.max(fr.linearStart*k+1024, fr.linearEnd*k)];
       return ssaoNearFog(fr.start*k, fr.divisor*k, fr.linearEnd*k);
     }

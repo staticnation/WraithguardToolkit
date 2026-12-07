@@ -1,0 +1,69 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Mesh"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "meshes/x.nif"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "wgBtns"
+      },
+      "c": [
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "data-a": "prov",
+         "title": "Every mod and archive that supplies this file, the winner first"
+        },
+        "c": [
+         "Providers"
+        ]
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "data-a": "used",
+         "title": "Every cell where this is used"
+        },
+        "c": [
+         "Where used"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "from"
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

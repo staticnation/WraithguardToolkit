@@ -1,0 +1,22 @@
+[
+ {
+  "t": "option",
+  "p": {
+   "value": "0",
+   "selected": true
+  },
+  "c": [
+   "Box 2×4"
+  ]
+ },
+ {
+  "t": "option",
+  "p": {
+   "value": "1",
+   "selected": false
+  },
+  "c": [
+   "Rotating box 6×8"
+  ]
+ }
+]

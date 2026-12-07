@@ -1,0 +1,28 @@
+[
+ {
+  "t": "b",
+  "c": [
+   "✓ Mod B.esp"
+  ]
+ },
+ {
+  "t": "br"
+ },
+ "  Mod A.esp",
+ {
+  "t": "br"
+ },
+ "  Morrowind.bsa",
+ {
+  "t": "br"
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm"
+  },
+  "c": [
+   "Compare 2 side by side"
+  ]
+ }
+]

@@ -334,6 +334,44 @@ pub fn leveled(tag: &str, key: &str, record_type: &str, record: &Value) -> Vec<V
     out
 }
 
+/// A loaded reference whose scale is outside what both programs keep: Morrowind.exe and the
+/// Construction Set clamp a scale to 0.5-2.0 when they set it (XSCL on load too), without a
+/// word (`cs-ghidra/r13.md` section 5), so the reference is not drawn at the scale the plugin
+/// holds. `scale` is the value held; `None` for no warning.
+pub fn scale_outside(cell: &str, at: &str, scale: Option<f64>) -> Option<Value> {
+    let v = scale.filter(|v| v.is_finite())?;
+    if (0.5..=2.0).contains(&v) {
+        return None;
+    }
+    Some(finding(
+        "warning",
+        "Reference",
+        "CELL",
+        cell,
+        at,
+        format!("has a scale of {v}, outside 0.5 to 2.0: the game and the Construction Set clamp it to {} on load", v.clamp(0.5, 2.0)),
+    ))
+}
+
+/// A LAND record that does not hold heights, where an earlier plugin's does: the game reads
+/// a square's heights, normals and colors from the last record alone and only where that
+/// record's own flags say it has them, so the square gets none (flat at -2048) though the
+/// load order had them (`cs-ghidra/r13.md` section 2). The Construction Set overlays per
+/// layer and keeps the earlier heights, so the two programs differ here.
+pub fn land_loses_heights(key: &str, record: &Value, earlier_has_heights: bool) -> Option<Value> {
+    if !earlier_has_heights || has_flag(record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") {
+        return None;
+    }
+    Some(finding(
+        "warning",
+        "Landscape",
+        "LAND",
+        key,
+        "landscape_flags",
+        "has no height data, where an earlier plugin's record has: Morrowind.exe reads a cell's heights from the last record alone, so the cell has none in the game (the Construction Set keeps the earlier heights)".to_string(),
+    ))
+}
+
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(0.0)
 }
@@ -392,29 +430,28 @@ pub fn dialogue_chain(topic: &Value, touched: &HashSet<String>) -> Vec<Value> {
         .flatten()
         .filter(|r| touched.contains(&r["id"].as_str().unwrap_or("").to_lowercase()) && truthy(&r["orphan"]))
         .map(|r| {
-            finding(
-                "error",
-                "Dialogue",
-                "INFO",
-                r["id"].as_str().unwrap_or(""),
-                "prev_id",
-                format!("its place in {tid} names a response the topic does not have: the game reads it last"),
-            )
+            // Only `prev_id` (PNAM) places a response. Read for the first time, an unknown one goes last;
+            // changed to an unknown one by a later plugin, the game moves it to the top.
+            let goes = if truthy(&r["orphanTop"]) { "the game moves it to the top of the topic" } else { "the game reads it last" };
+            finding("error", "Dialogue", "INFO", r["id"].as_str().unwrap_or(""), "prev_id", format!("its place in {tid} names a response the topic does not have: {goes}"))
         })
         .collect()
 }
 
-/// A journal's stages: one quest name, one entry per index, every one with text.
+/// A journal's stages: one quest name, one entry per index, every one with text. The game
+/// loads duplicates without complaint and uses the first in the topic's order (which `topic`
+/// gives, the chain of the loader), so those are warnings naming the one that wins.
 pub fn journal(topic: &Value) -> Vec<Value> {
     let tid = str_of(&topic["id"]);
     let entries: Vec<&Value> = topic["responses"].as_array().into_iter().flatten().collect();
     let mut out = Vec::new();
-    let names = entries.iter().filter(|r| r["quest"] == "Name").count();
-    if names > 1 {
-        out.push(finding("error", "Journal", "DIAL", &tid, "quest", "more than one quest name".into()));
+    let named: Vec<&&Value> = entries.iter().filter(|r| r["quest"] == "Name").collect();
+    if let [first, _, ..] = named.as_slice() {
+        let win = first["id"].as_str().unwrap_or("");
+        out.push(finding("warning", "Journal", "DIAL", &tid, "quest", format!("more than one quest name: the game uses the first in the topic's order ({win}) and ignores the others")));
     }
     let stages: Vec<&&Value> = entries.iter().filter(|r| r["quest"] != "Name").collect();
-    if names > 0 && stages.is_empty() {
+    if !named.is_empty() && stages.is_empty() {
         out.push(finding("warning", "Journal", "DIAL", &tid, "", "a quest name with no stages".into()));
     }
     let mut seen: HashMap<i64, String> = HashMap::new();
@@ -422,7 +459,7 @@ pub fn journal(topic: &Value) -> Vec<Value> {
         let index = if truthy(&r["disposition"]) { r["disposition"].as_f64().map_or(0, |d| d.trunc() as i64) } else { 0 };
         let rid = r["id"].as_str().unwrap_or("").to_string();
         if let Some(first) = seen.get(&index) {
-            out.push(finding("error", "Journal", "DIAL", &tid, &rid, format!("index {index} twice ({first}, {rid})")));
+            out.push(finding("warning", "Journal", "DIAL", &tid, &rid, format!("index {index} twice ({first}, {rid}): the game uses {first}, the other is never shown")));
         }
         seen.entry(index).or_insert(rid.clone());
         if text(r.get("text")).trim().is_empty() {
@@ -1337,6 +1374,14 @@ impl Editor {
         land_heights(&found?)
     }
 
+    /// Whether a plugin of the load order holds heights for a square: a `LAND` record whose
+    /// flags have the height bit.
+    fn earlier_land_has_heights(&self, key: &str) -> bool {
+        let Some(grid) = exterior_grid_of(key) else { return false };
+        // The record under check lacks the bit itself, so it never counts for itself.
+        self.session.id_holders("LAND", key).iter().any(|p| self.session.land_record(p, grid).is_some_and(|r| has_flag(&r, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS")))
+    }
+
     /// The borders a cell's land shares with its four neighbours that the patch opens: vertices
     /// the two cells hold apart as the patch leaves them, where the load order had them as one
     /// (a seam the load order already has is not the patch's). Static, 2026-11-16: the Land view
@@ -1602,6 +1647,9 @@ impl Editor {
             }
             if rtype == "Landscape" {
                 findings.extend(self.land_borders(key, &record));
+                if !has_flag(&record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") {
+                    findings.extend(land_loses_heights(key, &record, self.earlier_land_has_heights(key)));
+                }
             }
             if rtype == "PathGrid" {
                 let grid = record.get("data").and_then(|d| d.get("grid")).filter(|g| truthy(g)).cloned().unwrap_or(json!([0, 0]));
@@ -1645,6 +1693,13 @@ impl Editor {
                 findings.push(finding("error", "Reference", "CELL", &edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), format!("becomes {name}, which no plugin defines")));
             }
             findings.extend(self.trap_and_soul(&edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), |f| edit.changes.get(&f.to_string()).map(|v| text(Some(v))).unwrap_or_default()));
+            // A scale the patch leaves as it is, outside what the game keeps.
+            if !edit.changes.get(&"scale".to_string()).is_some_and(|v| !v.is_null())
+                && let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None)
+                && let Some(w) = scale_outside(&edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), found.reference.get("scale").and_then(Value::as_f64))
+            {
+                findings.push(w);
+            }
             // A deletion sticks (`ordercore::refs`): the patch's record edits a hidden object.
             if !edit.changes.get(&"deleted".to_string()).is_some_and(truthy)
                 && let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None)
@@ -1770,6 +1825,41 @@ mod sound_tests {
         assert_eq!(found.iter().filter(|m| m.contains("below the minimum")).count(), 1, "{found:?}");
         let ok = json!({"text": "x".repeat(512), "data": {"dialogue_type": "Topic"}});
         assert!(record_checks("INFO", "2", "DialogueInfo", &ok, None, None, None).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod dialogue_tests {
+    use super::*;
+
+    /// The game loads a journal's duplicates and uses the first in the topic's order: warnings, naming it.
+    #[test]
+    fn journal_duplicates_are_warnings_naming_the_one_the_game_uses() {
+        let row = |id: &str, quest: &str, d: i64| json!({"id": id, "quest": quest, "disposition": d, "text": "Said."});
+        let topic = json!({"id": "Q1", "responses": [row("n1", "Name", 0), row("s10", "", 10), row("n2", "Name", 0), row("s10b", "", 10), row("s20", "", 20)]});
+        let found = journal(&topic);
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|f| f["level"] == "warning"));
+        let said: Vec<String> = found.iter().map(|f| str_of(&f["message"])).collect();
+        assert!(said[0].contains("more than one quest name") && said[0].contains("(n1)"), "{said:?}");
+        assert!(said[1].contains("index 10 twice (s10, s10b)") && said[1].contains("the game uses s10"), "{said:?}");
+        // Nothing wrong: nothing said.
+        assert!(journal(&json!({"id": "Q2", "responses": [row("n", "Name", 0), row("s", "", 10)]})).is_empty());
+    }
+
+    /// Only PNAM places a response: first read, an unknown one goes last; a later plugin's change, to the top.
+    #[test]
+    fn a_lost_place_is_worded_as_the_game_treats_it() {
+        let touched: HashSet<String> = ["x".to_string(), "y".to_string()].into_iter().collect();
+        let topic = json!({"id": "t", "responses": [
+            {"id": "x", "orphan": true},
+            {"id": "y", "orphan": true, "orphanTop": true},
+            {"id": "z", "orphan": false},
+        ]});
+        let found = dialogue_chain(&topic, &touched);
+        assert_eq!(found.len(), 2);
+        assert!(str_of(&found[0]["message"]).ends_with("the game reads it last"));
+        assert!(str_of(&found[1]["message"]).ends_with("the game moves it to the top of the topic"));
     }
 }
 
@@ -2297,5 +2387,34 @@ mod world_tests {
         // Near, not equal: no duplicate.
         let near = messages(&path_grid("PGRD", "c", &[json!([1, 2, 3]), json!([1, 2, 4])], &[json!([0, 1])]));
         assert!(near.is_empty(), "{near:?}");
+    }
+}
+
+#[cfg(test)]
+mod land_scale_tests {
+    use super::*;
+
+    #[test]
+    fn a_scale_outside_the_range_is_warned_of() {
+        assert!(scale_outside("(1, 1)", "A.esm#5", Some(1.0)).is_none());
+        assert!(scale_outside("(1, 1)", "A.esm#5", Some(0.5)).is_none());
+        assert!(scale_outside("(1, 1)", "A.esm#5", Some(2.0)).is_none());
+        assert!(scale_outside("(1, 1)", "A.esm#5", None).is_none());
+        let high = scale_outside("(1, 1)", "A.esm#5", Some(3.5)).unwrap();
+        assert_eq!(high["level"], "warning");
+        assert!(str_of(&high["message"]).contains("clamp it to 2 on load"), "{high}");
+        let low = scale_outside("(1, 1)", "A.esm#5", Some(0.25)).unwrap();
+        assert!(str_of(&low["message"]).contains("clamp it to 0.5 on load"), "{low}");
+    }
+
+    #[test]
+    fn a_later_land_without_heights_is_noted() {
+        let none = json!({"type": "Landscape", "grid": [1, 1], "landscape_flags": "USES_TEXTURES"});
+        let with = json!({"type": "Landscape", "grid": [1, 1], "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES"});
+        let f = land_loses_heights("(1, 1)", &none, true).unwrap();
+        assert_eq!(f["level"], "warning");
+        assert!(str_of(&f["message"]).contains("no height data"), "{f}");
+        assert!(land_loses_heights("(1, 1)", &none, false).is_none(), "nothing earlier to lose");
+        assert!(land_loses_heights("(1, 1)", &with, true).is_none());
     }
 }

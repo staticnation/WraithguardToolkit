@@ -1335,12 +1335,12 @@
         "message": "'if' is never closed"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Journal",
         "tag": "DIAL",
         "id": "Q_Quest",
         "path": "j20b",
-        "message": "index 20 twice (j20, j20b)"
+        "message": "index 20 twice (j20, j20b): the game uses j20, the other is never shown"
        },
        {
         "level": "warning",
@@ -1356,7 +1356,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "prev_id",
-        "message": "its place in background names a response the topic does not have: the game reads it last"
+        "message": "its place in background names a response the topic does not have: the game moves it to the top of the topic"
        }
       ],
       "checked": 21
@@ -1604,12 +1604,12 @@
         "message": "'if' is never closed"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Journal",
         "tag": "DIAL",
         "id": "Q_Quest",
         "path": "j20b",
-        "message": "index 20 twice (j20, j20b)"
+        "message": "index 20 twice (j20, j20b): the game uses j20, the other is never shown"
        },
        {
         "level": "warning",
@@ -1625,7 +1625,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "prev_id",
-        "message": "its place in background names a response the topic does not have: the game reads it last"
+        "message": "its place in background names a response the topic does not have: the game moves it to the top of the topic"
        }
       ],
       "checked": 21

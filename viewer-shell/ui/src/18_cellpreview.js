@@ -99,11 +99,13 @@ function cellTerrain(cell,neighbour,extent){
     else { nrm[k*3]=0; nrm[k*3+1]=0; nrm[k*3+2]=1; }
     uv[k*2]=x/(N-1); uv[k*2+1]=y/(N-1);
   }
-  /* Morrowind cuts every land quad from (x+1, y) to (x, y+1). This used to be the other
-     diagonal, which made the drawn ground disagree with the game's by a median of 1.33
-     and a maximum of 640 units — worse than the engine's old bilinear sampler, and in
-     the opposite direction, so the two were furthest apart exactly where the terrain was
-     most dramatic. Measured against 152,911 real placements; see §11a. */
+  /* Land quads are cut by checkerboard parity, as both Morrowind.exe and the Construction Set
+     build them: a quad whose x and y indices are both even or both odd is cut from (x, y) to
+     (x+1, y+1); any other quad from (x+1, y) to (x, y+1). A cell is 64 quads wide, so the
+     pattern is one checkerboard across cells and a cell-local index has the right parity.
+     A single fixed diagonal, once measured against 152,911 real placements, beat the
+     opposite fixed one (median error 1.33, maximum 640 units) but is right on only half the
+     quads; the exe's alternation is right on all of them. See §11a. */
   /* Only the quads inside the span are meshed. Every vertex keeps its own index and its
      own UV, so the coverage maps still line up with the cell they came from — a mesh
      that renumbered its vertices would have to renumber the texture coordinates with
@@ -113,8 +115,13 @@ function cellTerrain(cell,neighbour,extent){
   let t=0;
   for(let y=v0;y<v1;y++)for(let x=v0;x<v1;x++){
     const a=y*N+x, b=a+1, c=a+N, d=c+1;   // a=(x,y) b=(x+1,y) c=(x,y+1) d=(x+1,y+1)
-    idx[t++]=a; idx[t++]=b; idx[t++]=c;   // below the cut
-    idx[t++]=b; idx[t++]=d; idx[t++]=c;   // above it
+    if(((x+y)&1)===0){
+      idx[t++]=a; idx[t++]=b; idx[t++]=d;   // below the (x,y)-(x+1,y+1) cut
+      idx[t++]=a; idx[t++]=d; idx[t++]=c;   // above it
+    } else {
+      idx[t++]=a; idx[t++]=b; idx[t++]=c;   // below the (x+1,y)-(x,y+1) cut
+      idx[t++]=b; idx[t++]=d; idx[t++]=c;   // above it
+    }
   }
 
   /* What was actually drawn, so the water sheet and the blade filter can be the same
@@ -126,9 +133,11 @@ function cellTerrain(cell,neighbour,extent){
 
 /** The ground height inside one cell, in that cell's own coordinates (0…8192).
  *
- *  The same surface `cellTerrain` meshes, evaluated instead of triangulated — Morrowind
- *  cuts every quad from (x+1, y) to (x, y+1), so a point is in the lower triangle when
- *  `tx + ty <= 1`. Kept immediately beside the mesh builder deliberately: they are two
+ *  The same surface `cellTerrain` meshes, evaluated instead of triangulated. Land quads are cut by checkerboard parity, as both Morrowind.exe and the Construction Set build
+ *  them: a quad whose x and y indices are both even or both odd is cut from (x, y) to (x+1, y+1);
+ *  any other quad from (x+1, y) to (x, y+1). A cell is 64 quads wide, so the pattern is one
+ *  checkerboard across cells and a cell-local index has the right parity.
+ *  Same-parity quads test `tx >= ty`, the others `tx + ty <= 1`. Kept immediately beside the mesh builder deliberately: they are two
  *  expressions of one rule, and the whole of §19c is what happens when two expressions of
  *  the surface drift apart. If the index buffer above ever changes, this changes with it.
  *
@@ -141,6 +150,11 @@ function landHeightAt(cell,lx,ly){
   const fx=Math.min(Math.max(lx/step,0),N-1.001), fy=Math.min(Math.max(ly/step,0),N-1.001);
   const x0=Math.floor(fx), y0=Math.floor(fy), tx=fx-x0, ty=fy-y0;
   const h=(x,y)=>H[y*N+x];
+  if(((x0+y0)&1)===0){
+    return tx>=ty
+      ? h(x0,y0)*(1-tx) + h(x0+1,y0)*(tx-ty) + h(x0+1,y0+1)*ty
+      : h(x0,y0)*(1-ty) + h(x0,y0+1)*(ty-tx) + h(x0+1,y0+1)*tx;
+  }
   return tx+ty<=1
     ? h(x0,y0)*(1-tx-ty) + h(x0+1,y0)*tx + h(x0,y0+1)*ty
     : h(x0+1,y0+1)*(tx+ty-1) + h(x0,y0+1)*(1-tx) + h(x0+1,y0)*(1-ty);

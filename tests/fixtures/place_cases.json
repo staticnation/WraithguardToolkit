@@ -469,9 +469,7 @@
       "warning": null
      },
      "ok",
-     {
-      "error": "scale is 0.5 to 2.0"
-     },
+     "ok",
      {
       "error": "'big' is not a number"
      },
@@ -555,7 +553,7 @@
         "value": 1.25,
         "kind": "float",
         "editable": true,
-        "queued": 1.5
+        "queued": 2.0
        },
        {
         "path": "deleted",
@@ -694,7 +692,7 @@
        "changes": [
         {
          "path": "scale",
-         "value": 1.5
+         "value": 2.0
         },
         {
          "path": "rotation",

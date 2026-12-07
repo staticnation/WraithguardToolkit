@@ -14,7 +14,6 @@
 //! - **Rehearsal** ([`DialogueIndex::play`]): an NPC's greeting, the topics they answer,
 //!   the response the engine would pick for each.
 
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -50,7 +49,6 @@ re!(set_re, r#"(?i)^\s*set\s+(?:"?([\w.\- ]+?)"?\s*->\s*)?"?([\w.\-]+)"?\s+to\b"
 re!(call_re, r#"(?i)^\s*(?:"?([\w.\- ]+?)"?\s*->\s*)?([a-z_]\w*)\b\s*,?\s*(.*)$"#);
 re!(first_arg, r#"^\s*(?:"([^"]*)"|([^\s,]+))\s*,?\s*(.*)$"#);
 re!(macro_re, r"%[A-Za-z]+");
-re!(word_re, r"[\w']+");
 re!(lead_num, r"^\s*(-?\d+)");
 re!(camel, r"[A-Z][a-z0-9]*");
 
@@ -188,9 +186,8 @@ pub fn condition_lines(rec: &Value) -> Vec<String> {
     let faction = rec.get("player_faction").filter(|v| truthy(v)).map(str_of);
     let prank = data.get("player_rank");
     if let Some(f) = &faction {
-        if prank.and_then(Value::as_f64) == Some(0.0) {
-            out.push(format!("player is not a member of faction {f}"));
-        } else if let Some(r) = int_of(prank).filter(|r| *r > 0) {
+        // The game has no "not a member" rule: rank 0 is any member, -1 too.
+        if let Some(r) = int_of(prank).filter(|r| *r > 0) {
             out.push(format!("player rank in faction {f} is at least {r}"));
         } else {
             out.push(format!("player is a member of faction {f}"));
@@ -209,8 +206,13 @@ pub fn condition_lines(rec: &Value) -> Vec<String> {
         Some("Female") => out.push("NPC gender is female".into()),
         _ => {}
     }
-    if let Some(r) = int_of(data.get("speaker_rank")).filter(|r| *r > 0) {
-        out.push(format!("NPC rank is at least {r}"));
+    // The game compares whenever the byte is not -1 (rank 0: the NPC must be in a faction).
+    if let Some(r) = int_of(data.get("speaker_rank")).filter(|r| *r != -1) {
+        if r > 0 {
+            out.push(format!("NPC rank is at least {r}"));
+        } else if !rec.get("speaker_faction").is_some_and(truthy) {
+            out.push("NPC is in a faction".into());
+        }
     }
     for flt in rec.get("filters").and_then(Value::as_array).into_iter().flatten() {
         if flt.is_object()
@@ -525,6 +527,35 @@ impl Line {
     }
 }
 
+/// How a response's disposition is tested against the NPC's.
+#[derive(Clone, Copy, PartialEq)]
+enum Disposition {
+    /// Not tested (the topic list).
+    Ignored,
+    /// Skipped when the response needs more than the NPC has (a click, a greeting).
+    Normal,
+    /// Service Refusal: skipped when the response's is at or below the NPC's.
+    Reversed,
+}
+
+/// The topics the game can mark in a text, in the game's list order (`DialogueIndex::matches`).
+#[derive(Default)]
+struct LinkTable {
+    /// Spelled, and lower-cased in ASCII (what `strnicmp` compares).
+    names: Vec<(String, Vec<u8>)>,
+    /// First byte -> the names (by place in `names`) starting with it.
+    by_first: HashMap<u8, Vec<usize>>,
+    /// Lower case -> spelled.
+    by_name: HashMap<String, String>,
+}
+
+/// One mark in a text: the span with its `@` and `#` (`outer`), the word (`word`), and the topic it is.
+struct Hit {
+    outer: (usize, usize),
+    word: (usize, usize),
+    name: Option<String>,
+}
+
 /// `(kind, target, via)` links out of a topic.
 type Out = Vec<(String, String, String)>;
 
@@ -534,42 +565,10 @@ pub struct DialogueIndex {
     spelled: IndexMap<String, String>,
     /// Topic (lower) -> its responses in engine order.
     pub lines: IndexMap<String, Vec<Line>>,
-    phrases: OnceLock<(HashMap<String, String>, HashMap<String, Vec<usize>>)>,
+    phrases: OnceLock<LinkTable>,
     out_cache: Mutex<HashMap<String, Arc<Out>>>,
     incoming: OnceLock<HashMap<String, Vec<(String, String, String)>>>,
     flag_index: OnceLock<IndexMap<(String, String), Value>>,
-}
-
-/// A greeting's name as the greetings are sorted: digits as numbers ("Greeting 10" after
-/// "Greeting 9").
-fn natural_key(s: &str) -> Vec<(bool, String)> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut digits = false;
-    for c in s.chars() {
-        let d = c.is_ascii_digit();
-        if d != digits {
-            out.push((digits, std::mem::take(&mut cur)));
-            digits = d;
-        }
-        cur.push(c);
-    }
-    out.push((digits, cur));
-    if out.first().is_some_and(|(d, _)| *d) {
-        out.insert(0, (false, String::new()));
-    }
-    out.into_iter().map(|(d, t)| if d { (true, t.trim_start_matches('0').to_string()) } else { (false, t.to_lowercase()) }).collect()
-}
-
-fn natural_cmp(a: &str, b: &str) -> Ordering {
-    let (ka, kb) = (natural_key(a), natural_key(b));
-    for (x, y) in ka.iter().zip(&kb) {
-        let o = if x.0 && y.0 { (x.1.len(), &x.1).cmp(&(y.1.len(), &y.1)) } else { x.1.cmp(&y.1) };
-        if o != Ordering::Equal {
-            return o;
-        }
-    }
-    ka.len().cmp(&kb.len())
 }
 
 impl DialogueIndex {
@@ -636,8 +635,10 @@ impl DialogueIndex {
         for (low, found) in &defs {
             let order = topic_order(found);
             let lost = orphans(&order);
+            // A deleted response is only an anchor in the chain: it is not a line.
             let out = order
                 .into_iter()
+                .filter(|placed| !placed.deleted)
                 .map(|placed| {
                     let mut rec = latest.get(&(low.clone(), placed.key.clone())).cloned().unwrap_or(json!({}));
                     for (path, value) in edits.get(&placed.key.to_lowercase()).map(|e| e.iter()).into_iter().flatten() {
@@ -677,62 +678,88 @@ impl DialogueIndex {
         v
     }
 
-    /// Every `Topic` by its words (lower), and per first word how many words they have.
-    fn phrases(&self) -> &(HashMap<String, String>, HashMap<String, Vec<usize>>) {
+    /// The topic names the game marks in a response's text, in the game's order.
+    fn phrases(&self) -> &LinkTable {
         self.phrases.get_or_init(|| {
-            let mut phrases = HashMap::new();
-            let mut starts: HashMap<String, HashSet<usize>> = HashMap::new();
-            for name in self.topic_names(TOPIC) {
-                let words: Vec<String> = word_re().find_iter(&name.to_lowercase()).map(|m| m.as_str().to_string()).collect();
-                if let Some(first) = words.first() {
-                    starts.entry(first.clone()).or_default().insert(words.len());
-                    phrases.insert(words.join(" "), name.clone());
+            let mut t = LinkTable::default();
+            // `kinds` is in load order, a topic where the first plugin defining it put it: the game's list.
+            for (low, kind) in &self.kinds {
+                let name = self.spelled_of(low);
+                if kind.eq_ignore_ascii_case("Voice") || name.is_empty() {
+                    continue;
                 }
+                let at = t.names.len();
+                let bytes = name.to_ascii_lowercase().into_bytes();
+                t.by_first.entry(bytes[0]).or_default().push(at);
+                t.by_name.insert(low.clone(), name.clone());
+                t.names.push((name, bytes));
             }
-            let starts = starts
-                .into_iter()
-                .map(|(w, ns)| {
-                    let mut v: Vec<usize> = ns.into_iter().collect();
-                    v.sort_by(|a, b| b.cmp(a));
-                    (w, v)
-                })
-                .collect();
-            (phrases, starts)
+            t
         })
     }
 
-    /// Where a text names topics, as the game hyperlinks them: `(start, end, topic)`, the
-    /// longest name at each place, never overlapping.
-    fn matches(&self, text: &str) -> Vec<(usize, usize, String)> {
-        let (phrases, starts) = self.phrases();
-        if phrases.is_empty() {
+    /// Where a text names topics, as the game marks them (`FUN_004b1fc0`, `cs-ghidra/r14.md` section 3):
+    /// every topic of the game's list (all kinds but Voice), in list order, marks each place it
+    /// finds. A place is a case-insensitive prefix match that starts on a letter (or a high byte)
+    /// after the start of the text, a space, a newline, a double quote, an apostrophe or a curly
+    /// quote; nothing is checked after it ("Balmora" marks the start of "Balmoran"); it is skipped
+    /// inside a mark already made. The FIRST topic of the list to claim a place wins, not the
+    /// longest. `@word#` marks the text already has (Morrowind.esm's do) are honored and block
+    /// the places inside them.
+    ///
+    /// Not modeled here: the display-time rule (a mark is a live link only if the speaker has a
+    /// passing response for the topic, and the player knows it). `segments` takes `allowed` for
+    /// that; the Map and Flags edges (`links_of`) do not.
+    fn matches(&self, text: &str) -> Vec<Hit> {
+        let table = self.phrases();
+        if text.is_empty() || (table.names.is_empty() && !text.contains('@')) {
             return Vec::new();
         }
-        let spans: Vec<(usize, usize)> = word_re().find_iter(text).map(|m| (m.start(), m.end())).collect();
-        let words: Vec<String> = spans.iter().map(|(a, b)| text[*a..*b].to_lowercase()).collect();
-        let mut out = Vec::new();
+        let lower = text.to_ascii_lowercase();
+        let lb = lower.as_bytes();
+        let mut hits: Vec<Hit> = Vec::new();
+        // Regions marked (or blocked by an '@' never closed).
+        let mut taken: Vec<(usize, usize)> = Vec::new();
         let mut i = 0;
-        while i < words.len() {
-            let mut hit = None;
-            for &n in starts.get(&words[i]).map(Vec::as_slice).unwrap_or(&[]) {
-                if i + n > words.len() {
-                    continue;
-                }
-                let key = if n == 1 { words[i].clone() } else { words[i..i + n].join(" ") };
-                if let Some(name) = phrases.get(&key) {
-                    hit = Some((spans[i].0, spans[i + n - 1].1, name.clone(), n));
-                    break;
-                }
+        while let Some(off) = text[i..].find('@') {
+            let at = i + off;
+            let Some(len) = text[at + 1..].find('#') else {
+                taken.push((at, text.len()));
+                break;
+            };
+            let close = at + 1 + len;
+            let key = lower[at + 1..close].replace("\r\n", " ").replace(['\n', '\r'], " ");
+            hits.push(Hit { outer: (at, close + 1), word: (at + 1, close), name: table.by_name.get(&key).cloned() });
+            taken.push((at, close + 1));
+            i = close + 1;
+        }
+        // Every place a topic could start, with the topics that could.
+        let mut cands: Vec<(usize, usize, usize)> = Vec::new();
+        let mut before: Option<char> = None;
+        for (p, c) in text.char_indices() {
+            let boundary = before.is_none_or(|b| matches!(b, ' ' | '\n' | '"' | '\'' | '\u{2019}' | '\u{b4}'));
+            before = Some(c);
+            if !boundary || !(c.is_ascii_alphabetic() || (!c.is_ascii() && c > '\u{80}' && !matches!(c, '\u{2019}' | '\u{b4}' | '\u{20ac}'))) {
+                continue;
             }
-            match hit {
-                Some((a, b, name, n)) => {
-                    out.push((a, b, name));
-                    i += n;
+            for &n in table.by_first.get(&lb[p]).map(Vec::as_slice).unwrap_or(&[]) {
+                let name = &table.names[n].1;
+                if lb[p..].starts_with(name) {
+                    cands.push((n, p, name.len()));
                 }
-                None => i += 1,
             }
         }
-        out
+        // The list's order: an earlier topic's mark makes a later one skip the place.
+        cands.sort_unstable();
+        for (n, p, len) in cands {
+            if taken.iter().any(|&(a, b)| (p < b && p + len > a) || p == b) {
+                continue;
+            }
+            taken.push((p, p + len));
+            hits.push(Hit { outer: (p, p + len), word: (p, p + len), name: Some(table.names[n].0.clone()) });
+        }
+        hits.sort_by_key(|h| h.outer.0);
+        hits
     }
 
     /// Plain text with its `%Macro` names marked.
@@ -757,15 +784,20 @@ impl DialogueIndex {
     pub fn segments(&self, text: &str, allowed: Option<&HashSet<String>>) -> Vec<Value> {
         let mut out = Vec::new();
         let mut pos = 0;
-        for (start, end, name) in self.matches(text) {
-            if allowed.is_some_and(|a| !a.contains(&name.to_lowercase())) {
+        for hit in self.matches(text) {
+            let link = hit.name.as_ref().filter(|n| allowed.is_none_or(|a| a.contains(&n.to_lowercase())));
+            if link.is_none() && hit.outer == hit.word {
                 continue;
             }
-            if start > pos {
-                out.extend(DialogueIndex::macros(&text[pos..start]));
+            if hit.outer.0 > pos {
+                out.extend(DialogueIndex::macros(&text[pos..hit.outer.0]));
             }
-            out.push(json!({"t": &text[start..end], "topic": name}));
-            pos = end;
+            match link {
+                Some(name) => out.push(json!({"t": &text[hit.word.0..hit.word.1], "topic": name})),
+                // A mark the text has that is no live link: drawn as plain text, markers stripped.
+                None => out.extend(DialogueIndex::macros(&text[hit.word.0..hit.word.1])),
+            }
+            pos = hit.outer.1;
         }
         if pos < text.len() {
             out.extend(DialogueIndex::macros(&text[pos..]));
@@ -773,9 +805,13 @@ impl DialogueIndex {
         out
     }
 
-    /// The topics a response's text hyperlinks, once each.
+    /// The topics a response's text hyperlinks, once each. The game marks no words in a voice
+    /// line or a journal quest name.
     pub fn links_of(&self, line: &Line) -> Vec<String> {
-        let set: IndexSet<String> = self.matches(&line.text()).into_iter().map(|(_, _, n)| n).collect();
+        if self.kind(&line.topic).eq_ignore_ascii_case("Voice") || text(line.rec.get("quest_state")) == "Name" {
+            return Vec::new();
+        }
+        let set: IndexSet<String> = self.matches(&line.text()).into_iter().filter_map(|h| h.name).collect();
         set.into_iter().collect()
     }
 
@@ -1022,7 +1058,7 @@ impl DialogueIndex {
     }
 
     /// Whether a response could be said by this NPC, and what could not be checked here.
-    fn speaker_ok(rec: &Value, npc: &Value, st: &PlayState, choice: i64) -> (bool, Vec<String>) {
+    fn speaker_ok(rec: &Value, npc: &Value, st: &PlayState, choice: i64, disposition_test: Disposition) -> (bool, Vec<String>) {
         let (cell, disposition) = (st.cell.as_str(), st.disposition);
         for (k, mine) in [("speaker_id", "id"), ("speaker_race", "race"), ("speaker_class", "class"), ("speaker_faction", "faction")] {
             if rec.get(k).is_some_and(truthy) && low(rec.get(k)) != low(npc.get(mine)) {
@@ -1047,13 +1083,19 @@ impl DialogueIndex {
         {
             return (false, Vec::new());
         }
-        if int_of(data.and_then(|d| d.get("disposition"))).is_some_and(|d| d > disposition) {
-            return (false, Vec::new());
+        let needs = int_of(data.and_then(|d| d.get("disposition")));
+        match disposition_test {
+            Disposition::Ignored => {}
+            Disposition::Normal if needs.is_some_and(|d| d > disposition) => return (false, Vec::new()),
+            // Service Refusal's reversed test: skipped when the response's disposition is at or below the NPC's.
+            Disposition::Reversed if needs.is_some_and(|d| d <= disposition) => return (false, Vec::new()),
+            _ => {}
         }
-        // The speaker's rank: theirs from the record, or as the window sets it.
-        if let Some(need) = int_of(data.and_then(|d| d.get("speaker_rank"))).filter(|r| *r > 0) {
-            let rank = st.npc_rank.or_else(|| npc.get("rank").and_then(Value::as_i64));
-            if rank.is_some_and(|r| r < need) {
+        // The speaker's rank: compared whenever the byte is not -1, theirs from the record or as
+        // the window sets it; an NPC with no faction has none, and fails.
+        if let Some(need) = int_of(data.and_then(|d| d.get("speaker_rank"))).filter(|r| *r != -1) {
+            let rank = st.npc_rank.or_else(|| npc.get("rank").and_then(Value::as_i64).filter(|_| !low(npc.get("faction")).is_empty()));
+            if rank.is_none_or(|r| r < need) {
                 return (false, Vec::new());
             }
         }
@@ -1064,7 +1106,8 @@ impl DialogueIndex {
                 let have = st.rank_in(&f);
                 let member = have.is_some();
                 let rank = have.flatten();
-                let ok = if prank == Some(0.0) { !member } else { member && prank.is_none_or(|r| r < 0.0 || rank.is_none_or(|have| have as f64 >= r)) };
+                // The game: a member, at a rank at or above the byte (-1: any rank). No "not a member" rule.
+                let ok = member && prank.is_none_or(|r| r < 0.0 || rank.is_none_or(|have| have as f64 >= r));
                 if !ok {
                     return (false, Vec::new());
                 }
@@ -1171,7 +1214,15 @@ impl DialogueIndex {
 
     /// The response the engine would give for a topic (lower): the first whose conditions
     /// hold - `(line, place, what could not be checked)`.
-    pub fn pick(&self, topic: &str, npc: &Value, st: &PlayState, choice: i64) -> Option<(&Line, usize, Vec<String>)> {
+    ///
+    /// `disposition`: whether the NPC's disposition is tested. The game's topic list does not test it;
+    /// a click and a greeting do. The Service Refusal topic tests it reversed.
+    pub fn pick(&self, topic: &str, npc: &Value, st: &PlayState, choice: i64, disposition: bool) -> Option<(&Line, usize, Vec<String>)> {
+        let test = match (disposition, topic) {
+            (false, _) => Disposition::Ignored,
+            (true, "service refusal") => Disposition::Reversed,
+            (true, _) => Disposition::Normal,
+        };
         let lines = self.lines.get(topic)?;
         let mut order: Vec<(usize, &Line)> = lines.iter().enumerate().collect();
         if choice != 0 {
@@ -1184,7 +1235,7 @@ impl DialogueIndex {
             if text(line.rec.get("flags")).to_uppercase().contains("DELETED") {
                 continue;
             }
-            let (ok, unchecked) = DialogueIndex::speaker_ok(&line.rec, npc, st, choice);
+            let (ok, unchecked) = DialogueIndex::speaker_ok(&line.rec, npc, st, choice, test);
             if ok && !(st.strict && !unchecked.is_empty()) {
                 return Some((line, i, unchecked));
             }
@@ -1199,18 +1250,23 @@ impl DialogueIndex {
         let mut allowed = HashSet::new();
         for name in self.topic_names(TOPIC) {
             let low = name.to_lowercase();
-            if self.pick(&low, npc, st, 0).is_some() {
+            // The game's topic list ignores the NPC's disposition (a click tests it).
+            if self.pick(&low, npc, st, 0, false).is_some() {
                 answers.push(name);
                 allowed.insert(low);
             }
         }
         let asked = topic.trim().to_lowercase();
         let got = if !asked.is_empty() {
-            self.pick(&asked, npc, st, choice)
+            // No response passes: the game says its "Info Refusal" (a persuasion topic), if it has one.
+            // (An Info Refusal with no text shows nothing.)
+            self.pick(&asked, npc, st, choice, true).or_else(|| self.pick("info refusal", npc, st, 0, true).filter(|(line, _, _)| !line.text().trim().is_empty()))
         } else {
-            let mut greetings = self.topic_names(GREETING);
-            greetings.sort_by(|a, b| natural_cmp(a, b));
-            greetings.iter().find_map(|name| self.pick(&name.to_lowercase(), npc, st, 0))
+            // Only "Greeting 0" to "Greeting 9", the first with a passing response, even one with no text.
+            (0..=9).find_map(|n| {
+                let name = format!("greeting {n}");
+                self.kind(&name).eq_ignore_ascii_case(GREETING).then(|| self.pick(&name, npc, st, 0, true)).flatten()
+            })
         };
         let line = got.map(|(line, pos, unchecked)| {
             let eff = line.effects();
@@ -1376,9 +1432,13 @@ impl Editor {
             if !want("speaker_class").is_empty() && field("class") != want("speaker_class") {
                 continue;
             }
-            if !want("speaker_faction").is_empty() {
+            if !want("speaker_faction").is_empty() && field("faction") != want("speaker_faction") {
+                continue;
+            }
+            // A rank other than -1 is compared whatever the faction named; an NPC with no faction fails.
+            if rank != -1 {
                 let npc_rank = npc.get("data").and_then(|d| d.get("rank")).and_then(Value::as_f64).map_or(0, |r| r.trunc() as i64);
-                if field("faction") != want("speaker_faction") || (rank >= 0 && npc_rank < rank) {
+                if field("faction").is_empty() || npc_rank < rank {
                     continue;
                 }
             }
@@ -1417,7 +1477,7 @@ mod tests {
         let npc = serde_json::json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 2});
         let flt = |ftype: &str, func: &str, id: &str, comp: &str, v: f64| serde_json::json!({"filter_type": ftype, "function": func, "id": id, "comparison": comp, "value": {"type": "Integer", "data": v}});
         let rec = |filters: Vec<serde_json::Value>| serde_json::json!({"data": {}, "filters": filters});
-        let ok = |r: &serde_json::Value, st: &PlayState| DialogueIndex::speaker_ok(r, &npc, st, 0);
+        let ok = |r: &serde_json::Value, st: &PlayState| DialogueIndex::speaker_ok(r, &npc, st, 0, Disposition::Normal);
         let mut st = PlayState::basic("Seyda Neen, Census and Excise Office", 0, false);
         // Not in Seyda Neen: false in Seyda Neen, and no longer only assumed.
         let not_sn = rec(vec![flt("NotCell", "", "Seyda Neen", "Equal", 0.0)]);
@@ -1465,12 +1525,14 @@ mod tests {
         st.factions.insert("mages guild".into(), 1);
         assert!(!ok(&guild, &st).0);
         let fighters = serde_json::json!({"data": {"player_rank": 0}, "player_faction": "Fighters Guild", "filters": []});
-        assert!(!ok(&fighters, &st).0, "rank 0 of a faction: not a member");
+        assert!(ok(&fighters, &st).0, "rank 0 of a faction: any member (the game has no not-a-member rule)");
+        let outsiders = serde_json::json!({"data": {"player_rank": -1}, "player_faction": "Thieves Guild", "filters": []});
+        assert!(!ok(&outsiders, &st).0, "a faction the player is not in");
         // The speaker's locals: their script's, with the scene's values.
         let local = rec(vec![flt("Local", "", "noLore", "Equal", 1.0)]);
         let not_local = rec(vec![flt("NotLocal", "", "noLore", "Equal", 0.0)]);
         assert!(ok(&local, &st).0 && !ok(&local, &st).1.is_empty(), "the script not known: assumed");
-        let ok2 = |r: &serde_json::Value, n: &serde_json::Value| DialogueIndex::speaker_ok(r, n, &st, 0);
+        let ok2 = |r: &serde_json::Value, n: &serde_json::Value| DialogueIndex::speaker_ok(r, n, &st, 0, Disposition::Normal);
         let scripted = serde_json::json!({"id": "fargoth", "rank": 2, "locals": {"nolore": 1.0}});
         let plain = serde_json::json!({"id": "fargoth", "rank": 2, "locals": {}});
         assert_eq!(ok2(&local, &scripted), (true, vec![]));
@@ -1481,6 +1543,128 @@ mod tests {
     }
 
     use super::*;
+
+    /// An index over one plugin of `(topic, kind)` and `(topic, response, text, data)` records.
+    fn index_of(topics: &[(&str, &str)], infos: &[(&str, &str, &str, Value)]) -> DialogueIndex {
+        let mut records = Vec::new();
+        for (t, kind) in topics {
+            records.push(json!({"type": "Dialogue", "id": t, "dialogue_type": kind}));
+            let mut prev = String::new();
+            for (topic, id, body, data) in infos.iter().filter(|i| i.0.eq_ignore_ascii_case(t)) {
+                let _ = topic;
+                let mut d = json!({"disposition": 0, "speaker_rank": -1, "speaker_sex": "Any", "player_rank": -1});
+                for (k, v) in data.as_object().into_iter().flatten() {
+                    d[k] = v.clone();
+                }
+                records.push(json!({"type": "DialogueInfo", "id": id, "prev_id": prev, "flags": "", "text": body, "data": d, "filters": []}));
+                prev = id.to_string();
+            }
+        }
+        DialogueIndex::new(&[("A.esp".to_string(), Arc::new(records))], &[], &IndexMap::new())
+    }
+
+    fn linked(idx: &DialogueIndex, text: &str) -> Vec<(String, String)> {
+        idx.segments(text, None).iter().filter_map(|s| s.get("topic").map(|t| (s["t"].as_str().unwrap().to_string(), t.as_str().unwrap().to_string()))).collect()
+    }
+
+    /// The game's marking rule (r14 section 3): the first topic of the list wins, not the longest; a
+    /// prefix with nothing checked after it; only after the start, a space, a newline or a quote.
+    #[test]
+    fn hyperlinks_are_marked_as_the_game_marks_them() {
+        let idx = index_of(&[("Ald", "Topic"), ("Ald'ruhn", "Topic"), ("Balmora", "Topic"), ("little secret", "Topic"), ("Secret", "Topic"), ("Greeting 0", "Greeting"), ("Bark", "Voice"), ("Jobs", "Journal")], &[]);
+        let one = |t: &str| linked(&idx, t);
+        // The first of the list wins, not the longest: "Ald" takes the start of "Ald'ruhn".
+        assert_eq!(one("I was in Ald'ruhn."), [("Ald".to_string(), "Ald".to_string())]);
+        // A prefix, with no end-of-word check; case-insensitive.
+        assert_eq!(one("From BALMORAN?"), [("BALMORA".to_string(), "Balmora".to_string())]);
+        // The place must follow the start, a space, a newline, a quote or an apostrophe: not "(" or "-".
+        assert!(one("(Balmora) and -Balmora and xBalmora").is_empty());
+        assert_eq!(one("Balmora"), [("Balmora".to_string(), "Balmora".to_string())]);
+        assert_eq!(one("say \"Balmora\"\nBalmora 'Ald").len(), 3);
+        // A topic of the list earlier claims the place; "secret" alone inside "little secret" is not marked twice.
+        assert_eq!(one("a little secret"), [("little secret".to_string(), "little secret".to_string())]);
+        // Greeting and Journal names are marked; a Voice topic is not.
+        assert_eq!(one("Jobs and Greeting 0 and Bark"), [("Jobs".to_string(), "Jobs".to_string()), ("Greeting 0".to_string(), "Greeting 0".to_string())]);
+        // Marks the text has are honored (their markers stripped), and block the places inside them.
+        let segs = idx.segments("Go to @Balmora# or @nowhere# now, @Ald", None);
+        let plain: String = segs.iter().map(|s| s["t"].as_str().unwrap()).collect();
+        assert_eq!(plain, "Go to Balmora or nowhere now, @Ald");
+        assert_eq!(linked(&idx, "Go to @balmora#, @Secret#"), [("balmora".to_string(), "Balmora".to_string()), ("Secret".to_string(), "Secret".to_string())]);
+        // An '@' never closed blocks what follows it.
+        assert!(one("@ open Balmora").is_empty());
+        // `allowed` (the display rule) still decides which marks are live.
+        let only: HashSet<String> = ["ald".to_string()].into_iter().collect();
+        assert_eq!(idx.segments("Balmora Ald", Some(&only)).iter().filter(|s| s.get("topic").is_some()).count(), 1);
+    }
+
+    #[test]
+    fn links_out_of_a_line_follow_the_marking_rule() {
+        let data = json!({});
+        let idx = index_of(&[("Ald", "Topic"), ("Balmora", "Topic"), ("Bark", "Voice"), ("Zzq", "Journal")], &[("Ald", "a1", "Visit Balmoran, near (Ald).", data.clone()), ("Bark", "b1", "Balmora!", data.clone()), ("Zzq", "q1", "Balmora quest", json!({"disposition": 10}))]);
+        assert_eq!(idx.links_of(&idx.lines["ald"][0]), ["Balmora"]);
+        assert!(idx.links_of(&idx.lines["bark"][0]).is_empty(), "no word is marked in a voice line");
+        assert_eq!(idx.links_of(&idx.lines["zzq"][0]), ["Balmora"]);
+    }
+
+    /// The topic list ignores disposition; a click and a greeting test it; with no passing response a
+    /// click says "Info Refusal"; Service Refusal tests it reversed; only "Greeting 0" to "Greeting 9".
+    #[test]
+    fn the_rehearsal_follows_the_games_picker() {
+        let npc = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 2});
+        let d = |n: i64| json!({"disposition": n});
+        let idx = index_of(
+            &[("rumors", "Topic"), ("Info Refusal", "Persuasion"), ("Service Refusal", "Persuasion"), ("Greeting 1", "Greeting"), ("Greeting 2", "Greeting"), ("Greeting 10", "Greeting")],
+            &[
+                ("rumors", "r1", "Rumors.", d(60)),
+                ("Info Refusal", "ir", "I will not say.", d(0)),
+                ("Service Refusal", "sr_low", "Sorry.", d(20)),
+                ("Service Refusal", "sr_high", "Not for you.", d(50)),
+                ("Greeting 1", "g1", "", d(0)),
+                ("Greeting 2", "g2", "Second.", d(0)),
+                ("Greeting 10", "g10", "Tenth.", d(0)),
+            ],
+        );
+        let st = PlayState::basic("", 30, false);
+        // The list shows rumors at disposition 30 although its response needs 60; clicking it is refused.
+        let out = idx.play(&npc, "", 0, &st);
+        assert_eq!(out["topics"], json!(["rumors"]));
+        let out = idx.play(&npc, "rumors", 0, &st);
+        assert_eq!(out["line"]["topic"], "Info Refusal");
+        assert_eq!(out["line"]["id"], "ir");
+        assert_eq!(idx.play(&npc, "rumors", 0, &PlayState::basic("", 60, false))["line"]["id"], "r1");
+        // Service Refusal: skipped when the response's disposition is at or below the NPC's.
+        assert_eq!(idx.play(&npc, "service refusal", 0, &st)["line"]["id"], "sr_high");
+        assert_eq!(idx.play(&npc, "service refusal", 0, &PlayState::basic("", 10, false))["line"]["id"], "sr_low");
+        // The first greeting that passes, even with no text; "Greeting 10" is never said.
+        let out = idx.play(&npc, "", 0, &st);
+        assert_eq!(out["line"]["id"], "g1");
+        assert_eq!(out["line"]["segments"], json!([]));
+    }
+
+    #[test]
+    fn ranks_are_compared_as_the_game_does() {
+        let npc = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "Census", "sex": "Male", "rank": 0});
+        let loner = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 0});
+        let ok = |r: &Value, n: &Value, st: &PlayState| DialogueIndex::speaker_ok(r, n, st, 0, Disposition::Normal).0;
+        let st = PlayState::basic("", 0, false);
+        // Speaker rank: -1 asks nothing; any other byte (0 too) is compared, and no faction fails.
+        let rec = |b: i64| json!({"data": {"speaker_rank": b}, "filters": []});
+        assert!(ok(&rec(-1), &loner, &st));
+        assert!(ok(&rec(0), &npc, &st));
+        assert!(!ok(&rec(0), &loner, &st));
+        assert!(!ok(&rec(1), &npc, &st));
+        // The player's faction: a member at the byte's rank or above; -1 and 0 both take any member; no rule against members.
+        let mut st = PlayState::basic("", 0, false);
+        st.factions.insert("mages guild".into(), 0);
+        let guild = |b: i64| json!({"data": {"player_rank": b}, "player_faction": "Mages Guild", "filters": []});
+        assert!(ok(&guild(-1), &npc, &st) && ok(&guild(0), &npc, &st));
+        assert!(!ok(&guild(1), &npc, &st));
+        st.factions.insert("mages guild".into(), 2);
+        assert!(ok(&guild(1), &npc, &st) && ok(&guild(2), &npc, &st) && !ok(&guild(3), &npc, &st));
+        st.factions.remove("mages guild");
+        st.factions.insert("fighters guild".into(), 5);
+        assert!(!ok(&guild(-1), &npc, &st) && !ok(&guild(0), &npc, &st), "not a member");
+    }
 
     #[test]
     fn scripts_read_for_what_they_do() {
@@ -1493,6 +1677,5 @@ mod tests {
         assert!(e.goodbye);
         assert_eq!(e.other, ["ModPCFacRep"]);
         assert_eq!(prettify_function("PcSex"), "PC Sex");
-        assert_eq!(natural_cmp("Greeting 9", "Greeting 10"), Ordering::Less);
     }
 }

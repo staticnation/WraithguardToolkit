@@ -8976,7 +8976,7 @@ class Renderer{
     if(!now || room){ const sl=Math.hypot(sun[0],sun[1],sun[2]); sun[0]/=sl; sun[1]/=sl; sun[2]/=sl; }
     this._sunNow=sun;   // 18du: for the caustics pass (26_water.js)
     const fogK=(o.fog && !room)? 0.000085 : 0.0;
-    const fr=(scat && now && typeof Sky==='object')? Sky.fogRange() : null;
+    const fr=(scat && now && typeof Sky==='object')? Sky.fogRange(o.hour) : null;
     /* Round 15 item 3: the fog density slider, 1 = MGE's own distances for the weather.
        Denser fog is nearer distances - both the start and the fall-off divided by it.
 

@@ -3611,7 +3611,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 19] = [
+const AI_GMSTS: [&str; 21] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3631,6 +3631,8 @@ const AI_GMSTS: [&str; 19] = [
     "fAthleticsRunBonus",
     "fSwimRunBase",
     "fSwimRunAthleticsMult",
+    "fEncumbranceStrMult",
+    "iWereWolfFightMod",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
@@ -3651,7 +3653,7 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
     ("fMaxFlySpeed", 50.0),
     ("fJumpAcrobaticsBase", 128.0),
     ("fJumpAcroMultiplier", 4.0),
-    ("fJumpRunMultiplier", 1.0),
+    ("fJumpRunMultiplier", 1.2), // the exe's own default (cs-ghidra/r16.md 5a); OpenMW's is 1
     ("fJumpEncumbranceBase", 0.5),
     ("fJumpEncumbranceMultiplier", 1.0),
     ("fFatigueBase", 1.25),

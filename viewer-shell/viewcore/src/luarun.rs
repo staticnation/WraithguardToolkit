@@ -275,8 +275,11 @@ impl Collider {
         best.map(|(u, n, k)| ([a[0] + d[0] * u, a[1] + d[1] * u, a[2] + d[2] * u], n, k))
     }
 
-    /// The land's height at a point (the game's triangles: each quad cut from (x+1, y) to
-    /// (x, y+1)), -2048 where a square has no land.
+    /// The land's height at a point, -2048 where a square has no land. Land quads are cut by
+    /// checkerboard parity, as both Morrowind.exe and the Construction Set build them: a quad
+    /// whose x and y indices are both even or both odd is cut from (x, y) to (x+1, y+1); any
+    /// other quad from (x+1, y) to (x, y+1). A square is 64 quads wide, so the pattern is one
+    /// checkerboard across squares and the local index has the parity.
     pub fn ground(&self, x: f64, y: f64) -> f64 {
         const CELL: f64 = 8192.0;
         const N: usize = 65;
@@ -294,7 +297,13 @@ impl Collider {
         let (x0, y0) = (fx.floor() as usize, fy.floor() as usize);
         let (tx, ty) = (fx - x0 as f64, fy - y0 as f64);
         let h = |x: usize, y: usize| heights[y * N + x] as f64;
-        if tx + ty <= 1.0 {
+        if (x0 + y0) % 2 == 0 {
+            if tx >= ty {
+                h(x0, y0) * (1.0 - tx) + h(x0 + 1, y0) * (tx - ty) + h(x0 + 1, y0 + 1) * ty
+            } else {
+                h(x0, y0) * (1.0 - ty) + h(x0, y0 + 1) * (ty - tx) + h(x0 + 1, y0 + 1) * tx
+            }
+        } else if tx + ty <= 1.0 {
             h(x0, y0) * (1.0 - tx - ty) + h(x0 + 1, y0) * tx + h(x0, y0 + 1) * ty
         } else {
             h(x0 + 1, y0 + 1) * (tx + ty - 1.0) + h(x0, y0 + 1) * (1.0 - tx) + h(x0 + 1, y0) * (1.0 - ty)
@@ -2291,5 +2300,25 @@ print(#table.concat(out, '\n'), table.concat(out, '\n'))
         let (_r, b, _) = started(&[("scripts/t/r.lua", "print(pcall(string.rep, 'x', 1e9))"), ("scripts/t/r2.lua", "print(pcall(function() return ('ab'):rep(1e8) end))")], 0.5, 262_144);
         assert!(b.matches("over 16 MB").count() == 2, "{b}");
     }
-}
 
+    /// The land's height on both parities of quad, on quads that are not planar: the cut
+    /// alternates, so the same four corners give different heights on the two diagonals.
+    #[test]
+    fn ground_follows_the_parity_cut() {
+        let mut hs = vec![0.0f32; 65 * 65];
+        hs[1] = 100.0; // vertex (1, 0)
+        hs[65] = 300.0; // vertex (0, 1)
+        let mut c = Collider::default();
+        c.lands.insert((0, 0), hs);
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
+        // Quad (0, 0), same parity, cut (0,0)-(1,1) through zeros: its middle is 0 (the other
+        // diagonal would give 200); a quarter in from either side is on the matching triangle.
+        assert!(near(c.ground(64.0, 64.0), 0.0), "{}", c.ground(64.0, 64.0));
+        assert!(near(c.ground(96.0, 32.0), 50.0), "{}", c.ground(96.0, 32.0)); // tx .75, ty .25
+        assert!(near(c.ground(32.0, 96.0), 150.0), "{}", c.ground(32.0, 96.0)); // tx .25, ty .75
+        // Quad (1, 0), different parity, cut (2,0)-(1,1) through zeros: middle 0 (not 50).
+        assert!(near(c.ground(192.0, 64.0), 0.0), "{}", c.ground(192.0, 64.0));
+        // Quad (0, 1), different parity, cut (1,1)-(0,2): middle 0 (not 150).
+        assert!(near(c.ground(64.0, 192.0), 0.0), "{}", c.ground(64.0, 192.0));
+    }
+}
