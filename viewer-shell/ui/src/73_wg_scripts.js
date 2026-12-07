@@ -70,7 +70,7 @@ const WgScripts={
       if('<>+-*/()'.includes(c)){ out.push({t:'op', v:c}); i++; continue; }
       if(c==='.' && /[A-Za-z_]/.test(line[i+1]||'') && out.length && out[out.length-1].t==='id'){ out.push({t:'op', v:'.'}); i++; continue; }
       const m=/^(?:\d+\.?\d*|\.\d+)/.exec(line.slice(i));
-      if(m && !/[A-Za-z_]/.test(line[i+m[0].length]||'')){ out.push({t:'num', v:parseFloat(m[0])}); i+=m[0].length; continue; }
+      if(m && !/[A-Za-z_]/.test(line[i+m[0].length]||'')){ out.push({t:'num', v:parseFloat(m[0]), f:m[0].includes('.')}); i+=m[0].length; continue; }
       const w=/^[A-Za-z0-9_'.]+/.exec(line.slice(i));
       if(w){
         // An id may hold a dot (`ref.variable` splits at it).
@@ -176,7 +176,8 @@ const WgScripts={
   expr(toks, ln){ const p={toks, i:0, ln}; return this.compare(p)||{k:'num', v:0}; },
   compare(p){
     let a=this.additive(p);
-    while(p.i<p.toks.length && ['==','!=','<','>','<=','>='].includes(p.toks[p.i].v)){
+    // One comparator a condition, as the game reads it (r12 row 8): a second one is dropped, `a < b < c` does not chain.
+    if(p.i<p.toks.length && ['==','!=','<','>','<=','>='].includes(p.toks[p.i].v)){
       const op=p.toks[p.i++].v; const b=this.additive(p); a={k:'bin', op, a, b};
     }
     return a;
@@ -198,8 +199,8 @@ const WgScripts={
   unary(p){
     const t=p.toks[p.i]; if(!t) return null;
     if(t.v==='-' && t.t==='op'){ p.i++; const e=this.unary(p); return {k:'neg', e}; }
-    if(t.v==='('){ p.i++; const e=this.compare(p); if(p.toks[p.i] && p.toks[p.i].v===')') p.i++; return e; }
-    if(t.t==='num'){ p.i++; return {k:'num', v:t.v}; }
+    if(t.v==='('){ p.i++; const e=this.compare(p); for(let d=0; p.i<p.toks.length; p.i++){ const v=p.toks[p.i].v; if(v==='(') d++; else if(v===')'){ if(!d){ p.i++; break; } d--; } } return e; }
+    if(t.t==='num'){ p.i++; return {k:'num', v:t.v, f:!!t.f}; }
     if(t.t==='str'){ p.i++; return {k:'str', v:t.v}; }
     if(t.t!=='id') { p.i++; return null; }
     p.i++;
@@ -278,19 +279,31 @@ const WgScripts={
   },
   runOne(run, self){
     const name=String(run.script||'').toLowerCase();
-    if(this.mwOff.has(name)) return;
+    if(this.mwOff.has(name) || this.dead.has(name)) return;
     const sc=this.script(run.script);
     if(!sc || sc.error) return;
     if(!run.locals){ run.locals=new Map(); for(const l of sc.locals) run.locals.set(l.name, {kind:l.kind, v:0}); }
-    const ctx={run, self, sc, steps:0, act:run._activate? (run._activate=false, true) : false};
+    const ctx={run, self, sc, steps:0, line:0};
     const t0=performance.now();
     try{ this.block(sc.body, ctx); }
-    catch(e){ if(e!==this.RETURN){ this.say(run.script, 'error', String(e && e.message || e)); this.mwErr.set(name, (this.mwErr.get(name)||0)+1); } }
+    catch(e){
+      if(e!==this.RETURN){
+        // As the game: an errored script is dead for the session, for every ref using it (r12 row 17). Said once.
+        const msg=String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : '');
+        this.dead.set(name, msg);
+        this.say(run.script, 'error', msg+' - the game stops this script for the rest of the session, every object using it');
+        this.mwErr.set(name, (this.mwErr.get(name)||0)+1);
+      }
+    }
     // Wraithguard: each script's time a frame, all its instances (the Scripts panel's cost column).
     this._mwNow.set(name, (this._mwNow.get(name)||0)+performance.now()-t0);
   },
   /** Each MWScript's errors, and its time a frame (ms, smoothed), by lowercased name (Static 2026-11-23). */
   mwErr:new Map(), mwCost:new Map(), _mwNow:new Map(),
+  /** Scripts the game would have killed (lowercased id -> why): never run again until Reset (r12 row 17). */
+  dead:new Map(),
+  /** The locals of a script stopped by StopScript, by id: StartScript takes them back (r12 row 20). */
+  _kept:new Map(),
   RETURN:{},
   /* Static 2026-11-23 (the Preview's report: "MWScript 163.8 ms a frame"): `Return` is a value
      handed back up the blocks, not a thrown one - most object scripts return early every frame
@@ -298,11 +311,12 @@ const WgScripts={
      true when the script returned. */
   block(list, ctx){
     for(const s of list){
-      if(++ctx.steps>20000) throw new Error('more than 20000 steps in one frame (a loop that never ends?)');
+      ctx.line=s.line||ctx.line;
+      if(++ctx.steps>20000) throw new Error('more than 20000 steps in one frame (a loop that never ends? the game would hang here, the Preview stops it)');
       switch(s.k){
         case 'set': this.assign(s.target, this.val(s.expr, ctx), ctx); break;
         case 'if': for(const b of s.branches){ if(b.cond==null || this.val(b.cond, ctx)){ if(this.block(b.body, ctx)) return true; break; } } break;
-        case 'while': { let n=0; while(this.val(s.cond, ctx)){ if(++n>10000) throw new Error('a while loop ran 10000 times in one frame (line '+s.line+')'); if(this.block(s.body, ctx)) return true; } break; }
+        case 'while': { let n=0; while(this.val(s.cond, ctx)){ if(++n>10000) throw new Error('a while loop ran 10000 times in one frame (line '+s.line+'): the game would hang here, the Preview stops it'); if(this.block(s.body, ctx)) return true; } break; }
         case 'return': return true;
         case 'call': this.call(s, ctx); break;
       }
@@ -310,6 +324,44 @@ const WgScripts={
     return false;
   },
   num(v){ return typeof v==='number'? v : (+v||0); },
+  FLT_MAX:3.4028235e38,
+  isF(k){ return k==='float' || k==='f'; },
+  /** Whether an expression is a float, as the game tags its stack (r12 rows 1-2): a literal with a dot,
+   *  a float variable, any function's result, or an operation with a float in it; the rest are ints. */
+  floaty(e, ctx){
+    if(!e) return false;
+    switch(e.k){
+      case 'num': return !!e.f;
+      case 'neg': return this.floaty(e.e, ctx);
+      case 'bin': return ['+','-','*','/'].includes(e.op) && (this.floaty(e.a, ctx) || this.floaty(e.b, ctx));
+      case 'fn': return true;
+      case 'var': case 'remote': return this.varFloat(e.ref, e.name, ctx);
+    }
+    return false;
+  },
+  varFloat(ref, name, ctx){
+    if(ref){ const it=this.firstOf(ref), run=it || this.globalRun.get(ref); const l=run && run.locals && run.locals.get(name); return !!l && this.isF(l.kind); }
+    const l=ctx.run.locals && ctx.run.locals.get(name); if(l) return this.isF(l.kind);
+    const g=this.global(name); if(g) return this.isF(g.kind);
+    return name in this.EXPR;
+  },
+  /** + - * / on the game's tagged values: int op int is 32-bit and / truncates; a zero divisor kills the script. */
+  arith(e, op, a, b, ctx){
+    a=this.num(a); b=this.num(b);
+    const f=this.floaty(e.a, ctx) || this.floaty(e.b, ctx);
+    if(op==='/'){
+      if(b===0) throw new Error('division by zero (DIVIDEBYZERO)');
+      return f? a/b : Math.trunc(a/b)|0;
+    }
+    if(f) return op==='+'? a+b : op==='-'? a-b : a*b;
+    return op==='+'? (a+b)|0 : op==='-'? (a-b)|0 : Math.imul(a, b);
+  },
+  /** A value as a variable of this kind stores it (r12 rows 5-6): a short its low 16 bits, a long 32, a float 32-bit. */
+  fit(kind, x){
+    if(this.isF(kind)) return Math.fround(x);
+    x=Math.trunc(x)||0;
+    return kind==='short' || kind==='s'? (x<<16)>>16 : x|0;
+  },
   val(e, ctx){
     if(!e) return 0;
     switch(e.k){
@@ -321,7 +373,7 @@ const WgScripts={
         const a=this.val(e.a, ctx), b=this.val(e.b, ctx);
         if(typeof a==='string' || typeof b==='string'){ const x=String(a).toLowerCase(), y=String(b).toLowerCase(); return e.op==='=='? +(x===y) : e.op==='!='? +(x!==y) : 0; }
         switch(e.op){
-          case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return b? a/b : 0;
+          case '+': case '-': case '*': case '/': return this.arith(e, e.op, a, b, ctx);
           case '==': return +(a===b); case '!=': return +(a!==b); case '<': return +(a<b); case '>': return +(a>b);
           case '<=': return +(a<=b); case '>=': return +(a>=b);
         }
@@ -357,7 +409,7 @@ const WgScripts={
   },
   assign(t, v, ctx){
     v=this.num(v);
-    const fit=(kind, x)=> kind==='float'? x : Math.trunc(x);
+    const fit=(kind, x)=> this.fit(kind, x);
     if(t.ref){
       const it=this.firstOf(t.ref) || this.globalRun.get(t.ref);
       if(it && it.locals && it.locals.has(t.name)){ const l=it.locals.get(t.name); l.v=fit(l.kind, v); }
@@ -371,7 +423,8 @@ const WgScripts={
     if(k==='month'){ this.state.month=Math.trunc(v); this.drawState(); return; }
     if(k==='year'){ this.state.year=Math.trunc(v); this.drawState(); return; }
     const g=this.state.globals.get(k);
-    if(g){ g.v=g.kind==='f'? v : Math.trunc(v); this.drawState(); return; }
+    // A global is a float in the record: a short or long one is cut on the read, not wrapped (r12 row 7).
+    if(g){ g.v=g.kind==='f'? Math.fround(v) : Math.trunc(v); this.drawState(); return; }
     this.say(ctx.run.script, 'warn', 'sets '+t.name+', which is neither a local nor a global');
   },
   /** The scene object a script's `ref->` names: its own reference, the player, or the
@@ -393,7 +446,16 @@ const WgScripts={
     const it=this.firstOf(ref); if(it) return it;
     // An object of the scene without a script.
     const r=this.refById(ref);
-    return r? {key:r.key, id:ref, ref:r} : null;
+    if(r) return {key:r.key, id:ref, ref:r};
+    // The game binds `ref->` once and kills the script when no such object is placed (r12 row 21); here it is said, once.
+    const k=ctx.run.script+'|ref|'+ref;
+    if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run.script, 'warn', ref+'-> is not in the scene (the game says "Unable to find referenced object" and stops the script)'); }
+    return null;
+  },
+  /** Whether a menu is up, as MenuMode sees one (r12 row 27): a MessageBox with buttons, or the game's Dialogue window (the Dialogue window's In game tab). */
+  menuOpen(){
+    if(this.msg) return true;
+    return typeof WgDial==='object' && !!WgDial.E && !!WgDial.E.dial && !WgDial.E.dial.hidden && WgDial.view==='play';
   },
   /** The scene's references by key and by id, and the interior holding each, made again
    *  when the scene changes - another scene, or cells or references come or go (counted at
@@ -450,12 +512,17 @@ const WgScripts={
     const t=this.target(e.ref, ctx);
     switch(name){
       case 'getsecondspassed': return this._dt||0;
-      case 'menumode': return 0;
-      case 'onactivate': return ctx.act? 1 : 0;
+      case 'menumode': return this.menuOpen()? 1 : 0;
+      // Read and clear, on the call (r12 row 29): the flag stays set until some script asks.
+      case 'onactivate': if(t && t._activate){ t._activate=false; return 1; } return 0;
       case 'cellchanged': { const was=ctx.run._cellSeen, now=this._sceneKey||''; ctx.run._cellSeen=now; return was!==undefined && was!==now? 1 : (was===undefined? 1 : 0); }
       case 'getdisabled': return t && this.disabled.has(t.key)? 1 : 0;
       case 'getdistance': {
-        const other=this.target(String(a[0]).toLowerCase(), ctx), p=this.posOf(t), q=this.posOf(other);
+        if(!t) return 0;
+        const other=this.target(String(a[0]).toLowerCase(), ctx);
+        // The game's default is FLT_MAX: the real distance only for a target that resolves, in the same interior or both outside (r12 row 23).
+        if(!other || this.cellOf(t)!==this.cellOf(other)) return this.FLT_MAX;
+        const p=this.posOf(t), q=this.posOf(other);
         return Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
       }
       case 'getjournalindex': return this.state.journal.get(String(a[0]).toLowerCase())||0;
@@ -533,7 +600,9 @@ const WgScripts={
       case 'modscale': if(t && !t.player){ const m=this.moved.get(t.key); const r=this.refOf(t); const sc=(m && m.scale!=null? m.scale : (r && r.scale) || 1)+this.num(a[0]); this.place(t, {scale:sc}); } return;
       case 'placeatme': case 'placeatpc': {
         const at=fn==='placeatpc'? {player:true} : t; if(!at) return;
-        const id=String(a[0]), n=Math.max(1, Math.min(20, this.num(a[1])|0)), dist=this.num(a[2]), dir=this.num(a[3])|0;
+        // A count of 0 or less places nothing (r12 row 34). The cap of 20 is the page's own, not the game's.
+        const want=Math.trunc(this.num(a[1])); if(want<=0) return;
+        const id=String(a[0]), n=Math.min(20, want), dist=this.num(a[2]), dir=this.num(a[3])|0;
         const p=this.posOf(at), r=this.rotOf(at.player? null : at), cell=this.cellOf(at);
         const off=[[0,1],[0,-1],[-1,0],[1,0]][dir]||[0,1];
         for(let k=0;k<n;k++){
@@ -551,7 +620,7 @@ const WgScripts={
       case 'fadeout': this.fade(1, this.num(a[0])); did('FadeOut '+a[0]); return;
       case 'fadeto': this.fade(this.num(a[0])/100, this.num(a[1])); did('FadeTo '+a[0]); return;
       case 'startscript': this.start(String(a[0])); did('StartScript '+a[0]); return;
-      case 'stopscript': { const k=String(a[0]).toLowerCase(); if(this.globalRun.delete(k)) did('StopScript '+a[0]); return; }
+      case 'stopscript': { const k=String(a[0]).toLowerCase(), g=this.globalRun.get(k); if(g){ if(g.locals) this._kept.set(k, g.locals); this.globalRun.delete(k); did('StopScript '+a[0]); } return; }
       case 'setjournalindex': case 'journal': {
         const k=String(a[0]).toLowerCase(), v=this.num(a[1])|0;
         if(fn==='setjournalindex' || v>(this.state.journal.get(k)||0)) this.state.journal.set(k, v);
@@ -1351,7 +1420,7 @@ const WgScripts={
   start(id){
     const k=String(id).toLowerCase();
     if(this.globalRun.has(k)) return;
-    this.globalRun.set(k, {script:k, locals:null, key:'global:'+k});
+    this.globalRun.set(k, {script:k, locals:this._kept.get(k)||null, key:'global:'+k});
     if(!this.parsed.has(k)) this.fetch([k]);
   },
   async fetch(names){
@@ -1575,7 +1644,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear();
+    this.disabled.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
