@@ -28,9 +28,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 20 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: the mesh viewer's tree and draw
-  order, `50_wg_editor_dialogue.js`, then Robin's parts as one patch). `npm run taint` reaches 5 of them. One
+- **The innerHTML lint's 19 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
+  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: `50_wg_editor_dialogue.js`, then Robin's parts as one patch). `npm run taint` reaches 5 of them. One
   place is marked `html-ok` on purpose (the Lua chart's Mermaid SVG, D11).
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.

@@ -9,7 +9,6 @@
  "18_cellpreview.js | box.innerHTML='<div class=\"hint\" style=\"margin:0\">'+T('cell.no_textures')+'</div>'; return;": 0,
  "18_cellpreview.js | el.innerHTML=T('vp.door_tip',{cell:'<b>'+escHtml(cell)+'</b>'});": 0,
  "18_cellpreview.js | m.innerHTML='<div class=\"mbox\"><div class=\"mhead\"><b>'+T('cell.pick_head')+'</b>'+ '<span class=\"pill\" id=\"cellCount\"></span><span style=\"flex:1\"></span>'+ '<button class=\"btn dim ic\" id=\"cellX\">✕</button></div>'+ '<div class=\"mbody\" style=": 0,
- "41_wg_meshview.js | b.innerHTML=h;": 0,
  "50_wg_editor_dialogue.js | box.innerHTML='<div class=\"hint\">'+escHtml(String(e.message||e))+'</div>'; return null; }": 0,
  "50_wg_editor_dialogue.js | box.innerHTML='<table class=\"edT\"><tbody>'+list.slice(0,this.limit('topics')).map(t=> '<tr data-topic=\"'+escHtml(t.id)+'\" title=\"'+escHtml(t.plugins.join(' > '))+'\"><td>'+escHtml(t.id)+'</td><td class=\"from\">'+t.plugins.length+'</td></tr>')": 0,
  "50_wg_editor_dialogue.js | box.innerHTML=(journal && t.questName? '<div class=\"orisec\">Quest: '+escHtml(t.questName)+'</div>' : '')+ '<div class=\"orirow\"><span class=\"v edVec\"><button class=\"btn sm\" id=\"edRespTop\" title=\"A new response at the top of the topic, made b": 19,

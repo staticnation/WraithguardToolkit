@@ -1,0 +1,418 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Mesh"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "code",
+      "c": [
+       "meshes/x.nif"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "View"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvSeg orirow"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-view": "0",
+     "title": "As the game lights it"
+    },
+    "c": [
+     "Lit"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn on sm",
+     "data-view": "1",
+     "title": "Clay grey under a light that moves with the camera: the shape, and the relief the normal map puts in it"
+    },
+    "c": [
+     "Flat color"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-view": "2",
+     "title": "The textures under a light that moves with the camera, raking across them: the normal map bends it, the specular map shines in it"
+    },
+    "c": [
+     "Relief"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Light (Flat color, Relief)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Angle"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "data-light": "angle",
+       "max": "3.14",
+       "min": "-3.14",
+       "step": "0.05",
+       "style": "width: 100%;",
+       "type": "range"
+      },
+      "p": {
+       "value": "0.6",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Elevation"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "data-light": "elevation",
+       "max": "1.5",
+       "min": "-1.5",
+       "step": "0.05",
+       "style": "width: 100%;",
+       "type": "range"
+      },
+      "p": {
+       "value": "0.5",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Light"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "data-light": "key",
+       "max": "4",
+       "min": "0",
+       "step": "0.05",
+       "style": "width: 100%;",
+       "type": "range"
+      },
+      "p": {
+       "value": "1.4",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Ambient"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "data-light": "ambient",
+       "max": "2",
+       "min": "0",
+       "step": "0.05",
+       "style": "width: 100%;",
+       "type": "range"
+      },
+      "p": {
+       "value": "0.25",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Maps"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "mvMaps"
+  },
+  "c": [
+   "…"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Alpha"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvSeg orirow"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-alpha": "file",
+     "title": "Each shape as its NiAlphaProperty asks"
+    },
+    "c": [
+     "As the file says"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn on sm",
+     "data-alpha": "cutout",
+     "title": "Every shape cut at half alpha, no blending: what a cutout texture keeps"
+    },
+    "c": [
+     "Cutout"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-alpha": "opaque",
+     "title": "No alpha at all: the whole of every quad"
+    },
+    "c": [
+     "Opaque"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "class": "sm sw"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "id": "mvCol",
+       "type": "checkbox"
+      },
+      "p": {
+       "value": "on",
+       "checked": true
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "tr"
+      }
+     }
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Collision shape ",
+     {
+      "t": "span",
+      "a": {
+       "class": "from",
+       "id": "mvColN"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "mvStats"
+  },
+  "c": [
+   "0 shape(s), 0 triangles, 0 vertices"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Shapes"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "mvShapes"
+  },
+  "c": [
+   "none"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Textures"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "mvTex"
+  },
+  "c": [
+   "…"
+  ]
+ }
+]

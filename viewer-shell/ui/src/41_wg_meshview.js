@@ -103,58 +103,57 @@ const WgMeshView={
     if(bk){ bk.textContent=this.back? 'Back to cell' : 'Cell map'; bk.title=this.back? 'Back to the cell and the view you left' : 'Leave the mesh viewer for the cell map'; }
     const hd=d.querySelector('.orihead b'); if(hd) hd.textContent=(this.back&&this.back.label)||'Mesh viewer';
     const b=d.querySelector('#mvBody');
-    let h='';
+    const h=[];
     if(this.list.length>1){
       const L=this.layout;
-      h+='<div class="orisec">Versions</div>'+
-         '<div class="orirow mvSeg">'+[['one','One'],['side','Side by side'],['overlay','Overlaid']].map(([k,t])=>
-           '<button class="btn sm'+(L===k?' on':'')+'" data-layout="'+k+'">'+t+'</button>').join('')+'</div>';
+      h.push(wgEl('div',{class:'orisec'},'Versions'),
+        wgEl('div',{class:'orirow mvSeg'},[['one','One'],['side','Side by side'],['overlay','Overlaid']].map(([k,t])=>
+          wgEl('button',{class:'btn sm'+(L===k?' on':''),'data-layout':k},t))));
       this.list.forEach((m,k)=>{
-        const pick = L==='overlay'
-          ? '<input type="checkbox" data-shown="'+k+'"'+(this.shown[k]?' checked':'')+'> '
-          : '';
-        h+='<div class="orirow"><span class="v">'+pick+'<a class="orimod" data-k="'+k+'"'+
-           (L!=='side' && k===this.idx? ' style="font-weight:600"' : '')+'>'+escHtml(m.label)+'</a>'+
-           '<br><span class="from">'+escHtml(m.path)+'</span></span></div>';
+        h.push(wgEl('div',{class:'orirow'},wgEl('span',{class:'v'},
+          L==='overlay'? [wgEl('input',{type:'checkbox','data-shown':k,checked:!!this.shown[k]}),' '] : null,
+          wgEl('a',{class:'orimod','data-k':k,style:L!=='side' && k===this.idx? 'font-weight:600' : null},m.label),
+          wgEl('br'),wgEl('span',{class:'from'},m.path))));
       });
     } else {
-      h+='<div class="orirow"><span class="k">Mesh</span><span class="v"><code>'+escHtml(this.list[0].path)+'</code></span></div>';
+      h.push(wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},'Mesh'),wgEl('span',{class:'v'},wgEl('code',null,this.list[0].path))));
     }
-    h+='<div class="orisec">View</div><div class="orirow mvSeg">'+
-       [[0,'Lit'],[1,'Flat color'],[2,'Relief']].map(([k,t])=>
-         '<button class="btn sm'+(this.viewMode===k?' on':'')+'" data-view="'+k+'" title="'+
-         (k===1?'Clay grey under a light that moves with the camera: the shape, and the relief the normal map puts in it':
-          k===2?'The textures under a light that moves with the camera, raking across them: the normal map bends it, the specular map shines in it':'As the game lights it')+'">'+t+'</button>').join('')+'</div>'+
+    h.push(wgEl('div',{class:'orisec'},'View'),wgEl('div',{class:'orirow mvSeg'},
+      [[0,'Lit'],[1,'Flat color'],[2,'Relief']].map(([k,t])=>
+        wgEl('button',{class:'btn sm'+(this.viewMode===k?' on':''),'data-view':k,title:
+          k===1?'Clay grey under a light that moves with the camera: the shape, and the relief the normal map puts in it':
+          k===2?'The textures under a light that moves with the camera, raking across them: the normal map bends it, the specular map shines in it':'As the game lights it'},t))),
 
-       /* The light the studio views use (Flat colour, Relief), as the old texture
-          viewer's lit material had it: where it comes from, round the view and above it,
-          and how strong it and the ambient are. */
-       '<div class="orisec">Light (Flat color, Relief)</div>'+
-       [['angle','Angle',-3.14,3.14,0.05],['elevation','Elevation',-1.5,1.5,0.05],['key','Light',0,4,0.05],['ambient','Ambient',0,2,0.05]].map(([k,t,lo,hi,st])=>
-         '<div class="orirow"><span class="k">'+t+'</span><span class="v"><input type="range" style="width:100%" data-light="'+k+'" min="'+lo+'" max="'+hi+'" step="'+st+'" value="'+this.light[k]+'"></span></div>').join('')+
-       '<div class="orisec">Maps</div><div id="mvMaps" class="from">…</div>'+
-       '<div class="orisec">Alpha</div><div class="orirow mvSeg">'+
-       [['file','As the file says'],['cutout','Cutout'],['opaque','Opaque']].map(([k,t])=>
-         '<button class="btn sm'+(this.alphaMode===k?' on':'')+'" data-alpha="'+k+'" title="'+
-         (k==='cutout'?'Every shape cut at half alpha, no blending: what a cutout texture keeps':
-          k==='opaque'?'No alpha at all: the whole of every quad':'Each shape as its NiAlphaProperty asks')+'">'+t+'</button>').join('')+'</div>'+
-       '<div class="orirow"><label class="sw sm"><input type="checkbox" id="mvCol"'+(this.showCol?' checked':'')+
-       '><span class="tr"></span></label><span class="v">Collision shape <span class="from" id="mvColN"></span></span></div>'+
-       '<div id="mvStats" class="from"></div>';
-    h+='<div class="orisec">Shapes</div><div id="mvShapes" class="from">…</div>';
-    h+='<div class="orisec">Textures</div><div id="mvTex" class="from">…</div>';
+      /* The light the studio views use (Flat colour, Relief), as the old texture
+         viewer's lit material had it: where it comes from, round the view and above it,
+         and how strong it and the ambient are. */
+      wgEl('div',{class:'orisec'},'Light (Flat color, Relief)'),
+      [['angle','Angle',-3.14,3.14,0.05],['elevation','Elevation',-1.5,1.5,0.05],['key','Light',0,4,0.05],['ambient','Ambient',0,2,0.05]].map(([k,t,lo,hi,st])=>
+        wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},t),wgEl('span',{class:'v'},
+          wgEl('input',{type:'range',style:'width:100%','data-light':k,min:lo,max:hi,step:st,value:this.light[k]})))),
+      wgEl('div',{class:'orisec'},'Maps'),wgEl('div',{id:'mvMaps',class:'from'},'…'),
+      wgEl('div',{class:'orisec'},'Alpha'),wgEl('div',{class:'orirow mvSeg'},
+        [['file','As the file says'],['cutout','Cutout'],['opaque','Opaque']].map(([k,t])=>
+          wgEl('button',{class:'btn sm'+(this.alphaMode===k?' on':''),'data-alpha':k,title:
+            k==='cutout'?'Every shape cut at half alpha, no blending: what a cutout texture keeps':
+            k==='opaque'?'No alpha at all: the whole of every quad':'Each shape as its NiAlphaProperty asks'},t))),
+      wgEl('div',{class:'orirow'},wgEl('label',{class:'sw sm'},wgEl('input',{type:'checkbox',id:'mvCol',checked:this.showCol}),wgEl('span',{class:'tr'})),
+        wgEl('span',{class:'v'},'Collision shape ',wgEl('span',{class:'from',id:'mvColN'}))),
+      wgEl('div',{id:'mvStats',class:'from'}),
+      wgEl('div',{class:'orisec'},'Shapes'),wgEl('div',{id:'mvShapes',class:'from'},'…'),
+      wgEl('div',{class:'orisec'},'Textures'),wgEl('div',{id:'mvTex',class:'from'},'…'));
     const cur=this.list[this.idx];
     if(cur && !cur.inspect) this.inspect(cur);
     if(cur && cur.inspect && cur.inspect.tree && cur.inspect.tree.length){
-      h+='<div class="orisec">Blocks'+(this.layout!=='one' && this.list.length>1? ' · '+escHtml(cur.label) : '')+'</div>'+
-         '<div id="mvTree" class="nifTree">'+this.treeHtml(cur.inspect.tree)+'</div>'+
-         '<div id="mvFields"></div>';
-      h+=this.drawOrderHtml(cur);
-      if(cur.edit) h+='<div class="orirow"><button class="btn sm" id="mvSave">Save edited .nif…</button>'+
-                     '<span class="from" id="mvSaveSt" style="margin-left:8px"></span></div>';
-      else if(cur.inspect.complete===false) h+='<div class="from">This mesh does not parse completely; read-only.</div>';
+      h.push(wgEl('div',{class:'orisec'},'Blocks'+(this.layout!=='one' && this.list.length>1? ' · '+cur.label : '')),
+        wgEl('div',{id:'mvTree',class:'nifTree'},this.treeEl(cur.inspect.tree)),
+        wgEl('div',{id:'mvFields'}),
+        this.drawOrderEl(cur));
+      if(cur.edit) h.push(wgEl('div',{class:'orirow'},wgEl('button',{class:'btn sm',id:'mvSave'},'Save edited .nif…'),
+                     wgEl('span',{class:'from',id:'mvSaveSt',style:'margin-left:8px'})));
+      else if(cur.inspect.complete===false) h.push(wgEl('div',{class:'from'},'This mesh does not parse completely; read-only.'));
     }
-    b.innerHTML=h;
+    wgSet(b, h);
     const tr=b.querySelector('#mvTree');
     if(tr) tr.onclick=e=>{ const li=e.target.closest('[data-bi]'); if(li) this.select(+li.dataset.bi); };
     const sv=b.querySelector('#mvSave'); if(sv) sv.onclick=()=>this.save();
@@ -194,49 +193,48 @@ const WgMeshView={
       per triangle, 0.5 the best a grid can do, 3 the worst), the vertex fetch (bytes read
       over the buffer, 1 the best) and overdraw (pixels shaded over pixels covered, from
       the three axes). With `edit`, Optimize queues the reorder as an edit; Save writes it. */
-  drawOrderHtml(cur){
+  drawOrderEl(cur){
     const rows=(cur.inspect && cur.inspect.draw_order)||[];
-    if(!rows.length) return '';
+    if(!rows.length) return [];
     const n=v=>(v==null||!isFinite(v))? '—' : (+v).toFixed(2);
     const pair=(e,k)=>{
       const a=e.before&&e.before[k], b=e.after&&e.after[k];
       if(e.skipped) return n(a);
-      const cls=b<a-1e-6? ' class="good"' : '';
-      return n(a)+' → <b'+cls+'>'+n(b)+'</b>';
+      return [n(a)+' → ', wgEl('b',{class:b<a-1e-6? 'good' : null},n(b))];
     };
     const can=rows.some(e=>!e.skipped);
-    let h='<div class="orisec" title="How the GPU will work through each shape. Optimize puts the triangles and vertices in the order it draws fastest (as greatness7\'s Blender exporter does); the picture does not change.">Draw order</div>'+
-      '<table class="edT mvOrder"><thead><tr><th>Shape</th><th title="Vertices shaded per triangle (lower is better)">Cache</th>'+
-      '<th title="Bytes read over the vertex buffer\'s size (1 is best)">Fetch</th><th title="Pixels shaded over pixels covered (1 is best)">Overdraw</th></tr></thead><tbody>';
-    for(const e of rows){
-      const name=(e.shapes&&e.shapes.length? e.shapes.join(', ') : 'block '+e.block);
-      h+='<tr title="block '+e.block+' · '+e.vertices+' vertices, '+e.triangles+' triangles'+
-        (e.unused_vertices? ' · '+e.unused_vertices+' not used by any triangle (kept, at the end)' : '')+'">'+
-        '<td>'+escHtml(name)+(e.skipped? ' <span class="from">('+escHtml(e.skipped)+')</span>' : '')+'</td>'+
-        '<td>'+pair(e,'acmr')+'</td><td>'+pair(e,'overfetch')+'</td><td>'+pair(e,'overdraw')+'</td></tr>';
-    }
-    h+='</tbody></table>';
+    const h=[wgEl('div',{class:'orisec',title:'How the GPU will work through each shape. Optimize puts the triangles and vertices in the order it draws fastest (as greatness7\'s Blender exporter does); the picture does not change.'},'Draw order'),
+      wgEl('table',{class:'edT mvOrder'},
+        wgEl('thead',null,wgEl('tr',null,wgEl('th',null,'Shape'),wgEl('th',{title:'Vertices shaded per triangle (lower is better)'},'Cache'),
+          wgEl('th',{title:'Bytes read over the vertex buffer\'s size (1 is best)'},'Fetch'),wgEl('th',{title:'Pixels shaded over pixels covered (1 is best)'},'Overdraw'))),
+        wgEl('tbody',null,rows.map(e=>{
+          const name=(e.shapes&&e.shapes.length? e.shapes.join(', ') : 'block '+e.block);
+          return wgEl('tr',{title:'block '+e.block+' · '+e.vertices+' vertices, '+e.triangles+' triangles'+
+            (e.unused_vertices? ' · '+e.unused_vertices+' not used by any triangle (kept, at the end)' : '')},
+            wgEl('td',null,name,e.skipped? [' ', wgEl('span',{class:'from'},'('+e.skipped+')')] : null),
+            wgEl('td',null,pair(e,'acmr')),wgEl('td',null,pair(e,'overfetch')),wgEl('td',null,pair(e,'overdraw')));
+        })))];
     // Asset checks: triangles that draw nothing, and ones drawn twice.
     const bad=rows.filter(e=>e.degenerate||e.duplicate);
-    if(bad.length) h+='<div class="hint warn" style="padding:4px 6px" title="Degenerate: a corner used twice, or three corners in a line, so the triangle has no area and draws nothing. Duplicate: the same corners in the same winding as another triangle, drawn twice (a back face, the same corners wound the other way, is not counted).">'+
-      bad.map(e=>{
+    if(bad.length) h.push(wgEl('div',{class:'hint warn',style:'padding:4px 6px',title:'Degenerate: a corner used twice, or three corners in a line, so the triangle has no area and draws nothing. Duplicate: the same corners in the same winding as another triangle, drawn twice (a back face, the same corners wound the other way, is not counted).'},
+      bad.map((e,i)=>{
         const name=(e.shapes&&e.shapes.length? e.shapes.join(', ') : 'block '+e.block), say=[];
         if(e.degenerate) say.push(e.degenerate+' degenerate');
         if(e.duplicate) say.push(e.duplicate+' duplicate');
-        return escHtml(name)+': '+say.join(', ')+' triangle'+((e.degenerate||0)+(e.duplicate||0)===1?'':'s');
-      }).join('<br>')+'</div>';
-    if(cur.edit && can) h+='<div class="orirow"><button class="btn sm'+(this.pending.optimize?' on':'')+'" id="mvOpt" '+
-      'title="Queue the new order as an edit; Save writes it. Only the shapes it improves are changed.">Optimize draw order</button></div>';
-    else if(!can) h+='<div class="from">Nothing to gain: every shape is in good order or cannot be reordered.</div>';
+        return [i? wgEl('br') : null, name+': '+say.join(', ')+' triangle'+((e.degenerate||0)+(e.duplicate||0)===1?'':'s')];
+      })));
+    if(cur.edit && can) h.push(wgEl('div',{class:'orirow'},wgEl('button',{class:'btn sm'+(this.pending.optimize?' on':''),id:'mvOpt',
+      title:'Queue the new order as an edit; Save writes it. Only the shapes it improves are changed.'},'Optimize draw order')));
+    else if(!can) h.push(wgEl('div',{class:'from'},'Nothing to gain: every shape is in good order or cannot be reordered.'));
     return h;
   },
 
   /** The block tree as nested lists: index, type, name, note. */
-  treeHtml(nodes){
-    return '<ul>'+nodes.map(n=>'<li><div class="nb" data-bi="'+n.index+'"><span class="ix">'+n.index+'</span> '+
-      '<span class="ty">'+escHtml(n.type)+'</span>'+(n.name? ' <span class="nm">'+escHtml(n.name)+'</span>' : '')+
-      (n.note? ' <span class="no">'+escHtml(n.note)+'</span>' : '')+'</div>'+
-      (n.children && n.children.length? this.treeHtml(n.children) : '')+'</li>').join('')+'</ul>';
+  treeEl(nodes){
+    return wgEl('ul',null,nodes.map(n=>wgEl('li',null,wgEl('div',{class:'nb','data-bi':n.index},wgEl('span',{class:'ix'},n.index),' ',
+      wgEl('span',{class:'ty'},n.type),n.name? [' ',wgEl('span',{class:'nm'},n.name)] : null,
+      n.note? [' ',wgEl('span',{class:'no'},n.note)] : null),
+      n.children && n.children.length? this.treeEl(n.children) : null)));
   },
 
   /** Selects block `bi`: its fields below the tree, editable ones as inputs when editing. */

@@ -385,6 +385,11 @@
   (`41_wg_meshview.js`). Field names and values, shape names, texture paths and errors are text now.
   `meshview_dom.test.js` (new), 20 golden files. 30 places -> 20 (four converted here, five in 51, one marked).
   `boot.js` not run here.
+- **Slice 53: the mesh viewer's panel builds its markup with calls** (`41_wg_meshview.js` `panel`; `treeHtml` and
+  `drawOrderHtml` became `treeEl` and `drawOrderEl`). Version labels, paths, block types and names, notes and skip
+  reasons are text now. 12 golden files (`mvp_*`). The old draw-order row's title left a block's index and counts
+  unescaped; they are numbers from the engine, not reachable from a mod (as D9 b). `41_wg_meshview.js` is finished;
+  20 places -> 19.
 
 ### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/r11.md` to `r20.md`)
 
