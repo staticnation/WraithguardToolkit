@@ -1793,18 +1793,18 @@ const WgScripts={
     const by=new Map();
     for(const it of this.inst.values()) by.set(it.script, (by.get(it.script)||0)+1);
     const bad=[...this.parsed].filter(([,p])=>p.error && p.error!=='loading').map(([k])=>k);
-    box.innerHTML=(this.inst.size+' object'+(this.inst.size===1?'':'s')+' with scripts, '+this.globalRun.size+' global script'+(this.globalRun.size===1?'':'s')+
-      ' ('+escHtml([...this.globalRun.keys()].slice(0, 8).join(', '))+(this.globalRun.size>8? '…' : '')+'). ')+
-      (this.disabled.size? this.disabled.size+' disabled. ' : '')+(this.moved.size? this.moved.size+' moved. ' : '')+(this.placed.length? this.placed.length+' placed. ' : '')+
-      (bad.length? '<br>Not run: '+escHtml(bad.slice(0, 6).join(', ')) : '');
+    wgSet(box, (this.inst.size+' object'+(this.inst.size===1?'':'s')+' with scripts, '+this.globalRun.size+' global script'+(this.globalRun.size===1?'':'s')+
+      ' ('+[...this.globalRun.keys()].slice(0, 8).join(', ')+(this.globalRun.size>8? '…' : '')+'). ')+
+      (this.disabled.size? this.disabled.size+' disabled. ' : '')+(this.moved.size? this.moved.size+' moved. ' : '')+(this.placed.length? this.placed.length+' placed. ' : ''),
+      bad.length? [wgEl('br'), 'Not run: '+bad.slice(0, 6).join(', ')] : null);
     if(typeof WgLua==='object'){
       const st=WgLua.status(), n=x=>x+' ';
-      box.innerHTML+='<br>'+(st? 'OpenMW Lua on '+escHtml(WgLua.backend.replace(/ - .*/, ''))+': '+n(st.global)+'global, '+n(st.player)+'player and '+st['local']+' object script'+(st['local']===1?'':'s')+(st.mwse? ', '+st.mwse+' MWSE mod'+(st.mwse===1?'':'s') : '')+(st.timers? ', '+st.timers+' timer'+(st.timers===1?'':'s')+' waiting' : '')+'.'+
-        (st.failing && st.failing.length? ' Failing: '+escHtml([].concat(st.failing).slice(0, 6).join(', ')) : '')+(WgLua.note? ' '+escHtml(WgLua.note) : '') :
-        'OpenMW Lua: '+escHtml(WgLua.note||(WgLua.running? 'starting…' : 'not running.')));
+      box.append(wgEl('br'), st? 'OpenMW Lua on '+WgLua.backend.replace(/ - .*/, '')+': '+n(st.global)+'global, '+n(st.player)+'player and '+st['local']+' object script'+(st['local']===1?'':'s')+(st.mwse? ', '+st.mwse+' MWSE mod'+(st.mwse===1?'':'s') : '')+(st.timers? ', '+st.timers+' timer'+(st.timers===1?'':'s')+' waiting' : '')+'.'+
+        (st.failing && st.failing.length? ' Failing: '+[].concat(st.failing).slice(0, 6).join(', ') : '')+(WgLua.note? ' '+WgLua.note : '') :
+        'OpenMW Lua: '+(WgLua.note||(WgLua.running? 'starting…' : 'not running.')));
       let dir=''; try{ dir=localStorage.getItem('wgOpenMWDir')||''; }catch(_){ }
-      box.innerHTML+=' <button class="btn sm" id="wgScrOmw" title="The OpenMW folder (the one with openmw.exe): its LuaJIT runs the scripts and its built-in scripts (AI, activation, music, combat) run with them'+(dir? '. Now: '+escHtml(dir) : '')+'">OpenMW folder…</button>'+
-        (WgLua.resources? ' <span class="hint">Built-ins from '+escHtml(WgLua.resources)+'</span>' : '');
+      box.append(' ', wgEl('button',{class:'btn sm',id:'wgScrOmw',title:'The OpenMW folder (the one with openmw.exe): its LuaJIT runs the scripts and its built-in scripts (AI, activation, music, combat) run with them'+(dir? '. Now: '+dir : '')},'OpenMW folder…'),
+        ...(WgLua.resources? [' ', wgEl('span',{class:'hint'},'Built-ins from '+WgLua.resources)] : []));
       const ob=box.querySelector('#wgScrOmw'); if(ob) ob.onclick=()=>WgLua.chooseOpenMW();
     }
     const ab=this._el.querySelector('#wgScrActors');
@@ -1818,10 +1818,10 @@ const WgScripts={
         let what=A.dead? 'dead' : A.combat? 'fighting '+(A.combat.player? 'the player' : A.combat.id) : A.ai && !A.ai.done? AIN[A.ai.kind]+(A.ai.who? ' '+(A.ai.who.player? 'the player' : A.ai.who.id) : '') : A.ai? A.ai.kind+' done' : '';
         if(A.ai && !A.ai.done && A.ai.kind==='wander') what+=' '+Math.round(A.ai.range)+(A._state? ' ('+A._state+')' : '');
         if(A.ai){ const r=this.refOf(A.t), p=this.posOf(A.t); if(r && r.pos) what+=', moved '+Math.round(Math.hypot(p[0]-r.pos[0], p[1]-r.pos[1]))+(App._liveRefs && App._liveRefs.has(A.key)? '' : ' (not drawn live)'); }
-        return '<div>'+escHtml(A.id)+(A.tag==='CONT'? '' : ': '+Math.max(0, Math.round(A.hp))+'/'+Math.round(A.max[0])+' health')+(what? ', '+escHtml(what) : '')+
-          (A.anim? ', playing '+escHtml(A.anim.group) : '')+(A.spells && A.spells.size? ', '+A.spells.size+' spell'+(A.spells.size===1? '' : 's') : '')+(A.items.size? ', carries '+A.items.size+' kinds' : '')+'</div>';
+        return wgEl('div',null,A.id+(A.tag==='CONT'? '' : ': '+Math.max(0, Math.round(A.hp))+'/'+Math.round(A.max[0])+' health')+(what? ', '+what : '')+
+          (A.anim? ', playing '+A.anim.group : '')+(A.spells && A.spells.size? ', '+A.spells.size+' spell'+(A.spells.size===1? '' : 's') : '')+(A.items.size? ', carries '+A.items.size+' kinds' : ''));
       });
-      ab.innerHTML=rows.join('')||'None yet: an actor is listed once a script asks about it.';
+      wgSet(ab, rows.length? rows : 'None yet: an actor is listed once a script asks about it.');
     }
     const pa=this.actors.get('player');
     if(pa && this._el.querySelector('#wgScrPlayer [data-pf="hp"]') && Math.round(+this._el.querySelector('#wgScrPlayer [data-pf="hp"]').value)!==Math.round(pa.hp)) this.drawPlayer();
@@ -1830,10 +1830,14 @@ const WgScripts={
   drawPlayer(){
     const box=this._el && this._el.querySelector('#wgScrPlayer'); if(!box || box.contains(document.activeElement)) return;
     const A=this.actorOf({player:true});
-    box.innerHTML='<div class="orirow"><span class="k">Health / magicka / fatigue</span><span class="v">'+
-      ['hp','mp','fp'].map(f=>'<input class="fld" type="number" data-pf="'+f+'" value="'+Math.round(A[f])+'" style="width:52px">').join(' ')+'</span></div>'+
-      '<div class="orirow"><span class="k">Carries</span><span class="v"><input class="fld" id="wgScrPItem" placeholder="Item id" style="width:110px"> <input class="fld" type="number" id="wgScrPN" value="1" style="width:52px"> <button class="btn sm" id="wgScrPAdd">Set</button></span></div>'+
-      '<div class="hint">'+([...A.items].map(([k, n])=>escHtml(k)+' ×'+n).join(' · ')||'Nothing.')+(A.dead? ' <b>Dead.</b>' : '')+'</div>';
+    wgSet(box,
+      wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},'Health / magicka / fatigue'),wgEl('span',{class:'v'},
+        ['hp','mp','fp'].map((f,i)=>[i? ' ' : null, wgEl('input',{class:'fld',type:'number','data-pf':f,value:String(Math.round(A[f])),style:'width:52px'})]))),
+      wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},'Carries'),wgEl('span',{class:'v'},
+        wgEl('input',{class:'fld',id:'wgScrPItem',placeholder:'Item id',style:'width:110px'}),' ',
+        wgEl('input',{class:'fld',type:'number',id:'wgScrPN',value:'1',style:'width:52px'}),' ',
+        wgEl('button',{class:'btn sm',id:'wgScrPAdd'},'Set'))),
+      wgEl('div',{class:'hint'},[...A.items].map(([k, n])=>k+' ×'+n).join(' · ')||'Nothing.',A.dead? [' ',wgEl('b',null,'Dead.')] : null));
     box.querySelectorAll('[data-pf]').forEach(i=>i.onchange=()=>{ A[i.dataset.pf]=+i.value||0; if(A.dead && A.hp>0) A.dead=false; });
     box.querySelector('#wgScrPAdd').onclick=()=>{
       const id=(box.querySelector('#wgScrPItem').value||'').trim().toLowerCase(); if(!id) return;
@@ -1849,8 +1853,8 @@ const WgScripts={
     const m=this.msg;
     box.hidden=!m;
     if(!m){ box.innerHTML=''; return; }
-    box.innerHTML='<div class="orisec">'+escHtml(m.run.script)+' asks</div><div style="margin:4px 0">'+escHtml(m.text)+'</div>'+
-      m.buttons.map((b, i)=>'<button class="btn sm'+(i? '' : ' pri')+'" data-b="'+i+'">'+escHtml(b)+'</button>').join(' ');
+    wgSet(box, wgEl('div',{class:'orisec'},m.run.script+' asks'), wgEl('div',{style:'margin:4px 0'},m.text),
+      m.buttons.map((b, i)=>[i? ' ' : null, wgEl('button',{class:'btn sm'+(i? '' : ' pri'),'data-b':i},b)]));
     box.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>this.choose(+b.dataset.b));
   },
   choose(i){
@@ -1877,6 +1881,6 @@ const WgScripts={
   drawLogNow(){
     const box=this._el && this._el.querySelector('#wgScrLog'); if(!box) return;
     const col={do:'', warn:'color:var(--warn)', error:'color:var(--err)', skip:'opacity:0.6'};
-    box.innerHTML=this.log.slice(-200).reverse().map(l=>'<div style="'+(col[l.kind]||'')+'">'+escHtml(l.script)+': '+escHtml(l.text)+(l.n>1? ' <span class="hint">×'+l.n+'</span>' : '')+'</div>').join('');
+    wgSet(box, this.log.slice(-200).reverse().map(l=>wgEl('div',{style:col[l.kind]||''},l.script+': '+l.text,l.n>1? [' ',wgEl('span',{class:'hint'},'×'+l.n)] : null)));
   },
 };

@@ -331,6 +331,36 @@
   `CREDITS.md`); `deny.toml` allows `Unicode-DFS-2016`, the data license of its dependency finl_unicode. `Cargo.lock`
   gains nine packages and nothing else changes in it. `boot.js` and the app build not run here.
 
+- **Slice 45: the Help page's Markdown takes the extensions that add and do not take away** (`toolscore/src/docs.rs`,
+  `62_wg_help.js`). Switched on in comrak, each with a kind in the tree, in the JSON and in the page's builder:
+  alerts (`> [!NOTE]`, with a title of the document's own or the kind's), footnotes and inline footnotes (numbered in
+  the order first mentioned, written last, each with its way back), definition lists, highlight (`==x==`), subscript
+  (`~x~`) and superscript (`^x^`), math written in backticks (`$` + backtick + `x` + backtick + `$`, shown as its source: nothing
+  typesets it), wiki links (`[[README]]` is the document `README.md`, `[[README#top|the read me]]`), multi-line quotes
+  (`>>>`), front matter (read and not shown) and CJK-friendly emphasis. Measured first against the 40 Markdown files
+  in the repository and against plain text that uses each one's characters: **left off, with the reason in
+  `options()`**: `insert` (`++x++`: it turns `**+ New**` into literal asterisks), `math_dollars` (`$PATH, ($a)` and
+  `*$x*` became maths), `underline` (`__x__` is strong in CommonMark), spoiler, greentext, subtext, shortcodes, grid
+  tables, block directives, header-id prefixes, the Obsidian and Phoenix ones and every `attributes` extension (a
+  document must not set an element's attributes). `^` and `~` pair up, so a caret or tilde in plain text is written
+  `\^` or `\~` (a Rust test holds that). The three shipped documents read the same with the extensions on as with
+  GitHub's four alone (`options_leave_the_shipped_documents_alone`), the page takes an alert's kind from five words
+  and a footnote's number from a whole number, and a tree with a kind it does not know is skipped, as before.
+  `help_body_dom.test.js`: the sample grew at its end, so `hb_doc` begins as it did (its first 16 nodes are the old
+  golden file's), and `hb_ext2` holds the new kinds with hostile and malformed values; the other four golden files
+  are unchanged. No new dependency; `Cargo.lock` unchanged. The Rust tests of `docs.rs` were run in the workspace
+  (13 pass, clippy clean); `cargo deny` and the app build were not.
+- **Slice 46: the Scripts panel's message box, log, player box and live summary build their markup with calls**
+  (`73_wg_scripts.js` `drawMsg`, `drawLogNow`, `drawPlayer`, `drawLive`). A script's name, the text it shows, the
+  items the player carries, an actor's id and the animation it plays, the OpenMW Lua line (its backend, note, failing
+  scripts and resource folder) and the folder the person chose were written into the markup with `escHtml`; they are
+  text and attribute values now. None of these had a test: `scripts_dom.test.js` (new) holds 18 golden files made on
+  the string-built code and unchanged by the conversion (a message with one and with three buttons, the log with
+  every kind of line and its 200-line cap, the player with and without items and dead, the summary in each state, no
+  Lua, Lua off and starting, the actors and their 40-actor cap), the ten hostile strings in every one of those
+  places, and the wiring (a button chooses, a field sets, Set carries or drops an item). Six places leave the
+  baseline. The Which list and the state panel stay for the next slice. `boot.js` not run here.
+
 ## 5.0.7
 
 ### Fixed
@@ -744,6 +774,37 @@
   (`editor_ui_dom.test.js`; eleven failures on the old code), and with them as the preview card's placed count
   and as Workflow's engine counts and script line (`workflow_dom.test.js`; 33 failures on the string-built boxes),
   which slices 6 and 7 made text. One place leaves the baseline (155 -> 154; the ledger is 10 of 150).
+
+- **Slice 9 (A of the record and reference dialogs' section chain, D6): the build summary builds its markup with
+  calls** (`50_wg_editor_build.js` `drawBuild`: the hint, the carries table, "Where it goes" with its select, input,
+  chips and radios, and the state line). `WgUI.sectionsEl` (nodes) and the node `sectionBar` stand beside the string
+  forms `sectionsHtml` and `sectionBarHtml`, which the record and reference dialogs still called until slices 10 and
+  12. `build_dom.test.js` gained 10 golden files (`build_draw_*`, made on the string code) and `sections_dom.test.js`
+  holds the string-versus-node oracle and the wiring. One place leaves the baseline.
+- **Slice 10 (B of the section chain): the reference dialog builds its markup with calls** (`50_wg_editor_ref.js`
+  `drawRef`: header rows, hints, the field table with its rows, vec rows and nudge buttons, bool, grid, number and
+  text inputs; `doorInputs`: checkbox, datalist, number inputs, buttons), on `WgUI.sectionsEl` and the node
+  `sectionBar`. `ref_dom.test.js` holds 22 golden files (`ref_*`, made on the string code: ordinary, warning and
+  queued, a door with and without a destination, a door without cells, a new reference, every field shape, the
+  hostile strings) and the wiring checks. A field's path was written into `data-rpath` unescaped (paths are names
+  the engine fixes, so a mod cannot reach it); the DOM holds it whole. The message sink in `openRef` was left. One
+  place leaves the baseline.
+- **Slice 11 (C1 of the section chain): the record dialog's inputs and forms exist as nodes** (`Editor.inputEl`: the
+  checkbox, select, box, input with range, step, `maxlength` and datalist, list and group note; `listTableEl`: the
+  head, the per-cell range marks, the 300-row cut, Add and remove; `fieldRowsEl`; `WgForms.el`: every part shape),
+  beside the string builders that `drawRecord` still called, so no baseline place was converted yet.
+  `record_dom.test.js` holds 108 golden files (`rec_*`, made on the string code: every field shape, read-only,
+  hostile, ranges, long lists, all 23 forms, queued and read-only forms) and the oracle that compared string and node
+  over them. Kept as the old code had it: the HTML parser dropped one newline that began a text box's text, so
+  `inputEl` does the same. A list column's name was written into `data-c` unescaped (names the engine fixes, so a
+  mod cannot reach it); the node builder holds it whole.
+- **Slice 12 (C2 of the section chain, the last of it): the record dialog's frame builds its markup with calls, and
+  the string builders are gone** (`50_wg_editor_record.js` `drawRecord`: the Defined-in row, the whole, new, lossy
+  and kept hints, the button row, the copy and rename row, the `.edAllFields` wrapper with its summary, the `INFO`
+  result div), set with one `wgSet`. Deleted, with no caller left: `Editor.input`, `listTable`, `fieldRows`,
+  `WgForms.html`, `WgUI.sectionsHtml` and `WgUI.sectionBarHtml`. `record_dom.test.js` and `sections_dom.test.js`
+  lose their string-versus-node halves and keep the node-only checks; the 108 `rec_*` golden files and every other
+  golden file are unchanged. One place leaves the baseline.
 
 ## 5.0.6
 

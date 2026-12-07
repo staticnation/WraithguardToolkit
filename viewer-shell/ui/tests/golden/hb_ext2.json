@@ -1,0 +1,581 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "src"
+  },
+  "c": [
+   "C:\\Program Files\\Wraith\\QUICKSTART.md"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Note"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-tip"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-important"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Important"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-warning"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-caution"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Caution"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Note"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Note"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-tip"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Tip"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-tip"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Tip"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "dl",
+  "c": [
+   {
+    "t": "dt",
+    "c": [
+     "<b data-hostile=\"1\">x</b>",
+     {
+      "t": "mark",
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "no term"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dt",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "dl"
+ },
+ {
+  "t": "dl"
+ },
+ {
+  "t": "p",
+  "c": [
+   {
+    "t": "mark",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "sup",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "sub",
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "math"
+    },
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "math"
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "math"
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "math"
+    },
+    "c": [
+     "42"
+    ]
+   },
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-1",
+       "id": "fnref-1"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-1",
+       "id": "fnref-1-2"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-2",
+       "id": "fnref-2"
+      },
+      "c": [
+       "2"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-1",
+       "id": "fnref-1-3"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "section",
+  "a": {
+   "class": "footnotes"
+  },
+  "c": [
+   {
+    "t": "hr"
+   },
+   {
+    "t": "ol",
+    "c": [
+     {
+      "t": "li",
+      "a": {
+       "id": "fn-1",
+       "value": "1"
+      },
+      "c": [
+       {
+        "t": "p",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "fnback",
+         "href": "#fnref-1",
+         "title": "Back to the text"
+        },
+        "c": [
+         "↩"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "li",
+      "a": {
+       "id": "fn-2",
+       "value": "2"
+      },
+      "c": [
+       {
+        "t": "p",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "fnback",
+         "href": "#fnref-2",
+         "title": "Back to the text"
+        },
+        "c": [
+         "↩"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "li",
+      "a": {
+       "id": "fn-3",
+       "value": "3"
+      },
+      "c": [
+       {
+        "t": "a",
+        "a": {
+         "class": "fnback",
+         "href": "#fnref-3",
+         "title": "Back to the text"
+        },
+        "c": [
+         "↩"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "section",
+  "a": {
+   "class": "footnotes"
+  },
+  "c": [
+   {
+    "t": "hr"
+   },
+   {
+    "t": "ol"
+   }
+  ]
+ },
+ {
+  "t": "section",
+  "a": {
+   "class": "footnotes"
+  },
+  "c": [
+   {
+    "t": "hr"
+   },
+   {
+    "t": "ol"
+   }
+  ]
+ }
+]

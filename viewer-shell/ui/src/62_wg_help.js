@@ -76,6 +76,15 @@ const WgHelp={
 #wgHP main th,#wgHP main td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 #wgHP main th{background:var(--bg3)}
 #wgHP main hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+#wgHP main mark{background:var(--warn);color:var(--bg);padding:0 .2em;border-radius:2px}
+#wgHP main .math{font-family:var(--mono);font-style:italic}
+#wgHP main .alert{margin:1em 0;padding:4px 14px;background:var(--bg3);border-left:4px solid var(--ac);border-radius:3px}
+#wgHP main .alert-title{font-weight:600;margin:.4em 0 .2em}
+#wgHP main .alert-tip{border-left-color:var(--ac2)}#wgHP main .alert-important{border-left-color:var(--info)}
+#wgHP main .alert-warning{border-left-color:var(--warn)}#wgHP main .alert-caution{border-left-color:var(--err)}
+#wgHP main dt{font-weight:600;margin-top:.7em}#wgHP main dd{margin:.2em 0 .2em 1.8em}
+#wgHP main .footnotes{margin-top:2em;font-size:.92em;color:var(--tx2)}#wgHP main .footnotes hr{border:0;border-top:1px solid var(--line)}
+#wgHP main sup.fnref a,#wgHP main a.fnback{text-decoration:none}
 #wgHP main li.task{list-style:none;margin-left:-1.3em}
 #wgHP main li.task input{margin-right:.5em;vertical-align:middle}
 #wgHP main img{max-width:100%}`;
@@ -102,6 +111,7 @@ const WgHelp={
     try{
       const d=await Engine.call('help_doc',{name, dirs:this.dirs()});
       this.doc=name;
+      this._fnrefs={};
       wgSet($('#hpMain'), wgEl('div',{class:'src'},d.path), this.blocks(d.blocks));
       this.drawSide(d);
       const box=$('#hpDoc');
@@ -114,13 +124,16 @@ const WgHelp={
      the page makes an element for each kind it knows and for nothing else, so a document cannot carry markup.
      Blocks: h (level, id), p, pre, hr, quote, ul / ol (li with its words `c` and its blocks `n`, `check` on a task
      item, `start` on an ordered list), table (`align` per column). Inline: a string, code, strong, em, del, a
-     (href), img (src, alt), br. */
+     (href), img (src, alt), br, mark, sup, sub, math (s), fnref (n). More blocks: alert (kind, title),
+     dl (terms with their details), footnotes (numbered notes, last). */
   _hrefOk(h){
     // The same rule as the engine's (`safe_href`), kept as a second line: http, https, mailto, a `#`, or a
     // relative path; any other scheme is not a link.
     const low=String(h==null? '' : h).trim().toLowerCase();
     return /^(https?:\/\/|mailto:|#)/.test(low) || !low.split('/')[0].includes(':');
   },
+  _fnrefs:{},
+  _fnNumber(x){ const k=Math.round(+x); return Number.isFinite(k) && k>=1 && k<=9999? k : null; },
   inl(list){
     if(!Array.isArray(list)) return typeof list==='string'? list : null;
     return list.map(n=>{
@@ -133,6 +146,16 @@ const WgHelp={
         case 'em': return wgEl('em',null,kids());
         case 'del': return wgEl('del',null,kids());
         case 'br': return wgEl('br');
+        case 'mark': return wgEl('mark',null,kids());
+        case 'sup': return wgEl('sup',null,kids());
+        case 'sub': return wgEl('sub',null,kids());
+        case 'math': return wgEl('span',{class:'math'},String(n.s==null? '' : n.s));
+        case 'fnref': {
+          // the numbers of the notes: ids made here from a number, never from the document's words
+          const k=this._fnNumber(n.n); if(k==null) return null;
+          const seen=this._fnrefs[k]=(this._fnrefs[k]||0)+1;
+          return wgEl('sup',{class:'fnref'},wgEl('a',{href:'#fn-'+k,id:'fnref-'+k+(seen>1? '-'+seen : '')},String(k)));
+        }
         case 'a': return this._hrefOk(n.href)? wgEl('a',{href:String(n.href)},kids()) : kids();
         case 'img': return this._hrefOk(n.src)? wgEl('img',{src:String(n.src),alt:String(n.alt==null? '' : n.alt)}) : String(n.alt==null? '' : n.alt);
         default: return null;
@@ -160,6 +183,20 @@ const WgHelp={
         return wgEl(b.t,{start:b.t==='ol' && Number.isFinite(start) && start>=0 && start!==1? String(start) : null},
           Array.isArray(b.c)? b.c.map(it=> it && it.t==='li'? li(it) : (it && (it.t==='ul' || it.t==='ol')? this.block(it, depth+1) : null)) : null);
       }
+      case 'alert': {
+        const names={note:'Note',tip:'Tip',important:'Important',warning:'Warning',caution:'Caution'};
+        const kind=Object.prototype.hasOwnProperty.call(names,b.kind)? b.kind : 'note';
+        return wgEl('div',{class:'alert alert-'+kind},wgEl('p',{class:'alert-title'},typeof b.title==='string' && b.title? b.title : names[kind]),this.blocks(b.c, depth+1));
+      }
+      case 'dl':
+        return wgEl('dl',null,Array.isArray(b.c)? b.c.map(it=> it && typeof it==='object'? [
+          Array.isArray(it.term) && it.term.length? wgEl('dt',null,this.inl(it.term)) : null,
+          Array.isArray(it.details)? it.details.map(d=>wgEl('dd',null,this.blocks(d, depth+1))) : null] : null) : null);
+      case 'footnotes':
+        return wgEl('section',{class:'footnotes'},wgEl('hr'),wgEl('ol',null,Array.isArray(b.c)? b.c.map(f=>{
+          const k=this._fnNumber(f && f.n); if(k==null) return null;
+          return wgEl('li',{id:'fn-'+k,value:k},this.blocks(f.c, depth+1),' ',wgEl('a',{href:'#fnref-'+k,class:'fnback',title:'Back to the text'},'\u21A9'));
+        }) : null));
       case 'table': {
         // a column's alignment: only these three words are taken, whatever the tree says
         const al=i=>{ const a=Array.isArray(b.align)? b.align[i] : null; return a==='left' || a==='center' || a==='right'? 'text-align:'+a : null; };

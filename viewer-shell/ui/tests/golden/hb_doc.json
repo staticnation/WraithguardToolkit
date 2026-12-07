@@ -473,5 +473,334 @@
   "c": [
    "Last paragraph, with a bad link and a bad img, and <b>raw html</b> shown as text."
   ]
+ },
+ {
+  "t": "h2",
+  "a": {
+   "id": "section-three"
+  },
+  "c": [
+   "Section three"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-note"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Note"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "A note, with ",
+     {
+      "t": "strong",
+      "c": [
+       "bold"
+      ]
+     },
+     " inside."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "alert alert-warning"
+  },
+  "c": [
+   {
+    "t": "p",
+    "a": {
+     "class": "alert-title"
+    },
+    "c": [
+     "Mind the gap"
+    ]
+   },
+   {
+    "t": "p",
+    "c": [
+     "A warning with a title of its own."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "Water is H",
+   {
+    "t": "sub",
+    "c": [
+     "2"
+    ]
+   },
+   "O, area is m",
+   {
+    "t": "sup",
+    "c": [
+     "2"
+    ]
+   },
+   " and ",
+   {
+    "t": "mark",
+    "c": [
+     "this is marked"
+    ]
+   },
+   "; the formula ",
+   {
+    "t": "span",
+    "a": {
+     "class": "math"
+    },
+    "c": [
+     "a^2 + b^2 = c^2"
+    ]
+   },
+   " is shown as written, and so is"
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "dl",
+  "c": [
+   {
+    "t": "dt",
+    "c": [
+     "Term one"
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "its definition"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "and another"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "dt",
+    "c": [
+     "Term two"
+    ]
+   },
+   {
+    "t": "dd",
+    "c": [
+     {
+      "t": "p",
+      "c": [
+       "a second definition"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "p",
+  "c": [
+   "Read the ",
+   {
+    "t": "a",
+    "a": {
+     "href": "QUICKSTART.md"
+    },
+    "c": [
+     "QUICKSTART"
+    ]
+   },
+   " or the ",
+   {
+    "t": "a",
+    "a": {
+     "href": "README.md#top"
+    },
+    "c": [
+     "read me"
+    ]
+   },
+   ". A footnote",
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-1",
+       "id": "fnref-1"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   ", and another",
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-2",
+       "id": "fnref-2"
+      },
+      "c": [
+       "2"
+      ]
+     }
+    ]
+   },
+   ", and the first again",
+   {
+    "t": "sup",
+    "a": {
+     "class": "fnref"
+    },
+    "c": [
+     {
+      "t": "a",
+      "a": {
+       "href": "#fn-1",
+       "id": "fnref-1-2"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   },
+   "."
+  ]
+ },
+ {
+  "t": "blockquote",
+  "c": [
+   {
+    "t": "p",
+    "c": [
+     "A quote over several lines."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "section",
+  "a": {
+   "class": "footnotes"
+  },
+  "c": [
+   {
+    "t": "hr"
+   },
+   {
+    "t": "ol",
+    "c": [
+     {
+      "t": "li",
+      "a": {
+       "id": "fn-1",
+       "value": "1"
+      },
+      "c": [
+       {
+        "t": "p",
+        "c": [
+         "The first note, with ",
+         {
+          "t": "code",
+          "c": [
+           "code"
+          ]
+         },
+         "."
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "fnback",
+         "href": "#fnref-1",
+         "title": "Back to the text"
+        },
+        "c": [
+         "↩"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "li",
+      "a": {
+       "id": "fn-2",
+       "value": "2"
+      },
+      "c": [
+       {
+        "t": "p",
+        "c": [
+         "The second note."
+        ]
+       },
+       {
+        "t": "a",
+        "a": {
+         "class": "fnback",
+         "href": "#fnref-2",
+         "title": "Back to the text"
+        },
+        "c": [
+         "↩"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
  }
 ]

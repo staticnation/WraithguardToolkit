@@ -1,0 +1,62 @@
+[
+ {
+  "t": "div",
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">: 40/50 health, following <img src=x onerror=\"1\" data-hostile=\"1\">, moved 0 (not drawn live), playing <img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">: 40/50 health, following </td></tr></table></div><td data-hostile=\"1\">, moved 0 (not drawn live)"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "a&b&amp;c&#60;: 40/50 health, following a&b&amp;c&#60;, moved 0 (not drawn live), playing a&b&amp;c&#60;"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "<b data-hostile=\"1\">x</b>: 40/50 health, fighting <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "\" data-hostile=\"1\" x=\": 40/50 health"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "' data-hostile='1' x=': 40/50 health, fighting ' data-hostile='1' x=', playing ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "<script data-hostile=\"1\">1</script>: 40/50 health, playing <script data-hostile=\"1\">1</script>"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;: 40/50 health, fighting &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "javascript:void(0)//: 40/50 health"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "line one line two: 40/50 health, fighting line one line two, playing line one line two"
+  ]
+ }
+]

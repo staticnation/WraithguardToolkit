@@ -1,5 +1,5 @@
 {
- "md": "# Quick start\n\nSome *text* with `code`, **bold**, ~~gone~~, [a link](https://example.org/a?b=1&c=2), [mail](mailto:a@b.c), [here](#section-two), [other doc](README.md#top) and ![the pic](img/a.png).\nA bare address, https://example.org/bare, is a link too.  \nThis line follows a hard break.\n\n## Section one\n\n- first item\n- second item with `code`\n  - nested one\n  - nested two\n    - deeper\n- third\n\n1. step one\n2. step two\n   - a bullet under a step\n3. step three\n\nAnother list, numbered from seven:\n\n7. a list that starts at seven\n8. and goes on\n\n- [x] a task that is done\n- [ ] a task still to do\n\n> A quote with **bold** and a [link](https://x.org).\n>\n> - a list in a quote\n\n---\n\n## Section two\n\n| Name | Meaning | Count |\n|---|:--:|--:|\n| `a` | first & best | 1 |\n| b | ~~old~~ new | 22 |\n\n```text\n<run> me & \"quote\"\nsecond line\n```\n\n### A level three\n\nLast paragraph, with a bad [link](javascript:alert(1)) and a bad ![img](data:image/png;base64,AAAA), and <b>raw html</b> shown as text.\n",
+ "md": "# Quick start\n\nSome *text* with `code`, **bold**, ~~gone~~, [a link](https://example.org/a?b=1&c=2), [mail](mailto:a@b.c), [here](#section-two), [other doc](README.md#top) and ![the pic](img/a.png).\nA bare address, https://example.org/bare, is a link too.  \nThis line follows a hard break.\n\n## Section one\n\n- first item\n- second item with `code`\n  - nested one\n  - nested two\n    - deeper\n- third\n\n1. step one\n2. step two\n   - a bullet under a step\n3. step three\n\nAnother list, numbered from seven:\n\n7. a list that starts at seven\n8. and goes on\n\n- [x] a task that is done\n- [ ] a task still to do\n\n> A quote with **bold** and a [link](https://x.org).\n>\n> - a list in a quote\n\n---\n\n## Section two\n\n| Name | Meaning | Count |\n|---|:--:|--:|\n| `a` | first & best | 1 |\n| b | ~~old~~ new | 22 |\n\n```text\n<run> me & \"quote\"\nsecond line\n```\n\n### A level three\n\nLast paragraph, with a bad [link](javascript:alert(1)) and a bad ![img](data:image/png;base64,AAAA), and <b>raw html</b> shown as text.\n\n## Section three\n\n> [!NOTE]\n> A note, with **bold** inside.\n\n> [!WARNING] Mind the gap\n> A warning with a title of its own.\n\nWater is H~2~O, area is m^2^ and ==this is marked==; the formula $`a^2 + b^2 = c^2`$ is shown as written, and so is\n\n```math\nx = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\n```\n\nTerm one\n: its definition\n: and another\n\nTerm two\n: a second definition\n\nRead the [[QUICKSTART]] or the [[README#top|read me]]. A footnote[^first], and another[^second], and the first again[^first].\n\n[^first]: The first note, with `code`.\n[^second]: The second note.\n\n>>>\nA quote over\nseveral lines.\n>>>\n",
  "blocks": [
   {
    "c": [
@@ -366,6 +366,206 @@
     "Last paragraph, with a bad link and a bad img, and <b>raw html</b> shown as text."
    ],
    "t": "p"
+  },
+  {
+   "c": [
+    "Section three"
+   ],
+   "id": "section-three",
+   "level": 2,
+   "t": "h"
+  },
+  {
+   "c": [
+    {
+     "c": [
+      "A note, with ",
+      {
+       "c": [
+        "bold"
+       ],
+       "t": "strong"
+      },
+      " inside."
+     ],
+     "t": "p"
+    }
+   ],
+   "kind": "note",
+   "t": "alert",
+   "title": null
+  },
+  {
+   "c": [
+    {
+     "c": [
+      "A warning with a title of its own."
+     ],
+     "t": "p"
+    }
+   ],
+   "kind": "warning",
+   "t": "alert",
+   "title": "Mind the gap"
+  },
+  {
+   "c": [
+    "Water is H",
+    {
+     "c": [
+      "2"
+     ],
+     "t": "sub"
+    },
+    "O, area is m",
+    {
+     "c": [
+      "2"
+     ],
+     "t": "sup"
+    },
+    " and ",
+    {
+     "c": [
+      "this is marked"
+     ],
+     "t": "mark"
+    },
+    "; the formula ",
+    {
+     "s": "a^2 + b^2 = c^2",
+     "t": "math"
+    },
+    " is shown as written, and so is"
+   ],
+   "t": "p"
+  },
+  {
+   "s": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+   "t": "pre"
+  },
+  {
+   "c": [
+    {
+     "details": [
+      [
+       {
+        "c": [
+         "its definition"
+        ],
+        "t": "p"
+       }
+      ],
+      [
+       {
+        "c": [
+         "and another"
+        ],
+        "t": "p"
+       }
+      ]
+     ],
+     "term": [
+      "Term one"
+     ]
+    },
+    {
+     "details": [
+      [
+       {
+        "c": [
+         "a second definition"
+        ],
+        "t": "p"
+       }
+      ]
+     ],
+     "term": [
+      "Term two"
+     ]
+    }
+   ],
+   "t": "dl"
+  },
+  {
+   "c": [
+    "Read the ",
+    {
+     "c": [
+      "QUICKSTART"
+     ],
+     "href": "QUICKSTART.md",
+     "t": "a"
+    },
+    " or the ",
+    {
+     "c": [
+      "read me"
+     ],
+     "href": "README.md#top",
+     "t": "a"
+    },
+    ". A footnote",
+    {
+     "n": 1,
+     "t": "fnref"
+    },
+    ", and another",
+    {
+     "n": 2,
+     "t": "fnref"
+    },
+    ", and the first again",
+    {
+     "n": 1,
+     "t": "fnref"
+    },
+    "."
+   ],
+   "t": "p"
+  },
+  {
+   "c": [
+    {
+     "c": [
+      "A quote over several lines."
+     ],
+     "t": "p"
+    }
+   ],
+   "t": "quote"
+  },
+  {
+   "c": [
+    {
+     "c": [
+      {
+       "c": [
+        "The first note, with ",
+        {
+         "s": "code",
+         "t": "code"
+        },
+        "."
+       ],
+       "t": "p"
+      }
+     ],
+     "n": 1
+    },
+    {
+     "c": [
+      {
+       "c": [
+        "The second note."
+       ],
+       "t": "p"
+      }
+     ],
+     "n": 2
+    }
+   ],
+   "t": "footnotes"
   }
  ],
  "headings": [
@@ -388,6 +588,11 @@
    3,
    "A level three",
    "a-level-three"
+  ],
+  [
+   2,
+   "Section three",
+   "section-three"
   ]
  ]
 }

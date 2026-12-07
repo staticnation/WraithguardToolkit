@@ -1,0 +1,28 @@
+[
+ "1 object with scripts, 0 global scripts (). ",
+ {
+  "t": "br"
+ },
+ "OpenMW Lua on LuaJIT 2.1: 1 global, 0 player and 1 object script, 2 MWSE mods, 1 timer waiting. Failing: a.lua, b.lua a note ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "id": "wgScrOmw",
+   "title": "The OpenMW folder (the one with openmw.exe): its LuaJIT runs the scripts and its built-in scripts (AI, activation, music, combat) run with them. Now: C:\\Games\\OpenMW"
+  },
+  "c": [
+   "OpenMW folder…"
+  ]
+ },
+ " ",
+ {
+  "t": "span",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Built-ins from C:\\OpenMW\\resources"
+  ]
+ }
+]

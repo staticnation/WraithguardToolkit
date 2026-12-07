@@ -1,0 +1,146 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Health / magicka / fatigue"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pf": "hp",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "12",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pf": "mp",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "21",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pf": "fp",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "100",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Carries"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrPItem",
+       "placeholder": "Item id",
+       "style": "width: 110px;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrPN",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "1",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgScrPAdd"
+      },
+      "c": [
+       "Set"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> ×1 · <img src=x onerror=\"1\" data-hostile=\"1\"> ×2 · \" data-hostile=\"1\" x=\" ×3 · ' data-hostile='1' x=' ×4 · </td></tr></table></div><td data-hostile=\"1\"> ×5 · <script data-hostile=\"1\">1</script> ×6 · &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; ×7 · a&b&amp;c&#60; ×8 · javascript:void(0)// ×9 · line one line two ×10 ",
+   {
+    "t": "b",
+    "c": [
+     "Dead."
+    ]
+   }
+  ]
+ }
+]

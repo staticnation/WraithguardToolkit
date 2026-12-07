@@ -1,0 +1,52 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "fargoth_script asks"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin: 4px 0px;"
+  },
+  "c": [
+   "Take the ring?"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn pri sm",
+   "data-b": "0"
+  },
+  "c": [
+   "Yes"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "1"
+  },
+  "c": [
+   "No"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "2"
+  },
+  "c": [
+   "Maybe"
+  ]
+ }
+]

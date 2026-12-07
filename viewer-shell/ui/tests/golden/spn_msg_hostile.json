@@ -1,0 +1,129 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> asks"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin: 4px 0px;"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn pri sm",
+   "data-b": "0"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "1"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "2"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\""
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "3"
+  },
+  "c": [
+   "' data-hostile='1' x='"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "4"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "5"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "6"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "7"
+  },
+  "c": [
+   "a&b&amp;c&#60;"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "8"
+  },
+  "c": [
+   "javascript:void(0)//"
+  ]
+ },
+ " ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-b": "9"
+  },
+  "c": [
+   "line one line two"
+  ]
+ }
+]

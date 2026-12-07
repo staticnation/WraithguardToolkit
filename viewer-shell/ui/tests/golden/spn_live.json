@@ -1,0 +1,7 @@
+[
+ "3 objects with scripts, 2 global scripts (global_one, global_two). 1 disabled. 2 moved. 3 placed. ",
+ {
+  "t": "br"
+ },
+ "Not run: bad_script"
+]

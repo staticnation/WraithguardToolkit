@@ -1,0 +1,65 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": ""
+  },
+  "c": [
+   "e: plain"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "opacity: 0.6;"
+  },
+  "c": [
+   "d: skipped ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--err);"
+  },
+  "c": [
+   "c: failed"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--warn);"
+  },
+  "c": [
+   "b: odd ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": ""
+  },
+  "c": [
+   "a: said hello"
+  ]
+ }
+]

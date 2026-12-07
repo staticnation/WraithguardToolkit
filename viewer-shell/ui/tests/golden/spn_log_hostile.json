@@ -1,0 +1,146 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--warn);"
+  },
+  "c": [
+   "line one line two: line one line two"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": ""
+  },
+  "c": [
+   "javascript:void(0)//: javascript:void(0)// ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "opacity: 0.6;"
+  },
+  "c": [
+   "a&b&amp;c&#60;: a&b&amp;c&#60; ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--err);"
+  },
+  "c": [
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--warn);"
+  },
+  "c": [
+   "<script data-hostile=\"1\">1</script>: <script data-hostile=\"1\">1</script> ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": ""
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">: </td></tr></table></div><td data-hostile=\"1\"> ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "opacity: 0.6;"
+  },
+  "c": [
+   "' data-hostile='1' x=': ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--err);"
+  },
+  "c": [
+   "\" data-hostile=\"1\" x=\": \" data-hostile=\"1\" x=\" ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "color: var(--warn);"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">: <img src=x onerror=\"1\" data-hostile=\"1\"> ",
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "×2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": ""
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>: <b data-hostile=\"1\">x</b>"
+  ]
+ }
+]

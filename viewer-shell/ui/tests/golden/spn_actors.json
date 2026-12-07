@@ -1,0 +1,38 @@
+[
+ {
+  "t": "div",
+  "c": [
+   "arrille: 0/50 health, dead 512 (idle), moved 3"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "chest, following fargoth, moved 0 (not drawn live)"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "thief: 40/50 health, fighting guard, moved 0 (not drawn live)"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "idler: 40/50 health, travel done, moved 0 (not drawn live)"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "fargoth: 40/50 health"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   "guard: 40/50 health, fighting the player, playing idle2, 2 spells, carries 1 kinds"
+  ]
+ }
+]

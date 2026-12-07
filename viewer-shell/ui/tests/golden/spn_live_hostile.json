@@ -1,0 +1,32 @@
+[
+ "1 object with scripts, 10 global scripts (<b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;…). ",
+ {
+  "t": "br"
+ },
+ "Not run: <b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>",
+ {
+  "t": "br"
+ },
+ "OpenMW Lua on ' data-hostile='1' x=': 1 global, 1 player and 1 object script, 1 MWSE mod, 1 timer waiting. Failing: <b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script> </td></tr></table></div><td data-hostile=\"1\"> ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "id": "wgScrOmw",
+   "title": "The OpenMW folder (the one with openmw.exe): its LuaJIT runs the scripts and its built-in scripts (AI, activation, music, combat) run with them. Now: \" data-hostile=\"1\" x=\""
+  },
+  "c": [
+   "OpenMW folder…"
+  ]
+ },
+ " ",
+ {
+  "t": "span",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Built-ins from <script data-hostile=\"1\">1</script>"
+  ]
+ }
+]

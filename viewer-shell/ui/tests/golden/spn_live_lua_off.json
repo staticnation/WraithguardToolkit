@@ -1,0 +1,18 @@
+[
+ "1 object with scripts, 0 global scripts (). ",
+ {
+  "t": "br"
+ },
+ "OpenMW Lua: LuaJIT not found ",
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "id": "wgScrOmw",
+   "title": "The OpenMW folder (the one with openmw.exe): its LuaJIT runs the scripts and its built-in scripts (AI, activation, music, combat) run with them. Now: C:\\Games\\OpenMW"
+  },
+  "c": [
+   "OpenMW folder…"
+  ]
+ }
+]

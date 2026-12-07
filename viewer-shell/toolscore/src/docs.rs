@@ -1,11 +1,13 @@
-//! The program's own Markdown documents, for the viewer's Help page: read with comrak (CommonMark, and GitHub's
-//! tables, strikethrough, task lists and autolinks) and turned into a tree of blocks the page builds with DOM
-//! calls (`render`, `blocks_json`). There is no HTML anywhere between this and the page: every string in the
+//! The program's own Markdown documents, for the viewer's Help page: read with comrak (CommonMark; GitHub's
+//! tables, strikethrough, task lists, autolinks and alerts; footnotes, definition lists, highlight, subscript,
+//! superscript, math in backticks, multi-line quotes, wiki links and front matter; `options` says which are on and
+//! why the rest are not) and turned into a tree of blocks the page builds with DOM calls (`render`,
+//! `blocks_json`). There is no HTML anywhere between this and the page: every string in the
 //! tree is text, raw HTML in a document comes out as text, and a link or an image whose address has a scheme
 //! other than http, https, mailto or `#` is only its words. (Until 2026-12 this was a hand-written subset
 //! renderer that wrote HTML, held byte for byte to the Python's; its history is in the changelog.)
 
-use comrak::nodes::{AstNode, ListType, NodeValue, TableAlignment};
+use comrak::nodes::{AlertType, AstNode, ListType, NodeValue, TableAlignment};
 use comrak::{Arena, Options, parse_document};
 use std::path::{Path, PathBuf};
 
@@ -26,6 +28,40 @@ pub enum Inline {
     Image { src: String, alt: String },
     /// A hard line break.
     Break,
+    /// `==highlighted==`
+    Mark(Vec<Inline>),
+    /// `^super^`
+    Sup(Vec<Inline>),
+    /// `~sub~`
+    Sub(Vec<Inline>),
+    /// ``$`math`$``: the source, shown as it is; nothing here typesets it.
+    Math { source: String },
+    /// A reference to footnote number `n` (1, 2, ... in the order the document first mentions them).
+    FootnoteRef(usize),
+}
+
+/// The five kinds of alert (`> [!NOTE]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AlertKind {
+    Note,
+    Tip,
+    Important,
+    Warning,
+    Caution,
+}
+
+/// One term of a definition list and what it is defined as (one block list for each `: definition`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DescItem {
+    pub term: Vec<Inline>,
+    pub details: Vec<Vec<Block>>,
+}
+
+/// One footnote: its number and what it says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Footnote {
+    pub number: usize,
+    pub blocks: Vec<Block>,
 }
 
 /// How a table column is aligned.
@@ -56,6 +92,11 @@ pub enum Block {
     Quote(Vec<Block>),
     List { ordered: bool, start: usize, items: Vec<ListItem> },
     Table { align: Vec<Align>, head: Vec<Vec<Inline>>, rows: Vec<Vec<Vec<Inline>>> },
+    /// A note, tip, important, warning or caution, with a title of its own when the document gives one.
+    Alert { kind: AlertKind, title: Option<String>, blocks: Vec<Block> },
+    DescList(Vec<DescItem>),
+    /// The document's footnotes, last.
+    Footnotes(Vec<Footnote>),
 }
 
 /// One rendered document: its blocks and its headings as `(level, text, id)`.
@@ -104,14 +145,49 @@ fn safe_href(url: &str) -> Option<String> {
     Some(url.to_string())
 }
 
-/// The options the Help documents are read with: CommonMark and the four GitHub extensions the documents use.
+/// The options the Help documents are read with: CommonMark, GitHub's four (strikethrough, tables, task lists,
+/// autolinks) and alerts, and the extensions that add something to a document without taking from one already
+/// written (`options_leave_the_shipped_documents_alone` holds that to the documents). Left off, each for its reason:
+/// `insert` (`++x++`; it turns `**+ New**` into literal asterisks), `math_dollars` (`$x$`; it takes `$PATH, ($a)`
+/// and `*$x*` for maths, so maths is written in backticks, ``$`x`$``), `underline` (`__word__` is strong in
+/// CommonMark), `spoiler`, `greentext`, `subtext`, `header_id_prefix` (the ids are made here), the Obsidian and
+/// Phoenix ones and `shortcodes` (emoji names; a dependency for little), `grid_table` and `block_directive` (little
+/// use), and every kind of `attributes` (a document must not be able to set an element's attributes). `^` and `~`
+/// pair up as super- and subscript, so a caret or tilde in plain text is written `\^` or `\~`.
 fn options() -> Options<'static> {
     let mut o = Options::default();
-    o.extension.strikethrough = true;
-    o.extension.table = true;
-    o.extension.tasklist = true;
-    o.extension.autolink = true;
+    let e = &mut o.extension;
+    e.strikethrough = true;
+    e.table = true;
+    e.tasklist = true;
+    e.autolink = true;
+    e.alerts = true;
+    e.footnotes = true;
+    e.inline_footnotes = true;
+    e.description_lists = true;
+    e.front_matter_delimiter = Some("---".to_string());
+    e.highlight = true;
+    e.subscript = true;
+    e.superscript = true;
+    e.math_code = true;
+    e.multiline_block_quotes = true;
+    e.wikilinks_title_after_pipe = true;
+    e.cjk_friendly_emphasis = true;
     o
+}
+
+/// A wiki link's address as a link: `[[README]]` is the document `README.md`, `[[README#top]]` its heading `top`;
+/// an address that already names a file, or an address of the web, is left as it is.
+fn wiki_href(url: &str) -> String {
+    let (page, anchor) = match url.split_once('#') {
+        Some((p, a)) => (p, Some(a)),
+        None => (url, None),
+    };
+    let page = if page.is_empty() || page.contains(['.', ':', '/']) { page.to_string() } else { format!("{page}.md") };
+    match anchor {
+        Some(a) => format!("{page}#{a}"),
+        None => page,
+    }
 }
 
 /// The plain words of some inline nodes (a heading's text for its anchor, an image's alt).
@@ -120,7 +196,9 @@ fn plain(nodes: &[Inline]) -> String {
     for n in nodes {
         match n {
             Inline::Text(t) | Inline::Code(t) => out.push_str(t),
-            Inline::Strong(c) | Inline::Em(c) | Inline::Del(c) => out.push_str(&plain(c)),
+            Inline::Strong(c) | Inline::Em(c) | Inline::Del(c) | Inline::Mark(c) | Inline::Sup(c) | Inline::Sub(c) => out.push_str(&plain(c)),
+            Inline::Math { source } => out.push_str(source),
+            Inline::FootnoteRef(_) => {}
             Inline::Link { children, .. } => out.push_str(&plain(children)),
             Inline::Image { alt, .. } => out.push_str(alt),
             Inline::Break => out.push(' '),
@@ -156,6 +234,19 @@ fn inlines<'a>(node: &'a AstNode<'a>) -> Vec<Inline> {
             NodeValue::Emph(_) => out.push(Inline::Em(inlines(child))),
             NodeValue::Strong(_) => out.push(Inline::Strong(inlines(child))),
             NodeValue::Strikethrough(_) => out.push(Inline::Del(inlines(child))),
+            NodeValue::Highlight => out.push(Inline::Mark(inlines(child))),
+            NodeValue::Superscript => out.push(Inline::Sup(inlines(child))),
+            NodeValue::Subscript => out.push(Inline::Sub(inlines(child))),
+            NodeValue::Math(m) => out.push(Inline::Math { source: m.literal }),
+            NodeValue::FootnoteReference(r) => out.push(Inline::FootnoteRef(r.ix as usize)),
+            NodeValue::WikiLink(w) => {
+                let children = inlines(child);
+                // `![[picture]]` embeds in Obsidian; here it is only its words.
+                match safe_href(&wiki_href(&w.url)).filter(|_| !w.embed) {
+                    Some(href) => out.push(Inline::Link { href, children }),
+                    None => out.extend(children),
+                }
+            }
             NodeValue::Link(l) => {
                 let children = inlines(child);
                 match safe_href(&l.url) {
@@ -180,6 +271,8 @@ fn inlines<'a>(node: &'a AstNode<'a>) -> Vec<Inline> {
 struct Reader {
     slugs: Vec<String>,
     headings: Vec<(usize, String, String)>,
+    /// The footnotes met, in the order the parser puts them (the order they were first mentioned).
+    footnotes: Vec<Footnote>,
 }
 
 impl Reader {
@@ -202,7 +295,26 @@ impl Reader {
                 }
                 NodeValue::CodeBlock(c) => out.push(Block::Code(c.literal.trim_end_matches('\n').to_string())),
                 NodeValue::ThematicBreak(_) => out.push(Block::Rule),
-                NodeValue::BlockQuote => out.push(Block::Quote(self.blocks(child))),
+                NodeValue::BlockQuote | NodeValue::MultilineBlockQuote(_) => out.push(Block::Quote(self.blocks(child))),
+                NodeValue::FrontMatter(_) => {}
+                NodeValue::Alert(a) => {
+                    let kind = match a.alert_type {
+                        AlertType::Note => AlertKind::Note,
+                        AlertType::Tip => AlertKind::Tip,
+                        AlertType::Important => AlertKind::Important,
+                        AlertType::Warning => AlertKind::Warning,
+                        AlertType::Caution => AlertKind::Caution,
+                        // a kind comrak may add later is a note until the page learns it
+                        _ => AlertKind::Note,
+                    };
+                    out.push(Block::Alert { kind, title: a.title.clone().filter(|t| !t.trim().is_empty()), blocks: self.blocks(child) });
+                }
+                NodeValue::DescriptionList => out.push(self.desc_list(child)),
+                NodeValue::FootnoteDefinition(_) => {
+                    let blocks = self.blocks(child);
+                    let number = self.footnotes.len() + 1;
+                    self.footnotes.push(Footnote { number, blocks });
+                }
                 // Raw HTML is shown as the text it is.
                 NodeValue::HtmlBlock(h) => out.push(Block::Paragraph(vec![Inline::Text(h.literal.trim_end().to_string())])),
                 NodeValue::List(l) => {
@@ -231,6 +343,30 @@ impl Reader {
         out
     }
 
+    /// A definition list: each term with its definitions; a definition with no term of its own (`: another`) is one more
+    /// of the term above it.
+    fn desc_list<'a>(&mut self, node: &'a AstNode<'a>) -> Block {
+        let mut items: Vec<DescItem> = Vec::new();
+        for item in node.children() {
+            let mut term: Option<Vec<Inline>> = None;
+            let mut details: Vec<Vec<Block>> = Vec::new();
+            for part in item.children() {
+                let value = part.data.borrow().value.clone();
+                match value {
+                    NodeValue::DescriptionTerm => term = Some(part.children().flat_map(inlines).collect()),
+                    NodeValue::DescriptionDetails => details.push(self.blocks(part)),
+                    _ => {}
+                }
+            }
+            match (term, items.last_mut()) {
+                (Some(term), _) => items.push(DescItem { term: join_text(term), details }),
+                (None, Some(last)) => last.details.extend(details),
+                (None, None) => items.push(DescItem { term: Vec::new(), details }),
+            }
+        }
+        Block::DescList(items)
+    }
+
     fn item<'a>(&mut self, node: &'a AstNode<'a>) -> ListItem {
         let checked = match node.data.borrow().value {
             NodeValue::TaskItem(ref t) => Some(t.symbol.is_some()),
@@ -252,13 +388,16 @@ impl Reader {
 pub fn render(text: &str) -> Rendered {
     let arena = Arena::new();
     let root = parse_document(&arena, text, &options());
-    let mut reader = Reader { slugs: Vec::new(), headings: Vec::new() };
-    let blocks = reader.blocks(root);
+    let mut reader = Reader { slugs: Vec::new(), headings: Vec::new(), footnotes: Vec::new() };
+    let mut blocks = reader.blocks(root);
+    if !reader.footnotes.is_empty() {
+        blocks.push(Block::Footnotes(std::mem::take(&mut reader.footnotes)));
+    }
     Rendered { blocks, headings: reader.headings }
 }
 
 /// Inline nodes as JSON for the page: a plain run of text is a string, anything else an object
-/// with a `t` (`code`, `strong`, `em`, `del`, `a`, `img`, `br`).
+/// with a `t` (`code`, `strong`, `em`, `del`, `a`, `img`, `br`, `mark`, `sup`, `sub`, `math`, `fnref`).
 pub fn inlines_json(nodes: &[Inline]) -> serde_json::Value {
     use serde_json::json;
     nodes
@@ -272,6 +411,11 @@ pub fn inlines_json(nodes: &[Inline]) -> serde_json::Value {
             Inline::Link { href, children } => json!({"t": "a", "href": href, "c": inlines_json(children)}),
             Inline::Image { src, alt } => json!({"t": "img", "src": src, "alt": alt}),
             Inline::Break => json!({"t": "br"}),
+            Inline::Mark(c) => json!({"t": "mark", "c": inlines_json(c)}),
+            Inline::Sup(c) => json!({"t": "sup", "c": inlines_json(c)}),
+            Inline::Sub(c) => json!({"t": "sub", "c": inlines_json(c)}),
+            Inline::Math { source } => json!({"t": "math", "s": source}),
+            Inline::FootnoteRef(n) => json!({"t": "fnref", "n": n}),
         })
         .collect()
 }
@@ -286,7 +430,7 @@ fn align_name(a: Align) -> serde_json::Value {
 }
 
 /// Blocks as JSON for the page: each an object with a `t` (`h`, `p`, `pre`, `hr`, `quote`, `ul`,
-/// `ol`, `table`); the page builds elements from it and writes no markup. A list item is
+/// `ol`, `table`, `alert`, `dl`, `footnotes`); the page builds elements from it and writes no markup. A list item is
 /// `{t: "li", c: its words, n: its blocks}`, with `check` (true or false) on a task item; an ordered
 /// list has `start` when it does not begin at 1; a table has `align`, one of `left`, `center`, `right` or null per column.
 pub fn blocks_json(blocks: &[Block]) -> serde_json::Value {
@@ -322,6 +466,17 @@ pub fn blocks_json(blocks: &[Block]) -> serde_json::Value {
                 "head": head.iter().map(|c| inlines_json(c)).collect::<Vec<_>>(),
                 "rows": rows.iter().map(|r| r.iter().map(|c| inlines_json(c)).collect::<Vec<_>>()).collect::<Vec<_>>(),
             }),
+            Block::Alert { kind, title, blocks } => json!({
+                "t": "alert",
+                "kind": match kind { AlertKind::Note => "note", AlertKind::Tip => "tip", AlertKind::Important => "important", AlertKind::Warning => "warning", AlertKind::Caution => "caution" },
+                "title": title,
+                "c": blocks_json(blocks),
+            }),
+            Block::DescList(items) => json!({
+                "t": "dl",
+                "c": items.iter().map(|i| json!({"term": inlines_json(&i.term), "details": i.details.iter().map(|d| blocks_json(d)).collect::<Vec<_>>()})).collect::<Vec<_>>(),
+            }),
+            Block::Footnotes(notes) => json!({"t": "footnotes", "c": notes.iter().map(|f| json!({"n": f.number, "c": blocks_json(&f.blocks)})).collect::<Vec<_>>()}),
         })
         .collect()
 }
@@ -367,7 +522,9 @@ mod tests {
     }
 
     /// What the page builds from: the kinds it knows and no others.
-    const KINDS: [&str; 16] = ["h", "p", "pre", "hr", "quote", "ul", "ol", "li", "table", "code", "strong", "em", "del", "a", "img", "br"];
+    const KINDS: [&str; 24] = [
+        "h", "p", "pre", "hr", "quote", "ul", "ol", "li", "table", "code", "strong", "em", "del", "a", "img", "br", "mark", "sup", "sub", "math", "fnref", "alert", "dl", "footnotes",
+    ];
 
     /// Text is text: raw HTML in a document, in any place, is a string in the tree and never a node.
     #[test]
@@ -437,6 +594,122 @@ mod tests {
         );
         // a hard break, and a soft one that is a space
         assert_eq!(json_of("a  \nb\nc"), json!([{"t": "p", "c": ["a", {"t": "br"}, "b c"]}]));
+    }
+
+    /// The extensions beyond GitHub's four: what each makes.
+    #[test]
+    fn more_extensions() {
+        // marks
+        assert_eq!(
+            json_of("H~2~O, x^2^, ==marked==, ~~gone~~"),
+            json!([{"t": "p", "c": ["H", {"t": "sub", "c": ["2"]}, "O, x", {"t": "sup", "c": ["2"]}, ", ", {"t": "mark", "c": ["marked"]}, ", ", {"t": "del", "c": ["gone"]}]}])
+        );
+        // math, written in backticks: the source, as it is; a ```math fence is code
+        assert_eq!(
+            json_of("inline $`a^2 + b^2`$ here\n\n```math\ne = f\n```\n"),
+            json!([{"t": "p", "c": ["inline ", {"t": "math", "s": "a^2 + b^2"}, " here"]}, {"t": "pre", "s": "e = f"}])
+        );
+        // alerts, with and without a title of their own
+        assert_eq!(
+            json_of("> [!WARNING]\n> Careful.\n\n> [!TIP] My title\n> Do it.\n"),
+            json!([
+                {"t": "alert", "kind": "warning", "title": null, "c": [{"t": "p", "c": ["Careful."]}]},
+                {"t": "alert", "kind": "tip", "title": "My title", "c": [{"t": "p", "c": ["Do it."]}]}
+            ])
+        );
+        // a definition list: a definition with no term of its own belongs to the term above it
+        assert_eq!(
+            json_of("Term\n: one\n: two\n\nOther\n: three\n"),
+            json!([{"t": "dl", "c": [
+                {"term": ["Term"], "details": [[{"t": "p", "c": ["one"]}], [{"t": "p", "c": ["two"]}]]},
+                {"term": ["Other"], "details": [[{"t": "p", "c": ["three"]}]]}
+            ]}])
+        );
+        // footnotes: numbered in the order they are first mentioned, written last, and a note inline
+        assert_eq!(
+            json_of("Second[^b] then first[^a], inline^[a note] and [^b] again.\n\n[^a]: Note A.\n[^b]: Note B.\n"),
+            json!([
+                {"t": "p", "c": ["Second", {"t": "fnref", "n": 1}, " then first", {"t": "fnref", "n": 2}, ", inline", {"t": "fnref", "n": 3}, " and ", {"t": "fnref", "n": 1}, " again."]},
+                {"t": "footnotes", "c": [
+                    {"n": 1, "c": [{"t": "p", "c": ["Note B."]}]},
+                    {"n": 2, "c": [{"t": "p", "c": ["Note A."]}]},
+                    {"n": 3, "c": [{"t": "p", "c": ["a note"]}]}
+                ]}
+            ])
+        );
+        // wiki links name a document; a quote with `>>>` is a quote; front matter is not shown
+        assert_eq!(
+            json_of("[[QUICKSTART]], [[README#top|the read me]], [[notes.md]] and ![[picture]]"),
+            json!([{"t": "p", "c": [
+                {"t": "a", "href": "QUICKSTART.md", "c": ["QUICKSTART"]}, ", ",
+                {"t": "a", "href": "README.md#top", "c": ["the read me"]}, ", ",
+                {"t": "a", "href": "notes.md", "c": ["notes.md"]}, " and picture"
+            ]}])
+        );
+        assert_eq!(json_of(">>>\nmulti\nline\n>>>\n"), json!([{"t": "quote", "c": [{"t": "p", "c": ["multi line"]}]}]));
+        assert_eq!(json_of("---\ntitle: x\n---\n\nbody\n"), json!([{"t": "p", "c": ["body"]}]));
+    }
+
+    /// What is left off stays as CommonMark has it, and a document cannot set an attribute.
+    #[test]
+    fn extensions_left_off() {
+        // `__word__` is strong, not an underline
+        assert_eq!(json_of("__word__"), json!([{"t": "p", "c": [{"t": "strong", "c": ["word"]}]}]));
+        // `++x++` and `$x$` took text apart where it was only text: `**+ New**` lost its bold, `$PATH, ($a)` became maths
+        assert_eq!(json_of("**+ New** and ++x++"), json!([{"t": "p", "c": [{"t": "strong", "c": ["+ New"]}, " and ++x++"]}]));
+        assert_eq!(json_of("costs $5 and $PATH, ($a), *$x*"), json!([{"t": "p", "c": ["costs $5 and $PATH, ($a), ", {"t": "em", "c": ["$x"]}]}]));
+        assert_eq!(json_of("a ||secret|| b :smile: {#custom} :::note"), json!([{"t": "p", "c": ["a ||secret|| b :smile: {#custom} :::note"]}]));
+        assert_eq!(render("## Heading {#custom}\n").headings[0], (2, "Heading {#custom}".to_string(), "heading-custom".to_string()));
+        assert_eq!(json_of("[a](https://x.org){target=_blank}"), json!([{"t": "p", "c": [{"t": "a", "href": "https://x.org", "c": ["a"]}, "{target=_blank}"]}]));
+        assert_eq!(json_of("`x`{.rust}"), json!([{"t": "p", "c": [{"t": "code", "s": "x"}, "{.rust}"]}]));
+    }
+
+    /// `^` and `~` pair up as super- and subscript; written with a backslash they are only themselves.
+    #[test]
+    fn a_caret_or_tilde_in_prose_is_escaped() {
+        assert_eq!(json_of("2\\^10 and 2\\^n, ~5 and \\~6"), json!([{"t": "p", "c": ["2^10 and 2^n, ~5 and ~6"]}]));
+    }
+
+    /// The extensions add to a document and take nothing from one already written: the documents the program
+    /// ships, read with GitHub's four alone and with every extension on, come out the same.
+    #[test]
+    fn options_leave_the_shipped_documents_alone() {
+        let mut github = Options::default();
+        github.extension.strikethrough = true;
+        github.extension.table = true;
+        github.extension.tasklist = true;
+        github.extension.autolink = true;
+        for (name, md) in [
+            ("README.md", include_str!("../../../README.md")),
+            ("QUICKSTART.md", include_str!("../../../QUICKSTART.md")),
+            ("MLOX_RULES.md", include_str!("../../../MLOX_RULES.md")),
+        ] {
+            let arena = Arena::new();
+            let root = parse_document(&arena, md, &github);
+            let mut reader = Reader { slugs: Vec::new(), headings: Vec::new(), footnotes: Vec::new() };
+            let blocks = reader.blocks(root);
+            let now = render(md);
+            assert_eq!(blocks_json(&blocks), blocks_json(&now.blocks), "{name} reads differently with the extensions");
+            assert_eq!(reader.headings, now.headings, "{name}: its headings changed");
+        }
+    }
+
+    /// Text in every new place is text, and an address that is not allowed is not a link.
+    #[test]
+    fn markup_in_the_extensions_is_text() {
+        let md = "==<b>m</b>== ^<u>s</u>^ ~<u>b</u>~ $`<script>x</script>`$\n\n> [!NOTE] <b>title</b>\n> <img src=x onerror=alert(1)>\n\nTerm <b>t</b>\n: <i>d</i>\n\nFootnote[^1].\n\n[^1]: <script>alert(1)</script>\n\n[[javascript:alert(1)]] and [[<b>x</b>]]\n";
+        let tree = json_of(md);
+        let mut seen = std::collections::BTreeSet::new();
+        kinds(&tree, &mut seen);
+        for k in &seen {
+            assert!(KINDS.contains(&k.as_str()), "a kind the page does not know: {k}");
+        }
+        let flat = serde_json::to_string(&tree).unwrap();
+        for text in ["<b>m</b>", "<u>s</u>", "<u>b</u>", "<script>x</script>", "<b>title</b>", "<img src=x onerror=alert(1)>", "<b>t</b>", "<i>d</i>", "<script>alert(1)</script>"] {
+            assert!(flat.contains(text), "{text} should be text: {flat}");
+        }
+        // the words of a wiki link may say what they say; no link goes to a script
+        assert!(!flat.to_lowercase().contains("\"href\":\"javascript"), "a wiki link must not carry a script address: {flat}");
     }
 
     /// What the page receives (`help_doc`): the tree as JSON, the vocabulary the page builds from.

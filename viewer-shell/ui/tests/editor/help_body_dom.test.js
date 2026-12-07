@@ -4,7 +4,9 @@
    list that starts at seven, a hard break, a bare address), so the golden files were made again, on the new
    builder. The fixture (`help_sample.json`) is made by the Rust reader and pinned by a Rust test, so it cannot drift
    from it. Every string a document can carry shown as text whatever it holds; links and images vetted; the links'
-   wiring; the words the page takes for a column's alignment, a list's start and a task's box. */
+   wiring; the words the page takes for a column's alignment, a list's start and a task's box. Slice 45 added the
+   extensions (alerts, footnotes, definition lists, marks, math, wiki links, multi-line quotes): the sample grew
+   at its end, so `hb_doc` begins as it did, and `hb_ext2` holds the new kinds with hostile and malformed values. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -40,9 +42,20 @@ module.exports = async (t) => {
   t.ok([...$('#hpMain').querySelectorAll('th')].map((c) => c.style.textAlign).join() === ',center,right' && [...$('#hpMain').querySelectorAll('td')].map((c) => c.style.textAlign).join() === ',center,right,,center,right', 'the columns\' alignment');
   t.ok($('#hpMain p br') && [...$('#hpMain').querySelectorAll('a')].some((a) => a.textContent.startsWith('https://example.org/bare')), 'a hard break; a bare address is a link');
 
+  // the extensions of slice 45
+  const text = (sel) => ($(sel) || { textContent: '' }).textContent;
+  t.ok($('#hpMain .alert-note .alert-title') && text('#hpMain .alert-note .alert-title') === 'Note' && text('#hpMain .alert-warning .alert-title') === 'Mind the gap', 'alerts: a title of their own, or the kind\'s');
+  t.ok($('#hpMain mark') && $('#hpMain sub') && $('#hpMain sup:not(.fnref)') && $('#hpMain p span.math') && !$('#hpMain ins'), 'marks, sub and superscript, math as its source');
+  t.ok($('#hpMain dl') && $('#hpMain dl').querySelectorAll('dt').length === 2 && $('#hpMain dl').querySelectorAll('dd').length === 3, 'a definition list: two terms, three definitions');
+  t.ok($('#hpMain a[href="#fn-1"]#fnref-1') && $('#hpMain a[href="#fn-2"]#fnref-2') && $('#hpMain a[href="#fn-1"]#fnref-1-2') && $('#hpMain section.footnotes li#fn-1 a.fnback[href="#fnref-1"]') && $('#hpMain section.footnotes li#fn-2'), 'footnotes: each reference, the one repeated, and the notes with their way back');
+  t.ok($('#hpMain a[href="QUICKSTART.md"]') && $('#hpMain a[href="README.md#top"]') && $('#hpMain blockquote'), 'wiki links to documents; a quote over several lines');
+
   // wiring: the links of the body
   A.asked.length = 0; link('here').click(); await settle();
   t.ok(!A.asked.some((a) => a[0] === 'help_doc' || a[0] === 'help_open_link'), 'an anchor link only scrolls');
+  A.asked.length = 0; link('QUICKSTART').click(); await settle();
+  t.ok(A.asked.some((a) => a[0] === 'help_doc' && a[1].name === 'QUICKSTART.md'), 'a wiki link opens the document');
+  await open(FX.blocks);
   A.asked.length = 0; link('other doc').click(); await settle();
   t.ok(A.asked.some((a) => a[0] === 'help_doc' && a[1].name === 'README.md'), 'a link to another document opens it');
   await open(FX.blocks);
@@ -91,4 +104,27 @@ module.exports = async (t) => {
   t.ok(JSON.stringify(starts) === JSON.stringify(['7', '9', null, '0', null]) || JSON.stringify(starts) === JSON.stringify(['7', '9', null, null, null]), 'a start is a number, not below nothing: ' + JSON.stringify(starts));
   t.ok(!ext.querySelector('[onclick]') && !ext.querySelector('ul[start]'), 'nothing hostile became an attribute');
   t.ok([...ext.querySelectorAll('li.task input')].map((b) => b.checked).join() === 'true,false', 'only a true or a false makes a box');
+
+  // the kinds of slice 45, hostile and malformed: an alert kind is one of five words, a footnote a number, math only its source
+  const Y = (i) => H.HOSTILE[i % H.HOSTILE.length].text;
+  const ext2 = await open([
+    ...['note', 'tip', 'important', 'warning', 'caution', 'nonsense', '__proto__', 'constructor', 7, null].map((k, i) => ({ t: 'alert', kind: k, title: i % 2 ? Y(i) : null, c: [{ t: 'p', c: [Y(i + 1)] }] })),
+    { t: 'alert', kind: 'tip', title: '', c: null }, { t: 'alert', kind: 'tip', title: 7, c: [] },
+    { t: 'dl', c: [{ term: [Y(0), { t: 'mark', c: [Y(1)] }], details: [[{ t: 'p', c: [Y(2)] }], [{ t: 'p', c: [Y(3)] }]] }, { term: [], details: [[{ t: 'p', c: ['no term'] }]] }, null, 'loose', { term: 'not a list', details: 'nor this' }, { term: [Y(4)] }] },
+    { t: 'dl', c: 'not a list' }, { t: 'dl' },
+    { t: 'math', s: Y(5) }, { t: 'ins', c: [Y(7)] },
+    { t: 'p', c: [{ t: 'mark', c: [Y(6)] }, { t: 'ins', c: [Y(7)] }, { t: 'sup', c: [Y(8)] }, { t: 'sub', c: [Y(9)] }, { t: 'math', s: Y(0) }, { t: 'math', s: Y(1), display: true }, { t: 'math' }, { t: 'math', s: 42 },
+      { t: 'fnref', n: 1 }, { t: 'fnref', n: 1 }, { t: 'fnref', n: '2' }, { t: 'fnref', n: 0 }, { t: 'fnref', n: -3 }, { t: 'fnref', n: 1.4 }, { t: 'fnref', n: 'x' }, { t: 'fnref', n: Y(3) }, { t: 'fnref' }, { t: 'fnref', n: 99999 }, { t: 'fnref', n: Infinity }] },
+    { t: 'footnotes', c: [{ n: 1, c: [{ t: 'p', c: [Y(4)] }] }, { n: '2', c: [{ t: 'p', c: [Y(5)] }] }, { n: 0, c: [] }, { n: -1, c: [] }, { n: 'x', c: [] }, { n: Y(6), c: [] }, { n: 99999, c: [] }, null, 'loose', { c: [] }, { n: 3 }] },
+    { t: 'footnotes' }, { t: 'footnotes', c: 'not a list' }]);
+  golden('hb_ext2', G.sigOf(ext2, L));
+  H.inert(t, 'help extensions', ext2, [Y(1), Y(2), Y(3), Y(4), Y(5), Y(6), Y(8), Y(9)]);
+  t.ok(ext2.querySelectorAll('[data-hostile]').length === 0 && ext2.querySelectorAll('script, iframe, img[onerror]').length === 0, 'help extensions: no element made');
+  const kindsMade = [...ext2.querySelectorAll('.alert')].map((a) => a.className);
+  t.ok(kindsMade.length === 12 && kindsMade.every((c) => /^alert alert-(note|tip|important|warning|caution)$/.test(c)), 'an alert kind is one of five words: ' + kindsMade.join(' | '));
+  const fnIds = [...ext2.querySelectorAll('section.footnotes li')].map((l) => l.id);
+  t.ok(JSON.stringify(fnIds) === JSON.stringify(['fn-1', 'fn-2', 'fn-99999']) || fnIds.length <= 3 && fnIds.every((i) => /^fn-[0-9]+$/.test(i)), 'a note is a number: ' + fnIds.join());
+  const refIds = [...ext2.querySelectorAll('sup.fnref a')].map((a) => a.id);
+  t.ok(refIds.every((i) => /^fnref-[0-9]+(-[0-9]+)?$/.test(i)) && new Set(refIds).size === refIds.length, 'a reference is a number and its id is its own: ' + refIds.join());
+  t.ok(ext2.querySelectorAll('span.math').length === 4 && !ext2.querySelector('ins, div.math, .display'), 'math is a span of its source and nothing more; a block of it or an insert is not a kind');
 };
