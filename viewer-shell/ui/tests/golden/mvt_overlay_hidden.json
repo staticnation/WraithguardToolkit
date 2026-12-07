@@ -1,0 +1,50 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Mod A"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "textures/a.dds"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "textures/b.dds"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Mod B"
+    ]
+   },
+   ": nothing to draw"
+  ]
+ }
+]

@@ -1,0 +1,55 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "NiNode · block 1"
+  ]
+ },
+ {
+  "t": "details",
+  "a": {
+   "open": ""
+  },
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "structure (1)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "u8"
+      },
+      "c": [
+       "A"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "1"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

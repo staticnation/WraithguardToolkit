@@ -13,6 +13,10 @@
    so moving code about does not fail the check; changing what a sink is built from does,
    which is the point.
 
+   A sink that is meant to stay (DOM-API-PLAN.md D3, D11: markup a library made, or numbers only) is marked
+   with a comment on its own line or the line above, `// html-ok: <the reason>`; it is not counted, is
+   listed by the check, and is named under "Left alone" in the plan. A mark with no reason does not count.
+
      node html_sinks.js           check (exit 1 on a new sink)
      node html_sinks.js --update  write the baseline from what is there now (after review) */
 'use strict';
@@ -31,7 +35,7 @@ function sinks(){
     plugins:{'no-unsanitized':unsanitized},
     rules:{'no-unsanitized/property':'error', 'no-unsanitized/method':'error'},
   }];
-  const found={};
+  const found={}, exempt=[];
   for(const name of fs.readdirSync(SRC).filter(n=>n.endsWith('.js')).sort()){
     // The files are one <script> of the page (build.rs joins them): its tag lines are
     // blanked, so the lines still count as the file's.
@@ -40,6 +44,8 @@ function sinks(){
     for(const m of linter.verify(text, config, {filename:name})){
       if(m.fatal) throw new Error(name+':'+m.line+': '+m.message);
       // The statement the sink is in, from its start: enough to tell one from another.
+      const mark=[lines[m.line-2]||'', lines[m.line-1]||''].map(l=>l.match(/\/\/\s*html-ok:\s*(\S.*)$/)).find(Boolean);
+      if(mark){ exempt.push(name+':'+m.line+'  '+mark[1].trim()); continue; }
       const src=lines.slice(m.line-1, (m.endLine||m.line)).join(' ');
       const key=name+' | '+src.slice(Math.max(0,m.column-1)).replace(/\s+/g,' ').trim().slice(0,240);
       (found[key]||(found[key]={count:0, at:[], ranges:[]})).count++;
@@ -47,6 +53,7 @@ function sinks(){
       found[key].ranges.push([name, m.line, m.endLine||m.line]);   // for taint_sweep.js: which sink a run reached
     }
   }
+  sinks.exempt=exempt;
   return found;
 }
 
@@ -77,4 +84,5 @@ if(fresh.length){
   process.exit(1);
 }
 const gone=Object.keys(known).filter(k=>!found[k]).length;
+if(sinks.exempt.length) console.log('html sinks: '+sinks.exempt.length+' marked html-ok (left alone on purpose):\n  '+sinks.exempt.join('\n  '));
 console.log('html sinks: '+total+' places, none new'+(gone? ' ('+gone+' gone from the baseline: --update to drop them)' : ''));

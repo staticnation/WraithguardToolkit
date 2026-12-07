@@ -1,0 +1,42 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "NiNode · block 1"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "u8"
+    },
+    "c": [
+     "A"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "A",
+     "data-kind": "u8",
+     "type": "text"
+    },
+    "p": {
+     "value": "1",
+     "checked": false
+    }
+   }
+  ]
+ }
+]

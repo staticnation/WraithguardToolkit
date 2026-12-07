@@ -379,11 +379,15 @@ Object.assign(WgEditor, {
    *  reaction (a list's column, `list.column`) from -128 to 128. */
   CS_INT_MAX:2147483647,
   CS_RANGES:{
-    // The NPC dialog's own clamps are the level and the eight attributes (`cs-ghidra/r18.md` 3); its
-    // other numbers (disposition, reputation, rank, gold, AI) are not confirmed and have no range here.
+    // The NPC dialog's clamps (`cs-ghidra/r18.md` 3, `r21.md` 3): level, the eight attributes, health, magicka and
+    // fatigue (a record's `data.stats`, set when it does not auto-calculate), disposition, reputation, the AI Data
+    // dialog's Fight, Flee, Alarm and Hello. Rank and gold have no clamp. The skills are a list of 27 and the AI
+    // packages a list of entries: a list's range is by the list's path (`CS_RESETS` marks a skill's), an entry's field by `list.field`.
     NPC_:{'data.level':[0,65535],
-      'data.strength':[0,255], 'data.intelligence':[0,255], 'data.willpower':[0,255], 'data.agility':[0,255], 'data.speed':[0,255],
-      'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255]},
+      'data.stats.health':[0,65535], 'data.stats.magicka':[0,65535], 'data.stats.fatigue':[0,65535],
+      'data.disposition':[0,100], 'data.reputation':[0,255], 'data.stats.skills':[0,255],
+      'ai_data.fight':[0,100], 'ai_data.flee':[0,100], 'ai_data.alarm':[0,100], 'ai_data.hello':[0,65535],
+      'data.stats.attributes':[0,255]},   // the eight attributes, a list like the skills, clamped by the dialog
     // A weapon's damage: a minimum from 0, a maximum from 1 (a maximum of 0 cannot be typed in the dialog).
     WEAP:{'data.chop_min':[0,2147483647], 'data.chop_max':[1,2147483647], 'data.slash_min':[0,2147483647], 'data.slash_max':[1,2147483647],
       'data.thrust_min':[0,2147483647], 'data.thrust_max':[1,2147483647]},
@@ -394,6 +398,14 @@ Object.assign(WgEditor, {
       'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
     FACT:{'reactions.reaction':[-128,128]},
   },
+  /** The AI package dialogs' limits (`cs-ghidra/r21.md` 3), by `ai_packages.field`: a Wander's seven idle chances
+   *  (the record names them idle2 to idle9) 0..100, a duration (Wander, Escort, Follow) 0..24 hours, a Wander's
+   *  time of day (`game_hour`) 0..23. The package dialogs are the same for an NPC and a creature. */
+  CS_PACKAGE_RANGES:{'ai_packages.duration':[0,24], 'ai_packages.game_hour':[0,23],
+    'ai_packages.idle2':[0,100], 'ai_packages.idle3':[0,100], 'ai_packages.idle4':[0,100], 'ai_packages.idle5':[0,100],
+    'ai_packages.idle6':[0,100], 'ai_packages.idle7':[0,100], 'ai_packages.idle8':[0,100], 'ai_packages.idle9':[0,100]},
+  /** Fields where the Construction Set does not clamp an out-of-range number but resets it to 0: an NPC's skills. */
+  CS_RESETS:{NPC_:new Set(['data.stats.skills'])},
   /** Objects, spells and enchantments: every other whole-number field is 0 to 2^31-1. */
   CS_INT_TAGS:new Set(['ACTI','ALCH','APPA','ARMO','BOOK','CLOT','CONT','DOOR','INGR','LIGH','LOCK','MISC','PROB','REPA','STAT','WEAP','SPEL','ENCH']),
   /** Records whose name, script and icon the dialogs hold to 31 characters. */
@@ -403,6 +415,7 @@ Object.assign(WgEditor, {
   csRange(tag, path, kind){
     const t=this.CS_RANGES[tag];
     if(t && Object.prototype.hasOwnProperty.call(t, path)) return t[path];
+    if((tag==='NPC_' || tag==='CREA') && Object.prototype.hasOwnProperty.call(this.CS_PACKAGE_RANGES, path)) return this.CS_PACKAGE_RANGES[path];
     if(this.CS_INT_TAGS.has(tag) && /^int:/.test(String(kind||''))) return [0, this.CS_INT_MAX];
     return null;
   },
@@ -410,17 +423,19 @@ Object.assign(WgEditor, {
   csTextMax(tag, path){
     return this.CS_TEXT_TAGS.has(tag) && /^(name|script|icon)$/.test(String(path))? this.CS_TEXT_MAX : 0;
   },
+  /** True where the Construction Set resets an out-of-range number to 0 instead of clamping it. */
+  csResets(tag, path){ const r=this.CS_RESETS[tag]; return !!(r && r.has(path)); },
   outOfRange(v, rg){ return typeof v==='number' && Number.isFinite(v) && (v<rg[0] || v>rg[1]); },
-  rangeTitle(rg, bad){
+  rangeTitle(rg, bad, reset){
     return (bad? 'Out of range: the Construction Set keeps this between ' : 'The Construction Set keeps this between ')+rg[0]+' and '+rg[1]+
-      (bad? ' and changes it when it saves' : '');
+      (bad? (reset? ' and resets it to 0, not to the nearest limit, when it is entered' : ' and changes it when it saves') : (reset? '; outside that it resets to 0, not to the nearest limit' : ''));
   },
   /** Marks (or clears) a number input that is out of the Construction Set's range, with its title. Leaves the value alone. */
   markRange(el, rg){
-    if(!rg || el.type!=='number' || el.value==='') { if(rg){ el.classList.remove('bad'); el.title=this.rangeTitle(rg, false); } return; }
-    const bad=this.outOfRange(Number(el.value), rg);
+    if(!rg || el.type!=='number' || el.value==='') { if(rg){ el.classList.remove('bad'); el.title=this.rangeTitle(rg, false, el.dataset.reset==='1'); } return; }
+    const bad=this.outOfRange(Number(el.value), rg), reset=el.dataset.reset==='1';
     el.classList.toggle('bad', bad);
-    el.title=this.rangeTitle(rg, bad);
+    el.title=this.rangeTitle(rg, bad, reset);
   },
 
   /** Text that wants room: a book's, a response's, a description, a script - or anything
@@ -480,10 +495,13 @@ Object.assign(WgEditor, {
     const dis=!f.editable, P=String(f.path);
     const cell=(v, r, c, like)=>{
       const num=typeof like==='number';
-      const rg=num && typeof c==='string'? this.csRange(this.record && this.record.tag, f.path+'.'+c, '') : null;
+      const tag=this.record && this.record.tag;
+      // An entry's field has its range by `list.field`; a list of plain numbers (an NPC's skills) by the list's path.
+      const rg=num && (typeof c==='string' || c==null)? this.csRange(tag, c==null? f.path : f.path+'.'+c, '') : null;
+      const reset=!!rg && c==null && this.csResets(tag, f.path);
       const bad=rg && typeof v==='number' && this.outOfRange(v, rg);
       return wgEl('input', {class:'fld'+(bad? ' bad' : ''), type:num? 'number' : 'text', step:num? (Number.isInteger(like)? '1' : 'any') : null,
-        min:rg? rg[0] : null, max:rg? rg[1] : null, title:rg? this.rangeTitle(rg, bad) : null,
+        min:rg? rg[0] : null, max:rg? rg[1] : null, title:rg? this.rangeTitle(rg, bad, reset) : null, 'data-reset':reset? '1' : null,
         'data-lpath':P, 'data-r':r, 'data-c':c!=null? c : null,
         value:v==null? '' : (typeof v==='object'? JSON.stringify(v) : String(v)), disabled:dis, spellcheck:'false'});
     };

@@ -1,0 +1,319 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> · block 1"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "\" data-hostile=\"1\" x=\""
+    },
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "data-kind": "\" data-hostile=\"1\" x=\"",
+     "type": "text"
+    },
+    "p": {
+     "value": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "' data-hostile='1' x='"
+    },
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "\" data-hostile=\"1\" x=\"",
+     "data-kind": "' data-hostile='1' x='",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "<script data-hostile=\"1\">1</script>"
+    },
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "</td></tr></table></div><td data-hostile=\"1\">",
+     "data-kind": "<script data-hostile=\"1\">1</script>",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    },
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "<script data-hostile=\"1\">1</script>",
+     "data-kind": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+     "type": "text"
+    },
+    "p": {
+     "value": "<script data-hostile=\"1\">1</script>",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "javascript:void(0)//"
+    },
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "a&b&amp;c&#60;",
+     "data-kind": "javascript:void(0)//",
+     "type": "text"
+    },
+    "p": {
+     "value": "a&b&amp;c&#60;",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "line one\nline two"
+    },
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "javascript:void(0)//",
+     "data-kind": "line one\nline two",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "structure (4)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "—"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "a&b&amp;c&#60;"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "—"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       "line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

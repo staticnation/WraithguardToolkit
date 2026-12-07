@@ -1,0 +1,260 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "NiTriShapeData · block 1"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "u16"
+    },
+    "c": [
+     "Num Vertices"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "Num Vertices",
+     "data-kind": "u16",
+     "type": "text"
+    },
+    "p": {
+     "value": "24",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "string"
+    },
+    "c": [
+     "Name"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "Name",
+     "data-kind": "string",
+     "type": "text"
+    },
+    "p": {
+     "value": "a \"name\"",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "bool32"
+    },
+    "c": [
+     "Has Normals"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "data-f": "Has Normals",
+     "data-kind": "bool32",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "f32"
+    },
+    "c": [
+     "Scale"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "Scale",
+     "data-kind": "f32",
+     "type": "text"
+    },
+    "p": {
+     "value": "1.5",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k",
+     "title": "string"
+    },
+    "c": [
+     "Empty"
+    ]
+   },
+   {
+    "t": "input",
+    "a": {
+     "class": "nf",
+     "data-f": "Empty",
+     "data-kind": "string",
+     "type": "text"
+    },
+    "p": {
+     "value": "",
+     "checked": false
+    }
+   }
+  ]
+ },
+ {
+  "t": "details",
+  "c": [
+   {
+    "t": "summary",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "structure (3)"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "vec3"
+      },
+      "c": [
+       "Bound"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "1, 2, 3"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "u32"
+      },
+      "c": [
+       "Flags"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "7"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "u8"
+      },
+      "c": [
+       "Nothing"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       "—"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

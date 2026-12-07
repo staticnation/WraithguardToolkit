@@ -1,0 +1,24 @@
+[
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "textures/a.dds"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "textures/b.dds"
+    ]
+   }
+  ]
+ }
+]

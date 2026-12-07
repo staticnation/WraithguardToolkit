@@ -1,0 +1,163 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   ": ' data-hostile='1' x='"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ }
+]

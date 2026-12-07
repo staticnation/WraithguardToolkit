@@ -1,0 +1,105 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Vivec"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "0:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "Tri 1"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert · vertex colors · cutout @ 128 · two-sided · maps: base"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "0:1",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "(unnamed)"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert · no UVs · unlit · UV animated"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "Mod B"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "1:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "Tri 1"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert · maps: normal, specular, gloss, detail, dark, glow, decal, env+bump"
+    ]
+   }
+  ]
+ }
+]

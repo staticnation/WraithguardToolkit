@@ -1174,12 +1174,12 @@
         "message": "the list is empty"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Enchanting",
         "tag": "ENCH",
         "id": "ench_big",
         "path": "effects",
-        "message": "no magic effects"
+        "message": "no magic effects: the Construction Set accepts it and the game loads it, but the game's menus would not let a player make one, and it does nothing when used"
        },
        {
         "level": "warning",
@@ -1259,7 +1259,7 @@
         "tag": "SPEL",
         "id": "sp",
         "path": "effects",
-        "message": "no magic effects"
+        "message": "no magic effects: the Construction Set accepts it and the game loads it, but the game's menus would not let a player make one, and it does nothing when used"
        },
        {
         "level": "error",
@@ -1459,12 +1459,12 @@
         "message": "the list is empty"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Enchanting",
         "tag": "ENCH",
         "id": "ench_big",
         "path": "effects",
-        "message": "no magic effects"
+        "message": "no magic effects: the Construction Set accepts it and the game loads it, but the game's menus would not let a player make one, and it does nothing when used"
        },
        {
         "level": "warning",
@@ -1528,7 +1528,7 @@
         "tag": "SPEL",
         "id": "sp",
         "path": "effects",
-        "message": "no magic effects"
+        "message": "no magic effects: the Construction Set accepts it and the game loads it, but the game's menus would not let a player make one, and it does nothing when used"
        },
        {
         "level": "error",

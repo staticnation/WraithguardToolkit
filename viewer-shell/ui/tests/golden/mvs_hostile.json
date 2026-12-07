@@ -1,0 +1,392 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "0:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<b data-hostile=\"1\">x</b>"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "1:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "2:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "\" data-hostile=\"1\" x=\""
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "3:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "' data-hostile='1' x='"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "4:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "</td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "5:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "<script data-hostile=\"1\">1</script>"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "6:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "7:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "a&b&amp;c&#60;"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "8:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "javascript:void(0)//"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "mvShape",
+   "data-shape": "9:0",
+   "title": "Click to show only this shape; click again for all"
+  },
+  "c": [
+   {
+    "t": "code",
+    "c": [
+     "line one line two"
+    ]
+   },
+   {
+    "t": "br"
+   },
+   {
+    "t": "span",
+    "c": [
+     "2 tri · 4 vert"
+    ]
+   }
+  ]
+ }
+]

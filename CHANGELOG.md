@@ -375,6 +375,17 @@
   strings in every field, the 300 and 400 caps, the wiring). Twelve places leave the baseline (42 -> 30); the sweep
   finds nothing in any mode and reaches 5 of the 30. `48_wg_tools.js` is finished. `boot.js` not run here.
 
+- **Slice 51: the Lua panel builds its markup with calls** (`50_wg_editor_lua.js`: `showLua`'s hints, `drawLua`'s
+  notes and its findings and scripts tables, the chart's error line, `luaSource`'s numbered source). Script paths,
+  findings, notes, errors and source lines are text now. `lua_dom.test.js` (new), 15 golden files made on the
+  string-built code and unchanged by the conversion, the ten hostile strings in every field. The chart itself,
+  Mermaid's SVG, is the one place left writing markup, on purpose (D11, decided 2026-12-07): Mermaid draws it at
+  `securityLevel:'strict'`. `html_sinks.js` takes a `// html-ok: <reason>` mark for such a place and prints it.
+- **Slice 52: the mesh viewer's block fields, maps, shapes and textures build their markup with calls**
+  (`41_wg_meshview.js`). Field names and values, shape names, texture paths and errors are text now.
+  `meshview_dom.test.js` (new), 20 golden files. 30 places -> 20 (four converted here, five in 51, one marked).
+  `boot.js` not run here.
+
 ### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/r11.md` to `r20.md`)
 
 - **Script Edit warns where the CS's compiler or the game goes wrong** (`check.rs`; `r11.md`, `r12.md`, `r15.md`).
@@ -438,6 +449,12 @@
   The forms take the CS's clamps: weapon damage minimum 0 and maximum 1 up, kept in order as you type; NPC level
   0-65535; the unconfirmed 0-255 marks on disposition, reputation, rank, gold, health and AI are gone. A missing
   icon previews as `Icons\Default Icon.tga`.
+- **The NPC form takes the rest of the CS's limits** (`r21.md`): health, magicka and fatigue 0-65535, disposition
+  0-100, reputation 0-255, Fight, Flee and Alarm 0-100, Hello 0-65535, and the AI packages' duration 0-24, time of
+  day 0-23 and idle chances 0-100; the eight attributes 0-255 now sit on the field a real NPC has (they were on
+  fields no NPC record carries). A skill above 255 is marked as one the CS resets to 0, not to 255. Verify warns on
+  a loaded NPC's disposition, or an actor's Fight, Flee or Alarm, above 100; "no magic effects" is a warning on
+  Enchanting and Alchemy too (the CS accepts it; the game's menus only refuse to make one).
 - **Actors and the first-person body** (`77_wg_ai.js`, `71_wg_walk.js`; `r16.md`). An actor over its capacity
   (fEncumbranceStrMult x Strength) stops; an NPC's walk is divided by its race's weight; a guard fights a werewolf,
   or a creature fighting an NPC, at 100; iWereWolfFightMod; a flyer's height comes off the fight distance; a
@@ -446,6 +463,11 @@
   fed by the scene yet, so only the jump changes what the Preview does today. `ai_r16.test.js` (new).
 
 ### Changed (internal)
+
+- **The Ghidra project carries our names** (`cs-ghidra/names.tsv`, Static approved 2026-12-07): 397 functions of
+  the Construction Set and Morrowind.exe renamed from the notes r1-r21 (a `GUESS_` prefix where a note was not
+  sure), each with a one-line comment naming its note; 29 data tables labeled; 86 parameters named where the code
+  made the role plain. Every row keeps the old `FUN_` name, so any of them can be undone. `METHOD.md` says so.
 
 - **GLAM step 1: the NIF node transforms in glam, bit for bit** (Gardenfell patch 0030, `GLAM-PLAN.md`).
   `apply`, `rotate` and `mul` use glam's `Mat3`/`Vec3`; a test compares them with the old code on 200,000 random

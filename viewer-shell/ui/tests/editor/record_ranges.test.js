@@ -7,8 +7,13 @@ const { page, EDITOR } = require('./harness');
 
 module.exports = async (t) => {
   const recs = {
-    NPC_: [['data.level', 70000, 'int:-32768:32767'], ['data.disposition', 300, 'int:-128:127'], ['data.rank', 5, 'int:-128:127'], ['ai_data.hello', 256, 'int:-32768:32767'],
-      ['ai_data.fight', 90, 'int:-128:127'], ['data.gold', 300, 'int:0:4294967295'], ['name', 'Fargoth', 'str'], ['script', '', 'str']],
+    NPC_: [['data.level', 70000, 'int:-32768:32767'], ['data.disposition', 101, 'int:-128:127'], ['data.reputation', 200, 'int:-128:127'], ['data.rank', 5, 'int:-128:127'],
+      ['ai_data.hello', 256, 'int:-32768:32767'], ['ai_data.fight', 101, 'int:-128:127'], ['ai_data.flee', 100, 'int:-128:127'], ['ai_data.alarm', 0, 'int:-128:127'],
+      ['data.gold', 300, 'int:0:4294967295'], ['name', 'Fargoth', 'str'], ['script', '', 'str'],
+      ['data.stats.health', 70000, 'int:0:65535'], ['data.stats.magicka', 65535, 'int:0:65535'], ['data.stats.fatigue', 0, 'int:0:65535'],
+      ['data.stats.skills', [5, 256, 255, 0], 'list'],
+      ['ai_packages', [{ type: 'Wander', distance: 512, duration: 25, game_hour: 24, idle2: 101, idle3: 60, idle4: 0, idle5: 0, idle6: 0, idle7: 0, idle8: 0, idle9: 0, reset: 0 },
+        { type: 'Follow', location: [0, 0, 0], duration: 24, target: 'x', reset: 0, cell: '' }], 'list']],
     WEAP: [['data.chop_min', 0, 'int:0:255'], ['data.chop_max', 0, 'int:0:255'], ['data.slash_min', 3, 'int:0:255'], ['data.slash_max', 5, 'int:0:255'], ['data.thrust_min', 1, 'int:0:255'], ['data.thrust_max', 4, 'int:0:255']],
     CREA: [['data.strength', 256, 'int:0:4294967295'], ['data.level', 1000, 'int:0:4294967295']],
     MISC: [['data.value', 5000, 'int:0:4294967295'], ['data.weight', 3, 'float'], ['name', 'Gold', 'str'], ['icon', 'a.tga', 'str']],
@@ -34,19 +39,39 @@ module.exports = async (t) => {
   t.ok(el && el.min === '0' && el.max === '65535', 'NPC level 0..65535: ' + (el && el.min + '..' + el.max));
   t.ok(el.classList.contains('bad') && /Out of range/.test(el.title) && /0 and 65535/.test(el.title), 'level 70000 is out of range: ' + el.title);
   t.ok(el.value === '70000', 'the value is not changed');
-  // The other NPC numbers are not confirmed clamps (r18): no range, no mark.
-  for (const p of ['data.rank', 'data.disposition', 'ai_data.hello', 'ai_data.fight', 'data.gold']) {
+  // The NPC dialog's other clamps (r21 3).
+  const mm = (path, lo, hi, bad) => { const e = inp(path); t.ok(e && e.min === lo && e.max === hi && e.classList.contains('bad') === bad, path + ' ' + lo + '..' + hi + (bad ? ' marked' : ' fine') + ': ' + (e && e.min + '..' + e.max + ' ' + e.className)); };
+  mm('data.disposition', '0', '100', true); mm('data.reputation', '0', '255', false);
+  mm('data.stats.health', '0', '65535', true); mm('data.stats.magicka', '0', '65535', false); mm('data.stats.fatigue', '0', '65535', false);
+  mm('ai_data.fight', '0', '100', true); mm('ai_data.flee', '0', '100', false); mm('ai_data.alarm', '0', '100', false); mm('ai_data.hello', '0', '65535', false);
+  for (const p of ['data.rank', 'data.gold']) {
     el = inp(p);
-    t.ok(el.max === '' && el.min === '' && !el.classList.contains('bad') && !/Out of range/.test(el.title), p + ' has no range: ' + el.max);
+    t.ok(el.max === '' && el.min === '' && !el.classList.contains('bad'), p + ' has no clamp: ' + el.max);
   }
+  // Skills: a list of numbers, 0..255, an out-of-range one is reset to 0 (not clamped): its title says so.
+  const sk = [...d.querySelectorAll('#edDlgBody [data-lpath="data.stats.skills"]')];
+  t.ok(sk.length === 4 && sk.every(e => e.min === '0' && e.max === '255' && e.dataset.reset === '1'), 'skills 0..255, marked as a reset');
+  t.ok(sk[1].classList.contains('bad') && /resets it to 0/.test(sk[1].title) && /not to the nearest limit/.test(sk[1].title), 'skill 256 is marked, reset to 0: ' + sk[1].title);
+  t.ok(!sk[0].classList.contains('bad') && !sk[2].classList.contains('bad') && /resets to 0/.test(sk[0].title), 'skills 5 and 255 are fine');
+  sk[0].value = '300'; sk[0].dispatchEvent(new w.Event('input'));
+  t.ok(sk[0].classList.contains('bad') && /resets it to 0/.test(sk[0].title) && sk[0].value === '300', 'typing 300 marks it and leaves the value');
+  // AI packages: a Wander's duration 0..24, hour 0..23, idles 0..100; a Follow has a duration only.
+  const pk = c => [...d.querySelectorAll('#edDlgBody [data-lpath="ai_packages"][data-c="' + c + '"]')];
+  let c = pk('duration');
+  t.ok(c.length === 2 && c.every(e => e.min === '0' && e.max === '24') && c[0].classList.contains('bad') && !c[1].classList.contains('bad'), 'duration 0..24: 25 is out, 24 is in');
+  c = pk('game_hour'); t.ok(c.length === 1 && c[0].max === '23' && c[0].classList.contains('bad'), 'time of day 0..23: 24 is out');
+  c = pk('idle2'); t.ok(c[0].max === '100' && c[0].classList.contains('bad') && !pk('idle3')[0].classList.contains('bad'), 'idle chance 0..100: 101 is out');
+  t.ok(pk('distance')[0].max === '' && pk('reset')[0].max === '', 'distance and reset have no clamp');
   t.ok(inp('name').maxLength === 31 && inp('script').maxLength === 31, 'NPC name and script hold 31');
   // Typing marks it as it goes, and clears it again.
   el = inp('data.level'); el.value = '65536'; el.dispatchEvent(new w.Event('input'));
   t.ok(el.classList.contains('bad'), 'typing 65536 marks it');
   el.value = '12'; el.dispatchEvent(new w.Event('input'));
   t.ok(!el.classList.contains('bad') && !/Out of range/.test(el.title), 'back in range clears it');
-  t.ok(E.csRange('NPC_', 'data.strength', 'int:0:255')[1] === 255 && E.csRange('NPC_', 'data.luck', '')[0] === 0, 'the eight attributes are 0..255');
-  t.ok(E.csRange('NPC_', 'data.rank', 'int:-128:127') === null, 'rank is not claimed');
+  t.ok(E.csRange('NPC_', 'data.stats.attributes', 'int:0:255')[1] === 255 && E.csRange('NPC_', 'data.strength', '') === null, 'the eight attributes are 0..255, at the path a real NPC has');
+  t.ok(!E.csResets('NPC_', 'data.stats.attributes'), 'an attribute is clamped, not reset');
+  t.ok(E.csRange('NPC_', 'data.rank', 'int:-128:127') === null, 'rank has no clamp');
+  t.ok(E.csResets('NPC_', 'data.stats.skills') && !E.csResets('NPC_', 'data.stats.health'), 'only skills reset');
 
   await open('WEAP');
   t.ok(inp('data.chop_min').min === '0' && inp('data.chop_max').min === '1' && inp('data.chop_max').classList.contains('bad') && !inp('data.chop_min').classList.contains('bad'), 'a damage minimum from 0, a maximum from 1 (0 is marked)');

@@ -594,6 +594,22 @@ pub fn record_checks(
             add("warning", "id", format!("the id is {n} characters: the Construction Set holds 23 for an NPC or a creature, and warns past it"));
         }
     }
+    // The Construction Set's NPC dialog keeps disposition to 0..100 and its AI Data dialog keeps Fight, Flee and Alarm
+    // to 0..100 (`cs-ghidra/r21.md` 3); a plugin can hold up to 127 (a signed byte). What the game does with a larger
+    // number was not read, so this says only what the dialogs do.
+    if matches!(record_type, "Npc" | "Creature") {
+        let over = |v: Option<&Value>| v.filter(|v| v.is_number()).map(num).filter(|n| *n > 100.0);
+        if record_type == "Npc"
+            && let Some(d) = over(data.get("disposition"))
+        {
+            add("warning", "data.disposition", format!("the disposition is {d}: the Construction Set's NPC dialog keeps it between 0 and 100"));
+        }
+        for k in ["fight", "flee", "alarm"] {
+            if let Some(n) = over(value_at(record, &format!("ai_data.{k}"))) {
+                add("warning", &format!("ai_data.{k}"), format!("AI {k} is {n}: the Construction Set's AI Data dialog keeps it between 0 and 100"));
+            }
+        }
+    }
     // What the Construction Set does to an enchantment's or a potion's effects when it loads the plugin: a constant
     // effect enchantment gets each effect's range set to Self, and an effect that cannot be cast on Self is removed
     // ("Enchanting '%s' effect %i has invalid forced Self range."); then, for every enchantment and potion, an effect
@@ -807,10 +823,13 @@ pub fn record_checks(
         _ => {}
     }
     if ["Spell", "Enchanting", "Alchemy"].contains(&record_type) && !record.get("effects").is_some_and(truthy) {
-        // The Construction Set's spell dialog accepts a spell with no effects (`cs-ghidra/r18.md` 3); its
-        // enchanting and alchemy dialogs were not read, so those stay errors.
-        let level = if record_type == "Spell" { "warning" } else { "error" };
-        add(level, "effects", "no magic effects".into());
+        // The Construction Set's spell, enchanting and alchemy dialogs accept a record with no effects (no message
+        // box; `cs-ghidra/r21.md` 2). The game's menus refuse to make one, but a loaded record is silent.
+        add(
+            "warning",
+            "effects",
+            "no magic effects: the Construction Set accepts it and the game loads it, but the game's menus would not let a player make one, and it does nothing when used".into(),
+        );
     }
     if record_type == "Enchanting" {
         let int = |k: &str| data.get(k).filter(|v| truthy(v)).map_or(0, |v| num(v).trunc() as i64);
@@ -2499,6 +2518,32 @@ mod cs_alignment_tests {
         let found = record_checks("SPEL", "s", "Spell", &spell, None, None, None);
         assert_eq!(levels(&found, "effects.0"), vec!["warning"], "{found:?}");
         assert!(!found.iter().any(|f| str_of(&f["message"]).contains("Set refuses it")), "{found:?}");
+    }
+
+    #[test]
+    fn no_effects_is_a_warning_on_all_three_magic_records() {
+        for (tag, ty) in [("SPEL", "Spell"), ("ENCH", "Enchanting"), ("ALCH", "Alchemy")] {
+            let found = record_checks(tag, "x", ty, &json!({"name": "X"}), None, None, None);
+            assert_eq!(levels(&found, "effects"), vec!["warning"], "{ty}: {found:?}");
+            let m = found.iter().map(|f| str_of(&f["message"])).collect::<Vec<_>>().join(" ");
+            assert!(m.contains("menus would not let a player make one"), "{m}");
+        }
+    }
+
+    #[test]
+    fn an_actor_over_the_dialogs_limits_is_a_warning() {
+        let npc = json!({"id": "n", "ai_data": {"fight": 101, "flee": 100, "alarm": 127}, "data": {"disposition": 120}});
+        let found = record_checks("NPC_", "n", "Npc", &npc, None, None, None);
+        for p in ["ai_data.fight", "ai_data.alarm", "data.disposition"] {
+            assert_eq!(levels(&found, p), vec!["warning"], "{p}: {found:?}");
+        }
+        assert!(levels(&found, "ai_data.flee").is_empty(), "{found:?}");
+        let ok = json!({"id": "n", "ai_data": {"fight": 100}, "data": {"disposition": 100}});
+        assert!(record_checks("NPC_", "n", "Npc", &ok, None, None, None).iter().all(|f| f["level"] != "warning"));
+        let crea = json!({"id": "c", "ai_data": {"fight": 110}, "data": {"disposition": 110}});
+        let found = record_checks("CREA", "c", "Creature", &crea, None, None, None);
+        assert_eq!(levels(&found, "ai_data.fight"), vec!["warning"]);
+        assert!(levels(&found, "data.disposition").is_empty());
     }
 
     #[test]

@@ -25,7 +25,13 @@ Endpoints (GET unless noted; always add `&program=` + encodeURIComponent('/TES C
   `{instruction, context_before (nearest first), context_after}` (read-only; works where Ghidra made no function)
 - `/mcp/schema` lists every endpoint and its params.
 
-Rules: read only (never call endpoints that change the program: no rename, create, set_*, save). Facts only: the
+Names: since 2026-12-07 the project carries the names from these notes (`names.tsv`: 397 functions, 29 table
+labels, 86 parameters; a `GUESS_` prefix marks a role a note read with medium or low confidence, and each function
+has a one-line plate comment naming its note). Search and decompile by those names; the old `FUN_` name is in
+`names.tsv` beside each, so older notes still resolve.
+
+Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task
+is a naming pass Static approved. Facts only: the
 findings describe behavior, limits, orders, names in your own words; never paste decompiled code into Wraithguard
 or into your findings beyond a short identifier. Known facts already established (don't redo): the CS's script
 function table is at 0x6c1350 (12-byte entries: name ptr, alias ptr, opcode; 445 functions 0x1000-0x11BC),
@@ -36,7 +42,7 @@ code); the CS's HEDR writer is FUN_004f62b0 (header matches Wraithguard's); the 
 a default body part", "This npc ... has already been used", "Trap spell '%s' is invalid trap", "Invalid trapped soul
 cleared for soul gem", "The name for NPC '%s' exceeds 23 characters", "Book '%s' is contains over 29000 characters").
 
-Wraithguard's sources (read with Bash/Read/Grep, never edit): `/home/claude/wg-cur` (Static's repository at c2df826):
+Wraithguard's sources (read with Bash/Read/Grep, never edit): the repository copy named in your task:
 the Rust Editor backend `viewer-shell/editcore/src` (verify.rs = Verify checks, build.rs / inplace.rs = writing
 plugins, mwscript/ = the compiler and Script Edit checks, edit.rs), the tes3 record codec
 `viewer-shell/gardenfell/crates/gardenfell-tes3/src/tes3/types/*.rs`, and the page `viewer-shell/ui/src` (Editor:

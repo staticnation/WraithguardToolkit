@@ -1,0 +1,106 @@
+[
+ {
+  "t": "label",
+  "a": {
+   "style": "display: inline-flex; gap: 4px; margin-right: 10px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-map": "normal",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   "Normal ",
+   {
+    "t": "span",
+    "c": [
+     "(2)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "style": "display: inline-flex; gap: 4px; margin-right: 10px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-map": "specular",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": false
+    }
+   },
+   "Specular ",
+   {
+    "t": "span",
+    "c": [
+     "(1)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "style": "display: inline-flex; gap: 4px; margin-right: 10px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-map": "glow",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   "Glow ",
+   {
+    "t": "span",
+    "c": [
+     "(1)"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "style": "display: inline-flex; gap: 4px; margin-right: 10px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-map": "env",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   "Environment ",
+   {
+    "t": "span",
+    "c": [
+     "(1)"
+    ]
+   }
+  ]
+ }
+]

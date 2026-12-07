@@ -151,6 +151,7 @@ Object.assign(WgEditor, {
     try{
       const m=await this.luaMermaid();
       const {svg}=await m.render('edLuaSvg'+(++this._luaN||(this._luaN=1)), chart);
+      // html-ok: Mermaid's own SVG, made at securityLevel 'strict' (DOM-API-PLAN.md D11)
       body.innerHTML=svg;
     }catch(e){
       wgSet(body, wgEl('div',{class:'hint'},String(e.message||e)), wgEl('pre',null,chart));

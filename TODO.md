@@ -16,8 +16,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** `r18.md` (Enchanting's and Alchemy's empty effects, the NPC form's sub-dialog
-  limits, the forms' field order), `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
+- **Ghidra notes still to act on:** `r18.md` (the forms' field order; the NPC form has no health, magicka, fatigue,
+  skills or AI packages outside All fields), `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
   OpenMW's 4), `r20.md` (read Fog Depth Change Speed and Sun Glare Fader Max from the ini; `sunGlare` is not drawn),
   `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; feed the AI
   each NPC's race weight (RACE RADT, by sex), item weights and Strength, so the walk divisor and the
@@ -28,10 +28,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 30 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: `18_cellpreview.js`,
-  `50_wg_editor_lua.js`, `41_wg_meshview.js`, `50_wg_editor_dialogue.js`, then Robin's parts). `npm run taint`
-  reaches 5 of them.
+- **The innerHTML lint's 20 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
+  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: the mesh viewer's tree and draw
+  order, `50_wg_editor_dialogue.js`, then Robin's parts as one patch). `npm run taint` reaches 5 of them. One
+  place is marked `html-ok` on purpose (the Lua chart's Mermaid SVG, D11).
   - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
   - Left as literals for now: Land's texture tip card, the Load order hint and clears, Workflow's "Reading..."

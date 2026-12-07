@@ -1,0 +1,446 @@
+program	address	old_name	new_name	plate	params_renamed	status
+/TES Construction Set.exe	0x0040ba10	FUN_0040ba10	GUESS_ConstructRenderScene	yes		renamed
+/TES Construction Set.exe	0x0040be60	FUN_0040be60	GUESS_SetSceneCameraFrustum	yes		renamed
+/TES Construction Set.exe	0x00414bc0	FUN_00414bc0	GUESS_HandleImageImportDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00414e10	FUN_00414e10	GUESS_BrowseForIconFile	yes		renamed
+/TES Construction Set.exe	0x0041afd0	FUN_0041afd0	GUESS_HandleObjectDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00423060	FUN_00423060	GUESS_HandleNpcDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00425560	FUN_00425560	GUESS_HandleCreatureDialogMessages	yes		renamed
+/TES Construction Set.exe	0x004270b0	FUN_004270b0	GUESS_HandleFactionDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00429670	FUN_00429670	HandleRaceDialogMessages	yes	param_1=hwnd;param_2=msg;param_3=wParam	renamed
+/TES Construction Set.exe	0x0042aab0	FUN_0042aab0	HandleClassDialogMessages	yes	param_1=hwnd;param_2=msg;param_3=wParam	renamed
+/TES Construction Set.exe	0x0042bbb0	FUN_0042bbb0	HandlePreferencesDialogMessages	yes	param_1=hwnd;param_2=msg;param_3=wParam;param_4=lParam	renamed
+/TES Construction Set.exe	0x0042dff0	FUN_0042dff0	GUESS_HandleSoundImportDialogMessages	yes		renamed
+/TES Construction Set.exe	0x004318d0	FUN_004318d0	GUESS_HandleMagicEffectDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00432ae0	FUN_00432ae0	GUESS_HandleSpellDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00433a40	FUN_00433a40	GUESS_HandleEnchantingDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00434940	FUN_00434940	GUESS_HandleAlchemyDialogMessages	yes		renamed
+/TES Construction Set.exe	0x004360a0	FUN_004360a0	GUESS_HandleCellViewDialogMessages	yes		renamed
+/TES Construction Set.exe	0x0043b6f0	FUN_0043b6f0	GUESS_HandleObjectWindowDialogMessages	yes		renamed
+/TES Construction Set.exe	0x0043c330	FUN_0043c330	GUESS_FormatObjectWindowColumn	yes		renamed
+/TES Construction Set.exe	0x004401b0	FUN_004401b0	ConfirmDeleteObject	yes		renamed
+/TES Construction Set.exe	0x00444590	FUN_00444590	GUESS_HandleToolsMenuCommand	yes		renamed
+/TES Construction Set.exe	0x00449700	FUN_00449700	GUESS_SaveEditorStartingPosition	yes		renamed
+/TES Construction Set.exe	0x0044a770	FUN_0044a770	SaveEditorPreferences	yes		renamed
+/TES Construction Set.exe	0x0044ac70	FUN_0044ac70	LoadEditorPreferences	yes		renamed
+/TES Construction Set.exe	0x0044d470	FUN_0044d470	GUESS_CreateTextureFromFile	yes		renamed
+/TES Construction Set.exe	0x0044fbb0	FUN_0044fbb0	GUESS_HandleNifImportDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00451320	FUN_00451320	GUESS_CreateObjectFromFile	yes		renamed
+/TES Construction Set.exe	0x0045a3f0	FUN_0045a3f0	HandleRenderWindowMessages	yes		renamed
+/TES Construction Set.exe	0x00464000	FUN_00464000	GUESS_MovePathGridPointHelper	yes		renamed
+/TES Construction Set.exe	0x00465da0	FUN_00465da0	DuplicateReferenceInPlace	yes		renamed
+/TES Construction Set.exe	0x0046b180	FUN_0046b180	ClampDialogNumericControl	yes	param_1=hwnd;param_2=controlId;param_3=min;param_4=max	renamed
+/TES Construction Set.exe	0x0046b5e0	FUN_0046b5e0	GUESS_StartAutosaveTimer	yes		renamed
+/TES Construction Set.exe	0x0046cf10	FUN_0046cf10	GUESS_IsValidBookTextCharB	yes		renamed
+/TES Construction Set.exe	0x0046cf50	FUN_0046cf50	GUESS_IsValidBookTextCharA	yes		renamed
+/TES Construction Set.exe	0x0047f890	FUN_0047f890	GUESS_SaveBirthsignRecord	yes		renamed
+/TES Construction Set.exe	0x0047fe00	FUN_0047fe00	GUESS_HandleBirthsignDialogMessages	yes		renamed
+/TES Construction Set.exe	0x00485400	FUN_00485400	GUESS_WriteWarningsLogMessage	yes		renamed
+/TES Construction Set.exe	0x00486b60	FUN_00486b60	GUESS_ConvertInfixToPostfix	yes		renamed
+/TES Construction Set.exe	0x00493c80	FUN_00493c80	GUESS_RunMessagePump	yes		renamed
+/TES Construction Set.exe	0x00496220	FUN_00496220	GUESS_HandleRegionDialogMessages	yes		renamed
+/TES Construction Set.exe	0x0049a390	FUN_0049a390	FindFormInGlobalObjectTable	yes	param_1=recordId	renamed
+/TES Construction Set.exe	0x004c4d40	FUN_004c4d40	ClassifyArmorWeightClass	yes		renamed
+/TES Construction Set.exe	0x004c78c0	FUN_004c78c0	ExportBookTextTable	yes		renamed
+/TES Construction Set.exe	0x004cd770	FUN_004cd770	ResolveIngredientScriptLink	yes		renamed
+/TES Construction Set.exe	0x004d4d60	FUN_004d4d60	WarnRaceDuplicateDefaultBodyPart	yes		renamed
+/TES Construction Set.exe	0x004d5680	FUN_004d5680	GUESS_BindRaceDialogFields	yes		renamed
+/TES Construction Set.exe	0x004d6530	FUN_004d6530	LoadClassRecord	yes		renamed
+/TES Construction Set.exe	0x004d6ab0	FUN_004d6ab0	GUESS_HasClassRecordChanged	yes		renamed
+/TES Construction Set.exe	0x004d6c60	FUN_004d6c60	GUESS_CommitClassRecordChanges	yes		renamed
+/TES Construction Set.exe	0x004d6da0	FUN_004d6da0	ValidateClassUniqueSkills	yes		renamed
+/TES Construction Set.exe	0x004d6e40	FUN_004d6e40	GUESS_CopyClassDialogToScratchRecord	yes		renamed
+/TES Construction Set.exe	0x004dbd70	FUN_004dbd70	ValidateTrapSpellEffects	yes		renamed
+/TES Construction Set.exe	0x004dc800	FUN_004dc800	ForceSpellEffectRanges	yes		renamed
+/TES Construction Set.exe	0x004ddda0	FUN_004ddda0	GUESS_HandleSpellEffectSelection	yes		renamed
+/TES Construction Set.exe	0x004df710	FUN_004df710	ForceEnchantmentEffectRanges	yes		renamed
+/TES Construction Set.exe	0x004df830	FUN_004df830	ValidateEnchantmentForItem	yes		renamed
+/TES Construction Set.exe	0x004e0a30	FUN_004e0a30	GUESS_HandleSpellEffectSelectionAlt	yes		renamed
+/TES Construction Set.exe	0x004e2440	FUN_004e2440	ForceAlchemyEffectRanges	yes		renamed
+/TES Construction Set.exe	0x004e9410	FUN_004e9410	GUESS_ImportDialogueText	yes		renamed
+/TES Construction Set.exe	0x004eaea0	FUN_004eaea0	GUESS_HandleEditInfoStringDialogMessages	yes		renamed
+/TES Construction Set.exe	0x004ee640	FUN_004ee640	GUESS_TrimTrailingWhitespaceB	yes		renamed
+/TES Construction Set.exe	0x004ee670	FUN_004ee670	GUESS_TrimTrailingWhitespaceA	yes		renamed
+/TES Construction Set.exe	0x004ee6c0	FUN_004ee6c0	SaveInfoRecord	yes		renamed
+/TES Construction Set.exe	0x004eeee0	FUN_004eeee0	LoadInfoRecord	yes		renamed
+/TES Construction Set.exe	0x004f2810	FUN_004f2810	GUESS_CompileInfoResultScript	yes		renamed
+/TES Construction Set.exe	0x004f2ba0	FUN_004f2ba0	SaveDialogueTopicRecord	yes		renamed
+/TES Construction Set.exe	0x004f2fe0	FUN_004f2fe0	GUESS_ComputeInfoPreviousId	yes		renamed
+/TES Construction Set.exe	0x004f3050	FUN_004f3050	GUESS_ComputeInfoNextId	yes		renamed
+/TES Construction Set.exe	0x004f62b0	FUN_004f62b0	WritePluginHeaderRecord	yes		renamed
+/TES Construction Set.exe	0x004fd1d0	FUN_004fd1d0	DecideDeletedRecordSave	yes		renamed
+/TES Construction Set.exe	0x004fd7a0	FUN_004fd7a0	FindRecordByIdAnyType	yes	param_1=recordId	renamed
+/TES Construction Set.exe	0x004fda00	FUN_004fda00	GUESS_FindPlacedReferenceObject	yes		renamed
+/TES Construction Set.exe	0x00500060	FUN_00500060	GUESS_FindScriptRecordById	yes		renamed
+/TES Construction Set.exe	0x005001d0	FUN_005001d0	GUESS_FindSoundRecordById	yes		renamed
+/TES Construction Set.exe	0x00500310	FUN_00500310	GUESS_FindGlobalVariableRecord	yes		renamed
+/TES Construction Set.exe	0x00500380	FUN_00500380	GUESS_FindDialogueTopicById	yes		renamed
+/TES Construction Set.exe	0x00500550	FUN_00500550	SortCellsForMergeSave	yes		renamed
+/TES Construction Set.exe	0x005008e0	FUN_005008e0	FindInteriorCellByName	yes	param_1=cellName	renamed
+/TES Construction Set.exe	0x00500960	FUN_00500960	GUESS_FindExistingCellForMerge	yes		renamed
+/TES Construction Set.exe	0x00501500	FUN_00501500	InitializeReferencesAfterLoad	yes		renamed
+/TES Construction Set.exe	0x00501e00	FUN_00501e00	AutoSavePlugin	yes		renamed
+/TES Construction Set.exe	0x00501f10	FUN_00501f10	SavePluginFile	yes		renamed
+/TES Construction Set.exe	0x00503e70	FUN_00503e70	ConstructObjectFromRecord	yes		renamed
+/TES Construction Set.exe	0x00507740	FUN_00507740	GUESS_MoveReferenceInEditor	yes		renamed
+/TES Construction Set.exe	0x00507870	FUN_00507870	ValidateDefaultBodyParts	yes		renamed
+/TES Construction Set.exe	0x00507990	FUN_00507990	GUESS_IsMatchingIdExemptForm	yes		renamed
+/TES Construction Set.exe	0x0050cff0	FUN_0050cff0	SaveLandTextureRecord	yes		renamed
+/TES Construction Set.exe	0x0050e1c0	FUN_0050e1c0	BuildLandIndexBuffer	yes		renamed
+/TES Construction Set.exe	0x0050ec00	FUN_0050ec00	LoadLandRecord	yes		renamed
+/TES Construction Set.exe	0x00510070	FUN_00510070	SaveLandRecord	yes		renamed
+/TES Construction Set.exe	0x005108f0	FUN_005108f0	BuildLandArraysFromTemplates	yes		renamed
+/TES Construction Set.exe	0x00511a20	FUN_00511a20	GetLandHeightAtPosition	yes		renamed
+/TES Construction Set.exe	0x00512850	FUN_00512850	RecomputeLandNormals	yes		renamed
+/TES Construction Set.exe	0x00513ba0	FUN_00513ba0	GUESS_GetLandHeightAtPositionAlt	yes		renamed
+/TES Construction Set.exe	0x0051cff0	FUN_0051cff0	ResolveLeveledCreatureEntries	yes		renamed
+/TES Construction Set.exe	0x0051d5e0	FUN_0051d5e0	GUESS_HandleLeveledListDialogAMessages	yes		renamed
+/TES Construction Set.exe	0x0051fe20	FUN_0051fe20	ResolveLeveledItemEntries	yes		renamed
+/TES Construction Set.exe	0x00520240	FUN_00520240	GUESS_HandleLeveledListDialogBMessages	yes		renamed
+/TES Construction Set.exe	0x00531e80	FUN_00531e80	BuildCellReferenceForNpc	yes		renamed
+/TES Construction Set.exe	0x005349f0	FUN_005349f0	GUESS_ResolveMovedReferencesInAllCells	yes		renamed
+/TES Construction Set.exe	0x00534ed0	FUN_00534ed0	GUESS_FindReferenceInCellRecord	yes		renamed
+/TES Construction Set.exe	0x00535380	FUN_00535380	MoveReferenceToCell	yes		renamed
+/TES Construction Set.exe	0x00535820	FUN_00535820	GUESS_CreateMovedReferenceRecord	yes		renamed
+/TES Construction Set.exe	0x00535a30	FUN_00535a30	ResolveMovedReferencesForCell	yes		renamed
+/TES Construction Set.exe	0x00535d00	FUN_00535d00	GUESS_RemoveDuplicateCellReferences	yes		renamed
+/TES Construction Set.exe	0x00535fc0	FUN_00535fc0	LoadCellRecord	yes		renamed
+/TES Construction Set.exe	0x005369f0	FUN_005369f0	LoadCellReferenceSubrecords	yes		renamed
+/TES Construction Set.exe	0x005384b0	FUN_005384b0	GUESS_ShouldWriteCellReference	yes		renamed
+/TES Construction Set.exe	0x005386e0	FUN_005386e0	WriteCellReferenceBlock	yes		renamed
+/TES Construction Set.exe	0x00538f00	FUN_00538f00	WriteCellRecord	yes		renamed
+/TES Construction Set.exe	0x00539fe0	FUN_00539fe0	GUESS_GetCellWaterHeight	yes		renamed
+/TES Construction Set.exe	0x0053a480	FUN_0053a480	GUESS_ImportCellText	yes		renamed
+/TES Construction Set.exe	0x0053ced0	FUN_0053ced0	ClearReferenceExtraData	yes		renamed
+/TES Construction Set.exe	0x0053cf50	FUN_0053cf50	GUESS_FindNpcLiveInstanceEntry	yes		renamed
+/TES Construction Set.exe	0x0053d320	FUN_0053d320	GUESS_SetNpcLiveInstance	yes		renamed
+/TES Construction Set.exe	0x0053d410	FUN_0053d410	GUESS_GetNpcLiveInstance	yes		renamed
+/TES Construction Set.exe	0x00547550	FUN_00547550	WriteDeletedRecordStub	yes		renamed
+/TES Construction Set.exe	0x00547880	FUN_00547880	GUESS_SetReferenceBlockedFlag	yes		renamed
+/TES Construction Set.exe	0x00547980	FUN_00547980	GUESS_SetReferenceMovedFlag	yes		renamed
+/TES Construction Set.exe	0x00547bb0	FUN_00547bb0	GUESS_SetReferenceDisabledFlag	yes		renamed
+/TES Construction Set.exe	0x00547c50	FUN_00547c50	ComputeRecordHeaderFlags	yes		renamed
+/TES Construction Set.exe	0x00549720	FUN_00549720	SetReferenceScale	yes	param_1=scale;param_2=clampToRange	renamed
+/TES Construction Set.exe	0x00549a80	FUN_00549a80	GUESS_IsInstancedOrActorForm	yes		renamed
+/TES Construction Set.exe	0x0054c680	FUN_0054c680	GUESS_LoadWeaponAmmoChecks	yes		renamed
+/TES Construction Set.exe	0x0054c800	FUN_0054c800	LoadWeaponRecordData	yes		renamed
+/TES Construction Set.exe	0x00550020	FUN_00550020	GUESS_IsPathGridPointLinked	yes		renamed
+/TES Construction Set.exe	0x00550070	FUN_00550070	GUESS_AddPathGridLinkBothWays	yes		renamed
+/TES Construction Set.exe	0x005500f0	FUN_005500f0	GUESS_RemovePathGridLinkBothWays	yes		renamed
+/TES Construction Set.exe	0x005514b0	FUN_005514b0	SavePathGridRecord	yes		renamed
+/TES Construction Set.exe	0x00552110	FUN_00552110	GUESS_AddPathGridPoint	yes		renamed
+/TES Construction Set.exe	0x005521e0	FUN_005521e0	GUESS_DeletePathGridPoint	yes		renamed
+/TES Construction Set.exe	0x00552cb0	FUN_00552cb0	FixInvalidPathGridPoints	yes		renamed
+/TES Construction Set.exe	0x00559a10	FUN_00559a10	ReportScriptCompileError	yes		renamed
+/TES Construction Set.exe	0x00559ad0	FUN_00559ad0	CompileScriptSource	yes		renamed
+/TES Construction Set.exe	0x00559e70	FUN_00559e70	GUESS_CompileScriptWrapper	yes		renamed
+/TES Construction Set.exe	0x00559f30	FUN_00559f30	CompileScriptStatement	yes		renamed
+/TES Construction Set.exe	0x0055f7a0	FUN_0055f7a0	CheckMessageBoxVariableCount	yes		renamed
+/TES Construction Set.exe	0x0055f7f0	FUN_0055f7f0	CheckMessageBoxButtonCount	yes		renamed
+/TES Construction Set.exe	0x0055f8b0	FUN_0055f8b0	ScanIfBlockNesting	yes		renamed
+/TES Construction Set.exe	0x0055f9a0	FUN_0055f9a0	ScanWhileBlockNesting	yes		renamed
+/TES Construction Set.exe	0x0055fa80	FUN_0055fa80	CheckScriptParenthesesBalanced	yes		renamed
+/TES Construction Set.exe	0x0055faf0	FUN_0055faf0	CheckScriptQuotesBalanced	yes		renamed
+/TES Construction Set.exe	0x0055fb60	FUN_0055fb60	CompileScriptExpression	yes	param_1=expressionText	renamed
+/TES Construction Set.exe	0x00560590	FUN_00560590	AddScriptLocalName	yes	param_1=localName	renamed
+/TES Construction Set.exe	0x00560650	FUN_00560650	ResolveScriptVariableName	yes		renamed
+/TES Construction Set.exe	0x00560b80	FUN_00560b80	LookupScriptFunctionOpcode	yes		renamed
+/TES Construction Set.exe	0x00560c40	FUN_00560c40	LookupAnimationGroupName	yes	param_1=groupName	renamed
+/TES Construction Set.exe	0x00560cb0	FUN_00560cb0	ParseScriptCommandOpcode	yes		renamed
+/TES Construction Set.exe	0x00560e40	FUN_00560e40	ReadScriptSourceLine	yes		renamed
+/TES Construction Set.exe	0x00560fd0	FUN_00560fd0	SplitScriptReferencePrefix	yes		renamed
+/TES Construction Set.exe	0x00561150	FUN_00561150	GUESS_SkipScriptSeparators	yes		renamed
+/TES Construction Set.exe	0x00561180	FUN_00561180	ReadScriptWord	yes		renamed
+/TES Construction Set.exe	0x00561ce0	FUN_00561ce0	StoreCompiledScriptResults	yes		renamed
+/TES Construction Set.exe	0x005641d0	FUN_005641d0	LoadScriptRecord	yes		renamed
+/TES Construction Set.exe	0x005643a0	FUN_005643a0	GUESS_SaveDeletedScriptRecord	yes		renamed
+/TES Construction Set.exe	0x005643c0	FUN_005643c0	SaveScriptRecord	yes		renamed
+/TES Construction Set.exe	0x005680d0	FUN_005680d0	CompileDialogueResultText	yes		renamed
+/TES Construction Set.exe	0x00568500	FUN_00568500	GUESS_ScriptDeclaresLocalVariable	yes		renamed
+/TES Construction Set.exe	0x00568610	FUN_00568610	GUESS_FindLocalInAnyScript	yes		renamed
+/TES Construction Set.exe	0x0056da30	FUN_0056da30	GUESS_HandleSoundDialogMessages	yes		renamed
+/TES Construction Set.exe	0x005ae080	FUN_005ae080	GUESS_CheckNifVersionHeader	yes		renamed
+/TES Construction Set.exe	0x006c1350	(default label)	ScriptFunctionNameTable	-		label-created
+/TES Construction Set.exe	0x006c1038	(default label)	ScriptKeywordTable	-		label-created
+/TES Construction Set.exe	0x0069ab3c	(default label)	AnimationGroupNameTable	-		label-created
+/TES Construction Set.exe	0x006a5a38	(default label)	DialogueConditionFunctionNames	-		label-created
+/TES Construction Set.exe	0x006a6104	(default label)	DialogueComparisonOperatorStrings	-		label-created
+/TES Construction Set.exe	0x006d3164	(default label)	LandIndexBufferGlobal	-		label-created
+/TES Construction Set.exe	0x006ce8f0	(default label)	DataHandlerGlobal	-		label-created
+/TES Construction Set.exe	0x006a7df4	(default label)	ArmorTypeToGmstIdTable	-		label-created
+/TES Construction Set.exe	0x00673030	(default label)	RenderSceneVtable	-		label-created
+/Morrowind.exe	0x00401030	FUN_00401030	GUESS_GetStatMaxValue	yes		renamed
+/Morrowind.exe	0x004012b0	FUN_004012b0	GetCurrentToMaxRatio	yes		renamed
+/Morrowind.exe	0x00401db0	FUN_00401db0	OpenSoundFile	yes		renamed
+/Morrowind.exe	0x004046b0	FUN_004046b0	GUESS_ConstructCameraWrapper	yes		renamed
+/Morrowind.exe	0x00404960	FUN_00404960	BuildCameraFrustum	yes		renamed
+/Morrowind.exe	0x00404a30	FUN_00404a30	GUESS_BuildCameraFrustumVariant	yes		renamed
+/Morrowind.exe	0x004083d0	FUN_004083d0	GUESS_LoadNifMeshRoot	yes		renamed
+/Morrowind.exe	0x0040b500	FUN_0040b500	GUESS_LayoutHyperlinkedText	yes		renamed
+/Morrowind.exe	0x0040dac0	FUN_0040dac0	GUESS_ReadGeneralIniSettings	yes		renamed
+/Morrowind.exe	0x0040e920	FUN_0040e920	InitWorldGlobals	yes		renamed
+/Morrowind.exe	0x0040f610	FUN_0040f610	RunGlobalScriptsAndAdvanceWorld	yes		renamed
+/Morrowind.exe	0x0040f930	FUN_0040f930	GetGameSettingInt	yes	param_1=gmstIndex	renamed
+/Morrowind.exe	0x0040f950	FUN_0040f950	GetGameSettingFloat	yes	param_1=gmstIndex	renamed
+/Morrowind.exe	0x0040fa80	FUN_0040fa80	GUESS_AppendGlobalScript	yes		renamed
+/Morrowind.exe	0x0040fb00	FUN_0040fb00	GUESS_RemoveGlobalScript	yes		renamed
+/Morrowind.exe	0x0040fbe0	FUN_0040fbe0	RunGlobalScriptList	yes		renamed
+/Morrowind.exe	0x00417880	FUN_00417880	GUESS_SetupInventoryCamera	yes		renamed
+/Morrowind.exe	0x0041a070	FUN_0041a070	GUESS_LoadStartingCell	yes		renamed
+/Morrowind.exe	0x0041aaf0	FUN_0041aaf0	RunMainFrame	yes		renamed
+/Morrowind.exe	0x00431fc0	FUN_00431fc0	BuildJournalQuestIndex	yes		renamed
+/Morrowind.exe	0x00439f60	FUN_00439f60	ConstructWeatherManager	yes		renamed
+/Morrowind.exe	0x0043e000	FUN_0043e000	ComputeSkyColor	yes		renamed
+/Morrowind.exe	0x0043ef80	FUN_0043ef80	ComputeAmbientColor	yes		renamed
+/Morrowind.exe	0x0043f5f0	FUN_0043f5f0	ComputeSunColor	yes		renamed
+/Morrowind.exe	0x0043ff80	FUN_0043ff80	UpdateSunPosition	yes		renamed
+/Morrowind.exe	0x00440940	FUN_00440940	ComputeStarAlpha	yes		renamed
+/Morrowind.exe	0x00442570	FUN_00442570	ComputeSunGlareFaderStrength	yes		renamed
+/Morrowind.exe	0x00442610	FUN_00442610	ComputeUnderwaterColor	yes		renamed
+/Morrowind.exe	0x00443fb0	FUN_00443fb0	ComputeLandFogDepth	yes		renamed
+/Morrowind.exe	0x00444250	FUN_00444250	ComputeUnderwaterFogAmount	yes		renamed
+/Morrowind.exe	0x00446320	FUN_00446320	GUESS_ConstructWeatherRecord	yes		renamed
+/Morrowind.exe	0x004553b0	FUN_004553b0	GUESS_GetActiveSpellByHandle	yes		renamed
+/Morrowind.exe	0x00455880	FUN_00455880	GUESS_RemoveActiveEffectById	yes		renamed
+/Morrowind.exe	0x00460be0			no		no-function
+/Morrowind.exe	0x00460d30			no		no-function
+/Morrowind.exe	0x00460e70	FUN_00460e70	ApplySanctuaryEffect	yes		renamed
+/Morrowind.exe	0x00460ed0			no		no-function
+/Morrowind.exe	0x004614f0			no		no-function
+/Morrowind.exe	0x0046ba30	FUN_0046ba30	GUESS_ProcessAnimationRootMotion	yes		renamed
+/Morrowind.exe	0x0046bb50	FUN_0046bb50	SplitSkeletonBodyParts	yes		renamed
+/Morrowind.exe	0x0046bd50	FUN_0046bd50	ExtractRootMotionTrack	yes		renamed
+/Morrowind.exe	0x0046c710	FUN_0046c710	ResolveFootstepSounds	yes		renamed
+/Morrowind.exe	0x0046c860	FUN_0046c860	UpdateActorAnimation	yes		renamed
+/Morrowind.exe	0x0046f4e0	FUN_0046f4e0	PlayAnimationSoundEvent	yes		renamed
+/Morrowind.exe	0x0046f910	FUN_0046f910	UpdateHeadTracking	yes	param_1=headCtl;param_2=selfRef;param_3=targetRef	renamed
+/Morrowind.exe	0x00470ae0	FUN_00470ae0	GUESS_RequestAnimationGroup	yes		renamed
+/Morrowind.exe	0x00470df0	FUN_00470df0	GUESS_StartAnimationGroup	yes		renamed
+/Morrowind.exe	0x00476e20	FUN_00476e20	GUESS_LogMeshLoadFailure	yes		renamed
+/Morrowind.exe	0x00477400	FUN_00477400	GUESS_LogGameWarningMessage	yes		renamed
+/Morrowind.exe	0x00478620	FUN_00478620	GUESS_ConvertInfixToPostfixRuntime	yes		renamed
+/Morrowind.exe	0x004790e0	FUN_004790e0	GUESS_EvaluateScriptExpression	yes		renamed
+/Morrowind.exe	0x0047a600	FUN_0047a600	RegisterGameArchives	yes		renamed
+/Morrowind.exe	0x0047a960	FUN_0047a960	ResolveGameFilePath	yes		renamed
+/Morrowind.exe	0x0047b2d0	FUN_0047b2d0	GUESS_IsIntegerLiteralToken	yes		renamed
+/Morrowind.exe	0x0047b330	FUN_0047b330	GUESS_IsFloatLiteralToken	yes		renamed
+/Morrowind.exe	0x0047b3b0	FUN_0047b3b0	GUESS_RollPercentChance	yes		renamed
+/Morrowind.exe	0x0047d0c0	FUN_0047d0c0	GUESS_LoadMeshFile	yes		renamed
+/Morrowind.exe	0x0047d640	FUN_0047d640	DoesGameFileExist	yes		renamed
+/Morrowind.exe	0x0047e7d0	FUN_0047e7d0	GUESS_IsActorInDetectionList	yes		renamed
+/Morrowind.exe	0x0048a2d0	FUN_0048a2d0	GUESS_SetFogDepth	yes		renamed
+/Morrowind.exe	0x0048ac30	FUN_0048ac30	RunObjectScripts	yes		renamed
+/Morrowind.exe	0x004927f0	FUN_004927f0	GUESS_ConstructAnimationGroupRecord	yes		renamed
+/Morrowind.exe	0x00492c70	FUN_00492c70	SetAnimationGroupFrame	yes		renamed
+/Morrowind.exe	0x00492ce0	FUN_00492ce0	GetAnimationGroupFrame	yes		renamed
+/Morrowind.exe	0x004936a0	FUN_004936a0	GUESS_FindFileInArchives	yes		renamed
+/Morrowind.exe	0x00493730	FUN_00493730	GUESS_RegisterArchiveFile	yes		renamed
+/Morrowind.exe	0x00493dd0	FUN_00493dd0	DisableArchiveEntriesWithNewerLooseFiles	yes		renamed
+/Morrowind.exe	0x0049a080	FUN_0049a080	ComputeInventoryBurden	yes		renamed
+/Morrowind.exe	0x0049a4c0	FUN_0049a4c0	GUESS_RunOwnedItemScripts	yes		renamed
+/Morrowind.exe	0x004a0f30	FUN_004a0f30	GUESS_ClassifyArmorWeightClass	yes		renamed
+/Morrowind.exe	0x004a0fd0	FUN_004a0fd0	GUESS_ComputeArmorPieceRatingAlt	yes		renamed
+/Morrowind.exe	0x004a1120	FUN_004a1120	GUESS_ComputeArmorPieceRating	yes		renamed
+/Morrowind.exe	0x004a7920	FUN_004a7920	LoadRaceRecord	yes		renamed
+/Morrowind.exe	0x004a7ea0	FUN_004a7ea0	GUESS_GetRaceHeightForSex	yes		renamed
+/Morrowind.exe	0x004a7ec0	FUN_004a7ec0	GetRaceWeightForSex	yes	param_1=race;param_2=sex	renamed
+/Morrowind.exe	0x004ad6c0	FUN_004ad6c0	GetFactionReactionValue	yes	param_1=faction1;param_2=faction2	renamed
+/Morrowind.exe	0x004ad720	FUN_004ad720	SetFactionReactionValue	yes	param_1=faction1;param_2=faction2;param_3=amount	renamed
+/Morrowind.exe	0x004ad7c0	FUN_004ad7c0	ModFactionReactionValue	yes	param_1=faction1;param_2=faction2;param_3=amount	renamed
+/Morrowind.exe	0x004ae7a0	FUN_004ae7a0	GUESS_ConstructInfoRecord	yes		renamed
+/Morrowind.exe	0x004aebb0	FUN_004aebb0	ReadInfoConditionSlots	yes		renamed
+/Morrowind.exe	0x004af490			no		no-function
+/Morrowind.exe	0x004aff10	FUN_004aff10	UpdateExistingInfoInTopic	yes		renamed
+/Morrowind.exe	0x004b0190	FUN_004b0190	TestInfoConditions	yes		renamed
+/Morrowind.exe	0x004b1b80	FUN_004b1b80	GetInfoResponseText	yes		renamed
+/Morrowind.exe	0x004b1e40	FUN_004b1e40	GUESS_RunInfoResultScript	yes		renamed
+/Morrowind.exe	0x004b1fc0	FUN_004b1fc0	MarkResponseHyperlinks	yes		renamed
+/Morrowind.exe	0x004b2840	FUN_004b2840	InsertNewInfoInTopic	yes		renamed
+/Morrowind.exe	0x004b2920	FUN_004b2920	FindInfoInTopicById	yes		renamed
+/Morrowind.exe	0x004b29e0	FUN_004b29e0	PickDialogueResponse	yes	param_1=topic;param_2=baseActor;param_3=reference	renamed
+/Morrowind.exe	0x004b2c00	FUN_004b2c00	GetVoiceTopicByIndex	yes		renamed
+/Morrowind.exe	0x004b2f00	FUN_004b2f00	GUESS_BuildKnownTopicList	yes		renamed
+/Morrowind.exe	0x004b2f80	FUN_004b2f80	GUESS_AddJournalEntryForTopic	yes	param_1=topic;param_2=journalIndex	renamed
+/Morrowind.exe	0x004b6880	FUN_004b6880	ReadChunkData	yes		renamed
+/Morrowind.exe	0x004b8f50	FUN_004b8f50	FindBaseObjectById	yes		renamed
+/Morrowind.exe	0x004ba570	FUN_004ba570	GetSkillById	yes		renamed
+/Morrowind.exe	0x004ba8d0	FUN_004ba8d0	GUESS_FindTopicByName	yes		renamed
+/Morrowind.exe	0x004ba9b0	FUN_004ba9b0	FindInteriorCellByName	yes		renamed
+/Morrowind.exe	0x004bd670	FUN_004bd670	GUESS_LoadPluginRecordByTag	yes		renamed
+/Morrowind.exe	0x004c2720	FUN_004c2720	GetBaseAnimFileName	yes	param_1=sex;param_2=firstPerson	renamed
+/Morrowind.exe	0x004c2760	FUN_004c2760	GUESS_GetBaseAnimSlot	yes		renamed
+/Morrowind.exe	0x004c2790	FUN_004c2790	GUESS_ApplyBaseAnimSlot	yes		renamed
+/Morrowind.exe	0x004c27c0	FUN_004c27c0	LoadBaseAnimFiles	yes		renamed
+/Morrowind.exe	0x004c30f0	FUN_004c30f0	ParseAnimationTextKeys	yes		renamed
+/Morrowind.exe	0x004c54c0	FUN_004c54c0	GUESS_InitLoadedWorldState	yes		renamed
+/Morrowind.exe	0x004ca3c0	FUN_004ca3c0	BuildLandIndexBuffer	yes		renamed
+/Morrowind.exe	0x004ca9e0	FUN_004ca9e0	QueryTerrainHeightAtPosition	yes		renamed
+/Morrowind.exe	0x004cac10			no		no-function
+/Morrowind.exe	0x004caf40	FUN_004caf40	LoadLandCellLayers	yes		renamed
+/Morrowind.exe	0x004cead0	FUN_004cead0	GUESS_LoadLandWorldMapLayer	yes		renamed
+/Morrowind.exe	0x004d0bd0	FUN_004d0bd0	PickLeveledListEntry	yes		renamed
+/Morrowind.exe	0x004d5df0	FUN_004d5df0	PickNpcAnimationFileName	yes		renamed
+/Morrowind.exe	0x004d6350	FUN_004d6350	LoadNpcRecord	yes		renamed
+/Morrowind.exe	0x004da330	FUN_004da330	ComputeNpcDisposition	yes		renamed
+/Morrowind.exe	0x004dc610	FUN_004dc610	ResolveMovedReferences	yes		renamed
+/Morrowind.exe	0x004dcbb0	FUN_004dcbb0	LoadCellRecord	yes		renamed
+/Morrowind.exe	0x004de0a0	FUN_004de0a0	GUESS_LoadCellRecordVariantA	yes		renamed
+/Morrowind.exe	0x004de380	FUN_004de380	LoadReferenceSubrecords	yes		renamed
+/Morrowind.exe	0x004e0ab0	FUN_004e0ab0	GUESS_LoadCellRecordVariantB	yes		renamed
+/Morrowind.exe	0x004e0e60	FUN_004e0e60	GUESS_SaveCellRecord	yes		renamed
+/Morrowind.exe	0x004e2280	FUN_004e2280	GUESS_ApplyUnderwaterFog	yes		renamed
+/Morrowind.exe	0x004e2320	FUN_004e2320	GUESS_GetCellBehaveLikeExteriorBit	yes		renamed
+/Morrowind.exe	0x004e4a10	FUN_004e4a10	ClearReferenceExtraData	yes		renamed
+/Morrowind.exe	0x004e4ce0	FUN_004e4ce0	GUESS_GetReferenceHeadController	yes		renamed
+/Morrowind.exe	0x004e5520	FUN_004e5520	GUESS_TestReferenceActivationFlag	yes		renamed
+/Morrowind.exe	0x004e55e0	FUN_004e55e0	GUESS_ClearReferenceActivationFlag	yes		renamed
+/Morrowind.exe	0x004e5750	FUN_004e5750	GUESS_GetReferenceActorAttachment	yes		renamed
+/Morrowind.exe	0x004e6220	FUN_004e6220	ApplyNpcBaseAnimation	yes		renamed
+/Morrowind.exe	0x004e7020	FUN_004e7020	GUESS_GetReferenceScriptVariableBlock	yes		renamed
+/Morrowind.exe	0x004e7050	FUN_004e7050	GUESS_CreateReferenceScriptInstance	yes		renamed
+/Morrowind.exe	0x004e7170	FUN_004e7170	GUESS_RunReferenceScript	yes		renamed
+/Morrowind.exe	0x004eec70	FUN_004eec70	SetFormDeletedFlag	yes		renamed
+/Morrowind.exe	0x004eecc0	FUN_004eecc0	GUESS_SetReferenceBlockedFlag	yes		renamed
+/Morrowind.exe	0x004eee10	FUN_004eee10	GUESS_SetReferenceDisabledFlag	yes		renamed
+/Morrowind.exe	0x004f0ea0	FUN_004f0ea0	SetReferenceScale	yes		renamed
+/Morrowind.exe	0x004f0ff0	FUN_004f0ff0	GUESS_FindLoadedReferenceById	yes		renamed
+/Morrowind.exe	0x004f2800			no		no-function
+/Morrowind.exe	0x004f2810	FUN_004f2810	GUESS_GetWeaponAmmoClass	yes		renamed
+/Morrowind.exe	0x004f7350	FUN_004f7350	CompileDialogueResultScript	yes		renamed
+/Morrowind.exe	0x004fc900	FUN_004fc900	GUESS_BindRemoteScriptVariable	yes		renamed
+/Morrowind.exe	0x004fd9c0	FUN_004fd9c0	GUESS_DisableScriptAfterError	yes		renamed
+/Morrowind.exe	0x004fdb00	FUN_004fdb00	GUESS_BindScriptOperands	yes		renamed
+/Morrowind.exe	0x004ff9d0	FUN_004ff9d0	GUESS_ReloadScriptHeader	yes		renamed
+/Morrowind.exe	0x004ffb90	FUN_004ffb90	GUESS_ReadLocalShortVariable	yes		renamed
+/Morrowind.exe	0x004ffc00	FUN_004ffc00	GUESS_ReadLocalLongVariable	yes		renamed
+/Morrowind.exe	0x004ffc70	FUN_004ffc70	GUESS_ReadLocalFloatVariable	yes		renamed
+/Morrowind.exe	0x004ffcc0	FUN_004ffcc0	EvaluateScriptCondition	yes		renamed
+/Morrowind.exe	0x00500510	FUN_00500510	ReadScriptStatementOperands	yes		renamed
+/Morrowind.exe	0x005028a0	FUN_005028a0	ExecuteScriptStatements	yes		renamed
+/Morrowind.exe	0x00505770	FUN_00505770	DispatchScriptFunctionOpcode	yes		renamed
+/Morrowind.exe	0x0050e5a0	FUN_0050e5a0	RunResultScript	yes		renamed
+/Morrowind.exe	0x0050f590	FUN_0050f590	GUESS_GetSecondsPassedValue	yes		renamed
+/Morrowind.exe	0x0050f5f0	FUN_0050f5f0	GUESS_IsReferenceActor	yes		renamed
+/Morrowind.exe	0x0050f8b0	FUN_0050f8b0	SetJournalIndexForTopic	yes		renamed
+/Morrowind.exe	0x0050f900	FUN_0050f900	GUESS_GetMenuModeFlag	yes		renamed
+/Morrowind.exe	0x0050fc20	FUN_0050fc20	GUESS_GetActiveSpellSourceId	yes		renamed
+/Morrowind.exe	0x00514380	FUN_00514380	ApplySpellCastFatigue	yes		renamed
+/Morrowind.exe	0x00518460	FUN_00518460	GUESS_ApplyActorStatEffect	yes		renamed
+/Morrowind.exe	0x005266d0	FUN_005266d0	GUESS_TurnActorAwayFromPoint	yes		renamed
+/Morrowind.exe	0x005268f0	FUN_005268f0	TurnActorTowardPoint	yes		renamed
+/Morrowind.exe	0x00526f70			no		no-function
+/Morrowind.exe	0x00527050	FUN_00527050	ComputeRunSpeed	yes		renamed
+/Morrowind.exe	0x005270b0	FUN_005270b0	ComputeSwimSpeed	yes		renamed
+/Morrowind.exe	0x00527130	FUN_00527130	ComputeSwimRunSpeed	yes		renamed
+/Morrowind.exe	0x005271f0	FUN_005271f0	ComputeFlySpeed	yes		renamed
+/Morrowind.exe	0x00527580	FUN_00527580	GUESS_IsActorAvailableForAi	yes		renamed
+/Morrowind.exe	0x005275d0	FUN_005275d0	GUESS_IsActorStateBlockingSpeechA	yes		renamed
+/Morrowind.exe	0x005275f0	FUN_005275f0	GUESS_IsActorStateBlockingSpeechB	yes		renamed
+/Morrowind.exe	0x00527610	FUN_00527610	ComputeFatigueTerm	yes	param_1=actor	renamed
+/Morrowind.exe	0x00527680	FUN_00527680	GUESS_ClampActorFatigue	yes		renamed
+/Morrowind.exe	0x00527960	FUN_00527960	ComputeSwingFatigueCost	yes		renamed
+/Morrowind.exe	0x005279e0	FUN_005279e0	ComputeBlockFatigueCost	yes	param_1=defender;param_2=weaponWeight	renamed
+/Morrowind.exe	0x00527a60	FUN_00527a60	GUESS_ApplyJumpFatigueCost	yes		renamed
+/Morrowind.exe	0x00527bc0	FUN_00527bc0	RecomputeActorCapacity	yes		renamed
+/Morrowind.exe	0x00528f80	FUN_00528f80	SayActorVoiceLine	yes	param_1=npc;param_2=voiceIndex	renamed
+/Morrowind.exe	0x00529260	FUN_00529260	PickGreetingResponse	yes		renamed
+/Morrowind.exe	0x00529540	FUN_00529540	GUESS_IsActorInWater	yes		renamed
+/Morrowind.exe	0x00529d10	FUN_00529d10	GUESS_ComputeLuckModifiedChance	yes		renamed
+/Morrowind.exe	0x0052b220	FUN_0052b220	GUESS_StartActorSpellCast	yes	param_1=caster;param_2=spell	renamed
+/Morrowind.exe	0x0052eaa0	FUN_0052eaa0	RunActorStateMachine	yes		renamed
+/Morrowind.exe	0x0052f790	FUN_0052f790	GUESS_SetActorSpellTarget	yes	param_1=caster;param_2=targetActor	renamed
+/Morrowind.exe	0x00530750	FUN_00530750	CheckOtherActorAwareness	yes		renamed
+/Morrowind.exe	0x00530a20	FUN_00530a20	ComputeFightScoreAgainstTarget	yes	param_1=self;param_2=target	renamed
+/Morrowind.exe	0x00530df0	FUN_00530df0	ComputeGreetingScore	yes		renamed
+/Morrowind.exe	0x00530fb0	FUN_00530fb0	ReactToWitnessedCrime	yes	param_1=witness;param_2=crimeKind;param_3=value	renamed
+/Morrowind.exe	0x00533be0	FUN_00533be0	PickWanderIdle	yes		renamed
+/Morrowind.exe	0x00533f10	FUN_00533f10	UpdateWanderTick	yes		renamed
+/Morrowind.exe	0x00538d60	FUN_00538d60	ComputeFleeScore	yes		renamed
+/Morrowind.exe	0x00538f00	FUN_00538f00	ChooseCombatAction	yes		renamed
+/Morrowind.exe	0x0053ad70	FUN_0053ad70	GUESS_ComputeDistance3D	yes		renamed
+/Morrowind.exe	0x0053e1a0	FUN_0053e1a0	ComputeActorMoveSpeed	yes		renamed
+/Morrowind.exe	0x0053e270	FUN_0053e270	IntegrateActorMovement	yes		renamed
+/Morrowind.exe	0x0053fba0	FUN_0053fba0	GUESS_RollIdleVoiceLine	yes		renamed
+/Morrowind.exe	0x00540a90	FUN_00540a90	ComputeAnimationPlaybackRate	yes		renamed
+/Morrowind.exe	0x00541ca0	FUN_00541ca0	StartActorJump	yes		renamed
+/Morrowind.exe	0x00542570	FUN_00542570	GUESS_UpdatePlayerCameraFov	yes		renamed
+/Morrowind.exe	0x00548d20	FUN_00548d20	GUESS_ComputeActorMoveSpeedAlt	yes		renamed
+/Morrowind.exe	0x00549da0	FUN_00549da0	UpdateFleeMovement	yes		renamed
+/Morrowind.exe	0x0054ccc0	FUN_0054ccc0	GUESS_InitNpcStatsFromRecord	yes		renamed
+/Morrowind.exe	0x0054d330	FUN_0054d330	GUESS_GetWeaponAnimationGroup	yes		renamed
+/Morrowind.exe	0x0054d3b0			no		no-function
+/Morrowind.exe	0x0054d820			no		no-function
+/Morrowind.exe	0x0054db80	FUN_0054db80	GUESS_DoesPlayerHaveDisease	yes		renamed
+/Morrowind.exe	0x0054dc90	FUN_0054dc90	GUESS_ModifyNpcDispositionModifier	yes		renamed
+/Morrowind.exe	0x0054dcb0	FUN_0054dcb0	GUESS_AddToActorFightValue	yes		renamed
+/Morrowind.exe	0x00554e50	FUN_00554e50	GUESS_CheckAttackReach	yes		renamed
+/Morrowind.exe	0x00554f20	FUN_00554f20	GUESS_CheckAttackAngle	yes		renamed
+/Morrowind.exe	0x00555290	FUN_00555290	ComputeHitChance	yes	param_1=attacker;param_2=skillArg;param_3=out	renamed
+/Morrowind.exe	0x005557f0	FUN_005557f0	TryBlockAttack	yes		renamed
+/Morrowind.exe	0x00556320	FUN_00556320	GUESS_StartGuardResponse	yes		renamed
+/Morrowind.exe	0x00556660	FUN_00556660	ComputeSwingDamage	yes		renamed
+/Morrowind.exe	0x005568f0	FUN_005568f0	GUESS_ProcessWeaponHitResult	yes		renamed
+/Morrowind.exe	0x00556f40	FUN_00556f40	ApplyHitFrameDamage	yes		renamed
+/Morrowind.exe	0x00557840	FUN_00557840	GUESS_TryKnockDownTarget	yes		renamed
+/Morrowind.exe	0x00557cf0	FUN_00557cf0	ApplyFinalHealthDamage	yes		renamed
+/Morrowind.exe	0x005581b0	FUN_005581b0	GUESS_ApplyHandToHandFatigueDamage	yes		renamed
+/Morrowind.exe	0x005583d0	FUN_005583d0	ApplyWeaponWear	yes		renamed
+/Morrowind.exe	0x00558690	FUN_00558690	GUESS_DamageShieldCondition	yes		renamed
+/Morrowind.exe	0x0055aaf0			no		no-function
+/Morrowind.exe	0x0055ba50	FUN_0055ba50	GUESS_RaisePlayerBountyForCrime	yes		renamed
+/Morrowind.exe	0x00567040	FUN_00567040	GUESS_LoadSaveGameData	yes		renamed
+/Morrowind.exe	0x005688b0	FUN_005688b0	GUESS_GetPlayerBountyValue	yes		renamed
+/Morrowind.exe	0x0056a470	FUN_0056a470	GUESS_TeachTopicToPlayer	yes		renamed
+/Morrowind.exe	0x0056a520	FUN_0056a520	GUESS_GetSkillTypeBonus	yes		renamed
+/Morrowind.exe	0x0056dd20	FUN_0056dd20	GUESS_IsPlayerWerewolfState	yes		renamed
+/Morrowind.exe	0x0056f4d0	FUN_0056f4d0	GUESS_UpdateHeadTrackingForNearbyActors	yes		renamed
+/Morrowind.exe	0x00595370	FUN_00595370	GUESS_GetDialogueWindow	yes		renamed
+/Morrowind.exe	0x005be6c0	FUN_005be6c0	GUESS_RefreshTopicPane	yes		renamed
+/Morrowind.exe	0x005beffa	FUN_005beffa	GUESS_ShowServiceRefusal	yes		renamed
+/Morrowind.exe	0x005bfee0	FUN_005bfee0	GUESS_ParseChoiceButtonLabels	yes		renamed
+/Morrowind.exe	0x005bff00	FUN_005bff00	GUESS_ParseChoiceButtonValues	yes		renamed
+/Morrowind.exe	0x005c00d0	FUN_005c00d0	GUESS_AddDialogueMenuButton	yes		renamed
+/Morrowind.exe	0x005c0960	FUN_005c0960	GUESS_HandleTopicClick	yes		renamed
+/Morrowind.exe	0x005c5490	FUN_005c5490	GUESS_UpdateEnchantingMenuCapacity	yes		renamed
+/Morrowind.exe	0x005cb4b0	FUN_005cb4b0	LoadIconTexture	yes		renamed
+/Morrowind.exe	0x006c3640	FUN_006c3640	GUESS_RemapNifLinkIds	yes		renamed
+/Morrowind.exe	0x006c3790	FUN_006c3790	CheckNifHeader	yes		renamed
+/Morrowind.exe	0x006c3be0	FUN_006c3be0	ReadNifRootLinks	yes		renamed
+/Morrowind.exe	0x006c4000	FUN_006c4000	GUESS_LoadNifStreamBlocks	yes		renamed
+/Morrowind.exe	0x006c41d0	FUN_006c41d0	GUESS_LoadNifStream	yes		renamed
+/Morrowind.exe	0x006c4cd0	FUN_006c4cd0	GUESS_PackNifVersionString	yes		renamed
+/Morrowind.exe	0x006e9ba0	FUN_006e9ba0	GUESS_ChooseNifBlockLinkReader	yes		renamed
+/Morrowind.exe	0x006eb000	FUN_006eb000	GUESS_UpdateSceneGraphAtTime	yes		renamed
+/Morrowind.exe	0x00711360	FUN_00711360	GUESS_EnableControllerSequence	yes		renamed
+/Morrowind.exe	0x00711390	FUN_00711390	GUESS_DisableControllerSequence	yes		renamed
+/Morrowind.exe	0x00736830	FUN_00736830	GUESS_FindReferenceInGlobalList	yes		renamed
+/Morrowind.exe	0x00745900	FUN_00745900	GetNpcRaceWeight	yes	param_1=npcRecord	renamed
+/Morrowind.exe	0x00745930	FUN_00745930	GUESS_ComputeStrengthDamageFactor	yes		renamed
+# labels created: 20 of 21 (NifHeaderString skipped: existing auto string label s_NetImmerse_File_Format...)
+# pass 2: parameter renames from decompile review (address, function, params_renamed, status)
+0x00527050	ComputeRunSpeed	param_1=actor	params-renamed
+0x005270b0	ComputeSwimSpeed	param_1=actor	params-renamed
+0x00527130	ComputeSwimRunSpeed	param_1=actor	params-renamed
+0x005271f0	ComputeFlySpeed	param_1=actor	params-renamed
+0x00527960	ComputeSwingFatigueCost	param_1=actor	params-renamed
+0x00530df0	ComputeGreetingScore	param_2=targetActor	params-renamed
+0x004eec70	SetFormDeletedFlag	param_1=deleted	params-renamed
+0x004f0ea0	SetReferenceScale	param_1=scale;param_2=clampScale	params-renamed
+0x0050f8b0	SetJournalIndexForTopic	param_1=journalIndex	params-renamed
+0x0049a080	ComputeInventoryBurden	param_1=inventory	params-renamed
+0x004ba9b0	FindInteriorCellByName	param_1=cellName	params-renamed
+0x00444250	ComputeUnderwaterFogAmount	param_2=gameHour	params-renamed
+0x004ba570	GetSkillById	param_1=skillId	params-renamed
+0x004012b0	GetCurrentToMaxRatio	param_1=stat	params-renamed
+0x004b8f50	FindBaseObjectById	param_1=objectId	params-renamed
+0x00492ce0	GetAnimationGroupFrame	param_1=animGroup;param_2=frameIndex	params-renamed
+0x00492c70	SetAnimationGroupFrame	param_1=frameIndex;param_2=frameTime	params-renamed
+0x004b2c00	GetVoiceTopicByIndex	param_1=voiceCategory;param_2=voiceIndex	params-renamed
+0x0047d640	DoesGameFileExist	param_1=filePath	params-renamed
+0x00557cf0	ApplyFinalHealthDamage	param_1=damage	params-renamed
+0x004b2920	FindInfoInTopicById	param_1=infoId	params-renamed
+0x004b2840	InsertNewInfoInTopic	param_1=newInfo	params-renamed
+0x004b1fc0	MarkResponseHyperlinks	param_1=responseText	params-renamed
+0x004f7350	CompileDialogueResultScript	param_1=scriptText	params-renamed
+0x0050e5a0	RunResultScript	param_3=compilerMode	params-renamed
+0x004b1b80	GetInfoResponseText	param_1=info	params-renamed

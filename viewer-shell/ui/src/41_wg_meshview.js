@@ -246,20 +246,20 @@ const WgMeshView={
     document.querySelectorAll('#mvTree .nb.sel').forEach(x=>x.classList.remove('sel'));
     const row=document.querySelector('#mvTree .nb[data-bi="'+bi+'"]'); if(row) row.classList.add('sel');
     const blk=cur.inspect.blocks[String(bi)];
-    if(!blk){ box.innerHTML='<div class="from">No fields for this block.</div>'; return; }
+    if(!blk){ wgSet(box, wgEl('div',{class:'from'},'No fields for this block.')); return; }
     const edit=!!cur.edit;
     const val=f=>{ const k=bi+':'+f.name; return k in this.pending? this.pending[k].value : f.value; };
     const widget=f=>{
-      if(!edit || !f.editable) return '<span class="v">'+escHtml(f.value==null? '—' : String(f.value))+'</span>';
-      if(f.kind==='bool32') return '<input type="checkbox" data-f="'+escHtml(f.name)+'" data-kind="bool32"'+(val(f)===true?' checked':'')+'>';
-      return '<input class="nf" type="text" data-f="'+escHtml(f.name)+'" data-kind="'+escHtml(f.kind)+'" value="'+escHtml(val(f)==null? '' : String(val(f)))+'">';
+      if(!edit || !f.editable) return wgEl('span',{class:'v'},f.value==null? '—' : String(f.value));
+      if(f.kind==='bool32') return wgEl('input',{type:'checkbox','data-f':f.name,'data-kind':'bool32',checked:val(f)===true});
+      return wgEl('input',{class:'nf',type:'text','data-f':f.name,'data-kind':f.kind,value:val(f)==null? '' : String(val(f))});
     };
-    const rows=list=>list.map(f=>'<div class="orirow'+((bi+':'+f.name) in this.pending? ' dirty' : '')+'"><span class="k" title="'+
-      escHtml(f.kind)+'">'+escHtml(f.name)+'</span>'+widget(f)+'</div>').join('');
+    const rows=list=>list.map(f=>wgEl('div',{class:'orirow'+((bi+':'+f.name) in this.pending? ' dirty' : '')},wgEl('span',{class:'k',title:f.kind},f.name),widget(f)));
     const ed=blk.fields.filter(f=>f.editable), ro=blk.fields.filter(f=>!f.editable);
-    box.innerHTML='<div class="orisec">'+escHtml(blk.type)+' · block '+bi+'</div>'+
-      (ed.length? rows(ed) : '')+(ro.length? '<details'+(ed.length? '' : ' open')+'><summary class="from">structure ('+ro.length+')</summary>'+rows(ro)+'</details>' : '')+
-      (!blk.fields.length? '<div class="from">No fields.</div>' : '');
+    wgSet(box, wgEl('div',{class:'orisec'},blk.type+' · block '+bi),
+      ed.length? rows(ed) : null,
+      ro.length? wgEl('details',{open:!ed.length},wgEl('summary',{class:'from'},'structure ('+ro.length+')'),rows(ro)) : null,
+      !blk.fields.length? wgEl('div',{class:'from'},'No fields.') : null);
     box.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{
       const k=el.dataset.kind, name=el.dataset.f;
       let v=el.value;
@@ -362,8 +362,8 @@ const WgMeshView={
                  ['glow','Glow','glow'],['decal','Decal','decal'],['env','Environment','env']];
     const rows=kinds.map(([k,t,f])=>[k,t,this.shapes.filter(s=>s.part[f]).length]).filter(r=>r[2]>0);
     if(!rows.length){ box.textContent='none beyond the base texture'; return; }
-    box.innerHTML=rows.map(([k,t,n])=>'<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" data-map="'+k+'"'+
-      (this.mapsOff[k]?'':' checked')+'>'+t+' <span>('+n+')</span></label>').join('');
+    wgSet(box, rows.map(([k,t,n])=>wgEl('label',{style:'display:inline-flex;gap:4px;margin-right:10px'},
+      wgEl('input',{type:'checkbox','data-map':k,checked:!this.mapsOff[k]}),t+' ',wgEl('span',null,'('+n+')'))));
     box.querySelectorAll('[data-map]').forEach(x=>x.onchange=()=>{
       this.mapsOff[x.dataset.map]=!x.checked;
       if(App.R){ App.R.opts.mapsOff=this.mapsOff; App.R.dirty=true; }
@@ -407,13 +407,13 @@ const WgMeshView={
     if(!box) return;
     if(!this.shapes.length){ box.textContent='none'; return; }
     const multi=new Set(this.shapes.map(s=>s.version)).size>1;
-    let h='', last=-1;
+    const h=[]; let last=-1;
     for(const s of this.shapes){
-      if(multi && s.version!==last){ h+='<div style="margin-top:4px"><b>'+escHtml(s.label)+'</b></div>'; last=s.version; }
-      h+='<div class="mvShape'+(this.solo===s.key?' on':'')+'" data-shape="'+s.key+'" title="Click to show only this shape; click again for all">'+
-         '<code>'+escHtml(s.part.name||'(unnamed)')+'</code><br><span>'+escHtml(this.summary(s.part))+'</span></div>';
+      if(multi && s.version!==last){ h.push(wgEl('div',{style:'margin-top:4px'},wgEl('b',null,s.label))); last=s.version; }
+      h.push(wgEl('div',{class:'mvShape'+(this.solo===s.key?' on':''),'data-shape':s.key,title:'Click to show only this shape; click again for all'},
+        wgEl('code',null,s.part.name||'(unnamed)'),wgEl('br'),wgEl('span',null,this.summary(s.part))));
     }
-    box.innerHTML=h;
+    wgSet(box, h);
     box.querySelectorAll('[data-shape]').forEach(el=>el.onclick=()=>{
       this.solo = this.solo===el.dataset.shape? null : el.dataset.shape;
       const R=App.R;
@@ -456,7 +456,7 @@ const WgMeshView={
     show.forEach((m,k)=>{
       const info=infos[k];
       if(!info || info.err || !(info.parts.length || (info.particles && info.particles.length))){
-        texRows.push('<div><b>'+escHtml(m.label)+'</b>: '+escHtml((info&&info.err)||'nothing to draw')+'</div>');
+        texRows.push(wgEl('div',null,wgEl('b',null,m.label),': '+((info&&info.err)||'nothing to draw')));
         return;
       }
       const a=info.visAabb||info.aabb||{x0:-64,x1:64,y0:-64,y1:64,z0:0,z1:128};
@@ -480,8 +480,8 @@ const WgMeshView={
       if(info.visAabb) picks.push({id:m.label, model:m.path, m:Array.from(mm), parts:info.parts,
         aabb:worldAabb(info.visAabb,Array.from(mm)), plugin:'', refKey:'', scale:1});
       const tex=[...new Set(info.parts.map(p=>p.tex).filter(Boolean))];
-      texRows.push((show.length>1? '<div style="margin-top:4px"><b>'+escHtml(m.label)+'</b></div>' : '')+
-        (tex.length? tex.map(t=>'<div><code>'+escHtml(t)+'</code></div>').join('') : '<div>none</div>'));
+      texRows.push(show.length>1? wgEl('div',{style:'margin-top:4px'},wgEl('b',null,m.label)) : null,
+        tex.length? tex.map(t=>wgEl('div',null,wgEl('code',null,t))) : wgEl('div',null,'none'));
     });
     // The collision shape over them, when asked for: translucent green, both sides.
     const colNote=[];
@@ -503,7 +503,7 @@ const WgMeshView={
     this.mapList();
     R.setStatics(this.solo? batches.filter(bt=>bt._wgShape===this.solo) : batches);
     R.setPickables(picks);
-    const tb=$('#mvTex'); if(tb) tb.innerHTML=texRows.join('');
+    const tb=$('#mvTex'); if(tb) wgSet(tb, texRows);
     this.shapeList();
     if(isFinite(x0)){
       const span=Math.max(64, Math.max(x1-x0, zMax-zMin, yMax)*1.6);
