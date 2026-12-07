@@ -390,6 +390,21 @@
   reasons are text now. 12 golden files (`mvp_*`). The old draw-order row's title left a block's index and counts
   unescaped; they are numbers from the engine, not reachable from a mod (as D9 b). `41_wg_meshview.js` is finished;
   20 places -> 19.
+- **Slice 54: the Dialogue window's topics build their markup with calls** (`50_wg_editor_dialogue.js`: the kind
+  tabs, the topics list and its "more" row, a topic's responses in their Topic and Journal shapes, both error
+  lines). Topic ids, speakers, texts, plugins and quest names are text now. `dialogue_dom.test.js` (new), 14 golden
+  files. 19 places -> 14; every one left is in Robin's parts (Phase 4) or our own fixed text.
+- **Phase 4, Robin's parts: the load-order report, the no-engine and no-WebGL notes, the door tip, the cell stats
+  card, the cell picker and the mode hint build their markup with calls** (slices 55-56; `11_events.js`,
+  `18_cellpreview.js`, minimal diffs). Plugin names, order sources, errors, cell names and door targets are text
+  now. Slice 55 recorded 25 golden files on the old code first (`evt_*`, `cpv_*`), unchanged by the conversion.
+  `Tnode(key, vars)` (`05_text.js`) fills a wording's `{name}` with an element where one is given and plain text
+  otherwise. `moreHtml` is gone. 14 places -> 4, all our own fixed text; the sweep reaches all 4 and finds nothing.
+  **Language packs:** every pack string is now plain text, so markup such as `<b>` in a pack shows as written.
+  `report.missing_plugins` and `report.order_none` now hold only their bold opening words; the rest is in the new
+  keys `report.missing_plugins_tail` and `report.order_none_rest`; the page makes `{source}` and `{cell}` bold
+  itself; `vp.noengine_body` uses a real ’ (and now names Wraithguard). Packs should drop their `<b>` tags and add
+  the two keys; `viewcore/data/catalog.json` and the template `lang.en.toml` have them.
 
 ### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/r11.md` to `r20.md`)
 
@@ -466,6 +481,12 @@
   running jump launches 0.707 up and 0.707 forward, and fJumpRunMultiplier's default is the exe's 1.2 (OpenMW's is
   1, so a jump is higher where the load order leaves it out). The weights, burden, werewolf and guard states are not
   fed by the scene yet, so only the jump changes what the Preview does today. `ai_r16.test.js` (new).
+- **The Preview's NPCs are fed what those rules need** (`commands.rs` `scene_scripts`, `viewcore::World::item_weights`,
+  `73_wg_scripts.js` `actorOf`): each NPC's race and sex with the races' weights from the load order, base Strength,
+  and the weight of every item an actor carries. So a heavier race walks slower, and an actor whose carried weight
+  passes 5 x Strength stops. A running jump goes 0.707 up and 0.707 forward, a standing one straight up
+  (`06_gl.js`, minimal diff). An auto-calculated NPC has no stats here, so it never stops for weight; Feather,
+  Burden and fortified or drained Strength are not counted.
 
 ### Changed (internal)
 

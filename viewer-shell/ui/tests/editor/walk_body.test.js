@@ -112,4 +112,18 @@ module.exports = async (t) => {
   W.st.levOn = false;
   run(400, {});
   t.ok(near(body._eye()[2], 216) && body.walkSt.ground, 'down again onto the floor: ' + Math.round(body._eye()[2]));
+
+  // r16 5a in `_walkStep`: a standing jump goes straight up; one while moving 0.707 up and 0.707
+  // forward along the move direction (the forward part added to the horizontal velocity).
+  const top = W.speeds().jump, dt = 0.016, up1 = top - W.GRAVITY * dt;
+  run(1, { J: true });
+  t.ok(near(body.walkSt.vz, up1) && body.fly.vel[0] === 0 && body.fly.vel[1] === 0, 'standing jump: all up, nothing forward ' + body.walkSt.vz);
+  run(400, {});
+  t.ok(body.walkSt.ground, 'landed again');
+  run(40, { W: true });
+  const vx0 = body.fly.vel[0];
+  t.ok(vx0 > 200 && body.walkSt.ground, 'running before the jump: ' + vx0);
+  run(1, { W: true, J: true });
+  t.ok(near(body.walkSt.vz, top * Math.SQRT1_2 - W.GRAVITY * dt), 'moving jump: 0.707 up ' + body.walkSt.vz);
+  t.ok(body.fly.vel[0] > vx0 + top * Math.SQRT1_2 - 5 && Math.abs(body.fly.vel[1]) < 1e-6, 'and 0.707 forward, along +x: ' + vx0 + ' -> ' + body.fly.vel[0]);
 };

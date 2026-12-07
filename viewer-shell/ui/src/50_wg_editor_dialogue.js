@@ -28,11 +28,11 @@ Object.assign(WgEditor, {
     if(!this.topicList){
       this.dial.querySelector('#edDialTopics').innerHTML='<div class="hint">Reading every plugin\'s topics…</div>';
       try{ this.topicList=await this.ask('editTopics', {}); }
-      catch(e){ this.dial.querySelector('#edDialTopics').innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return; }
+      catch(e){ wgHint(this.dial.querySelector('#edDialTopics'), String(e.message||e)); return; }
       const kinds=[...new Set(this.topicList.map(t=>t.type))];
       this.dialKind=kinds.includes('Topic')? 'Topic' : kinds[0]||'';
       const tabs=this.dial.querySelector('#edDialTabs');
-      tabs.innerHTML=kinds.map(k=>'<button class="btn sm'+(k===this.dialKind?' on':'')+'" data-kind="'+escHtml(k)+'">'+escHtml(k||'?')+'</button>').join('');
+      wgSet(tabs, kinds.map(k=>wgEl('button',{class:'btn sm'+(k===this.dialKind?' on':''),'data-kind':k},k||'?')));
       tabs.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{
         this.dialKind=b.dataset.kind; tabs.querySelectorAll('.on').forEach(x=>x.classList.remove('on')); b.classList.add('on'); this.drawTopics();
       });
@@ -44,9 +44,9 @@ Object.assign(WgEditor, {
     const box=this.dial.querySelector('#edDialTopics');
     const f=this.dial.querySelector('#edDialFilter').value.trim().toLowerCase();
     const list=(this.topicList||[]).filter(t=>t.type===this.dialKind && (!f || t.id.toLowerCase().includes(f)));
-    box.innerHTML='<table class="edT"><tbody>'+list.slice(0,this.limit('topics')).map(t=>
-      '<tr data-topic="'+escHtml(t.id)+'" title="'+escHtml(t.plugins.join(' > '))+'"><td>'+escHtml(t.id)+'</td><td class="from">'+t.plugins.length+'</td></tr>').join('')+'</tbody></table>'+
-      this.moreHtml(list.length, 'topics');
+    wgSet(box, wgEl('table',{class:'edT'},wgEl('tbody',null,list.slice(0,this.limit('topics')).map(t=>
+      wgEl('tr',{'data-topic':t.id,title:t.plugins.join(' > ')},wgEl('td',null,t.id),wgEl('td',{class:'from'},t.plugins.length))))),
+      this.moreEl(list.length, 'topics'));
     this.wireMore(box, 'topics', list.length, ()=>this.drawTopics());
     box.querySelectorAll('tr[data-topic]').forEach(tr=>tr.onclick=()=>{
       box.querySelectorAll('tr.sel').forEach(x=>x.classList.remove('sel')); tr.classList.add('sel');
@@ -63,7 +63,7 @@ Object.assign(WgEditor, {
     box.innerHTML='<div class="hint">…</div>';
     let t;
     try{ t=await this.ask('editTopic', {topic}); }
-    catch(e){ if(turn===this._topicTurn) box.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return null; }
+    catch(e){ if(turn===this._topicTurn) wgHint(box, String(e.message||e)); return null; }
     if(turn!==this._topicTurn) return this.dialTopic||null;
     this.dialTopic=t;
     const journal=t.type==='Journal';
@@ -74,21 +74,21 @@ Object.assign(WgEditor, {
       const name=t.responses.find(r=>r.quest==='Name');
       if(name) t.questName=name.text;
     }
-    box.innerHTML=(journal && t.questName? '<div class="orisec">Quest: '+escHtml(t.questName)+'</div>' : '')+
-      '<div class="orirow"><span class="v edVec"><button class="btn sm" id="edRespTop" title="A new response at the top of the topic, made by the patch">Add at top</button>'+
-      '<input class="fld" id="edTopicCopyId" placeholder="New topic name" spellcheck="false">'+
-      '<button class="btn sm" id="edTopicCopy" title="This topic and its responses, in their order, under a new name - made by the patch">Copy topic as</button></span></div>'+
-      '<table class="edT"><thead><tr><th>#</th><th>'+(journal? 'Index' : 'Who')+'</th><th>Text</th><th>From</th><th></th></tr></thead><tbody>'+
-      t.responses.map((r,i)=>{
-        const cls=this.infoClasses(r), gone=this.infoDeleted(r);
-        return '<tr data-r="'+i+'"'+(cls? ' class="'+cls+'"' : '')+' title="'+escHtml(this.infoNote(r)+r.text)+'">'+
-        '<td class="num">'+(i+1)+(r.orphan? ' <span class="bad" title="Its predecessor is not in the topic: it is read last">!</span>' : '')+'</td>'+
-        '<td>'+escHtml(journal? String(r.disposition==null? '' : r.disposition) : r.speaker)+
-          (journal && r.quest? ' <span class="from" title="'+escHtml(r.quest==='Name'? 'The quest\'s name in the journal' : r.quest==='Finished'? 'This stage ends the quest' : 'This stage restarts the quest')+'">'+escHtml(r.quest)+'</span>' : '')+'</td>'+
-        '<td>'+escHtml(r.text.length>90? r.text.slice(0,90)+'…' : r.text)+(gone? ' <span class="from">deleted</span>' : this.infoNew(r)? ' <span class="from">new</span>' : '')+'</td>'+
-        '<td class="from" title="'+escHtml(r.plugins.join(' > '))+'">'+escHtml(r.winner)+'</td>'+
-        '<td>'+(gone? '' : '<button class="btn dim ic" data-after="'+escHtml(r.id)+'" title="A new response after this one, made by the patch">+</button>')+'</td></tr>';
-      }).join('')+'</tbody></table>';
+    wgSet(box, journal && t.questName? wgEl('div',{class:'orisec'},'Quest: '+t.questName) : null,
+      wgEl('div',{class:'orirow'},wgEl('span',{class:'v edVec'},wgEl('button',{class:'btn sm',id:'edRespTop',title:'A new response at the top of the topic, made by the patch'},'Add at top'),
+        wgEl('input',{class:'fld',id:'edTopicCopyId',placeholder:'New topic name',spellcheck:'false'}),
+        wgEl('button',{class:'btn sm',id:'edTopicCopy',title:'This topic and its responses, in their order, under a new name - made by the patch'},'Copy topic as'))),
+      wgEl('table',{class:'edT'},wgEl('thead',null,wgEl('tr',null,wgEl('th',null,'#'),wgEl('th',null,journal? 'Index' : 'Who'),wgEl('th',null,'Text'),wgEl('th',null,'From'),wgEl('th'))),
+        wgEl('tbody',null,t.responses.map((r,i)=>{
+          const cls=this.infoClasses(r), gone=this.infoDeleted(r);
+          return wgEl('tr',{'data-r':i,class:cls||null,title:this.infoNote(r)+r.text},
+            wgEl('td',{class:'num'},(i+1),r.orphan? [' ',wgEl('span',{class:'bad',title:'Its predecessor is not in the topic: it is read last'},'!')] : null),
+            wgEl('td',null,journal? String(r.disposition==null? '' : r.disposition) : r.speaker,
+              journal && r.quest? [' ',wgEl('span',{class:'from',title:r.quest==='Name'? 'The quest\'s name in the journal' : r.quest==='Finished'? 'This stage ends the quest' : 'This stage restarts the quest'},r.quest)] : null),
+            wgEl('td',null,r.text.length>90? r.text.slice(0,90)+'…' : r.text,gone? [' ',wgEl('span',{class:'from'},'deleted')] : this.infoNew(r)? [' ',wgEl('span',{class:'from'},'new')] : null),
+            wgEl('td',{class:'from',title:r.plugins.join(' > ')},r.winner),
+            wgEl('td',null,gone? null : wgEl('button',{class:'btn dim ic','data-after':r.id,title:'A new response after this one, made by the patch'},'+')));
+        }))));
     box.querySelectorAll('tr[data-r]').forEach(tr=>{
       const r=t.responses[+tr.dataset.r];
       tr.ondblclick=()=>this.openRecord('INFO', r.id, r.winner==='(this patch)'? null : r.plugins);

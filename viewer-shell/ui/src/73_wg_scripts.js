@@ -52,7 +52,7 @@ const WgScripts={
   playing:new Map(),     // key|sound -> when a one-shot ends (GetSoundPlaying, SayDone)
   // The actors and containers the scripts touch, by ref key ('player' for the player):
   // what each carries, its health, magicka and fatigue, its AI package and its fight.
-  actors:new Map(), actorDefs:new Map(),
+  actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
 
@@ -728,8 +728,9 @@ const WgScripts={
     if(A) return A;
     const def=t.player? null : this.actorDefs.get(t.id);
     const st=(def && def.stats)||[100, 100, 100];
+    const items=new Map(((def && def.items)||[]).filter(([, n])=>n).map(([i, n])=>[i, Math.abs(n)]));
     A={key, id:t.player? 'player' : t.id, tag:t.player? 'NPC_' : def? def.tag : '', t:t.player? {player:true} : t,
-      items:new Map(((def && def.items)||[]).filter(([, n])=>n).map(([i, n])=>[i, Math.abs(n)])),
+      items,
       hp:st[0], mp:st[1], fp:st[2], max:st.slice(0, 3), ai:null, combat:null, dead:false, attacked:false, _hitT:0,
       // How it fights (its NPDT's level, strength, agility, attack skill and, for a creature,
       // its strongest attack); an auto-calculated NPC and the player: middling numbers.
@@ -737,7 +738,14 @@ const WgScripts={
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
       // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
       // at a middling Speed.
-      move:{speed:st[8]!=null? st[8] : 50, athletics:st[9]!=null? st[9] : (def && def.tag==='CREA'? -1 : 30), creature:!!(def && def.tag==='CREA')},
+      move:{speed:st[8]!=null? st[8] : 50, athletics:st[9]!=null? st[9] : (def && def.tag==='CREA'? -1 : 30), creature:!!(def && def.tag==='CREA'),
+        // Its race's weight for its sex (the walk divisor; none when the race is unknown), its
+        // Strength (capacity = 5 x it) and what it carries by what each weighs, for the
+        // over-encumbered stop (77_wg_ai.js `speeds`, cs-ghidra/r16.md 2 and 4). `items` is the
+        // live inventory, so a burden follows what a script gives or takes. An auto-calculated
+        // NPC has no Strength here: its burden is not known and it is never stopped.
+        weight:(def && +def.weight>0)? +def.weight : 0, strength:(def && def.stats && +def.stats[4]>0)? +def.stats[4] : 0,
+        items:def? items : null, itemWeight:def? (id=>this.itemWeights.get(String(id).toLowerCase())||0) : null},
       rates:(def && def.rates)||[0, 0, 0, 0]};
     this.actors.set(key, A);
     if(!quiet) this.drawState();
@@ -1474,17 +1482,24 @@ const WgScripts={
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
-   *  {tag, items:[[item, count]], stats:[...] | null}}}. */
+   *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex}},
+   *  itemWeights:{item: weight}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
     for(const [row,item,n] of tb.actor_items||[]) rows[row].items.push([item,n]);
     for(const [row,v] of tb.actor_stats||[]) rows[row].stats.push(v);
+    // Each race's RADT weight [male, female] once, and an NPC's row in it and its sex: its walk
+    // divisor (`weight`, 0 when its race is unknown). Item weights: `itemWeights`.
+    const races=(tb.races||[]).map(([id,m,f])=>({id, w:[m,f]}));
+    for(const [row,at,female] of tb.actor_race||[]) if(rows[row] && races[at]) rows[row].weight=races[at].w[female? 1 : 0];
+    const itemWeights={};
+    for(const [item,x] of tb.item_weights||[]) itemWeights[item]=x;
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).
     for(const [row,kind,args] of tb.actor_packages||[]) if(rows[row]) (rows[row].packages=rows[row].packages||[]).push([kind, String(args).split('|')]);
     return {objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors};
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -1508,6 +1523,7 @@ const WgScripts={
     for(const [k, s] of Object.entries(got.scripts||{})) if(!this.parsed.has(k) || this.parsed.get(k).error==='loading') this.learn(k, s);
     for(const [id, s] of Object.entries(got.objects||{})) this.objScript.set(id, s);
     for(const [id, d] of Object.entries(got.actors||{})) this.actorDefs.set(id, d);
+    for(const [id, x] of Object.entries(got.itemWeights||{})) this.itemWeights.set(id, x);
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -1647,7 +1663,7 @@ const WgScripts={
     this.disabled.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

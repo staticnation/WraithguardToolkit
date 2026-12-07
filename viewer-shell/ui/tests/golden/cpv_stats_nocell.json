@@ -1,0 +1,25 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ttl"
+  },
+  "c": [
+   "real cell preview"
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "no cell chosen"
+    ]
+   }
+  ]
+ }
+]

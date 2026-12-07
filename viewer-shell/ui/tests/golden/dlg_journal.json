@@ -1,0 +1,363 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Quest: The quest"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRespTop",
+       "title": "A new response at the top of the topic, made by the patch"
+      },
+      "c": [
+       "Add at top"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edTopicCopyId",
+       "placeholder": "New topic name",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edTopicCopy",
+       "title": "This topic and its responses, in their order, under a new name - made by the patch"
+      },
+      "c": [
+       "Copy topic as"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "#"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Index"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "0",
+       "title": "The quest"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "0 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "The quest's name in the journal"
+          },
+          "c": [
+           "Name"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "The quest"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "j0",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "1",
+       "title": "No index"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "c": [
+         "No index"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "j3",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "2",
+       "title": "Stage 10"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "10 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage restarts the quest"
+          },
+          "c": [
+           "Restart"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Stage 10"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "j1",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "3",
+       "title": "Stage 20"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "20 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage ends the quest"
+          },
+          "c": [
+           "Finished"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Stage 20"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "j2",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

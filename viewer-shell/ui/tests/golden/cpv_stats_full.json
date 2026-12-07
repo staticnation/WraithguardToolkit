@@ -1,0 +1,442 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "ttl"
+  },
+  "c": [
+   {
+    "t": "span",
+    "c": [
+     "real cell preview"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "title": "Vivec, St. Olms Canal Underworks and the long tail of it"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "cell"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "Vivec, St. Olms…ong tail of it"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "title": "Level from Mod.esp · water flag from —"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "water"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "-12 units"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "cells loaded"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "9"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "textures"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "12"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "references"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "300"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  overridden by later"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  deleted by later"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "title": "A later plugin re-placed or moved a reference an earlier plugin had deleted. In the game deletion is a flag the reference keeps, so the later record edits a hidden object and nothing appears. The Construction Set shows it, the game does not."
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  kept deleted"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  moved out"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "4"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  moved in"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "5"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "objects found"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "250"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  no mesh record"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "e v"
+    },
+    "c": [
+     "7"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  mesh missing"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "e v"
+    },
+    "c": [
+     "8"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  editor markers"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "9"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "corpses"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "1"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "  NPC markers"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "live actors skipped"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "3"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "hr"
+ },
+ {
+  "t": "div",
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "triangles"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     "2.5k grass · 5 statics"
+    ]
+   }
+  ]
+ }
+]

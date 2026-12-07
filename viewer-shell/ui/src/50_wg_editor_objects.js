@@ -602,17 +602,7 @@ Object.assign(WgEditor, {
   /** How many rows a list shows now (`ROW_CAP` until more are asked for). */
   limit(key){ this._limits=this._limits||{}; return this._limits[key]||this.ROW_CAP; },
   resetLimit(key){ if(this._limits) delete this._limits[key]; },
-  /** The foot of a capped list: how many more, and buttons to show them. */
-  moreHtml(total, key){
-    const shown=this.limit(key);
-    if(total<=shown) return '';
-    const rest=total-shown, step=Math.min(rest, this.ROW_CAP);
-    return '<div class="edMore"><span class="from">'+rest+' more</span>'+
-      '<button class="btn sm" data-more="'+key+'" title="The next '+step+' (scrolling to the bottom does the same)">Show '+step+' more</button>'+
-      '<button class="btn dim sm" data-moreall="'+key+'" title="Every one of them - a long list is slower to draw; the filter narrows it">Show all '+total+'</button>'+
-      '<span class="from">or type in the filter</span></div>';
-  },
-  /** `moreHtml` built with calls (DOM API slices): the same row, or null when all are shown. */
+  /** The foot of a capped list: how many more, and buttons to show them (null when all are shown). */
   moreEl(total, key){
     const shown=this.limit(key);
     if(total<=shown) return null;

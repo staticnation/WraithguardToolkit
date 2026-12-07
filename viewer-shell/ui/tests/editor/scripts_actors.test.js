@@ -83,7 +83,8 @@ module.exports = async (t) => {
   const out = {
     kind: 'ext', gx: 0, gy: 0, name: 'Pelagiad',
     refs: [ref('chest_a', 'c1', [0, 0, 0]), ref('guard_a', 'g1', [0, 0, 0]), ref('rat_a', 'r1', [1100, 0, 0]),
-      ref('brazier_a', 'b1', [200, 200, 0]), ref('wall_a', 'w1', [0, 500, 0]), ref('mage_a', 'm1', [-300, 0, 0])],
+      ref('brazier_a', 'b1', [200, 200, 0]), ref('wall_a', 'w1', [0, 500, 0]), ref('mage_a', 'm1', [-300, 0, 0]),
+      ref('porter_a', 'p1', [-600, 0, 0])],
   };
   const room = { kind: 'int', name: 'Pelagiad, Halfway Tavern', refs: [ref('dropper', 'd1', [10, 10, 0])] };
   const room2 = { kind: 'int', name: 'Pelagiad, Ahnia\'s House', refs: [] };
@@ -127,7 +128,10 @@ module.exports = async (t) => {
               guard_a: { tag: 'NPC_', items: [], stats: [200, 0, 300, 10, 70, 60, 75, 0] },
               mage_a: { tag: 'NPC_', items: [], stats: [80, 200, 150] },
               rat_a: { tag: 'CREA', items: [], stats: [20, 0, 50] },
+              // A woman of a heavy race (RADT weight 1.1 male, 1.25 female) with Strength 20.
+              porter_a: { tag: 'NPC_', items: [['iron_cuirass', 1], ['gold_001', 500]], stats: [100, 100, 100, 5, 20, 40, 30, 0, 50, 30], weight: [1.1, 1.25], female: true },
             },
+            itemWeights: { iron_cuirass: 30 },
           };
         }
         if (c === 'sound_records') return [{ id: a.ids[0], file: a.ids[0] + '.wav', gain: 1 }];
@@ -196,4 +200,26 @@ module.exports = async (t) => {
   // PlaceAtMe in the tavern: the bucket is in the tavern, not the other room or outside.
   t.ok(S.overlay(room).refs.some(r => r.id === 'misc_com_bucket_01'), 'the bucket is in the tavern');
   t.ok(!S.overlay(room2).refs.some(r => r.id === 'misc_com_bucket_01') && !S.overlay(out).refs.some(r => r.id === 'misc_com_bucket_01'), 'and nowhere else');
+
+  // r16 2 and 4: the race weight for the sex, Strength and what it carries reach the actor's
+  // `move`, so the walk divisor and the over-encumbered stop take effect.
+  vm.runInContext(src('77_wg_ai.js'), ctx);   // only now: loaded earlier it would pace the guard
+  const mv = S.actorOf({ id: 'porter_a', key: 'p1' }).move, W = ctx.WgAI;
+  t.ok(mv.weight === 1.25 && mv.strength === 20 && mv.items.get('iron_cuirass') === 1 && mv.itemWeight('IRON_CUIRASS') === 30 && mv.itemWeight('gold_001') === 0,
+    'weight, Strength and items fed: ' + JSON.stringify({ w: mv.weight, s: mv.strength }));
+  const P1 = S.actors.get('p1'), sp1 = W.speeds(P1);
+  // Speed 50: 225 a second; burden 30 of 100: x (1 - fEncumberedMoveEffect x 0.3); then / 1.25.
+  t.ok(!sp1.stopped && Math.abs(sp1.walk - 225 * (1 - W.gs.ai.fEncumberedMoveEffect * 0.3) / 1.25) < 1e-6, 'the walk is divided by the race weight: ' + sp1.walk);
+  P1.items.set('iron_cuirass', 4);
+  t.ok(W.speeds(P1).stopped, 'a burden of 120 over a capacity of 100 stops it (items are live)');
+  P1.items.set('iron_cuirass', 3);
+  t.ok(!W.speeds(P1).stopped, '90 of 100 moves');
+  // No race or no stats: no divisor, no stop (a missing weight is never 0 steps a second).
+  const Mg = S.actorOf(S.inst.get('m1')).move;
+  t.ok(Mg.weight === 0 && Mg.strength === 0 && !W.speeds(S.actors.get('m1')).stopped && W.speeds(S.actors.get('m1')).walk === 225, 'unknown race and no Strength: plain pace');
+  // Vanilla RADT weights lie in 0.7..1.3 or so: the walk stays within 0.77 and 1.43 times 225.
+  for (const x of [0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.3]) {
+    const v = W.speeds({ move: { speed: 50, athletics: 30, weight: x } }).walk;
+    t.ok(v > 150 && v < 330, 'race weight ' + x + ' walks at ' + Math.round(v));
+  }
 };

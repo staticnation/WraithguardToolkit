@@ -74,6 +74,10 @@ pub struct World {
     /// An NPC's or creature's health, magicka and fatigue (NPDT), by lowercased id; an NPC
     /// whose stats the game works out (auto-calculated, the short NPDT) has none.
     pub actor_stats: HashMap<String, [i32; 10]>,
+    /// What an item weighs (the weight in its own data block: WPDT, AODT, CTDT, LHDT, MCDT,
+    /// BKDT, ALDT, AADT, IRDT, LKDT, PBDT, RIDT), by lowercased id - an actor's burden
+    /// (`scene_scripts`' `item_weights`; cs-ghidra/r16.md 4).
+    pub item_weights: HashMap<String, f32>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
     pub pathgrids_ext: HashMap<(i32, i32), Pathgrid>,
     pub pathgrids_int: HashMap<String, Pathgrid>,
@@ -179,6 +183,12 @@ impl World {
                     None => self.actor_stats.remove(&k),
                 };
             }
+            for (k, v) in e.item_weights {
+                match v {
+                    Some(d) => self.item_weights.insert(k, d),
+                    None => self.item_weights.remove(&k),
+                };
+            }
             for (k, v) in e.object_scripts {
                 match v {
                     Some(d) => self.object_scripts.insert(k, d),
@@ -248,6 +258,7 @@ struct Extras {
     globals: Vec<(String, Option<(String, char, f32)>)>,
     inventories: Vec<(String, Option<Vec<(String, i32)>>)>,
     actor_stats: Vec<(String, Option<[i32; 10]>)>,
+    item_weights: Vec<(String, Option<f32>)>,
     pathgrids: Vec<Pathgrid>,
     land_at: Vec<((i32, i32), u64, u32)>,
 }
@@ -271,6 +282,9 @@ fn extras_of(buf: &[u8]) -> Extras {
             if let Some(x) = object_script(rec.body) {
                 e.object_scripts.push(x);
             }
+        }
+        if let Some(x) = item_weight(rec.tag, rec.body) {
+            e.item_weights.push(x);
         }
         match &rec.tag {
             b"LAND" => {
@@ -666,6 +680,43 @@ fn carried(body: &[u8]) -> Option<(String, Option<Vec<(String, i32)>>)> {
     Some((id.to_ascii_lowercase(), (!deleted_of(body)).then_some(items)))
 }
 
+/// An item's weight: the f32 in its data block (WEAP WPDT, ARMO AODT and CLOT CTDT after the
+/// type, LIGH LHDT, MISC MCDT, BOOK BKDT, ALCH ALDT, APPA AADT after type and quality, INGR
+/// IRDT, LOCK LKDT, PROB PBDT, REPA RIDT). `None` for any other record and for one with no
+/// name; a deleted record takes its weight away (`Some(None)`).
+fn item_weight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<f32>)> {
+    let (data, at): (&[u8; 4], usize) = match &tag {
+        b"WEAP" => (b"WPDT", 0),
+        b"ARMO" => (b"AODT", 4),
+        b"CLOT" => (b"CTDT", 4),
+        b"LIGH" => (b"LHDT", 0),
+        b"MISC" => (b"MCDT", 0),
+        b"BOOK" => (b"BKDT", 0),
+        b"ALCH" => (b"ALDT", 0),
+        b"APPA" => (b"AADT", 8),
+        b"INGR" => (b"IRDT", 0),
+        b"LOCK" => (b"LKDT", 0),
+        b"PROB" => (b"PBDT", 0),
+        b"REPA" => (b"RIDT", 0),
+        _ => return None,
+    };
+    let mut id = String::new();
+    let mut w = None;
+    for s in Subs::new(body) {
+        if &s.tag == b"NAME" {
+            id = cstring(s.data);
+        } else if &s.tag == data && s.data.len() >= at + 4 {
+            let b = &s.data[at..at + 4];
+            w = Some(f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        }
+    }
+    if id.is_empty() {
+        return None;
+    }
+    let deleted = deleted_of(body);
+    Some((id.to_ascii_lowercase(), if deleted { None } else { w.filter(|x| x.is_finite() && *x >= 0.0) }))
+}
+
 /// An NPC's or creature's fighting numbers from its NPDT: `[health, magicka, fatigue,
 /// level, strength, agility, attack, most damage, speed, athletics]` - the last two for how
 /// fast it walks and runs (a creature has no Athletics: -1). An NPC's long form (52 bytes: level, 8
@@ -894,6 +945,31 @@ mod wraithguard_world_tests {
         }
         let wolf = [sub(b"NAME", b"wolf\0"), sub(b"NPDT", &cdt)].concat();
         assert_eq!(super::actor_stats(*b"CREA", &wolf), Some(("wolf".into(), Some([30, 0, 0, 3, 40, 55, 45, 9, 70, -1]))));
+    }
+
+    #[test]
+    fn an_item_s_weight_is_read_from_its_own_block() {
+        let sub = |t: &[u8; 4], d: &[u8]| { let mut v = t.to_vec(); v.extend((d.len() as u32).to_le_bytes()); v.extend(d); v };
+        let f = |x: f32| x.to_le_bytes().to_vec();
+        let i = |x: i32| x.to_le_bytes().to_vec();
+        let cat = |a: &[Vec<u8>]| a.concat();
+        let misc = [sub(b"NAME", b"Misc_Pot\0"), sub(b"MCDT", &cat(&[f(2.5), i(10), i(0)]))].concat();
+        assert_eq!(super::item_weight(*b"MISC", &misc), Some(("misc_pot".into(), Some(2.5))));
+        // Armor and clothing: after the type; an apparatus: after the type and quality.
+        let armo = [sub(b"NAME", b"Iron_Cuirass\0"), sub(b"AODT", &cat(&[i(3), f(30.0), i(100)]))].concat();
+        assert_eq!(super::item_weight(*b"ARMO", &armo), Some(("iron_cuirass".into(), Some(30.0))));
+        let clot = [sub(b"NAME", b"Shirt\0"), sub(b"CTDT", &cat(&[i(1), f(0.5), vec![0; 4]]))].concat();
+        assert_eq!(super::item_weight(*b"CLOT", &clot), Some(("shirt".into(), Some(0.5))));
+        let appa = [sub(b"NAME", b"Mortar\0"), sub(b"AADT", &cat(&[i(0), f(1.0), f(4.0), i(5)]))].concat();
+        assert_eq!(super::item_weight(*b"APPA", &appa), Some(("mortar".into(), Some(4.0))));
+        let weap = [sub(b"NAME", b"Dagger\0"), sub(b"WPDT", &cat(&[f(3.0), i(20), vec![0; 20]]))].concat();
+        assert_eq!(super::item_weight(*b"WEAP", &weap), Some(("dagger".into(), Some(3.0))));
+        // A short block has none; a deleted record takes it away; another record is not an item.
+        let short = [sub(b"NAME", b"Odd\0"), sub(b"MCDT", &[0u8; 2])].concat();
+        assert_eq!(super::item_weight(*b"MISC", &short), Some(("odd".into(), None)));
+        let gone = [misc.clone(), sub(b"DELE", &[0u8; 4])].concat();
+        assert_eq!(super::item_weight(*b"MISC", &gone), Some(("misc_pot".into(), None)));
+        assert_eq!(super::item_weight(*b"CONT", &misc), None);
     }
 
     /// A text GMST (STRV) is read as text, a number one is not (`core.getGMST('sFatigue')`, NCG).

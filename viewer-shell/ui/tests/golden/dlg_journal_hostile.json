@@ -1,0 +1,752 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Quest: <b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRespTop",
+       "title": "A new response at the top of the topic, made by the patch"
+      },
+      "c": [
+       "Add at top"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edTopicCopyId",
+       "placeholder": "New topic name",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edTopicCopy",
+       "title": "This topic and its responses, in their order, under a new name - made by the patch"
+      },
+      "c": [
+       "Copy topic as"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "#"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Index"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "0",
+       "title": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "0 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "The quest's name in the journal"
+          },
+          "c": [
+           "Name"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "<b data-hostile=\"1\">x</b>",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "1",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "1 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage ends the quest"
+          },
+          "c": [
+           "Finished"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "2",
+       "title": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "2 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage restarts the quest"
+          },
+          "c": [
+           "Restart"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "\" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "\" data-hostile=\"1\" x=\"",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "3",
+       "title": "' data-hostile='1' x='"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "' data-hostile='1' x='"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "' data-hostile='1' x='",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "4",
+       "title": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "5"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "4 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage restarts the quest"
+          },
+          "c": [
+           "Other"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "</td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "5",
+       "title": "<script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "6"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "5 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "The quest's name in the journal"
+          },
+          "c": [
+           "Name"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "<script data-hostile=\"1\">1</script>",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "6",
+       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "7"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "6 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage ends the quest"
+          },
+          "c": [
+           "Finished"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "7",
+       "title": "a&b&amp;c&#60;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "8"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "7 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage restarts the quest"
+          },
+          "c": [
+           "Restart"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "a&b&amp;c&#60;"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "a&b&amp;c&#60;",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "8",
+       "title": "javascript:void(0)//"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "9"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "8"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "javascript:void(0)//"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "javascript:void(0)//",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "9",
+       "title": "line one\nline two"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "10"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "9 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from",
+           "title": "This stage restarts the quest"
+          },
+          "c": [
+           "Other"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "line one\nline two"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "line one\nline two",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

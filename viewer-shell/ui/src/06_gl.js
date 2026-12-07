@@ -8164,7 +8164,13 @@ class Renderer{
       if(mode==='fly' && floor!=null && feet<=floor+0.5) w.ground=true;
     }else{
       const was=w.ground, fallV=w.vz;
-      if(k.J && w.ground && sp.jump>0){ w.vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump; w.ground=false; }
+      if(k.J && w.ground && sp.jump>0){
+        // While moving the launch splits 0.707 up and 0.707 forward along the move direction (r16.md 5a).
+        const vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump, hv=Math.hypot(f.vel[0], f.vel[1]);
+        const L=(B && B.launch)? B.launch(vz, hv>1) : {up:vz, fwd:0};
+        w.vz=L.up; w.ground=false;
+        if(L.fwd && hv>0){ f.vel[0]+=f.vel[0]/hv*L.fwd; f.vel[1]+=f.vel[1]/hv*L.fwd; }
+      }
       if(w.ground && floor!=null && floor<feet-WALK.step) w.ground=false;   // walked off an edge
       if(w.ground && floor!=null){ feet=floor; w.vz=0; }
       else if(floor==null && w.ground){ w.vz=0; }   // nothing loaded under: stand where it is

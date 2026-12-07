@@ -1,0 +1,12 @@
+[
+ {
+  "t": "button",
+  "a": {
+   "class": "btn on sm",
+   "data-kind": ""
+  },
+  "c": [
+   "?"
+  ]
+ }
+]

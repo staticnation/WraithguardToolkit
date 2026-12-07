@@ -1,0 +1,729 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRespTop",
+       "title": "A new response at the top of the topic, made by the patch"
+      },
+      "c": [
+       "Add at top"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edTopicCopyId",
+       "placeholder": "New topic name",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edTopicCopy",
+       "title": "This topic and its responses, in their order, under a new name - made by the patch"
+      },
+      "c": [
+       "Copy topic as"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "#"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Who"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "0",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. <b data-hostile=\"1\">x</b>\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "bad",
+           "title": "Its predecessor is not in the topic: it is read last"
+          },
+          "c": [
+           "!"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<b data-hostile=\"1\">x</b> > \" data-hostile=\"1\" x=\""
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "<b data-hostile=\"1\">x</b>",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "gone",
+       "data-r": "1",
+       "style": "user-select: none;",
+       "title": "Deleted by </td></tr></table></div><td data-hostile=\"1\">. <img src=x onerror=\"1\" data-hostile=\"1\">\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\"> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "deleted"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\"> > ' data-hostile='1' x='"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edNew",
+       "data-r": "2",
+       "style": "user-select: none;",
+       "title": "New: made by this patch. \" data-hostile=\"1\" x=\"\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\" ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "new"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "\" data-hostile=\"1\" x=\" > </td></tr></table></div><td data-hostile=\"1\">"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "\" data-hostile=\"1\" x=\"",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "3",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. ' data-hostile='1' x='\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "bad",
+           "title": "Its predecessor is not in the topic: it is read last"
+          },
+          "c": [
+           "!"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "' data-hostile='1' x=' > <script data-hostile=\"1\">1</script>"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "' data-hostile='1' x='",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "4",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. </td></tr></table></div><td data-hostile=\"1\">\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "5"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "</td></tr></table></div><td data-hostile=\"1\"> > &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "</td></tr></table></div><td data-hostile=\"1\">",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "gone",
+       "data-r": "5",
+       "style": "user-select: none;",
+       "title": "Deleted by javascript:void(0)//. <script data-hostile=\"1\">1</script>\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "6"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script> ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "deleted"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<script data-hostile=\"1\">1</script> > a&b&amp;c&#60;"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "6",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "7 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "bad",
+           "title": "Its predecessor is not in the topic: it is read last"
+          },
+          "c": [
+           "!"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; > javascript:void(0)//"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edNew",
+       "data-r": "7",
+       "style": "user-select: none;",
+       "title": "New: made by this patch. a&b&amp;c&#60;\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "8"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60; ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "new"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "a&b&amp;c&#60; > line one\nline two"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "a&b&amp;c&#60;",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "8",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. javascript:void(0)//\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "9"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "javascript:void(0)// > <b data-hostile=\"1\">x</b>"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "javascript:void(0)//",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "gone",
+       "data-r": "9",
+       "style": "user-select: none;",
+       "title": "Deleted by \" data-hostile=\"1\" x=\". line one\nline two\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "10 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "bad",
+           "title": "Its predecessor is not in the topic: it is read last"
+          },
+          "c": [
+           "!"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "deleted"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "line one\nline two > <img src=x onerror=\"1\" data-hostile=\"1\">"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

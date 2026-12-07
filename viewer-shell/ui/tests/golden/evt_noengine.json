@@ -1,0 +1,20 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "big"
+  },
+  "c": [
+   "The cell viewer engine is not running"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "sm"
+  },
+  "c": [
+   "This page is the front half of Wraithguard’s cell viewer. Open it from Wraithguard’s Cell Preview."
+  ]
+ }
+]

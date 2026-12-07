@@ -1,0 +1,27 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "big"
+  },
+  "c": [
+   "3D preview unavailable"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "sm"
+  },
+  "c": [
+   "</td></tr></table></div><td data-hostile=\"1\">",
+   {
+    "t": "br"
+   },
+   {
+    "t": "br"
+   },
+   "The rule editor and .toml export still work. Only the viewport is affected."
+  ]
+ }
+]

@@ -1,0 +1,9 @@
+[
+ "Left click to go to ",
+ {
+  "t": "b",
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ }
+]

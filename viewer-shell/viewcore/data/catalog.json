@@ -1,6 +1,6 @@
 {
  "version": 1,
- "count": 430,
+ "count": 432,
  "strings": {
   "browse.fav_failed": {
    "en": "Could not save that favourite: {err}",
@@ -1818,12 +1818,19 @@
    "in": "script"
   },
   "report.missing_plugins": {
-   "en": "<b>{n} plugin(s) listed but not found</b> through the current stack: {list}",
-   "note": "Load-order report: the warning box for plugins the order names but the install lacks; {list} is up to eight of them.",
+   "en": "{n} plugin(s) listed but not found",
+   "note": "Load-order report: the warning box for plugins the order names but the install lacks; this is its first words, in bold.",
    "in": "script",
    "placeholders": [
-    "list",
     "n"
+   ]
+  },
+  "report.missing_plugins_tail": {
+   "en": "through the current stack: {list}",
+   "note": "Load-order report: the rest of that warning; {list} is up to eight of the plugins.",
+   "in": "script",
+   "placeholders": [
+    "list"
    ]
   },
   "report.no_geometry": {
@@ -1845,8 +1852,13 @@
    "in": "script"
   },
   "report.order_none": {
-   "en": "<b>No plugin load order found.</b> Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off until one is found.",
-   "note": "The report dialogue when no load order was found.",
+   "en": "No plugin load order found.",
+   "note": "The report dialogue when no load order was found: the first words, in bold.",
+   "in": "script"
+  },
+  "report.order_none_rest": {
+   "en": "Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off until one is found.",
+   "note": "The report dialogue when no load order was found: the rest of it.",
    "in": "script"
   },
   "report.order_read": {
@@ -2502,7 +2514,7 @@
    "in": "script"
   },
   "vp.noengine_body": {
-   "en": "This page is the front half of a desktop application. Launch Gardenfell itself — everything here reads and places grass through the engine, and there is nothing behind this window to answer.",
+   "en": "This page is the front half of Wraithguard’s cell viewer. Open it from Wraithguard’s Cell Preview.",
    "note": "Under that line.",
    "in": "script"
   },

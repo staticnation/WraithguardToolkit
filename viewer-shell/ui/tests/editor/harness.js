@@ -320,6 +320,18 @@ function addTables(ctx) {
   require('vm').runInContext(ed.slice(at, ed.indexOf('\n}\n', at) + 3), ctx);
 }
 
+function raceTables(actors, itemWeights) {
+  const races = [], rows = [];
+  actors.forEach(([, a], row) => {
+    if (a.weight == null) return;
+    const w = Array.isArray(a.weight) ? a.weight : [a.weight, a.weight], key = w.join('/');
+    let at = races.findIndex(x => x[0] === key);
+    if (at < 0) { races.push([key, w[0], w[1]]); at = races.length - 1; }
+    rows.push([row, at, a.female ? 1 : 0]);
+  });
+  return [['races', 'sdd', races], ['actor_race', 'uuu', rows], ['item_weights', 'sd', Object.entries(itemWeights || {})]];
+}
+
 /** A stand-in's `scene_scripts` answer in its JSON shape, as the engine's tables. */
 function sceneTables(r) {
   const actors = Object.entries(r.actors || {});
@@ -331,6 +343,10 @@ function sceneTables(r) {
     ['actors', 'ssu', actors.map(([id, a]) => [id, a.tag || '', a.stats ? 1 : 0])],
     ['actor_items', 'usi', actors.flatMap(([, a], row) => (a.items || []).map(([item, n]) => [row, item, n | 0]))],
     ['actor_stats', 'ui', actors.flatMap(([, a], row) => (a.stats || []).map(v => [row, v | 0]))],
+    // How an actor walks (commands.rs `actor_body_tables`): each distinct race weight pair once
+    // (`weight`: [male, female], or one number for both), each actor's row in it and its sex
+    // (`female`), and the weights of the items (`itemWeights`).
+    ...raceTables(actors, r.itemWeights),
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],
     // Each actor's own AI packages: [kind, args `|`-separated] (commands.rs `actor_packages`).
     ['actor_packages', 'uss', actors.flatMap(([, a], row) => (a.packages || []).map(([kind, args]) => [row, kind, args]))],

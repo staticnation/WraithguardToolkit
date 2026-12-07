@@ -243,8 +243,8 @@ function boot(){
     }
   }catch(e){
     $('#noctx').hidden=false;
-    $('#noctx').innerHTML='<div class="big">'+T('vp.noctx_title')+'</div><div class="sm">'+
-      escHtml(e.message)+'<br><br>'+T('vp.noctx_body')+'</div>';
+    wgSet($('#noctx'), wgEl('div',{class:'big'},T('vp.noctx_title')),
+      wgEl('div',{class:'sm'}, e.message, wgEl('br'), wgEl('br'), T('vp.noctx_body')));
   }
   new ResizeObserver(()=>App.R&&App.R.resize()).observe($('#vpwrap'));
 
@@ -1476,9 +1476,9 @@ function openLog(){
     b.appendChild(h);
     const src=document.createElement('div');
     src.className = GameData.plugins.length? 'okbox':'warnbox';
-    src.innerHTML = GameData.plugins.length
-      ? T('report.order_read',{source:'<b>'+escHtml(GameData.orderSource)+'</b>', n:GameData.plugins.length})
-      : T('report.order_none');
+    wgSet(src, GameData.plugins.length
+      ? Tnode('report.order_read',{source:wgEl('b',null,GameData.orderSource), n:GameData.plugins.length})
+      : [wgEl('b',null,T('report.order_none')),' ',T('report.order_none_rest')]);
     b.appendChild(src);
     GameData.plugins.forEach((pg,i)=>{
       const r=document.createElement('div');
@@ -1514,8 +1514,9 @@ function openLog(){
     }
     if(GameData.missing.length){
       const w=document.createElement('div'); w.className='warnbox'; w.style.marginTop='10px';
-      w.innerHTML=T('report.missing_plugins',{n:GameData.missing.length, list:GameData.missing.slice(0,8).map(escHtml).join(', ')})+
-        (GameData.missing.length>8?' …':'');
+      wgSet(w, wgEl('b',null,T('report.missing_plugins',{n:GameData.missing.length})), ' ',
+        T('report.missing_plugins_tail',{list:GameData.missing.slice(0,8).join(', ')})+
+        (GameData.missing.length>8?' …':''));
       b.appendChild(w);
     }
     const h2=document.createElement('div');
@@ -2048,8 +2049,8 @@ async function start(){
     const n=$('#noctx');
     if(n){
       n.hidden=false;
-      n.innerHTML='<div class="big">'+T('vp.noengine_title')+'</div>'+
-        '<div class="sm">'+T('vp.noengine_body')+'</div>';
+      wgSet(n, wgEl('div',{class:'big'},T('vp.noengine_title')),
+        wgEl('div',{class:'sm'},T('vp.noengine_body')));
     }
     return;
   }

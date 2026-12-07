@@ -1,0 +1,42 @@
+[
+ {
+  "t": "button",
+  "a": {
+   "class": "btn on sm",
+   "data-kind": "Topic"
+  },
+  "c": [
+   "Topic"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-kind": "Greeting"
+  },
+  "c": [
+   "Greeting"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-kind": "Journal"
+  },
+  "c": [
+   "Journal"
+  ]
+ },
+ {
+  "t": "button",
+  "a": {
+   "class": "btn sm",
+   "data-kind": "Voice"
+  },
+  "c": [
+   "Voice"
+  ]
+ }
+]

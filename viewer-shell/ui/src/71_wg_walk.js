@@ -106,7 +106,7 @@ const WgWalk={
   /** How a jump's launch speed `vz` splits (the exe, FUN_00541ca0, r16.md 5a; medium confidence on
    *  the split): a standing jump goes straight up; one while walking or running goes 0.707 up and
    *  0.707 forward along the move direction. Returns {up, fwd}, both in the units of `vz`. The
-   *  walking camera (06_gl.js `_walkStep`, Robin's part) still sends all of `vz` up. */
+   *  walking camera (06_gl.js `_walkStep`) uses it, adding `fwd` to its horizontal velocity. */
   launch(vz, moving){ const k=moving? Math.SQRT1_2 : 1; return {up:vz*k, fwd:moving? vz*Math.SQRT1_2 : 0}; },
 
   /** OpenMW's speeds for the body as it stands (units a second), and its jump. */

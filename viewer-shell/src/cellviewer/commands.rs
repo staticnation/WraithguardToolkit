@@ -3670,7 +3670,11 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
    scripts of those objects and the start scripts), `start` `s`, `globals` `ssd` (name, kind,
    value), `actors` `ssu` (id, NPC_ / CREA / CONT, has stats 0/1), with
    `actor_items` `usi` (its row, item, count) and `actor_stats` `ui` (its row, a stat, in
-   order). Read by `WgScripts.readScene` (73_wg_scripts.js). */
+   order), and for the Preview's walk (77_wg_ai.js `speeds`, cs-ghidra/r16.md 2 and 4): `races`
+   `sdd` (the race, its RADT weight male and female - only the races these NPCs are, once each),
+   `actor_race` `uuu` (an NPC's row, its row in `races`, 1 for a woman) and `item_weights` `sd`
+   (an item the NPCs and creatures carry, its weight; a weightless one is left out). An actor's
+   Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
@@ -3678,7 +3682,7 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
     let mut want: std::collections::BTreeSet<String> = w.start_scripts.iter().map(|s| s.to_ascii_lowercase()).collect();
     // The actors and containers among them: their type, what they carry, their health,
     // magicka and fatigue (the scripts' GetItemCount, GetHealth, AI and combat).
-    let mut actors: Vec<(String, String, Option<&[i32; 10]>, &[(String, i32)])> = Vec::new();
+    let mut actors: Vec<SceneActor> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for id in ids {
         let k = id.to_ascii_lowercase();
@@ -3730,6 +3734,7 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
             tb.u(row as u64).i(*v as i64);
         }
     }
+    actor_body_tables(&w, &actors, &mut tb);
     /* Wraithguard: the AI ratings, `actor_rates` `uuuuu` (row; hello, fight, flee, alarm), for
        the Preview's AI (77_wg_ai.js): an auto-calculated NPC has them too. */
     let rated: Vec<(usize, &[u8; 4])> = actors.iter().enumerate().filter_map(|(i, a)| w.ai_rates.get(&a.0).map(|r| (i, r))).collect();
@@ -3746,6 +3751,59 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
         tb.u(*row as u64).s(kind).s(args);
     }
     Ok(tauri::ipc::Response::new(tb.done()))
+}
+
+/// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
+type SceneActor<'a> = (String, String, Option<&'a [i32; 10]>, &'a [(String, i32)]);
+
+/// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`
+/// (see there). A race or item the load order has no weight for is left out, so the page
+/// divides by nothing and counts nothing for it.
+fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
+    let mut races: Vec<(String, [f32; 2])> = Vec::new();
+    let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
+    for (row, (k, tag, _, _)) in actors.iter().enumerate() {
+        if tag != "NPC_" {
+            continue;
+        }
+        let Some(n) = w.npc.npcs.get(k) else { continue };
+        let race = n.race.to_ascii_lowercase();
+        let Some(r) = w.npc.races.get(&race) else { continue };
+        let at = match races.iter().position(|(id, _)| *id == race) {
+            Some(i) => i,
+            None => {
+                races.push((race, r.weight));
+                races.len() - 1
+            }
+        };
+        by_actor.push((row, at, n.female));
+    }
+    tb.table("races", "sdd", races.len());
+    for (id, wt) in &races {
+        tb.s(id).d(wt[0] as f64).d(wt[1] as f64);
+    }
+    tb.table("actor_race", "uuu", by_actor.len());
+    for (row, at, female) in &by_actor {
+        tb.u(*row as u64).u(*at as u64).u(*female as u64);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut weights: Vec<(&str, f32)> = Vec::new();
+    for (_, tag, _, items) in actors {
+        if tag == "CONT" {
+            continue;
+        }
+        for (item, _) in items.iter() {
+            if let Some(&x) = w.item_weights.get(item) {
+                if x > 0.0 && seen.insert(item.as_str()) {
+                    weights.push((item, x));
+                }
+            }
+        }
+    }
+    tb.table("item_weights", "sd", weights.len());
+    for (item, x) in &weights {
+        tb.s(item).d(*x as f64);
+    }
 }
 
 /// Wraithguard: scripts' source by id (a script another starts, `StartScript`):
@@ -4990,6 +5048,81 @@ fn window_box_of(text: &str) -> Option<WindowBox> {
 /// The file's text for a window.
 fn window_box_text(b: &WindowBox) -> String {
     format!("{{\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"max\":{}}}", b.x, b.y, b.w, b.h, b.max)
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
+mod actor_body_tests {
+    use super::*;
+    use viewcore::npc::{NpcDef, RaceDef};
+    use viewcore::wgtb::{read, Val};
+
+    fn table<'a>(t: &'a [viewcore::wgtb::Table], name: &str) -> &'a viewcore::wgtb::Table {
+        t.iter().find(|x| x.name == name).unwrap_or_else(|| panic!("no table {name}"))
+    }
+
+    /* What the Preview's walk is fed (cs-ghidra/r16.md 2 and 4): one race table (each race once,
+       its RADT weight male and female), each NPC's race row and sex, and the weights of what
+       the actors carry - nothing per actor that the page can look up. */
+    #[test]
+    fn an_actor_s_race_sex_and_what_its_items_weigh_are_sent_once_each() {
+        let mut w = World::default();
+        w.npc.races.insert("nord".into(), RaceDef { weight: [1.25, 1.0], ..Default::default() });
+        w.npc.races.insert("khajiit".into(), RaceDef { weight: [0.9, 0.8], ..Default::default() });
+        let npc = |race: &str, female: bool| NpcDef { race: race.into(), female, ..Default::default() };
+        w.npc.npcs.insert("ulf".into(), npc("Nord", false));
+        w.npc.npcs.insert("sigrid".into(), npc("Nord", true));
+        w.npc.npcs.insert("ri'sa".into(), npc("Khajiit", true));
+        w.npc.npcs.insert("ghost".into(), npc("Spirit", false)); // a race the load order lacks
+        for (id, x) in [("iron_cuirass", 30.0f32), ("gold_001", 0.0), ("dagger", 3.0), ("crate_item", 9.0)] {
+            w.item_weights.insert(id.into(), x);
+        }
+        let stats = [100, 0, 0, 5, 40, 0, 0, 0, 50, 30];
+        let cuirass = vec![("iron_cuirass".to_string(), 1), ("gold_001".to_string(), 500), ("dagger".to_string(), -2)];
+        let spare = vec![("iron_cuirass".to_string(), 2)];
+        let crate_items = vec![("crate_item".to_string(), 4)];
+        let none: Vec<(String, i32)> = Vec::new();
+        let row = |id: &str, tag: &str, st: Option<&'static [i32; 10]>, items: &'static [(String, i32)]| (id.to_string(), tag.to_string(), st, items);
+        // Leak the fixtures so the rows can borrow them for 'static in this test.
+        let stats: &'static [i32; 10] = Box::leak(Box::new(stats));
+        let cuirass: &'static [(String, i32)] = Box::leak(cuirass.into_boxed_slice());
+        let spare: &'static [(String, i32)] = Box::leak(spare.into_boxed_slice());
+        let crate_items: &'static [(String, i32)] = Box::leak(crate_items.into_boxed_slice());
+        let none: &'static [(String, i32)] = Box::leak(none.into_boxed_slice());
+        let actors = vec![
+            row("ulf", "NPC_", Some(stats), cuirass),
+            row("sigrid", "NPC_", Some(stats), spare),
+            row("ri'sa", "NPC_", None, none),
+            row("ghost", "NPC_", None, none),
+            row("rat", "CREA", Some(stats), spare),
+            row("crate", "CONT", None, crate_items),
+        ];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+
+        // Each race once, in the order first met: (id, male, female).
+        let races = &table(&t, "races").rows;
+        assert_eq!(races.len(), 2);
+        assert_eq!((races[0][0].str(), races[0][1].num(), races[0][2].num()), ("nord", 1.25, 1.0));
+        assert_eq!((races[1][0].str(), races[1][1].num(), races[1][2].num()), ("khajiit", 0.8999999761581421, 0.800000011920929));
+        // Each NPC with a known race: (row, race row, woman). A creature, a container and an unknown race have none.
+        let ar: Vec<(f64, f64, f64)> = table(&t, "actor_race").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num())).collect();
+        assert_eq!(ar, vec![(0.0, 0.0, 0.0), (1.0, 0.0, 1.0), (2.0, 1.0, 1.0)]);
+        // The weights of what NPCs and creatures carry, each once; no weightless gold, nothing from a container.
+        let iw: Vec<(&str, f64)> = table(&t, "item_weights").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
+        assert_eq!(iw, vec![("iron_cuirass", 30.0), ("dagger", 3.0)]);
+        assert!(matches!(table(&t, "item_weights").rows[0][1], Val::D(_)));
+    }
+
+    #[test]
+    fn nothing_known_sends_empty_tables() {
+        let w = World::default();
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &[], &mut tb);
+        let t = read(&tb.done()).unwrap();
+        assert!(["races", "actor_race", "item_weights"].iter().all(|n| table(&t, n).rows.is_empty()));
+    }
 }
 
 #[cfg(test)]

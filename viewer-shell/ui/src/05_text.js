@@ -186,8 +186,11 @@ const TX_STRINGS = {
     ["Could not read while indexing objects: {list}",
      "Load-order report: the warning box when some object records could not be read; {list} is the reasons."],
   "report.missing_plugins":
-    ["<b>{n} plugin(s) listed but not found</b> through the current stack: {list}",
-     "Load-order report: the warning box for plugins the order names but the install lacks; {list} is up to eight of them."],
+    ["{n} plugin(s) listed but not found",
+     "Load-order report: the warning box for plugins the order names but the install lacks; this is its first words, in bold."],
+  "report.missing_plugins_tail":
+    ["through the current stack: {list}",
+     "Load-order report: the rest of that warning; {list} is up to eight of the plugins."],
   "report.assets":
     ["Assets",
      "Load-order report: the assets heading."],
@@ -216,7 +219,7 @@ const TX_STRINGS = {
     ["The cell viewer engine is not running",
      "The viewport when the page is opened in a plain browser: the big line."],
   "vp.noengine_body":
-    ["This page is the front half of Wraithguard&rsquo;s cell viewer. Open it from Wraithguard&rsquo;s Cell Preview.",
+    ["This page is the front half of Wraithguard\u2019s cell viewer. Open it from Wraithguard\u2019s Cell Preview.",
      "Under that line."],
   "top.engine_title":
     ["native engine · {n} worker threads",
@@ -573,8 +576,11 @@ const TX_STRINGS = {
     ["Read from {source}: {n} plugin(s), in the order the game loads them. Later entries override earlier ones. This should match MO2's right pane top-to-bottom.",
      "The report dialogue: where the load order came from; {source} is bold."],
   "report.order_none":
-    ["<b>No plugin load order found.</b> Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off until one is found.",
-     "The report dialogue when no load order was found."],
+    ["No plugin load order found.",
+     "The report dialogue when no load order was found: the first words, in bold."],
+  "report.order_none_rest":
+    ["Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off until one is found.",
+     "The report dialogue when no load order was found: the rest of it."],
   /* Round 18ap: keyed for the language packs — profiles and the rebind dialogue (23_profiles.js). */
   "profiles.no_engine":
     ["The engine is not running.",
@@ -1335,4 +1341,22 @@ function T(key,vars){
   if(vars && vars.err!=null && Text.lang!=='en') vars=Object.assign({},vars,{err:Text.word(vars.err)});
   if(vars) s=String(s).replace(/\{(\w+)\}/g,(m,n)=>(vars[n]==null? m : vars[n]));
   return s;
+}
+
+/** `T()` for a sentence that has an element in it (DOM-API-PLAN.md, D1): a variable that is a Node
+ *  (`{source}` a <b>, `{cell}` a <b>) is put where its `{name}` stands, as itself; every other variable
+ *  is text, as in `T()`. Returns a DocumentFragment. A Node is never turned into text and text is never
+ *  turned into a Node: a variable's own text cannot make one, whatever it holds. */
+function Tnode(key,vars){
+  const nodes={}, text={};
+  for(const k of Object.keys(vars||{})){
+    if(vars[k] instanceof Node) nodes[k]='\u0000'+k+'\u0000';
+    else text[k]=typeof vars[k]==='string'? vars[k].replace(/\u0000/g,'') : vars[k];
+  }
+  const f=document.createDocumentFragment();
+  String(T(key,Object.assign(text,nodes))).split(/\u0000(\w+)\u0000/).forEach((part,i)=>{
+    if(i%2) f.appendChild(vars[part].cloneNode(true));
+    else if(part) f.appendChild(document.createTextNode(part));
+  });
+  return f;
 }

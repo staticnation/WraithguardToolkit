@@ -544,7 +544,7 @@ function syncDoorTip(){
   const target=(App._shiftHeld && !App.paintMode && !App.inspect && hit)? doorTarget(hit.door) : null;
   if(!target || !R || !R._ptr){ el.hidden=true; return; }
   const cell=target.label||target.name||'';
-  el.innerHTML=T('vp.door_tip',{cell:'<b>'+escHtml(cell)+'</b>'});
+  wgSet(el, Tnode('vp.door_tip',{cell:wgEl('b',null,cell)}));
   el.hidden=false;
   // Beside the pointer, inside the viewport: to the right and below, unless that runs out.
   const wrap=document.getElementById('vpwrap'); const wr=wrap? wrap.getBoundingClientRect() : {left:0,top:0,width:innerWidth,height:innerHeight};
@@ -797,8 +797,8 @@ async function _rebuildCellPreview(){
        invariant is one line — whatever clears the renderer clears this. */
     App._scene=null;
     renderCellTextureList([]);
-    $('#stats').innerHTML='<div class="ttl">'+T('cell.stats_title')+'</div>'+
-      '<div><span class="k">'+T('cell.no_cell_chosen')+'</span></div>';
+    wgSet($('#stats'), wgEl('div',{class:'ttl'},T('cell.stats_title')),
+      wgEl('div',null,wgEl('span',{class:'k'},T('cell.no_cell_chosen'))));
     setCellStatus(T('cell.status_choose'),'warn');
     return;
   }
@@ -2464,12 +2464,12 @@ function drawCellStats(d){
      not; the always-rows are the shape of the cell. A tooltip on the parent row carries
      what its sub-rows used to spell out. */
   const opt=(label,n,tip,err)=> (n|0)>0? [[label,n,tip,'',err]] : [];
-  const sub=s=>'&nbsp;&nbsp;'+s;          // an indented sub-row of the row above it
+  const sub=s=>'\u00a0\u00a0'+s;          // an indented sub-row of the row above it
   const rows=[
     /* The name is trimmed from the middle — both ends of a long cell name identify it,
        the middle rarely does — with the whole of it on the hover. Round 18cy: a sixth
        element marks it as the cell row, which carries the star (see below). */
-    [T('cell.st_cell'), escHtml(midTrim(d.cellName,30)), d.cellName.length>30? d.cellName : '', '', false, 'cell'],
+    [T('cell.st_cell'), midTrim(d.cellName,30), d.cellName.length>30? d.cellName : '', '', false, 'cell'],
     ...water,
     [T('cell.st_cells_loaded'), d.cells],
     [T('cell.st_textures'), d.textures],
@@ -2511,28 +2511,27 @@ function drawCellStats(d){
      used to open the report on a click; the Report button beside it does that, and a box
      that swallowed every click could not carry either. */
   const real=App.mode==='cell';
-  let html='<div class="ttl"><span>'+T('cell.stats_title')+'</span>'+
+  const out=[wgEl('div',{class:'ttl'}, wgEl('span',null,T('cell.stats_title')),
     (real && typeof CellHistory==='object'
-      ? '<span class="hist"><button id="stHistBack" disabled>◀</button><button id="stHistFwd" disabled>▶</button></span>'
-      : '')+'</div>';
+      ? wgEl('span',{class:'hist'}, wgEl('button',{id:'stHistBack',disabled:true},'◀'), wgEl('button',{id:'stHistFwd',disabled:true},'▶'))
+      : null))];
   const starred = real && App.cellSel && (App.cellSel.kind==='ext' || App.cellSel.kind==='int') && typeof Favourites==='object';
   for(const r of rows){
-    if(!r){ html+='<hr>'; continue; }
+    if(!r){ out.push(wgEl('hr')); continue; }
     let cls='';
     // A fifth element marks the rows that read as a fault when non-zero.
     if(r[4] && parseInt(r[1],10)>0) cls=' e';
     /* A third element is a tooltip. `#stats` sets `pointer-events:auto`, so `title`
        actually reaches the pointer here — inside `#vpover` it would not, which is how
        the "Always on in interiors" tooltip was silently swallowed once already. */
-    const tip=r[2]? ' title="'+escHtml(r[2])+'"' : '';
+    const tip=r[2]? r[2] : null;
     // A fourth element names the value span, for the rows something updates in place.
-    const id=r[3]? ' id="'+r[3]+'"' : '';
+    const id=r[3]? r[3] : null;
     // The star stands between the label and the name, at the name's side (round 18cy).
-    const star=(r[5]==='cell' && starred)? '<span class="fav" id="stFav"></span>' : '';
-    html+='<div'+tip+'><span class="k">'+r[0]+'</span>'+star+'<span class="v'+cls+'"'+id+'>'
-         +r[1]+'</span></div>';
+    const star=(r[5]==='cell' && starred)? wgEl('span',{class:'fav',id:'stFav'}) : null;
+    out.push(wgEl('div',{title:tip}, wgEl('span',{class:'k'},r[0]), star, wgEl('span',{class:'v'+cls,id:id}, r[1])));
   }
-  $('#stats').innerHTML=html;
+  wgSet($('#stats'), out);
   if(real && typeof CellHistory==='object') CellHistory.sync();
   if(starred) paintStatsStar();
 }
@@ -2977,7 +2976,7 @@ function renderCellTextureList(rows){
   const count=$('#cellTexCount');
   if(count) count.textContent = rows.length? String(rows.length) : '';
   if(!rows.length){
-    box.innerHTML='<div class="hint" style="margin:0">'+T('cell.no_textures')+'</div>'; return;
+    wgSet(box, wgEl('div',{class:'hint',style:'margin:0'},T('cell.no_textures'))); return;
   }
   rows.forEach(r=>{
     const row=document.createElement('div');
@@ -3060,21 +3059,22 @@ function openCellPicker(){
   let m=$('#mCell');
   if(!m){
     m=document.createElement('div'); m.className='modal'; m.id='mCell';
-    m.innerHTML='<div class="mbox"><div class="mhead"><b>'+T('cell.pick_head')+'</b>'+
-      '<span class="pill" id="cellCount"></span><span style="flex:1"></span>'+
-      '<button class="btn dim ic" id="cellX">✕</button></div>'+
-      '<div class="mbody" style="display:flex;flex-direction:column;gap:9px">'+
-      '<input class="fld" id="cellFilter" placeholder="'+escHtml(T('cell.pick_filter'))+'" spellcheck="false">'+
-      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
+    wgSet(m, wgEl('div',{class:'mbox'},
+      wgEl('div',{class:'mhead'}, wgEl('b',null,T('cell.pick_head')),
+        wgEl('span',{class:'pill',id:'cellCount'}), wgEl('span',{style:'flex:1'}),
+        wgEl('button',{class:'btn dim ic',id:'cellX'},'✕')),
+      wgEl('div',{class:'mbody',style:'display:flex;flex-direction:column;gap:9px'},
+        wgEl('input',{class:'fld',id:'cellFilter',placeholder:T('cell.pick_filter'),spellcheck:'false'}),
+        wgEl('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},
       /* Round 18cp: the picker is a list or a map of the world. Robin: "I want to have an
          option between 'List' (which is what is there now) and a 'Map'." Two buttons in
          the kind buttons' own idiom rather than a switch, because the two are not on and
          off of one thing — they are two ways of looking. The choice is remembered on this
          machine (`picker_set`), so the picker opens the way it was left. */
-      '<span class="seg" id="cellView">'+
-      '<button class="btn sm" data-view="list" title="'+escHtml(T('cell.view_list_title'))+'">'+T('cell.view_list')+'</button>'+
-      '<button class="btn sm" data-view="map" title="'+escHtml(T('cell.view_map_title'))+'">'+T('cell.view_map')+'</button>'+
-      '</span><span class="vsep"></span>'+
+      wgEl('span',{class:'seg',id:'cellView'},
+        wgEl('button',{class:'btn sm','data-view':'list',title:T('cell.view_list_title')},T('cell.view_list')),
+        wgEl('button',{class:'btn sm','data-view':'map',title:T('cell.view_map_title')},T('cell.view_map'))),
+      wgEl('span',{class:'vsep'}),
       /* Interiors are in the list now, behind a switch that is off to begin with.
          Off because the great majority of what anybody wants here is a stretch of coast,
          and an install's interiors outnumber its named exteriors several times over — a
@@ -3084,30 +3084,30 @@ function openCellPicker(){
          They still have no landscape and nothing scatters in one; picking one says so.
          That is the first honest step rather than a tab that is always empty, which is
          what was here before and read as a bug in the scan. */
-      '<button class="btn sm pri" data-k="all">'+T('cell.pick_all')+'</button>'+
-      '<button class="btn sm" data-k="named">'+T('cell.pick_named')+'</button>'+
-      '<button class="btn sm" data-k="wild">'+T('cell.pick_wild')+'</button>'+
-      '<button class="btn sm" data-k="int" id="cellIntOnly" hidden>'+T('cell.pick_int')+'</button>'+
-      '<span style="flex:1"></span>'+
+      wgEl('button',{class:'btn sm pri','data-k':'all'},T('cell.pick_all')),
+      wgEl('button',{class:'btn sm','data-k':'named'},T('cell.pick_named')),
+      wgEl('button',{class:'btn sm','data-k':'wild'},T('cell.pick_wild')),
+      wgEl('button',{class:'btn sm','data-k':'int',id:'cellIntOnly',hidden:true},T('cell.pick_int')),
+      wgEl('span',{style:'flex:1'}),
       // Wraithguard: the mods-per-cell heat over the map, on and off.
       /* Wraithguard: what the heat over the map shows - how many mods touch each cell, how
          contested its references are, how many plugins edit its ground, or one plugin's
          cells (39_wg_coverage.js). */
-      '<select class="fld sm" id="cellHeat" style="width:auto" title="Color the map by: how many mods touch each cell; how many of its references two or more plugins changed, deleted or moved; how many plugins edit its ground; or the cells one plugin touches. Hover a cell for the details; your own mods’ cells are ringed.">'+
-        '<option value="off">Heat: off</option><option value="mods">Heat: mods</option>'+
-        '<option value="conflicts">Heat: reference conflicts</option><option value="land">Heat: land edits</option>'+
-        '<option value="plugin">Heat: one plugin…</option></select>'+
-      '<select class="fld sm" id="cellHeatPlugin" style="width:auto;max-width:180px" hidden></select>'+
+      wgEl('select',{class:'fld sm',id:'cellHeat',style:'width:auto',title:'Color the map by: how many mods touch each cell; how many of its references two or more plugins changed, deleted or moved; how many plugins edit its ground; or the cells one plugin touches. Hover a cell for the details; your own mods’ cells are ringed.'},
+        wgEl('option',{value:'off'},'Heat: off'), wgEl('option',{value:'mods'},'Heat: mods'),
+        wgEl('option',{value:'conflicts'},'Heat: reference conflicts'), wgEl('option',{value:'land'},'Heat: land edits'),
+        wgEl('option',{value:'plugin'},'Heat: one plugin…')),
+      wgEl('select',{class:'fld sm',id:'cellHeatPlugin',style:'width:auto;max-width:180px',hidden:true}),
       // Wraithguard: the region map - colours, a region brush, exteriors made (70_wg_regions.js).
-      '<button class="btn sm" id="cellRegions" title="Color the map by region; paint regions onto cells and make exteriors by dragging (in the Editor\'s patch)">Regions</button>'+
-      '<span class="vsep"></span>'+
-      '<label class="sw sm" title="'+escHtml(T('cell.pick_show_int_title'))+'"><input type="checkbox" id="cellShowInt"><span class="tr"></span></label>'+
-      '<span style="font-size:11px;color:var(--tx2)">'+T('cell.pick_show_int')+'</span></div>'+
-      '<div id="cellList" style="flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:6px"></div>'+
-      '<div id="cellMap" hidden></div>'+
-      '</div><div class="mfoot">'+
-      '<button class="btn" id="cellNone">'+T('cell.pick_clear')+'</button>'+
-      '<button class="btn" id="cellCancel">'+T('dlg.cancel')+'</button></div></div>';
+      wgEl('button',{class:'btn sm',id:'cellRegions',title:"Color the map by region; paint regions onto cells and make exteriors by dragging (in the Editor's patch)"},'Regions'),
+      wgEl('span',{class:'vsep'}),
+      wgEl('label',{class:'sw sm',title:T('cell.pick_show_int_title')}, wgEl('input',{type:'checkbox',id:'cellShowInt'}), wgEl('span',{class:'tr'})),
+      wgEl('span',{style:'font-size:11px;color:var(--tx2)'},T('cell.pick_show_int'))),
+      wgEl('div',{id:'cellList',style:'flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:6px'}),
+      wgEl('div',{id:'cellMap',hidden:true})),
+      wgEl('div',{class:'mfoot'},
+        wgEl('button',{class:'btn',id:'cellNone'},T('cell.pick_clear')),
+        wgEl('button',{class:'btn',id:'cellCancel'},T('dlg.cancel')))));
     document.body.appendChild(m);
     $('#cellX').onclick=$('#cellCancel').onclick=()=>m.hidden=true;
     $('#cellNone').onclick=()=>{ m.hidden=true;
@@ -3291,7 +3291,7 @@ function bindCellMode(){
     /* Round 18cn: and the one row that belongs to both panes, moved on the same line and by
        the same rule, so it cannot be left parked in the pane that just went dark. */
     if(App.placeGrassFar) App.placeGrassFar(on);
-    $('#pvModeHint').innerHTML = T(on? 'preview.mode_hint_cell' : 'preview.mode_hint_simple');
+    $('#pvModeHint').textContent = T(on? 'preview.mode_hint_cell' : 'preview.mode_hint_simple');
     if(on){
       if(!GameData.scanned){
         toast(T('connect.cell_preview'),'warn',6000);

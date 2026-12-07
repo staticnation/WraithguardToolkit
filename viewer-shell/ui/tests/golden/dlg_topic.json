@@ -1,0 +1,346 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "edVec v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edRespTop",
+       "title": "A new response at the top of the topic, made by the patch"
+      },
+      "c": [
+       "Add at top"
+      ]
+     },
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "edTopicCopyId",
+       "placeholder": "New topic name",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "edTopicCopy",
+       "title": "This topic and its responses, in their order, under a new name - made by the patch"
+      },
+      "c": [
+       "Copy topic as"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "thead",
+    "c": [
+     {
+      "t": "tr",
+      "c": [
+       {
+        "t": "th",
+        "c": [
+         "#"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Who"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "Text"
+        ]
+       },
+       {
+        "t": "th",
+        "c": [
+         "From"
+        ]
+       },
+       {
+        "t": "th"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-r": "0",
+       "style": "user-select: none;",
+       "title": "Hello there.\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Hello there."
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "r1",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edMod",
+       "data-r": "1",
+       "style": "user-select: none;",
+       "title": "Defined by more than one plugin: modified. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "2 ",
+         {
+          "t": "span",
+          "a": {
+           "class": "bad",
+           "title": "Its predecessor is not in the topic: it is read last"
+          },
+          "c": [
+           "!"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td"
+       },
+       {
+        "t": "td",
+        "c": [
+         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "M.esm > Mod.esp"
+        },
+        "c": [
+         "Mod.esp"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "r2",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "gone",
+       "data-r": "2",
+       "style": "user-select: none;",
+       "title": "Deleted by Morrowind.esm. Gone.\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "3"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Gone. ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "deleted"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "Morrowind.esm"
+        },
+        "c": [
+         "Morrowind.esm"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "class": "edNew",
+       "data-r": "3",
+       "style": "user-select: none;",
+       "title": "New: made by this patch. Made here.\n\nDrag to move it in the topic"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "num"
+        },
+        "c": [
+         "4"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Fargoth"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "Made here. ",
+         {
+          "t": "span",
+          "a": {
+           "class": "from"
+          },
+          "c": [
+           "new"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "(this patch)"
+        },
+        "c": [
+         "(this patch)"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim ic",
+           "data-after": "r4",
+           "title": "A new response after this one, made by the patch"
+          },
+          "c": [
+           "+"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

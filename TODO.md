@@ -19,19 +19,16 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Ghidra notes still to act on:** `r18.md` (the forms' field order; the NPC form has no health, magicka, fatigue,
   skills or AI packages outside All fields), `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
   OpenMW's 4), `r20.md` (read Fog Depth Change Speed and Sun Glare Fader Max from the ini; `sunGlare` is not drawn),
-  `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; feed the AI
-  each NPC's race weight (RACE RADT, by sex), item weights and Strength, so the walk divisor and the
-  over-encumbered stop take effect; `06_gl.js` ~8167, Robin's, still sends a running jump's whole speed up:
-  `WgWalk.launch` has the split).
+  `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; guard,
+  werewolf and flyer states for the fight rules; Feather, Burden and current Strength in the weight stop).
 
 ## Security
 
 - **The Windows builds are not signed.** The WebView2 pin does nothing until `WEBVIEW2_FIXED_SHA256` is set; the
   checksums and `--locked` are untested until a tag.
-- **The innerHTML lint's 19 known places** (`ui/tests/html_sinks.baseline.json`) were read as escaped, not
-  proven: convert them a view at a time (`viewer-shell/DOM-API-PLAN.md`; next: `50_wg_editor_dialogue.js`, then Robin's parts as one patch). `npm run taint` reaches 5 of them. One
-  place is marked `html-ok` on purpose (the Lua chart's Mermaid SVG, D11).
-  - `moreHtml` (`50_wg_editor_objects.js`) stays for the Dialogue topics list until that list is built with calls.
+- **The innerHTML lint's 4 known places** are our own fixed text (`61_wg_tools.js` 2, `64_wg_setup.js`,
+  `66_wg_rulemaker.js`); the DOM API plan is done. One place is marked `html-ok` on purpose (the Lua chart's
+  Mermaid SVG, D11).
   - Not driven by the tests: the Load order page after a successful MOMW (non-plain) sort.
   - Left as literals for now: Land's texture tip card, the Load order hint and clears, Workflow's "Reading..."
     and "Searching every record..." lines and its search shell.

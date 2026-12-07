@@ -1,0 +1,82 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tx2); margin: 2px 0px 8px; display: flex; align-items: center; gap: 8px;"
+  },
+  "c": [
+   "Plugin load order",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "style": "padding: 1px 7px; font-size: 10px; letter-spacing: 0.2px; text-transform: none; font-weight: 600; margin-left: auto;",
+     "title": "Copy this section to the clipboard"
+    },
+    "c": [
+     "Copy"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warnbox"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "No plugin load order found."
+    ]
+   },
+   " Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off until one is found."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warnbox",
+   "style": "margin-top: 10px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "10 plugin(s) listed but not found"
+    ]
+   },
+   " through the current stack: <b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60; …"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tx2); margin: 16px 0px 8px; display: flex; align-items: center; gap: 8px;"
+  },
+  "c": [
+   "Assets",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "style": "padding: 1px 7px; font-size: 10px; letter-spacing: 0.2px; text-transform: none; font-weight: 600; margin-left: auto;",
+     "title": "Copy this section to the clipboard"
+    },
+    "c": [
+     "Copy"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "okbox"
+  },
+  "c": [
+   "Every referenced mesh and texture loaded cleanly."
+  ]
+ }
+]

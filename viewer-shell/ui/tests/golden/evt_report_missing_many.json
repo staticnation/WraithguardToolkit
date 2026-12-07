@@ -1,0 +1,147 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tx2); margin: 2px 0px 8px; display: flex; align-items: center; gap: 8px;"
+  },
+  "c": [
+   "Plugin load order",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "style": "padding: 1px 7px; font-size: 10px; letter-spacing: 0.2px; text-transform: none; font-weight: 600; margin-left: auto;",
+     "title": "Copy this section to the clipboard"
+    },
+    "c": [
+     "Copy"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "okbox"
+  },
+  "c": [
+   "Read from ",
+   {
+    "t": "b",
+    "c": [
+     "Morrowind.ini"
+    ]
+   },
+   ": 2 plugin(s), in the order the game loads them. Later entries override earlier ones. This should match MO2's right pane top-to-bottom."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "display: flex; gap: 9px; align-items: baseline; padding: 3px 9px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "color: var(--tx3); flex: 0 0 34px; text-align: right;"
+    },
+    "c": [
+     "#1"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+    },
+    "c": [
+     "Plugin0.esp"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 0 0 auto; font-size: 10px; color: var(--tx3);"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "display: flex; gap: 9px; align-items: baseline; padding: 3px 9px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11px;"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "style": "color: var(--tx3); flex: 0 0 34px; text-align: right;"
+    },
+    "c": [
+     "#2"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+    },
+    "c": [
+     "Plugin1.esp"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "flex: 0 0 auto; font-size: 10px; color: var(--tx3);"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "warnbox",
+   "style": "margin-top: 10px;"
+  },
+  "c": [
+   {
+    "t": "b",
+    "c": [
+     "12 plugin(s) listed but not found"
+    ]
+   },
+   " through the current stack: Missing0.esp, Missing1.esp, Missing2.esp, Missing3.esp, Missing4.esp, Missing5.esp, Missing6.esp, Missing7.esp …"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "style": "font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tx2); margin: 16px 0px 8px; display: flex; align-items: center; gap: 8px;"
+  },
+  "c": [
+   "Assets",
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "style": "padding: 1px 7px; font-size: 10px; letter-spacing: 0.2px; text-transform: none; font-weight: 600; margin-left: auto;",
+     "title": "Copy this section to the clipboard"
+    },
+    "c": [
+     "Copy"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "okbox"
+  },
+  "c": [
+   "Every referenced mesh and texture loaded cleanly."
+  ]
+ }
+]

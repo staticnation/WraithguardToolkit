@@ -1275,9 +1275,13 @@ notes    = ""
 "report.missing_from_bundle" = ""
 
 # Load-order report: the warning box for plugins the order names but the install
-# lacks; {list} is up to eight of them.
-# en: <b>{n} plugin(s) listed but not found</b> through the current stack: {list}
+# lacks; this is its first words, in bold.
+# en: {n} plugin(s) listed but not found
 "report.missing_plugins" = ""
+
+# Load-order report: the rest of that warning; {list} is up to eight of the plugins.
+# en: through the current stack: {list}
+"report.missing_plugins_tail" = ""
 
 # The report dialogue: a mesh with nothing to draw.
 # en: {path}: no visible geometry (filler or placeholder mesh)
@@ -1291,11 +1295,15 @@ notes    = ""
 # en:  (NOT LOADED)
 "report.not_loaded" = ""
 
-# The report dialogue when no load order was found.
-# en: <b>No plugin load order found.</b> Looked for the MO2 profile's Morrowind.ini
-# [Game Files], then loadorder.txt / plugins.txt, then Morrowind.ini in Data Files.
-# Texture and region checking stays off until one is found.
+# The report dialogue when no load order was found: the first words, in bold.
+# en: No plugin load order found.
 "report.order_none" = ""
+
+# The report dialogue when no load order was found: the rest of it.
+# en: Looked for the MO2 profile's Morrowind.ini [Game Files], then loadorder.txt /
+# plugins.txt, then Morrowind.ini in Data Files. Texture and region checking stays off
+# until one is found.
+"report.order_none_rest" = ""
 
 # The report dialogue: where the load order came from; {source} is bold.
 # en: Read from {source} — {n} plugin(s), in the order the game loads them. Later
@@ -1743,9 +1751,8 @@ notes    = ""
 "vp.noctx_title" = ""
 
 # Under that line.
-# en: This page is the front half of a desktop application. Launch Gardenfell itself —
-# everything here reads and places grass through the engine, and there is nothing
-# behind this window to answer.
+# en: This page is the front half of Wraithguard’s cell viewer. Open it from
+# Wraithguard’s Cell Preview.
 "vp.noengine_body" = ""
 
 # The viewport when the page is opened in a plain browser: the big line.

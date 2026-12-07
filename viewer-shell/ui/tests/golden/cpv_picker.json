@@ -1,0 +1,332 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "mbox"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "mhead"
+    },
+    "c": [
+     {
+      "t": "b",
+      "c": [
+       "Choose a cell"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "pill",
+       "id": "cellCount"
+      }
+     },
+     {
+      "t": "span",
+      "a": {
+       "style": "flex: 1 1 0%;"
+      }
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn dim ic",
+       "id": "cellX"
+      },
+      "c": [
+       "✕"
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "mbody",
+     "style": "display: flex; flex-direction: column; gap: 9px;"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "cellFilter",
+       "placeholder": "filter… (name, region, or grid like -3,12)",
+       "spellcheck": "false"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     {
+      "t": "div",
+      "a": {
+       "style": "display: flex; gap: 6px; align-items: center; flex-wrap: wrap;"
+      },
+      "c": [
+       {
+        "t": "span",
+        "a": {
+         "class": "seg",
+         "id": "cellView"
+        },
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-view": "list",
+           "title": "Every cell as a list, interiors included"
+          },
+          "c": [
+           "List"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn sm",
+           "data-view": "map",
+           "title": "The exterior world as a map: wheel to zoom, middle button to pan, click a cell to load it, right-click to star it"
+          },
+          "c": [
+           "Map"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "vsep"
+        }
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn pri sm",
+         "data-k": "all"
+        },
+        "c": [
+         "All"
+        ]
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "data-k": "named"
+        },
+        "c": [
+         "Named"
+        ]
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "data-k": "wild"
+        },
+        "c": [
+         "Wilderness"
+        ]
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "data-k": "int",
+         "hidden": "",
+         "id": "cellIntOnly"
+        },
+        "c": [
+         "Interiors"
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "style": "flex: 1 1 0%;"
+        }
+       },
+       {
+        "t": "select",
+        "a": {
+         "class": "fld sm",
+         "id": "cellHeat",
+         "style": "width: auto;",
+         "title": "Color the map by: how many mods touch each cell; how many of its references two or more plugins changed, deleted or moved; how many plugins edit its ground; or the cells one plugin touches. Hover a cell for the details; your own mods’ cells are ringed."
+        },
+        "p": {
+         "value": "off"
+        },
+        "c": [
+         {
+          "t": "option",
+          "p": {
+           "value": "off",
+           "selected": true
+          },
+          "c": [
+           "Heat: off"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "mods",
+           "selected": false
+          },
+          "c": [
+           "Heat: mods"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "conflicts",
+           "selected": false
+          },
+          "c": [
+           "Heat: reference conflicts"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "land",
+           "selected": false
+          },
+          "c": [
+           "Heat: land edits"
+          ]
+         },
+         {
+          "t": "option",
+          "p": {
+           "value": "plugin",
+           "selected": false
+          },
+          "c": [
+           "Heat: one plugin…"
+          ]
+         }
+        ]
+       },
+       {
+        "t": "select",
+        "a": {
+         "class": "fld sm",
+         "hidden": "",
+         "id": "cellHeatPlugin",
+         "style": "width: auto; max-width: 180px;"
+        },
+        "p": {
+         "value": ""
+        }
+       },
+       {
+        "t": "button",
+        "a": {
+         "class": "btn sm",
+         "id": "cellRegions",
+         "title": "Color the map by region; paint regions onto cells and make exteriors by dragging (in the Editor's patch)"
+        },
+        "c": [
+         "Regions"
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "vsep"
+        }
+       },
+       {
+        "t": "label",
+        "a": {
+         "class": "sm sw",
+         "title": "Interiors have no landscape, so nothing is scattered in one yet. This is the first step toward them."
+        },
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "id": "cellShowInt",
+           "type": "checkbox"
+          },
+          "p": {
+           "value": "on",
+           "checked": false
+          }
+         },
+         {
+          "t": "span",
+          "a": {
+           "class": "tr"
+          }
+         }
+        ]
+       },
+       {
+        "t": "span",
+        "a": {
+         "style": "font-size: 11px; color: var(--tx2);"
+        },
+        "c": [
+         "Show interiors"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "id": "cellList",
+       "style": "flex: 1 1 0%; min-height: 0px; overflow: auto; border: 1px solid var(--line); border-radius: 6px;"
+      }
+     },
+     {
+      "t": "div",
+      "a": {
+       "hidden": "",
+       "id": "cellMap"
+      }
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "mfoot"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "id": "cellNone"
+      },
+      "c": [
+       "Clear selection"
+      ]
+     },
+     {
+      "t": "button",
+      "a": {
+       "class": "btn",
+       "id": "cellCancel"
+      },
+      "c": [
+       "Cancel"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
