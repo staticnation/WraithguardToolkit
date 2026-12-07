@@ -366,7 +366,7 @@ Object.assign(WgEditor, {
       const v=t.get(r);
       if(t.kind==='id') return wgEl('td',null, icon? wgEl('span',{class:'edIco'},icon) : null, txt(v),
         ownIds.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edOwn', title:(ownOf==null? '' : ownOf)+' has this record: the plugin being edited'},'●')] : null,
-        gone.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edGone', title:'Deleted: the last plugin that has it deletes it (the Construction Set\'s D)'},'D')] : null,
+        gone.has(String(v).toLowerCase())? [' ', wgEl('span',{class:'edGone', title:'Deleted: the last plugin that has it deletes it (the Construction Set writes DELETED beside such a record; this D is the Preview\'s short mark)'},'D')] : null,
         snd? [' ', wgEl('button',{class:'btn sm dim edSndRow', title:'Play it (again: stop)'},'▶')] : null);
       if(t.kind==='defs'){
         const odd=v.map(n=>this.masterFlagNote(n)).filter(Boolean);

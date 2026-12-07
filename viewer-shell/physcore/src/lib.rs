@@ -7,9 +7,9 @@
 //! not simulate them), so this is an editor's tool, as the Construction Kit's drop is: the
 //! surfaces are the game's, the settling is Rapier's (dimforge, Apache-2.0).
 //!
-//! Units are the game's: about 70 to the meter, so gravity is 9.8 m/s squared as 690
-//! units. The 70.3 and the 9.81 are the Preview's own: Morrowind.exe holds no such constant (its gravity is a
-//! runtime Game-object float; `cs-ghidra/r25.md` R25-11), and Rapier is told its lengths are that many to the meter.
+//! Units are the game's: 64 to the meter, so gravity is 9.8 m/s squared as 627.2 units a
+//! second squared, the float the game's physics-settings object holds (`cs-ghidra/r26.md` 8;
+//! the jump reads it too). Rapier is told its lengths are that many to the meter.
 //!
 //! Rotations are Morrowind's `rot` (x, y, z radians) as the viewer turns them into a
 //! matrix (`refMatrix` in `ui/src/18_cellpreview.js`): [`matrix`] and [`angles`] are that
@@ -23,8 +23,11 @@
 use rapier3d::glamx::{Mat3, Quat, Vec3};
 use rapier3d::prelude::*;
 
-/// Morrowind units to the meter (1 unit = 1.4224 cm). The Preview's own scale, with no game source.
-pub const UNITS_PER_METER: f32 = 70.3;
+/// Units to the meter: 64, the 627.2 gravity being 9.8 x 64 (`cs-ghidra/r26.md` 8).
+pub const UNITS_PER_METER: f32 = 64.0;
+
+/// The game's gravity, units per second squared, downward (-627.2 in the exe).
+pub const GRAVITY: f32 = 627.2;
 
 /// How the drop runs.
 #[derive(Clone, Debug)]
@@ -49,7 +52,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { gravity: 9.81 * UNITS_PER_METER, friction: 0.7, restitution: 0.05, max_seconds: 6.0, drop_only: false, fps: 30.0, hollow: true, blast: None }
+        Settings { gravity: GRAVITY, friction: 0.7, restitution: 0.05, max_seconds: 6.0, drop_only: false, fps: 30.0, hollow: true, blast: None }
     }
 }
 
@@ -482,6 +485,19 @@ mod tests {
         let m = matrix([0.0, 0.0, std::f32::consts::FRAC_PI_2]);
         let x = m * Vec3::X;
         assert!((x - Vec3::new(0.0, -1.0, 0.0)).length() < 1e-5, "{x:?}");
+    }
+
+    #[test]
+    fn gravity_is_the_games_627_2() {
+        assert!((GRAVITY - 627.2).abs() < 1e-4 && (9.8 * UNITS_PER_METER - GRAVITY).abs() < 1e-3);
+        assert_eq!(Settings::default().gravity, GRAVITY);
+        // A free fall of 100 units from rest takes sqrt(2 * 100 / 627.2) = 0.565 s: no floor, so it runs to the limit,
+        // and the last frame's height gives the distance fallen in the time kept.
+        let b = Body { key: "b".into(), points: cube(4.0), pos: [0.0, 0.0, 0.0], rot: [0.0; 3], scale: 1.0, vel: [0.0; 3] };
+        let s = Settings { max_seconds: 0.5, hollow: false, ..Settings::default() };
+        let out = drop(&[], &[b], &s);
+        let (z, t) = (out.frames.last().unwrap()[0].0[2], out.seconds);
+        assert!((-z - 0.5 * GRAVITY * t * t).abs() < 0.03 * 0.5 * GRAVITY * t * t + 1.0, "fell {z} in {t} s");
     }
 
     #[test]

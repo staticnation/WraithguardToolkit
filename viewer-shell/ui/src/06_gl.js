@@ -43,14 +43,14 @@ function curFovY(){ const R=typeof App==='object' && App? App.R : null; return R
 /* Wraithguard: the game's first-person camera (`setNav('walk')`). The view is the game's
    (OpenMW's default "field of view", 60 degrees vertical); the body is an average one: walk
    and run from the Morrowind formula for Speed 50 and Athletics 30 (fMinWalkSpeed 100,
-   fMaxWalkSpeed 200, fBaseRunMultiplier 1.75), OpenMW's gravity (9.81 m/s^2 at its 69.99
+   fMaxWalkSpeed 200, fBaseRunMultiplier 1.75), the game's gravity (627.2 units/s^2, 9.8 m/s^2 at 64
    units a metre), its step (sStepSizeUp, 34), an eye about where a human's head is, and the
    actor's half-width. Approximate: no Speed, Athletics or Acrobatics are read. */
 const VIEW_FOV=48*Math.PI/180, WALK_FOV=60*Math.PI/180;
 /* The first-person body: eye height, a step it climbs, its half-width, and how deep water
    has to be over its feet to swim (OpenMW: fSwimHeightScale 0.9 of a 128-unit body). The
    speeds here are the fallback; `walkBody` (71_wg_walk.js) gives OpenMW's from the stats. */
-const WALK={eye:116, walk:150, run:300, gravity:686, jump:400, step:34, radius:29, swim:115};
+const WALK={eye:116, walk:150, run:300, gravity:627.2, jump:400, step:34, radius:29, swim:115};
 /* Round 18fh/18fi: how much faster the WASD flight goes while Shift is held with the right
    button down. The one number to change if the boost feels too little or too much: the
    speed on the bar stays what it is, and this multiplies it for as long as Shift is held.
@@ -803,10 +803,13 @@ in float vGK;
 flat in vec2 vLamp;
 uniform float uHour;       // the clock, or -1 for no clock
 uniform int   uLightMode;  // 0 the night rule, 1 always, 2 off
-/* Round 17w: the NiVertexColorProperty. uUnlit 1 draws the shape as its texture times its
-   vertex colours and nothing else - no sun, no ambient, no material. uVColMode says what
-   the vertex colours are for: 0 nothing, 1 an emissive term added in, 2 multiplied into
-   the colour (the default). */
+/* Round 17w: the NiVertexColorProperty. uUnlit 1 is its lighting mode 0: no sun, no lamps,
+   no ambient. With uVColMode 1 the game turns lighting off and the shape is its texture
+   times its vertex colours; with 0 or 2 lighting stays on with every light off and a black
+   ambient, so the shape is its texture times its material's emissive and the vertex colours
+   go unused (Gardenfell 0032, read in Morrowind.exe's light manager, cs-ghidra r26).
+   uVColMode otherwise says what the vertex colours are for: 0 nothing, 1 an emissive term
+   added in, 2 multiplied into the colour (the default). */
 uniform int   uUnlit;
 uniform int   uVColMode;
 /* Round 17x: Glow in the Dahrk. uDayNight is which branch of the mesh's NightDaySwitch
@@ -1033,7 +1036,11 @@ void main(){
      ends through it, and a veteran saw them drawn solid. The alpha test sees the product
      too, as the pipeline's does. The grass pass keeps its own rule below.
      (No backticks in here: template literal.) */
-  bool vcolSrc = uVCol==1 && uGrassLit==0 && uVColMode==2 && uVColHas==1;
+  /* Lighting mode 0 (uUnlit): the vertex is the colour source only when it is the emissive
+     source (mode 1), the game's lighting-off case; with mode 0 or 2 the game keeps lighting
+     on with no lights and takes the material, vertex colours unused (Gardenfell 0032,
+     cs-ghidra r26). (No backticks in here: template literal.) */
+  bool vcolSrc = uVCol==1 && uGrassLit==0 && uVColHas==1 && (uUnlit==1 ? uVColMode==1 : uVColMode==2);
   /* 18dj: the vertex alpha *times* the material's, not instead of it. Memento Mori's
      Ghostgate dome carries vertex colours and a material at 0.5 and 0.2, and the game
      shows it faint - at the material's alpha - so the material is consulted even with
@@ -1073,7 +1080,7 @@ void main(){
   if(uHasDecal==1){ vec4 dc=texture(uDecal, (uUVMaps2&8)!=0 ? vUVDc*uUVXform2.xy+uUVXform2.zw : vUVDc); t.rgb=mix(t.rgb, dc.rgb, dc.a); }
   /* The mesh's vertex colours, multiplied in the way the game does - a basket's weave
      and a pot's shading are mostly these. White when the shape has none. */
-  if(uVCol==1 && uGrassLit==0 && uVColMode==2) t.rgb*=vC;
+  if(uVCol==1 && uGrassLit==0 && (uUnlit==1 ? uVColMode==1 : uVColMode==2)) t.rgb*=vC;
   /* And the ground under the blade, at the base, fading out up the blade. The ground
      map is albedo and so is t at this point; both are lit together below, so a blade
      that took the ground's colour is lit as the ground beside it is. */
@@ -1234,7 +1241,8 @@ void main(){
   vec2 gbase = uHasGlowUV==1 ? vUVG : auv;
   vec2 gxf   = uHasGlowUV==1 ? vUVG : vUV;
   vec3 glowAdd = uHasGlow==1 ? texture(uGlow, (uUVMaps2&4)!=0 ? gxf*uUVXform2.xy+uUVXform2.zw : gbase).rgb*glowOn : vec3(0.0);
-  vec3 c = uUnlit==1 ? t.rgb*(1.0 + envAdd)*uBright + glowAdd
+  vec3 c = uUnlit==1 ? (uVColMode==1 ? t.rgb*(1.0 + envAdd)*uBright + glowAdd
+                                      : t.rgb*min(uEmissive*glowOn + envAdd, vec3(1.0))*uBright + glowAdd)
          : (uLampModel == 1 && uGrassLit == 0) ? gdnTonemap(t.rgb*(light + envAdd) + glowAdd)*uBright
          : uLampModel == 2 ? t.rgb*light*uBright + envAdd + glowAdd
          : t.rgb*min(light + envAdd, vec3(1.0))*uBright + glowAdd;   // the fixed pipeline saturates each stage

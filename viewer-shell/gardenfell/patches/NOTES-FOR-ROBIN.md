@@ -637,3 +637,13 @@ quad parity: x + y even from (x, y) to (x+1, y+1), odd from (x+1, y) to (x, y+1)
 (read in Ghidra). `tri` now does that, so height, normal and slope follow. Your 152,911-blade measurement is right
 about Groundcover Generator: its blades sit on the single (x+1, y)-(x, y+1) diagonal, so on half the quads they are
 now a little off the ground Gardenfell places on; Gardenfell's placements sit on the ground the game draws.
+
+## 0032 nif: lighting mode 0, as the game's light manager sets it
+
+Morrowind.exe's NiDX8LightManager (SetState, then UpdateLights) treats an NiVertexColorProperty's lighting mode 0
+two ways. With the vertex colours as the emissive source (1, or any value above 2) it turns D3D lighting off: the
+shape is its texture times its vertex colours, what `unlit` always meant. With source 0 or 2 it leaves lighting on,
+switches every light off and sets the ambient to black, and does not route the vertex colours into the material:
+the shape is its texture times its material's emissive, the vertex colours unused. The crate now stores a source
+above 2 as 1 under mode 0; the page's shader draws the two cases.
+

@@ -55,7 +55,7 @@ module.exports = async (t) => {
      up to STEP_Z, and the knee ray reached a whole half-width ahead, where 45-degree stairs are
      already above the knee. Up the stairs, walking and running, at 60 and 20 frames a second;
      and still stopped short of a wall. */
-  ctx.WALK = { eye: 116, walk: 150, run: 300, gravity: 686, jump: 400, step: 34, radius: 29, swim: 115 };
+  ctx.WALK = { eye: 116, walk: 150, run: 300, gravity: 627.2, jump: 400, step: 34, radius: 29, swim: 115 };
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'src', '71_wg_walk.js'), 'utf8').replace(/^const (\w+)=/mg, 'var $1='), ctx);
   const WW = ctx.WgWalk;
   let floor = () => 0;

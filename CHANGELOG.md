@@ -531,8 +531,19 @@
   the loose files that are not newer than it: the original engine uses the archived copy there (it looks in the
   archives first and switches an entry off only for a newer loose file), while Wraithguard shows the loose one.
 - Comments that overstated the CS: it writes a plugin's own masters (it does not force Morrowind.esm), nothing
-  forces actors persistent, and Land Mult scales the CS's mouse drag. The Preview's gravity is its own number; the
-  game's is 627.2 units a second squared (`r26.md`, not yet applied).
+  forces actors persistent, and Land Mult scales the CS's mouse drag.
+- **Gravity is the game's** (`r26.md`): 627.2 units a second squared (9.8 x 64), read where the game builds its
+  physics settings and uses it for a jump. It was 686-690; the Preview's physics now counts 64 units to the meter,
+  and a jump is a little lower.
+- **Drop to ground works as the CS's F key** (`50_wg_editor_move.js`, `r26.md`): from each of the object's lowest
+  vertices, straight down, to the nearest surface (a hit 0.1 or more below; outdoors the land too, even above, which
+  lifts a sunk object), for the whole selection; only the height changes. Vertices are taken in their rest pose.
+- **Lighting mode 0 as the game's light manager sets it** (Gardenfell patch 0032, `06_gl.js`, `r26.md`; Static
+  approved the vendored change): a shape whose vertex colours are its emissive source is drawn with lighting off, its
+  texture times its vertex colours, as before; one whose source is 0 or 2 is its texture times its material's
+  emissive, the vertex colours unused, where it showed the vertex colours.
+- The Object Window's deleted mark says the CS writes "DELETED"; the game's `X<name>.KF` beside `X<name>.NIF` is found
+  with or without the X `.nif` (a test).
 
 ### Changed (internal)
 

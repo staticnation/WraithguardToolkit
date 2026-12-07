@@ -64,7 +64,7 @@ module.exports = async (t) => {
   t.ok(JSON.stringify(asked.bodies[0].tris) === '[0,0,0,10,0,0,0,10,0]' && asked.bodies[1].tris.length === 0, 'the drawn triangles go too: ' + JSON.stringify(asked.bodies[0].tris));
   t.ok(asked.land.length === 2 && asked.land[0].h[32 * N + 32] === 250 && asked.land[1].h === null, 'the ground as the render window has it, near them: ' + JSON.stringify(asked.land.map(l => [l.gx, l.h && l.h[32 * N + 32]])));
   t.ok(asked.settings.hollow === true, 'hollow shapes by default');
-  t.ok(asked.exterior === true && asked.origin[0] === 4096 && asked.settings.dropOnly === true && Math.abs(asked.settings.gravity - 9.81 * 70.3) < 1e-6, 'outside, with the land; the settings: ' + JSON.stringify(asked.settings));
+  t.ok(asked.exterior === true && asked.origin[0] === 4096 && asked.settings.dropOnly === true && Math.abs(asked.settings.gravity - 9.8 * 64) < 1e-6, 'outside, with the land; the settings: ' + JSON.stringify(asked.settings));
   await p.wait(60);
   t.ok(ghosts.length === 2 && Math.abs(ghosts[0].m[11] - 200) < 1e-6, 'the fall plays as ghosts, in the render window\'s frame: ' + (ghosts[0] && ghosts[0].m[11]));
   t.ok(/At rest after 1\.5 s; 1 without a collision shape stayed put/.test(panel.textContent), 'what happened: ' + panel.querySelector('#wgPhysSay').textContent);

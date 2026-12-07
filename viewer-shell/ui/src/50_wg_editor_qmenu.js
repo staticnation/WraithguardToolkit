@@ -422,7 +422,7 @@ Object.assign(WgEditor, {
     }
     if(a==='phys') return WgPhysics.toggle();
     if(a==='drop'){
-      for(const g of group){ this._sel={hit:g.hit, ref:g.ref}; this.drop(); }
+      this.drop(group);
       return;
     }
     const ok=await each(g=>{

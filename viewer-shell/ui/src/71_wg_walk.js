@@ -54,7 +54,7 @@ const WgWalk={
       fSneakSpeedMultiplier:0.75, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
       fMaxFlySpeed:50, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
       fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5},
-  GRAVITY:9.8*69.99125,   // OpenMW: GravityConst x UnitsPerMeter
+  GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/r26.md 8); 64 units to the meter
   BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
   gm:null, _gmSig:undefined,
   _el:null, _stride:0, _left:false, _sounds:new Map(),

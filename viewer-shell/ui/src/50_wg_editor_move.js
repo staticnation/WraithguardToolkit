@@ -732,26 +732,91 @@ Object.assign(WgEditor, {
     return {p, n};
   },
 
-  /** F: the selected object dropped onto the ground or the object under it, its lowest
-   *  point on the surface (the Construction Set's "drop to ground"). */
-  drop(){
-    const sel=this.selected(), R=App.R;
-    if(!sel || !R) return false;
-    const hit=sel.hit, m=hit.m, a=hit.aabb;
-    const local=[m[3], m[7], m[11]];
-    const bottom=a? a.z0 : local[2];
-    let surface=null;
-    if(R.groundZ){ const g=R.groundZ(local[0], local[1]); if(g!=null && g<=bottom+1) surface=g; }
-    const all=R.pickables;
+  /** The object's lowest vertices in world (scene) space: every vertex within 1 unit of the
+   *  lowest, as `[x, y, z]` (the Construction Set's "feet"). Walks the drawn parts' vertex
+   *  arrays through the instance matrix, so rotation and scale count. An animated part is
+   *  taken in its rest pose. Empty for an object with no geometry. At most `cap` are kept
+   *  (every n-th), the lowest first. */
+  feet(hit, cap){
+    const m=hit.m, parts=hit.parts;
+    if(!m || !parts) return [];
+    let lo=Infinity;
+    const z=(V, q)=>m[8]*V[q]+m[9]*V[q+1]+m[10]*V[q+2]+m[11];
+    for(const part of parts){
+      const V=part && part.pos; if(!V) continue;
+      for(let q=0; q+2<V.length; q+=3){ const w=z(V, q); if(w<lo) lo=w; }
+    }
+    if(!isFinite(lo)) return [];
+    const seen=new Set(), out=[];
+    for(const part of parts){
+      const V=part && part.pos; if(!V) continue;
+      for(let q=0; q+2<V.length; q+=3){
+        const w=z(V, q);
+        if(w>lo+1) continue;
+        const x=m[0]*V[q]+m[1]*V[q+1]+m[2]*V[q+2]+m[3], y=m[4]*V[q]+m[5]*V[q+1]+m[6]*V[q+2]+m[7];
+        const k=Math.round(x*100)+','+Math.round(y*100)+','+Math.round(w*100);
+        if(seen.has(k)) continue;
+        seen.add(k); out.push([x, y, w]);
+      }
+    }
+    if(cap && out.length>cap){
+      out.sort((a, b)=>a[2]-b[2]);
+      const step=out.length/cap, pick=[];
+      for(let n=0; n<cap; n++) pick.push(out[Math.floor(n*step)]);
+      return pick;
+    }
+    return out;
+  },
+
+  /** How far up (negative: down) the Construction Set's F would move `hit`, or null for
+   *  "stays where it is". From each foot vertex a ray goes straight down at everything but
+   *  the object itself: a hit counts when it is 0.1 or more below; in an exterior the land
+   *  under the vertex counts too, from either side (a sunk object is lifted). The smallest
+   *  absolute distance over all vertices and both sources wins. With none, an exterior takes
+   *  the land under the first foot vertex and an interior stays. (`cs-ghidra/r26.md` 5) */
+  dropDelta(hit, exterior){
+    const R=App.R; if(!R) return null;
+    const feet=this.feet(hit, 512);
+    if(!feet.length) return null;
+    const land=(exterior && typeof R.groundZ==='function')? R.groundZ : null;
+    let best=null;
+    const all=R.pickables, key=String(hit.refKey||'').toLowerCase();
     try{
-      R.pickables=(all||[]).filter(o=>o!==hit);
-      const under=R.pickRay([local[0], local[1], bottom-0.5], [0,0,-1]);
-      if(under && (surface==null || under.p[2]>surface)) surface=under.p[2];
+      R.pickables=(all||[]).filter(o=>o!==hit && !(key && String(o.refKey||'').toLowerCase()===key));
+      for(const f of feet){
+        const h=R.pickRay(f, [0,0,-1]);
+        if(h && h.t>=0.1 && (best==null || h.t<Math.abs(best))) best=-h.t;
+        if(land){
+          const g=land(f[0], f[1]);
+          if(g!=null && isFinite(g)){ const d=g-f[2]; if(best==null || Math.abs(d)<Math.abs(best)) best=d; }
+        }
+      }
     }finally{ R.pickables=all; }
-    if(surface==null){ toast('Nothing under it to drop onto','warn',3000); return true; }
-    const z=local[2]+(surface-bottom);
-    const off=hit.wpos[2]-local[2];
-    this.sendRef(sel.ref, [['translation', [hit.wpos[0], hit.wpos[1], z+off]]]);
+    if(best==null && land){ const g=land(feet[0][0], feet[0][1]); if(g!=null && isFinite(g)) best=g-feet[0][2]; }
+    return best;
+  },
+
+  /** F: the selection dropped onto the ground or the object under it, its lowest vertices
+   *  on the surface (the Construction Set's "drop to ground"): z only, every selected
+   *  object. `items` (`[{hit, ref}]`) overrides the selection. */
+  drop(items){
+    const R=App.R;
+    if(!R) return false;
+    let list=items;
+    if(!list){ const g=this.group(); list=g.length? g : (this.selected()? [this.selected()] : []); }
+    if(!list.length) return false;
+    const sc=App._scene||{}, exterior=!(sc.centre && sc.centre.kind==='int');
+    // All the distances first, against the scene as it stands, then the moves.
+    const todo=[];
+    for(const it of list){
+      const d=this.dropDelta(it.hit, exterior);
+      if(d!=null && Math.abs(d)>1e-6) todo.push([it, d]);
+    }
+    if(!todo.length){ toast('Nothing under it to drop onto','warn',3000); return true; }
+    for(const [it, d] of todo){
+      const w=it.hit.wpos;
+      this.sendRef(it.ref, [['translation', [w[0], w[1], w[2]+d]]]);
+    }
     return true;
   },
 });

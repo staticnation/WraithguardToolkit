@@ -1,0 +1,42 @@
+diff --git a/crates/gardenfell-nif/src/nif.rs b/crates/gardenfell-nif/src/nif.rs
+index 087882e..0b28b5a 100644
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -2378,9 +2378,14 @@ pub struct DrawPart {
+     /// 2 multiplied into the lit colour (the default, and what a shape with no
+     /// NiVertexColorProperty gets).
+     pub vcol_mode: u8,
+-    /// Round 17w: true when the NiVertexColorProperty says lighting mode 0 — the shape is
+-    /// drawn as its texture times its vertex colours, with no sun and no ambient at all.
+-    /// The waterfalls, the ripples, most effect sheets.
++    /// Round 17w: true when the NiVertexColorProperty says lighting mode 0 (emissive
++    /// only) — no sun, no lamps, no ambient. The waterfalls, the ripples, most effect
++    /// sheets. What the shape then shows depends on `vcol_mode` (patch 0032, as
++    /// Morrowind.exe's light manager sets it, read in Ghidra): with the vertex colours as
++    /// the emissive source (1; a source above 2 is stored as 1 here, since the game treats
++    /// it alike) lighting is off and the shape is its texture times its vertex colours;
++    /// with source 0 or 2 lighting stays on with every light off and a black ambient, so
++    /// the shape is its texture times its material's emissive, vertex colours unused.
+     pub unlit: bool,
+     /// Round 17w: the NiStencilProperty's draw mode — 0 none/default, 1 counter-clockwise
+     /// front, 2 clockwise front, 3 both sides. Anything but 3 is drawn with its back faces
+@@ -3083,7 +3088,9 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+                 if !vcol_seen {
+                     if let Some(Some((vmode, lmode))) = rec.mats.vcol_prop.get(pi) {
+                         vcol_seen = true;
+-                        part.vcol_mode = (*vmode).min(2) as u8;
++                        // Patch 0032: under lighting mode 0 a source above 2 is the game's
++                        // lighting-off case, as source 1 is.
++                        part.vcol_mode = if *lmode == 0 && *vmode > 2 { 1 } else { (*vmode).min(2) as u8 };
+                         part.unlit = *lmode == 0;
+                     }
+                 }
+@@ -3558,7 +3565,7 @@ fn particles_of(rec: &Records) -> Vec<ParticleSystem> {
+             if !vcol_seen {
+                 if let Some(Some((vmode, lmode))) = rec.mats.vcol_prop.get(pi) {
+                     vcol_seen = true;
+-                    sys.vcol_mode = (*vmode).min(2) as u8;
++                    sys.vcol_mode = if *lmode == 0 && *vmode > 2 { 1 } else { (*vmode).min(2) as u8 };
+                     sys.unlit = *lmode == 0;
+                 }
+             }

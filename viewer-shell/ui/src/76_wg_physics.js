@@ -97,13 +97,13 @@ const WgPhysics={
       wgEl('input',{type:'range',min,max,step,'data-k':k,value:s[k]}),wgEl('span',{class:'val','data-v':k},this.shown(k)))));
     const parts=[wgEl('div',{class:'lrow',style:'display:flex;gap:4px;flex-wrap:wrap;margin:0 0 6px'},
       this.MODES.map(([k, l, tip])=>wgEl('button',{class:'btn sm'+(mode===k? ' pri' : ''),'data-mode':k,title:tip},l)))];
-    if(mode==='blast') parts.push(rng('radius', 'Reach', 50, 2000, 10, 'How far the blast reaches, in units (about 70 to the meter)'),
+    if(mode==='blast') parts.push(rng('radius', 'Reach', 50, 2000, 10, 'How far the blast reaches, in units (64 to the meter)'),
       rng('strength', 'Strength', 100, 5000, 50, 'How fast it throws a body at its middle, units a second; it falls off to nothing at the edge, and lighter things go further'));
     if(mode==='throw') parts.push(rng('speed', 'Speed', 100, 3000, 50, 'How fast the selected objects leave, units a second, the way the camera faces (a little upward)'));
     if(mode==='scatter') parts.push(rng('count', 'Copies', 1, 60, 1, 'How many copies fall'),
       rng('spread', 'Spread', 16, 2000, 8, 'The circle they fall over, its radius in units'),
       rng('height', 'Height', 0, 1000, 10, 'How high above the point they start'));
-    parts.push(rng('gravity', 'Gravity', 0.1, 3, 0.05, 'How hard they fall, as a part of the world\'s (1 is 9.81 m/s², about 690 units a second each second)'),
+    parts.push(rng('gravity', 'Gravity', 0.1, 3, 0.05, 'How hard they fall, as a part of the world\'s (1 is the game\'s 627.2 units a second each second, 9.8 m/s²)'),
       rng('friction', 'Friction', 0, 1.5, 0.05, 'How much they grip what they land on: low slides, high sticks'),
       rng('bounce', 'Bounce', 0, 0.9, 0.05, 'How much of a fall comes back as a bounce'),
       rng('seconds', 'Time limit', 1, 20, 1, 'The most seconds to let them move; they stop sooner when they come to rest'));
@@ -225,7 +225,7 @@ const WgPhysics={
     return {
       bodies:bodies.map(b=>({key:b.key, model:b.model, m:b.m, tris:b.tris})),
       statics, near, origin:sc.origin||[0,0], exterior, land:exterior? this.land(region.lo, region.hi) : [],
-      settings:{gravity:9.81*70.3*this.st.gravity, friction:this.st.friction, bounce:this.st.bounce, seconds:this.st.seconds, dropOnly:this.st.dropOnly, hollow:this.st.hollow},
+      settings:{gravity:9.8*64*this.st.gravity, friction:this.st.friction, bounce:this.st.bounce, seconds:this.st.seconds, dropOnly:this.st.dropOnly, hollow:this.st.hollow},
       kinetic:kin||{}, blacklist:this.st.blacklist||this.BLACKLIST,
     };
   },
