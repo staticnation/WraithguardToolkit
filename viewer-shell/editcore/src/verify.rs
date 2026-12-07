@@ -2077,7 +2077,7 @@ mod world_tests {
             let view = ed.script_view(&found, Some(&format!("begin my_script\n{text}\nend"))).unwrap();
             view["findings"].as_array().unwrap().iter().map(|f| f["message"].as_str().unwrap().to_string()).filter(|m| m.contains("placed in the world")).collect()
         };
-        let refuses = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world");
+        let refuses = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world (in the game the whole script stops working when a reference it names is not there)");
         assert!(said("StartCombat placed_npc").is_empty(), "a reference in a cell");
         assert!(said("StartCombat patch_npc").is_empty(), "a reference the patch places");
         assert_eq!(said("StartCombat lonely_npc"), vec![refuses("lonely_npc")]);

@@ -9,7 +9,7 @@
 //! gets wrong (simania.nl's "Script quirks": a single `=` in a condition, `<>`, a stray `=`
 //! after `set ... to`, `<id>->GetDeadCount`, an unquoted id with a hyphen, an apostrophe or
 //! a leading digit, 20 or more `elseif`s in one chain). Each finding is `(line, level, message)`, lines
-//! from 1, `level` `error` or `warning`; the messages are the Python module's, word for word.
+//! from 1, `level` `error`, `warning` or `info`; the messages are the Python module's, word for word.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -55,11 +55,14 @@ static HYPHENATED: OnceLock<Regex> = OnceLock::new();
 static TOKEN_SPLIT: OnceLock<Regex> = OnceLock::new();
 static GETDEADCOUNT: OnceLock<Regex> = OnceLock::new();
 static STRAY_TO: OnceLock<Regex> = OnceLock::new();
+static PLUS_WORD: OnceLock<Regex> = OnceLock::new();
 
 /// The Construction Set's own checks (its compiler, read 2026-11-30), where the Editor's compiler
 /// (MWEdit's) lets a line through: a script the Editor saves that the Construction Set will not compile
 /// when the plugin is opened there. Warnings: the game may run it; the Construction Set will not keep it.
 pub const CS_MAX_NESTING: usize = 10;
+/// The most bytes of local names the Construction Set keeps for a script (each name and its NUL).
+pub const CS_MAX_NAMES: usize = 4096;
 /// The longest MessageBox text the Construction Set compiles, in bytes (it refuses 512 and over).
 pub const CS_MAX_MESSAGE: usize = 511;
 
@@ -130,6 +133,172 @@ fn cs_refuses(code: &str, name: &str) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// More the Construction Set (and the game) refuse on a statement: the MessageBox `%` count, a Say text of 512 bytes or
+/// more, a PlaceAtPC/PlaceAtMe count of 0 or less.
+fn cs_more(code: &str, name: &str) -> Vec<String> {
+    let args = args_after(code, name);
+    let mut out = Vec::new();
+    match name {
+        "messagebox" => {
+            // Every `%` in the line is one variable; the words after the text, up to the first button, are the variables.
+            let percents = code.matches('%').count();
+            let variables = args.iter().skip(1).take_while(|a| !a.starts_with('"')).count();
+            if percents >= 10 {
+                out.push(format!("{percents} '%' in a MessageBox: the CS reads one variable for each and refuses 10 or more (Max variables of 10 exceeded)"));
+            } else if percents != variables {
+                out.push(format!("{percents} '%' but {variables} variable(s) after the text: the CS reads one variable word for each '%' (a literal '%' needs none, and takes the next word as one)"));
+            }
+        }
+        "say" => {
+            if let Some(text) = args.get(1).filter(|a| a.starts_with('"')) {
+                let len = text.trim_matches('"').len();
+                if len > CS_MAX_MESSAGE {
+                    out.push(format!("the Say text is {len} bytes: the Construction Set will not compile more than {CS_MAX_MESSAGE} (Your text message is too big)"));
+                }
+            }
+        }
+        "placeatpc" | "placeatme" => {
+            if let Some(count) = literal(args.get(1)).filter(|c| *c <= 0.0) {
+                out.push(format!("a count of {count}: the game places nothing for a count of 0 or less"));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// The checks every line gets, before it is read as a statement: what the Construction Set's line reader does
+/// (r11.md rows 2, 3, 4, 22, 23).
+fn line_checks(code: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if code.contains(';') {
+        // `code_of` kept it: it sits inside quotes. The Construction Set has no quote tracking, `;` starts a comment anywhere.
+        out.push("a ';' inside a string: the CS ends the line there (the rest of the text is lost, and an open quote is 'Miss matched quotes')".to_string());
+    }
+    let length = code.chars().count();
+    if length >= 512 {
+        out.push(format!("a line of {length} characters: the CS reports 'Line too long' from 512 on (the whole line counts, text included); split it"));
+    }
+    if let Some(c) = code.chars().next().filter(|c| !c.is_ascii_alphanumeric() && *c != '"') {
+        out.push(format!("'{c}' at the start of the line: the CS drops leading symbols (a line must start with a letter, a digit or a quote)"));
+    }
+    let blank = unquoted(code);
+    if code.matches("->").count() > blank.matches("->").count() {
+        out.push("a '->' inside a string: the CS reads it as a reference ('function reference object not found') and cuts the line there".to_string());
+    }
+    if blank.matches("->").count() >= 2 {
+        out.push("a second '->' on one line: the CS splits only the first, and fails on the second ('Could not find variable or function')".to_string());
+    }
+    out
+}
+
+/// Whether a literal survives being stored in a 32-bit float (the game keeps a float variable as one and reads the
+/// literal as a double).
+fn float_exact(text: &str) -> bool {
+    text.parse::<f64>().is_ok_and(|v| f64::from(v as f32) == v)
+}
+
+/// The checks on an expression line (`if`, `elseif`, `while`, `set`): the Construction Set's compiler (r11.md) and
+/// the game's evaluator (r12.md). `types` maps a local to `short`, `long` or `float`.
+fn cs_expression(code: &str, first: &str, types: &HashMap<String, &'static str>, scope: Scope<'_>) -> Vec<String> {
+    static GLUED: OnceLock<Regex> = OnceLock::new();
+    static FLOAT_LEFT: OnceLock<Regex> = OnceLock::new();
+    static FLOAT_RIGHT: OnceLock<Regex> = OnceLock::new();
+    static COMPARATOR: OnceLock<Regex> = OnceLock::new();
+    static SHORT_LITERAL: OnceLock<Regex> = OnceLock::new();
+    let mut out = Vec::new();
+    let (expr, target) = match first {
+        "if" | "elseif" | "while" => (&code[first.len().min(code.len())..], None),
+        "set" => {
+            if let Some(glued) = re(&GLUED, r#"(?i)^set\s+(?:"[^"]*"\.\w+|[\w.]+)\s+(to[-.][\w.\-]*)"#).captures(code) {
+                out.push(format!("'{}' is read as one word: the CS then compiles an empty expression (InfixToPostfix Error); write 'to' and a space", &glued[1]));
+                return out;
+            }
+            match set_re().captures(code) {
+                Some(m) => (&code[m.get(0).map_or(0, |g| g.end())..], Some(m[1].to_lowercase())),
+                None => return out,
+            }
+        }
+        _ => return out,
+    };
+    let u = unquoted(expr);
+    if u.chars().all(|c| c.is_whitespace() || matches!(c, '(' | ')')) {
+        out.push(format!("'{first}' with nothing to evaluate: the CS fails with 'InfixToPostfix Error'"));
+        return out;
+    }
+    let (open, close) = (code.matches('(').count(), code.matches(')').count());
+    if open != close && unquoted(code).matches('(').count() == unquoted(code).matches(')').count() {
+        out.push("a parenthesis inside a string on this line: the CS counts every '(' and ')' of the line, quoted text too ('Miss mached parenthesis')".to_string());
+    }
+    if u.contains(',') {
+        out.push("a comma in an expression: the CS does not skip it as it does elsewhere, it is copied into the compiled expression".to_string());
+    }
+    // Random and GetArmorType: a literal integer within two characters of the name.
+    let chars: Vec<char> = expr.chars().collect();
+    // r11 row 34: Random's maximum must be non-zero; GetArmorType's part may be 0 (the helmet).
+    for (word, wants, zero_ok) in [("random", "a literal non-zero integer (the maximum)", false), ("getarmortype", "a literal integer (the armor part)", true)] {
+        if scope.variable(word).is_some() {
+            continue;
+        }
+        let pattern = Regex::new(&format!(r"(?i)\b{word}\b")).expect("pattern");
+        for m in pattern.find_iter(&u) {
+            let at = u[..m.end()].chars().count();
+            let skip = chars[at..].iter().take(2).take_while(|c| c.is_whitespace() || matches!(c, ',' | '"')).count();
+            let rest: String = chars[at + skip..].iter().take_while(|c| c.is_ascii_digit() || **c == '-').collect();
+            if rest.trim_start_matches('-').parse::<u64>().map_or(true, |n| n == 0 && !zero_ok) {
+                let refused = if zero_ok { "a variable or a parenthesis" } else { "a variable, a zero or a parenthesis" };
+                out.push(format!("{} needs {wants} right after it: the CS refuses {refused}", m.as_str()));
+                break;
+            }
+        }
+    }
+    // Journal inside a condition or an expression.
+    if scope.variable("journal").is_none() && re(&TOKEN_SPLIT, r"->|[\s(),:]+").split(&u.to_lowercase()).any(|t| t == "journal") {
+        out.push("Journal in an expression: the game prints \"Don't use Journal in an if statement\" and the expression fails (the script stops working)".to_string());
+    }
+    // A literal zero divisor.
+    for (i, ch) in u.char_indices() {
+        if ch != '/' {
+            continue;
+        }
+        let tail = u[i + 1..].trim_start();
+        let lit: String = tail.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+        if !lit.is_empty() && lit.parse::<f64>().is_ok_and(|v| v == 0.0) {
+            out.push("a division by a literal 0: the game fails the expression and stops the whole script (DIVIDEBYZERO)".to_string());
+            break;
+        }
+    }
+    if first != "set" {
+        let without_arrows = u.replace("->", "  ");
+        let comparators = re(&COMPARATOR, r"==|!=|<=|>=|<>|<|>|=").find_iter(&without_arrows).count();
+        if comparators >= 2 {
+            out.push("a second comparator in one condition: the game reads one and drops the other (a < b < c is not chained)".to_string());
+        }
+        // A float variable against a literal the 32-bit float cannot hold.
+        let is_float = |name: &str| types.get(&name.to_lowercase()) == Some(&"float");
+        let left = re(&FLOAT_LEFT, r"([A-Za-z_]\w*)\s*(==|!=)\s*(-?\d*\.\d+)");
+        let right = re(&FLOAT_RIGHT, r"(-?\d*\.\d+)\s*(==|!=)\s*([A-Za-z_]\w*)");
+        let hit = left.captures_iter(&u).find(|c| is_float(&c[1]) && !float_exact(&c[3])).map(|c| (c[1].to_string(), c[2].to_string(), c[3].to_string()))
+            .or_else(|| right.captures_iter(&u).find(|c| is_float(&c[3]) && !float_exact(&c[1])).map(|c| (c[3].to_string(), c[2].to_string(), c[1].to_string())));
+        if let Some((var, op, lit)) = hit {
+            out.push(format!("{var} {op} {lit}: a float variable is stored as a 32-bit float and {lit} is read as a double, so this is false in the game; compare with >= and <="));
+        }
+    } else if let Some(var) = target {
+        // A short or a long set to a literal that does not fit.
+        if let Some(c) = re(&SHORT_LITERAL, r"^[\s(]*([-+]?\d+(?:\.\d*)?)[\s)]*$").captures(&u)
+            && let (Some(kind), Ok(v)) = (types.get(&var), c[1].parse::<f64>())
+        {
+            let v = v.trunc();
+            let (low, high) = if *kind == "short" { (-32768.0, 32767.0) } else { (-2147483648.0, 2147483647.0) };
+            if *kind != "float" && !(low..=high).contains(&v) {
+                let kept = if *kind == "short" { format!("{}", v as i64 as i16) } else { "-2147483648".to_string() };
+                out.push(format!("set {var} to {}: a {kind} holds {low} to {high}; the game stores {kept}", &c[1]));
+            }
+        }
+    }
+    out
 }
 
 /// GetPos, GetAngle and their kin. In an expression (`if`, `elseif`, `while`, `set`) the Construction Set
@@ -288,8 +457,10 @@ fn statement_words(code: &str) -> Vec<Word<'_>> {
 }
 
 /// The slots the Construction Set reads as numbers (`cs_slots`, from the signatures it was read from): `val` slots take
-/// a literal or a local of this script and refuse anything else; the pure number slots read a variable's name as 0.
-/// Statement form only. A comma glued to a number ends it: the digits after it become the next argument.
+/// a literal or a local of this script and refuse anything else; the integer (`i`) and float (`f`) slots read a
+/// variable's name as 0, and an integer slot cuts a decimal, an exponent or hex short (atoi); a `b` slot (SetDelete)
+/// takes only a literal 0 or 1. Statement form only. A comma glued to a number ends it: the digits after it become
+/// the next argument.
 fn cs_slots(code: &str, name: &str, scope: Scope) -> Vec<String> {
     let Some(pattern) = super::cs_slots::slots_of(name) else { return Vec::new() };
     let words = statement_words(code);
@@ -297,23 +468,46 @@ fn cs_slots(code: &str, name: &str, scope: Scope) -> Vec<String> {
     let fixed = pattern.trim_end_matches('*');
     let mut out = Vec::new();
     for (i, w) in words.iter().enumerate() {
-        let slot = fixed.as_bytes().get(i).copied().unwrap_or(if unlimited { b'n' } else { b'.' });
-        if !matches!(slot, b'v' | b'n') {
+        let slot = fixed.as_bytes().get(i).copied().unwrap_or(if unlimited { b'i' } else { b'.' });
+        if !matches!(slot, b'v' | b'i' | b'f' | b'b') {
             continue;
         }
         let low = w.text.to_lowercase();
         let identifier = !w.quoted && low.starts_with(|c: char| c.is_alphabetic() || c == '_');
         if slot == b'v' && identifier && !scope.local.contains_key(&low) {
             out.push(format!("{}: the Construction Set refuses this: Only local variables allowed (a literal or a local of this script)", w.text));
-        } else if slot == b'n' && identifier && scope.variable(&low).is_some() {
+        } else if slot == b'b' {
+            if !matches!(w.text.parse::<f64>(), Ok(v) if v == 0.0 || v == 1.0) || w.quoted {
+                out.push(format!("{}: the Construction Set refuses this: You need to enter a 1 or 0 (a literal; a variable reads as 0 and is refused too)", w.text));
+            }
+        } else if matches!(slot, b'i' | b'f') && identifier && scope.variable(&low).is_some() {
             out.push(format!("{}: the Construction Set reads a variable here as 0", w.text));
         }
         let numeric = w.text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'));
+        if matches!(slot, b'i' | b'f') && !w.quoted && numeric {
+            out.extend(literal_cut(w.text, slot == b'i'));
+        }
         if let Some(g) = w.glued.filter(|_| numeric && !unlimited && words.len() > fixed.len()) {
             out.push(format!("the Construction Set reads {}{g} as {} (a comma ends a number)", w.text, w.text));
         }
     }
     out
+}
+
+/// What atoi / atof make of a number word that is not a plain integer: an integer slot cuts `2.5`, `1e3` and `0x10`
+/// short (to 2, 1 and 0); a float slot does not read hex (0).
+fn literal_cut(text: &str, int: bool) -> Option<String> {
+    let body = text.trim_start_matches(['-', '+']);
+    if body.len() > 1 && (body.starts_with("0x") || body.starts_with("0X")) {
+        return Some(format!("{text}: the Construction Set reads hex as 0 (use a decimal number)"));
+    }
+    if !int {
+        return None;
+    }
+    let value: f64 = text.parse().ok()?;
+    let digits = text.find(|c: char| !(c.is_ascii_digit() || matches!(c, '-' | '+'))).unwrap_or(text.len());
+    let read: f64 = text[..digits].parse().unwrap_or(0.0);
+    (read != value).then(|| format!("{text}: this takes a whole number, and the Construction Set reads {text} as {read}"))
 }
 
 /// What `AddToLevItem` and its kin refuse of an object the checker can see the record kind of (`kinds`).
@@ -428,7 +622,7 @@ fn cs_choice(code: &str, first: &str, scope: Scope<'_>) -> Vec<String> {
     Vec::new()
 }
 
-/// How many `elseif`s in one chain before the game may fail on a late branch.
+/// How many `elseif`s in one chain before the warning that a very long chain is fragile (no limit was found).
 pub const ELSEIF_CHAIN: usize = 20;
 
 /// `code` with every quoted span (quotes included) blanked to spaces.
@@ -481,7 +675,10 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
         if tok.is_empty() || seen.contains(tok) {
             continue;
         }
-        let bad = (tok.contains('\'') && tok.chars().any(char::is_alphanumeric))
+        let outside_a_word = !matches!(first, "set" | "if" | "elseif" | "while") && (tok.contains('#') || re(&PLUS_WORD, r"[A-Za-z]\+|\+[A-Za-z]").is_match(tok));
+        let bad = outside_a_word
+            || tok.chars().any(|c| !c.is_ascii() && c.is_alphabetic())
+            || (tok.contains('\'') && tok.chars().any(char::is_alphanumeric))
             || (re(&LEADING_DIGIT, r"^\d+[A-Za-z_]").is_match(tok) && !re(&NUMBER, r"^\d+(\.\d*)?([eE][+-]?\d+)?$").is_match(tok))
             || (!matches!(first, "set" | "if" | "elseif" | "while") && re(&HYPHENATED, r"^[A-Za-z_]\w*-[A-Za-z_][\w-]*$").is_match(tok));
         if bad {
@@ -630,6 +827,7 @@ const REFID_FUNCTIONS: [&str; 11] =
 /// own variables are not ids.
 fn refid_words(code: &str, scope: Scope<'_>) -> Vec<String> {
     static FUNCTION: OnceLock<Regex> = OnceLock::new();
+    static DOTTED: OnceLock<Regex> = OnceLock::new();
     let blank = unquoted(code);
     let chars: Vec<char> = code.chars().collect();
     let blank_chars: Vec<char> = blank.chars().collect();
@@ -654,6 +852,11 @@ fn refid_words(code: &str, scope: Scope<'_>) -> Vec<String> {
                 at.push((start, chars[start..end].iter().collect()));
             }
         }
+    }
+    // The id before a `.` in `ref.var` (a script id and the script's own name are filtered by the caller).
+    for c in re(&DOTTED, r"(?:^|[^\w.\-])([A-Za-z_]\w*)\.[A-Za-z_]\w*").captures_iter(&blank) {
+        let m = c.get(1).expect("id");
+        at.push((blank[..m.start()].chars().count(), m.as_str().to_string()));
     }
     let function = FUNCTION.get_or_init(|| Regex::new(&format!(r"(?i)\b({})\b", REFID_FUNCTIONS.join("|"))).expect("pattern"));
     for m in function.find_iter(&blank) {
@@ -687,11 +890,12 @@ fn refid_words(code: &str, scope: Scope<'_>) -> Vec<String> {
 
 /// What the Construction Set refuses of a reference nothing places: "NPC/Creature %s was not found", "Line %d
 /// function reference object "%s" not found" (its lookup finds only "Player" and objects with a placed reference).
-fn cs_placed(code: &str, scope: Scope<'_>, placed: PlacedIn<'_>) -> Vec<String> {
+fn cs_placed(code: &str, scope: Scope<'_>, placed: PlacedIn<'_>, kinds: KindOf) -> Vec<String> {
     refid_words(code, scope)
         .into_iter()
+        .filter(|id| id.to_lowercase() != scope.own && kinds(id).as_ref() != Some(b"SCPT"))
         .filter(|id| placed(id) == Some(false))
-        .map(|id| format!("the Construction Set refuses this: {id} has no reference placed in the world"))
+        .map(|id| format!("the Construction Set refuses this: {id} has no reference placed in the world (in the game the whole script stops working when a reference it names is not there)"))
         .collect()
 }
 
@@ -702,7 +906,50 @@ pub fn check_script_placed(text: &str, script_id: &str, globals: &[String], othe
 
 /// `check_script_placed`, also knowing whether the base record of an id has a script (`has_script`), for `ref.var`.
 pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf, placed: PlacedIn<'_>, has_script: HasScript<'_>) -> Vec<Finding> {
+    check_script_start(text, script_id, globals, others, kinds, placed, has_script, &|| false)
+}
+
+/// The functions that need an executing reference: a start (global) script has none, and the game does nothing and
+/// returns 0 unless the call goes through `ref->` (r12.md row 22).
+const REF_NEEDING: [&str; 26] = [
+    "getdistance", "enable", "disable", "getdisabled", "onactivate", "activate", "lock", "unlock", "getlocked", "additem",
+    "removeitem", "drop", "getitemcount", "equip", "setpos", "getpos", "setangle", "getangle", "move", "moveworld", "rotate",
+    "rotateworld", "placeatme", "getstartingpos", "getstartingangle", "playgroup",
+];
+
+/// What a `while` holds while its body is read: its condition's variables and what the body sets.
+struct WhileInfo {
+    line: usize,
+    vars: HashSet<String>,
+    opaque: bool,
+    assigned: HashSet<String>,
+    returns: bool,
+}
+
+/// `check_script_refs`, also knowing whether this script is a start (global) script (`is_start`, asked only when a
+/// line calls a function that needs a reference).
+#[allow(clippy::too_many_arguments)]
+pub fn check_script_start(
+    text: &str,
+    script_id: &str,
+    globals: &[String],
+    others: &OtherLocals,
+    kinds: KindOf,
+    placed: PlacedIn<'_>,
+    has_script: HasScript<'_>,
+    is_start: &dyn Fn() -> bool,
+) -> Vec<Finding> {
+    static NAMEWORD: OnceLock<Regex> = OnceLock::new();
+    static WHILE_WORD: OnceLock<Regex> = OnceLock::new();
     let mut found: Vec<Finding> = Vec::new();
+    let mut types: HashMap<String, &'static str> = HashMap::new();
+    let mut names_size = 0usize;
+    let mut names_warned = false;
+    let mut whiles: Vec<WhileInfo> = Vec::new();
+    let mut first_return: Option<usize> = None;
+    let mut activate_warned = false;
+    let mut start: Option<bool> = None;
+    let mut told: HashSet<String> = HashSet::new();
     let known_globals: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
     let mut local: HashMap<String, usize> = HashMap::new();
     // (block, line, seen else, elseifs)
@@ -710,6 +957,10 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
     let (mut began, mut ended) = (false, false);
     let mut own = script_id.to_lowercase();
     let normal = text.replace("\r\n", "\n");
+    // A lone CR: the Construction Set ends a line at a CR (and a script with LF alone is the case `bare_lf_finding` reports).
+    if let Some(at) = normal.find('\r') {
+        found.push((normal[..at].matches('\n').count() + 1, "warning", "a lone CR (not followed by LF) in the script text: the CS ends a line at a CR, this checker at an LF; use CRLF".into()));
+    }
     for (i, raw) in normal.split('\n').enumerate() {
         let n = i + 1;
         let code = code_of(raw);
@@ -722,6 +973,9 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
         if ended {
             found.push((n, "warning", "text after 'end' is never run".into()));
             ended = false;
+        }
+        for message in line_checks(code) {
+            found.push((n, "warning", message));
         }
         if !began {
             if first != "begin" {
@@ -748,11 +1002,26 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
             for (block, at, _, _) in stack.drain(..) {
                 found.push((at, "error", format!("'{block}' is never closed")));
             }
+            whiles.clear();
             ended = true;
             continue;
         }
         if let Some(d) = decl_re().captures(code) {
             let var = d[2].to_lowercase();
+            if d[1].contains(&d[2]) {
+                found.push((n, "warning", format!("{} is part of the word '{}': the CS looks the name up in the line and finds it there, so the variable can never be found (write it with other letters)", &d[2], &d[1])));
+            }
+            names_size += d[2].len() + 1;
+            if names_size >= CS_MAX_NAMES && !names_warned {
+                names_warned = true;
+                found.push((n, "warning", format!("the local names total {names_size} bytes: the CS keeps {CS_MAX_NAMES} and says 'MAX_VAR_NAMES_SIZE too small'")));
+            }
+            let kind: &'static str = match d[1].to_lowercase().as_str() {
+                "short" => "short",
+                "long" => "long",
+                _ => "float",
+            };
+            types.entry(var.clone()).or_insert(kind);
             if let Some(&first_at) = local.get(&var) {
                 found.push((n, "warning", format!("{} is declared again (first on line {first_at})", &d[2])));
             } else {
@@ -762,6 +1031,29 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
         }
         for message in quirks(code, first) {
             found.push((n, "warning", message));
+        }
+        for message in cs_expression(code, first, &types, Scope { local: &local, globals: &known_globals, others, own: &own }) {
+            found.push((n, "warning", message));
+        }
+        let lowered = unquoted(code).to_lowercase();
+        if let Some(r) = first_return.filter(|r| *r < n)
+            && !activate_warned
+            && re(&NAMEWORD, r"\bonactivate\b").is_match(&lowered)
+        {
+            activate_warned = true;
+            found.push((n, "info", format!("OnActivate after a possible early 'return' (line {r}): the game keeps the activation until a script reads it, so a run that returns first gets it on a later run")));
+        }
+        if !matches!(first, "begin" | "end") {
+            let in_scope = Scope { local: &local, globals: &known_globals, others, own: &own };
+            for word in re(&TOKEN_SPLIT, r"->|[\s(),:]+").split(&lowered) {
+                let called = REF_NEEDING.contains(&word) && in_scope.variable(word).is_none();
+                let at = lowered.find(word).unwrap_or(0);
+                let through_ref = lowered[..at].trim_end().ends_with("->");
+                if called && !through_ref && !told.contains(word) && *start.get_or_insert_with(is_start) {
+                    told.insert(word.to_string());
+                    found.push((n, "info", format!("{word} in a start script with no 'ref->' in front: a global script has no reference of its own, so the game does nothing and it returns 0")));
+                }
+            }
         }
         let name = ref_word_re()
             .captures(code)
@@ -777,7 +1069,7 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
         for message in cs_local_shadows(code, first, Scope { local: &local, globals: &known_globals, others, own: &own }) {
             found.push((n, "warning", message));
         }
-        for message in cs_placed(code, Scope { local: &local, globals: &known_globals, others, own: &own }, placed) {
+        for message in cs_placed(code, Scope { local: &local, globals: &known_globals, others, own: &own }, placed, kinds) {
             found.push((n, "warning", message));
         }
         let ref_scope = Scope { local: &local, globals: &known_globals, others, own: &own };
@@ -788,8 +1080,25 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
             "if" | "while" => {
                 let kind = if first == "if" { "if" } else { "while" };
                 // The Construction Set refuses a tenth level of either (its "Max nesting of 10").
-                if stack.iter().filter(|b| b.0 == kind).count() + 1 >= CS_MAX_NESTING {
-                    found.push((n, "warning", format!("'{kind}' {CS_MAX_NESTING} deep: the Construction Set will not compile more than {} nested", CS_MAX_NESTING - 1)));
+                let open = stack.iter().filter(|b| b.0 == kind).count();
+                if open >= CS_MAX_NESTING {
+                    found.push((n, "warning", format!("'{kind}' {} deep: the Construction Set will not compile more than {CS_MAX_NESTING} nested", open + 1)));
+                }
+                if kind == "while" {
+                    let mut vars = HashSet::new();
+                    let mut opaque = false;
+                    for m in re(&WHILE_WORD, r"\d[\w.]*|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?").find_iter(&unquoted(&code[first.len().min(code.len())..])) {
+                        let w = m.as_str().to_lowercase();
+                        if w.starts_with(|c: char| c.is_ascii_digit()) {
+                            continue;
+                        }
+                        if local.contains_key(&w) || known_globals.contains(&w) || w.contains('.') {
+                            vars.insert(w);
+                        } else {
+                            opaque = true;
+                        }
+                    }
+                    whiles.push(WhileInfo { line: n, vars, opaque, assigned: HashSet::new(), returns: false });
                 }
                 stack.push((kind, n, false, 0));
                 continue;
@@ -797,6 +1106,9 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
             "elseif" | "else" => {
                 match stack.last_mut() {
                     Some(top) if top.0 == "if" => {
+                        if first == "else" && words.len() > 1 {
+                            found.push((n, "warning", "'else' with more on the line: the CS reads 'else if (...)' as plain 'else', so the condition is ignored and the branch always runs (and the 'endif' written for it is one too many); write 'elseif'".into()));
+                        }
                         if top.2 {
                             found.push((n, "error", format!("'{first}' after 'else'")));
                         } else if first == "else" {
@@ -804,7 +1116,7 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
                         } else {
                             top.3 += 1;
                             if top.3 == ELSEIF_CHAIN {
-                                found.push((n, "warning", format!("{ELSEIF_CHAIN} 'elseif's in one chain: the game can fail on a late branch (RightEval/LeftEval); split it")));
+                                found.push((n, "warning", format!("{ELSEIF_CHAIN} 'elseif's in one chain: very long chains are fragile and hard to read; consider splitting it")));
                             }
                         }
                     }
@@ -816,6 +1128,14 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
                 let want = if first == "endif" { "if" } else { "while" };
                 if stack.last().is_some_and(|top| top.0 == want) {
                     stack.pop();
+                    if want == "while"
+                        && let Some(w) = whiles.pop()
+                        && !w.opaque
+                        && !w.returns
+                        && w.assigned.is_disjoint(&w.vars)
+                    {
+                        found.push((w.line, "info", "this 'while' body sets none of its condition's variables: a loop runs inside one frame with no limit, so unless it leaves with 'return' the game hangs".into()));
+                    }
                 } else {
                     found.push((n, "error", format!("'{first}' without a '{want}'")));
                 }
@@ -826,6 +1146,9 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
                     None => found.push((n, "error", "'set' is 'set <variable> to <value>'".into())),
                     Some(m) => {
                         let var = m[1].to_lowercase();
+                        for w in &mut whiles {
+                            w.assigned.insert(var.clone());
+                        }
                         if !var.contains('.') && !local.contains_key(&var) && !known_globals.contains(&var) {
                             found.push((n, "warning", format!("{} is not a local variable or a global", &m[1])));
                         }
@@ -833,13 +1156,22 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
                 }
                 continue;
             }
-            "return" => continue,
+            "return" => {
+                first_return.get_or_insert(n);
+                for w in &mut whiles {
+                    w.returns = true;
+                }
+                continue;
+            }
             _ => {}
         }
         if !name.is_empty() && !known().contains(&name) && !KEYWORDS.contains(&name.as_str()) && !local.contains_key(&name) {
             found.push((n, "warning", format!("{name} is not a function the game knows")));
         }
         if let Some(message) = cs_refuses(code, &name) {
+            found.push((n, "warning", message));
+        }
+        for message in cs_more(code, &name) {
             found.push((n, "warning", message));
         }
         let scope = Scope { local: &local, globals: &known_globals, others, own: &own };
@@ -872,13 +1204,14 @@ mod tests {
         let w = |body: &str| -> Vec<String> {
             msgs(&format!("begin x\nshort a\n{body}\nend")).into_iter().filter(|f| f.2.contains("Construction Set")).map(|f| f.2).collect()
         };
-        // Nesting: nine of each is fine, a tenth is not; ifs and whiles are counted apart.
+        // Nesting: ten of each is fine, an eleventh is not; ifs and whiles are counted apart.
         let nest = |kind: &str, end: &str, n: usize| format!("{}{}", format!("{kind} ( a == 0 )\n").repeat(n), format!("{end}\n").repeat(n));
-        assert!(w(&nest("if", "endif", 9)).is_empty());
-        assert_eq!(w(&nest("if", "endif", 10)), vec!["'if' 10 deep: the Construction Set will not compile more than 9 nested".to_string()]);
-        assert!(w(&format!("{}{}", nest("if", "endif", 9).replace("endif\n", ""), "while ( a == 0 )\nendwhile\n".to_string() + &"endif\n".repeat(9))).is_empty());
-        assert_eq!(w(&nest("while", "endwhile", 10)).len(), 1);
-        // MessageBox text: 511 bytes compile, 512 do not.
+        assert!(w(&nest("if", "endif", 10)).is_empty());
+        assert_eq!(w(&nest("if", "endif", 11)), vec!["'if' 11 deep: the Construction Set will not compile more than 10 nested".to_string()]);
+        assert!(w(&format!("{}{}", nest("if", "endif", 10).replace("endif\n", ""), "while ( a == 0 )\nendwhile\n".to_string() + &"endif\n".repeat(10))).is_empty());
+        assert_eq!(w(&nest("while", "endwhile", 11)).len(), 1);
+        assert!(w(&nest("while", "endwhile", 10)).is_empty());
+        // MessageBox text: 511 bytes compile, 512 do not (the whole line is held to 511 as well: `a_line_of_512`).
         assert!(w(&format!("MessageBox \"{}\"", "x".repeat(511))).is_empty());
         assert_eq!(w(&format!("MessageBox \"{}\" \"OK\"", "x".repeat(512))).len(), 1);
         // Volume, fades, weather; variables are not checked.
@@ -945,7 +1278,7 @@ mod tests {
         assert!(!m.iter().any(|f| f.0 >= 11), "{m:?}");
         let body: String = (1..=20).map(|i| format!("elseif ( a == {i} )\n")).collect();
         let chain: Vec<_> = msgs(&format!("begin x\nshort a\nif ( a == 0 )\n{body}endif\nend")).into_iter().filter(|f| f.2.contains("'elseif's in one chain")).collect();
-        assert_eq!(chain, vec![(23, "warning".to_string(), "20 'elseif's in one chain: the game can fail on a late branch (RightEval/LeftEval); split it".to_string())]);
+        assert_eq!(chain, vec![(23, "warning".to_string(), "20 'elseif's in one chain: very long chains are fragile and hard to read; consider splitting it".to_string())]);
     }
 
     /// morromod.htm's advice: `StopScript` on the script itself, a name another script declares.
@@ -975,7 +1308,7 @@ mod tests {
     /// The Script Edit findings of `src` (a body between `begin`/`end`, `short a`, `short drink` declared).
     fn body(src: &str, globals: &[&str], others: &OtherLocals, kinds: KindOf) -> Vec<String> {
         let globals: Vec<String> = globals.iter().map(ToString::to_string).collect();
-        check_script_full(&format!("begin my_script\nshort a\nshort drink\nfloat f\n{src}\nend"), "my_script", &globals, others, kinds).into_iter().map(|f| f.2).collect()
+        check_script_full(&format!("begin my_script\nshort a\nshort drink\nfloat fx\n{src}\nend"), "my_script", &globals, others, kinds).into_iter().map(|f| f.2).collect()
     }
 
     fn plain(src: &str) -> Vec<String> {
@@ -1019,12 +1352,12 @@ mod tests {
         assert_eq!(refuses("player->SetStrength gdrink"), 1);
         assert_eq!(refuses("SetPos z theirs"), 1);
         assert_eq!(refuses("Journal \"a\" gdrink"), 1);
-        assert_eq!(refuses("PlaceItem \"x\" 1 2 f somewhere"), 1);
+        assert_eq!(refuses("PlaceItem \"x\" 1 2 fx somewhere"), 1);
         assert_eq!(refuses("set a to GetSquareRoot gdrink"), 0, "an expression differs");
         assert_eq!(refuses("player->SetStrength a"), 0);
         assert_eq!(refuses("SetPos z 100"), 0);
         assert_eq!(refuses("SetPos z -1.5"), 0);
-        assert_eq!(refuses("Journal \"a\" 10\nPlaceItem \"x\" 1 2 f 4"), 0);
+        assert_eq!(refuses("Journal \"a\" 10\nPlaceItem \"x\" 1 2 fx 4"), 0);
         assert_eq!(refuses("MessageBox \"gdrink\""), 0);
         // Pure numbers.
         assert_eq!(zero("AddItem gold_001 a"), 1);
@@ -1082,7 +1415,7 @@ mod tests {
             let text = format!("begin my_script\nshort a\n{src}\nend");
             check_script_placed(&text, "my_script", &[], &OtherLocals::new(), &|_| None, &placed).into_iter().map(|f| f.2).filter(|m| m.contains("placed in the world")).collect()
         };
-        let said = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world");
+        let said = |id: &str| format!("the Construction Set refuses this: {id} has no reference placed in the world (in the game the whole script stops working when a reference it names is not there)");
         assert!(w("StartCombat placed_npc").is_empty(), "an id with a placed reference");
         assert_eq!(w("StartCombat lonely_npc"), vec![said("lonely_npc")]);
         assert_eq!(w("StartCombat \"lonely npc\""), vec![said("lonely npc")]);
@@ -1102,6 +1435,19 @@ mod tests {
         // A word a variable names is a variable, and a message that holds an arrow is not code.
         assert!(w("MessageBox \"lonely_npc->go\"").is_empty());
         assert!(w("StartCombat 1").is_empty());
+        // `ref.var`: the id before the dot is looked up too; the script's own name, a script id and Player are not ids.
+        assert_eq!(w("set lonely_npc.state to 1"), vec![said("lonely_npc")]);
+        assert_eq!(w("if ( lonely_npc.state == 1 )\nendif"), vec![said("lonely_npc")]);
+        assert!(w("set placed_npc.state to 1").is_empty());
+        assert!(w("set my_script.state to 1").is_empty());
+        assert!(w("set Player.state to 1").is_empty());
+        assert!(w("MessageBox \"lonely_npc.state\"").is_empty());
+        let scripted_id = |src: &str| {
+            let text = format!("begin my_script\nshort a\n{src}\nend");
+            let kind = |id: &str| (id == "lonely_npc").then_some(*b"SCPT");
+            check_script_placed(&text, "my_script", &[], &OtherLocals::new(), &kind, &placed).into_iter().filter(|f| f.2.contains("placed in the world")).count()
+        };
+        assert_eq!(scripted_id("set lonely_npc.state to 1"), 0, "a script id is not an object");
     }
 
     /// Whether the base record has a script: `chest_a` has none, `chest_b` has one, `npc_a` has none.
@@ -1196,5 +1542,194 @@ mod tests {
         assert_eq!(axis("set a to GetStartingPos"), 1);
         assert_eq!(axis("GetPos Zoo\nGetAngle w\nSetPos Xray 5\nSetAngle zeta 5\nMove Up 5"), 0, "a statement does not validate");
         assert_eq!(axis("SetPos"), 1);
+    }
+
+    /// The findings of `src` (a body, `short a`, `short drink`, `float fx` declared) that hold `needle`.
+    fn with(src: &str, needle: &str) -> Vec<String> {
+        plain(src).into_iter().filter(|m| m.contains(needle)).collect()
+    }
+
+    /// r11.md rows 2, 3, 4, 22, 23: what the Construction Set's line reader does to a line.
+    #[test]
+    fn the_line_reader() {
+        let n = |src: &str, needle: &str| with(src, needle).len();
+        // Row 2: `;` inside a string.
+        assert_eq!(n("MessageBox \"a; b\" \"OK\"", "a ';' inside a string"), 1);
+        assert_eq!(n("MessageBox \"a\" \"OK\" ; a note; more", "a ';' inside a string"), 0);
+        assert_eq!(n("; \"x;y\"", "a ';' inside a string"), 0);
+        // Row 3: a line of 511 characters compiles, 512 does not.
+        let line = |text: usize| format!("MessageBox \"{}\" \"OK\"", "x".repeat(text));
+        assert_eq!(line(493).len(), 511);
+        assert_eq!(n(&line(493), "Line too long"), 0);
+        assert_eq!(n(&line(494), "Line too long"), 1);
+        // Row 4: leading symbols are dropped.
+        assert_eq!(n("_Enable", "at the start of the line"), 1);
+        assert_eq!(n("(if ( a == 1 )\nendif", "at the start of the line"), 1);
+        assert_eq!(n("\"lonely_npc\"->Disable\n   Disable", "at the start of the line"), 0);
+        // Row 22: `->` in a string; row 23: a second `->`.
+        assert_eq!(n("MessageBox \"Mark -> Recall\" \"OK\"", "a '->' inside a string"), 1);
+        assert_eq!(n("Say \"x.wav\" \"a->b\"", "a '->' inside a string"), 1);
+        assert_eq!(n("Player->AddItem gold_001 1", "'->'"), 0);
+        assert_eq!(n("if ( a->GetX == b->GetX )\nendif", "a second '->'"), 1);
+        assert_eq!(n("if ( a->GetX == 1 )\nendif", "a second '->'"), 0);
+        assert_eq!(n("MessageBox \"a->b\" \"OK\"", "a second '->'"), 0, "an arrow in a string is the other warning");
+    }
+
+    /// r11.md row 1: a lone CR is seen; the lone LF is `scripts::bare_lf_finding`'s (the checker is also given typed text, which is all LF).
+    #[test]
+    fn a_lone_cr() {
+        let lone = |text: &str| check_script(text, "", &[]).into_iter().filter(|f| f.2.contains("lone CR")).count();
+        assert_eq!(lone("begin x\r\nshort a\rset a to 1\r\nend\r\n"), 1);
+        assert_eq!(lone("begin x\r\nshort a\r\nend\r\n"), 0);
+        assert_eq!(lone("begin x\nshort a\nend\n"), 0, "LF alone is not this warning");
+    }
+
+    /// r11.md row 15: `else if` is `else`.
+    #[test]
+    fn else_if() {
+        let n = |src: &str| with(src, "'else' with more on the line").len();
+        assert_eq!(n("if ( a == 1 )\nelse if ( a == 2 )\nendif\nendif"), 1);
+        assert_eq!(n("if ( a == 1 )\nelse\nendif"), 0);
+        assert_eq!(n("if ( a == 1 )\nelseif ( a == 2 )\nelse ; if\nendif"), 0);
+    }
+
+    /// r11.md row 40, 43 and r12.md row 34: counts and sizes on a statement.
+    #[test]
+    fn counts_and_sizes() {
+        let pct = |src: &str| plain(src).into_iter().filter(|m| m.contains("'%'")).count();
+        assert_eq!(pct("MessageBox \"a %.0f\" a \"OK\""), 0);
+        assert_eq!(pct("MessageBox \"hi\" \"OK\""), 0);
+        assert_eq!(pct("MessageBox \"50%\" \"OK\""), 1, "a literal % is read as a variable");
+        assert_eq!(pct("MessageBox \"%g %g\" a \"OK\""), 1, "two % and one variable");
+        assert_eq!(pct("MessageBox \"x\" a \"OK\""), 1, "a variable and no %");
+        let ten = format!("MessageBox \"{}\" {}\"OK\"", "%g".repeat(10), "a ".repeat(10));
+        assert_eq!(with(&ten, "Max variables of 10").len(), 1);
+        let nine = format!("MessageBox \"{}\" {}\"OK\"", "%g".repeat(9), "a ".repeat(9));
+        assert!(with(&nine, "'%'").is_empty());
+        let say = |len: usize| with(&format!("Say \"v.mp3\" \"{}\"", "x".repeat(len)), "the Say text");
+        assert_eq!(say(511).len(), 0);
+        assert_eq!(say(512).len(), 1);
+        let place = |src: &str| with(src, "places nothing").len();
+        assert_eq!(place("PlaceAtPC \"gold_001\" 0 128 0"), 1);
+        assert_eq!(place("PlaceAtMe \"gold_001\" -2 128 0"), 1);
+        assert_eq!(place("PlaceAtPC \"gold_001\" 1 128 0"), 0);
+        assert_eq!(place("PlaceAtPC \"gold_001\" a 128 0"), 0, "a variable is not judged");
+    }
+
+    /// r11.md rows 34, 31, 33, 20, 21, 38 and r12.md rows 4, 5, 6, 8, 9.
+    #[test]
+    fn expressions() {
+        let n = |src: &str, needle: &str| with(src, needle).len();
+        // Random / GetArmorType: a literal non-zero integer.
+        let lit = "right after it";
+        assert_eq!(n("if ( Random 100 > 3 )\nendif\nset a to Random 10", lit), 0);
+        assert_eq!(n("if ( Random a > 3 )\nendif", lit), 1);
+        assert_eq!(n("if ( Random 0 > 3 )\nendif", lit), 1);
+        assert_eq!(n("if ( Random(10) > 3 )\nendif", lit), 1);
+        assert_eq!(n("if ( GetArmorType 2 == 1 )\nendif", lit), 0);
+        assert_eq!(n("if ( GetArmorType 0 == 1 )\nendif", lit), 0);
+        assert_eq!(n("if ( Random 0 == 1 )\nendif", lit), 1);
+        assert_eq!(n("if ( GetArmorType a == 1 )\nendif", lit), 1);
+        // Integer slots cut a decimal, an exponent or hex; SetDelete takes 0 or 1.
+        let cut = "takes a whole number";
+        assert_eq!(n("AddItem gold_001 2.5", cut), 1);
+        assert_eq!(n("AddItem gold_001 1e3", cut), 1);
+        assert_eq!(n("AddItem gold_001 0x10", "reads hex as 0"), 1);
+        assert_eq!(n("AddItem gold_001 2\nAddItem gold_001 2.0\nAddItem gold_001 -3", cut), 0);
+        assert_eq!(n("Move X 2.5\nPosition 1.5 2 3 4", cut), 0, "a float slot keeps a decimal");
+        assert_eq!(n("Move X 0x10", "reads hex as 0"), 1);
+        let del = "You need to enter a 1 or 0";
+        assert_eq!(n("SetDelete 1\nSetDelete 0", del), 0);
+        assert_eq!(n("SetDelete 2", del), 1);
+        assert_eq!(n("SetDelete a", del), 1);
+        // `set x to-1` and an empty condition.
+        let infix = "InfixToPostfix";
+        assert_eq!(n("set a to-1", infix), 1);
+        assert_eq!(n("set a to -1\nset a to (1)", infix), 0);
+        assert_eq!(n("if ( )\nendif", infix), 1);
+        assert_eq!(n("if ( a == 1 )\nendif", infix), 0);
+        // A parenthesis inside a string on an expression line.
+        assert_eq!(n("if ( GetSoundPlaying \"a (b\" == 1 )\nendif", "a parenthesis inside a string"), 1);
+        assert_eq!(n("if ( GetSoundPlaying \"a (b)\" == 1 )\nendif", "a parenthesis inside a string"), 0);
+        // A comma in an expression.
+        assert_eq!(n("set a to GetItemCount gold_001, 5", "a comma in an expression"), 1);
+        assert_eq!(n("set a to GetItemCount \"a,b\"\nPlaySoundVP \"s\", 1, 1", "a comma in an expression"), 0);
+        // Division by a literal zero.
+        let zero = "division by a literal 0";
+        assert_eq!(n("set a to 5 / 0\nset a to 5 / 0.0\nif ( a / 0 > 1 )\nendif", zero), 3);
+        assert_eq!(n("set a to 5 / 0.5\nset a to 5 / 2\nset a to 5 / a", zero), 0);
+        // One comparator.
+        let two = "a second comparator";
+        assert_eq!(n("if ( a < 1 < 2 )\nendif", two), 1);
+        assert_eq!(n("if ( a >= 1 )\nendif\nif ( a != 1 )\nendif\nif ( player->GetItemCount \"x\" > 0 )\nendif", two), 0);
+        // A float against a literal a 32-bit float does not hold.
+        let eq = "32-bit float";
+        assert_eq!(n("if ( fx == 0.1 )\nendif", eq), 1);
+        assert_eq!(n("if ( 0.1 != fx )\nendif", eq), 1);
+        assert_eq!(n("if ( fx == 0.5 )\nendif\nif ( a == 0.1 )\nendif\nif ( fx >= 0.1 )\nendif\nif ( fx == 1 )\nendif", eq), 0);
+        // Journal in a condition.
+        let journal = "Don't use Journal";
+        assert_eq!(n("if ( Journal \"x\" 1 )\nendif", journal), 1);
+        assert_eq!(n("Journal \"x\" 10\nif ( GetJournalIndex \"x\" == 1 )\nendif", journal), 0);
+        // A short or a long set to a literal that does not fit.
+        assert_eq!(n("set a to 40000", "a short holds"), 1);
+        assert_eq!(n("set a to -32769", "a short holds"), 1);
+        assert_eq!(n("set a to 32767\nset a to -32768\nset fx to 100000", "holds"), 0);
+        let long = |src: &str| check_script(&format!("begin x\nlong b\n{src}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains("a long holds")).count();
+        assert_eq!(long("set b to 2147483648"), 1);
+        assert_eq!(long("set b to 2147483647"), 0);
+    }
+
+    /// r11.md row 5: an unquoted word with an accented letter or a `#`.
+    #[test]
+    fn words_that_need_quotes() {
+        let q = |src: &str| with(src, "needs quotes").len();
+        assert_eq!(q("AddTopic \u{c9}xito"), 1);
+        assert_eq!(q("AddTopic a#b"), 1);
+        assert_eq!(q("AddTopic a+b"), 1);
+        assert_eq!(q("AddTopic \"\u{c9}xito\"\nAddTopic Caius_Cosades"), 0);
+    }
+
+    /// r11.md rows 26 and 27: a name inside its own keyword; the 4096-byte name block.
+    #[test]
+    fn local_names() {
+        let part = |src: &str| check_script(&format!("begin x\n{src}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains("is part of the word")).count();
+        assert_eq!(part("short s\nlong l\nfloat f\nshort ort"), 4);
+        assert_eq!(part("short S\nshort count\nfloat ff\nlong m"), 0);
+        let block = |n: usize| -> usize {
+            let decls: String = (0..n).map(|i| format!("short v{i:030}\n")).collect();
+            check_script(&format!("begin x\n{decls}end"), "x", &[]).into_iter().filter(|f| f.2.contains("MAX_VAR_NAMES_SIZE")).count()
+        };
+        assert_eq!(block(127), 0, "127 names of 31 characters, 4064 bytes");
+        assert_eq!(block(128), 1, "4096 bytes");
+        assert_eq!(block(140), 1, "once");
+    }
+
+    /// r12.md rows 22, 29, 14, 21: the info findings.
+    #[test]
+    fn info_findings() {
+        let run = |src: &str, start: bool| -> Vec<String> {
+            check_script_start(&format!("begin my_script\nshort a\n{src}\nend"), "my_script", &[], &OtherLocals::new(), &|_| None, &|_| None, &|_| None, &|| start)
+                .into_iter()
+                .filter(|f| f.1 == "info")
+                .map(|f| f.2)
+                .collect()
+        };
+        // OnActivate after a possible early return.
+        assert_eq!(run("if ( a == 1 )\nreturn\nendif\nif ( OnActivate == 1 )\nendif", false).len(), 1);
+        assert_eq!(run("if ( OnActivate == 1 )\nendif\nif ( a == 1 )\nreturn\nendif", false).len(), 0);
+        assert_eq!(run("if ( a == 1 )\nendif\nif ( OnActivate == 1 )\nendif", false).len(), 0);
+        // A while whose body sets none of its condition's variables.
+        assert_eq!(run("while ( a < 5 )\nAddItem gold_001 1\nendwhile", false).len(), 1);
+        assert_eq!(run("while ( a < 5 )\nset a to a + 1\nendwhile", false).len(), 0);
+        assert_eq!(run("while ( a < 5 )\nif ( a == 1 )\nreturn\nendif\nendwhile", false).len(), 0, "a way out");
+        assert_eq!(run("while ( GetItemCount gold_001 > 0 )\nPlayer->RemoveItem gold_001 1\nendwhile", false).len(), 0, "a function can change it");
+        assert_eq!(run("while ( a < 5 )\nwhile ( a < 3 )\nset a to a + 1\nendwhile\nendwhile", false).len(), 0);
+        // A start script calling a function that needs a reference, once.
+        assert_eq!(run("if ( GetDistance Player < 10 )\nendif", true).len(), 1);
+        assert_eq!(run("Disable\nDisable", true).len(), 1);
+        assert_eq!(run("Player->Disable\n\"x\"->Enable", true).len(), 0);
+        assert_eq!(run("Disable", false).len(), 0, "not a start script");
+        assert_eq!(run("MessageBox \"Disable\"", true).len(), 0);
     }
 }

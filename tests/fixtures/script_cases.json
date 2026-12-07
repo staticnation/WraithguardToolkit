@@ -1380,7 +1380,7 @@
        {
         "line": 3,
         "level": "warning",
-        "message": "the Construction Set refuses this: new_guy has no reference placed in the world"
+        "message": "the Construction Set refuses this: new_guy has no reference placed in the world (in the game the whole script stops working when a reference it names is not there)"
        }
       ],
       "listing": "; declared bytecode length: 10 bytes\n; decoded: 0% of the stream\n0004  05 01 73 01 00 02 20 31 01 01                     |..s... 1..|",

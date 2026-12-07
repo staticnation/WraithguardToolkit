@@ -286,7 +286,12 @@ impl Editor {
         };
         // Whether the base record of an id has a script (`ref.var`): known only for a record the index holds.
         let has_script = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| !r.script.is_empty());
-        let mut findings: Vec<Value> = crate::mwscript::check::check_script_refs(&source, &found.key, &self.script_globals(), &others, &kinds, &placed, &has_script)
+        // Whether a start script record (SSCR) names this script, in the load order or the patch: asked only when needed.
+        let is_start = || {
+            let low = found.key.to_lowercase();
+            self.queue.new_record("StartScript", &found.key).is_some() || !self.session.id_holders("SSCR", &low).is_empty()
+        };
+        let mut findings: Vec<Value> = crate::mwscript::check::check_script_start(&source, &found.key, &self.script_globals(), &others, &kinds, &placed, &has_script, &is_start)
             .into_iter()
             .map(|(line, level, message)| json!({"line": line, "level": level, "message": message}))
             .collect();
