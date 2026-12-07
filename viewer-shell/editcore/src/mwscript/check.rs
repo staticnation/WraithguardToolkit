@@ -53,6 +53,7 @@ static NUMBER: OnceLock<Regex> = OnceLock::new();
 static LEADING_DIGIT: OnceLock<Regex> = OnceLock::new();
 static HYPHENATED: OnceLock<Regex> = OnceLock::new();
 static TOKEN_SPLIT: OnceLock<Regex> = OnceLock::new();
+static PAREN_GLUED: OnceLock<Regex> = OnceLock::new();
 static GETDEADCOUNT: OnceLock<Regex> = OnceLock::new();
 static STRAY_TO: OnceLock<Regex> = OnceLock::new();
 static PLUS_WORD: OnceLock<Regex> = OnceLock::new();
@@ -670,6 +671,21 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
     if re(&GETDEADCOUNT, r"->\s*getdeadcount\b").is_match(&lu) {
         out.push("GetDeadCount takes the id after it ('GetDeadCount <id>'); with '<id>->' in front, the lines under it are ignored".to_string());
     }
+    // r15.md 4: the CS reads letters, digits, '.', '-' and '_' as one word, so `a-1` is one name (not found).
+    if matches!(first, "set" | "if" | "elseif" | "while") {
+        let spaced = u.replace("->", " ");
+        let glued = spaced
+            .split(|c: char| c.is_whitespace() || "(),<>=!+*/".contains(c))
+            .find(|t| t.starts_with(|c: char| c.is_alphabetic() || c == '_') && t.contains('-') && !t.to_lowercase().starts_with("to-"));
+        if let Some(tok) = glued {
+            out.push(format!("the Construction Set reads '{tok}' as one name and refuses it ('Could not find variable or function'): write a space around the minus, 'a - 1'"));
+        }
+    }
+    // r15.md 4: `->` takes the character before the id without testing it; a '(' there leaves the word empty.
+    if let Some(m) = re(&PAREN_GLUED, r"\([A-Za-z_][\w.]*\s*->").find(&u) {
+        let id = m.as_str().trim_start_matches('(').trim_end_matches("->").trim();
+        out.push(format!("'(' glued to {id} before '->': the Construction Set mis-reads the reference (a stale word is used); write '( {id}->'"));
+    }
     let mut seen: HashSet<&str> = HashSet::new();
     for tok in re(&TOKEN_SPLIT, r"->|[\s(),:]+").split(&u) {
         if tok.is_empty() || seen.contains(tok) {
@@ -694,8 +710,9 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
 ///
 /// Not checked here, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
 /// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
-/// left to right); a companion's missing `mycompanion.`, `RemoteLocalVar`, and a region name given to
-/// `PositionCell` need what a script alone does not say (the cell and region lists). The actor-only
+/// left to right). `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (r15.md 1a, 1b):
+/// the first is covered by the other-script-local warning below, the second by `cs_remote_var`. A region name given
+/// to `PositionCell` needs the cell and region lists, which a script alone does not say. The actor-only
 /// functions on a reference, `ref.var` without a script and a function after `Choice` are `cs_actor_only`,
 /// `cs_remote_var` and `cs_choice`.
 fn advice(code: &str, first: &str, own: &str, local: &HashMap<String, usize>, globals: &HashSet<String>, others: &OtherLocals) -> Vec<String> {
@@ -960,6 +977,10 @@ pub fn check_script_start(
     // A lone CR: the Construction Set ends a line at a CR (and a script with LF alone is the case `bare_lf_finding` reports).
     if let Some(at) = normal.find('\r') {
         found.push((normal[..at].matches('\n').count() + 1, "warning", "a lone CR (not followed by LF) in the script text: the CS ends a line at a CR, this checker at an LF; use CRLF".into()));
+    }
+    // r15.md 3: the CS ends a comment at an LF, so a ';' on a CR-only line swallows the CR lines after it.
+    if let Some(at) = normal.split('\n').position(|l| l.contains('\r') && l.split('\r').rev().skip(1).any(|part| part.contains(';'))) {
+        found.push((at + 1, "warning", "a ';' comment before a CR that is not followed by LF: the CS ends a comment at an LF, so it swallows the lines after it up to the next LF; use CRLF".into()));
     }
     for (i, raw) in normal.split('\n').enumerate() {
         let n = i + 1;
@@ -1275,7 +1296,8 @@ mod tests {
         assert!(m.contains(&(7, "warning".into(), format!("Ald-ruhn {tail}"))));
         assert!(m.contains(&(8, "warning".into(), format!("S'Bakha {tail}"))));
         assert!(m.contains(&(9, "warning".into(), format!("1gr_comp2_wb {tail}"))));
-        assert!(!m.iter().any(|f| f.0 >= 11), "{m:?}");
+        assert!(m.iter().any(|f| f.0 == 12 && f.2.contains("reads 'a-1' as one name")), "{m:?}");
+        assert!(!m.iter().any(|f| f.0 >= 13), "{m:?}");
         let body: String = (1..=20).map(|i| format!("elseif ( a == {i} )\n")).collect();
         let chain: Vec<_> = msgs(&format!("begin x\nshort a\nif ( a == 0 )\n{body}endif\nend")).into_iter().filter(|f| f.2.contains("'elseif's in one chain")).collect();
         assert_eq!(chain, vec![(23, "warning".to_string(), "20 'elseif's in one chain: very long chains are fragile and hard to read; consider splitting it".to_string())]);
@@ -1573,6 +1595,24 @@ mod tests {
         assert_eq!(n("if ( a->GetX == b->GetX )\nendif", "a second '->'"), 1);
         assert_eq!(n("if ( a->GetX == 1 )\nendif", "a second '->'"), 0);
         assert_eq!(n("MessageBox \"a->b\" \"OK\"", "a second '->'"), 0, "an arrow in a string is the other warning");
+    }
+
+    /// r15.md 4: a glued hyphen and a `(` glued to an id before `->`; and 3: a comment before a lone CR.
+    #[test]
+    fn r15_glued_words() {
+        let n = |body: &str, part: &str| check_script(&format!("begin x\nshort a\n{body}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains(part)).count();
+        let hy = "as one name";
+        assert_eq!(n("set a to a-1", hy), 1);
+        assert_eq!(n("if ( a-1 > 0 )\nendif", hy), 1);
+        assert_eq!(n("set a to a -1\nset a to a - 1\nset a to (a)-1\nset a to -1\nset a to 1-a\nset a to player->GetItemCount \"a-b\"", hy), 0);
+        let paren = "glued to";
+        assert_eq!(n("if ( (player->GetItemCount \"x\" > 0) )\nendif", paren), 1);
+        assert_eq!(n("if ( ( player->GetItemCount \"x\" > 0) )\nendif", paren), 0);
+        assert_eq!(n("if ( player->GetItemCount \"x\" > 0 )\nendif", paren), 0);
+        let cr = |text: &str| check_script(text, "", &[]).into_iter().filter(|f| f.2.contains("comment before a CR")).count();
+        assert_eq!(cr("begin x\r\nshort a\r; c\rset a to 1\r\nend\r\n"), 1);
+        assert_eq!(cr("begin x\r\nshort a\rset a to 1 ; c\r\nend\r\n"), 0, "the comment ends at the CRLF");
+        assert_eq!(cr("begin x\r\n; c\r\nend\r\n"), 0);
     }
 
     /// r11.md row 1: a lone CR is seen; the lone LF is `scripts::bare_lf_finding`'s (the checker is also given typed text, which is all LF).

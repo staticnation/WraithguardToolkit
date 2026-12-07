@@ -253,8 +253,41 @@ const WgForms={
     if(cv && F.mesh && cur(F.mesh)) this._spin=WgUI.spinner(cv, {tag:v.tag, id:v.id, model:cur(F.mesh)});
     else if(cv && v.tag==='NPC_') this._spin=WgUI.spinner(cv, {tag:'NPC_', id:v.id, model:''});
     const img=body.querySelector('#edFIcon');
-    if(img && F.icon && cur(F.icon) && typeof loadTexture==='function'){
-      loadTexture('icons\\'+cur(F.icon)).then(t=>{ if(t && t.thumb) img.src=t.thumb; }).catch(()=>{});
+    if(img && F.icon && typeof loadTexture==='function') this.showIcon(img, cur(F.icon));
+    // A weapon's damage boxes: the minimum and maximum of a row move together, as the CS's do.
+    for(const kind of ['chop','slash','thrust']){
+      const lo=body.querySelector('.edFMain [data-path="data.'+kind+'_min"]'), hi=body.querySelector('.edFMain [data-path="data.'+kind+'_max"]');
+      if(!lo || !hi) continue;
+      for(const [el, edited] of [[lo,'min'],[hi,'max']]) el.addEventListener('change', ()=>{
+        if(el.value==='') return;
+        const r=this.coupleDamage(Number(lo.value), Number(hi.value), edited);
+        const other=edited==='min'? hi : lo, path=edited==='min'? 'data.'+kind+'_max' : 'data.'+kind+'_min';
+        const was=other===hi? r.max : r.min;
+        if(other.value!=='' && Number(other.value)===was) return;
+        other.value=String(was);
+        send(path, was, other);
+      });
     }
+  },
+
+  /** The Construction Set's damage pair: a minimum is 0 or more, a maximum 1 or more; a minimum typed above
+   *  the maximum raises the maximum to it, a maximum typed below the minimum lowers the minimum to it
+   *  (`cs-ghidra/r18.md` 3). `edited` is 'min' or 'max', the box just typed in. */
+  coupleDamage(min, max, edited){
+    if(!Number.isFinite(min) || !Number.isFinite(max)) return {min, max};
+    let lo=Math.max(min, 0), hi=Math.max(max, 1);
+    if(lo>hi){ if(edited==='min') hi=lo; else lo=hi; }
+    // The box not typed in only moves for the coupling; the typed one keeps what was typed.
+    return {min: edited==='min'? min : lo, max: edited==='max'? max : hi};
+  },
+
+  /** The default picture the game draws for an icon it cannot find (or an empty one). */
+  DEFAULT_ICON:'Default Icon.tga',
+  /** Draws an icon into `img`: the file under `Icons\`, or `Icons\Default Icon.tga` when it is empty or
+   *  not found, as the game's icon loader does (`cs-ghidra/r19.md` 1). */
+  async showIcon(img, name){
+    const thumb=async n=>{ try{ const t=n? await loadTexture('icons\\'+n) : null; return t && t.thumb? t.thumb : null; }catch(_){ return null; } };
+    const src=(await thumb(name)) || (await thumb(this.DEFAULT_ICON));
+    if(src) img.src=src;
   },
 };

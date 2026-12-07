@@ -53,6 +53,10 @@ module.exports = async (t) => {
   t.ok(body.querySelectorAll('table.edVerTable > tbody > tr').length === 2 && sel.options.length === 3 && !body.querySelector('#edVerMendAll'), 'two rows, three options, no mend-all');
   t.ok(/3 records checked: 1 error, 1 warning/.test(body.textContent), 'counted: ' + body.textContent.slice(0, 60));
   vgold('build_ver_one', await verify({ checked: 1, findings: [F({ level: 'warning' })] }));
+  // A note (level info) is not counted as a warning, and has its own mark.
+  await verify({ checked: 2, findings: [F({ level: 'warning' }), F({ level: 'info', check: 'Required ID' })] });
+  body = d.getElementById('edVerBody');
+  t.ok(/2 records checked: 0 errors, 1 warning, 1 note/.test(body.textContent) && body.querySelector('tr.info td').textContent === '\u2139', 'a note: counted apart, its own mark: ' + body.textContent.slice(0, 70));
   vgold('build_ver_none', await verify({ checked: 0, findings: [] }));
   t.ok(!body.querySelector('table') && /No edited records to check/.test(body.textContent) && /nothing found/.test(body.textContent), 'empty: no table');
   vgold('build_ver_checked_none_found', await verify({ checked: 5, findings: [] }));

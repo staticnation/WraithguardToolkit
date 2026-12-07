@@ -10565,44 +10565,36 @@
      {
       "findings": [
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "Day",
         "path": "",
-        "message": "the global Day every game needs is missing"
+        "message": "no plugin defines the global Day: Morrowind.exe creates it at startup (short, 17); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "DaysPassed",
         "path": "",
-        "message": "the global DaysPassed every game needs is missing"
+        "message": "no plugin defines the global DaysPassed: Morrowind.exe creates it at startup (short, 1); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "GameHour",
         "path": "",
-        "message": "the global GameHour every game needs is missing"
+        "message": "no plugin defines the global GameHour: Morrowind.exe creates it at startup (float, 12.0); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "Month",
         "path": "",
-        "message": "the global Month every game needs is missing"
-       },
-       {
-        "level": "error",
-        "check": "Required ID",
-        "tag": "GLOB",
-        "id": "PCRace",
-        "path": "",
-        "message": "the global PCRace every game needs is missing"
+        "message": "no plugin defines the global Month: Morrowind.exe creates it at startup (short, 7); the Construction Set does not look for it"
        }
       ],
       "checked": 1

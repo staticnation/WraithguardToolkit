@@ -375,16 +375,18 @@ Object.assign(WgEditor, {
 
   /** What the Construction Set's record dialogs keep a number between (its dialogs clamp
    *  silently on save), by record type then field path: [lowest, highest]. An NPC's level
-   *  goes to 65535 and its other numbers to 255, a creature's stats to 255, a faction's
+   *  goes to 65535 and its attributes to 255, a creature's stats to 255, a faction's
    *  reaction (a list's column, `list.column`) from -128 to 128. */
   CS_INT_MAX:2147483647,
   CS_RANGES:{
+    // The NPC dialog's own clamps are the level and the eight attributes (`cs-ghidra/r18.md` 3); its
+    // other numbers (disposition, reputation, rank, gold, AI) are not confirmed and have no range here.
     NPC_:{'data.level':[0,65535],
-      'data.disposition':[0,255], 'data.reputation':[0,255], 'data.rank':[0,255], 'data.gold':[0,255],
       'data.strength':[0,255], 'data.intelligence':[0,255], 'data.willpower':[0,255], 'data.agility':[0,255], 'data.speed':[0,255],
-      'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255],
-      'data.health':[0,255], 'data.magicka':[0,255], 'data.fatigue':[0,255],
-      'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
+      'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255]},
+    // A weapon's damage: a minimum from 0, a maximum from 1 (a maximum of 0 cannot be typed in the dialog).
+    WEAP:{'data.chop_min':[0,2147483647], 'data.chop_max':[1,2147483647], 'data.slash_min':[0,2147483647], 'data.slash_max':[1,2147483647],
+      'data.thrust_min':[0,2147483647], 'data.thrust_max':[1,2147483647]},
     CREA:{'data.strength':[0,255], 'data.intelligence':[0,255], 'data.willpower':[0,255], 'data.agility':[0,255], 'data.speed':[0,255],
       'data.endurance':[0,255], 'data.personality':[0,255], 'data.luck':[0,255],
       'data.health':[0,255], 'data.magicka':[0,255], 'data.fatigue':[0,255], 'data.soul':[0,255],

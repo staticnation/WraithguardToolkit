@@ -16,7 +16,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
+- **Ghidra notes still to act on:** `r18.md` (Enchanting's and Alchemy's empty effects, the NPC form's sub-dialog
+  limits, the forms' field order), `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
   OpenMW's 4), `r20.md` (read Fog Depth Change Speed and Sun Glare Fader Max from the ini; `sunGlare` is not drawn),
   `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; feed the AI
   each NPC's race weight (RACE RADT, by sex), item weights and Strength, so the walk divisor and the
@@ -111,11 +112,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 - **Wait for G7:** his compiler goes into the tes3 crate; then drop our MWEdit port (`editcore::mwscript`) after
   running both on `MwEditScriptTest.esp`.
-- Mark the scripts a patch recompiled; never recompile one it did not change.
-- Checker warnings from morromod.htm (the page itself was not read) that `check.rs` still lacks: a missing
-  `mycompanion.` on a companion's `Set`/`Mod`; `RemoteLocalVar` in targeted scripts; a region name given to
-  `PositionCell` (needs the cell and region lists). Their exact rules are not known. (Done: actor-only `Set`/`Mod`
-  on a non-actor reference, `ref.var` without a script, a function after `Choice`.)
+- A region name given to `PositionCell`: the game looks for a cell of that name and silently does nothing
+  (`cs-ghidra/r15.md`); the checker needs the cell and region lists to warn. (`mycompanion.` and `RemoteLocalVar`
+  are modder conventions, not engine rules; the CS recompiles a script only when it is edited, as Wraithguard does.)
 
 ## Release and CI
 

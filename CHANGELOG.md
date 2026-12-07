@@ -391,6 +391,8 @@
   start script calling a function that needs a reference with no `ref->`. Nesting now warns at the 11th level, where
   the CS refuses (it was the 10th); the 20-`elseif` warning is softer (the game has no limit); a reference with no
   placed object says the whole script stops working.
+  Also (`r15.md`): `set a to a-1` (the CS reads `a-1` as one word and refuses it; `a - 1` is fine), `(player->`
+  with the parenthesis glued on (misread), and a `;` comment before a lone CR.
 - **The Preview runs MWScript as the game does** (`73_wg_scripts.js`; `r12.md`). A script that errors is dead for
   the session, for every reference using it; division by zero kills it; int/int arithmetic truncates and a
   function's result is a float; floats are 32-bit (`set f to 0.1` then `f == 0.1` is false); shorts wrap at 16 bits
@@ -423,6 +425,17 @@
   OpenMW's); land fog depth ramps between night and day over Fog Depth Change Speed from sunrise and sunset;
   underwater fog follows the game's four fixed anchors. `sky_timing.test.js` (new). The ini's Fog Depth Change
   Speed and Sun Glare Fader Max are not read yet (the game's defaults are used).
+- **Verify and the record forms follow what the CS and the game accept** (`verify.rs`, `50_wg_editor_build.js`,
+  `50_wg_editor_record.js`, `53_wg_record_forms.js`; `r17.md`, `r18.md`, `r19.md`). Now warnings, not errors: a class
+  with an attribute or skill twice (both log "contains invalid data" and load it), a leveled-list entry with no id
+  (both drop it), a race's height or weight out of range, a spell with no effects, a magnitude maximum below its
+  minimum (the game's spell-making menu refuses it, the CS does not). Now info, a new level Verify draws apart:
+  missing class, race and birthsign descriptions, and the required globals, which the game creates at startup
+  (Day 17, DaysPassed 1, GameHour 12, Month 7; PCRace is never required). Enchantment over capacity says it is the
+  player's enchanting rule. A sound's `.mp3` twin is looked for only under a `vo` folder, first, as the game does.
+  The forms take the CS's clamps: weapon damage minimum 0 and maximum 1 up, kept in order as you type; NPC level
+  0-65535; the unconfirmed 0-255 marks on disposition, reputation, rank, gold, health and AI are gone. A missing
+  icon previews as `Icons\Default Icon.tga`.
 - **Actors and the first-person body** (`77_wg_ai.js`, `71_wg_walk.js`; `r16.md`). An actor over its capacity
   (fEncumbranceStrMult x Strength) stops; an NPC's walk is divided by its race's weight; a guard fights a werewolf,
   or a creature fighting an NPC, at 100; iWereWolfFightMod; a flyer's height comes off the fight distance; a

@@ -7,8 +7,8 @@
 //! would write it and checked: ids named that nothing defines, leveled lists, scripts
 //! that do not compile, responses that lost their place, journals, path grids (and an
 //! exterior's points under the land), the per-type checks, an item's enchantment against
-//! what it can carry, and the globals every game needs. Each finding is `{level, check,
-//! tag, id, path, message}`, `level` `error` (the game trips on it) or `warning`.
+//! what it can carry, and the globals the game creates when no plugin does. Each finding is `{level, check,
+//! tag, id, path, message}`, `level` `error` (the game trips on it), `warning` or `info` (a note: neither program objects).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -149,8 +149,11 @@ pub fn object_tags() -> Vec<&'static str> {
     v
 }
 
-/// Globals every game needs (OpenMW-CS's mandatory ids).
-pub const REQUIRED_GLOBALS: [&str; 5] = ["Day", "DaysPassed", "GameHour", "Month", "PCRace"];
+/// Globals Morrowind.exe creates at startup when no plugin defines them, with the value it gives each
+/// (`FUN_0040e920`, `cs-ghidra/r18.md` 2): name, type, default. The Construction Set checks none of them.
+/// `PCRace` is not one (nothing creates or requires it). The game makes four more (Year 427, TimeScale 30.0,
+/// CharGenState 0, MonthsToRespawn 1) that Verify has never named.
+pub const REQUIRED_GLOBALS: [(&str, &str, &str); 4] = [("Day", "short", "17"), ("DaysPassed", "short", "1"), ("GameHour", "float", "12.0"), ("Month", "short", "7")];
 
 /// What a dialogue filter's `id` names, by its type.
 fn filter_tags(kind: &str) -> Option<Vec<&'static str>> {
@@ -328,7 +331,14 @@ pub fn leveled(tag: &str, key: &str, record_type: &str, record: &Value) -> Vec<V
     for (i, entry) in entries.iter().enumerate() {
         let name = entry.as_array().and_then(|e| e.first()).and_then(Value::as_str);
         if name.is_none_or(|n| n.trim().is_empty()) {
-            out.push(finding("error", "Leveled list", tag, key, &format!("{field}.{i}"), "an entry with no id".into()));
+            out.push(finding(
+                "warning",
+                "Leveled list",
+                tag,
+                key,
+                &format!("{field}.{i}"),
+                "an entry with no id: the Construction Set and the game both log \"Unable to locate\" for it and drop the entry, then load the list".into(),
+            ));
         }
     }
     out
@@ -475,6 +485,15 @@ pub(crate) fn has_flag(record: &Value, path: &str, name: &str) -> bool {
     v.to_uppercase().replace(' ', "").split('|').any(|f| f == name.to_uppercase())
 }
 
+/// Whether a path under `sound/` has a `vo` folder (a path segment before the file name, any casing), the
+/// ones the game plays as `.mp3`.
+fn is_voice_path(path: &str) -> bool {
+    let norm = path.replace('\\', "/").to_lowercase();
+    let mut parts: Vec<&str> = norm.split('/').collect();
+    parts.pop();
+    parts.contains(&"vo")
+}
+
 /// The VFS paths an asset field may be (a texture's `.dds` too).
 fn asset_paths(prefix: &str, path: &str) -> Vec<String> {
     let rel = path.trim().replace('\\', "/").to_lowercase();
@@ -484,9 +503,11 @@ fn asset_paths(prefix: &str, path: &str) -> Vec<String> {
         let stem = full.rsplit_once('.').map_or(full.as_str(), |(s, _)| s);
         out.push(format!("{stem}.dds"));
     }
-    // The game plays a `.wav` nothing supplies as its `.mp3` (the voice files ship so).
-    if prefix == "sound/" && let Some(stem) = full.strip_suffix(".wav") {
-        out.push(format!("{stem}.mp3"));
+    // Morrowind.exe rewrites a `.wav` under a `vo` folder (any casing) to `.mp3` and tries that first,
+    // then the `.wav` (`cs-ghidra/r19.md` 2); any other sound path is opened as named. It reads loose
+    // files only; the check here also counts what an archive supplies.
+    if prefix == "sound/" && is_voice_path(&full) && let Some(stem) = full.strip_suffix(".wav") {
+        out.insert(0, format!("{stem}.mp3"));
     }
     out
 }
@@ -659,7 +680,7 @@ pub fn record_checks(
             if let (Some(lo), Some(hi)) = (lo, hi)
                 && hi < lo
             {
-                add("error", &format!("effects.{k}"), format!("the maximum magnitude {hi} is below the minimum {lo}: the Construction Set refuses it"));
+                add("warning", &format!("effects.{k}"), format!("the maximum magnitude {hi} is below the minimum {lo}: the Construction Set and the game load it (the Construction Set's dialog only keeps the two boxes in step while typing, and the game's spell-making menu is what refuses it)"));
             }
         }
     }
@@ -672,7 +693,7 @@ pub fn record_checks(
     match record_type {
         "Class" => {
             if same(data.get("attribute1"), data.get("attribute2")) {
-                add("error", "data.attribute2", "the same attribute is listed twice".into());
+                add("warning", "data.attribute2", format!("the same attribute is listed twice: the Construction Set warns \"Class {key} contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"));
             }
             let mut skills: Vec<Value> = Vec::new();
             for k in ["major", "minor"] {
@@ -683,10 +704,10 @@ pub fn record_checks(
                 }
             }
             for t in twice(&skills) {
-                add("error", "data", format!("{t} is listed twice among the skills"));
+                add("warning", "data", format!("{t} is listed twice among the skills: the Construction Set warns \"Class {key} contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"));
             }
             if has_flag(record, "data.flags", "PLAYABLE") && txt("description").is_empty() {
-                add("warning", "description", "a playable class has no description".into());
+                add("info", "description", "a playable class has no description: neither the Construction Set nor the game requires one".into());
             }
         }
         "Faction" => {
@@ -701,16 +722,16 @@ pub fn record_checks(
         }
         "Race" => {
             if txt("description").is_empty() {
-                add("warning", "description", "the description is missing".into());
+                add("info", "description", "the description is missing: neither the Construction Set nor the game requires one".into());
             }
             let list = |k: &str| data.get(k).filter(|v| truthy(v)).and_then(Value::as_array).cloned().unwrap_or_else(|| vec![json!(1), json!(1)]);
             for (sex, i) in [("male", 0), ("female", 1)] {
                 let (height, weight) = (list("height"), list("weight"));
                 if i < height.len() && num(&height[i]) <= 0.0 {
-                    add("error", "data.height", format!("the {sex} height is not above 0"));
+                    add("warning", "data.height", format!("the {sex} height is not above 0: neither the Construction Set nor the game refuses it, but the game scales the race's NPCs by it, so they would have no size"));
                 }
                 if i < weight.len() && num(&weight[i]) < 0.0 {
-                    add("error", "data.weight", format!("the {sex} weight is below 0"));
+                    add("warning", "data.weight", format!("the {sex} weight is below 0: neither the Construction Set nor the game refuses it"));
                 }
             }
         }
@@ -726,7 +747,7 @@ pub fn record_checks(
         }
         "Birthsign" => {
             if txt("description").is_empty() {
-                add("warning", "description", "the description is missing".into());
+                add("info", "description", "the description is missing: neither the Construction Set nor the game requires one".into());
             }
             asset(&mut add, "texture", "textures/", true);
         }
@@ -786,7 +807,10 @@ pub fn record_checks(
         _ => {}
     }
     if ["Spell", "Enchanting", "Alchemy"].contains(&record_type) && !record.get("effects").is_some_and(truthy) {
-        add("error", "effects", "no magic effects".into());
+        // The Construction Set's spell dialog accepts a spell with no effects (`cs-ghidra/r18.md` 3); its
+        // enchanting and alchemy dialogs were not read, so those stay errors.
+        let level = if record_type == "Spell" { "warning" } else { "error" };
+        add(level, "effects", "no magic effects".into());
     }
     if record_type == "Enchanting" {
         let int = |k: &str| data.get(k).filter(|v| truthy(v)).map_or(0, |v| num(v).trunc() as i64);
@@ -824,7 +848,11 @@ pub fn enchant_capacity(tag: &str, key: &str, record: &Value, cost: Option<i64>,
             tag,
             key,
             "enchanting",
-            format!("its enchantment costs {cost}; the item carries {capacity} ({} points x fEnchantmentMult {})", g(points), g(mult)),
+            format!(
+                "its enchantment costs {cost}; the item carries {capacity} ({} points x fEnchantmentMult {}): the player's enchanting menu will not enchant past that, but the Construction Set and the game load and use an item enchanted beyond it",
+                g(points),
+                g(mult)
+            ),
         )];
     }
     Vec::new()
@@ -1067,12 +1095,15 @@ pub fn npc_twice(placed: &[PlacedNpc]) -> Vec<Value> {
     out
 }
 
-/// The globals every game needs, missing from the load order and the patch.
+/// The globals the game creates itself, missing from the load order and the patch: a note, since the game
+/// makes each with its default at startup and the Construction Set does not look for them.
 pub fn required_ids(exists: &dyn Fn(&[&str], &str) -> bool) -> Vec<Value> {
     REQUIRED_GLOBALS
         .iter()
-        .filter(|n| !exists(&["GLOB"], n))
-        .map(|n| finding("error", "Required ID", "GLOB", n, "", format!("the global {n} every game needs is missing")))
+        .filter(|(n, _, _)| !exists(&["GLOB"], n))
+        .map(|(n, ty, default)| {
+            finding("info", "Required ID", "GLOB", n, "", format!("no plugin defines the global {n}: Morrowind.exe creates it at startup ({ty}, {default}); the Construction Set does not look for it"))
+        })
         .collect()
 }
 
@@ -2416,5 +2447,103 @@ mod land_scale_tests {
         assert!(str_of(&f["message"]).contains("no height data"), "{f}");
         assert!(land_loses_heights("(1, 1)", &none, false).is_none(), "nothing earlier to lose");
         assert!(land_loses_heights("(1, 1)", &with, true).is_none());
+    }
+}
+
+/// `cs-ghidra/r17.md`, `r18.md`, `r19.md`: Verify says what the Construction Set and the game do.
+#[cfg(test)]
+mod cs_alignment_tests {
+    use super::*;
+
+    fn levels(found: &[Value], path: &str) -> Vec<String> {
+        found.iter().filter(|f| str_of(&f["path"]).starts_with(path)).map(|f| str_of(&f["level"])).collect()
+    }
+
+    #[test]
+    fn a_class_with_a_repeated_attribute_or_skill_is_a_warning_citing_the_log() {
+        let class = json!({"name": "C", "data": {"attribute1": "Strength", "attribute2": "Strength", "major1": "Axe", "major2": "Axe", "minor1": "Block"}});
+        let found = record_checks("CLAS", "thief", "Class", &class, None, None, None);
+        assert_eq!(levels(&found, "data"), vec!["warning", "warning"], "{found:?}");
+        assert!(found.iter().all(|f| str_of(&f["message"]).contains("Class thief contains invalid data. Make sure all attributes and skills are unique.")), "{found:?}");
+    }
+
+    #[test]
+    fn descriptions_nobody_requires_are_notes() {
+        let class = json!({"name": "C", "data": {"flags": "PLAYABLE"}});
+        assert_eq!(levels(&record_checks("CLAS", "c", "Class", &class, None, None, None), "description"), vec!["info"]);
+        assert_eq!(levels(&record_checks("RACE", "r", "Race", &json!({"name": "R"}), None, None, None), "description"), vec!["info"]);
+        assert_eq!(levels(&record_checks("BSGN", "b", "Birthsign", &json!({"name": "B", "texture": ""}), None, None, None), "description"), vec!["info"]);
+    }
+
+    #[test]
+    fn a_race_height_or_weight_out_of_range_is_a_warning() {
+        let race = json!({"name": "R", "description": "d", "data": {"height": [0.0, 1.0], "weight": [1.0, -2.0]}});
+        let found = record_checks("RACE", "r", "Race", &race, None, None, None);
+        assert_eq!(levels(&found, "data.height"), vec!["warning"], "{found:?}");
+        assert_eq!(levels(&found, "data.weight"), vec!["warning"], "{found:?}");
+        assert!(found.iter().all(|f| f["level"] != "error"));
+    }
+
+    #[test]
+    fn a_leveled_entry_with_no_id_is_a_warning_the_programs_drop() {
+        let list = json!({"items": [["", 1], ["gold_001", 2]]});
+        let found = leveled("LEVI", "l", "LeveledItem", &list);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["level"], "warning");
+        assert!(str_of(&found[0]["message"]).contains("drop"));
+    }
+
+    #[test]
+    fn a_magnitude_range_upside_down_is_a_warning_that_does_not_say_the_cs_refuses_it() {
+        let spell = json!({"name": "S", "effects": [{"min_magnitude": 9, "max_magnitude": 3}]});
+        let found = record_checks("SPEL", "s", "Spell", &spell, None, None, None);
+        assert_eq!(levels(&found, "effects.0"), vec!["warning"], "{found:?}");
+        assert!(!found.iter().any(|f| str_of(&f["message"]).contains("Set refuses it")), "{found:?}");
+    }
+
+    #[test]
+    fn a_spell_with_no_effects_is_a_warning() {
+        let found = record_checks("SPEL", "s", "Spell", &json!({"name": "S"}), None, None, None);
+        assert_eq!(levels(&found, "effects"), vec!["warning"], "{found:?}");
+    }
+
+    #[test]
+    fn over_capacity_is_the_players_menu_rule() {
+        let item = json!({"data": {"enchantment": 10}});
+        let found = enchant_capacity("WEAP", "w", &item, Some(500), Some(10.0));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["level"], "warning");
+        assert!(str_of(&found[0]["message"]).contains("enchanting menu"), "{found:?}");
+        assert!(str_of(&found[0]["message"]).contains("load and use"));
+    }
+
+    #[test]
+    fn missing_globals_are_notes_with_the_games_defaults_and_pcrace_is_not_one() {
+        let none = |_: &[&str], _: &str| false;
+        let found = required_ids(&none);
+        assert_eq!(found.len(), 4);
+        assert!(found.iter().all(|f| f["level"] == "info"));
+        assert!(!found.iter().any(|f| f["id"] == "PCRace"));
+        let hour = found.iter().find(|f| f["id"] == "GameHour").unwrap();
+        assert!(str_of(&hour["message"]).contains("float, 12.0"), "{hour}");
+        let all = |_: &[&str], _: &str| true;
+        assert!(required_ids(&all).is_empty());
+    }
+
+    #[test]
+    fn the_mp3_twin_is_for_voice_folders_only_and_comes_first() {
+        assert_eq!(asset_paths("sound/", "Vo\\d\\m\\Hlo.wav"), vec!["sound/vo/d/m/hlo.mp3", "sound/vo/d/m/hlo.wav"]);
+        assert_eq!(asset_paths("sound/", "VO/x.WAV")[0], "sound/vo/x.mp3");
+        assert_eq!(asset_paths("sound/", "Fx\\quiet.wav"), vec!["sound/fx/quiet.wav"]);
+        // `vo` must be a folder, not a part of a name.
+        assert_eq!(asset_paths("sound/", "fx\\vo.wav"), vec!["sound/fx/vo.wav"]);
+        assert_eq!(asset_paths("sound/", "fx\\ivo\\a.wav"), vec!["sound/fx/ivo/a.wav"]);
+        // A named `.mp3` is opened as it is.
+        assert_eq!(asset_paths("sound/", "vo\\a.mp3"), vec!["sound/vo/a.mp3"]);
+        // A non-voice sound with only an mp3 twin is not found.
+        let have = |p: &str| p == "sound/fx/quiet.mp3";
+        let rec = json!({"sound_path": "Fx\\quiet.wav"});
+        let found = record_checks("SOUN", "q", "Sound", &rec, Some(&have), None, None);
+        assert_eq!(found.len(), 1, "{found:?}");
     }
 }

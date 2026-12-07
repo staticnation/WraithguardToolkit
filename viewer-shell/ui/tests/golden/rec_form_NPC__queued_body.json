@@ -447,11 +447,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.rank",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -710,11 +707,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.disposition",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -749,11 +743,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.reputation",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -788,11 +779,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.gold",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -945,11 +933,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.fight",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -984,11 +969,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.flee",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -1023,11 +1005,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.alarm",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -1062,11 +1041,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.hello",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2485,11 +2461,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.rank",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2621,11 +2594,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.disposition",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2689,11 +2659,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.reputation",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2757,11 +2724,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.gold",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2877,11 +2841,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.fight",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -2945,11 +2906,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.flee",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -3013,11 +2971,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.alarm",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "any",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -3081,11 +3036,8 @@
               "a": {
                "class": "fld",
                "data-path": "ai_data.hello",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {

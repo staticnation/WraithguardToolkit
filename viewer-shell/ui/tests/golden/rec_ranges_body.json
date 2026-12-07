@@ -292,11 +292,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.rank",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -391,13 +388,10 @@
              {
               "t": "input",
               "a": {
-               "class": "bad fld",
+               "class": "fld",
                "data-path": "data.gold",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "Out of range: the Construction Set keeps this between 0 and 255 and changes it when it saves",
                "type": "number"
               },
               "p": {
@@ -757,11 +751,8 @@
               "a": {
                "class": "fld",
                "data-path": "data.rank",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 255",
                "type": "number"
               },
               "p": {
@@ -801,13 +792,10 @@
              {
               "t": "input",
               "a": {
-               "class": "bad fld",
+               "class": "fld",
                "data-path": "data.gold",
-               "max": "255",
-               "min": "0",
                "spellcheck": "false",
                "step": "1",
-               "title": "Out of range: the Construction Set keeps this between 0 and 255 and changes it when it saves",
                "type": "number"
               },
               "p": {

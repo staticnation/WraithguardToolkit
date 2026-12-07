@@ -158,10 +158,11 @@ Object.assign(WgEditor, {
     const body=d.querySelector('#edVerBody'), only=d.querySelector('#edVerCheck').value;
     const rows=v.findings.filter(f=>!only || f.check===only);
     const errs=v.findings.filter(f=>f.level==='error').length;
+    const notes=v.findings.filter(f=>f.level==='info').length;   // notes: what neither program objects to
     // A placed copy or a new record is not checked, so a patch of only those has none to check.
     const tx=x=>x==null? '' : String(x);   // what escHtml(x) showed: nothing for a missing value
     const headText=(v.checked? v.checked+' record'+(v.checked===1?'':'s')+' checked' : 'No edited records to check (placed copies and new records are not checked)')+': '+
-      (v.findings.length? errs+' error'+(errs===1?'':'s')+', '+(v.findings.length-errs)+' warning'+(v.findings.length-errs===1?'':'s') : 'nothing found');
+      (v.findings.length? errs+' error'+(errs===1?'':'s')+', '+(v.findings.length-errs-notes)+' warning'+(v.findings.length-errs-notes===1?'':'s')+(notes? ', '+notes+' note'+(notes===1?'':'s') : '') : 'nothing found');
     // A land border the patch opened can be mended: the cell takes its neighbour's border
     // (`editLandMend`).
     const torn=f=>f.tag==='LAND' && /^the border with /.test(String(f.message||''));
@@ -173,7 +174,7 @@ Object.assign(WgEditor, {
       wgEl('table', {class:'edVerTable'},
         wgEl('thead', null, wgEl('tr', null, wgEl('th'), wgEl('th', null, 'Check'), wgEl('th', null, 'Record'), wgEl('th', null, 'Field'), wgEl('th', null, 'What is wrong'))),
         wgEl('tbody', null, rows.map((f,i)=>wgEl('tr', {'data-i':i, class:tx(f.level), title:'Double-click: open '+tx(f.id)},
-          wgEl('td', null, f.level==='error'? '✖' : '⚠'),
+          wgEl('td', null, f.level==='error'? '✖' : f.level==='info'? 'ℹ' : '⚠'),
           wgEl('td', null, tx(f.check)),
           wgEl('td', null, (this.NAMES[f.tag]||f.tag)+' '+f.id),
           wgEl('td', null, tx(f.path)),

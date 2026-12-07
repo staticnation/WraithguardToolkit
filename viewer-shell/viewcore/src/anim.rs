@@ -260,6 +260,10 @@ pub fn layout_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 
 /// where the chosen source has the group, the group in the others; where the slot played the idle
 /// (it named none, or none has it), their idles. [`layout_filled`] takes the bones the chosen
 /// source does not key from them.
+///
+/// This filling is OpenMW's behavior, not Morrowind.exe's: vanilla binds each animation group to one
+/// source model and leaves a bone that source does not key undriven (it keeps whatever was last written;
+/// there is no base pose, loop or hold; `cs-ghidra/r19.md` 3). Kept because mods target OpenMW.
 pub fn fills_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4], slots: &[Slot; 4]) -> [Vec<(usize, (f32, f32))>; 4] {
     let mut out: [Vec<(usize, (f32, f32))>; 4] = Default::default();
     for (k, (w, s)) in windows.iter().zip(slots.iter()).enumerate() {
@@ -278,6 +282,9 @@ pub fn fills_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4
 /// first of `fills` ([`fills_over`]) that keys it - a creature's `.kf` that keys a few of the
 /// bones a group moves keeps the base's keys for the rest, instead of leaving them in the rest
 /// pose. A filled bone's keys are the other source's window, on the band's clock.
+///
+/// Filling an unkeyed bone from the base is OpenMW's behavior; vanilla Morrowind leaves it undriven
+/// (see [`fills_over`]).
 pub fn layout_filled(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4], fills: &[Vec<(usize, (f32, f32))>; 4]) -> Option<KfSequence> {
     if windows.iter().all(|w| w.is_none()) {
         return None;

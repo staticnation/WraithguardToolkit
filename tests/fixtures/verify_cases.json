@@ -1031,16 +1031,7 @@
    "expect": {
     "results": [
      {
-      "findings": [
-       {
-        "level": "error",
-        "check": "Required ID",
-        "tag": "GLOB",
-        "id": "PCRace",
-        "path": "",
-        "message": "the global PCRace every game needs is missing"
-       }
-      ],
+      "findings": [],
       "checked": 0
      },
      "ok",
@@ -1111,52 +1102,52 @@
         "message": "spells.0 names missing_spell, which no plugin defines (SPEL)"
        },
        {
-        "level": "warning",
+        "level": "info",
         "check": "Race",
         "tag": "RACE",
         "id": "Dark Elf",
         "path": "description",
-        "message": "the description is missing"
+        "message": "the description is missing: neither the Construction Set nor the game requires one"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Race",
         "tag": "RACE",
         "id": "Dark Elf",
         "path": "data.height",
-        "message": "the female height is not above 0"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data.attribute2",
-        "message": "the same attribute is listed twice"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data",
-        "message": "Mercantile is listed twice among the skills"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data",
-        "message": "None is listed twice among the skills"
+        "message": "the female height is not above 0: neither the Construction Set nor the game refuses it, but the game scales the race's NPCs by it, so they would have no size"
        },
        {
         "level": "warning",
         "check": "Class",
         "tag": "CLAS",
         "id": "Trader",
+        "path": "data.attribute2",
+        "message": "the same attribute is listed twice: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "warning",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
+        "path": "data",
+        "message": "Mercantile is listed twice among the skills: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "warning",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
+        "path": "data",
+        "message": "None is listed twice among the skills: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "info",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
         "path": "description",
-        "message": "a playable class has no description"
+        "message": "a playable class has no description: neither the Construction Set nor the game requires one"
        },
        {
         "level": "error",
@@ -1167,12 +1158,12 @@
         "message": "items.2.0 names nothing_here, which no plugin defines (ALCH/APPA/ARMO/BOOK/CLOT/INGR/LIGH/LOCK/MISC/PROB/REPA/WEAP/LEVI)"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Leveled list",
         "tag": "LEVI",
         "id": "lvl_a",
         "path": "items.1",
-        "message": "an entry with no id"
+        "message": "an entry with no id: the Construction Set and the game both log \"Unable to locate\" for it and drop the entry, then load the list"
        },
        {
         "level": "warning",
@@ -1204,7 +1195,7 @@
         "tag": "WEAP",
         "id": "sword",
         "path": "enchanting",
-        "message": "its enchantment costs 50; the item carries 25 (10 points x fEnchantmentMult 2.5)"
+        "message": "its enchantment costs 50; the item carries 25 (10 points x fEnchantmentMult 2.5): the player's enchanting menu will not enchant past that, but the Construction Set and the game load and use an item enchanted beyond it"
        },
        {
         "level": "error",
@@ -1263,7 +1254,7 @@
         "message": "a skin part with no race"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Spell",
         "tag": "SPEL",
         "id": "sp",
@@ -1396,52 +1387,52 @@
         "message": "spells.0 names missing_spell, which no plugin defines (SPEL)"
        },
        {
-        "level": "warning",
+        "level": "info",
         "check": "Race",
         "tag": "RACE",
         "id": "Dark Elf",
         "path": "description",
-        "message": "the description is missing"
+        "message": "the description is missing: neither the Construction Set nor the game requires one"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Race",
         "tag": "RACE",
         "id": "Dark Elf",
         "path": "data.height",
-        "message": "the female height is not above 0"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data.attribute2",
-        "message": "the same attribute is listed twice"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data",
-        "message": "Mercantile is listed twice among the skills"
-       },
-       {
-        "level": "error",
-        "check": "Class",
-        "tag": "CLAS",
-        "id": "Trader",
-        "path": "data",
-        "message": "None is listed twice among the skills"
+        "message": "the female height is not above 0: neither the Construction Set nor the game refuses it, but the game scales the race's NPCs by it, so they would have no size"
        },
        {
         "level": "warning",
         "check": "Class",
         "tag": "CLAS",
         "id": "Trader",
+        "path": "data.attribute2",
+        "message": "the same attribute is listed twice: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "warning",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
+        "path": "data",
+        "message": "Mercantile is listed twice among the skills: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "warning",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
+        "path": "data",
+        "message": "None is listed twice among the skills: the Construction Set warns \"Class Trader contains invalid data. Make sure all attributes and skills are unique.\" and the game logs the same; both load the class"
+       },
+       {
+        "level": "info",
+        "check": "Class",
+        "tag": "CLAS",
+        "id": "Trader",
         "path": "description",
-        "message": "a playable class has no description"
+        "message": "a playable class has no description: neither the Construction Set nor the game requires one"
        },
        {
         "level": "error",
@@ -1452,12 +1443,12 @@
         "message": "items.2.0 names nothing_here, which no plugin defines (ALCH/APPA/ARMO/BOOK/CLOT/INGR/LIGH/LOCK/MISC/PROB/REPA/WEAP/LEVI)"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Leveled list",
         "tag": "LEVI",
         "id": "lvl_a",
         "path": "items.1",
-        "message": "an entry with no id"
+        "message": "an entry with no id: the Construction Set and the game both log \"Unable to locate\" for it and drop the entry, then load the list"
        },
        {
         "level": "warning",
@@ -1489,7 +1480,7 @@
         "tag": "WEAP",
         "id": "sword",
         "path": "enchanting",
-        "message": "its enchantment costs 50; the item carries 25 (10 points x fEnchantmentMult 2.5)"
+        "message": "its enchantment costs 50; the item carries 25 (10 points x fEnchantmentMult 2.5): the player's enchanting menu will not enchant past that, but the Construction Set and the game load and use an item enchanted beyond it"
        },
        {
         "level": "warning",
@@ -1532,7 +1523,7 @@
         "message": "a skin part with no race"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Spell",
         "tag": "SPEL",
         "id": "sp",
@@ -1972,44 +1963,36 @@
      {
       "findings": [
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "Day",
         "path": "",
-        "message": "the global Day every game needs is missing"
+        "message": "no plugin defines the global Day: Morrowind.exe creates it at startup (short, 17); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "DaysPassed",
         "path": "",
-        "message": "the global DaysPassed every game needs is missing"
+        "message": "no plugin defines the global DaysPassed: Morrowind.exe creates it at startup (short, 1); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "GameHour",
         "path": "",
-        "message": "the global GameHour every game needs is missing"
+        "message": "no plugin defines the global GameHour: Morrowind.exe creates it at startup (float, 12.0); the Construction Set does not look for it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Required ID",
         "tag": "GLOB",
         "id": "Month",
         "path": "",
-        "message": "the global Month every game needs is missing"
-       },
-       {
-        "level": "error",
-        "check": "Required ID",
-        "tag": "GLOB",
-        "id": "PCRace",
-        "path": "",
-        "message": "the global PCRace every game needs is missing"
+        "message": "no plugin defines the global Month: Morrowind.exe creates it at startup (short, 7); the Construction Set does not look for it"
        },
        {
         "level": "warning",

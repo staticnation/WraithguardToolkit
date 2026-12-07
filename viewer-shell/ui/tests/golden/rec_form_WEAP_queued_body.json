@@ -714,8 +714,11 @@
                 "a": {
                  "class": "fld",
                  "data-path": "data.chop_min",
+                 "max": "2147483647",
+                 "min": "0",
                  "spellcheck": "false",
                  "step": "any",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -734,10 +737,10 @@
                  "class": "fld",
                  "data-path": "data.chop_max",
                  "max": "2147483647",
-                 "min": "0",
+                 "min": "1",
                  "spellcheck": "false",
                  "step": "1",
-                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "title": "The Construction Set keeps this between 1 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -766,8 +769,11 @@
                 "a": {
                  "class": "fld",
                  "data-path": "data.slash_min",
+                 "max": "2147483647",
+                 "min": "0",
                  "spellcheck": "false",
                  "step": "any",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -786,10 +792,10 @@
                  "class": "fld",
                  "data-path": "data.slash_max",
                  "max": "2147483647",
-                 "min": "0",
+                 "min": "1",
                  "spellcheck": "false",
                  "step": "1",
-                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "title": "The Construction Set keeps this between 1 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -818,8 +824,11 @@
                 "a": {
                  "class": "fld",
                  "data-path": "data.thrust_min",
+                 "max": "2147483647",
+                 "min": "0",
                  "spellcheck": "false",
                  "step": "any",
+                 "title": "The Construction Set keeps this between 0 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -838,10 +847,10 @@
                  "class": "fld",
                  "data-path": "data.thrust_max",
                  "max": "2147483647",
-                 "min": "0",
+                 "min": "1",
                  "spellcheck": "false",
                  "step": "1",
-                 "title": "The Construction Set keeps this between 0 and 2147483647",
+                 "title": "The Construction Set keeps this between 1 and 2147483647",
                  "type": "number"
                 },
                 "p": {
@@ -2139,8 +2148,11 @@
               "a": {
                "class": "fld",
                "data-path": "data.chop_min",
+               "max": "2147483647",
+               "min": "0",
                "spellcheck": "false",
                "step": "any",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
                "type": "number"
               },
               "p": {
@@ -2205,10 +2217,10 @@
                "class": "fld",
                "data-path": "data.chop_max",
                "max": "2147483647",
-               "min": "0",
+               "min": "1",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "title": "The Construction Set keeps this between 1 and 2147483647",
                "type": "number"
               },
               "p": {
@@ -2272,8 +2284,11 @@
               "a": {
                "class": "fld",
                "data-path": "data.slash_min",
+               "max": "2147483647",
+               "min": "0",
                "spellcheck": "false",
                "step": "any",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
                "type": "number"
               },
               "p": {
@@ -2338,10 +2353,10 @@
                "class": "fld",
                "data-path": "data.slash_max",
                "max": "2147483647",
-               "min": "0",
+               "min": "1",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "title": "The Construction Set keeps this between 1 and 2147483647",
                "type": "number"
               },
               "p": {
@@ -2405,8 +2420,11 @@
               "a": {
                "class": "fld",
                "data-path": "data.thrust_min",
+               "max": "2147483647",
+               "min": "0",
                "spellcheck": "false",
                "step": "any",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
                "type": "number"
               },
               "p": {
@@ -2471,10 +2489,10 @@
                "class": "fld",
                "data-path": "data.thrust_max",
                "max": "2147483647",
-               "min": "0",
+               "min": "1",
                "spellcheck": "false",
                "step": "1",
-               "title": "The Construction Set keeps this between 0 and 2147483647",
+               "title": "The Construction Set keeps this between 1 and 2147483647",
                "type": "number"
               },
               "p": {

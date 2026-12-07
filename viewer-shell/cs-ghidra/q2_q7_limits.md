@@ -35,7 +35,7 @@ Load-time warnings (not typing limits): "The name for NPC '%s' exceeds 23 charac
 ## Q2 numeric ranges
 
 One clamp helper FUN_0046b180(hwnd, controlId, min, max) (thunk 0x4044c6): reads the control's integer; non-number reads as 0; silently clamps to [min,max]; no message. Calls found (24):
-- NPC dialog (FUN_00423060): control 0x427 clamped 0..65535 (level); every other numeric control (attributes, skills, AI Hello/Fight/Flee/Alarm, disposition, reputation, rank, etc.) clamped **0..255**. So AI ratings are **0..255 in the CS dialog, not 0..100**.
+- NPC dialog (FUN_00423060): control 0x427 clamped 0..65535 (level) and the eight attribute controls 0x640-0x647 clamped 0..255 (r18.md 3). Those are the only two clamps the NPC procedure makes; skills, AI Hello/Fight/Flee/Alarm, disposition, reputation and rank are in sub-dialogs not read, so their limits are **unconfirmed** (an earlier version of this note said every NPC numeric control was 0..255; that was wrong).
 - Creature dialog (FUN_00425560): stats 0..255; paired min/max damage controls 0..2147483647 (min/max coupled: editing one reads its +/-3 partner).
 - Faction (FUN_004270b0): reaction (0x3e9) -128..128; 0x4a7, 0x4a8, 0x4aa, 0x4ab 0..255; 0x4a9 (rank cost-type value) 0..2147483647.
 - Object dialog (FUN_0041afd0): value/health/quality/etc. 0..2147483647; one field 1..2147483647 (minimum 1). Weight is float, no clamp helper.
@@ -49,7 +49,7 @@ I did not find hard-coded limits for health/enchant points/weight beyond the hel
 ## Wraithguard comparison (Q2)
 - `50_wg_editor_record.js:530` new-id/copy box has maxlength 31: matches the generic limit but is **too loose for NPC, Creature and Container (23)**. Recommend: maxlength 23 when the type is Npc/Creature/Container.
 - `verify.rs:405-409`: warns when `name` (FNAM) of Npc/Creature is over 23. **Wrong field**: the CS compares the ID. Recommend: check `id` chars (> 23, add Container only if wanted, the CS dialog caps it but the load check string only exists for NPC and Creature), keep the "name" limit at 31 (typed) and drop the 23 check on name. The test at verify.rs:1059 should be changed to use a long id.
-- `53_wg_record_forms.js` has no per-field limits: add maxlength 31 on Name, Script, Icon and model path fields; numeric: NPC/Creature stats 0..255, level 0..65535, faction reaction -128..128, damage 0..2^31-1. Verify has none of these; add warnings (the CS clamps silently, so anything out of range is changed when the CS next saves).
+- `53_wg_record_forms.js` has no per-field limits: add maxlength 31 on Name, Script, Icon and model path fields; numeric: NPC attributes 0..255 (the rest of the NPC numbers unconfirmed), Creature stats 0..255, level 0..65535, faction reaction -128..128, damage 0..2^31-1. Verify has none of these; add warnings (the CS clamps silently, so anything out of range is changed when the CS next saves).
 - Verify has "the response is over 512": matches (infostring 512).
 
 ## Q7 path grid
@@ -74,7 +74,7 @@ Wraithguard: `verify.rs` path_grid (line 225) checks duplicates (matches), unlin
 ## Ranked recommendations
 1. `verify.rs:405`: the 23-char rule is on the **ID**, not the name; fix field and test.
 2. `50_wg_editor_record.js:530` (and new-record forms): maxlength 23 for Npc/Creature/Container IDs, 31 otherwise.
-3. Add 31-char limits for Name/Script/Icon/model in `53_wg_record_forms.js`, plus the 0..255 / 0..65535 / -128..128 numeric ranges (NPC/Creature stats and AI are 0..255, not 0..100).
+3. Add 31-char limits for Name/Script/Icon/model in `53_wg_record_forms.js`, plus the 0..255 / 0..65535 / -128..128 numeric ranges (NPC attributes are 0..255; NPC/Creature AI limits are unconfirmed).
 4. `verify.rs path_grid`: add the >2000 points warning and empty grid.
 5. Match the underground fix (+5 over land, remove when land <= 0) if Wraithguard ever repairs grids.
 6. Cosmetic: align column labels listed above.
