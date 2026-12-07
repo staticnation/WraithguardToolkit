@@ -1,0 +1,144 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "Where two or more plugins edit a cell's ground, show it as Merged Lands would build it: each plugin's edit kept where only it moved the ground, and a vertex two plugins both moved settled by the strategy - Overwrite (the later plugin), Ignore (the earlier), Resolve (the two blended towards the larger), Curvature (weighted by the shape each adds). Textures are never blended. Seam repair across cells is not previewed."
+    },
+    "c": [
+     "Ground"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "class": "fld",
+       "id": "wgLand"
+      },
+      "p": {
+       "value": ""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": true
+        },
+        "c": [
+         "Load order (last plugin wins)"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "overwrite",
+         "selected": false
+        },
+        "c": [
+         "Merged Lands: Overwrite"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "resolve",
+         "selected": false
+        },
+        "c": [
+         "Merged Lands: Resolve"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "ignore",
+         "selected": false
+        },
+        "c": [
+         "Merged Lands: Ignore"
+        ]
+       },
+       {
+        "t": "option",
+        "p": {
+         "value": "curvature",
+         "selected": false
+        },
+        "c": [
+         "Merged Lands: Curvature"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Mark contested"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "Mark the vertices two or more plugins both moved (red where the blend sits far from an edit)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgLandMarks",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgStats",
+   "id": "wgLandStats"
+  }
+ }
+]

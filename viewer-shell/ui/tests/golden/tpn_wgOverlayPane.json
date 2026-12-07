@@ -1,0 +1,405 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Path grids"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "The cells' path grids (PGRD): the points NPCs and creatures walk between, and the links between them"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvPathgrid",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Navmesh"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "OpenMW's navigation mesh (navmesh.db, built by openmw-navmeshtool): where actors can walk (green), swim (blue), open doors (orange) and the path grid links it was given (purple). Tiles built before the plugins moved, added or removed an object in them, or changed their land or water, are framed in red; the arcs are the links OpenMW adds through teleport doors as it plays. Read from beside openmw.cfg or OpenMW's user data folder"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvNavmesh",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgNavRow",
+   "hidden": "",
+   "id": "wgNavRow"
+  },
+  "c": [
+   {
+    "t": "select",
+    "a": {
+     "class": "fld",
+     "id": "wgNavAgent",
+     "title": "Which actor size's mesh to draw: OpenMW builds one per collision box"
+    },
+    "p": {
+     "value": ""
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgNavPick",
+     "title": "Choose the navmesh.db to read"
+    },
+    "c": [
+     "navmesh.db…"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "hint",
+     "id": "wgNavNote"
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Light radii"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "Each lit lamp's radius, in its color"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvLights",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Collision"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "The collision shape of every object in the loaded cells (its hull, or the drawn mesh where it has none)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvCollision",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Door links"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "A line from each door to where it leads, when that is in view; a post over doors that lead elsewhere"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvDoors",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "Editor markers"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "The Construction Set's markers the game does not draw - door and travel landing spots, north markers and the rest - as outlines (door and travel markers in R-Zero's replacements)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvMarkers",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "c": [
+     "NPC reach"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "class": "sw",
+       "title": "Round each NPC and creature: how close you must be to talk to it or activate it (iMaxActivateDist), and - larger - where it greets you (its AI Hello × iGreetDistanceMultiplier)"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgOvReach",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       {
+        "t": "span",
+        "a": {
+         "class": "tr"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgBtns"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgOvMeasure"
+    },
+    "c": [
+     "📏 Measure"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   "Overlays show through walls, fainter."
+  ]
+ }
+]

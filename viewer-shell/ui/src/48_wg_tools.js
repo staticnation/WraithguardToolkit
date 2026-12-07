@@ -87,25 +87,25 @@ const WgTools={
   },
 
   row(label, ctl, title){
-    return '<div class="row"><label'+(title? ' title="'+escHtml(title)+'"' : '')+'>'+label+'</label><div class="ctl">'+ctl+'</div></div>';
+    return wgEl('div',{class:'row'},wgEl('label',{title:title||null},label),wgEl('div',{class:'ctl'},ctl));
   },
-  sw(id, title){ return '<label class="sw"'+(title? ' title="'+escHtml(title)+'"' : '')+'><input type="checkbox" id="'+id+'"><span class="tr"></span></label>'; },
+  sw(id, title){ return wgEl('label',{class:'sw',title:title||null},wgEl('input',{type:'checkbox',id}),wgEl('span',{class:'tr'})); },
 
   buildPanes(){
     const rv=$('#wgReviewPane');
     if(rv){
-      rv.innerHTML=
-        this.row('Review mod','<select class="fld" id="wgRvMod"><option value="">None</option></select>',
-          'Mark what this plugin does to the loaded cells: what it placed (green) and what it changed (yellow). "Without it" shows the cells with the plugin left out of the load order: its changes undone (blue) and what it deleted or moved away back where it stood (red).')+
-        '<div class="wgBtns"><button class="btn sm pri" id="wgRvWith">With it</button><button class="btn sm" id="wgRvWithout">Without it</button></div>'+
-        '<div class="wgStats" id="wgRvStats"></div>'+
-        '<div class="wgBtns" title="Checks over the loaded cells">'+
-          '<button class="btn sm" data-chk="float" title="Objects standing clear of the ground or sunk into it - most often a landscape mod that moved the ground under another mod\'s objects">Floating / buried</button>'+
-          '<button class="btn sm" data-chk="dupes" title="The same object placed twice in the same spot">Duplicates</button>'+
-          '<button class="btn sm" data-chk="moved" title="References a later plugin moved from where their first plugin put them">Moved</button>'+
-          '<button class="btn sm" data-chk="missing" title="Meshes and textures the loaded cells ask for that the setup does not have">Missing files</button>'+
-          '<button class="btn sm" data-chk="clear" title="Clear the check">✕</button></div>'+
-        '<div class="wgStats" id="wgChkStats"></div><div class="wgList" id="wgChkList" hidden></div>';
+      wgSet(rv,
+        this.row('Review mod',wgEl('select',{class:'fld',id:'wgRvMod'},wgEl('option',{value:''},'None')),
+          'Mark what this plugin does to the loaded cells: what it placed (green) and what it changed (yellow). "Without it" shows the cells with the plugin left out of the load order: its changes undone (blue) and what it deleted or moved away back where it stood (red).'),
+        wgEl('div',{class:'wgBtns'},wgEl('button',{class:'btn sm pri',id:'wgRvWith'},'With it'),wgEl('button',{class:'btn sm',id:'wgRvWithout'},'Without it')),
+        wgEl('div',{class:'wgStats',id:'wgRvStats'}),
+        wgEl('div',{class:'wgBtns',title:'Checks over the loaded cells'},
+          wgEl('button',{class:'btn sm','data-chk':'float',title:'Objects standing clear of the ground or sunk into it - most often a landscape mod that moved the ground under another mod\'s objects'},'Floating / buried'),
+          wgEl('button',{class:'btn sm','data-chk':'dupes',title:'The same object placed twice in the same spot'},'Duplicates'),
+          wgEl('button',{class:'btn sm','data-chk':'moved',title:'References a later plugin moved from where their first plugin put them'},'Moved'),
+          wgEl('button',{class:'btn sm','data-chk':'missing',title:'Meshes and textures the loaded cells ask for that the setup does not have'},'Missing files'),
+          wgEl('button',{class:'btn sm','data-chk':'clear',title:'Clear the check'},'✕')),
+        wgEl('div',{class:'wgStats',id:'wgChkStats'}),wgEl('div',{class:'wgList',id:'wgChkList',hidden:true}));
       $('#wgRvMod').onchange=e=>{ this.review=e.target.value; this.without=false; this.syncReviewBtns(); this.reload(); };
       $('#wgRvWith').onclick=()=>{ if(!this.without) return; this.without=false; this.syncReviewBtns(); this.reload(); };
       $('#wgRvWithout').onclick=()=>{ if(this.without || !this.review) return; this.without=true; this.syncReviewBtns(); this.reload(); };
@@ -113,34 +113,34 @@ const WgTools={
     }
     const ld=$('#wgLandPane');
     if(ld){
-      ld.innerHTML=
-        this.row('Ground','<select class="fld" id="wgLand">'+
-          '<option value="">Load order (last plugin wins)</option>'+
-          '<option value="overwrite">Merged Lands: Overwrite</option>'+
-          '<option value="resolve">Merged Lands: Resolve</option>'+
-          '<option value="ignore">Merged Lands: Ignore</option>'+
-          '<option value="curvature">Merged Lands: Curvature</option></select>',
-          'Where two or more plugins edit a cell\'s ground, show it as Merged Lands would build it: each plugin\'s edit kept where only it moved the ground, and a vertex two plugins both moved settled by the strategy - Overwrite (the later plugin), Ignore (the earlier), Resolve (the two blended towards the larger), Curvature (weighted by the shape each adds). Textures are never blended. Seam repair across cells is not previewed.')+
-        this.row('Mark contested',this.sw('wgLandMarks','Mark the vertices two or more plugins both moved (red where the blend sits far from an edit)'))+
-        '<div class="wgStats" id="wgLandStats"></div>';
+      wgSet(ld,
+        this.row('Ground',wgEl('select',{class:'fld',id:'wgLand'},
+          wgEl('option',{value:''},'Load order (last plugin wins)'),
+          wgEl('option',{value:'overwrite'},'Merged Lands: Overwrite'),
+          wgEl('option',{value:'resolve'},'Merged Lands: Resolve'),
+          wgEl('option',{value:'ignore'},'Merged Lands: Ignore'),
+          wgEl('option',{value:'curvature'},'Merged Lands: Curvature')),
+          'Where two or more plugins edit a cell\'s ground, show it as Merged Lands would build it: each plugin\'s edit kept where only it moved the ground, and a vertex two plugins both moved settled by the strategy - Overwrite (the later plugin), Ignore (the earlier), Resolve (the two blended towards the larger), Curvature (weighted by the shape each adds). Textures are never blended. Seam repair across cells is not previewed.'),
+        this.row('Mark contested',this.sw('wgLandMarks','Mark the vertices two or more plugins both moved (red where the blend sits far from an edit)')),
+        wgEl('div',{class:'wgStats',id:'wgLandStats'}));
       $('#wgLand').onchange=e=>{ this.land=e.target.value; this.reload(); };
       $('#wgLandMarks').onchange=()=>this.landMarks();
     }
     const ov=$('#wgOverlayPane');
     if(ov){
-      ov.innerHTML=
-        this.row('Path grids',this.sw('wgOvPathgrid','The cells\' path grids (PGRD): the points NPCs and creatures walk between, and the links between them'))+
-        this.row('Navmesh',this.sw('wgOvNavmesh','OpenMW\'s navigation mesh (navmesh.db, built by openmw-navmeshtool): where actors can walk (green), swim (blue), open doors (orange) and the path grid links it was given (purple). Tiles built before the plugins moved, added or removed an object in them, or changed their land or water, are framed in red; the arcs are the links OpenMW adds through teleport doors as it plays. Read from beside openmw.cfg or OpenMW\'s user data folder'))+
-        '<div class="wgNavRow" id="wgNavRow" hidden><select class="fld" id="wgNavAgent" title="Which actor size\'s mesh to draw: OpenMW builds one per collision box"></select>'+
-          '<button class="btn sm" id="wgNavPick" title="Choose the navmesh.db to read">navmesh.db…</button>'+
-          '<div class="hint" id="wgNavNote"></div></div>'+
-        this.row('Light radii',this.sw('wgOvLights','Each lit lamp\'s radius, in its color'))+
-        this.row('Collision',this.sw('wgOvCollision','The collision shape of every object in the loaded cells (its hull, or the drawn mesh where it has none)'))+
-        this.row('Door links',this.sw('wgOvDoors','A line from each door to where it leads, when that is in view; a post over doors that lead elsewhere'))+
-        this.row('Editor markers',this.sw('wgOvMarkers','The Construction Set\'s markers the game does not draw - door and travel landing spots, north markers and the rest - as outlines (door and travel markers in R-Zero\'s replacements)'))+
-        this.row('NPC reach',this.sw('wgOvReach','Round each NPC and creature: how close you must be to talk to it or activate it (iMaxActivateDist), and - larger - where it greets you (its AI Hello × iGreetDistanceMultiplier)'))+
-        '<div class="wgBtns"><button class="btn sm" id="wgOvMeasure">📏 Measure</button></div>'+
-        '<div class="hint" style="margin-top:4px">Overlays show through walls, fainter.</div>';
+      wgSet(ov,
+        this.row('Path grids',this.sw('wgOvPathgrid','The cells\' path grids (PGRD): the points NPCs and creatures walk between, and the links between them')),
+        this.row('Navmesh',this.sw('wgOvNavmesh','OpenMW\'s navigation mesh (navmesh.db, built by openmw-navmeshtool): where actors can walk (green), swim (blue), open doors (orange) and the path grid links it was given (purple). Tiles built before the plugins moved, added or removed an object in them, or changed their land or water, are framed in red; the arcs are the links OpenMW adds through teleport doors as it plays. Read from beside openmw.cfg or OpenMW\'s user data folder')),
+        wgEl('div',{class:'wgNavRow',id:'wgNavRow',hidden:true},wgEl('select',{class:'fld',id:'wgNavAgent',title:'Which actor size\'s mesh to draw: OpenMW builds one per collision box'}),
+          wgEl('button',{class:'btn sm',id:'wgNavPick',title:'Choose the navmesh.db to read'},'navmesh.db…'),
+          wgEl('div',{class:'hint',id:'wgNavNote'})),
+        this.row('Light radii',this.sw('wgOvLights','Each lit lamp\'s radius, in its color')),
+        this.row('Collision',this.sw('wgOvCollision','The collision shape of every object in the loaded cells (its hull, or the drawn mesh where it has none)')),
+        this.row('Door links',this.sw('wgOvDoors','A line from each door to where it leads, when that is in view; a post over doors that lead elsewhere')),
+        this.row('Editor markers',this.sw('wgOvMarkers','The Construction Set\'s markers the game does not draw - door and travel landing spots, north markers and the rest - as outlines (door and travel markers in R-Zero\'s replacements)')),
+        this.row('NPC reach',this.sw('wgOvReach','Round each NPC and creature: how close you must be to talk to it or activate it (iMaxActivateDist), and - larger - where it greets you (its AI Hello × iGreetDistanceMultiplier)')),
+        wgEl('div',{class:'wgBtns'},wgEl('button',{class:'btn sm',id:'wgOvMeasure'},'📏 Measure')),
+        wgEl('div',{class:'hint',style:'margin-top:4px'},'Overlays show through walls, fainter.'));
       for(const k of Object.keys(this.ovl)){
         const id='wgOv'+k[0].toUpperCase()+k.slice(1);
         const el=$('#'+id); if(el) el.onchange=()=>{ this.ovl[k]=el.checked; this.overlay(k); };
@@ -156,18 +156,18 @@ const WgTools={
     }
     const lk=$('#wgLinksPane');
     if(lk){
-      lk.innerHTML=
-        '<div class="wgBtns">'+
-          '<button class="btn sm" id="wgCopySpot" title="Copy OpenMW console lines that put you here, facing the way the camera faces - paste them in the game\'s console (the ` key)">Copy spot for OpenMW</button>'+
-          '<button class="btn sm" id="wgReport" title="Save a report for a mod author: a screenshot, and the cell, coordinates, the object you inspected and every plugin that touches the place">Save report…</button></div>'+
-        this.row('Views','<span class="hint">Camera spots kept for this cell, and screenshots</span>','Save where the camera stands and come back to it; save the 3D view as a picture')+
-        '<div id="wgViews"></div>'+
-        this.row('Where used','<div style="display:flex;gap:4px;width:100%"><select class="fld" id="wgUseKind" style="width:auto"><option value="mesh">Mesh</option><option value="texture">Texture</option><option value="id">Record id</option></select>'+
-          '<input class="fld" id="wgUseName" placeholder="x\\ex_rock_01.nif" style="flex:1;min-width:0"></div>','Every cell and room where a mesh, a texture (on objects and on the ground) or a base record is used')+
-        '<div class="wgBtns"><button class="btn sm" id="wgUseGo">Find</button></div>'+
-        '<div class="wgStats" id="wgUseStats"></div><div class="wgList" id="wgUseList" hidden></div>'+
-        this.row('Plugin\'s cells','<select class="fld" id="wgPlugCells"></select>','Show on the cell map every cell this plugin touches')+
-        '<div class="wgBtns"><button class="btn sm" id="wgPlugGo">Show on map</button></div>';
+      wgSet(lk,
+        wgEl('div',{class:'wgBtns'},
+          wgEl('button',{class:'btn sm',id:'wgCopySpot',title:'Copy OpenMW console lines that put you here, facing the way the camera faces - paste them in the game\'s console (the ` key)'},'Copy spot for OpenMW'),
+          wgEl('button',{class:'btn sm',id:'wgReport',title:'Save a report for a mod author: a screenshot, and the cell, coordinates, the object you inspected and every plugin that touches the place'},'Save report…')),
+        this.row('Views',wgEl('span',{class:'hint'},'Camera spots kept for this cell, and screenshots'),'Save where the camera stands and come back to it; save the 3D view as a picture'),
+        wgEl('div',{id:'wgViews'}),
+        this.row('Where used',wgEl('div',{style:'display:flex;gap:4px;width:100%'},wgEl('select',{class:'fld',id:'wgUseKind',style:'width:auto'},wgEl('option',{value:'mesh'},'Mesh'),wgEl('option',{value:'texture'},'Texture'),wgEl('option',{value:'id'},'Record id')),
+          wgEl('input',{class:'fld',id:'wgUseName',placeholder:'x\\ex_rock_01.nif',style:'flex:1;min-width:0'})),'Every cell and room where a mesh, a texture (on objects and on the ground) or a base record is used'),
+        wgEl('div',{class:'wgBtns'},wgEl('button',{class:'btn sm',id:'wgUseGo'},'Find')),
+        wgEl('div',{class:'wgStats',id:'wgUseStats'}),wgEl('div',{class:'wgList',id:'wgUseList',hidden:true}),
+        this.row('Plugin\'s cells',wgEl('select',{class:'fld',id:'wgPlugCells'}),'Show on the cell map every cell this plugin touches'),
+        wgEl('div',{class:'wgBtns'},wgEl('button',{class:'btn sm',id:'wgPlugGo'},'Show on map')));
       $('#wgCopySpot').onclick=()=>this.copySpot();
       $('#wgReport').onclick=()=>this.saveReport();
       if(typeof WgViews==='object') WgViews.draw();   // 84_wg_views.js

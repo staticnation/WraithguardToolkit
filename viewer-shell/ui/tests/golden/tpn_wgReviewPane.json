@@ -1,0 +1,163 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "Mark what this plugin does to the loaded cells: what it placed (green) and what it changed (yellow). \"Without it\" shows the cells with the plugin left out of the load order: its changes undone (blue) and what it deleted or moved away back where it stood (red)."
+    },
+    "c": [
+     "Review mod"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "select",
+      "a": {
+       "class": "fld",
+       "id": "wgRvMod"
+      },
+      "p": {
+       "value": ""
+      },
+      "c": [
+       {
+        "t": "option",
+        "p": {
+         "value": "",
+         "selected": true
+        },
+        "c": [
+         "None"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgBtns"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "id": "wgRvWith"
+    },
+    "c": [
+     "With it"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgRvWithout"
+    },
+    "c": [
+     "Without it"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgStats",
+   "id": "wgRvStats"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgBtns",
+   "title": "Checks over the loaded cells"
+  },
+  "c": [
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-chk": "float",
+     "title": "Objects standing clear of the ground or sunk into it - most often a landscape mod that moved the ground under another mod's objects"
+    },
+    "c": [
+     "Floating / buried"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-chk": "dupes",
+     "title": "The same object placed twice in the same spot"
+    },
+    "c": [
+     "Duplicates"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-chk": "moved",
+     "title": "References a later plugin moved from where their first plugin put them"
+    },
+    "c": [
+     "Moved"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-chk": "missing",
+     "title": "Meshes and textures the loaded cells ask for that the setup does not have"
+    },
+    "c": [
+     "Missing files"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "data-chk": "clear",
+     "title": "Clear the check"
+    },
+    "c": [
+     "✕"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgStats",
+   "id": "wgChkStats"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "wgList",
+   "hidden": "",
+   "id": "wgChkList"
+  }
+ }
+]
