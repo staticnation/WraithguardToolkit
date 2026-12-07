@@ -1,0 +1,17 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b>"
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ }
+]

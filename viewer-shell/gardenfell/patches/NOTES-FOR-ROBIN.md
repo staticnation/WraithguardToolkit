@@ -629,3 +629,11 @@ the links (Wraithguard turns Bip01 Head for head tracking). Nothing of yours rea
 
 `apply`, `rotate` and `mul` keep their signatures and their `[f32; 12]` packing and do the arithmetic in glam,
 checked bit for bit against the old row sums (`glam_trafo_agrees`). No result changes.
+
+## 0031 land: quads cut in a checkerboard, as the game cuts them
+
+Morrowind.exe builds the land's index buffer, and answers its own ground-height queries, with the cut alternating by
+quad parity: x + y even from (x, y) to (x+1, y+1), odd from (x+1, y) to (x, y+1); the Construction Set does the same
+(read in Ghidra). `tri` now does that, so height, normal and slope follow. Your 152,911-blade measurement is right
+about Groundcover Generator: its blades sit on the single (x+1, y)-(x, y+1) diagonal, so on half the quads they are
+now a little off the ground Gardenfell places on; Gardenfell's placements sit on the ground the game draws.

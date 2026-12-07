@@ -1,0 +1,72 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "n"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Findings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "scripts/a/b.lua",
+       "title": "odd"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "bad"
+        },
+        "c": [
+         "ERROR"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "W1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua:3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "odd"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

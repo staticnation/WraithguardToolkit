@@ -1,0 +1,311 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL1",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 1 "
+    ]
+   },
+   "<b data-hostile=\"1\">x</b>",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- <b data-hostile=\"1\">x</b>: \" data-hostile=\"1\" x=\""
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL2",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 2 "
+    ]
+   },
+   "<img src=x onerror=\"1\" data-hostile=\"1\">",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- <img src=x onerror=\"1\" data-hostile=\"1\">: ' data-hostile='1' x='"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL3",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 3 "
+    ]
+   },
+   "\" data-hostile=\"1\" x=\"",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- \" data-hostile=\"1\" x=\": </td></tr></table></div><td data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL4",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 4 "
+    ]
+   },
+   "' data-hostile='1' x='",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- ' data-hostile='1' x=': <script data-hostile=\"1\">1</script>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL5",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 5 "
+    ]
+   },
+   "</td></tr></table></div><td data-hostile=\"1\">",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- </td></tr></table></div><td data-hostile=\"1\">: &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL6",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 6 "
+    ]
+   },
+   "<script data-hostile=\"1\">1</script>",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- <script data-hostile=\"1\">1</script>: a&b&amp;c&#60;"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL7",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 7 "
+    ]
+   },
+   "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;: javascript:void(0)//"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL8",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 8 "
+    ]
+   },
+   "a&b&amp;c&#60;",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- a&b&amp;c&#60;: line one line two"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL9",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 9 "
+    ]
+   },
+   "javascript:void(0)//",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- javascript:void(0)//: <b data-hostile=\"1\">x</b>"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL10",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "10 "
+    ]
+   },
+   "line one",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- line one line two: <img src=x onerror=\"1\" data-hostile=\"1\">"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL11"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "11 "
+    ]
+   },
+   "line two"
+  ]
+ }
+]

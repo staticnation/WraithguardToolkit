@@ -1,0 +1,11 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Lua scripts are OpenMW's: this is an MO2 install, and the game's engine runs none. Open an openmw.cfg to check them."
+  ]
+ }
+]

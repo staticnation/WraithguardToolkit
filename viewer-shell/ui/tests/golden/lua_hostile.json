@@ -1,0 +1,1142 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<img src=x onerror=\"1\" data-hostile=\"1\">"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "OpenMW <b data-hostile=\"1\">x</b> (Lua API 7): 10 scripts, 0 error(s), 10 warning(s), 0 note(s)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Findings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "<b data-hostile=\"1\">x</b>",
+       "title": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+       "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">:1"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "\" data-hostile=\"1\" x=\"",
+       "title": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "' data-hostile='1' x='",
+       "title": "' data-hostile='1' x='"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x=':3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "</td></tr></table></div><td data-hostile=\"1\">",
+       "title": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "<script data-hostile=\"1\">1</script>",
+       "title": "<script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>:5"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+       "title": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "a&b&amp;c&#60;",
+       "title": "a&b&amp;c&#60;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;:7"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "javascript:void(0)//",
+       "title": "javascript:void(0)//"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "line one\nline two",
+       "title": "line one\nline two"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "line one line two:9"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Scripts, in load order"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "<b data-hostile=\"1\">x</b>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface <img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<img src=x onerror=\"1\" data-hostile=\"1\">"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "\" data-hostile=\"1\" x=\""
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\", ' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface \" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "\" data-hostile=\"1\" x=\""
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "' data-hostile='1' x='"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "' data-hostile='1' x='"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "' data-hostile='1' x='"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "' data-hostile='1' x='",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "' data-hostile='1' x='",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "' data-hostile='1' x='",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "</td></tr></table></div><td data-hostile=\"1\">"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface </td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "</td></tr></table></div><td data-hostile=\"1\">"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "<script data-hostile=\"1\">1</script>"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface <script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "<script data-hostile=\"1\">1</script>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "<script data-hostile=\"1\">1</script>"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "<script data-hostile=\"1\">1</script>",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "<script data-hostile=\"1\">1</script>",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "<script data-hostile=\"1\">1</script>",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "a&b&amp;c&#60;"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;, javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "a&b&amp;c&#60;"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "a&b&amp;c&#60;"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "a&b&amp;c&#60;",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "a&b&amp;c&#60;",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "a&b&amp;c&#60;",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "javascript:void(0)//"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//, line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "javascript:void(0)//"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "line one\nline two"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two, <b data-hostile=\"1\">x</b>"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "line one line two"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "line one\nline two"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "line one\nline two",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "line one\nline two",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "line one\nline two",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

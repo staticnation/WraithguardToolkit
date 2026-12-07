@@ -1,0 +1,17 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "mermaid said no"
+  ]
+ },
+ {
+  "t": "pre",
+  "c": [
+   "flowchart TD\n a --> b"
+  ]
+ }
+]

@@ -417,8 +417,10 @@
   clamped, as both programs do, not refused (`places.rs`); Verify warns on a loaded one, and on a patch LAND that
   drops the heights an earlier plugin's LAND has. The land's triangles are cut as the game's and the CS's mesh
   is, a checkerboard: a quad whose x and y are both even or both odd from (x,y) to (x+1,y+1), any other from
-  (x+1,y) to (x,y+1) (`physcore`, `luarun.rs` `ground`, `17_cell.js`, `18_cellpreview.js`). Gardenfell's
-  groundcover sampler keeps its fixed cut, which matches Groundcover Generator's placements.
+  (x+1,y) to (x,y+1) (`physcore`, `luarun.rs` `ground`, `17_cell.js`, `18_cellpreview.js`), and Gardenfell's
+  groundcover sampler places on it too (patch 0031). The game's own ground-height query reads the stored heights
+  and picks the triangle by the same rule (`r21.md`). The old single diagonal matched Groundcover Generator's
+  placements, not the game's ground, so on half the quads Gardenfell's grass now sits a little differently.
 - **Sky and fog** (`25_sky.js`; `r20.md`). Stars fade out from Sunrise Time minus Stars Pre-Sunrise Finish, over
   one fade (04:00-06:00 in vanilla), and fade with the weather's Glare View; sunrise and sunset colors peak at the
   middle of their window; the sun moves on the game's straight path with its constants (the -0.268 tilt was

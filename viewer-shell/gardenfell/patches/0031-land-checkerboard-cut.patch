@@ -1,0 +1,95 @@
+diff --git a/crates/gardenfell-tes3/src/land.rs b/crates/gardenfell-tes3/src/land.rs
+index f8c99b8..f1f875b 100644
+--- a/crates/gardenfell-tes3/src/land.rs
++++ b/crates/gardenfell-tes3/src/land.rs
+@@ -7,27 +7,20 @@
+ //!
+ //! # The surface
+ //!
+-//! **Morrowind's ground is triangles, and every land quad is split along the same
+-//! diagonal: from (x+1, y) to (x, y+1)** — south-east corner to north-west. Not a
+-//! bilinear patch, and not a checkerboard.
++//! **Morrowind's ground is triangles, and the quads are cut in a checkerboard** (Wraithguard
++//! patch 0031): a quad whose x and y indices are both even or both odd is cut from (x, y)
++//! to (x+1, y+1), any other from (x+1, y) to (x, y+1). That is how Morrowind.exe builds the
++//! land's index buffer and how its own ground-height query picks the triangle (read in
++//! Ghidra: FUN_004ca3c0, FUN_004cc750; the Construction Set's are the same). A cell is 64
++//! quads wide, so a cell-local index has the global parity. Not a bilinear patch.
+ //!
+-//! That is measured, not assumed. A blade placed by Groundcover Generator sits at
+-//! exactly `ground + iZPositionModifier`, which turns "which surface" into a countable
+-//! question; 152,911 references from a real vanilla run answer it. On flat quads every
+-//! candidate surface agrees and 100% of blades land exactly, so the noise floor is zero.
+-//! On the rest:
+-//!
+-//! | surface | blades at exactly ground + z_mod |
+-//! |---|---|
+-//! | **this one** | **100.00 %** |
+-//! | checkerboard, `(row+col)&1` | 69.67 % |
+-//! | bilinear | 41.95 % |
+-//! | the other fixed diagonal | 39.28 % |
+-//!
+-//! The bilinear sampler this replaced was out by up to 320 units on real vanilla
+-//! terrain, worst exactly where terrain is most dramatic — the error term is
+-//! `|h00+h11-h01-h10|/4`, linear in the VHGT deltas. memory §11a has the full numbers
+-//! and the per-region breakdown. Do not "simplify" this back to a bilinear tap.
++//! Before 0031 every quad was cut from (x+1, y) to (x, y+1). That was measured against
++//! 152,911 references placed by Groundcover Generator: that single diagonal put 100 % of
++//! its blades at exactly `ground + iZPositionModifier`, a checkerboard 69.67 %, bilinear
++//! 41.95 %. So that figure describes Groundcover Generator's own surface, and now about
++//! half of its blades sit a little off the ground the game draws; this crate places on
++//! the game's. memory §11a has the measurement and the per-region breakdown. Do not
++//! "simplify" this back to a bilinear tap: it was out by up to 320 units on real terrain.
+ 
+ use crate::tes3::bytes::Reader;
+ use crate::tes3::types::{TextureIndices, VertexColors, VertexHeights, VertexNormals};
+@@ -252,13 +245,23 @@ impl Land {
+     /// defined**; height, normal and slope all go through it, so they cannot describe
+     /// different ground.
+     ///
+-    /// The quad is cut from (x+1, y) to (x, y+1). Below that line the triangle is the
+-    /// low corner and the two next to it; above it, the high corner and the same two.
++    /// The quad's cut alternates (patch 0031): with x0 + y0 even it runs from (x0, y0) to
++    /// (x0+1, y0+1), and the triangle is the one above the cut when tx <= ty; with x0 + y0
++    /// odd it runs from (x0+1, y0) to (x0, y0+1), and the low triangle is used when
++    /// tx + ty <= 1. Each triangle is listed counter-clockwise from above.
+     #[inline]
+     fn tri(&self, lx: f32, ly: f32) -> ([usize; 3], [f32; 3]) {
+         let (x0, y0, tx, ty) = self.quad(lx, ly);
+         let i = |x: usize, y: usize| y * VERTS + x;
+-        if tx + ty <= 1.0 {
++        if (x0 + y0) % 2 == 0 {
++            if tx <= ty {
++                // (x0,y0) - (x0+1,y0+1) - (x0,y0+1)
++                ([i(x0, y0), i(x0 + 1, y0 + 1), i(x0, y0 + 1)], [1.0 - ty, tx, ty - tx])
++            } else {
++                // (x0,y0) - (x0+1,y0) - (x0+1,y0+1)
++                ([i(x0, y0), i(x0 + 1, y0), i(x0 + 1, y0 + 1)], [1.0 - tx, tx - ty, ty])
++            }
++        } else if tx + ty <= 1.0 {
+             // (x0,y0) - (x0+1,y0) - (x0,y0+1)
+             ([i(x0, y0), i(x0 + 1, y0), i(x0, y0 + 1)], [1.0 - tx - ty, tx, ty])
+         } else {
+@@ -506,6 +509,22 @@ mod glam_normals_agree {
+         }
+     }
+ 
++    #[test]
++    fn quads_are_cut_in_a_checkerboard_as_the_game_cuts_them() {
++        // Patch 0031. One raised corner per quad: on the even quad (0,0) the cut runs
++        // (0,0)-(1,1), so raising (1,0) lifts only the triangle below that cut, and the
++        // point (0.25, 0.75) (above it) stays flat; on the odd quad (1,0) the cut runs
++        // (2,0)-(1,1), so raising (1,0) lifts the point (1.25, 0.25) on the low triangle.
++        let mut land = land(7, false, 0);
++        land.heights.iter_mut().for_each(|h| *h = 0.0);
++        land.heights[1] = 128.0; // vertex (1, 0)
++        let s = VERT_STEP;
++        assert!((land.height_at(0.25 * s, 0.75 * s) - 0.0).abs() < 1e-3, "even quad, above the cut");
++        assert!((land.height_at(0.75 * s, 0.25 * s) - 64.0).abs() < 1e-3, "even quad, below the cut");
++        assert!((land.height_at(1.25 * s, 0.25 * s) - 64.0).abs() < 1e-3, "odd quad, low triangle");
++        assert!((land.height_at(1.75 * s, 0.75 * s) - 0.0).abs() < 1e-3, "odd quad, high triangle");
++    }
++
+     #[test]
+     fn unit_vnml_is_the_reference_for_every_byte_triple_that_matters() {
+         let mut n = Box::new([0i8; VERTS * VERTS * 3]);

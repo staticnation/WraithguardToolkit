@@ -1,0 +1,350 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Read 2 scripts"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Findings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "scripts/a/b.lua",
+       "title": "odd"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "W1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua:3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "odd"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "scripts/c.lua",
+       "title": "broken"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "bad"
+        },
+        "c": [
+         "ERROR"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "E2"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "scripts/c.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "broken"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Scripts, in load order"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "scripts/a/b.lua"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "GLOBAL"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "onUpdate"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "C:/Data/scripts/a/b.lua"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "scripts/a/b.lua",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "scripts/a/b.lua",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "scripts/a/b.lua",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "scripts/c.lua"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "scripts/c.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "PLAYER, CUSTOM"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "interface MyIface"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "onInit, onLoad"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "C:/Data/scripts/a/b.lua"
+        },
+        "c": [
+         "3 providers"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "scripts/c.lua",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "scripts/c.lua",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "scripts/c.lua",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "scripts/gone.lua"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "scripts/gone.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "bad",
+         "title": "in no data folder or archive"
+        },
+        "c": [
+         "missing"
+        ]
+       },
+       {
+        "t": "td"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

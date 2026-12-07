@@ -277,6 +277,13 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   tolerance: `glam_trafo_agrees` keeps the old code as the reference over 200,000 seeded inputs (zeros of both
   signs, subnormals, large values) and the shapes a node tree makes. The packed `[f32; 12]` stays the stored
   type. Static approved this vendored change on 2026-12-07.
+- `patches/0031-land-checkerboard-cut.patch`: `land.rs`'s `tri` cuts each quad as Morrowind.exe and the
+  Construction Set do, in a checkerboard: x + y even from (x, y) to (x+1, y+1), odd from (x+1, y) to (x, y+1)
+  (Wraithguard `cs-ghidra/r13.md`, `r21.md`: the game's land index buffer and its own ground-height query). Height,
+  normal and slope all follow, since they go through `tri`. The old single diagonal matched Groundcover
+  Generator's placements (152,911 measured), not the game's ground; the module doc says so.
+  `quads_are_cut_in_a_checkerboard_as_the_game_cuts_them` checks both parities. Static approved this vendored
+  change on 2026-12-07.
 
 ## File hashes (SHA-256)
 
@@ -492,7 +499,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 bc925898405c1ecb288d5573e4780a5f386e3797a7924bc37cae5da6f0543d7a  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
-d6bec0e973996b1a711ec4cdbe66dbe80328392627745288cc7d58a0d11994ff  ./crates/gardenfell-tes3/src/land.rs
+1f5feb98e04376458cc3f60e9928367d5bc0aba942ea945aeeb16cc5d3a6f66f  ./crates/gardenfell-tes3/src/land.rs
 39c2358f6ff69ab48aafb4aa0bd652e669dd3129ec1fcda7ea2ab2579adea056  ./crates/gardenfell-tes3/src/lib.rs
 5beff5ae80301e70811968b2c9cdb9502c71060693b3c48a5a68751061cd71a0  ./crates/gardenfell-tes3/src/records.rs
 ba9c1e867f546093ef0496e0618a0ef2e163ba3a0309098f05817a6a797f938a  ./crates/gardenfell-tes3/src/tes3/bytes.rs

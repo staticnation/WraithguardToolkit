@@ -1,0 +1,125 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "n"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "Nothing to report (notes hidden)."
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Scripts, in load order"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "scripts/a/b.lua"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "GLOBAL"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "onUpdate"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "C:/Data/scripts/a/b.lua"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "scripts/a/b.lua",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "scripts/a/b.lua",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "scripts/a/b.lua",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

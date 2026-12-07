@@ -48,13 +48,13 @@ Object.assign(WgEditor, {
     const d=this.lua, body=d.querySelector('#edLuaBody');
     d.hidden=false;
     if(typeof wgSetupProbe==='function' && !(await wgSetupProbe()).openmw){
-      body.innerHTML='<div class="hint">Lua scripts are OpenMW\'s: this is '+escHtml(wgSetupWords(wgSetupKind()))+', and the game\'s engine runs none. Open an openmw.cfg to check them.</div>';
+      wgHint(body, 'Lua scripts are OpenMW\'s: this is '+wgSetupWords(wgSetupKind())+', and the game\'s engine runs none. Open an openmw.cfg to check them.');
       return null;
     }
     body.innerHTML='<div class="hint">Reading the load order\'s Lua scripts…</div>';
     let r;
     try{ r=this.readLuaScan(unpackTables(await Engine.bytes('lua_scan',{}))); }
-    catch(e){ body.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div>'; return null; }
+    catch(e){ wgHint(body, String(e.message||e)); return null; }
     this._lua=r;
     this.drawLua(r);
     return r;
@@ -65,37 +65,31 @@ Object.assign(WgEditor, {
     const notes=this.lua.querySelector('#edLuaInfo').checked;
     const all=r.findings||[], scripts=r.scripts||[];
     const count=s=>all.filter(f=>f.severity===s).length;
-    let h='<div class="hint">'+escHtml(r.note||'')+'</div>';
-    if(r.openmw) h+='<div class="hint">OpenMW '+escHtml(r.openmw)+(r.revision? ' (Lua API '+r.revision+')' : '')+': '+
-      scripts.length+' script'+(scripts.length===1?'':'s')+', '+count('error')+' error(s), '+count('warn')+' warning(s), '+count('info')+' note(s)</div>';
+    const h=[wgEl('div',{class:'hint'},r.note||'')];
+    if(r.openmw) h.push(wgEl('div',{class:'hint'},'OpenMW '+r.openmw+(r.revision? ' (Lua API '+r.revision+')' : '')+': '+
+      scripts.length+' script'+(scripts.length===1?'':'s')+', '+count('error')+' error(s), '+count('warn')+' warning(s), '+count('info')+' note(s)'));
     const shown=all.filter(f=>notes || f.severity!=='info');
     if(shown.length){
-      h+='<div class="orisec">Findings</div><table class="edT"><tbody>';
-      shown.forEach(f=>{
+      h.push(wgEl('div',{class:'orisec'},'Findings'), wgEl('table',{class:'edT'}, wgEl('tbody',null, shown.map(f=>{
         const mark=f.severity==='error'? 'ERROR' : f.severity==='warn'? 'warn' : 'note';
-        h+='<tr data-p="'+escHtml(f.path)+'" title="'+escHtml(f.message)+'"><td class="'+(f.severity==='error'? 'bad' : 'from')+'">'+mark+'</td>'+
-          '<td>'+escHtml(f.code)+'</td><td>'+escHtml((f.path||'(load order)')+(f.line? ':'+f.line : ''))+'</td>'+
-          '<td class="from">'+escHtml(f.message)+'</td></tr>';
-      });
-      h+='</tbody></table>';
+        return wgEl('tr',{'data-p':f.path,title:f.message},wgEl('td',{class:f.severity==='error'? 'bad' : 'from'},mark),
+          wgEl('td',null,f.code), wgEl('td',null,(f.path||'(load order)')+(f.line? ':'+f.line : '')),
+          wgEl('td',{class:'from'},f.message));
+      }))));
     }else if(scripts.length){
-      h+='<div class="hint">Nothing to report'+(notes? '' : ' (notes hidden)')+'.</div>';
+      h.push(wgEl('div',{class:'hint'},'Nothing to report'+(notes? '' : ' (notes hidden)')+'.'));
     }
     if(scripts.length){
-      h+='<div class="orisec">Scripts, in load order</div><table class="edT"><tbody>';
-      scripts.forEach(s=>{
-        h+='<tr data-s="'+escHtml(s.path)+'"><td>'+escHtml(s.path)+'</td><td class="from">'+escHtml(s.flags.join(', '))+'</td>'+
-          '<td class="from">'+escHtml(s.interface? 'interface '+s.interface : '')+'</td>'+
-          '<td class="from">'+escHtml(s.handlers.join(', '))+'</td>'+
-          '<td class="'+(s.file? 'from' : 'bad')+'" title="'+escHtml(s.file||'in no data folder or archive')+'">'+
-            (s.file? (s.providers>1? s.providers+' providers' : '') : 'missing')+'</td>'+
-          '<td>'+(s.file? '<button class="btn dim sm" data-lsrc="'+escHtml(s.path)+'" title="The script as the setup has it, its findings marked on their lines">Source</button>'+
-            '<button class="btn dim sm" data-lflow="'+escHtml(s.path)+'" title="The script\'s control flow as a flowchart - the whole script, or one of its functions ">Flowchart ▾</button>'+
-            '<button class="btn dim sm" data-lcalls="'+escHtml(s.path)+'" title="Which of the script\'s functions call which">Calls</button>' : '')+'</td></tr>';
-      });
-      h+='</tbody></table>';
+      h.push(wgEl('div',{class:'orisec'},'Scripts, in load order'), wgEl('table',{class:'edT'}, wgEl('tbody',null, scripts.map(s=>
+        wgEl('tr',{'data-s':s.path},wgEl('td',null,s.path), wgEl('td',{class:'from'},s.flags.join(', ')),
+          wgEl('td',{class:'from'},s.interface? 'interface '+s.interface : ''),
+          wgEl('td',{class:'from'},s.handlers.join(', ')),
+          wgEl('td',{class:s.file? 'from' : 'bad',title:s.file||'in no data folder or archive'},s.file? (s.providers>1? s.providers+' providers' : '') : 'missing'),
+          wgEl('td',null,s.file? [wgEl('button',{class:'btn dim sm','data-lsrc':s.path,title:'The script as the setup has it, its findings marked on their lines'},'Source'),
+            wgEl('button',{class:'btn dim sm','data-lflow':s.path,title:'The script\'s control flow as a flowchart - the whole script, or one of its functions '},'Flowchart ▾'),
+            wgEl('button',{class:'btn dim sm','data-lcalls':s.path,title:'Which of the script\'s functions call which'},'Calls')] : null))))));
     }
-    body.innerHTML=h;
+    wgSet(body, h);
     body.querySelectorAll('[data-lflow]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); this.luaFlowMenu(b, b.dataset.lflow); });
     body.querySelectorAll('[data-lsrc]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); this.luaSource(b.dataset.lsrc); });
     body.querySelectorAll('[data-lcalls]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); this.luaChart(b.dataset.lcalls, 'calls'); });
@@ -159,7 +153,7 @@ Object.assign(WgEditor, {
       const {svg}=await m.render('edLuaSvg'+(++this._luaN||(this._luaN=1)), chart);
       body.innerHTML=svg;
     }catch(e){
-      body.innerHTML='<div class="hint">'+escHtml(String(e.message||e))+'</div><pre>'+escHtml(chart)+'</pre>';
+      wgSet(body, wgEl('div',{class:'hint'},String(e.message||e)), wgEl('pre',null,chart));
     }
   },
   /** A script's source with line numbers, each line with a finding marked and its findings
@@ -180,12 +174,12 @@ Object.assign(WgEditor, {
     }
     d.querySelector('#edLuaSrcH').textContent=path+(found.length? ' - '+found.length+' finding(s)' : '');
     const lines=text.split(/\r?\n/), w=String(lines.length).length;
-    d.querySelector('#edLuaSrcBody').innerHTML=lines.map((l,i)=>{
+    wgSet(d.querySelector('#edLuaSrcBody'), lines.map((l,i)=>{
       const fs=at[i+1]||[];
       const mark=fs.length? (fs.some(f=>f.severity==='error')? 'bad' : 'from') : '';
-      return '<div class="'+mark+'" id="edLuaL'+(i+1)+'"'+(fs.length? ' style="background:var(--acd)"' : '')+'><span class="from">'+String(i+1).padStart(w,' ')+'  </span>'+escHtml(l)+
-        (fs.length? '<span class="'+mark+'">   -- '+escHtml(fs.map(f=>f.code+': '+f.message).join(' | '))+'</span>' : '')+'</div>';
-    }).join('');
+      return wgEl('div',{class:mark,id:'edLuaL'+(i+1),style:fs.length? 'background:var(--acd)' : null},wgEl('span',{class:'from'},String(i+1).padStart(w,' ')+'  '),l,
+        fs.length? wgEl('span',{class:mark},'   -- '+fs.map(f=>f.code+': '+f.message).join(' | ')) : null);
+    }));
     d.hidden=false;
     const first=found[0]; if(first){ const el=$('#edLuaL'+first.line); if(el) el.scrollIntoView({block:'center'}); }
   },

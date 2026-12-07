@@ -1,0 +1,230 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL1"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 1 "
+    ]
+   },
+   "local a = 1"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "bad",
+   "id": "edLuaL2",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 2 "
+    ]
+   },
+   "print(a)",
+   {
+    "t": "span",
+    "a": {
+     "class": "bad"
+    },
+    "c": [
+     " -- W1: m1 | E1: m2"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL3"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 3 "
+    ]
+   },
+   "-- three"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL4"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 4 "
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "from",
+   "id": "edLuaL5",
+   "style": "background: var(--acd);"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 5 "
+    ]
+   },
+   "local b",
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " -- W9: m9"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL6"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 6 "
+    ]
+   },
+   "x"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL7"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 7 "
+    ]
+   },
+   "y"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL8"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 8 "
+    ]
+   },
+   "z"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL9"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     " 9 "
+    ]
+   },
+   "w"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL10"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "10 "
+    ]
+   },
+   "v"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "",
+   "id": "edLuaL11"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "from"
+    },
+    "c": [
+     "11 "
+    ]
+   },
+   "last"
+  ]
+ }
+]

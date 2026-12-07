@@ -1,0 +1,225 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "n"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "OpenMW 0.49 (Lua API 76): 1 script, 0 error(s), 1 warning(s), 1 note(s)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Findings"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "scripts/a/b.lua",
+       "title": "odd"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "warn"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "W1"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua:3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "odd"
+        ]
+       }
+      ]
+     },
+     {
+      "t": "tr",
+      "a": {
+       "data-p": "scripts/a/b.lua",
+       "title": "note"
+      },
+      "c": [
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "note"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "N"
+        ]
+       },
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua:3"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "note"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orisec"
+  },
+  "c": [
+   "Scripts, in load order"
+  ]
+ },
+ {
+  "t": "table",
+  "a": {
+   "class": "edT"
+  },
+  "c": [
+   {
+    "t": "tbody",
+    "c": [
+     {
+      "t": "tr",
+      "a": {
+       "data-s": "scripts/a/b.lua"
+      },
+      "c": [
+       {
+        "t": "td",
+        "c": [
+         "scripts/a/b.lua"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "GLOBAL"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        }
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "onUpdate"
+        ]
+       },
+       {
+        "t": "td",
+        "a": {
+         "class": "from",
+         "title": "C:/Data/scripts/a/b.lua"
+        }
+       },
+       {
+        "t": "td",
+        "c": [
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lsrc": "scripts/a/b.lua",
+           "title": "The script as the setup has it, its findings marked on their lines"
+          },
+          "c": [
+           "Source"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lflow": "scripts/a/b.lua",
+           "title": "The script's control flow as a flowchart - the whole script, or one of its functions "
+          },
+          "c": [
+           "Flowchart ▾"
+          ]
+         },
+         {
+          "t": "button",
+          "a": {
+           "class": "btn dim sm",
+           "data-lcalls": "scripts/a/b.lua",
+           "title": "Which of the script's functions call which"
+          },
+          "c": [
+           "Calls"
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
