@@ -1,0 +1,748 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Day / month / year"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "day",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "9",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "month",
+       "style": "width: 44px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "7",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "year",
+       "style": "width: 60px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "427",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Game"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgScrSave",
+       "title": "A save's globals, journal and what the player carries"
+      },
+      "c": [
+       "From a save…"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Globals"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrGF",
+       "placeholder": "Filter",
+       "style": "width: 100%;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "wgScrGlobals",
+   "style": "max-height: 160px; overflow: auto;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "short"
+      },
+      "c": [
+       "<script data-hostile=\"1\">1</script>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "\" data-hostile=\"1\" x=\"",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "2",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "float"
+      },
+      "c": [
+       "line one line two"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "6",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "float"
+      },
+      "c": [
+       "&lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "' data-hostile='1' x='",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "3",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "long"
+      },
+      "c": [
+       "a&b&amp;c&#60;"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "</td></tr></table></div><td data-hostile=\"1\">",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "4",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "float"
+      },
+      "c": [
+       "' data-hostile='1' x='"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "<b data-hostile=\"1\">x</b>",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "long"
+      },
+      "c": [
+       "</td></tr></table></div><td data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "<img src=x onerror=\"1\" data-hostile=\"1\">",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "1",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "short"
+      },
+      "c": [
+       "javascript:void(0)//"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "<script data-hostile=\"1\">1</script>",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "5",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "long"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "a&b&amp;c&#60;",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "7",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "short"
+      },
+      "c": [
+       "<img src=x onerror=\"1\" data-hostile=\"1\">"
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "javascript:void(0)//",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "8",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "orirow"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "k",
+       "title": "float"
+      },
+      "c": [
+       "\" data-hostile=\"1\" x=\""
+      ]
+     },
+     {
+      "t": "span",
+      "a": {
+       "class": "v"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "class": "fld",
+         "data-g": "line one\nline two",
+         "step": "any",
+         "style": "width: 90px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "9",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Journal"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrJId",
+       "placeholder": "Quest id",
+       "style": "width: 110px;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrJIx",
+       "placeholder": "Index",
+       "style": "width: 60px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgScrJSet"
+      },
+      "c": [
+       "Set"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "<b data-hostile=\"1\">x</b> 0 · <img src=x onerror=\"1\" data-hostile=\"1\"> 1 · \" data-hostile=\"1\" x=\" 2 · ' data-hostile='1' x=' 3 · </td></tr></table></div><td data-hostile=\"1\"> 4 · <script data-hostile=\"1\">1</script> 5 · &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt; 6 · a&b&amp;c&#60; 7 · javascript:void(0)// 8 · line one line two 9"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Fight on sight"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrFightNear",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " by proximity"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Head tracking"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrHeadTrack",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": true
+        }
+       },
+       " look at the nearest"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Topics added"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "span",
+      "a": {
+       "class": "hint"
+      },
+      "c": [
+       "<b data-hostile=\"1\">x</b>, <img src=x onerror=\"1\" data-hostile=\"1\">, \" data-hostile=\"1\" x=\", ' data-hostile='1' x=', </td></tr></table></div><td data-hostile=\"1\">, <script data-hostile=\"1\">1</script>, &lt;b data-hostile=&quot;1&quot;&gt;x&lt;/b&gt;, a&b&amp;c&#60;, javascript:void(0)//, line one line two"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

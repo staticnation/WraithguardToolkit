@@ -1660,19 +1660,21 @@ const WgScripts={
     const mw=[...new Set([...[...this.inst.values()].map(i=>String(i.script||'').toLowerCase()), ...[...this.globalRun.keys()]].filter(Boolean))].sort();
     const q=this._whichQ.toLowerCase();
     const show=t=>!q || t.toLowerCase().includes(q);
-    const row=(kind, key, label, on, sub)=>'<label class="wgWhich" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" data-kind="'+kind+'" data-key="'+escHtml(key)+'"'+(on? ' checked' : '')+'>'+
-      '<span style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escHtml(key)+'">'+escHtml(label)+'</span>'+(sub? '<span class="hint">'+escHtml(sub)+'</span>' : '')+
+    const row=(kind, key, label, on, sub)=>wgEl('label',{class:'wgWhich',style:'display:flex;gap:6px;align-items:center;font-size:12px'},
+      wgEl('input',{type:'checkbox','data-kind':kind,'data-key':key,checked:on}),
+      wgEl('span',{style:'font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap',title:key},label),
+      sub? wgEl('span',{class:'hint'},sub) : null,
       // Wraithguard: its errors and its time a frame, filled by `drawBadges` (Static 2026-11-23).
-      '<span class="wgBadge" data-bk="'+escHtml(kind+'|'+key)+'" style="margin-left:auto;font-family:var(--mono);font-size:11px;white-space:nowrap"></span></label>';
-    let h='<div style="display:flex;gap:4px;margin-bottom:4px"><input id="wgWhichQ" class="inp" placeholder="Filter scripts" style="flex:1" value="'+escHtml(this._whichQ)+'">'+
-      '<button class="btn sm" id="wgWhichAll" title="Run every script the filter shows">All</button><button class="btn sm" id="wgWhichNone" title="Run none of the scripts the filter shows">None</button>'+
-      '<button class="btn sm'+(this.whichByFile()? ' pri' : '')+'" id="wgWhichByFile" title="Turn Lua mods on and off by the .omwscripts (or .omwaddon) file that registers them, or one script at a time">'+(this.whichByFile()? 'By file' : 'By script')+'</button></div>';
+      wgEl('span',{class:'wgBadge','data-bk':kind+'|'+key,style:'margin-left:auto;font-family:var(--mono);font-size:11px;white-space:nowrap'}));
+    const h=[wgEl('div',{style:'display:flex;gap:4px;margin-bottom:4px'},wgEl('input',{id:'wgWhichQ',class:'inp',placeholder:'Filter scripts',style:'flex:1',value:this._whichQ}),
+      wgEl('button',{class:'btn sm',id:'wgWhichAll',title:'Run every script the filter shows'},'All'),wgEl('button',{class:'btn sm',id:'wgWhichNone',title:'Run none of the scripts the filter shows'},'None'),
+      wgEl('button',{class:'btn sm'+(this.whichByFile()? ' pri' : ''),id:'wgWhichByFile',title:'Turn Lua mods on and off by the .omwscripts (or .omwaddon) file that registers them, or one script at a time'},this.whichByFile()? 'By file' : 'By script'))];
     const luaRows=lua.filter(r=>show(r.path));
     const bi=typeof WgLua==='object' && !WgLua.isOff('@builtins');
-    h+='<div class="hint">OpenMW Lua</div>';
-    if(show('openmw built-ins @builtins')) h+=row('lua', '@builtins', 'OpenMW\'s built-ins', bi, 'I.AI, activation, music, combat');
+    h.push(wgEl('div',{class:'hint'},'OpenMW Lua'));
+    if(show('openmw built-ins @builtins')) h.push(row('lua', '@builtins', 'OpenMW\'s built-ins', bi, 'I.AI, activation, music, combat'));
     // MWSE mods (MWSE/mods/**/main.lua), all at once: their events, timers and core tes3 calls run on the scene.
-    if(show('mwse mods @mwse')) h+=row('lua', '@mwse', 'MWSE mods', typeof WgLua==='object' && !WgLua.isOff('@mwse'), 'main.lua: events, timers, core tes3');
+    if(show('mwse mods @mwse')) h.push(row('lua', '@mwse', 'MWSE mods', typeof WgLua==='object' && !WgLua.isOff('@mwse'), 'main.lua: events, timers, core tes3'));
     /* By file (Static 2026-11-23: "can openmw lua mods be selected by its omwscripts file not the
        individual lua files as an alternative mode?"): one switch a content file that registers
        scripts, turning all of them on or off together; part-on shows as neither. */
@@ -1680,17 +1682,17 @@ const WgScripts={
     if(byFile){
       for(const r of lua) for(const f of (r.files&&r.files.length? r.files : ['(registered elsewhere)'])){ if(!files.has(f)) files.set(f, []); files.get(f).push(r.path); }
       this._whichFiles=files;
-      h+=[...files.entries()].filter(([f, ps])=>show(f) || ps.some(show)).map(([f, ps])=>{
+      h.push([...files.entries()].filter(([f, ps])=>show(f) || ps.some(show)).map(([f, ps])=>{
         const on=ps.filter(p=>!WgLua.isOff(p)).length;
         return row('luafile', f, f, on===ps.length, ps.length+' script'+(ps.length===1? '' : 's')+(on && on<ps.length? ', '+on+' on' : ''));
-      }).join('');
+      }));
     }
-    else h+=luaRows.map(r=>row('lua', r.path, r.path.replace(/^scripts\//i, ''), !WgLua.isOff(r.path), r.flags.join(' '))).join('');
-    if(!lua.length) h+='<div class="hint">'+escHtml((typeof WgLua==='object' && WgLua._note) || 'No registered Lua scripts.')+'</div>';
-    h+='<div class="hint" style="margin-top:4px">MWScript (this scene)</div>';
+    else h.push(luaRows.map(r=>row('lua', r.path, r.path.replace(/^scripts\//i, ''), !WgLua.isOff(r.path), r.flags.join(' '))));
+    if(!lua.length) h.push(wgEl('div',{class:'hint'},(typeof WgLua==='object' && WgLua._note) || 'No registered Lua scripts.'));
+    h.push(wgEl('div',{class:'hint',style:'margin-top:4px'},'MWScript (this scene)'));
     const mwRows=mw.filter(show);
-    h+=mwRows.map(k=>row('mw', k, k, !this.mwOff.has(k), '')).join('') || '<div class="hint">None in the scene.</div>';
-    box.innerHTML=h;
+    h.push(mwRows.length? mwRows.map(k=>row('mw', k, k, !this.mwOff.has(k), '')) : wgEl('div',{class:'hint'},'None in the scene.'));
+    wgSet(box, h);
     const qi=box.querySelector('#wgWhichQ');
     qi.oninput=()=>{ this._whichQ=qi.value; clearTimeout(this._whichT); this._whichT=setTimeout(()=>this.drawWhich(true).then(()=>{ const n=box.querySelector('#wgWhichQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }), 150); };
     // A file part-on is shown as neither.
@@ -1757,16 +1759,16 @@ const WgScripts={
        first inner window it resets to top when I try"). */
     const oldG=box.querySelector('#wgScrGlobals'), keepTop=oldG? oldG.scrollTop : 0;
     const oldF=box.querySelector('#wgScrGF'), keepF=oldF? oldF.value : '';
-    const S=this.state, row=(label, input)=>'<div class="orirow"><span class="k">'+label+'</span><span class="v">'+input+'</span></div>';
-    let h=row('Day / month / year','<input class="fld" type="number" data-st="day" value="'+S.day+'" style="width:52px"> <input class="fld" type="number" data-st="month" value="'+S.month+'" style="width:44px"> <input class="fld" type="number" data-st="year" value="'+S.year+'" style="width:60px">');
-    h+='<div class="orirow"><span class="k">Game</span><span class="v"><button class="btn sm" id="wgScrSave" title="A save\'s globals, journal and what the player carries">From a save…</button></span></div>';
-    h+='<div class="orirow"><span class="k">Globals</span><span class="v"><input class="fld" id="wgScrGF" placeholder="Filter" style="width:100%"></span></div><div id="wgScrGlobals" style="max-height:160px;overflow:auto"></div>';
-    h+='<div class="orirow"><span class="k">Journal</span><span class="v"><input class="fld" id="wgScrJId" placeholder="Quest id" style="width:110px"> <input class="fld" type="number" id="wgScrJIx" placeholder="Index" style="width:60px"> <button class="btn sm" id="wgScrJSet">Set</button></span></div>';
-    h+='<div class="hint">'+[...S.journal].map(([k,v])=>escHtml(k)+' '+v).join(' · ')+'</div>';
-    h+=row('Fight on sight', '<label title="An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile."><input type="checkbox" id="wgScrFightNear"'+(typeof WgAI==='object' && WgAI.fightNear? ' checked' : '')+'> by proximity</label>');
-    h+=row('Head tracking', '<label title="Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does."><input type="checkbox" id="wgScrHeadTrack"'+(typeof WgAI==='object' && WgAI.headTrack? ' checked' : '')+'> look at the nearest</label>');
-    if(this.topics.size) h+=row('Topics added', '<span class="hint">'+escHtml([...this.topics].join(', '))+'</span>');
-    box.innerHTML=h;
+    const S=this.state, row=(label, ...input)=>wgEl('div',{class:'orirow'},wgEl('span',{class:'k'},label),wgEl('span',{class:'v'},input));
+    const h=[row('Day / month / year',wgEl('input',{class:'fld',type:'number','data-st':'day',value:S.day,style:'width:52px'}),' ',wgEl('input',{class:'fld',type:'number','data-st':'month',value:S.month,style:'width:44px'}),' ',wgEl('input',{class:'fld',type:'number','data-st':'year',value:S.year,style:'width:60px'}))];
+    h.push(row('Game',wgEl('button',{class:'btn sm',id:'wgScrSave',title:'A save\'s globals, journal and what the player carries'},'From a save…')));
+    h.push(row('Globals',wgEl('input',{class:'fld',id:'wgScrGF',placeholder:'Filter',style:'width:100%'})),wgEl('div',{id:'wgScrGlobals',style:'max-height:160px;overflow:auto'}));
+    h.push(row('Journal',wgEl('input',{class:'fld',id:'wgScrJId',placeholder:'Quest id',style:'width:110px'}),' ',wgEl('input',{class:'fld',type:'number',id:'wgScrJIx',placeholder:'Index',style:'width:60px'}),' ',wgEl('button',{class:'btn sm',id:'wgScrJSet'},'Set')));
+    h.push(wgEl('div',{class:'hint'},[...S.journal].map(([k,v])=>k+' '+v).join(' · ')));
+    h.push(row('Fight on sight',wgEl('label',{title:'An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile.'},wgEl('input',{type:'checkbox',id:'wgScrFightNear',checked:typeof WgAI==='object' && WgAI.fightNear}),' by proximity')));
+    h.push(row('Head tracking',wgEl('label',{title:'Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does.'},wgEl('input',{type:'checkbox',id:'wgScrHeadTrack',checked:typeof WgAI==='object' && WgAI.headTrack}),' look at the nearest')));
+    if(this.topics.size) h.push(row('Topics added',wgEl('span',{class:'hint'},[...this.topics].join(', '))));
+    wgSet(box, h);
     this.drawPlayer();
     box.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ S[i.dataset.st]=Math.trunc(+i.value||0); });
     box.querySelector('#wgScrSave').onclick=()=>this.fromSave();
@@ -1776,7 +1778,8 @@ const WgScripts={
       const f=(box.querySelector('#wgScrGF').value||'').toLowerCase();
       const list=[...S.globals.entries()].filter(([k])=>!f || k.includes(f)).sort((a,b)=>a[0]<b[0]?-1:1).slice(0, 200);
       const g=box.querySelector('#wgScrGlobals');
-      g.innerHTML=list.map(([k,v])=>'<div class="orirow"><span class="k" title="'+(v.kind==='f'? 'float' : v.kind==='l'? 'long' : 'short')+'">'+escHtml(v.name)+'</span><span class="v"><input class="fld" type="number" step="any" data-g="'+escHtml(k)+'" value="'+Number(v.v)+'" style="width:90px"></span></div>').join('')||'<div class="hint">No global matches.</div>';
+      wgSet(g, list.length? list.map(([k,v])=>wgEl('div',{class:'orirow'},wgEl('span',{class:'k',title:v.kind==='f'? 'float' : v.kind==='l'? 'long' : 'short'},v.name),
+        wgEl('span',{class:'v'},wgEl('input',{class:'fld',type:'number',step:'any','data-g':k,value:Number(v.v),style:'width:90px'})))) : wgEl('div',{class:'hint'},'No global matches.'));
       g.querySelectorAll('[data-g]').forEach(i=>i.onchange=()=>{ const v=S.globals.get(i.dataset.g); if(v) v.v=v.kind==='f'? +i.value||0 : Math.trunc(+i.value||0); });
     };
     box.querySelector('#wgScrGF').value=keepF;

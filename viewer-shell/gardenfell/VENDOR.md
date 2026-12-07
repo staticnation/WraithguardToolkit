@@ -271,6 +271,12 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `viewcore::anim`). Wraithguard's Preview finds Bip01 Head by it, to turn an NPC's head as the game does
   (`cs-ghidra/r9.md` 3). Nothing in these crates reads it, so the engine runs as before. Static approved this
   vendored change on 2026-12-01.
+- `patches/0030-nif-transforms-in-glam.patch`: `nif.rs`'s `apply`, `rotate` and `mul` do their arithmetic in glam
+  (`rot3`, `pos3`; GLAM-PLAN step 1), the same operations in the same order as the row sums they replaced; `mul`
+  adds +0.0 to each sum, as the loops' 0.0 start did (only a -0.0 becomes +0.0). Checked bit for bit, not with a
+  tolerance: `glam_trafo_agrees` keeps the old code as the reference over 200,000 seeded inputs (zeros of both
+  signs, subnormals, large values) and the shapes a node tree makes. The packed `[f32; 12]` stays the stored
+  type. Static approved this vendored change on 2026-12-07.
 
 ## File hashes (SHA-256)
 
@@ -463,7 +469,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-61a933d40fc794f880b5fd327289e06d8dc0082d78b89956cf40ebba8b6c0918  ./crates/gardenfell-nif/src/nif.rs
+6a614f964d2f9a632432d972eaa2bbd3c1d4b2845cb08b05f2e42a920c42be67  ./crates/gardenfell-nif/src/nif.rs
 52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs

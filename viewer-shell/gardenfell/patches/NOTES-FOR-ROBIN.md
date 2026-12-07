@@ -624,3 +624,8 @@ with its header line and word changed). Not checked against OpenMW (its reader s
 
 `AnimLink` gains `name`, copied from the node where the chain is built. An embedder can then find a bone in
 the links (Wraithguard turns Bip01 Head for head tracking). Nothing of yours reads it; one `String` per link.
+
+## 0030 nif: the node transforms' arithmetic in glam
+
+`apply`, `rotate` and `mul` keep their signatures and their `[f32; 12]` packing and do the arithmetic in glam,
+checked bit for bit against the old row sums (`glam_trafo_agrees`). No result changes.

@@ -1,0 +1,320 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Day / month / year"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "day",
+       "style": "width: 52px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "16",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "month",
+       "style": "width: 44px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "7",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "year",
+       "style": "width: 60px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "427",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Game"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgScrSave",
+       "title": "A save's globals, journal and what the player carries"
+      },
+      "c": [
+       "From a save…"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Globals"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrGF",
+       "placeholder": "Filter",
+       "style": "width: 100%;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "id": "wgScrGlobals",
+   "style": "max-height: 160px; overflow: auto;"
+  },
+  "c": [
+   {
+    "t": "div",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "No global matches."
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Journal"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrJId",
+       "placeholder": "Quest id",
+       "style": "width: 110px;"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrJIx",
+       "placeholder": "Index",
+       "style": "width: 60px;",
+       "type": "number"
+      },
+      "p": {
+       "value": "",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "button",
+      "a": {
+       "class": "btn sm",
+       "id": "wgScrJSet"
+      },
+      "c": [
+       "Set"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  }
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Fight on sight"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrFightNear",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " by proximity"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Head tracking"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrHeadTrack",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " look at the nearest"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

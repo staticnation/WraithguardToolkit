@@ -875,21 +875,27 @@ fn pack_trafo(rotation: &[[f32; 3]; 3], translation: &[f32; 3]) -> [f32; 12] {
     ]
 }
 
+/// The rotation part of a packed transform as a glam matrix. The packed form is row-major (rows at 0..3,
+/// 3..6, 6..9); glam is column-major, so the columns are the packed columns. Wraithguard (GLAM-PLAN step 1):
+/// `apply`, `rotate` and `mul` do their arithmetic in glam, with the same operations in the same order as the
+/// row sums they replaced (checked bit for bit in `glam_trafo_agrees`).
+fn rot3(m: &[f32; 12]) -> glam::Mat3 {
+    glam::Mat3::from_cols_array(&[m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]])
+}
+
+/// The translation part of a packed transform.
+fn pos3(m: &[f32; 12]) -> glam::Vec3 {
+    glam::Vec3::new(m[9], m[10], m[11])
+}
+
 /// Applies `(m, s)` to a point.
 fn apply(m: &[f32; 12], s: f32, v: [f32; 3]) -> [f32; 3] {
-    [
-        (m[0] * v[0] + m[1] * v[1] + m[2] * v[2]) * s + m[9],
-        (m[3] * v[0] + m[4] * v[1] + m[5] * v[2]) * s + m[10],
-        (m[6] * v[0] + m[7] * v[1] + m[8] * v[2]) * s + m[11],
-    ]
+    // Mat3 * Vec3 is x_axis*v.x + y_axis*v.y + z_axis*v.z: each row's three products, in order.
+    ((rot3(m) * glam::Vec3::from(v)) * s + pos3(m)).to_array()
 }
 /// Rotates a direction by `m` (no translation, no scale).
 fn rotate(m: &[f32; 12], v: [f32; 3]) -> [f32; 3] {
-    [
-        m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
-        m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
-        m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
-    ]
+    (rot3(m) * glam::Vec3::from(v)).to_array()
 }
 
 /// Puts every skinned shape where its bones hold it — round 12 item 3.
@@ -3960,24 +3966,142 @@ fn is_editor_marker(name: &str) -> bool {
 }
 
 fn mul(parent: &[f32; 12], ps: f32, child: &[f32; 12], cs: f32) -> ([f32; 12], f32) {
-    let mut out = [0f32; 12];
-    for row in 0..3 {
-        for col in 0..3 {
+    let p = rot3(parent);
+    // The sums the loops made began at 0.0, which only turns a -0.0 result into +0.0; adding +0.0 does the
+    // same, so the bits agree (`glam_trafo_agrees`).
+    let r = (p * rot3(child)).to_cols_array();
+    let t = (p * pos3(child) + glam::Vec3::ZERO) * ps + pos3(parent);
+    let z = 0.0f32;
+    (
+        [
+            r[0] + z, r[3] + z, r[6] + z,
+            r[1] + z, r[4] + z, r[7] + z,
+            r[2] + z, r[5] + z, r[8] + z,
+            t.x, t.y, t.z,
+        ],
+        ps * cs,
+    )
+}
+
+#[cfg(test)]
+mod glam_trafo_agrees {
+    //! Wraithguard (GLAM-PLAN step 1): the glam `apply`, `rotate` and `mul` against the row sums they
+    //! replaced, kept here as the reference, bit for bit (not with a tolerance).
+    use super::{apply, mul, rotate};
+
+    fn apply_ref(m: &[f32; 12], s: f32, v: [f32; 3]) -> [f32; 3] {
+        [
+            (m[0] * v[0] + m[1] * v[1] + m[2] * v[2]) * s + m[9],
+            (m[3] * v[0] + m[4] * v[1] + m[5] * v[2]) * s + m[10],
+            (m[6] * v[0] + m[7] * v[1] + m[8] * v[2]) * s + m[11],
+        ]
+    }
+    fn rotate_ref(m: &[f32; 12], v: [f32; 3]) -> [f32; 3] {
+        [
+            m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+            m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+            m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
+        ]
+    }
+    fn mul_ref(parent: &[f32; 12], ps: f32, child: &[f32; 12], cs: f32) -> ([f32; 12], f32) {
+        let mut out = [0f32; 12];
+        for row in 0..3 {
+            for col in 0..3 {
+                let mut acc = 0.0;
+                for k in 0..3 {
+                    acc += parent[row * 3 + k] * child[k * 3 + col];
+                }
+                out[row * 3 + col] = acc;
+            }
+        }
+        for row in 0..3 {
             let mut acc = 0.0;
             for k in 0..3 {
-                acc += parent[row * 3 + k] * child[k * 3 + col];
+                acc += parent[row * 3 + k] * child[9 + k];
             }
-            out[row * 3 + col] = acc;
+            out[9 + row] = parent[9 + row] + acc * ps;
+        }
+        (out, ps * cs)
+    }
+
+    /// A small xorshift, so the inputs are the same every run.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        /// Mostly ordinary values, with zeros of both signs, ones and large and tiny numbers mixed in.
+        fn f(&mut self) -> f32 {
+            match self.next() % 12 {
+                0 => 0.0,
+                1 => -0.0,
+                2 => 1.0,
+                3 => -1.0,
+                4 => f32::from_bits((self.next() as u32) & 0x807f_ffff), // subnormal
+                5 => (self.next() % 2_000_001) as f32 - 1_000_000.0,
+                _ => ((self.next() % 2_000_001) as f32 - 1_000_000.0) / 7919.0,
+            }
+        }
+        fn m(&mut self) -> [f32; 12] {
+            let mut m = [0f32; 12];
+            for x in m.iter_mut() {
+                *x = self.f();
+            }
+            m
+        }
+        fn v(&mut self) -> [f32; 3] {
+            [self.f(), self.f(), self.f()]
         }
     }
-    for row in 0..3 {
-        let mut acc = 0.0;
-        for k in 0..3 {
-            acc += parent[row * 3 + k] * child[9 + k];
-        }
-        out[9 + row] = parent[9 + row] + acc * ps;
+
+    fn bits3(v: [f32; 3]) -> [u32; 3] {
+        v.map(f32::to_bits)
     }
-    (out, ps * cs)
+    fn bits12(v: [f32; 12]) -> [u32; 12] {
+        v.map(f32::to_bits)
+    }
+
+    #[test]
+    fn apply_rotate_and_mul_agree_bit_for_bit() {
+        let mut r = Rng(0x9e37_79b9_7f4a_7c15);
+        for _ in 0..200_000 {
+            let (m, c, v, s, cs) = (r.m(), r.m(), r.v(), r.f(), r.f());
+            assert_eq!(bits3(apply(&m, s, v)), bits3(apply_ref(&m, s, v)), "apply {m:?} {s} {v:?}");
+            assert_eq!(bits3(rotate(&m, v)), bits3(rotate_ref(&m, v)), "rotate {m:?} {v:?}");
+            let (a, sa) = mul(&m, s, &c, cs);
+            let (b, sb) = mul_ref(&m, s, &c, cs);
+            assert_eq!(bits12(a), bits12(b), "mul {m:?} {s} {c:?} {cs}");
+            assert_eq!(sa.to_bits(), sb.to_bits());
+        }
+    }
+
+    const IDENT: [f32; 12] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+
+    #[test]
+    fn the_shapes_a_node_tree_makes() {
+        // identity, a translation, a nonuniform rotation (90 degrees about z), nested scale, and a round trip
+        let t = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 10.0, -20.0, 30.0];
+        let rz = [0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 5.0, 0.0, 0.0];
+        assert_eq!(apply(&IDENT, 1.0, [1.0, 2.0, 3.0]), [1.0, 2.0, 3.0]);
+        assert_eq!(apply(&t, 1.0, [1.0, 2.0, 3.0]), [11.0, -18.0, 33.0]);
+        assert_eq!(apply(&rz, 2.0, [1.0, 0.0, 0.0]), [5.0, 2.0, 0.0]);
+        let (n, ns) = mul(&t, 2.0, &rz, 3.0);
+        assert_eq!(ns, 6.0);
+        // nested: the child's translation is scaled by the parent's scale, the point by both
+        assert_eq!(apply(&n, ns, [1.0, 0.0, 0.0]), apply(&t, 2.0, apply(&rz, 3.0, [1.0, 0.0, 0.0])));
+        // round trip: a rotation times its transpose is the identity
+        let rzt = [0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        let (back, _) = mul(&rz, 1.0, &rzt, 1.0);
+        assert_eq!(&back[..9], &IDENT[..9]);
+        for (a, b) in [(t, rz), (rz, t), (IDENT, rz)] {
+            let (x, _) = mul(&a, 1.5, &b, 0.5);
+            let (y, _) = mul_ref(&a, 1.5, &b, 0.5);
+            assert_eq!(bits12(x), bits12(y));
+        }
+    }
 }
 
 /// Flag bits on a node that decide whether it takes part in collision.

@@ -1,0 +1,133 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "display: flex; gap: 4px; margin-bottom: 4px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "inp",
+     "id": "wgWhichQ",
+     "placeholder": "Filter scripts",
+     "style": "flex: 1 1 0%;"
+    },
+    "p": {
+     "value": "npc",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichAll",
+     "title": "Run every script the filter shows"
+    },
+    "c": [
+     "All"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichNone",
+     "title": "Run none of the scripts the filter shows"
+    },
+    "c": [
+     "None"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn pri sm",
+     "id": "wgWhichByFile",
+     "title": "Turn Lua mods on and off by the .omwscripts (or .omwaddon) file that registers them, or one script at a time"
+    },
+    "c": [
+     "By file"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "OpenMW Lua"
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "wgWhich",
+   "style": "display: flex; gap: 6px; align-items: center; font-size: 12px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-key": "mod_b.omwaddon",
+     "data-kind": "luafile",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;",
+     "title": "mod_b.omwaddon"
+    },
+    "c": [
+     "mod_b.omwaddon"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "1 script"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wgBadge",
+     "data-bk": "luafile|mod_b.omwaddon",
+     "style": "margin-left: auto; font-family: var(--mono); font-size: 11px; white-space: nowrap; color: var(--tx3);",
+     "title": ""
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   "MWScript (this scene)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "None in the scene."
+  ]
+ }
+]

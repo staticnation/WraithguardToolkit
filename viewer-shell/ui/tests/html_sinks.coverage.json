@@ -40,7 +40,5 @@
  "61_wg_tools.js | $('#tlObTypes').innerHTML='<span title=\"The record types merged; FACT is off as in TES3Merge\">Types</span>'+this.OB_TYPES.map(t=>`<label style=\"font-family:var(--mono)\"><input type=\"checkbox\" data-obt=\"${t}\"${off.has(t)?'':' checked'}> ${t}": 6,
  "61_wg_tools.js | el.innerHTML=`<div class=\"col\"><h3>Tools</h3><div class=\"scroll nav\" id=\"tlNav\">${ this.TOOLS.map(([k,l,h])=>`<div data-t=\"${k}\"${k===this.tool?' class=\"on\"':''}>${l}<small>${loEsc(h)}</small></div>`).join('')}</div></div> <div class=\"col p": 12,
  "64_wg_setup.js | el.innerHTML=`<div class=\"su-scroll\"><div class=\"su-in\"> <h2>Setup</h2> <div id=\"suNote\" hidden></div> <div id=\"suKind\" class=\"help\" hidden></div> ${this.SECTIONS.map(([t,rows])=>`<div class=\"su-sec\"><h3>${t}</h3>${rows.map(row).join('')}</": 6,
- "66_wg_rulemaker.js | d.innerHTML=`<div class=\"orihead\"><b>New mlox rule</b><span style=\"flex:1\"></span><button class=\"btn dim ic\" id=\"rmX\" title=\"Close\">&#x2715;</button></div> <div class=\"rm-body\"> <div class=\"row\"><span class=\"lbl\">Rule file</span><input type": 6,
- "73_wg_scripts.js | box.innerHTML=h;": 0,
- "73_wg_scripts.js | g.innerHTML=list.map(([k,v])=>'<div class=\"orirow\"><span class=\"k\" title=\"'+(v.kind==='f'? 'float' : v.kind==='l'? 'long' : 'short')+'\">'+escHtml(v.name)+'</span><span class=\"v\"><input class=\"fld\" type=\"number\" step=\"any\" data-g=\"'+escHtml(": 0
+ "66_wg_rulemaker.js | d.innerHTML=`<div class=\"orihead\"><b>New mlox rule</b><span style=\"flex:1\"></span><button class=\"btn dim ic\" id=\"rmX\" title=\"Close\">&#x2715;</button></div> <div class=\"rm-body\"> <div class=\"row\"><span class=\"lbl\">Rule file</span><input type": 6
 }

@@ -20,16 +20,13 @@ come with it:
 | Terrain normals with `Vec3` | `gardenfell-tes3/src/land.rs`: `unit_vnml`, `normal_at`, `face_normal` | `mod glam_normals_agree`: the old code kept as the reference, compared bit for bit over random heights and normals, blank corners, degenerate triangles; face normals point up |
 | Flat face normal of a stand-in mesh | `gardenfell-nif/src/nif.rs`: `draw_from_geom` | `tests/wraithguard_glam_face.rs`, bit for bit, with a point and a sliver |
 | Landscape curvature drift (2026-11-02) | `viewcore/src/mland.rs` now calls `landcore::merge` and `landcore::curvature` (one copy of the blend and the curvature); `landcore/src/curvature.rs` in `glam::DVec3`, f64, a normal divided by its length (not times its reciprocal) | `mland::tests::landcore_gives_the_old_answers_bit_for_bit` (the old copy kept), `curvature::tests::glam_gives_the_old_answers_bit_for_bit` (flat, ramp, ridges, random) |
+| NIF node transforms (2026-12-07) | `gardenfell-nif/src/nif.rs`: `apply`, `rotate`, `mul` (glam `Mat3`/`Vec3` via `rot3`, `pos3`; the packed `[f32; 12]` kept) | `mod glam_trafo_agrees`: the old row sums kept as the reference, bit for bit over 200,000 seeded inputs and the node-tree shapes (Gardenfell patch 0030) |
 
 ## Next, in this order (each its own change, with its tests first)
 
-1. **The NIF transform pipeline** (`gardenfell-nif/src/nif.rs`: `apply`, `rotate`, `node_trafo`,
-   `mul`): the riskiest, the broadest. glam is column-major with column vectors; the NIF code is a
-   row-major 3x3 plus translation in 9..11 and a separate scale, and the root node's transform is
-   skipped on purpose. Write the identity, translation, nonuniform rotation, nested scale and
-   round-trip tests against the *current* code and real fixtures (skinned too) first; then a small
-   internal transform type behind the same `[f32; 12]` output; benchmark only then. Skinning,
-   visible drawing and collision walk must move together.
+1. ~~**The NIF transform pipeline**~~: done 2026-12-07 (above, patch 0030). `node_trafo` only chooses between the
+   node's own transform and `mul`, so it moves with `mul`. Left: a benchmark, and a test over real skinned
+   fixtures, which need Robin's `fixture/` folder (not in the repo).
 2. ~~`gardenfell-bytes/src/geom.rs`, `segdist.rs`~~: checked 2026-11-02, nothing in our tree
    calls them (Robin's grass crates do, and those are not vendored). Nothing to do here.
 

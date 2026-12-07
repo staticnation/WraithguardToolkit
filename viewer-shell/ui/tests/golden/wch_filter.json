@@ -1,0 +1,182 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "display: flex; gap: 4px; margin-bottom: 4px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "inp",
+     "id": "wgWhichQ",
+     "placeholder": "Filter scripts",
+     "style": "flex: 1 1 0%;"
+    },
+    "p": {
+     "value": "mod_a",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichAll",
+     "title": "Run every script the filter shows"
+    },
+    "c": [
+     "All"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichNone",
+     "title": "Run none of the scripts the filter shows"
+    },
+    "c": [
+     "None"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichByFile",
+     "title": "Turn Lua mods on and off by the .omwscripts (or .omwaddon) file that registers them, or one script at a time"
+    },
+    "c": [
+     "By script"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "OpenMW Lua"
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "wgWhich",
+   "style": "display: flex; gap: 6px; align-items: center; font-size: 12px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-key": "scripts/Mod_A/global.lua",
+     "data-kind": "lua",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;",
+     "title": "scripts/Mod_A/global.lua"
+    },
+    "c": [
+     "Mod_A/global.lua"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "GLOBAL"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wgBadge",
+     "data-bk": "lua|scripts/Mod_A/global.lua",
+     "style": "margin-left: auto; font-family: var(--mono); font-size: 11px; white-space: nowrap; color: var(--tx3);",
+     "title": ""
+    }
+   }
+  ]
+ },
+ {
+  "t": "label",
+  "a": {
+   "class": "wgWhich",
+   "style": "display: flex; gap: 6px; align-items: center; font-size: 12px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "data-key": "scripts/Mod_A/player.lua",
+     "data-kind": "lua",
+     "type": "checkbox"
+    },
+    "p": {
+     "value": "on",
+     "checked": true
+    }
+   },
+   {
+    "t": "span",
+    "a": {
+     "style": "font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;",
+     "title": "scripts/Mod_A/player.lua"
+    },
+    "c": [
+     "Mod_A/player.lua"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "hint"
+    },
+    "c": [
+     "PLAYER CUSTOM"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "wgBadge",
+     "data-bk": "lua|scripts/Mod_A/player.lua",
+     "style": "margin-left: auto; font-family: var(--mono); font-size: 11px; white-space: nowrap; color: var(--tx3);",
+     "title": ""
+    }
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   "MWScript (this scene)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "None in the scene."
+  ]
+ }
+]

@@ -1,0 +1,84 @@
+[
+ {
+  "t": "div",
+  "a": {
+   "style": "display: flex; gap: 4px; margin-bottom: 4px;"
+  },
+  "c": [
+   {
+    "t": "input",
+    "a": {
+     "class": "inp",
+     "id": "wgWhichQ",
+     "placeholder": "Filter scripts",
+     "style": "flex: 1 1 0%;"
+    },
+    "p": {
+     "value": "zzzz",
+     "checked": false
+    }
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichAll",
+     "title": "Run every script the filter shows"
+    },
+    "c": [
+     "All"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichNone",
+     "title": "Run none of the scripts the filter shows"
+    },
+    "c": [
+     "None"
+    ]
+   },
+   {
+    "t": "button",
+    "a": {
+     "class": "btn sm",
+     "id": "wgWhichByFile",
+     "title": "Turn Lua mods on and off by the .omwscripts (or .omwaddon) file that registers them, or one script at a time"
+    },
+    "c": [
+     "By script"
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "OpenMW Lua"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint",
+   "style": "margin-top: 4px;"
+  },
+  "c": [
+   "MWScript (this scene)"
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "hint"
+  },
+  "c": [
+   "None in the scene."
+  ]
+ }
+]
