@@ -8,7 +8,8 @@
 //! surfaces are the game's, the settling is Rapier's (dimforge, Apache-2.0).
 //!
 //! Units are the game's: about 70 to the meter, so gravity is 9.8 m/s squared as 690
-//! units, and Rapier is told its lengths are that many to the meter.
+//! units. The 70.3 and the 9.81 are the Preview's own: Morrowind.exe holds no such constant (its gravity is a
+//! runtime Game-object float; `cs-ghidra/r25.md` R25-11), and Rapier is told its lengths are that many to the meter.
 //!
 //! Rotations are Morrowind's `rot` (x, y, z radians) as the viewer turns them into a
 //! matrix (`refMatrix` in `ui/src/18_cellpreview.js`): [`matrix`] and [`angles`] are that
@@ -22,7 +23,7 @@
 use rapier3d::glamx::{Mat3, Quat, Vec3};
 use rapier3d::prelude::*;
 
-/// Morrowind units to the meter (1 unit = 1.4224 cm).
+/// Morrowind units to the meter (1 unit = 1.4224 cm). The Preview's own scale, with no game source.
 pub const UNITS_PER_METER: f32 = 70.3;
 
 /// How the drop runs.

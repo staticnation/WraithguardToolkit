@@ -1053,8 +1053,10 @@ pub fn build_records(
         masters.extend(more);
     }
     // A patch of only its own new records (new land and cells over the sea, say) names no
-    // master. The game's base file goes in, as the Construction Set always puts it: a
-    // plugin with none is one OpenMW reads, but tools and the engine's terrain expect it.
+    // master. The Construction Set writes only the masters the plugin itself lists (a MAST and an
+    // 8-byte DATA each) and never adds Morrowind.esm on its own (`cs-ghidra/r25.md` R25-4). Wraithguard's
+    // own choice: the game's base file goes in anyway, because a plugin with none is one OpenMW reads
+    // but tools and the engine's terrain expect a master.
     if masters.is_empty()
         && kept.is_none()
         && let Some(base) = load_order.iter().find(|n| {

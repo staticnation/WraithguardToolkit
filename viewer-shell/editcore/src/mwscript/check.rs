@@ -1772,4 +1772,12 @@ mod tests {
         assert_eq!(run("Disable", false).len(), 0, "not a start script");
         assert_eq!(run("MessageBox \"Disable\"", true).len(), 0);
     }
+
+    /// r22 section 5: the CS's console keywords and their aliases are functions the game knows; `TA` is not one.
+    #[test]
+    fn console_keywords_are_known() {
+        let text = "begin t\nToggleStats\nTST\nShowVars\nTAI\nBetaComment\nCreateMaps\nOutputObjCounts\nHelp\nTA\nend\n";
+        let said: Vec<String> = msgs(text).into_iter().filter(|m| m.2.contains("not a function the game knows")).map(|m| m.2).collect();
+        assert_eq!(said, vec!["ta is not a function the game knows".to_string()], "{said:?}");
+    }
 }

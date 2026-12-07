@@ -48,6 +48,11 @@ pub struct World {
     pub sounds: HashMap<String, SoundDef>,
     /// A light's (LIGH SNAM) looped sound, by the light's lowercased id: the SOUN id.
     pub light_sounds: HashMap<String, String>,
+    /// A creature's own sound for each SNDG type (0 Left ... 7 Land, `anim::SOUND_GEN_NAMES`),
+    /// by (the creature's lowercased id, type): the SOUN id (SNDG CNAM, DATA, SNAM).
+    pub sound_gens: HashMap<(String, u8), String>,
+    /// The creature whose SNDG records a creature uses (CREA CNAM), by lowercased id.
+    pub sound_gen_of: HashMap<String, String>,
     /// A region's ambient sounds (REGN SNAM), by lowercased region id: (SOUN id, chance).
     pub region_sounds: HashMap<String, Vec<(String, u8)>>,
     /// Each region (REGN): its id as written, its name (FNAM) and map color (CNAM), by
@@ -153,6 +158,18 @@ impl World {
                     None => self.light_sounds.remove(&k),
                 };
             }
+            for (k, v) in e.sound_gens {
+                match v {
+                    Some(d) => self.sound_gens.insert(k, d),
+                    None => self.sound_gens.remove(&k),
+                };
+            }
+            for (k, v) in e.sound_gen_of {
+                match v {
+                    Some(d) => self.sound_gen_of.insert(k, d),
+                    None => self.sound_gen_of.remove(&k),
+                };
+            }
             for (k, v) in e.region_sounds {
                 match v {
                     Some(d) => self.region_sounds.insert(k, d),
@@ -250,6 +267,8 @@ struct Extras {
     sounds: Vec<(String, Option<SoundDef>)>,
     light_sounds: Vec<(String, Option<String>)>,
     region_sounds: Vec<(String, Option<Vec<(String, u8)>>)>,
+    sound_gens: Vec<((String, u8), Option<String>)>,
+    sound_gen_of: Vec<(String, Option<String>)>,
     region_defs: Vec<(String, Option<RegionDef>)>,
     script_loops: Vec<(String, Option<(String, f32)>)>,
     object_scripts: Vec<(String, Option<String>)>,
@@ -310,6 +329,11 @@ fn extras_of(buf: &[u8]) -> Extras {
                 }
             }
             b"NPC_" | b"CREA" => {
+                if rec.tag == *b"CREA" {
+                    if let Some(x) = sound_gen_of(rec.body) {
+                        e.sound_gen_of.push(x);
+                    }
+                }
                 if let Some((id, r)) = actor_ai(rec.body) {
                     e.hello.push((id.clone(), r[0]));
                     e.ai_rates.push((id, r));
@@ -332,6 +356,11 @@ fn extras_of(buf: &[u8]) -> Extras {
             b"SOUN" => {
                 if let Some(x) = sound_def(rec.body) {
                     e.sounds.push(x);
+                }
+            }
+            b"SNDG" => {
+                if let Some(x) = sound_gen(rec.body) {
+                    e.sound_gens.push(x);
                 }
             }
             b"LIGH" => {
@@ -483,6 +512,55 @@ fn light_sound(body: &[u8]) -> Option<(String, Option<String>)> {
         return None;
     }
     Some((id.to_ascii_lowercase(), (!deleted_of(body) && !snd.is_empty()).then(|| snd.to_ascii_lowercase())))
+}
+
+/// A SNDG record: the creature it is for (CNAM), its type (DATA) and sound (SNAM), keyed so;
+/// `None` for one with no creature (a generic one), or no type in range. Deleted: the key
+/// with no sound.
+fn sound_gen(body: &[u8]) -> Option<((String, u8), Option<String>)> {
+    let (mut creature, mut snd, mut ty) = (String::new(), String::new(), None);
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"CNAM" => creature = cstring(s.data),
+            b"SNAM" => snd = cstring(s.data),
+            b"DATA" if s.data.len() >= 4 => ty = Some(u32::from_le_bytes([s.data[0], s.data[1], s.data[2], s.data[3]])),
+            _ => {}
+        }
+    }
+    let ty = u8::try_from(ty?).ok().filter(|t| *t < 8)?;
+    if creature.is_empty() {
+        return None;
+    }
+    Some(((creature.to_ascii_lowercase(), ty), (!deleted_of(body) && !snd.is_empty()).then(|| snd.to_ascii_lowercase())))
+}
+
+/// A CREA record's id and the creature whose sounds it uses (CNAM).
+fn sound_gen_of(body: &[u8]) -> Option<(String, Option<String>)> {
+    let (mut id, mut other) = (String::new(), String::new());
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" => id = cstring(s.data),
+            b"CNAM" => other = cstring(s.data),
+            _ => {}
+        }
+    }
+    if id.is_empty() {
+        return None;
+    }
+    Some((id.to_ascii_lowercase(), (!deleted_of(body) && !other.is_empty()).then(|| other.to_ascii_lowercase())))
+}
+
+impl World {
+    /// The eight sounds (SOUN ids, "" for none) a creature plays for each SNDG type: its own
+    /// records, else those of the creature its CREA names (CNAM), one step as the game takes it.
+    pub fn creature_sound_gens(&self, creature: &str) -> [String; 8] {
+        let id = creature.to_ascii_lowercase();
+        let from = self.sound_gen_of.get(&id).cloned().unwrap_or_else(|| id.clone());
+        std::array::from_fn(|t| {
+            let t = t as u8;
+            self.sound_gens.get(&(id.clone(), t)).or_else(|| self.sound_gens.get(&(from.clone(), t))).cloned().unwrap_or_default()
+        })
+    }
 }
 
 /// A region as the cell map shows it.
@@ -906,6 +984,35 @@ mod wraithguard_world_tests {
         assert_eq!(w.light_sounds["torch_01"], "fire");
         assert_eq!(w.region_sounds["ascadian isles region"], vec![("crickt".to_string(), 40)]);
         assert_eq!(w.region_defs["ascadian isles region"].id, "Ascadian Isles Region");
+    }
+
+    #[test]
+    fn a_creature_s_sound_gens_are_its_own_or_those_of_the_one_it_names() {
+        let dir = std::env::temp_dir().join(format!("wg_world_sndg_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut hedr = vec![0u8; 300];
+        hedr[..4].copy_from_slice(&1.3f32.to_le_bytes());
+        let gen = |ty: u32, who: &[u8], snd: &[u8]| record(b"SNDG", &[(b"NAME", b"x\0"), (b"DATA", &ty.to_le_bytes()), (b"CNAM", who), (b"SNAM", snd)]);
+        let a = [
+            record(b"TES3", &[(b"HEDR", &hedr)]),
+            gen(0, b"Mudcrab\0", b"Mudcrab Left\0"),
+            gen(1, b"Mudcrab\0", b"Mudcrab Right\0"),
+            gen(7, b"Mudcrab\0", b"Mudcrab Land\0"),
+            gen(0, b"Other\0", b"Other Left\0"),
+            record(b"SNDG", &[(b"NAME", b"gen\0"), (b"DATA", &0u32.to_le_bytes()), (b"SNAM", b"Generic\0")]),
+            record(b"CREA", &[(b"NAME", b"mudcrab_big\0"), (b"CNAM", b"Mudcrab\0")]),
+            record(b"CREA", &[(b"NAME", b"Mudcrab\0")]),
+        ]
+        .concat();
+        let pa = dir.join("A.esp");
+        std::fs::write(&pa, a).unwrap();
+        let w = super::World::load_with(&[pa], &crate::vfs::Vfs::default(), false, &super::LoadOpts::default());
+        std::fs::remove_dir_all(&dir).ok();
+        let own = w.creature_sound_gens("MUDCRAB");
+        assert_eq!((own[0].as_str(), own[1].as_str(), own[2].as_str(), own[7].as_str()), ("mudcrab left", "mudcrab right", "", "mudcrab land"));
+        assert_eq!(w.creature_sound_gens("mudcrab_big"), own, "a CNAM borrows the other's");
+        assert_eq!(w.creature_sound_gens("other")[0], "other left");
+        assert!(w.creature_sound_gens("nobody").iter().all(|s| s.is_empty()));
     }
 
     #[test]

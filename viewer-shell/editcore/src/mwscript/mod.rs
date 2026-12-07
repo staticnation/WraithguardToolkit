@@ -377,4 +377,47 @@ mod tests {
         assert!(!r.ok && r.messages.iter().any(|m| m.level == "error" && m.text.contains("Expected 'end' but found 'Number' (20)")), "{:?}", r.messages);
         assert!(!run("Disable 5").ok);
     }
+
+    /// The Construction Set's console keywords (r22 section 5): in a script the CS emits just the opcode and reads no
+    /// arguments; BetaComment and CreateMaps emit nothing. Show and MenuTest have their own argument parsing.
+    #[test]
+    fn console_keywords_compile_as_the_cs_does() {
+        let index = RecordIndex::default();
+        let words: &[(&str, u16)] = &[
+            ("ShowVars", 0x10e), ("SV", 0x10e), ("ToggleStats", 0x10f), ("TST", 0x10f), ("ToggleCombatStats", 0x110),
+            ("TCS", 0x110), ("ToggleLights", 0x111), ("TL", 0x111), ("ToggleGodMode", 0x112), ("TGM", 0x112),
+            ("ToggleAI", 0x113), ("TAI", 0x113), ("ToggleBorders", 0x114), ("TB", 0x114), ("ToggleSky", 0x115),
+            ("TS", 0x115), ("ToggleWorld", 0x116), ("TW", 0x116), ("ToggleWireframe", 0x117), ("TWF", 0x117),
+            ("ToggleCollision", 0x118), ("TCL", 0x118), ("ToggleCollisionBoxes", 0x119), ("TCB", 0x119),
+            ("ToggleCollisionGrid", 0x11a), ("TCG", 0x11a), ("ToggleDebugText", 0x11b), ("TDT", 0x11b),
+            ("ToggleTextureString", 0x11c), ("TTS", 0x11c), ("ToggleGrid", 0x11d), ("TG", 0x11d),
+            ("ToggleMenus", 0x11e), ("TM", 0x11e), ("StopCellTest", 0x11f), ("SCT", 0x11f), ("TestCells", 0x120),
+            ("TestInteriorCells", 0x121), ("TestModels", 0x122), ("T3D", 0x122), ("ShowScenegraph", 0x123),
+            ("SSG", 0x123), ("ToggleScriptOutput", 0x125), ("TSO", 0x125), ("MoveOneToOne", 0x127),
+            ("MOTO", 0x127), ("ToggleVanityMode", 0x128), ("TVM", 0x128), ("ToggleWater", 0x129), ("TWA", 0x129),
+            ("ToggleMagicStats", 0x12b), ("TMS", 0x12b), ("ToggleDialogueStats", 0x12c), ("TDS", 0x12c),
+            ("ToggleKillStats", 0x12d), ("TKS", 0x12d), ("PurgeTextures", 0x12e), ("PT", 0x12e), ("ShowAnim", 0x12f),
+            ("SA", 0x12f), ("ToggleScripts", 0x130), ("FixMe", 0x131), ("ToggleLoadFade", 0x132), ("TLF", 0x132),
+            ("ShowGroup", 0x133), ("SG", 0x133), ("ShowTargets", 0x134), ("ST", 0x134), ("Help", 0x135),
+            ("TogglePathGrid", 0x136), ("TPG", 0x136), ("ToggleFullHelp", 0x137), ("TFH", 0x137),
+            ("TestThreadCells", 0x138), ("ToggleFogOfWar", 0x13a), ("TFOW", 0x13a), ("OutputRefInfo", 0x13b),
+            ("ORI", 0x13b), ("ResetActors", 0x13c), ("RA", 0x13c), ("FillJournal", 0x13d), ("FillMap", 0x13e),
+            ("EnableRest", 0x13f), ("OutputRefCounts", 0x140), ("OutputObjCounts", 0x141),
+        ];
+        for (word, op) in words {
+            for w in [word.to_string(), word.to_lowercase()] {
+                let r = compile(format!("begin t\n{w}\nend\n").as_bytes(), &index, Levels::Default, true, true);
+                let mut want = op.to_le_bytes().to_vec();
+                want.extend_from_slice(&[1, 1]);
+                assert!(r.ok && r.data == want, "{w}: {:?} {:?}", r.data, r.messages);
+                assert!(!r.messages.iter().any(|m| m.level == "error"), "{w}");
+            }
+        }
+        for w in ["BetaComment", "BC", "CreateMaps"] {
+            let r = compile(format!("begin t\n{w}\nend\n").as_bytes(), &index, Levels::Default, true, true);
+            assert!(r.ok && r.data == [1, 1], "{w}: {:?} {:?}", r.data, r.messages);
+        }
+        // `TA` was never the CS's alias for ToggleAI; the CS reads `TAI`.
+        assert!(!compile(b"begin t\nTA\nend\n", &index, Levels::Default, true, true).ok);
+    }
 }

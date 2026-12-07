@@ -152,7 +152,8 @@
     "choice",
     "cell",
     "disposition",
-    "strict"
+    "strict",
+    "state"
    ],
    "ans": [
     "topics",

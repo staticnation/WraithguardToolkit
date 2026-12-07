@@ -401,6 +401,24 @@ const WgDial={
     return true;
   },
 
+  /** The Dialogue window for one actor (an NPC's or creature's record dialog, Dialogue): the In game tab with them chosen, and
+   *  their greeting said - the topics listed are the ones they answer (`editDialoguePlay`, the speaker conditions: id, race, class,
+   *  faction, rank, sex, the cell they are placed in). `tag` is NPC_ or CREA. False when the Editor's window is not there to open. */
+  async forActor(tag, id){
+    const E=this.E || (typeof WgEditor==='object'? WgEditor : null);
+    if(!E || !E.showDialogue || !(E.canEdit && E.canEdit())) return false;
+    await E.showDialogue();
+    if(!this.box) return false;
+    await this.show('play');
+    const P=this._play;
+    P.speaker=String(id); P.speakerTag=String(tag||'NPC_'); P._tagFor=P.speaker; P.cellFrom='npc';
+    await this.cellFor();
+    P.log=[];
+    await this.play();
+    await this.say('', 0);
+    return true;
+  },
+
   async play(){
     const box=this.box;
     const P=this._play=this._play||{speaker:'', log:[], cell:'', cellFrom:'set', disposition:50, strict:false, topics:[], name:'',
@@ -465,7 +483,7 @@ const WgDial={
       if(!P.cell && c && c.kind!=='int') toast('The Preview\'s square has no name: any cell is assumed','warn',3000);
     }else if(P.cellFrom==='npc' && P.speaker){
       try{
-        const r=await this.E.ask('editUses', {tag:'NPC_', id:P.speaker});
+        const r=await this.E.ask('editUses', {tag:(P._tagFor===P.speaker && P.speakerTag) || 'NPC_', id:P.speaker});
         const cells=[...new Set(((r && r.uses)||[]).filter(u=>u.type==='Cell' && u.wins!==false).map(u=>u.key))];
         const named=cells.map(k=>{
           const m=/^\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)$/.exec(k);

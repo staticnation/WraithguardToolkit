@@ -1214,28 +1214,28 @@
         "message": "the name is missing"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Region",
         "tag": "REGN",
         "id": "reg",
         "path": "weather_chances",
-        "message": "the weather chances add up to 90, not 100"
+        "message": "the weather chances add up to 90, not 100: the Construction Set and the game only log it and load the region; when the game's roll lands past the total it leaves the weather unchanged"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Faction",
         "tag": "FACT",
         "id": "Redoran",
         "path": "data.favored_attributes",
-        "message": "the same attribute is listed twice"
+        "message": "the same attribute is listed twice: neither the Construction Set nor the game checks it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Faction",
         "tag": "FACT",
         "id": "Redoran",
         "path": "data.favored_skills",
-        "message": "Spear is listed twice"
+        "message": "Spear is listed twice: neither the Construction Set nor the game checks it"
        },
        {
         "level": "error",
@@ -1491,28 +1491,28 @@
         "message": "the name is missing"
        },
        {
-        "level": "error",
+        "level": "warning",
         "check": "Region",
         "tag": "REGN",
         "id": "reg",
         "path": "weather_chances",
-        "message": "the weather chances add up to 90, not 100"
+        "message": "the weather chances add up to 90, not 100: the Construction Set and the game only log it and load the region; when the game's roll lands past the total it leaves the weather unchanged"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Faction",
         "tag": "FACT",
         "id": "Redoran",
         "path": "data.favored_attributes",
-        "message": "the same attribute is listed twice"
+        "message": "the same attribute is listed twice: neither the Construction Set nor the game checks it"
        },
        {
-        "level": "error",
+        "level": "info",
         "check": "Faction",
         "tag": "FACT",
         "id": "Redoran",
         "path": "data.favored_skills",
-        "message": "Spear is listed twice"
+        "message": "Spear is listed twice: neither the Construction Set nor the game checks it"
        },
        {
         "level": "warning",

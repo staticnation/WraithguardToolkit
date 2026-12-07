@@ -60,7 +60,9 @@ pub const CELL_SIZE: f64 = 8192.0;
 /// The scale range both the game and the Construction Set clamp a reference to.
 const SCALE: (f64, f64) = (0.5, 2.0);
 
-/// The tags placed persistent: the game expects actors to be.
+/// The tags whose references are placed persistent, Wraithguard's own choice (vanilla's NPC_ and CREA
+/// references carry the flag). Nothing in the Construction Set forces it: persistence is a per-record
+/// "Persistent" checkbox, and the cell writer takes the flag from the base record (`cs-ghidra/r25.md` R25-9).
 const PERSISTENT_TAGS: [&str; 2] = ["NPC_", "CREA"];
 
 /// The longest cell name the game reads (64 bytes with the terminator).
@@ -256,8 +258,9 @@ pub const DEFAULT_LAND_HEIGHT: f64 = -2048.0;
 
 /// Flat land for an exterior square, in tes3conv's form: every vertex of the 65 x 65
 /// grid at one height (0 is the sea's level), normals straight up, one texture over
-/// all 256 texture cells (`texture_index`: 0 the default ground, else a land texture's
-/// index plus one). VHGT's offset is stored in eighths of a unit, as the game reads it.
+/// all 256 texture cells (`texture_index`: 0 the default ground, written without VTEX or
+/// the texture flag, as the Construction Set's first stroke does; else a land texture's index plus one).
+/// VHGT's offset is stored in eighths of a unit, as the game reads it.
 pub fn flat_land(grid: (i32, i32), height: f64, texture_index: i64) -> Result<Value, EditError> {
     if !height.is_finite() || height.abs() > MAX_HEIGHT {
         return err(format!("the height is within {MAX_HEIGHT} units of the sea's level"));
@@ -268,18 +271,27 @@ pub fn flat_land(grid: (i32, i32), height: f64, texture_index: i64) -> Result<Va
     const VERTICES: usize = 65 * 65;
     let coarse = (height / 128.0).round_ties_even().clamp(-128.0, 127.0) as i8;
     let normals: Vec<u8> = [0u8, 0, 127].repeat(VERTICES);
-    let textures: Vec<u8> = (0..256).flat_map(|_| (texture_index as u16).to_le_bytes()).collect();
-    Ok(json!({
+    let mut record = json!({
         "type": "Landscape",
         "flags": "",
         "grid": [grid.0, grid.1],
-        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES",
+        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS",
         "vertex_normals": {"data": pack(&normals)},
         "vertex_heights": {"offset": pyval::float_value(height / 8.0), "data": pack(&vec![0u8; VERTICES])},
         "world_map_data": {"data": pack(&[coarse as u8; 81])},
         "vertex_colors": {"data": pack(&vec![0u8; VERTICES * 3])},
-        "texture_indices": {"data": pack(&textures)},
-    }))
+        // the crate's JSON needs the block; the file gets no VTEX without the texture flag
+        "texture_indices": {"data": pack(&[0u8; 512])},
+    });
+    // The Construction Set's first height stroke writes land flag 1 alone: no VTEX unless a
+    // texture was chosen (flag 4). `cs-ghidra/r23.md` section 5. (The CS also keeps an in-memory
+    // bit 8 in DATA; the game ignores it, so it is not written here.)
+    if texture_index != 0 {
+        let textures: Vec<u8> = (0..256).flat_map(|_| (texture_index as u16).to_le_bytes()).collect();
+        record["landscape_flags"] = json!("USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES");
+        record["texture_indices"] = json!({"data": pack(&textures)});
+    }
+    Ok(record)
 }
 
 /// A new reference's editor name: `new-` and eight hex digits, unique in this process.
@@ -1172,6 +1184,22 @@ mod tests {
         let land = flat_land((0, 0), 0.0, 0).unwrap();
         let back: Result<tes3::esp::TES3Object, _> = serde_json::from_value(land);
         assert!(back.is_ok(), "flat land is a record the crate reads: {:?}", back.err());
+    }
+
+    /// The Construction Set's first height stroke writes land flag 1 only: no VTEX unless a
+    /// texture was chosen (`cs-ghidra/r23.md` section 5).
+    #[test]
+    fn flat_land_writes_vtex_only_for_a_chosen_texture() {
+        let plain = flat_land((1, 1), 0.0, 0).unwrap();
+        assert_eq!(plain["landscape_flags"], "USES_VERTEX_HEIGHTS_AND_NORMALS");
+        let tex = flat_land((1, 1), 0.0, 3).unwrap();
+        assert_eq!(tex["landscape_flags"], "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES");
+        // The crate writes VTEX only where the texture flag is on, so the flag is the whole rule.
+        for (r, textured) in [(plain, false), (tex, true)] {
+            let tes3::esp::TES3Object::Landscape(l) = serde_json::from_value(r).unwrap() else { panic!() };
+            assert_eq!(l.landscape_flags.contains(tes3::esp::LandscapeFlags::USES_TEXTURES), textured);
+            assert!(l.landscape_flags.contains(tes3::esp::LandscapeFlags::USES_VERTEX_HEIGHTS_AND_NORMALS));
+        }
     }
 
     /// The Land view's write: heights in, a LAND record the build can write out, with the

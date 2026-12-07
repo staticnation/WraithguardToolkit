@@ -488,6 +488,52 @@
   (`06_gl.js`, minimal diff). An auto-calculated NPC has no stats here, so it never stops for weight; Feather,
   Burden and fortified or drained Strength are not counted.
 
+### Changed (as the game and the Construction Set do: Ghidra notes `r22.md` to `r26.md`, 2026-12-07)
+
+- **Script Edit knows the CS's console words** (`r22.md`). The 53 words of the CS's keyword table after the
+  language words (ToggleAI, ToggleCollision, ToggleGodMode, FillMap...) are valid in a script: the CS compiles each
+  to its opcode and the game runs them. Script Edit called about 38 of them unknown; now it compiles them as the CS
+  does (BetaComment and CreateMaps emit nothing). ToggleAI's alias is `TAI`; `TA` was wrong. Nothing that compiled
+  before compiles differently.
+- **The Preview runs these as the game does** (`73_wg_scripts.js`, `r22.md`): AddItem adds the count's size, and a
+  count of 0 adds 1 with the game's "Count of 0 not allowed on items"; RemoveItem of 0 or less removes nothing;
+  GetSquareRoot kills the script unless its argument is a local of 0 or more; `Random 0` kills it, and Random never
+  passes 32767; a frame is capped at 0.2 s (it was 0.1); a reference deleted by SetDelete stops running its script.
+- **Footsteps and creature sounds come from the animation's text keys** (`viewcore/src/anim.rs`,
+  `91_wg_animsound.js` (new), `r24.md`): `Sound:` keys play their sound and `SoundGen:` keys their creature's SNDG
+  sound (Left, Right, SwimLeft, SwimRight, Moan, Roar, Scream, Land), when the animation's clock passes them; an NPC
+  plays Left and Right as foot sounds. The first-person body keeps its stride timing (the Preview's own) and no
+  longer plays made-up swim steps. Not modeled: an NPC's boots (steps use bare feet) and a key's pitch.
+- **The record forms are laid out as the CS's dialogs** (`53_wg_record_forms.js`, `r24.md`): the NPC form has the
+  eight attributes and health, magicka and fatigue; level beside class and rank beside faction; gold with the AI.
+  The Creature form has Attack 1-3 and a None movement box. NPCs' and creatures' persist flag reads "Corpses
+  persist". Spell and Enchanting effects run Range, Attribute/Skill, Effect, Area, Duration, Min, Max; a potion's
+  effects have one magnitude, and its value follows them; an armor's weight class sits beside its weight.
+  An **AI** section on NPCs and creatures holds Fight, Flee, Alarm, Hello, barter gold, the 18 barter and service
+  flags, the AI packages as rows (Wander, Travel, Escort, Follow, Activate: add, reorder, remove, with the CS's
+  limits) and the travel destinations. Armor and clothing get a **biped grid** (slot, male part, female part, the
+  parts offered from BODY records of the right kind; up to 7 rows, as the CS's armor dialog has). **Head and Hair**
+  offer the race's and sex's head and hair parts, as the CS's lists do. A **Dialogue** button opens the Dialogue
+  window's In game tab with that actor speaking. An NPC's or creature's model reads "Animation file". Adding a
+  package of a kind the actor had none of no longer fails (`edit::coerce`).
+- **The sun, fog and land** (`25_sky.js`, `commands.rs`, `places.rs`; `r20.md`, `r23.md`). The sun disc fades in
+  over Sunrise Duration from Sunrise Time and out over Sunset Duration from Sunset Time, invisible at night, capped
+  by the weather's Glare View; it turns to the Sun Disc Sunset Color only over the last stretch before sunset, with
+  no sunrise tint. Fog starts at far - depth x (far - near) and ends at far, so depth 0 is a hard edge at the far
+  distance. Fog Depth Change Speed and Sun Glare Fader Max are read from Morrowind.ini or openmw.cfg. Land that
+  has heights but no normals is lit flat, as the game lights it. New land with the default texture is written as the
+  CS's first height stroke writes it: heights only, no VTEX.
+- **Verify** (`r23.md`, `r25.md`, `r19.md`): a LAND with heights but no normals, and an exterior cell with flags of
+  0x100 or more (the game reads it as a corrupt interior), are warnings in the game's own words; a path grid point
+  with more than 255 links is an error in a patch (the CS stores the count in a byte); a region whose weather chances
+  don't total 100 is a warning, not an error (both programs only log it); a faction naming an attribute or skill
+  twice is a note (neither program checks it). On a Morrowind.ini install (plain or MO2), a note lists, per archive,
+  the loose files that are not newer than it: the original engine uses the archived copy there (it looks in the
+  archives first and switches an entry off only for a newer loose file), while Wraithguard shows the loose one.
+- Comments that overstated the CS: it writes a plugin's own masters (it does not force Morrowind.esm), nothing
+  forces actors persistent, and Land Mult scales the CS's mouse drag. The Preview's gravity is its own number; the
+  game's is 627.2 units a second squared (`r26.md`, not yet applied).
+
 ### Changed (internal)
 
 - **The Ghidra project carries our names** (`cs-ghidra/names.tsv`, Static approved 2026-12-07): 397 functions of

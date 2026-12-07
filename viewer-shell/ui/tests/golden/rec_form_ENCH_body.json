@@ -278,7 +278,8 @@
      {
       "t": "fieldset",
       "a": {
-       "class": "edFGroup edFList"
+       "class": "edFGroup edFList",
+       "data-kind": "SPEL"
       },
       "c": [
        {
@@ -291,7 +292,7 @@
            "class": "from"
           },
           "c": [
-           "2"
+           "1"
           ]
          }
         ]
@@ -299,7 +300,7 @@
        {
         "t": "table",
         "a": {
-         "class": "edList edT"
+         "class": "edFEff edFGrid"
         },
         "c": [
          {
@@ -311,25 +312,46 @@
              {
               "t": "th",
               "c": [
-               "a"
+               "Range"
+              ]
+             },
+             {
+              "t": "th",
+              "a": {
+               "colspan": "2"
+              },
+              "c": [
+               "Attribute/Skill"
               ]
              },
              {
               "t": "th",
               "c": [
-               "b"
+               "Effect"
               ]
              },
              {
               "t": "th",
               "c": [
-               "c"
+               "Area"
               ]
              },
              {
               "t": "th",
               "c": [
-               "d"
+               "Duration"
+              ]
+             },
+             {
+              "t": "th",
+              "c": [
+               "Min"
+              ]
+             },
+             {
+              "t": "th",
+              "c": [
+               "Max"
               ]
              },
              {
@@ -349,88 +371,459 @@
               "t": "td",
               "c": [
                {
-                "t": "input",
+                "t": "select",
                 "a": {
                  "class": "fld",
-                 "data-c": "a",
-                 "data-lpath": "effects",
-                 "data-r": "0",
-                 "spellcheck": "false",
-                 "step": "1",
-                 "type": "number"
+                 "data-feff": "effects",
+                 "data-k": "range",
+                 "data-r": "0"
                 },
                 "p": {
-                 "value": "1",
-                 "checked": false
-                }
-               }
-              ]
-             },
-             {
-              "t": "td",
-              "c": [
-               {
-                "t": "input",
-                "a": {
-                 "class": "fld",
-                 "data-c": "b",
-                 "data-lpath": "effects",
-                 "data-r": "0",
-                 "spellcheck": "false",
-                 "type": "text"
-                },
-                "p": {
-                 "value": "x",
-                 "checked": false
-                }
-               }
-              ]
-             },
-             {
-              "t": "td",
-              "c": [
-               {
-                "t": "input",
-                "a": {
-                 "class": "fld",
-                 "data-c": "c",
-                 "data-lpath": "effects",
-                 "data-r": "0",
-                 "spellcheck": "false",
-                 "type": "text"
-                },
-                "p": {
-                 "value": "[1]",
-                 "checked": false
-                }
-               }
-              ]
-             },
-             {
-              "t": "td"
-             },
-             {
-              "t": "td",
-              "c": [
-               {
-                "t": "button",
-                "a": {
-                 "class": "btn dim ic",
-                 "data-ldel": "effects",
-                 "data-r": "0",
-                 "title": "Remove this entry"
+                 "value": "OnSelf"
                 },
                 "c": [
-                 "✕"
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "OnSelf",
+                   "selected": true
+                  },
+                  "c": [
+                   "OnSelf"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "OnTouch",
+                   "selected": false
+                  },
+                  "c": [
+                   "OnTouch"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "OnTarget",
+                   "selected": false
+                  },
+                  "c": [
+                   "OnTarget"
+                  ]
+                 }
                 ]
                }
               ]
-             }
-            ]
-           },
-           {
-            "t": "tr",
-            "c": [
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "select",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "attribute",
+                 "data-r": "0"
+                },
+                "p": {
+                 "value": "None"
+                },
+                "c": [
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "None",
+                   "selected": true
+                  },
+                  "c": [
+                   "None"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Strength",
+                   "selected": false
+                  },
+                  "c": [
+                   "Strength"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Intelligence",
+                   "selected": false
+                  },
+                  "c": [
+                   "Intelligence"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Willpower",
+                   "selected": false
+                  },
+                  "c": [
+                   "Willpower"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Agility",
+                   "selected": false
+                  },
+                  "c": [
+                   "Agility"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Speed",
+                   "selected": false
+                  },
+                  "c": [
+                   "Speed"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Endurance",
+                   "selected": false
+                  },
+                  "c": [
+                   "Endurance"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Personality",
+                   "selected": false
+                  },
+                  "c": [
+                   "Personality"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Luck",
+                   "selected": false
+                  },
+                  "c": [
+                   "Luck"
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "select",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "skill",
+                 "data-r": "0"
+                },
+                "p": {
+                 "value": "None"
+                },
+                "c": [
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "None",
+                   "selected": true
+                  },
+                  "c": [
+                   "None"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Acrobatics",
+                   "selected": false
+                  },
+                  "c": [
+                   "Acrobatics"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Alchemy",
+                   "selected": false
+                  },
+                  "c": [
+                   "Alchemy"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Alteration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Alteration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Armorer",
+                   "selected": false
+                  },
+                  "c": [
+                   "Armorer"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Athletics",
+                   "selected": false
+                  },
+                  "c": [
+                   "Athletics"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Axe",
+                   "selected": false
+                  },
+                  "c": [
+                   "Axe"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Block",
+                   "selected": false
+                  },
+                  "c": [
+                   "Block"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "BluntWeapon",
+                   "selected": false
+                  },
+                  "c": [
+                   "BluntWeapon"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Conjuration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Conjuration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Destruction",
+                   "selected": false
+                  },
+                  "c": [
+                   "Destruction"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Enchant",
+                   "selected": false
+                  },
+                  "c": [
+                   "Enchant"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "HandToHand",
+                   "selected": false
+                  },
+                  "c": [
+                   "HandToHand"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "HeavyArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "HeavyArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Illusion",
+                   "selected": false
+                  },
+                  "c": [
+                   "Illusion"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "LightArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "LightArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "LongBlade",
+                   "selected": false
+                  },
+                  "c": [
+                   "LongBlade"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Marksman",
+                   "selected": false
+                  },
+                  "c": [
+                   "Marksman"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "MediumArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "MediumArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Mercantile",
+                   "selected": false
+                  },
+                  "c": [
+                   "Mercantile"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Mysticism",
+                   "selected": false
+                  },
+                  "c": [
+                   "Mysticism"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Restoration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Restoration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Security",
+                   "selected": false
+                  },
+                  "c": [
+                   "Security"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "ShortBlade",
+                   "selected": false
+                  },
+                  "c": [
+                   "ShortBlade"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Sneak",
+                   "selected": false
+                  },
+                  "c": [
+                   "Sneak"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Spear",
+                   "selected": false
+                  },
+                  "c": [
+                   "Spear"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Speechcraft",
+                   "selected": false
+                  },
+                  "c": [
+                   "Speechcraft"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Unarmored",
+                   "selected": false
+                  },
+                  "c": [
+                   "Unarmored"
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
              {
               "t": "td",
               "c": [
@@ -438,25 +831,40 @@
                 "t": "input",
                 "a": {
                  "class": "fld",
-                 "data-c": "a",
-                 "data-lpath": "effects",
-                 "data-r": "1",
+                 "data-feff": "effects",
+                 "data-k": "magic_effect",
+                 "data-r": "0",
                  "spellcheck": "false",
-                 "step": "1",
-                 "type": "number"
+                 "type": "text"
                 },
                 "p": {
-                 "value": "2.5",
+                 "value": "RestoreHealth",
                  "checked": false
                 }
                }
               ]
              },
              {
-              "t": "td"
-             },
-             {
-              "t": "td"
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "area",
+                 "data-r": "0",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "0",
+                 "checked": false
+                }
+               }
+              ]
              },
              {
               "t": "td",
@@ -465,14 +873,60 @@
                 "t": "input",
                 "a": {
                  "class": "fld",
-                 "data-c": "d",
-                 "data-lpath": "effects",
-                 "data-r": "1",
+                 "data-feff": "effects",
+                 "data-k": "duration",
+                 "data-r": "0",
+                 "min": "0",
                  "spellcheck": "false",
-                 "type": "text"
+                 "step": "1",
+                 "type": "number"
                 },
                 "p": {
-                 "value": "only here",
+                 "value": "30",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "min_magnitude",
+                 "data-r": "0",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "5",
+                 "checked": false
+                }
+               }
+              ]
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "input",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "max_magnitude",
+                 "data-r": "0",
+                 "min": "0",
+                 "spellcheck": "false",
+                 "step": "1",
+                 "type": "number"
+                },
+                "p": {
+                 "value": "10",
                  "checked": false
                 }
                }
@@ -485,9 +939,9 @@
                 "t": "button",
                 "a": {
                  "class": "btn dim ic",
-                 "data-ldel": "effects",
-                 "data-r": "1",
-                 "title": "Remove this entry"
+                 "data-feffdel": "effects",
+                 "data-r": "0",
+                 "title": "Remove this effect"
                 },
                 "c": [
                  "✕"
@@ -505,8 +959,8 @@
         "t": "button",
         "a": {
          "class": "btn sm",
-         "data-ladd": "effects",
-         "title": "Another entry, like the last"
+         "data-feffadd": "effects",
+         "title": "Another effect, like the last"
         },
         "c": [
          "Add"
@@ -559,41 +1013,6 @@
        {
         "t": "label",
         "a": {
-         "title": "data.flags"
-        },
-        "c": [
-         "Auto calculate"
-        ]
-       },
-       {
-        "t": "div",
-        "c": [
-         {
-          "t": "input",
-          "a": {
-           "class": "fld",
-           "data-path": "data.flags",
-           "spellcheck": "false",
-           "type": "text"
-          },
-          "p": {
-           "value": "v_data.flags",
-           "checked": false
-          }
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "t": "div",
-      "a": {
-       "class": "edFRow"
-      },
-      "c": [
-       {
-        "t": "label",
-        "a": {
          "title": "data.cost"
         },
         "c": [
@@ -608,17 +1027,42 @@
           "a": {
            "class": "fld",
            "data-path": "data.cost",
+           "max": "2147483647",
+           "min": "0",
            "spellcheck": "false",
-           "step": "any",
+           "step": "1",
+           "title": "The Construction Set keeps this between 0 and 2147483647",
            "type": "number"
           },
           "p": {
-           "value": "2.5",
+           "value": "7",
            "checked": false
           }
          }
         ]
        }
+      ]
+     },
+     {
+      "t": "label",
+      "a": {
+       "class": "edFCheck",
+       "title": "data.flags: AUTO_CALCULATE"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-fflag": "data.flags",
+         "data-name": "AUTO_CALCULATE",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Auto calculate"
       ]
      },
      {
@@ -1059,7 +1503,7 @@
          "class": "from"
         },
         "c": [
-         "4"
+         "3"
         ]
        }
       ]
@@ -1197,49 +1641,7 @@
             "t": "td",
             "a": {
              "class": "k",
-             "title": "data.flags (str)"
-            },
-            "c": [
-             "Flags"
-            ]
-           },
-           {
-            "t": "td",
-            "c": [
-             {
-              "t": "input",
-              "a": {
-               "class": "fld",
-               "data-path": "data.flags",
-               "spellcheck": "false",
-               "type": "text"
-              },
-              "p": {
-               "value": "v_data.flags",
-               "checked": false
-              }
-             }
-            ]
-           },
-           {
-            "t": "td",
-            "a": {
-             "class": "u"
-            }
-           }
-          ]
-         },
-         {
-          "t": "tr",
-          "a": {
-           "class": ""
-          },
-          "c": [
-           {
-            "t": "td",
-            "a": {
-             "class": "k",
-             "title": "data.cost (float)"
+             "title": "data.cost (int:0:255)"
             },
             "c": [
              "Cost"
@@ -1253,12 +1655,15 @@
               "a": {
                "class": "fld",
                "data-path": "data.cost",
+               "max": "2147483647",
+               "min": "0",
                "spellcheck": "false",
-               "step": "any",
+               "step": "1",
+               "title": "The Construction Set keeps this between 0 and 2147483647",
                "type": "number"
               },
               "p": {
-               "value": "2.5",
+               "value": "7",
                "checked": false
               }
              }
@@ -1299,7 +1704,7 @@
          "class": "from"
         },
         "c": [
-         "1"
+         "2"
         ]
        }
       ]
@@ -1313,6 +1718,78 @@
        {
         "t": "tbody",
         "c": [
+         {
+          "t": "tr",
+          "a": {
+           "class": ""
+          },
+          "c": [
+           {
+            "t": "td",
+            "a": {
+             "class": "k",
+             "title": "data.flags (flags:x)"
+            },
+            "c": [
+             "Flags"
+            ]
+           },
+           {
+            "t": "td",
+            "c": [
+             {
+              "t": "input",
+              "a": {
+               "class": "fld",
+               "data-path": "data.flags",
+               "list": "edFlags_data.flags",
+               "spellcheck": "false",
+               "type": "text"
+              },
+              "p": {
+               "value": "FEMALE | FIRE | PULSE | KEY | DYNAMIC | RESPAWN | ESSENTIAL | ORGANIC",
+               "checked": false
+              }
+             },
+             {
+              "t": "datalist",
+              "a": {
+               "id": "edFlags_data.flags"
+              },
+              "c": [
+               {
+                "t": "option",
+                "p": {
+                 "value": "FEMALE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "FIRE",
+                 "selected": false
+                }
+               },
+               {
+                "t": "option",
+                "p": {
+                 "value": "PULSE",
+                 "selected": false
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "t": "td",
+            "a": {
+             "class": "u"
+            }
+           }
+          ]
+         },
          {
           "t": "tr",
           "a": {
@@ -1451,7 +1928,7 @@
                  "class": "from"
                 },
                 "c": [
-                 "2"
+                 "1"
                 ]
                }
               ]
@@ -1471,25 +1948,49 @@
                    {
                     "t": "th",
                     "c": [
-                     "a"
+                     "magic_effect"
                     ]
                    },
                    {
                     "t": "th",
                     "c": [
-                     "b"
+                     "skill"
                     ]
                    },
                    {
                     "t": "th",
                     "c": [
-                     "c"
+                     "attribute"
                     ]
                    },
                    {
                     "t": "th",
                     "c": [
-                     "d"
+                     "range"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "area"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "duration"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "min_magnitude"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "max_magnitude"
                     ]
                    },
                    {
@@ -1512,7 +2013,87 @@
                       "t": "input",
                       "a": {
                        "class": "fld",
-                       "data-c": "a",
+                       "data-c": "magic_effect",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "RestoreHealth",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "skill",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "None",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "attribute",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "None",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "range",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "OnSelf",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "area",
                        "data-lpath": "effects",
                        "data-r": "0",
                        "spellcheck": "false",
@@ -1520,7 +2101,7 @@
                        "type": "number"
                       },
                       "p": {
-                       "value": "1",
+                       "value": "0",
                        "checked": false
                       }
                      }
@@ -1533,14 +2114,15 @@
                       "t": "input",
                       "a": {
                        "class": "fld",
-                       "data-c": "b",
+                       "data-c": "duration",
                        "data-lpath": "effects",
                        "data-r": "0",
                        "spellcheck": "false",
-                       "type": "text"
+                       "step": "1",
+                       "type": "number"
                       },
                       "p": {
-                       "value": "x",
+                       "value": "30",
                        "checked": false
                       }
                      }
@@ -1553,21 +2135,40 @@
                       "t": "input",
                       "a": {
                        "class": "fld",
-                       "data-c": "c",
+                       "data-c": "min_magnitude",
                        "data-lpath": "effects",
                        "data-r": "0",
                        "spellcheck": "false",
-                       "type": "text"
+                       "step": "1",
+                       "type": "number"
                       },
                       "p": {
-                       "value": "[1]",
+                       "value": "5",
                        "checked": false
                       }
                      }
                     ]
                    },
                    {
-                    "t": "td"
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "max_magnitude",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "step": "1",
+                       "type": "number"
+                      },
+                      "p": {
+                       "value": "10",
+                       "checked": false
+                      }
+                     }
+                    ]
                    },
                    {
                     "t": "td",
@@ -1578,75 +2179,6 @@
                        "class": "btn dim ic",
                        "data-ldel": "effects",
                        "data-r": "0",
-                       "title": "Remove this entry"
-                      },
-                      "c": [
-                       "✕"
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 },
-                 {
-                  "t": "tr",
-                  "c": [
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "input",
-                      "a": {
-                       "class": "fld",
-                       "data-c": "a",
-                       "data-lpath": "effects",
-                       "data-r": "1",
-                       "spellcheck": "false",
-                       "step": "1",
-                       "type": "number"
-                      },
-                      "p": {
-                       "value": "2.5",
-                       "checked": false
-                      }
-                     }
-                    ]
-                   },
-                   {
-                    "t": "td"
-                   },
-                   {
-                    "t": "td"
-                   },
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "input",
-                      "a": {
-                       "class": "fld",
-                       "data-c": "d",
-                       "data-lpath": "effects",
-                       "data-r": "1",
-                       "spellcheck": "false",
-                       "type": "text"
-                      },
-                      "p": {
-                       "value": "only here",
-                       "checked": false
-                      }
-                     }
-                    ]
-                   },
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "button",
-                      "a": {
-                       "class": "btn dim ic",
-                       "data-ldel": "effects",
-                       "data-r": "1",
                        "title": "Remove this entry"
                       },
                       "c": [

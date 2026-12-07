@@ -694,7 +694,7 @@
    {
     "t": "label",
     "a": {
-     "title": "How loud the steps are, under the Preview's sound volume (OpenMW's footsteps volume is 20 by default)"
+     "title": "How loud the steps are, under the Preview's sound volume (OpenMW's footsteps volume is 20 by default). The step timing is the Preview's own, by stride length: this body has no animation to take the game's text keys from."
     },
     "c": [
      "Footsteps"

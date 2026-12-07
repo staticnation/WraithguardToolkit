@@ -40,7 +40,7 @@ const WgScripts={
   _liveWant:new Set(),   // keys of statics/activators to draw live (`liveWanted`)
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
-  disabled:new Set(), moved:new Map(), placed:[], _placeN:0,
+  disabled:new Set(), deleted:new Set(), moved:new Map(), placed:[], _placeN:0,
   // The animation group a script plays on an object (PlayGroup, LoopGroup, openmw.animation),
   // by ref key: {group, loops, speed, at (the renderer's clock when it began), t0, ends}.
   anims:new Map(), _groups:new Map(),
@@ -235,7 +235,8 @@ const WgScripts={
     const P=typeof WgPerf==='object'? WgPerf : null, t0=performance.now();
     for(const g of this.globalRun.values()) this.runOne(g, null);
     // A disabled object's script runs on (it is how a lamp turns itself back on).
-    for(const it of this.inst.values()) this.runOne(it, it);
+    // As the game (r22 row 26): a deleted reference (SetDelete) runs no script; a merely disabled one still does.
+    for(const it of this.inst.values()) if(!this.deleted.has(it.key)) this.runOne(it, it);
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
     for(const k of new Set([...this._mwNow.keys(), ...this.mwCost.keys()])) this.mwCost.set(k, (this.mwCost.get(k)||0)*0.9+(this._mwNow.get(k)||0)*0.1);
@@ -526,7 +527,9 @@ const WgScripts={
         return Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
       }
       case 'getjournalindex': return this.state.journal.get(String(a[0]).toLowerCase())||0;
-      case 'random': return Math.floor(Math.random()*Math.max(1, this.num(a[0])));
+      // The game's rand() % n (r22 row 11): rand() is 0..32767, so n above 32767 never reaches the top; a negative n
+      // gives 0..|n|-1; n = 0 is an integer divide fault that kills the script.
+      case 'random': { const n=Math.trunc(this.num(a[0])); if(n===0) throw new Error('Random 0: integer divide fault (DIVIDEBYZERO)'); return Math.floor(Math.random()*32768)%Math.abs(n); }
       case 'getpos': { const i=this.axis(a[0]); return i==null? 0 : this.posOf(t)[i]; }
       case 'getangle': { const i=this.axis(a[0]); return i==null? 0 : this.rotOf(t)[i]*180/Math.PI; }
       case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.pos[i] : r.pos[i]); }
@@ -555,7 +558,13 @@ const WgScripts={
       case 'gettarget': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); return A && A.combat && o && (A.combat.player? o.player : A.combat.key===o.key)? 1 : 0; }
       case 'getcurrentaipackage': { const A=this.actorOf(t); return A && A.ai && !A.ai.done? this.AI[A.ai.kind] : -1; }
       case 'getaipackagedone': { const A=this.actorOf(t); return A && A.ai && A.ai.done? 1 : 0; }
-      case 'getsquareroot': return Math.sqrt(Math.max(0, this.num(a[0])));
+      // In an expression the game wants a LOCAL variable that is >= 0; anything else is expression error 5 and the script
+      // dies (r22 row 10). The -1.0 for a negative argument is only reachable outside the expression check.
+      case 'getsquareroot': {
+        const x=e.args[0], l=x && x.k==='var' && !x.ref? ctx.run.locals.get(x.name) : null, v=l? this.num(l.v) : NaN;
+        if(!l || !(v>=0)) throw new Error('GetSquareRoot needs a local variable that is 0 or more (expression error)');
+        return Math.sqrt(v);
+      }
       case 'getcurrenttime': { const h=$('#p_hour'); return h? +h.value : 12; }
       case 'getbuttonpressed': {
         // The button chosen in this script's MessageBox, once; -1 while none is.
@@ -574,7 +583,7 @@ const WgScripts={
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
-      case 'setdelete': if(t && t.key && this.num(a[0])){ this.disabled.add(t.key); this._dirtyScene=true; did('SetDelete'); } return;
+      case 'setdelete': if(t && t.key && this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete'); } return;
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
       case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), fn==='playsoundvp'? this.num(a[1]) : 1, null); return;
       case 'playsound3d': case 'playsound3dvp': did(s.raw); this.sound(String(a[0]), fn==='playsound3dvp'? this.num(a[1]) : 1, t); return;
@@ -646,7 +655,12 @@ const WgScripts={
       case 'additem': case 'removeitem': case 'drop': {
         const A=this.actorOf(t); if(!A) return;
         const id=String(a[0]).toLowerCase(), n=Math.trunc(this.num(a[1]));
-        const was=A.items.get(id)||0, now=fn==='additem'? was+n : Math.max(0, was-n);
+        // As the game (r22 row 2): AddItem adds |n| (0 adds 1 and logs "Count of 0 not allowed on items"); RemoveItem
+        // removes one at a time, n times, so 0 or less removes nothing. (The game keeps a negative sign on the stack
+        // for AddItem -n; every reader uses the absolute value, so it is not modeled.)
+        let add=Math.abs(n);
+        if(fn==='additem' && n===0){ add=1; this.say(ctx.run.script, 'warn', 'Count of 0 not allowed on items'); }
+        const was=A.items.get(id)||0, now=fn==='additem'? was+add : Math.max(0, was-Math.max(0, n));
         if(now) A.items.set(id, now); else A.items.delete(id);
         did((fn==='additem'? 'AddItem ' : fn==='drop'? 'Drop ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
         if(fn==='drop' && was>0){ const p=this.posOf(t); this.placed.push({id:String(a[0]), pos:[p[0]+40, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++this._placeN), cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0}); this._dirtyScene=true; }
@@ -1169,6 +1183,7 @@ const WgScripts={
         return;
       }
       p.group=String(g[0]); p.len=Math.max(0, (+g[2])-(+g[1]));
+      p.keys=Array.isArray(g[4])? g[4] : [];   // its Sound / SoundGen text keys (91_wg_animsound.js)
       if(A && A.anim) A.anim.group=p.group;   // the file's spelling
       if(isFinite(p.loops)) p.ends=p.t0+p.len*(p.loops+1)/p.speed*1000;
       this.redraw(p, key);
@@ -1239,6 +1254,7 @@ const WgScripts={
   animsFrame(){
     if(!this.anims.size) return;
     const now=performance.now();
+    if(typeof WgAnimSound==='object') WgAnimSound.frame(this, now);
     for(const [k, st] of [...this.anims]) for(const p of new Set(st.slots.filter(Boolean))){
       if(p.ends!=null && now>=p.ends) this.endPlay(k, st, p);
       /* A play once whose length never came (the model not known when it began, or the
@@ -1622,7 +1638,7 @@ const WgScripts={
     const step=now=>{
       if(!this.on){ this._raf=0; return; }
       this._raf=requestAnimationFrame(step);
-      const dt=Math.min(0.1, Math.max(0, (now-(this._last||now))/1000)); this._last=now;
+      const dt=Math.min(0.2, Math.max(0, (now-(this._last||now))/1000)); this._last=now;
       if(App._scene!==this._sceneSeen && App._scene && performance.now()-this._lastRebuild>300) this.gather().then(()=>{ if(typeof WgLua==='object') WgLua.gather(); });
       if(!this.paused && dt>0) this.frame(dt);
       this._uiT=(this._uiT||0)+dt; if(this._uiT>0.5){ this._uiT=0; this.drawLive(); this.drawBadges(); }
@@ -1660,7 +1676,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

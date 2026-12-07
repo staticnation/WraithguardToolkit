@@ -1,0 +1,99 @@
+/* The MWScript runner against r22 (cs-ghidra/r22.md, 73_wg_scripts.js): AddItem adds |n| and 0 adds 1,
+   RemoveItem of 0 or less removes nothing; GetSquareRoot in an expression needs a local >= 0 or the script
+   dies; Random is rand() % n (15-bit, zero is a divide fault); the frame's dt clamps at 0.2; a deleted
+   reference runs no script while a disabled one does. */
+'use strict';
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const src = f => fs.readFileSync(path.join(__dirname, '..', '..', 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+
+module.exports = async (t) => {
+  const hour = { value: '12', dispatchEvent() {} };
+  const scene = { origin: [0, 0], cells: [{ kind: 'ext', gx: 0, gy: 0, name: 'x', refs: [] }] };
+  let step = null;
+  const ctx = {
+    console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Event: function (n) { this.type = n; },
+    performance: { now: () => Date.now() + 1e6 }, requestAnimationFrame: f => { step = f; return 1; }, cancelAnimationFrame() {},
+    document: { activeElement: null }, $: s => s === '#p_hour' ? hour : null, escHtml: s => String(s),
+    schedulePreview() {}, App: { _scene: scene, R: null },
+    Engine: { async call() { return {}; }, async bytes() { return new Uint8Array(0); } },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src('73_wg_scripts.js'), ctx);
+  const S = ctx.WgScripts;
+  const realFrame = S.frame;
+  S.drawLog = S.drawState = S.drawMsg = () => {};
+  const learn = (id, body) => S.learn(id, { id, text: 'begin ' + id + '\n' + body + '\nend' });
+  const run = (id) => { const g = { script: id, locals: null, key: 'global:' + id }; S.globalRun.set(id, g); S.runOne(g, null); return g; };
+  const L = (g, n) => g.locals.get(n).v;
+  const A = { items: new Map(), hp: 1, mp: 1, fp: 1 };
+  S.actorOf = () => A;
+  const items = () => A.items.get('gold') || 0;
+  const said = (kind, re) => S.log.some(l => l.kind === kind && re.test(l.text || l.msg || JSON.stringify(l)));
+
+  // 1. AddItem adds |n|; 0 adds 1 and logs the game's line; RemoveItem of 0 or less removes nothing.
+  learn('ai1', 'AddItem "gold" 5');
+  run('ai1'); t.ok(items() === 5, 'AddItem 5: ' + items());
+  learn('ai2', 'AddItem "gold" -2');
+  run('ai2'); t.ok(items() === 7, 'AddItem -2 adds 2, never removes: ' + items());
+  learn('ai3', 'AddItem "gold" 0');
+  run('ai3'); t.ok(items() === 8, 'AddItem 0 adds 1: ' + items());
+  t.ok(said('warn', /Count of 0 not allowed on items/), 'the log says "Count of 0 not allowed on items"');
+  learn('ri0', 'RemoveItem "gold" 0');
+  run('ri0'); t.ok(items() === 8, 'RemoveItem 0 removes nothing: ' + items());
+  learn('ri1', 'RemoveItem "gold" -3');
+  run('ri1'); t.ok(items() === 8, 'RemoveItem -3 removes nothing: ' + items());
+  learn('ri2', 'RemoveItem "gold" 3');
+  run('ri2'); t.ok(items() === 5, 'RemoveItem 3: ' + items());
+  learn('ri3', 'RemoveItem "gold" 99');
+  run('ri3'); t.ok(items() === 0, 'RemoveItem past the count empties the stack: ' + items());
+
+  // 2. GetSquareRoot in an expression: a local >= 0 works; negative, literal, global kill the script.
+  learn('sq1', 'float r\nfloat x\nset x to 16\nset r to GetSquareRoot x');
+  let g = run('sq1'); t.ok(L(g, 'r') === 4 && !S.dead.has('sq1'), 'sqrt of a local 16 is 4');
+  learn('sq2', 'float r\nfloat x\nset x to 0 - 4\nset r to GetSquareRoot x');
+  run('sq2'); t.ok(S.dead.has('sq2'), 'a negative local kills the script');
+  learn('sq3', 'float r\nset r to GetSquareRoot 16');
+  run('sq3'); t.ok(S.dead.has('sq3'), 'a literal kills the script (not a local)');
+  S.state.globals.set('gx', { v: 9, kind: 'f' });
+  learn('sq4', 'float r\nset r to GetSquareRoot gx');
+  run('sq4'); t.ok(S.dead.has('sq4'), 'a global kills the script (not a local)');
+
+  // 3. Random: n = 0 is a divide fault; n above 32767 never reaches the top; negative n gives 0..|n|-1.
+  learn('rz', 'short r\nset r to Random 0');
+  run('rz'); t.ok(S.dead.has('rz'), 'Random 0 kills the script: ' + S.dead.get('rz'));
+  learn('rb', 'long r\nset r to Random 100000');
+  const realRandom = Math.random;
+  const top = (v) => { ctx.Math = Object.create(Math); ctx.Math.random = () => v; };
+  top(0.9999999);
+  g = run('rb'); t.ok(L(g, 'r') === 32767, 'Random 100000 at the top of the generator is 32767, not 99999: ' + L(g, 'r'));
+  learn('rn', 'long r\nset r to Random 0 - 5');
+  g = run('rn'); t.ok(L(g, 'r') >= 0 && L(g, 'r') < 5, 'Random -5 is 0..4: ' + L(g, 'r'));
+  learn('rs', 'long r\nset r to Random 6');
+  ctx.Math = Math;
+  let max = -1, min = 99; for (let i = 0; i < 300; i++) { const v = L(run('rs'), 'r'); max = Math.max(max, v); min = Math.min(min, v); }
+  t.ok(min === 0 && max === 5, 'Random 6 covers 0..5: ' + min + '..' + max);
+  void realRandom;
+
+  // 4. The frame's dt clamps at 0.2 (a long stall), not 0.1.
+  const dts = [];
+  S.frame = dt => dts.push(dt);
+  S.on = true; S.paused = false; S._sceneSeen = scene; S._lastRebuild = 0;
+  S.loopRun(); S._last = 1000; step(1000 + 150); step(1000 + 150 + 5000);
+  t.ok(Math.abs(dts[0] - 0.15) < 1e-9, '150 ms passes as 0.15: ' + dts[0]);
+  t.ok(dts[1] === 0.2, 'a 5 s stall clamps to 0.2: ' + dts[1]);
+  S.on = false;
+
+  // 5. A deleted reference's script does not run; a disabled one does (r22 row 26).
+  learn('cnt', 'short n\nset n to n + 1');
+  const mk = (key) => { const it = { key, id: key, script: 'cnt', locals: null, cell: '0,0' }; S.inst.set(key, it); return it; };
+  const live = mk('kl'), off = mk('kd'), gone = mk('kx');
+  S.disabled.add('kd'); S.deleted.add('kx');
+  S.globalRun.clear(); S.frame = realFrame;
+  S.frame(0.016);
+  t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');
+  t.ok(off.locals && L(off, 'n') === 1, 'a disabled ref still runs');
+  t.ok(!gone.locals, 'a deleted ref does not run');
+};

@@ -714,6 +714,8 @@ Object.assign(WgEditor, {
     return this._ids[tag];
   },
   async offerIds(el, tags){
+    // An NPC's head and hair: only the BODY records of that part for its race and sex (53_wg_record_forms.js).
+    if(this.record && this.record.tag==='NPC_' && typeof WgForms==='object' && await WgForms.offerBody(this, el)) return;
     const all=[];
     for(const t of tags) all.push(...await this.idsOf(t));
     WgUI.offer(el, all.sort((a,b)=>a.localeCompare(b)));

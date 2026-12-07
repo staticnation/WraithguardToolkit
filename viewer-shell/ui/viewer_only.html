@@ -347,7 +347,23 @@ tr.edDROnly td:nth-child(2){color:#e5534b}
 .edFGrid td{padding:1px 3px}
 .edFGrid td:first-child{color:var(--tx2);font-size:11.5px;text-align:right;width:60px}
 .edFGrid .fld{width:100%;box-sizing:border-box}
+.edFEff td:first-child{color:inherit;font-size:inherit;text-align:left;width:auto}
+.edFEff input.fld[type=number]{min-width:44px}
 .edFList .edT{font-size:11px}
+/* The AI section, the biped grid, the actor's buttons (53_wg_record_forms.js). */
+details.edFAi{margin:6px 0}
+details.edFAi>summary{cursor:pointer;color:var(--ac);font-size:10.5px;letter-spacing:.4px;text-transform:uppercase}
+.edFSvc{margin:2px 0}
+.edFPkg{border:1px solid var(--line);border-radius:4px;padding:3px 6px 5px;margin:4px 0}
+.edFPkgHead{display:flex;align-items:center;gap:4px;margin-bottom:3px}
+.edFPkgBody{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:flex-end}
+.edFPkgCell{display:flex;flex-direction:column;font-size:10.5px;color:var(--tx3)}
+.edFPkgCell .fld{width:70px;box-sizing:border-box}
+.edFPkgCell.wide .fld{width:64px}
+.edFPkgCell input[type=text].fld{width:130px}
+.edFDest .fld{width:100%;box-sizing:border-box}
+.edFBip select.fld,.edFBip input.fld{width:100%;box-sizing:border-box}
+.edFActions{margin:2px 0}
 .edFSide{display:flex;flex-direction:column;gap:8px;min-width:0}
 .edFArt .edFRow{grid-template-columns:1fr}
 .edFArt .edFRow>label{text-align:left}

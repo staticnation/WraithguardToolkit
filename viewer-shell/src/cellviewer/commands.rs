@@ -1009,7 +1009,7 @@ fn cell_data(
     ltex.push('}');
 
     /* The ground normal at every vertex, as the *engine* resolves it — its own VNML
-       where the record has one, the triangle's own normal where it does not.
+       where the record has one, straight up (0, 0, 1) where it does not (r23).
        Deliberately not "the VNML, and the page derives the rest": which normal a point
        gets is a rule, the engine owns the rules, and a page that re-decided it would be
        a second implementation of exactly the question §11a was measured to answer.
@@ -1022,7 +1022,7 @@ fn cell_data(
     if let Some(l) = land {
         for vy in 0..VERTS {
             for vx in 0..VERTS {
-                let n = l.normal_at(vx as f32 * VERT_STEP, vy as f32 * VERT_STEP);
+                let n = ground_normal(l, vx, vy);
                 for c in n {
                     normals.push((c.clamp(-1.0, 1.0) * 32767.0).round() as i32 as i16);
                 }
@@ -1118,6 +1118,13 @@ fn cell_data(
    | u32 count + u16 texture indices | u32 length + the references as WGTB
    (`refs_tables_marked`). Little-endian; a count is 0 with no land (every interior) or no
    VCLR. */
+/// The ground normal at vertex (`vx`, `vy`) as the game lights it. Heights without a VNML are
+/// lit with straight-up normals (LoadLandCellLayers fills (0, 0, 1) and nothing recomputes
+/// them: `cs-ghidra/r23.md` section 6), not normals derived from the triangles.
+fn ground_normal(l: &viewcore::land::Land, vx: usize, vy: usize) -> [f32; 3] {
+    if l.normals.is_some() { l.normal_at(vx as f32 * VERT_STEP, vy as f32 * VERT_STEP) } else { [0.0, 0.0, 1.0] }
+}
+
 fn pack_cell(json: &str, heights: &[f32], normals: &[i16], colors: &[u8], vtex: &[u16], refs: &[u8]) -> Vec<u8> {
     let mut o = Vec::with_capacity(32 + json.len() + heights.len() * 4 + normals.len() * 2 + colors.len() + vtex.len() * 2 + refs.len());
     let n = |o: &mut Vec<u8>, v: usize| o.extend_from_slice(&(v as u32).to_le_bytes());
@@ -3834,7 +3841,9 @@ fn script_texts(names: Vec<String>, state: State) -> Result<tauri::ipc::Response
 /// Wraithguard: the animation groups each model's `.kf` marks (`viewcore::anim::groups`),
 /// for the scripts' PlayGroup, LoopGroup and `openmw.animation`: `{model: [[group, start,
 /// stop, velocity], ...]}`, the window in seconds and how fast the group carries the actor
-/// across the ground (`viewcore::anim::velocity`, units a second; 0 for one that does not). An NPC (`__npc/<id>`) answers the shared
+/// across the ground (`viewcore::anim::velocity`, units a second; 0 for one that does not), and
+/// fifth the group's `Sound:` and `SoundGen:` text keys (`viewcore::anim::sound_keys_over`), each
+/// `[seconds from the group's start, "sound", id, volume, pitch]` or `[seconds, "gen", type]`. An NPC (`__npc/<id>`) answers the shared
 /// skeleton's, `xbase_anim`; a model with no `.kf` answers an empty list.
 #[tauri::command(async)]
 fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
@@ -3857,7 +3866,16 @@ fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
         // (units a second: the walk is played at the actor's pace against it).
         let list: Vec<serde_json::Value> = viewcore::anim::groups_over(&refs)
             .into_iter()
-            .map(|(g, a, b, v)| serde_json::json!([g, a, b, (v * 100.0).round() / 100.0]))
+            .map(|(g, a, b, v)| {
+                let keys: Vec<serde_json::Value> = viewcore::anim::sound_keys_over(&refs, &g)
+                    .into_iter()
+                    .map(|(t, k)| match k {
+                        viewcore::anim::SoundKey::Sound { id, volume, pitch } => serde_json::json!([t, "sound", id, volume, pitch]),
+                        viewcore::anim::SoundKey::Gen(ty) => serde_json::json!([t, "gen", ty]),
+                    })
+                    .collect();
+                serde_json::json!([g, a, b, (v * 100.0).round() / 100.0, keys])
+            })
             .collect();
         out.insert(m, serde_json::Value::Array(list));
     }
@@ -5476,6 +5494,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             sound_info,
             sound_emitters,
             sound_records,
+            sound_gens,
             sound_fallbacks,
             regions_list,
             music_list,
@@ -5491,4 +5510,30 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             ori,
             viewer_profile_write,
         ])
+}
+
+#[cfg(test)]
+mod ground_normal_tests {
+    use super::*;
+
+    /// r23 section 6: heights with no VNML are lit straight up, on a slope too.
+    #[test]
+    fn a_land_without_vnml_is_lit_straight_up_whatever_the_slope() {
+        let mut heights = Box::new([0f32; VERTS * VERTS]);
+        for (i, h) in heights.iter_mut().enumerate() {
+            *h = (i % VERTS) as f32 * 40.0; // a steep ramp to the east
+        }
+        let mut land = viewcore::land::Land { grid: (0, 0), heights, normals: None, colours: None, vtex: Box::new([0u16; 256]), plugin: 0 };
+        assert_eq!(ground_normal(&land, 10, 10), [0.0, 0.0, 1.0]);
+        assert_eq!(ground_normal(&land, 0, 64), [0.0, 0.0, 1.0]);
+        // With a VNML it is the record's own: here one leaning east.
+        let mut n = Box::new([0i8; VERTS * VERTS * 3]);
+        for v in 0..VERTS * VERTS {
+            n[v * 3] = 90;
+            n[v * 3 + 2] = 90;
+        }
+        land.normals = Some(n);
+        let got = ground_normal(&land, 10, 10);
+        assert!(got[0] > 0.5 && got[2] < 0.9, "{got:?}");
+    }
 }

@@ -16,11 +16,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** `r18.md` (the forms' field order; the NPC form has no health, magicka, fatigue,
-  skills or AI packages outside All fields), `r19.md` (the asset resolver's precedence; the game's 3 animation slots against
-  OpenMW's 4), `r20.md` (read Fog Depth Change Speed and Sun Glare Fader Max from the ini; `sunGlare` is not drawn),
-  `r16.md` (footsteps from text keys, Chameleon and invisibility once the Preview has a player state; guard,
-  werewolf and flyer states for the fight rules; Feather, Burden and current Strength in the weight stop).
+- **Ghidra notes still to act on:** `r26.md` (gravity 627.2 against the Preview's 686-690; the CS's drop to ground,
+  from each lowest vertex to the nearest surface either way, for the whole selection; a lighting-mode-0 vertex color
+  property is unlit only for source 1; the "D" tooltip, the CS writes "DELETED"; NiSortAdjustNode modes; the
+  vendored NIF comments), `r19.md` (the game's 3 animation slots against OpenMW's 4), `r20.md` (`sunGlare` is not
+  drawn), `r16.md` (Chameleon and invisibility once the Preview has a player state; guard, werewolf and flyer states;
+  Feather, Burden and current Strength in the weight stop), `r24.md` (an NPC's boots for its foot sounds).
 
 ## Security
 

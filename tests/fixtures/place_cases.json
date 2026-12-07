@@ -2025,7 +2025,7 @@
        1,
        2
       ],
-      "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES",
+      "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS",
       "vertex_normals": {
        "data": "sha256:17355523900152c93badb8d13ebfc41938b9f93bcc255dd8ce6e62a4af279393"
       },
@@ -2193,7 +2193,7 @@
          2,
          3
         ],
-        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES",
+        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS",
         "vertex_normals": {
          "data": "sha256:17355523900152c93badb8d13ebfc41938b9f93bcc255dd8ce6e62a4af279393"
         },
@@ -2274,7 +2274,7 @@
          7,
          7
         ],
-        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS | USES_TEXTURES",
+        "landscape_flags": "USES_VERTEX_HEIGHTS_AND_NORMALS",
         "vertex_normals": {
          "data": "sha256:17355523900152c93badb8d13ebfc41938b9f93bcc255dd8ce6e62a4af279393"
         },

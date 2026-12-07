@@ -2530,7 +2530,10 @@ impl<'r> Compiler<'r> {
     fn output_function(&mut self) -> i32 {
         let opcode = self.func().opcode;
         self.output_stored_func_op();
-        self.add_short(i64::from(opcode));
+        // The CS (r22 section 5): BetaComment (0x12A) and CreateMaps (0x139) compile to nothing.
+        if opcode != 0x012A && opcode != 0x0139 {
+            self.add_short(i64::from(opcode));
+        }
         self.last_msgbox_args = -1;
         self.last_msgbox_but = -1;
         self.num_msg_args = 0;

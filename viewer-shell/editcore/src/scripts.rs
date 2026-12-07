@@ -65,6 +65,11 @@ impl Editor {
     /// `{compiled, messages}`. The text is queued as any field is; when it compiles, the
     /// header, locals and bytecode are queued beside it, so Morrowind.exe runs the new
     /// script too.
+    ///
+    /// Where Wraithguard deliberately differs from the Construction Set (r22 section 4): the CS has a
+    /// "Recompile All" (Script Edit window, FUN_0042c6c0) and Wraithguard does not model it; and when a script
+    /// no longer compiles, the CS (recompiling, ignoring the result) would replace its bytecode with an empty
+    /// result, while this keeps the old bytecode and only stores the new text.
     pub fn set_script_text(&mut self, found: &Found, text: &str, compiler: &dyn Compile) -> Result<Value, EditError> {
         if found.record_type != "Script" {
             return err(format!("{} is not a script", found.key));

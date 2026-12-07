@@ -961,7 +961,7 @@ const WgLand={
     this.snapshot();
     for(const c of fresh){ this.newLand(c); cells.set(c.gx+','+c.gy, c); }
     const touched=new Set();
-    // Preferences' landscape edit multiplier (the Editor's): the height and color strength, as the Construction Set's Land Mult.
+    // Preferences' landscape edit multiplier (the Editor's): scales each dab's height and color strength. Wraithguard's own meaning: in the Construction Set, Land Mult x 4.0 scales the vertical mouse drag into the height change, the brush radius is size x 128 units, and the effect fades linearly over 640 units outside it (`cs-ghidra/r25.md` R25-7). Not changed here: this brush is Wraithguard's own and has no per-pixel drag to scale.
     const lm=typeof WgEditor==='object' && WgEditor.prefMul? WgEditor.prefMul('land') : 1;
     for(const [wx, wy, m] of dabs){
       if(!(m>0)) continue;

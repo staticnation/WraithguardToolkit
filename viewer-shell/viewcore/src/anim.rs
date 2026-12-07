@@ -429,6 +429,67 @@ pub fn groups_over(kfs: &[&KfSequence]) -> Vec<(String, f32, f32, f32)> {
     out
 }
 
+/// The eight SNDG types, in the game's order (r24 3c: `SoundGen: <name>` is the index of the
+/// name here): what a creature's SNDG record is keyed by.
+pub const SOUND_GEN_NAMES: [&str; 8] = ["Left", "Right", "SwimLeft", "SwimRight", "Moan", "Roar", "Scream", "Land"];
+
+/// What a text key asks to be played (`Sound:` and `SoundGen:`, as Morrowind.exe reads them:
+/// `cs-ghidra/r24.md` 3c).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SoundKey {
+    /// `Sound: <id>[, volume[, pitch]]`: that SOUN record; the numbers multiply (1 when absent).
+    Sound { id: String, volume: f32, pitch: f32 },
+    /// `SoundGen: <name>`: the SNDG type, an index into [`SOUND_GEN_NAMES`].
+    Gen(u8),
+}
+
+/// One text-key line as a sound key: `Sound: id[, vol[, pitch]]` (the separator a comma or a
+/// space, so an id holds none) or `SoundGen: name` (a name of [`SOUND_GEN_NAMES`], any case);
+/// anything else - a group's `Start`, a name the game does not know - `None`.
+pub fn parse_sound_key(line: &str) -> Option<SoundKey> {
+    let (head, tail) = line.trim().split_once(':')?;
+    let tail = tail.trim();
+    if head.trim().eq_ignore_ascii_case("soundgen") {
+        let name = tail.split([',', ' ', '\t']).find(|t| !t.is_empty())?;
+        let i = SOUND_GEN_NAMES.iter().position(|n| n.eq_ignore_ascii_case(name))?;
+        return Some(SoundKey::Gen(i as u8));
+    }
+    if head.trim().eq_ignore_ascii_case("sound") {
+        let mut toks = tail.split([',', ' ', '\t']).filter(|t| !t.is_empty());
+        let id = toks.next()?.to_string();
+        let volume = toks.next().and_then(|t| t.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(1.0);
+        let pitch = toks.next().and_then(|t| t.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(1.0);
+        return Some(SoundKey::Sound { id, volume, pitch });
+    }
+    None
+}
+
+/// The sound keys inside `group`'s window ([`KfSequence::clip`], its loop when it has one),
+/// in the order they fire - by time, a file's order within one time - each with its time
+/// counted from the window's start. Empty for a group the file does not have.
+pub fn sound_keys(kf: &KfSequence, group: &str) -> Vec<(f32, SoundKey)> {
+    let Some((a, b)) = kf.clip(group).or_else(|| start_of(kf, group).map(|t| (t, t))) else { return Vec::new() };
+    let mut out: Vec<(f32, SoundKey)> = Vec::new();
+    for (t, k) in &kf.text_keys {
+        if *t < a - 1e-4 || *t > b + 1e-4 {
+            continue;
+        }
+        for line in k.lines() {
+            if let Some(sk) = parse_sound_key(line) {
+                out.push(((*t - a).max(0.0), sk));
+            }
+        }
+    }
+    out.sort_by(|x, y| x.0.total_cmp(&y.0));
+    out
+}
+
+/// [`sound_keys`] of several sources, base first: the last source that has the group, as
+/// [`groups_over`] has it.
+pub fn sound_keys_over(kfs: &[&KfSequence], group: &str) -> Vec<(f32, SoundKey)> {
+    kfs.iter().rev().find(|kf| kf.clip(group).is_some() || start_of(kf, group).is_some()).map(|kf| sound_keys(kf, group)).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -736,5 +797,53 @@ mod tests {
         // A creature that is the only source has nothing to fill from.
         let (one, _) = layered_over(&[&own], &parse_spec("Hit").unwrap()).unwrap();
         assert_eq!(one.tracks.len(), 1);
+    }
+
+    #[test]
+    fn sound_keys_are_read_as_the_game_reads_them() {
+        assert_eq!(parse_sound_key("Sound: Swish"), Some(SoundKey::Sound { id: "Swish".into(), volume: 1.0, pitch: 1.0 }));
+        assert_eq!(parse_sound_key(" sound:  Swish, 0.5, 1.25 "), Some(SoundKey::Sound { id: "Swish".into(), volume: 0.5, pitch: 1.25 }));
+        assert_eq!(parse_sound_key("Sound: Swish 0.5"), Some(SoundKey::Sound { id: "Swish".into(), volume: 0.5, pitch: 1.0 }), "a space separates too");
+        assert_eq!(parse_sound_key("Sound: Swish, loud"), Some(SoundKey::Sound { id: "Swish".into(), volume: 1.0, pitch: 1.0 }), "a number that is none counts 1");
+        assert_eq!(parse_sound_key("Sound:"), None);
+        for (i, n) in SOUND_GEN_NAMES.iter().enumerate() {
+            assert_eq!(parse_sound_key(&format!("SoundGen: {n}")), Some(SoundKey::Gen(i as u8)), "{n}");
+        }
+        assert_eq!(parse_sound_key("soundgen: swimright"), Some(SoundKey::Gen(3)));
+        assert_eq!(parse_sound_key("SoundGen: Fart"), None, "a name the game does not know is dropped");
+        assert_eq!(parse_sound_key("WalkForward: Start"), None);
+        assert_eq!(parse_sound_key("SoundGenX: Left"), None);
+    }
+
+    #[test]
+    fn a_group_s_sound_keys_come_in_firing_order_from_its_start() {
+        let mut k = kf();
+        k.text_keys = vec![
+            (10.0, "Walk: Start".into()),
+            (10.0, "SoundGen: Left".into()),
+            (10.5, "Sound: Clank, 0.5".into()),
+            (10.25, "SoundGen: Right\r\nSomething: Else".into()),
+            (11.0, "Walk: Stop".into()),
+            (12.0, "SoundGen: Land".into()),
+            (13.0, "Run: Start".into()),
+            (13.5, "SoundGen: Left".into()),
+            (14.0, "Run: Stop".into()),
+        ];
+        let w = sound_keys(&k, "Walk");
+        assert_eq!(w.iter().map(|(t, _)| *t).collect::<Vec<_>>(), vec![0.0, 0.25, 0.5]);
+        assert_eq!(w[0].1, SoundKey::Gen(0));
+        assert_eq!(w[1].1, SoundKey::Gen(1));
+        assert_eq!(w[2].1, SoundKey::Sound { id: "Clank".into(), volume: 0.5, pitch: 1.0 });
+        assert_eq!(sound_keys(&k, "run"), vec![(0.5, SoundKey::Gen(0))], "the group's name in any case; keys outside its window are not its");
+        assert!(sound_keys(&k, "Nope").is_empty());
+        // A loop's window: the keys of the loop, from its start.
+        k.text_keys.extend([(20.0, "L: Start".into()), (20.5, "L: Loop Start".into()), (20.75, "SoundGen: Right".into()), (21.5, "L: Loop Stop".into()), (22.0, "L: Stop".into())]);
+        assert_eq!(sound_keys(&k, "L"), vec![(0.25, SoundKey::Gen(1))]);
+        // Later source wins, as for the windows.
+        let mut base = kf();
+        base.text_keys = vec![(0.0, "Walk: Start".into()), (0.5, "SoundGen: Left".into()), (1.0, "Walk: Stop".into())];
+        assert_eq!(sound_keys_over(&[&base, &k], "Walk").len(), 3);
+        assert_eq!(sound_keys_over(&[&k, &base], "Walk"), vec![(0.5, SoundKey::Gen(0))]);
+        assert_eq!(sound_keys_over(&[&base], "Run"), Vec::new());
     }
 }

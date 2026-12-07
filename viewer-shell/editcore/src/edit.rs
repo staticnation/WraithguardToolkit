@@ -123,17 +123,34 @@ pub fn set_at(record: &mut Value, path: &str, value: Value) -> Result<(), EditEr
 /// The existing entry a new one is checked against: one with the same fields, for a list
 /// whose entries differ in kind (AI packages), else the first.
 fn template_for<'a>(current: &'a [Value], entry: &Value) -> &'a Value {
-    if let Value::Object(e) = entry {
-        for have in current {
-            if let Value::Object(h) = have
-                && h.len() == e.len()
-                && h.keys().all(|k| e.contains_key(k))
-            {
-                return have;
-            }
-        }
-    }
-    &current[0]
+    same_shape_entry(current, entry).unwrap_or(&current[0])
+}
+
+fn same_shape_entry<'a>(current: &'a [Value], entry: &Value) -> Option<&'a Value> {
+    let Value::Object(e) = entry else { return None };
+    current.iter().find(|have| matches!(have, Value::Object(h) if h.len() == e.len() && h.keys().all(|k| e.contains_key(k))))
+}
+
+fn same_shape(current: &[Value], entry: &Value) -> bool {
+    same_shape_entry(current, entry).is_some()
+}
+
+/// A row of an AI package list, of a kind the list has none of yet (the record's other packages are all another kind): its
+/// template is a blank package of the entry's own `type`, as the record holds one, so the Editor's AI section can add a Travel
+/// to an actor that only wanders. `None` for anything that is not a package row, or a list that is not packages.
+fn blank_package(current: &[Value], entry: &Value) -> Option<Value> {
+    const KINDS: [&str; 5] = ["Wander", "Travel", "Escort", "Follow", "Activate"];
+    let kind_of = |v: &Value| v.get("type").and_then(Value::as_str).filter(|k| KINDS.contains(k)).map(str::to_string);
+    kind_of(current.first()?)?;
+    let kind = kind_of(entry)?;
+    let at = || json!([0.0, 0.0, 0.0]);
+    Some(match kind.as_str() {
+        "Wander" => json!({"type": kind, "distance": 0, "duration": 0, "game_hour": 0, "idle2": 0, "idle3": 0, "idle4": 0, "idle5": 0,
+            "idle6": 0, "idle7": 0, "idle8": 0, "idle9": 0, "reset": 0}),
+        "Travel" => json!({"type": kind, "location": at(), "reset": 0}),
+        "Activate" => json!({"type": kind, "target": "", "reset": 0}),
+        _ => json!({"type": kind, "location": at(), "duration": 0, "target": "", "reset": 0, "cell": ""}),
+    })
 }
 
 /// One entry of a list, checked by the shape of its template.
@@ -187,7 +204,14 @@ pub fn coerce(current: &Value, raw: &Value, kind: Option<&str>) -> Result<Value,
             if cur.is_empty() {
                 return Ok(raw.clone()); // nothing to say what an entry is
             }
-            Ok(Value::Array(r.iter().map(|e| coerce_entry(template_for(cur, e), e)).collect::<Result<_, _>>()?))
+            Ok(Value::Array(
+                r.iter()
+                    .map(|e| match blank_package(cur, e).filter(|_| !same_shape(cur, e)) {
+                        Some(blank) => coerce_entry(&blank, e),
+                        None => coerce_entry(template_for(cur, e), e),
+                    })
+                    .collect::<Result<_, _>>()?,
+            ))
         }
         Kind::Dict => {
             let Value::Object(r) = raw else {

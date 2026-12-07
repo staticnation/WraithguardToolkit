@@ -17,8 +17,13 @@
      as OpenMW has it - not with every drawn triangle, as the camera's picking does. Actors
      stand in the way as upright cylinders.
    - It hears its own steps (Preview's Sounds on): the left and right foot by the boots'
-     weight (FootBare/footLight/FootMed/footHeavy), FootWater wading, Swim Left/Right
-     swimming, DefaultLand(Water) landing; at the footsteps volume.
+     weight (FootBare/footLight/FootMed/footHeavy), FootWater wading, DefaultLand(Water)
+     landing; at the footsteps volume. Swimming is silent: the game's swim steps are
+     SoundGen SwimLeft/SwimRight text keys, which it does not play for the player (the
+     Preview invented "Swim Left/Right" ids before).
+   - The step timing is the Preview's own: this body has no animation here, so a foot comes
+     down every stride length (70 walking, 110 running, 60 sneaking, 180 a stroke). The game
+     fires a step when the walk cycle's text key passes (an actor's, `91_wg_animsound.js`).
 
    The formulas and sound ids are read from OpenMW's behaviour (apps/openmw/mwclass/npc.cpp,
    GPL-3: a reference for what the game does, not code). Copyright (c) 2026 StaticNation,
@@ -318,8 +323,9 @@ const WgWalk={
 
   FEET:{bare:['FootBareLeft','FootBareRight'], light:['footLightLeft','footLightRight'],
         medium:['FootMedLeft','FootMedRight'], heavy:['footHeavyLeft','footHeavyRight']},
-  /** The body moved `dist`: a foot down every stride, as the game's walk and run cycles put
-   *  them (about 70 units a step walking, 110 running, 60 sneaking, 180 a stroke). */
+  /** The body moved `dist`: a foot down every stride - the Preview's own timing (this body has
+   *  no animation to read the game's text keys from): about 70 units a step walking, 110
+   *  running, 60 sneaking, 180 a stroke. */
   step(dist, o){
     if(o.mode==='fly' || (o.mode==='walk' && !o.ground)) { this._stride=0; return; }
     this._stride+=dist;
@@ -327,8 +333,8 @@ const WgWalk={
     if(this._stride<L) return;
     this._stride-=L; this._left=!this._left;
     const side=this._left? 0 : 1;
-    const id=o.mode==='swim'? ['Swim Left','Swim Right'][side]
-      : o.wading? ['FootWaterLeft','FootWaterRight'][side]
+    if(o.mode==='swim') return;   // no sound of its own: the game's swim steps are text keys it drops for the player
+    const id=o.wading? ['FootWaterLeft','FootWaterRight'][side]
       : (this.FEET[this.st.feet]||this.FEET.bare)[side];
     this.play(id, o.sneak? 0.5 : 1);
   },
@@ -388,7 +394,7 @@ const WgWalk={
     }
     rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:'What the steps sound like: the boots\' armor weight'}, 'Feet'), wgEl('div', {class:'ctl'},
       wgEl('select', {class:'fld', id:'wgWalkFeet'}, opt('bare','Bare (or shoes)'), opt('light','Light boots'), opt('medium','Medium boots'), opt('heavy','Heavy boots')))));
-    rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:'How loud the steps are, under the Preview\'s sound volume (OpenMW\'s footsteps volume is 20 by default)'}, 'Footsteps'),
+    rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:'How loud the steps are, under the Preview\'s sound volume (OpenMW\'s footsteps volume is 20 by default). The step timing is the Preview\'s own, by stride length: this body has no animation to take the game\'s text keys from.'}, 'Footsteps'),
       wgEl('div', {class:'ctl'}, wgEl('div', {class:'rng'},
         wgEl('input', {type:'range', min:0, max:100, step:1, value:(+s.footVol||0), id:'wgWalkVol'}), wgEl('span', {class:'val'}, String(+s.footVol||0))))));
     rows.push(wgEl('div', {class:'lrow', style:'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0'},

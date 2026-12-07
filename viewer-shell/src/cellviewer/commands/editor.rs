@@ -718,7 +718,12 @@ pub(super) fn editor_link(state: State, name: String, body: String) -> Result<St
         let b: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
         granted::plugin_in_place(b.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
     }
-    let vfs = if name == "editVerify" { state.app().vfs.clone() } else { None };
+    let (vfs, order_file) = if name == "editVerify" {
+        let app = state.app();
+        (app.vfs.clone(), app.order_file.clone())
+    } else {
+        (None, None)
+    };
     let exists = |path: &str| vfs.as_ref().is_some_and(|v| v.resolve(path).is_some());
     let file_exists: Option<&dyn Fn(&str) -> bool> = if vfs.is_some() { Some(&exists) } else { None };
     // A sound a record names, opened as the game finds it: one that will not decode is an
@@ -739,7 +744,37 @@ pub(super) fn editor_link(state: State, name: String, body: String) -> Result<St
         }
     };
     let sound_problem: Option<editcore::verify::SoundProblem> = if vfs.is_some() { Some(&sound) } else { None };
-    links.call_with(&name, &body, &editcore::links::Ctx { file_exists, sound_problem })
+    let answer = links.call_with(&name, &body, &editcore::links::Ctx { file_exists, sound_problem })?;
+    // Verify's notes on the original engine's file times: only with an install open, and not
+    // for an openmw.cfg (OpenMW lets a loose file win whatever its time).
+    match vfs.as_ref().zip(order_file.as_deref()) {
+        Some((v, cfg)) if name == "editVerify" && !viewcore::luascan::is_openmw_cfg(cfg) => Ok(with_older_loose_notes(answer, v)),
+        _ => Ok(answer),
+    }
+}
+
+/// Most files named in one archive's note.
+const OLDER_LOOSE_CAP: usize = 20;
+
+/// `answer` (`editVerify`'s `{findings, checked}`) with one note (info) per archive whose
+/// entries are shadowed by loose files the original engine passes over: it uses the archived
+/// copy unless the loose file is newer than the archive (`viewcore::vfs::older_loose_files`).
+/// An answer that is not that object is returned as it was.
+fn with_older_loose_notes(answer: String, vfs: &viewcore::vfs::Vfs) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&answer) else { return answer };
+    let Some(findings) = v.get_mut("findings").and_then(|f| f.as_array_mut()) else { return answer };
+    for o in viewcore::vfs::older_loose_files(vfs, OLDER_LOOSE_CAP) {
+        let more = if o.total > o.files.len() { format!(" and {} more", o.total - o.files.len()) } else { String::new() };
+        let (what, uses) = if o.total == 1 { ("loose file shadows an entry", "the loose copy is") } else { ("loose files shadow entries", "the loose copies are") };
+        let message = format!(
+            "{} {what} of {} but {uses} not newer than it, so the original engine uses the archived copy (Wraithguard shows the loose one): {}{more}",
+            o.total,
+            o.archive,
+            o.files.join(", ")
+        );
+        findings.push(serde_json::json!({"level": "info", "check": "Archive", "tag": "", "id": o.archive, "path": "", "message": message}));
+    }
+    v.to_string()
 }
 
 /// Wraithguard: the Editor's land links with their bulk numbers as bytes (`Engine.send`, the

@@ -176,7 +176,7 @@ Object.assign(WgEditor, {
         wgEl('tbody', null, rows.map((f,i)=>wgEl('tr', {'data-i':i, class:tx(f.level), title:'Double-click: open '+tx(f.id)},
           wgEl('td', null, f.level==='error'? '✖' : f.level==='info'? 'ℹ' : '⚠'),
           wgEl('td', null, tx(f.check)),
-          wgEl('td', null, (this.NAMES[f.tag]||f.tag)+' '+f.id),
+          wgEl('td', null, f.tag===''? tx(f.id) : (this.NAMES[f.tag]||f.tag)+' '+f.id),   // a note on an archive has no record
           wgEl('td', null, tx(f.path)),
           wgEl('td', null, tx(f.message),
             torn(f) && [' ', wgEl('button', {class:'btn sm', 'data-mend':i, title:'This cell takes its neighbours\' border where the patch tore it'}, 'Mend')]))))));
@@ -184,6 +184,7 @@ Object.assign(WgEditor, {
     const ma=body.querySelector('#edVerMendAll'); if(ma) ma.onclick=()=>this.mendLand(cells);
     body.querySelectorAll('tr[data-i]').forEach(tr=>tr.ondblclick=()=>{
       const f=rows[+tr.dataset.i];
+      if(f.tag==='') return;   // an archive's note: no record to open
       if(f.tag==='PGRD'){ toast('Path grid of '+f.id+': open its cell and use Path grid mode','info',4000); return; }
       if(f.tag==='INFO') return toast('A dialogue response: open its topic in the Dialogue window','info',4000);
       this.showEntry(f.tag, f.id);

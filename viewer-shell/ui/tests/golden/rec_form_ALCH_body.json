@@ -340,48 +340,10 @@
       ]
      },
      {
-      "t": "div",
-      "a": {
-       "class": "edFRow"
-      },
-      "c": [
-       {
-        "t": "label",
-        "a": {
-         "title": "data.value"
-        },
-        "c": [
-         "Value"
-        ]
-       },
-       {
-        "t": "div",
-        "c": [
-         {
-          "t": "input",
-          "a": {
-           "class": "fld",
-           "data-path": "data.value",
-           "max": "2147483647",
-           "min": "0",
-           "spellcheck": "false",
-           "step": "1",
-           "title": "The Construction Set keeps this between 0 and 2147483647",
-           "type": "number"
-          },
-          "p": {
-           "value": "7",
-           "checked": false
-          }
-         }
-        ]
-       }
-      ]
-     },
-     {
       "t": "fieldset",
       "a": {
-       "class": "edFGroup edFList"
+       "class": "edFGroup edFList",
+       "data-kind": "ALCH"
       },
       "c": [
        {
@@ -394,7 +356,7 @@
            "class": "from"
           },
           "c": [
-           "2"
+           "1"
           ]
          }
         ]
@@ -402,9 +364,49 @@
        {
         "t": "table",
         "a": {
-         "class": "edList edT"
+         "class": "edFEff edFGrid"
         },
         "c": [
+         {
+          "t": "thead",
+          "c": [
+           {
+            "t": "tr",
+            "c": [
+             {
+              "t": "th",
+              "c": [
+               "Effect"
+              ]
+             },
+             {
+              "t": "th",
+              "a": {
+               "colspan": "2"
+              },
+              "c": [
+               "Attribute/Skill"
+              ]
+             },
+             {
+              "t": "th",
+              "c": [
+               "Duration"
+              ]
+             },
+             {
+              "t": "th",
+              "c": [
+               "Magnitude"
+              ]
+             },
+             {
+              "t": "th"
+             }
+            ]
+           }
+          ]
+         },
          {
           "t": "tbody",
           "c": [
@@ -418,35 +420,14 @@
                 "t": "input",
                 "a": {
                  "class": "fld",
-                 "data-c": "0",
-                 "data-lpath": "effects",
-                 "data-r": "0",
-                 "spellcheck": "false",
-                 "step": "1",
-                 "type": "number"
-                },
-                "p": {
-                 "value": "1",
-                 "checked": false
-                }
-               }
-              ]
-             },
-             {
-              "t": "td",
-              "c": [
-               {
-                "t": "input",
-                "a": {
-                 "class": "fld",
-                 "data-c": "1",
-                 "data-lpath": "effects",
+                 "data-feff": "effects",
+                 "data-k": "magic_effect",
                  "data-r": "0",
                  "spellcheck": "false",
                  "type": "text"
                 },
                 "p": {
-                 "value": "ra",
+                 "value": "RestoreHealth",
                  "checked": false
                 }
                }
@@ -456,24 +437,410 @@
               "t": "td",
               "c": [
                {
-                "t": "button",
+                "t": "select",
                 "a": {
-                 "class": "btn dim ic",
-                 "data-ldel": "effects",
-                 "data-r": "0",
-                 "title": "Remove this entry"
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "attribute",
+                 "data-r": "0"
+                },
+                "p": {
+                 "value": "None"
                 },
                 "c": [
-                 "✕"
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "None",
+                   "selected": true
+                  },
+                  "c": [
+                   "None"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Strength",
+                   "selected": false
+                  },
+                  "c": [
+                   "Strength"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Intelligence",
+                   "selected": false
+                  },
+                  "c": [
+                   "Intelligence"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Willpower",
+                   "selected": false
+                  },
+                  "c": [
+                   "Willpower"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Agility",
+                   "selected": false
+                  },
+                  "c": [
+                   "Agility"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Speed",
+                   "selected": false
+                  },
+                  "c": [
+                   "Speed"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Endurance",
+                   "selected": false
+                  },
+                  "c": [
+                   "Endurance"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Personality",
+                   "selected": false
+                  },
+                  "c": [
+                   "Personality"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Luck",
+                   "selected": false
+                  },
+                  "c": [
+                   "Luck"
+                  ]
+                 }
                 ]
                }
               ]
-             }
-            ]
-           },
-           {
-            "t": "tr",
-            "c": [
+             },
+             {
+              "t": "td",
+              "c": [
+               {
+                "t": "select",
+                "a": {
+                 "class": "fld",
+                 "data-feff": "effects",
+                 "data-k": "skill",
+                 "data-r": "0"
+                },
+                "p": {
+                 "value": "None"
+                },
+                "c": [
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "None",
+                   "selected": true
+                  },
+                  "c": [
+                   "None"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Acrobatics",
+                   "selected": false
+                  },
+                  "c": [
+                   "Acrobatics"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Alchemy",
+                   "selected": false
+                  },
+                  "c": [
+                   "Alchemy"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Alteration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Alteration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Armorer",
+                   "selected": false
+                  },
+                  "c": [
+                   "Armorer"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Athletics",
+                   "selected": false
+                  },
+                  "c": [
+                   "Athletics"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Axe",
+                   "selected": false
+                  },
+                  "c": [
+                   "Axe"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Block",
+                   "selected": false
+                  },
+                  "c": [
+                   "Block"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "BluntWeapon",
+                   "selected": false
+                  },
+                  "c": [
+                   "BluntWeapon"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Conjuration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Conjuration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Destruction",
+                   "selected": false
+                  },
+                  "c": [
+                   "Destruction"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Enchant",
+                   "selected": false
+                  },
+                  "c": [
+                   "Enchant"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "HandToHand",
+                   "selected": false
+                  },
+                  "c": [
+                   "HandToHand"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "HeavyArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "HeavyArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Illusion",
+                   "selected": false
+                  },
+                  "c": [
+                   "Illusion"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "LightArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "LightArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "LongBlade",
+                   "selected": false
+                  },
+                  "c": [
+                   "LongBlade"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Marksman",
+                   "selected": false
+                  },
+                  "c": [
+                   "Marksman"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "MediumArmor",
+                   "selected": false
+                  },
+                  "c": [
+                   "MediumArmor"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Mercantile",
+                   "selected": false
+                  },
+                  "c": [
+                   "Mercantile"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Mysticism",
+                   "selected": false
+                  },
+                  "c": [
+                   "Mysticism"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Restoration",
+                   "selected": false
+                  },
+                  "c": [
+                   "Restoration"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Security",
+                   "selected": false
+                  },
+                  "c": [
+                   "Security"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "ShortBlade",
+                   "selected": false
+                  },
+                  "c": [
+                   "ShortBlade"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Sneak",
+                   "selected": false
+                  },
+                  "c": [
+                   "Sneak"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Spear",
+                   "selected": false
+                  },
+                  "c": [
+                   "Spear"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Speechcraft",
+                   "selected": false
+                  },
+                  "c": [
+                   "Speechcraft"
+                  ]
+                 },
+                 {
+                  "t": "option",
+                  "p": {
+                   "value": "Unarmored",
+                   "selected": false
+                  },
+                  "c": [
+                   "Unarmored"
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
              {
               "t": "td",
               "c": [
@@ -481,15 +848,16 @@
                 "t": "input",
                 "a": {
                  "class": "fld",
-                 "data-c": "0",
-                 "data-lpath": "effects",
-                 "data-r": "1",
+                 "data-feff": "effects",
+                 "data-k": "duration",
+                 "data-r": "0",
+                 "min": "0",
                  "spellcheck": "false",
                  "step": "1",
                  "type": "number"
                 },
                 "p": {
-                 "value": "2.5",
+                 "value": "30",
                  "checked": false
                 }
                }
@@ -502,14 +870,17 @@
                 "t": "input",
                 "a": {
                  "class": "fld",
-                 "data-c": "1",
-                 "data-lpath": "effects",
-                 "data-r": "1",
+                 "data-feff": "effects",
+                 "data-k": "min_magnitude",
+                 "data-mag": "1",
+                 "data-r": "0",
+                 "min": "0",
                  "spellcheck": "false",
-                 "type": "text"
+                 "step": "1",
+                 "type": "number"
                 },
                 "p": {
-                 "value": "rb",
+                 "value": "5",
                  "checked": false
                 }
                }
@@ -522,9 +893,9 @@
                 "t": "button",
                 "a": {
                  "class": "btn dim ic",
-                 "data-ldel": "effects",
-                 "data-r": "1",
-                 "title": "Remove this entry"
+                 "data-feffdel": "effects",
+                 "data-r": "0",
+                 "title": "Remove this effect"
                 },
                 "c": [
                  "✕"
@@ -542,8 +913,8 @@
         "t": "button",
         "a": {
          "class": "btn sm",
-         "data-ladd": "effects",
-         "title": "Another entry, like the last"
+         "data-feffadd": "effects",
+         "title": "Another effect, like the last"
         },
         "c": [
          "Add"
@@ -571,6 +942,45 @@
         }
        },
        " Auto calculate value"
+      ]
+     },
+     {
+      "t": "div",
+      "a": {
+       "class": "edFRow"
+      },
+      "c": [
+       {
+        "t": "label",
+        "a": {
+         "title": "data.value"
+        },
+        "c": [
+         "Potion value"
+        ]
+       },
+       {
+        "t": "div",
+        "c": [
+         {
+          "t": "input",
+          "a": {
+           "class": "fld",
+           "data-path": "data.value",
+           "max": "2147483647",
+           "min": "0",
+           "spellcheck": "false",
+           "step": "1",
+           "title": "The Construction Set keeps this between 0 and 2147483647",
+           "type": "number"
+          },
+          "p": {
+           "value": "7",
+           "checked": false
+          }
+         }
+        ]
+       }
       ]
      },
      {
@@ -1430,7 +1840,7 @@
                  "class": "from"
                 },
                 "c": [
-                 "2"
+                 "1"
                 ]
                }
               ]
@@ -1441,6 +1851,67 @@
                "class": "edList edT"
               },
               "c": [
+               {
+                "t": "thead",
+                "c": [
+                 {
+                  "t": "tr",
+                  "c": [
+                   {
+                    "t": "th",
+                    "c": [
+                     "magic_effect"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "skill"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "attribute"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "range"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "area"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "duration"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "min_magnitude"
+                    ]
+                   },
+                   {
+                    "t": "th",
+                    "c": [
+                     "max_magnitude"
+                    ]
+                   },
+                   {
+                    "t": "th"
+                   }
+                  ]
+                 }
+                ]
+               },
                {
                 "t": "tbody",
                 "c": [
@@ -1454,15 +1925,14 @@
                       "t": "input",
                       "a": {
                        "class": "fld",
-                       "data-c": "0",
+                       "data-c": "magic_effect",
                        "data-lpath": "effects",
                        "data-r": "0",
                        "spellcheck": "false",
-                       "step": "1",
-                       "type": "number"
+                       "type": "text"
                       },
                       "p": {
-                       "value": "1",
+                       "value": "RestoreHealth",
                        "checked": false
                       }
                      }
@@ -1475,14 +1945,138 @@
                       "t": "input",
                       "a": {
                        "class": "fld",
-                       "data-c": "1",
+                       "data-c": "skill",
                        "data-lpath": "effects",
                        "data-r": "0",
                        "spellcheck": "false",
                        "type": "text"
                       },
                       "p": {
-                       "value": "ra",
+                       "value": "None",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "attribute",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "None",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "range",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "type": "text"
+                      },
+                      "p": {
+                       "value": "OnSelf",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "area",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "step": "1",
+                       "type": "number"
+                      },
+                      "p": {
+                       "value": "0",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "duration",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "step": "1",
+                       "type": "number"
+                      },
+                      "p": {
+                       "value": "30",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "min_magnitude",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "step": "1",
+                       "type": "number"
+                      },
+                      "p": {
+                       "value": "5",
+                       "checked": false
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "t": "td",
+                    "c": [
+                     {
+                      "t": "input",
+                      "a": {
+                       "class": "fld",
+                       "data-c": "max_magnitude",
+                       "data-lpath": "effects",
+                       "data-r": "0",
+                       "spellcheck": "false",
+                       "step": "1",
+                       "type": "number"
+                      },
+                      "p": {
+                       "value": "10",
                        "checked": false
                       }
                      }
@@ -1497,69 +2091,6 @@
                        "class": "btn dim ic",
                        "data-ldel": "effects",
                        "data-r": "0",
-                       "title": "Remove this entry"
-                      },
-                      "c": [
-                       "✕"
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 },
-                 {
-                  "t": "tr",
-                  "c": [
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "input",
-                      "a": {
-                       "class": "fld",
-                       "data-c": "0",
-                       "data-lpath": "effects",
-                       "data-r": "1",
-                       "spellcheck": "false",
-                       "step": "1",
-                       "type": "number"
-                      },
-                      "p": {
-                       "value": "2.5",
-                       "checked": false
-                      }
-                     }
-                    ]
-                   },
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "input",
-                      "a": {
-                       "class": "fld",
-                       "data-c": "1",
-                       "data-lpath": "effects",
-                       "data-r": "1",
-                       "spellcheck": "false",
-                       "type": "text"
-                      },
-                      "p": {
-                       "value": "rb",
-                       "checked": false
-                      }
-                     }
-                    ]
-                   },
-                   {
-                    "t": "td",
-                    "c": [
-                     {
-                      "t": "button",
-                      "a": {
-                       "class": "btn dim ic",
-                       "data-ldel": "effects",
-                       "data-r": "1",
                        "title": "Remove this entry"
                       },
                       "c": [

@@ -230,19 +230,27 @@ const Sky={
     const l=Math.hypot(d[0],d[1],d[2]);
     return [d[0]/l,d[1]/l,d[2]/l];
   },
-  /* How much of the sun is showing: one through the day, gone at night, faded over
-     the half hour either side. MGE flips its sun below the horizon when this is zero,
-     so the sky at night is lit from below rather than by a sun that never set.
-     UNCONFIRMED: this is the disc's / MGE's sun visibility, not the game's glare (that is
-     `sunGlare`, below). The half-hour ramps are invented; r20 found no game constant for
-     the disc's own alpha. */
+  /* The sun disc's alpha, by the game's own rule (r23 section 2, end of ComputeSunColor 0043f5f0,
+     high confidence): zero before Sunrise Time, a ramp up over Sunrise Duration, one until
+     Sunset Time, a ramp down over Sunset Duration, zero after. Not a half-hour fade and
+     not a product with anything: the weather's Glare View is applied by `at()` as a min().
+     MGE flips its sun below the horizon when this is zero, so the sky at night is lit from
+     below rather than by a sun that never set. */
   sunVis(hour,T){
-    const nightStart=T.sunset+T.sunsetDuration;
-    const rise=(a,b)=>Math.max(0,Math.min(1,(hour-a)/Math.max(1e-4,b-a)));
-    if(hour < T.sunrise-0.5 || hour > nightStart) return 0;
-    if(hour < T.sunrise) return rise(T.sunrise-0.5,T.sunrise);
-    if(hour > nightStart-0.5) return 1-rise(nightStart-0.5,nightStart);
-    return 1;
+    const up=Math.max(1e-4,T.sunriseDuration), down=Math.max(1e-4,T.sunsetDuration);
+    if(hour < T.sunrise) return 0;
+    if(hour < T.sunrise+up) return (hour-T.sunrise)/up;
+    if(hour <= T.sunset) return 1;
+    if(hour < T.sunset+down) return 1-(hour-T.sunset)/down;
+    return 0;
+  },
+  /* The disc's color (r23 section 2, high confidence): white until Sunset Time minus Sun
+     Pre-Sunset Time, then a linear blend to the weather's Sun Disc Sunset Color reached at
+     Sunset Time and kept after. Sunrise has no tint. */
+  sunDiscColor(hour,T,sunset){
+    const pre=Math.max(0,T.sun[2]);
+    const t=pre>0? (hour-(T.sunset-pre))/pre : (hour>=T.sunset? 1 : 0);
+    return this._lerp([1,1,1],sunset,Math.max(0,Math.min(1,t)));
   },
   /* The game's sun glare strength (r20 section 3, FUN_00442570; the lens-glare overlay,
      not the disc): zero before Sunrise Time and after Sunset Time, a triangle peaking at
@@ -293,13 +301,10 @@ const Sky={
        a storm - which is how the game scales its sun visibility, and MGE reads that back. */
     const wi=this.has()? this.data.ini.weathers[weather] : null;
     const glare=(wi && wi.glareView!=null && isFinite(wi.glareView))? Math.max(0, Math.min(1, +wi.glareView)) : 1;
-    const vis=this.sunVis(hour,T)*glare;
+    const vis=Math.min(this.sunVis(hour,T),glare);   // r23 section 2: min with Glare View, not a product
     const sunGlare=this.sunGlare(hour,T,glare);
-    /* The disc's colour: the sunset disc colour near sunrise and sunset, white in the
-       day — the game only names one, and uses it at both ends. UNCONFIRMED: the linear
-       two-hour `dusk` is a guess (r20 section 3 did not trace the game's blend). */
-    const dusk=Math.max(0, 1-Math.abs(hour-T.sunset)/2, 1-Math.abs(hour-T.sunrise)/2);
-    const sunDisc=this._lerp([1,1,1],r.sunDisc,dusk);
+    // The disc's colour: r23 section 2, white until Sun Pre-Sunset Time before sunset, then to the sunset colour.
+    const sunDisc=this.sunDiscColor(hour,T,r.sunDisc);
     /* MGE's sunPos is the sun, or its reflection under the horizon once it has gone;
        the arc goes under the horizon by itself now, so it is the sun. The light on the
        ground and the objects at night is the game's night light, which the old arc
@@ -376,11 +381,12 @@ const Sky={
     const vd=+f.viewingDistance || 7168;
     const dayD=w.fogDepthDay!=null? +w.fogDepthDay : 0.7;
     const depth=(hour!=null && isFinite(hour))? this.landFogDepth(((+hour%24)+24)%24, this.timing(), dayD, w.fogDepthNight!=null? +w.fogDepthNight : null) : dayD;
-    /* Depth nought is the game's "no fog": start 0, end the largest float there is. The
-       preview wants a number it can divide by, so the fog is pushed out past anything
-       drawn rather than given an infinity that would come back NaN. */
-    if(!(depth>0)) return {start:1e4/CELL, end:1e5/CELL, exp:!!f.exponential, why:'nofog', depth:0};
-    return {start:(vd*(1-depth))/CELL, end:vd/CELL, exp:!!f.exponential, why:'viewdist', depth};
+    /* The game's own distances (r23 section 1, FUN_006b8a00): start = far - depth x (far - near),
+       end = far, near being the camera's. Depth nought is start = end = far (fog reaches
+       nothing before the far plane), not an end pushed out to infinity. */
+    const near=(typeof GL_NEAR==='number')? GL_NEAR : 16;
+    if(!(depth>0)) return {start:vd/CELL, end:vd/CELL, exp:!!f.exponential, why:'nofog', depth:0};
+    return {start:(vd-depth*(vd-near))/CELL, end:vd/CELL, exp:!!f.exponential, why:'viewdist', depth};
   },
   fogRange(hour){
     const weather=this.weather;

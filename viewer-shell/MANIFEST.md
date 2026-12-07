@@ -145,9 +145,10 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `88_wg_lo_qol.js` | 21 KB | Load order's Why here? and snapshots (compare, restore); Conflicts' reviewed marks. |
 | `89_wg_luadeps.js` | 8 KB | The Lua mods check's missing dependencies found in the setup, turned on through the Load order page, or searched for on Nexus. |
 | `90_wg_jobs.js` | 9 KB | The jobs panel: the long commands seen as they go through the engine, with how long, how far, Cancel and Open folder. |
+| `91_wg_animsound.js` | 5 KB | The sounds an actor's animation plays from its group's `Sound:` and `SoundGen:` text keys, as Morrowind.exe fires them: footsteps by key time, NPCs' Left and Right as the Foot ids, a creature's SNDG sound. |
 | `11_events.js` | 125 KB | Wires every button, key and mouse event (WASD fly, orbit, picking). Loads last. |
 
-## Engine commands (`src/cellviewer/commands.rs` and `commands/`: 165, and `pick.rs`: 2; 167 registered)
+## Engine commands (`src/cellviewer/commands.rs` and `commands/`: 166, and `pick.rs`: 2; 168 registered)
 
 By the word they start with. `check-commands/build.rs` fails the build if `generate_handler!`
 names a command that is not defined, or one is left unregistered.
@@ -173,7 +174,7 @@ names a command that is not defined, or one is left unregistered.
 - **lang**: `lang_list`, `lang_get`, `lang_create`, `lang_update`
 - **write**: `write_text`, `write_bytes`
 - **cursor**: `cursor_park`
-- **sound**: `sound_info`, `sound_emitters`, `sound_fallbacks`, `sound_records`, `sound_pcm`
+- **sound**: `sound_info`, `sound_emitters`, `sound_fallbacks`, `sound_records`, `sound_gens`, `sound_pcm`
 - **music**: `music_list`
 - **regions**: `regions_list`
 - **region**: `region_sounds`

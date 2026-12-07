@@ -102,7 +102,7 @@ module.exports = async (t) => {
   t.ok(near(e2[2] - 116, 400 - W.g('fSwimHeightScale') * W.BODY_H + 0.5) || e2[2] - 116 <= 400 - 115 + 0.6, 'swimming up stops at the surface: feet ' + Math.round(e2[2] - 116));
   run(100, { W: true });
   await new Promise(r => setTimeout(r, 5));
-  t.ok(played.some(d => /Swim/.test(d.id || d.file)), 'swim strokes heard');
+  t.ok(!played.some(d => /Swim/.test(d.id || d.file)), 'no invented swim ids: swimming is silent, as the game is for the player');
 
   // Levitating out of the water: up past the surface.
   body.water = null;

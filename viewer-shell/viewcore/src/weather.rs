@@ -16,12 +16,43 @@ pub fn atmosphere_json_with(order_file: &std::path::Path, vfs: &crate::vfs::Vfs,
     let ini = gardenfell_bytes::openmwcfg::order_text(order_file);
     format!(
         "{{\"ini\":{},\"adjuster\":{},\"mge\":{},\"renderer\":{},\"wondersOfWater\":{}}}",
-        ini_json_with(&ini, weathers),
+        with_extra_timing(ini_json_with(&ini, weathers), &ini, weathers),
         adjuster_json(vfs),
         mge_json_with(layout, weathers),
         crate::renderer::renderer_json(layout, &ini),
         wonders_json(vfs, layout)
     )
+}
+
+/// The `[Weather]` keys the page's `timing` reads that Gardenfell's `ini_json_with` does not
+/// send: (JSON name, ini key). Sent only when the ini has a numeric value; absent means the
+/// page's own defaults (1.0 and 0.8, r20).
+const EXTRA_TIMING: [(&str, &str); 2] = [
+    ("fogDepthChangeSpeed", "Fog Depth Change Speed"),
+    ("sunGlareFaderMax", "Sun Glare Fader Max"),
+];
+
+/// Adds [`EXTRA_TIMING`] to the `"timing"` object of Gardenfell's ini JSON, read from the same
+/// text with Gardenfell's rules (an openmw.cfg's `fallback=Weather_...` lines converted the same
+/// way; section and key case-insensitive, surrounding spaces trimmed, `;` lines skipped).
+fn with_extra_timing(json: String, text: &str, weathers: &[&str]) -> String {
+    use gardenfell_bytes::ini::{lookup, section};
+    let converted = gardenfell_install::weather::openmw_to_ini_with(text, weathers);
+    let w = section(converted.as_deref().unwrap_or(text), "Weather");
+    let mut add = String::new();
+    for (name, key) in EXTRA_TIMING {
+        if let Some(v) = lookup(&w, key).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) {
+            add.push_str(&format!(",\"{name}\":{v}"));
+        }
+    }
+    let marker = "\"timing\":{";
+    match (add.is_empty(), json.find(marker)) {
+        (false, Some(at)) => {
+            let end = at + marker.len() + json[at + marker.len()..].find('}').unwrap_or(0);
+            format!("{}{}{}", &json[..end], add, &json[end..])
+        }
+        _ => json,
+    }
 }
 
 /// The load order's fallback settings: openmw.cfg's `fallback=` lines (its chain), or
@@ -85,5 +116,41 @@ mod tests {
         assert_eq!(maps.get("terrainSpecularPattern").and_then(|v| v.as_str()), Some("_custom_spec"));
         assert!(parsed.get("wondersOfWater").is_some());
         assert!(parsed.get("ini").unwrap().get("weathers").unwrap().get("Blizzard").is_some());
+    }
+
+    fn timing_of(order_name: &str, body: &str) -> crate::json::Val {
+        let dir = std::env::temp_dir().join(format!("wg_weather_extra_{}_{}", order_name.replace('.', "_"), std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let order = dir.join(order_name);
+        std::fs::write(&order, body).unwrap();
+        let layout = crate::layout::Layout { order_file: order.clone(), ..Default::default() };
+        let json = super::atmosphere_json_with(&order, &crate::vfs::Vfs::default(), &layout, &super::ALL_WEATHERS);
+        std::fs::remove_dir_all(&dir).unwrap();
+        crate::json::parse(&json).unwrap().get("ini").unwrap().get("timing").unwrap().clone()
+    }
+
+    #[test]
+    fn fog_and_glare_keys_are_sent_when_the_ini_has_them() {
+        let t = timing_of("Morrowind.ini", "[weather]\r\n; Fog Depth Change Speed=9\r\n fog depth change speed = 2.5 \r\nSun Glare Fader Max=0.5\r\nSunrise Time=6\r\n");
+        assert_eq!(t.get("fogDepthChangeSpeed").and_then(|v| v.as_f64()), Some(2.5));
+        assert_eq!(t.get("sunGlareFaderMax").and_then(|v| v.as_f64()), Some(0.5));
+        assert_eq!(t.get("sunrise").and_then(|v| v.as_f64()), Some(6.0));
+    }
+
+    #[test]
+    fn fog_and_glare_keys_are_left_out_when_absent_or_not_numbers() {
+        let t = timing_of("Morrowind.ini", "[Weather]\nSunrise Time=6\nSun Glare Fader Max=lots\n");
+        assert!(t.get("fogDepthChangeSpeed").is_none());
+        assert!(t.get("sunGlareFaderMax").is_none());
+        assert!(t.get("sunset").is_some());
+    }
+
+    #[test]
+    fn fog_and_glare_keys_come_through_openmw_cfg_fallbacks() {
+        let t = timing_of("openmw.cfg", "fallback=Weather_Fog_Depth_Change_Speed,3\nfallback=Weather_Sun_Glare_Fader_Max, 0.25\n");
+        assert_eq!(t.get("fogDepthChangeSpeed").and_then(|v| v.as_f64()), Some(3.0));
+        assert_eq!(t.get("sunGlareFaderMax").and_then(|v| v.as_f64()), Some(0.25));
+        let none = timing_of("openmw.cfg", "fallback=Weather_Sunrise_Time,6\n");
+        assert!(none.get("fogDepthChangeSpeed").is_none() && none.get("sunGlareFaderMax").is_none());
     }
 }

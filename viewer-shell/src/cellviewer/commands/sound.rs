@@ -191,6 +191,21 @@ pub(super) fn sound_records(ids: Vec<String>, state: State) -> Result<String, St
     Ok(format!("[{}]", rows.join(",")))
 }
 
+/// Wraithguard: a creature's sound for each SNDG type (`viewcore::anim::SOUND_GEN_NAMES`: Left,
+/// Right, SwimLeft, SwimRight, Moan, Roar, Scream, Land), for the Preview's `SoundGen:` text
+/// keys (`ui/src/91_wg_animsound.js`): `{id: [soundId x 8]}`, "" for a type it has none of,
+/// keyed by the id as asked (lowercased).
+#[tauri::command(async)]
+pub(super) fn sound_gens(ids: Vec<String>, state: State) -> Result<String, String> {
+    let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    let mut out = serde_json::Map::new();
+    for id in ids {
+        let gens = w.creature_sound_gens(&id);
+        out.insert(id.to_ascii_lowercase(), serde_json::Value::from(gens.to_vec()));
+    }
+    Ok(serde_json::Value::Object(out).to_string())
+}
+
 /// The music a folder of the data's `Music/` holds (`explore`, `battle`), as OpenMW's
 /// playlists find it: every MP3, WAV, OGG and FLAC under it, loose or packed.
 #[tauri::command(async)]

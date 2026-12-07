@@ -41,12 +41,23 @@ module.exports = async (t) => {
       else if (x.radio) out.push([x.radio, 'flag']);
       else if (x.group !== undefined) roles(x.parts, out);
       else if (x.grid) x.rows.forEach(([, ...ps]) => ps.forEach((q) => out.push([q, 'plain'])));
+      else if (x.nums) out.push([x.nums, 'nums']);
+      else if (x.pairs) x.rows.forEach(([, q]) => out.push([q, 'pair']));
+      else if (x.effects) out.push([x.effects, 'effects']);
+      else if (x.none) out.push([x.none, 'flag']);
       else if (x.list) out.push([x.list, 'list']);
       else if (x.text) out.push([x.text, 'text']);
       else if (x.color) out.push([x.color, 'color']);
+      else if (x.ai) { x.data.forEach((q) => out.push([q, 'plain'])); out.push([x.services, 'flag'], [x.packages, 'pkgs'], [x.destinations, 'dests']); }
+      else if (x.biped) out.push([x.biped, 'biped']);
     }
     return out;
   };
+  const PKGS = (h) => [
+    { type: 'Wander', distance: 512, duration: 3, game_hour: 8, idle2: 60, idle3: 20, idle4: 0, idle5: 0, idle6: 0, idle7: 0, idle8: 0, idle9: 0, reset: 1 },
+    { type: 'Escort', location: [1, 2.5, 3], duration: 2, target: h || 'fargoth', reset: 1, cell: h || 'Balmora' },
+    { type: 'Travel', location: [4, 5, 6], reset: 0 }, { type: 'Follow', location: [0, 0, 0], duration: 1, target: h || 'x', reset: 0, cell: '' },
+    { type: h || 'Activate', target: h || 'door', reset: 0 }];
   const LISTS = [
     (h) => [h || 'a', 'b'],
     (h) => [[1, h || 'ra'], [2.5, 'rb']],
@@ -67,6 +78,12 @@ module.exports = async (t) => {
       let value, kind = 'str', options = [];
       if (role === 'flag') { value = h || 'FEMALE | FIRE | PULSE | KEY | DYNAMIC | RESPAWN | ESSENTIAL | ORGANIC'; kind = 'flags:x'; options = h ? hostile : ['FEMALE', 'FIRE', 'PULSE']; }
       else if (role === 'enum') value = h || 'Scroll';
+      else if (role === 'nums') value = [10, 20, 30, 40, 50, 60, 70, 80];
+      else if (role === 'pair') value = [3, 9];
+      else if (role === 'effects') value = [{ magic_effect: h || 'RestoreHealth', skill: 'None', attribute: 'None', range: 'OnSelf', area: 0, duration: 30, min_magnitude: 5, max_magnitude: 10 }];
+      else if (role === 'pkgs') { value = PKGS(h); kind = 'list'; }
+      else if (role === 'dests') { value = [{ translation: [1, 2.5, 3], rotation: [0, 0, 1], cell: h || 'Vivec' }]; kind = 'list'; }
+      else if (role === 'biped') { value = [{ biped_object_type: h || 'Chest', male_bodypart: h || 'a_m', female_bodypart: h || 'a_f' }, { biped_object_type: 'LeftWrist', male_bodypart: '', female_bodypart: 'a_f2' }]; kind = 'list'; }
       else if (role === 'list') value = LISTS[(shape == null ? n : shape) % LISTS.length](h);
       else if (role === 'text') value = h ? h + '\nmore text' : 'A long book text\nover two lines';
       else if (role === 'color') value = h ? [h, 20, 300, 1] : [255, 128, 0, 5];
@@ -76,7 +93,7 @@ module.exports = async (t) => {
       const f = F(path, kind, value, { options });
       if (mode === 'ro') f.editable = false;
       if (mode === 'queued' || (mode === 'hostile' && n % 2)) {
-        f.queued = role === 'list' ? LISTS[(n + 1) % LISTS.length](h) : role === 'color' ? [1, 2, 3, 4] : typeof value === 'number' ? value + 1 : role === 'flag' ? 'FEMALE' : (h || 'q') + '!';
+        f.queued = role === 'pkgs' ? PKGS('q').slice(1) : role === 'dests' ? [] : role === 'biped' ? [{ biped_object_type: 'Head', male_bodypart: 'q', female_bodypart: '' }] : role === 'nums' ? [1, 2, 3, 4, 5, 6, 7, 8] : role === 'pair' ? [4, 8] : role === 'effects' ? [{ magic_effect: 'Q', skill: 'None', attribute: 'Luck', range: 'OnTouch', area: 1, duration: 2, min_magnitude: 3, max_magnitude: 4 }] : role === 'list' ? LISTS[(n + 1) % LISTS.length](h) : role === 'color' ? [1, 2, 3, 4] : typeof value === 'number' ? value + 1 : role === 'flag' ? 'FEMALE' : (h || 'q') + '!';
         f.source = n % 2 ? 'typed' : 'plugin ' + (h || 'X.esp');
       }
       out.push(f);

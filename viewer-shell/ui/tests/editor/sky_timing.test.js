@@ -71,4 +71,31 @@ module.exports = async (t) => {
   t.ok(near(G(12), 0.8) && near(G(9), 0.4) && near(G(15), 0.4), 'peak at midday x 0.8');
   t.ok(near(G(12, 0.25), 0.2), 'x Glare View');
   t.ok(near(Sky.sunGlare(12, Object.assign({}, T, { sunGlareFaderMax: 2 })), 1), 'fader max clamped to 1');
+
+  // 7. Sun disc alpha (r23 section 2): Sunrise Duration ramp up, 1, Sunset Duration ramp down, then min with Glare View.
+  const V = (h) => Sky.sunVis(h, T);
+  t.ok(V(5.9) === 0 && V(6) === 0 && near(V(7), 0.5) && V(8) === 1 && V(12) === 1 && V(18) === 1, 'disc alpha: 0, ramp over Sunrise Duration, 1');
+  t.ok(near(V(19), 0.5) && V(20) === 0 && V(23) === 0 && V(2) === 0, 'disc alpha: ramp down over Sunset Duration, 0 at night');
+  t.ok(near(Sky.sunVis(6.5, Object.assign({}, T, { sunriseDuration: 1 })), 0.5), 'the ramp is the Sunrise Duration key');
+  t.ok(Sky.at(5.8).sunVis === 0 && Sky.at(12).sunVis === 1 && near(Sky.at(7).sunVis, 0.5), 'at(): the same alpha with a Glare View of 1');
+  // The disc color: white to Sunset Time - Sun Pre-Sunset Time (1 h), the sunset color at Sunset Time, no sunrise tint.
+  const sc = [1, 0.5, 0.25], C = (h) => Sky.sunDiscColor(h, T, sc);
+  t.ok(eq(C(6), [1, 1, 1]) && eq(C(7), [1, 1, 1]) && eq(C(12), [1, 1, 1]) && eq(C(17), [1, 1, 1]), 'disc white until Sunset Time - Sun Pre-Sunset Time; no sunrise tint');
+  t.ok(eq(C(17.5), [1, 0.75, 0.625]) && eq(C(18), sc) && eq(C(19), sc), 'linear to the sunset color, reached at Sunset Time and kept');
+  t.ok(eq(Sky.sunDiscColor(17.9, Object.assign({}, T, { sun: [0, 0, 0, 1.25] }), sc), [1, 1, 1]) && eq(Sky.sunDiscColor(18, Object.assign({}, T, { sun: [0, 0, 0, 1.25] }), sc), sc), 'a pre-sunset time of 0 steps at Sunset Time');
+
+  // 8. Fog (r23 section 1): start = far - depth x (far - near), end = far; depth 0 gives start = end = far.
+  const far = 8192, near16 = 16;
+  const saved = { data: Sky.data };
+  const fogAt = (depthDay) => {
+    Sky.data = { ini: { weathers: { Clear: { fogDepthDay: depthDay } } }, renderer: { fog: { viewingDistance: far } } };
+    return Sky.openmwFog(12);
+  };
+  let fg = fogAt(0.5);
+  t.ok(near(fg.start * 8192, far - 0.5 * (far - near16), 1e-6) && near(fg.end * 8192, far, 1e-6), 'fog start has the near term: far - depth x (far - near)');
+  fg = fogAt(0);
+  t.ok(near(fg.start, fg.end) && near(fg.end * 8192, far, 1e-6), 'depth 0: start = end = far, not pushed out');
+  fg = fogAt(2.5);
+  t.ok(fg.start < 0 && near(fg.start * 8192, far - 2.5 * (far - near16), 1e-6), 'a depth above 1 starts behind the eye');
+  Sky.data = saved.data;
 };

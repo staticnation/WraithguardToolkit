@@ -224,6 +224,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "region_sounds" => Reply::Json(t::region_sounds(s(a, "region"), st())?),
         "sound_emitters" => Reply::Bytes(t::sound_emitters(strs(a, "ids"), st())?.0),
         "sound_records" => Reply::Json(t::sound_records(strs(a, "ids"), st())?),
+        "sound_gens" => Reply::Json(t::sound_gens(strs(a, "ids"), st())?),
         "sound_fallbacks" => Reply::Json(t::sound_fallbacks(st())?),
         "music_list" => Reply::Json(t::music_list(s(a, "kind"), st())?),
         "favourites_list" => Reply::Json(t::favourites_list()?),

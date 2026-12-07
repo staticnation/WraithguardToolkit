@@ -382,15 +382,103 @@ pub fn land_loses_heights(key: &str, record: &Value, earlier_has_heights: bool) 
     ))
 }
 
+/// Whether a LAND record's VNML (`vertex_normals`) holds nothing: absent, or every byte zero.
+/// A block that cannot be decoded counts as holding something (no warning on a guess).
+fn normals_blank(record: &Value) -> bool {
+    let Some(data) = record.get("vertex_normals").and_then(|v| v.get("data")).filter(|d| !d.is_null()) else { return true };
+    match data {
+        Value::Array(rows) => rows.iter().flat_map(|r| match r {
+            Value::Array(xs) => xs.iter().map(num).collect::<Vec<f64>>(),
+            v => vec![num(v)],
+        }).all(|v| v == 0.0),
+        v => crate::mwscript::listing::decode_field(v).map(|raw| raw.iter().all(|b| *b == 0)).unwrap_or(false),
+    }
+}
+
+/// A LAND record with heights and no normals (VNML): the game logs "Land for cell (x, y) in
+/// file '...' does not contain Normal data." and lights the ground with straight-up normals,
+/// whatever the slope; nothing derives them (`cs-ghidra/r23.md` section 6). The preview shades
+/// such a cell the same way.
+pub fn land_without_normals(key: &str, record: &Value) -> Option<Value> {
+    if !has_flag(record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") || !normals_blank(record) {
+        return None;
+    }
+    Some(finding(
+        "warning",
+        "Landscape",
+        "LAND",
+        key,
+        "vertex_normals",
+        format!("has heights but no normals (VNML): Morrowind.exe logs \"Land for cell {key} in file '<this plugin>' does not contain Normal data.\" and lights the ground with straight-up normals, whatever the slope"),
+    ))
+}
+
+/// An exterior cell whose flags are 0x100 or more: the game logs "File '%s' contains corrupt
+/// data for cell" and reads the cell as an interior (`cs-ghidra/r23.md` section 5). The flags
+/// as the JSON gives them: names, a hex token for bits with no name, or a number.
+pub fn cell_flags_corrupt(key: &str, record: &Value) -> Option<Value> {
+    let flags = value_at(record, "data.flags")?;
+    let mut bits: u64 = 0;
+    match flags {
+        Value::Number(n) => bits = n.as_u64().unwrap_or(0),
+        Value::String(t) => {
+            for token in t.split('|').map(|s| s.trim().to_uppercase()) {
+                bits |= match token.as_str() {
+                    "IS_INTERIOR" => 0x1,
+                    "HAS_WATER" => 0x2,
+                    "RESTING_IS_ILLEGAL" => 0x4,
+                    "BEHAVES_LIKE_EXTERIOR" => 0x80,
+                    other => other.strip_prefix("0X").and_then(|h| u64::from_str_radix(h, 16).ok()).or_else(|| other.parse().ok()).unwrap_or(0),
+                };
+            }
+        }
+        _ => return None,
+    }
+    if bits < 0x100 || bits & 1 == 1 {
+        return None;
+    }
+    Some(finding(
+        "warning",
+        "Cell",
+        "CELL",
+        key,
+        "data.flags",
+        format!("has cell flags of 0x{bits:X}, 0x100 or more: Morrowind.exe logs \"File '<this plugin>' contains corrupt data for cell\" and reads the cell as an interior, not as the exterior square it is"),
+    ))
+}
+
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(0.0)
+}
+
+/// What the Construction Set's file format cannot hold: a point's link count is one byte (the CS keeps the low
+/// 8 bits, so past 255 its PGRC list no longer matches the counts: a corrupt file) and the point count is 16
+/// bits. `severity` is "error" for a patch's own grid (the CS would write it) and "warning" for a loaded one.
+/// Links are one way each, `[from, to]`, as the record's PGRC lists them.
+pub fn path_grid_limits(tag: &str, key: &str, points: &[Value], edges: &[Value], severity: &str) -> Vec<Value> {
+    let mut out = Vec::new();
+    if points.len() > 65535 {
+        out.push(finding(severity, "Path grid", tag, key, "points", format!("{} points: the Construction Set stores the point count in 16 bits (65535)", points.len())));
+    }
+    let mut count: HashMap<i64, usize> = HashMap::new();
+    for e in edges {
+        if let Some(a) = e.get(0).and_then(Value::as_i64) {
+            *count.entry(a).or_default() += 1;
+        }
+    }
+    let mut over: Vec<(i64, usize)> = count.into_iter().filter(|(_, n)| *n > 255).collect();
+    over.sort();
+    for (i, n) in over {
+        out.push(finding(severity, "Path grid", tag, key, &format!("points.{i}"), format!("point {i} has {n} links: the Construction Set stores a point's link count in one byte (255), so it would write a corrupt file")));
+    }
+    out
 }
 
 /// A path grid's points on top of each other (exactly equal positions: the Construction Set compares the
 /// three coordinates with no tolerance), points no link reaches, links to points it does not have. The
 /// Construction Set's Fix invalid points removes the first two kinds.
 pub fn path_grid(tag: &str, key: &str, points: &[Value], edges: &[Value]) -> Vec<Value> {
-    let mut out = Vec::new();
+    let mut out = path_grid_limits(tag, key, points, edges, "error");
     // The Construction Set's own notes on a grid ("PathGrid now EMPTY!!", "PathGrid contains %i points!!").
     if points.is_empty() {
         out.push(finding("warning", "Path grid", tag, key, "points", "the path grid is empty".into()));
@@ -728,12 +816,14 @@ pub fn record_checks(
         }
         "Faction" => {
             let attrs = data.get("favored_attributes").filter(|v| truthy(v)).and_then(Value::as_array).cloned().unwrap_or_default();
+            // Info, not an error: neither the Construction Set nor the game checks a faction's attributes or
+            // skills for repeats (only the class has that warning), so it loads; the repeat just wastes a slot.
             if attrs.len() == 2 && pyval::eq(&attrs[0], &attrs[1]) {
-                add("error", "data.favored_attributes", "the same attribute is listed twice".into());
+                add("info", "data.favored_attributes", "the same attribute is listed twice: neither the Construction Set nor the game checks it".into());
             }
             let skills = data.get("favored_skills").filter(|v| truthy(v)).and_then(Value::as_array).cloned().unwrap_or_default();
             for t in twice(&skills) {
-                add("error", "data.favored_skills", format!("{t} is listed twice"));
+                add("info", "data.favored_skills", format!("{t} is listed twice: neither the Construction Set nor the game checks it"));
             }
         }
         "Race" => {
@@ -758,7 +848,9 @@ pub fn record_checks(
                 _ => 100,
             };
             if total != 100 {
-                add("error", "weather_chances", format!("the weather chances add up to {total}, not 100"));
+                // Both programs load the region as read and only log it. Under 100, a roll past the total
+                // leaves the weather unchanged in the game; over 100, the last slots can never be picked.
+                add("warning", "weather_chances", format!("the weather chances add up to {total}, not 100: the Construction Set and the game only log it and load the region; {}", if total < 100 { "when the game's roll lands past the total it leaves the weather unchanged" } else { "the slots after the first 100 can never be picked" }));
             }
         }
         "Birthsign" => {
@@ -1697,9 +1789,13 @@ impl Editor {
             }
             if rtype == "Landscape" {
                 findings.extend(self.land_borders(key, &record));
+                findings.extend(land_without_normals(key, &record));
                 if !has_flag(&record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") {
                     findings.extend(land_loses_heights(key, &record, self.earlier_land_has_heights(key)));
                 }
+            }
+            if rtype == "Cell" {
+                findings.extend(cell_flags_corrupt(key, &record));
             }
             if rtype == "PathGrid" {
                 let grid = record.get("data").and_then(|d| d.get("grid")).filter(|g| truthy(g)).cloned().unwrap_or(json!([0, 0]));
@@ -1853,6 +1949,16 @@ mod sound_tests {
         assert!(cast_fits("WEAP", &json!({"data": {"weapon_type": "Arrow"}}), "CastOnStrike").is_ok());
         assert!(cast_fits("WEAP", &json!({}), "CastOnce").is_err());
         assert!(path_grid("PGRD", "c", &[], &[]).iter().any(|f| str_of(&f["message"]) == "the path grid is empty"));
+        // A point with more than 255 links: an error in a patch's grid, a warning in a loaded one.
+        let pts: Vec<Value> = (0..300).map(|i| json!([i * 10, 0, 0])).collect();
+        let fan = |n: usize| -> Vec<Value> { (1..=n).map(|b| json!([0, b])).collect() };
+        let sev = |v: Vec<Value>| v.iter().filter(|f| str_of(&f["message"]).contains("links:")).map(|f| str_of(&f["level"])).collect::<Vec<_>>();
+        assert_eq!(sev(path_grid("PGRD", "c", &pts, &fan(256))), vec!["error".to_string()]);
+        assert!(sev(path_grid("PGRD", "c", &pts, &fan(255))).is_empty());
+        assert_eq!(sev(path_grid_limits("PGRD", "c", &pts, &fan(256), "warning")), vec!["warning".to_string()]);
+        let many: Vec<Value> = vec![json!([0, 0, 0]); 65536];
+        assert!(path_grid_limits("PGRD", "c", &many, &[], "error").iter().any(|f| str_of(&f["message"]).contains("16 bits")));
+        assert!(path_grid_limits("PGRD", "c", &many[..65535], &[], "error").is_empty());
         // "Fix invalid points": an interior's points under its water are removed.
         let msg = |v: Vec<Value>| v.iter().map(|f| str_of(&f["message"])).collect::<Vec<_>>();
         let flat = vec![vec![100.0; 65]; 65];
@@ -2445,6 +2551,33 @@ mod land_scale_tests {
     use super::*;
 
     #[test]
+    fn a_land_without_normals_is_warned_of_in_the_games_words() {
+        let heights = "USES_VERTEX_HEIGHTS_AND_NORMALS";
+        let blank = json!({"type": "Landscape", "grid": [1, 2], "landscape_flags": heights});
+        let w = land_without_normals("(1, 2)", &blank).unwrap();
+        assert!(w["message"].as_str().unwrap().contains("Land for cell (1, 2) in file"));
+        assert!(w["message"].as_str().unwrap().contains("does not contain Normal data."));
+        let zeros = json!({"landscape_flags": heights, "vertex_normals": {"data": vec![vec![0, 0, 0]; 4]}});
+        assert!(land_without_normals("(1, 2)", &zeros).is_some());
+        let up = json!({"landscape_flags": heights, "vertex_normals": {"data": [[0, 0, 127]]}});
+        assert!(land_without_normals("(1, 2)", &up).is_none());
+        let no_heights = json!({"landscape_flags": "USES_TEXTURES"});
+        assert!(land_without_normals("(1, 2)", &no_heights).is_none());
+    }
+
+    #[test]
+    fn an_exterior_cell_with_flags_over_ff_is_warned_of() {
+        let cell = |f: Value| json!({"type": "Cell", "data": {"flags": f, "grid": [1, 1]}});
+        assert!(cell_flags_corrupt("(1, 1)", &cell(json!("HAS_WATER | BEHAVES_LIKE_EXTERIOR"))).is_none());
+        assert!(cell_flags_corrupt("(1, 1)", &cell(json!(""))).is_none());
+        let w = cell_flags_corrupt("(1, 1)", &cell(json!("HAS_WATER | 0x100"))).unwrap();
+        assert!(w["message"].as_str().unwrap().contains("contains corrupt data for cell"));
+        assert!(cell_flags_corrupt("(1, 1)", &cell(json!(0x180))).is_some());
+        // an interior is one already (the game logs the line, but reads what the plugin says)
+        assert!(cell_flags_corrupt("Arena", &cell(json!("IS_INTERIOR | 0x100"))).is_none());
+    }
+
+    #[test]
     fn a_scale_outside_the_range_is_warned_of() {
         assert!(scale_outside("(1, 1)", "A.esm#5", Some(1.0)).is_none());
         assert!(scale_outside("(1, 1)", "A.esm#5", Some(0.5)).is_none());
@@ -2484,6 +2617,20 @@ mod cs_alignment_tests {
         let found = record_checks("CLAS", "thief", "Class", &class, None, None, None);
         assert_eq!(levels(&found, "data"), vec!["warning", "warning"], "{found:?}");
         assert!(found.iter().all(|f| str_of(&f["message"]).contains("Class thief contains invalid data. Make sure all attributes and skills are unique.")), "{found:?}");
+    }
+
+    #[test]
+    fn a_faction_repeat_is_a_note_and_region_chances_off_100_a_warning() {
+        let f = json!({"name": "F", "data": {"favored_attributes": ["Strength", "Strength"], "favored_skills": ["Axe", "Axe", "Block"]}});
+        let found = record_checks("FACT", "f", "Faction", &f, None, None, None);
+        assert_eq!(levels(&found, "data"), vec!["info", "info"], "{found:?}");
+        let region = |w: Value| record_checks("REGN", "r", "Region", &json!({"name": "R", "weather_chances": w}), None, None, None);
+        let low = region(json!({"clear": 50, "cloudy": 30}));
+        assert_eq!(levels(&low, "weather_chances"), vec!["warning"], "{low:?}");
+        assert!(str_of(&low[0]["message"]).contains("unchanged"), "{low:?}");
+        let high = region(json!({"clear": 80, "cloudy": 40}));
+        assert_eq!(levels(&high, "weather_chances"), vec!["warning"]);
+        assert!(levels(&region(json!({"clear": 60, "cloudy": 40})), "weather_chances").is_empty());
     }
 
     #[test]
