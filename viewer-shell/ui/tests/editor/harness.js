@@ -347,6 +347,9 @@ function sceneTables(r) {
     // (`weight`: [male, female], or one number for both), each actor's row in it and its sex
     // (`female`), and the weights of the items (`itemWeights`).
     ...raceTables(actors, r.itemWeights),
+    // The class of an NPC's boots (`boots`: 1 Light, 2 Medium, 3 Heavy) and the creatures that fly (`flies`).
+    ['actor_boots', 'uu', actors.flatMap(([, a], row) => a.boots ? [[row, a.boots]] : [])],
+    ['actor_flies', 'u', actors.flatMap(([, a], row) => a.flies ? [[row]] : [])],
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],
     // Each actor's own AI packages: [kind, args `|`-separated] (commands.rs `actor_packages`).
     ['actor_packages', 'uss', actors.flatMap(([, a], row) => (a.packages || []).map(([kind, args]) => [row, kind, args]))],

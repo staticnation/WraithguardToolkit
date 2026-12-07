@@ -98,7 +98,11 @@ uniform float uMatAlpha;
    particle's own colour (round 18hm): 0 the material's diffuse and ambient are used and
    the particle colour is not (SOURCE_IGNORE), 1 the particle colour is the emissive
    (SOURCE_EMISSIVE), 2 the particle colour is diffuse and ambient (SOURCE_AMB_DIFF, the
-   default). uLit is 0 for lighting mode 0: the texture times the colour, nothing else. */
+   default). uLit is the lighting mode: 0 for lighting mode 0 with the particle colour as the
+   emissive source (the game turns lighting off: the texture times the colour, nothing else),
+   2 for lighting mode 0 with source 0 or 2 (the game leaves lighting on with every light off
+   and a black ambient: the texture times the material's emissive, the particle colour unused,
+   the alpha the material's; Gardenfell 0032, cs-ghidra r26), 1 lit (partLitRoute). */
 uniform vec3 uEmissive, uMatDiffuse, uMatAmbient;
 uniform int uVColMode;
 /* Round 18hn: the lighting kind, 0 rotating (ambient and emissive), 1 auto-normal (a lit
@@ -174,6 +178,9 @@ void main(){
   if(uLit==0){
     // Lighting mode 0: the fixed pipeline with lighting off draws the current colour times the texture.
     c = t.rgb*vCol.rgb + glowAdd; alpha *= vCol.a;
+  } else if(uLit==2){
+    // Lighting mode 0, source 0 or 2: lights off, black ambient: the material's emissive, no vertex colour.
+    c = t.rgb*uEmissive + glowAdd; alpha *= uMatAlpha;
   } else {
     vec3 n = normalize(uEye - vW);
     float d = max(dot(n, uSun), 0.0);
@@ -335,7 +342,7 @@ Object.assign(Renderer.prototype,{
       grow:+s.grow||0, fade:+s.fade||0, keys,
       spin:(s.rotation!=null)? +s.rotation : 0,
       rotating:!!(s.data&&s.data.rotating) || s.rotation!=null,
-      lit:!s.unlit,
+      lit:!s.unlit, litRoute:partLitRoute(!!s.unlit, s.vcolMode==null? 2 : (s.vcolMode|0)),
     };
   },
 
@@ -462,7 +469,7 @@ Object.assign(Renderer.prototype,{
       gl.uniform1i(pr.u.uVColMode, t.vcolMode);
       gl.uniform1i(pr.u.uPartLight, t.partLight);
       gl.uniform1f(pr.u.uMatAlpha, t.matAlpha);
-      gl.uniform1i(pr.u.uLit, t.lit?1:0);
+      gl.uniform1i(pr.u.uLit, t.litRoute);
       gl.drawElementsInstanced(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0,n);
       drawn+=n; live+=count;
     }
@@ -564,6 +571,15 @@ Object.assign(Renderer.prototype,{
     return n;
   },
 });
+
+/** The uLit value of a system: 1 lit; under lighting mode 0 (`unlit`) 0 when the particle colour
+ *  is the emissive source (`vcolMode` 1, which the engine also stores for sources above 2:
+ *  lighting off, texture x colour), 2 for source 0 or 2 (lighting on with no lights and a black
+ *  ambient: texture x the material's emissive, the particle colour unused). Gardenfell 0032. */
+function partLitRoute(unlit,vcolMode){
+  if(!unlit) return 1;
+  return (vcolMode|0)===1 ? 0 : 2;
+}
 
 /** 3x3 row-major product. */
 function mul3(a,b){

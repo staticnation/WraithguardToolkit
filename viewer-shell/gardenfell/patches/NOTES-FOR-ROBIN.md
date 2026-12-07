@@ -647,3 +647,20 @@ switches every light off and sets the ambient to black, and does not route the v
 the shape is its texture times its material's emissive, the vertex colours unused. The crate now stores a source
 above 2 as 1 under mode 0; the page's shader draws the two cases.
 
+## 0033 comments as the game does
+
+Comments only. The root transform: Morrowind.exe clones the model's root and keeps the clone as the reference's own
+node (an empty NiNode is put above it only when the root is not a NiNode); that the reference's pose then replaces
+the root's transform is inferred, since the code that writes it was not read. The detail map's UV set: no code in
+the exe turns a map's set into a texture stage, so the comment no longer says the game does what we do. `kf_beside`:
+the game's own rule is `X<name>.KF` beside `X<name>.NIF`, and at startup it writes those X files for meshes that have
+none (unless `SkipKFExtraction`), which we don't model.
+
+## 0034 nif: NiSortAdjustNode's sorting mode reaches the parts
+
+The node was drawn as a plain group. Morrowind.exe's NiSortAdjustNode::Display: mode 0 inherits the current sorter;
+mode 1 (off) draws the children at once in traversal order, unsorted; mode 2 (subsort) sorts the children among
+themselves with the node's own sorter. Each DrawPart now carries the nearest such node's mode (1 or 2), the node's
+index as a group, and the shape's depth-first order; mode 0 and any other value (Grouped, 64, is from a later
+Gamebryo) keep the ordinary rule. The page does the sorting.
+

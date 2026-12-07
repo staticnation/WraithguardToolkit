@@ -544,6 +544,21 @@
   emissive, the vertex colours unused, where it showed the vertex colours.
 - The Object Window's deleted mark says the CS writes "DELETED"; the game's `X<name>.KF` beside `X<name>.NIF` is found
   with or without the X `.nif` (a test).
+- **NiSortAdjustNode sorts as the game's does** (Gardenfell patch 0034, `preview.rs`, `10_preview.js`, `06_gl.js`;
+  `r26.md`; Static approved the vendored change). A node with mode 1 (off) keeps its subtree's blended shapes
+  together, in tree order, unsorted; mode 2 (subsort) sorts its subtree as one unit, its shapes among themselves; both
+  take their place in the far-to-near order by the group's center. Mode 0 and any other value change nothing. The
+  game draws an "off" subtree at once during its walk; keeping it together is the nearest the page's sort comes. The
+  mesh payload gains a section at its end; an older one reads as having no groups.
+- **Particles under lighting mode 0** follow the same rule as shapes (`28_particles.js`).
+- **NPC footsteps by their boots** (`r16.md`, `r24.md`): the engine sends each NPC's boots weight class (by the load
+  order's iBootsWeight, fLightMaxMod and fMedMaxMod), and the steps play light, medium or heavy, bare without boots,
+  and the water pair where the feet are under the water's level. The game's rule for which boots an NPC wears was
+  not read; the first boots in its inventory are used.
+- **A flying creature's height comes off the fight distance**, as the game takes it (`77_wg_ai.js`; the creature's
+  Flies flag is sent with the actor).
+- Gardenfell patch 0033, comments only: the root transform, the detail map's UV set and the `.kf` pairing now say
+  what Morrowind.exe does, or that it was not found.
 
 ### Changed (internal)
 

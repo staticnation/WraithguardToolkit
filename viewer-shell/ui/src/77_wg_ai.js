@@ -287,7 +287,7 @@ const WgAI={
    *  fFightDispMult x (50 - disposition) for an NPC (`disp`: the live disposition, else its base;
    *  unknown is 50, no term). Attacks at 100 (`fightStarts`).
    *  `x` (all optional, all off unless a caller knows them; the Preview has no werewolves and
-   *  reads no class, so nothing passes them yet): `guard` (the actor's class is guard) with
+   *  reads no class, so only `vertical` is passed, for a creature that flies or swims, by `startsFight`): `guard` (the actor's class is guard) with
    *  `werewolf` (the target is one) or `creatureVsNpc` (the target is a creature fighting an NPC):
    *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
    *  two, for a flying or swimming actor).
@@ -409,9 +409,9 @@ const WgAI={
   startsFight(A, d){
     if(!this.fightNear || !A || A.dead || A.combat || A.key==='player') return false;
     const fight=(A.rates && A.rates[1])||0, npc=A.tag==='NPC_';
-    // A swimming actor's vertical separation is taken off the distance (the exe does it for flyers too: no creature flag read yet).
+    // A flying or swimming actor's vertical separation is taken off the distance (`fightScore`; r16.md 1c): a creature with the Flies flag (`A.flies`, from its record) or one in deep water.
     let x=null;
-    if(typeof WgScripts==='object' && A.t && this.swimming(A)){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); x={vertical:p[2]-q[2]}; }
+    if(typeof WgScripts==='object' && A.t && (A.flies || this.swimming(A))){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); x={vertical:p[2]-q[2]}; }
     if(!this.fightStarts(fight, d, A.disp, npc, x)) return false;
     return !this.flees(A, d);
   },

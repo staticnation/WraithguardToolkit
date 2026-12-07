@@ -1,0 +1,46 @@
+diff --git a/crates/gardenfell-nif/src/nif.rs b/crates/gardenfell-nif/src/nif.rs
+index 0b28b5a..09c0cde 100644
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -2490,8 +2490,11 @@ pub fn draw_from_geom(g: &MeshGeom, name: &str) -> Vec<DrawPart> {
+ /// The rules match the visible walk in `build`: nothing culled, nothing under a
+ /// collision node, no billboards, particles or effects, editor markers only when the
+ /// root says MRK, and one live child per switch node.
+-/* The root node's own transform is not applied — the game does not apply it, and
+-neither does OpenMW. Found in round 15 with `ex_stronghold_wall00.nif`, whose root
++/* The root node's own transform is not applied: the reference's pose takes its place.
++Morrowind.exe clones the model's root and keeps the clone as the reference's own scene
++node, adding an empty NiNode above it only when the root is not a NiNode (patch 0033,
++read in Ghidra, Wraithguard cs-ghidra r26); the code that writes the pose onto that node
++was not read, so "replaces" is inferred, medium-low. OpenMW does the same. Found in round 15 with `ex_stronghold_wall00.nif`, whose root
+ NiNode carries a 90° turn: with it the wall runs along x, and every stronghold in
+ Morrowind.esm places the piece with rotations that only line the walls up if it runs
+ along y. Robin: "looks rotated 90 degrees wrong". The rule holds for every walk that
+@@ -3140,7 +3143,9 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+                 part.uv.push(uv[1]);
+             }
+             /* The detail map's own UVs. A detail map that names UV set 1 on a shape that
+-            only has one set reads the set it has, which is what the game does. */
++            only has one set reads the set it has. The game's own handling is unknown: no
++            code turning a map's UV set into a texture stage, or clamping it to the shape's
++            set count, was found in Morrowind.exe (patch 0033, Wraithguard cs-ghidra r26). */
+             let uv_set_of = |set: u32| -> &Vec<[f32; 2]> {
+                 if set >= 1 {
+                     if let Some(s) = d.uv_more.get(set as usize - 1) {
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+index b7644cf..a7771c8 100644
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -472,7 +472,11 @@ pub const SLAB_H: f32 = 16.0;
+ /// The animation beside a mesh: `r\xsiltstrider.nif` walks by `r\xsiltstrider.kf`.
+ ///
+ /// Resolved the way the mesh was, so a replacer's mesh takes the game's own `.kf` from
+-/// the archive when it ships none of its own — which is what the game does. `None` for a
++/// the archive when it ships none of its own. The game's rule (patch 0033, read in
++/// Ghidra, Wraithguard cs-ghidra r26): it loads `Meshes\<dir>\X<name>.KF` beside
++/// `X<name>.NIF` (a `.1st` first-person name kept), and at startup, unless
++/// `SkipKFExtraction` is set, writes those X files for a mesh that has none by moving its
++/// keyframe controllers and text keys out; this function does not model that extraction. `None` for a
+ /// mesh with no `.kf`, which is most of them, and for a path whose only dot is in a
+ /// folder's name (`mods\a.b\thing`).
+ ///

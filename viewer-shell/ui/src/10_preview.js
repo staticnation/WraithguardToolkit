@@ -795,6 +795,7 @@ function decodeMesh(ab,rec){
                     twoSided:drawMode===3, drawMode, unlit, vcolMode, dayNight, zwrite,
                     matAlpha, diffuse, ambient:null, emissive, uvAnim,
                     colA:null, decal:null, uvDecal:null, uvGlow:null, clamp:0, uvAnim2:null, flip:null, billboard:null,
+                    sortMode:0, sortGroup:null, sortOrder:0,   // Gardenfell 0034
                     env:null, envClamp:0, bump:null, bumpLuma:null, bumpMat:null});
   }
   /* Round 17w: the mesh's particle systems — a waterfall's mist, a candle's flame, a
@@ -1069,6 +1070,35 @@ function decodeMesh(ab,rec){
       const scale=dv.getFloat32(o,true); o+=4;
       const p=rec.parts[pi];
       if(p) p.billboard={mode, origin, scale};
+    }
+  }
+  /* Gardenfell 0034: the sort groups - the shapes under a NiSortAdjustNode set to off (1) or
+     subsort (2). Per entry the part, the mode, the node's index and the shape's depth-first
+     order; absent from an older payload (no bytes left), which then has none. The shapes of
+     one node share one `sortGroup` object ({mode, members, mid}) so the renderer can tell
+     them from another mesh's node of the same index; `mid` is the middle of the members'
+     box, the group's centre for the sort. See `Renderer._sortClear`. */
+  if(o+4<=dv.byteLength){
+    const ns=dv.getUint32(o,true); o+=4;
+    const groups=new Map();
+    for(let i=0;i<ns && o+13<=dv.byteLength;i++){
+      const pi=dv.getUint32(o,true), mode=dv.getUint8(o+4), node=dv.getUint32(o+5,true), order=dv.getUint32(o+9,true); o+=13;
+      const p=rec.parts[pi];
+      if(!p || (mode!==1 && mode!==2)) continue;
+      let g=groups.get(node);
+      if(!g){ g={mode, members:[], mid:[0,0,0]}; groups.set(node,g); }
+      p.sortMode=mode; p.sortOrder=order; p.sortGroup=g; g.members.push(p);
+    }
+    for(const g of groups.values()){
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+      for(const p of g.members){
+        const v=p.pos;
+        for(let k=0;k+2<v.length;k+=3){
+          if(v[k]<x0)x0=v[k]; if(v[k]>x1)x1=v[k]; if(v[k+1]<y0)y0=v[k+1]; if(v[k+1]>y1)y1=v[k+1];
+          if(v[k+2]<z0)z0=v[k+2]; if(v[k+2]>z1)z1=v[k+2];
+        }
+      }
+      if(x0<=x1) g.mid=[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2];
     }
   }
   rec.tris=rec.parts.reduce((a,p)=>a+p.idx.length/3,0);

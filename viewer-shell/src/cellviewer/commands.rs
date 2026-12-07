@@ -3680,7 +3680,10 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
    order), and for the Preview's walk (77_wg_ai.js `speeds`, cs-ghidra/r16.md 2 and 4): `races`
    `sdd` (the race, its RADT weight male and female - only the races these NPCs are, once each),
    `actor_race` `uuu` (an NPC's row, its row in `races`, 1 for a woman) and `item_weights` `sd`
-   (an item the NPCs and creatures carry, its weight; a weightless one is left out). An actor's
+   (an item the NPCs and creatures carry, its weight; a weightless one is left out),
+   `actor_boots` `uu` (an NPC's row, the weight class of the first Boots armor it carries: 1
+   Light, 2 Medium, 3 Heavy; none without boots) and `actor_flies` `u` (the rows of the creatures
+   with the Flies flag; r16.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
@@ -3763,9 +3766,34 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
 /// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
 type SceneActor<'a> = (String, String, Option<&'a [i32; 10]>, &'a [(String, i32)]);
 
-/// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`
-/// (see there). A race or item the load order has no weight for is left out, so the page
-/// divides by nothing and counts nothing for it.
+/// The weight class of an armor worn in the Boots slot (1 Light, 2 Medium, 3 Heavy, by
+/// editcore's `weight_class` with the load order's iBootsWeight, fLightMaxMod and fMedMaxMod),
+/// or 0 for anything else. cs-ghidra/r16.md: the game picks the foot sounds by the boots' class.
+fn boots_class(w: &World, item: &str) -> u8 {
+    const BOOTS: u8 = 5;
+    if w.armor_types.get(item) != Some(&BOOTS) {
+        return 0;
+    }
+    let Some(&weight) = w.item_weights.get(item) else { return 0 };
+    let mut settings = editcore::columns::settings_from(std::iter::empty());
+    for (name, _) in editcore::columns::DEFAULTS.iter() {
+        if let Some(v) = w.gmst.get(&name.to_ascii_lowercase()) {
+            settings.insert(name.to_string(), *v as f64);
+        }
+    }
+    match editcore::columns::weight_class("Boots", weight as f64, &settings).as_str() {
+        "Light" => 1,
+        "Medium" => 2,
+        "Heavy" => 3,
+        _ => 0,
+    }
+}
+
+/// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`,
+/// and for what it sounds and fights like: `actor_boots` and `actor_flies` (see there). A race
+/// or item the load order has no weight for is left out, so the page divides by nothing and
+/// counts nothing for it. The boots are the first Boots armor in the NPC's inventory: the rule
+/// the game equips by is not known (a stocked actor's own choice at load), so that is a stand-in.
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -3810,6 +3838,21 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("item_weights", "sd", weights.len());
     for (item, x) in &weights {
         tb.s(item).d(*x as f64);
+    }
+    let boots: Vec<(usize, u8)> = actors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.1 == "NPC_")
+        .filter_map(|(row, a)| a.3.iter().filter(|(_, n)| *n != 0).map(|(item, _)| boots_class(w, item)).find(|c| *c > 0).map(|c| (row, c)))
+        .collect();
+    tb.table("actor_boots", "uu", boots.len());
+    for (row, c) in &boots {
+        tb.u(*row as u64).u(*c as u64);
+    }
+    let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
+    tb.table("actor_flies", "u", flies.len());
+    for row in &flies {
+        tb.u(*row as u64);
     }
 }
 
@@ -5133,13 +5176,52 @@ mod actor_body_tests {
         assert!(matches!(table(&t, "item_weights").rows[0][1], Val::D(_)));
     }
 
+    /* The boots an NPC wears sound its steps (r16.md): the class of the first Boots armor it
+       carries by the Boots slot's limits (iBootsWeight 20: Light to 12, Medium to 18), nothing
+       for other armor or an NPC with none; a creature's Flies flag rides along by row. */
+    #[test]
+    fn an_npc_s_boots_class_and_a_creature_s_flies_flag_are_sent() {
+        let mut w = World::default();
+        for (id, ty, x) in [("cuirass", 1u8, 5.0f32), ("slippers", 5, 4.0), ("chain_boots", 5, 15.0), ("iron_boots", 5, 30.0), ("light_boots", 5, 12.0)] {
+            w.armor_types.insert(id.into(), ty);
+            w.item_weights.insert(id.into(), x);
+        }
+        w.flyers.insert("bat".into());
+        w.flyers.insert("fish".into());
+        let it = |v: &[(&str, i32)]| -> &'static [(String, i32)] { Box::leak(v.iter().map(|(a, n)| (a.to_string(), *n)).collect::<Vec<_>>().into_boxed_slice()) };
+        let row = |id: &str, tag: &str, items: &'static [(String, i32)]| (id.to_string(), tag.to_string(), None, items);
+        let actors = vec![
+            row("a", "NPC_", it(&[("cuirass", 1), ("slippers", 1), ("iron_boots", 1)])), // first boots: Light
+            row("b", "NPC_", it(&[("iron_boots", 1)])),                                  // Heavy
+            row("c", "NPC_", it(&[("chain_boots", 1)])),                                 // Medium
+            row("d", "NPC_", it(&[("cuirass", 1), ("slippers", 0)])),                    // none (count 0)
+            row("bat", "CREA", it(&[("light_boots", 1)])),                                // a creature: no boots
+            row("rat", "CREA", it(&[])),
+            row("fish", "NPC_", it(&[])),                                                // not a creature
+            row("bat", "CREA", it(&[("light_boots", 1)])),
+        ];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let boots: Vec<(f64, f64)> = table(&t, "actor_boots").rows.iter().map(|r| (r[0].num(), r[1].num())).collect();
+        assert_eq!(boots, vec![(0.0, 1.0), (1.0, 3.0), (2.0, 2.0)]);
+        let flies: Vec<f64> = table(&t, "actor_flies").rows.iter().map(|r| r[0].num()).collect();
+        assert_eq!(flies, vec![4.0, 7.0]);
+        // The load order's own GMSTs move the limits: a Boots base of 40 makes the iron boots Medium.
+        w.gmst.insert("ibootsweight".into(), 40.0);
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        assert_eq!(table(&t, "actor_boots").rows[1][1].num(), 2.0);
+    }
+
     #[test]
     fn nothing_known_sends_empty_tables() {
         let w = World::default();
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 

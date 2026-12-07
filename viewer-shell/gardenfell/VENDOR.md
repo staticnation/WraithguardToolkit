@@ -291,6 +291,18 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   times its material's emissive (Wraithguard `cs-ghidra/r26.md`, Morrowind.exe's NiDX8LightManager SetState and
   UpdateLights, read in Ghidra). The page's shader (`06_gl.js`, Wraithguard's side) draws the two cases.
   Static approved this vendored change on 2026-12-07.
+- `patches/0033-comments-as-the-game-does.patch`: comments only. `nif.rs`'s root-transform note says what
+  Morrowind.exe does (it clones the model's root as the reference's own node; that the pose replaces it is
+  inferred), the detail map's UV-set note no longer claims the game's rule (none was found), and
+  `gardenfell-world`'s `kf_beside` names the game's `X<name>.KF` rule and its startup extraction (Wraithguard
+  `cs-ghidra/r26.md`). Static approved this vendored change on 2026-12-07.
+- `patches/0034-sort-adjust-node-modes.patch`: an NiSortAdjustNode's sorting mode reaches the drawn parts.
+  `Node.sort_mode`; `DrawPart.sort_mode`, `sort_group` and `sort_order` from the nearest NiSortAdjustNode above
+  a shape with mode 1 (off: its subtree drawn at once, in tree order, unsorted) or 2 (subsort: sorted among
+  itself), as Morrowind.exe's NiSortAdjustNode::Display does (Wraithguard `cs-ghidra/r26.md`); mode 0 and any
+  other value (Grouped, 64) leave the ordinary rule. `sort_rules`, with the test
+  `the_nearest_off_or_subsort_node_rules_its_subtree`. The page sorts by them (Wraithguard's side). Static
+  approved this vendored change on 2026-12-07.
 
 ## File hashes (SHA-256)
 
@@ -483,7 +495,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-2a3bc051ab30897731a96347d410695c1e3d198984b6ca525449d1a55e6be590  ./crates/gardenfell-nif/src/nif.rs
+480f21ef8fa8ed4122d788e080f614ac20053c4f2228b8585c941486ede01383  ./crates/gardenfell-nif/src/nif.rs
 52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
@@ -582,7 +594,7 @@ cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/garde
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-4e0f5a1f68bb37fe5995c9d1826ee2d4e43fd23c419d902ff729e2622e8f99d8  ./crates/gardenfell-world/src/world.rs
+c7e87930e41e8e696c040354874a952c7f11948e54ab359857828e5736605e9e  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs

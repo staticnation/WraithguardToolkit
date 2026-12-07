@@ -472,7 +472,11 @@ pub const SLAB_H: f32 = 16.0;
 /// The animation beside a mesh: `r\xsiltstrider.nif` walks by `r\xsiltstrider.kf`.
 ///
 /// Resolved the way the mesh was, so a replacer's mesh takes the game's own `.kf` from
-/// the archive when it ships none of its own — which is what the game does. `None` for a
+/// the archive when it ships none of its own. The game's rule (patch 0033, read in
+/// Ghidra, Wraithguard cs-ghidra r26): it loads `Meshes\<dir>\X<name>.KF` beside
+/// `X<name>.NIF` (a `.1st` first-person name kept), and at startup, unless
+/// `SkipKFExtraction` is set, writes those X files for a mesh that has none by moving its
+/// keyframe controllers and text keys out; this function does not model that extraction. `None` for a
 /// mesh with no `.kf`, which is most of them, and for a path whose only dot is in a
 /// folder's name (`mods\a.b\thing`).
 ///

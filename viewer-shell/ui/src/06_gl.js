@@ -4679,6 +4679,22 @@ class Renderer{
       for(let i=0;i<v.length;i+=3){ const x=v[i],y=v[i+1],z=v[i+2]; if(x<lo0)lo0=x; if(x>hi0)hi0=x; if(y<lo1)lo1=y; if(y>hi1)hi1=y; if(z<lo2)lo2=z; if(z>hi2)hi2=z; }
       const o=s.id*3; if(v.length){ partMid[o]=(lo0+hi0)/2; partMid[o+1]=(lo1+hi1)/2; partMid[o+2]=(lo2+hi2)/2;
         partSize[s.id]=Math.max(hi0-lo0, hi1-lo1, hi2-lo2); p._ext=partSize[s.id]; } }
+    /* Gardenfell 0034: NiSortAdjustNode (Morrowind.exe's Display). A shape under one set to
+       off (1) or subsort (2) is sorted as its node's group: the whole group takes the depth
+       of the group's centre (the middle of its members' box), `partMid` for every member,
+       and `_sortClear` keeps its shapes together - by tree order (off) or back to front by
+       their own centres, `partOwn` (subsort). `sortLead` is a group's lowest part id. */
+    const partOwn=partMid.slice(), sortMode=new Uint8Array(P), sortGrp=new Int32Array(P).fill(-1), sortOrd=new Int32Array(P);
+    const gids=new Map(), sortLead=[];
+    for(const [p,s] of parts){
+      const sg=p.sortGroup;
+      if(!sg || (p.sortMode!==1 && p.sortMode!==2)) continue;
+      let gid=gids.get(sg);
+      if(gid==null){ gid=gids.size; gids.set(sg,gid); sortLead[gid]=s.id; }
+      else if(s.id<sortLead[gid]) sortLead[gid]=s.id;
+      sortMode[s.id]=p.sortMode; sortGrp[s.id]=gid; sortOrd[s.id]=p.sortOrder|0;
+      partMid.set(sg.mid,s.id*3);
+    }
     /* 5. On the GPU. */
     const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
     const bufs=[];
@@ -4712,7 +4728,7 @@ class Renderer{
     gl.activeTexture(gl.TEXTURE0);
     const multi=(!this.noMultiDraw && this._mdraw)? this._mdraw : null;
     this._groups={src:list, vao, bufs, instTex, all, solid:all.filter(g=>!seeThrough(g)), clear:all.filter(g=>seeThrough(g)),
-                  runBox, runBase, runN, runPart, partCount, partOff, partMid, partSize, runs:R, parts:P, inst:ninst,
+                  runBox, runBase, runN, runPart, partCount, partOff, partMid, partSize, partOwn, sortMode, sortGrp, sortOrd, sortLead, sorts:gids.size>0, runs:R, parts:P, inst:ninst,
                   /* Round 18dg: what the far-to-near sort of the see-through instances
                      reads - the instance matrices as uploaded - and what it writes each
                      frame (`_sortClear`). */
@@ -4822,10 +4838,10 @@ class Renderer{
     for(const g of G.clear) total+=g.visInst;
     if(!total){ G.sorted=null; return; }
     const S=G.sorted && G.sorted.cap>=total? G.sorted : (G.sorted={cap:total,
-      key:new Float64Array(total), grp:new Int32Array(total), inst:new Int32Array(total), part:new Int32Array(total),
+      key:new Float64Array(total), own:new Float32Array(total), grp:new Int32Array(total), inst:new Int32Array(total), part:new Int32Array(total),
       dcount:new Int32Array(total), doff:new Int32Array(total), dinst:new Int32Array(total),
       dbase:new Int32Array(total+4), segs:[], run:[]});
-    const key=S.key, grp=S.grp, inst=S.inst, part=S.part, it=G.itex;
+    const key=S.key, grp=S.grp, inst=S.inst, part=S.part, it=G.itex, own=S.own, sm=G.sortMode, po2=G.partOwn;
     const w0=VP[3], w1=VP[7], w2=VP[11], w3=VP[15];
     /* Round 18dq: the *shape* is what is sorted, by the depth of its own bound centre in
        the scene - which is what NetImmerse's alpha accumulator sorts (each NiGeometry by
@@ -4856,6 +4872,11 @@ class Renderer{
           const w=w0*wx+w1*wy+w2*wz+w3;
           let bin=w>16? ((Math.log(w)-LN16)*BINS)|0 : 0;
           if(bin>4095) bin=4095;
+          if(sm[pid]===2){   // subsort: the shape's own depth, to order the group among itself
+            const ox=po2[pid*3], oy=po2[pid*3+1], oz=po2[pid*3+2];
+            own[n]=w0*(it[t]*ox+it[t+1]*oy+it[t+2]*oz+it[t+3])+w1*(it[t+4]*ox+it[t+5]*oy+it[t+6]*oz+it[t+7])+
+                   w2*(it[t+8]*ox+it[t+9]*oy+it[t+10]*oz+it[t+11])+w3;
+          }
           key[n]=(bin*M20+i)*M20+n; grp[n]=gi; inst[n]=i; part[n]=pid; n++;
         }
       }
@@ -4878,7 +4899,21 @@ class Renderer{
       const head=Math.floor(keys[k]/M20);   // bin and instance: what one object's entries share
       run.length=0;
       while(k>=0 && Math.floor(keys[k]/M20)===head){ run.push(keys[k]%M20); k--; }
-      if(run.length>1) run.sort((a,b)=>part[a]-part[b]);
+      if(run.length>1){
+        if(!G.sorts) run.sort((a,b)=>part[a]-part[b]);
+        else{
+          /* Gardenfell 0034: a sort group's shapes stay together, at the place of its
+             lowest part, in tree order (off) or far to near (subsort); the rest by part. */
+          const sg=G.sortGrp, so=G.sortOrd, lead=G.sortLead;
+          const at=e=>sg[part[e]]<0? part[e] : lead[sg[part[e]]];
+          run.sort((a,b)=>{
+            const d=at(a)-at(b); if(d) return d;
+            const pa=part[a], pb=part[b];
+            if(sg[pa]<0 || sg[pb]<0 || sg[pa]!==sg[pb]) return pa-pb;
+            return (sm[pa]===1? so[pa]-so[pb] : own[b]-own[a]) || pa-pb;
+          });
+        }
+      }
       for(let r=0;r<run.length;r++) emit(run[r]);
     }
     S.n=n; S.draws=nd;

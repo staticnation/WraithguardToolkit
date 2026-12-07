@@ -127,9 +127,9 @@ module.exports = async (t) => {
               chest_a: { tag: 'CONT', items: [['gold_001', 25]], stats: null },
               guard_a: { tag: 'NPC_', items: [], stats: [200, 0, 300, 10, 70, 60, 75, 0] },
               mage_a: { tag: 'NPC_', items: [], stats: [80, 200, 150] },
-              rat_a: { tag: 'CREA', items: [], stats: [20, 0, 50] },
+              rat_a: { tag: 'CREA', items: [], stats: [20, 0, 50], flies: true },
               // A woman of a heavy race (RADT weight 1.1 male, 1.25 female) with Strength 20.
-              porter_a: { tag: 'NPC_', items: [['iron_cuirass', 1], ['gold_001', 500]], stats: [100, 100, 100, 5, 20, 40, 30, 0, 50, 30], weight: [1.1, 1.25], female: true },
+              porter_a: { tag: 'NPC_', items: [['iron_cuirass', 1], ['gold_001', 500]], stats: [100, 100, 100, 5, 20, 40, 30, 0, 50, 30], weight: [1.1, 1.25], female: true, boots: 2 },
             },
             itemWeights: { iron_cuirass: 30 },
           };
@@ -207,6 +207,9 @@ module.exports = async (t) => {
   const mv = S.actorOf({ id: 'porter_a', key: 'p1' }).move, W = ctx.WgAI;
   t.ok(mv.weight === 1.25 && mv.strength === 20 && mv.items.get('iron_cuirass') === 1 && mv.itemWeight('IRON_CUIRASS') === 30 && mv.itemWeight('gold_001') === 0,
     'weight, Strength and items fed: ' + JSON.stringify({ w: mv.weight, s: mv.strength }));
+  // r16: the class of the boots and the Flies flag reach the actor (footsteps, the fight score).
+  t.ok(S.actorOf({ id: 'porter_a', key: 'p1' }).boots === 2 && S.actorOf({ id: 'rat_a', key: 'r9' }).flies === true && !S.actorOf({ id: 'guard_a', key: 'g9' }).flies && S.actorOf({ id: 'guard_a', key: 'g9' }).boots === 0,
+    'boots class and Flies fed to the actor');
   const P1 = S.actors.get('p1'), sp1 = W.speeds(P1);
   // Speed 50: 225 a second; burden 30 of 100: x (1 - fEncumberedMoveEffect x 0.3); then / 1.25.
   t.ok(!sp1.stopped && Math.abs(sp1.walk - 225 * (1 - W.gs.ai.fEncumberedMoveEffect * 0.3) / 1.25) < 1e-6, 'the walk is divided by the race weight: ' + sp1.walk);

@@ -83,6 +83,12 @@ pub struct World {
     /// BKDT, ALDT, AADT, IRDT, LKDT, PBDT, RIDT), by lowercased id - an actor's burden
     /// (`scene_scripts`' `item_weights`; cs-ghidra/r16.md 4).
     pub item_weights: HashMap<String, f32>,
+    /// An armor's slot type (ARMO AODT's first word: 0 helmet ... 5 boots ... 8 right bracer), by
+    /// lowercased id - which boots an NPC wears (`scene_scripts`' `actor_boots`; cs-ghidra/r16.md).
+    pub armor_types: HashMap<String, u8>,
+    /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
+    /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/r16.md 1c).
+    pub flyers: std::collections::HashSet<String>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
     pub pathgrids_ext: HashMap<(i32, i32), Pathgrid>,
     pub pathgrids_int: HashMap<String, Pathgrid>,
@@ -206,6 +212,19 @@ impl World {
                     None => self.item_weights.remove(&k),
                 };
             }
+            for (k, v) in e.armor_types {
+                match v {
+                    Some(d) => self.armor_types.insert(k, d),
+                    None => self.armor_types.remove(&k),
+                };
+            }
+            for (k, v) in e.flyers {
+                if v {
+                    self.flyers.insert(k);
+                } else {
+                    self.flyers.remove(&k);
+                }
+            }
             for (k, v) in e.object_scripts {
                 match v {
                     Some(d) => self.object_scripts.insert(k, d),
@@ -278,6 +297,8 @@ struct Extras {
     inventories: Vec<(String, Option<Vec<(String, i32)>>)>,
     actor_stats: Vec<(String, Option<[i32; 10]>)>,
     item_weights: Vec<(String, Option<f32>)>,
+    armor_types: Vec<(String, Option<u8>)>,
+    flyers: Vec<(String, bool)>,
     pathgrids: Vec<Pathgrid>,
     land_at: Vec<((i32, i32), u64, u32)>,
 }
@@ -304,6 +325,11 @@ fn extras_of(buf: &[u8]) -> Extras {
         }
         if let Some(x) = item_weight(rec.tag, rec.body) {
             e.item_weights.push(x);
+        }
+        if rec.tag == *b"ARMO" {
+            if let Some(x) = armor_type(rec.body) {
+                e.armor_types.push(x);
+            }
         }
         match &rec.tag {
             b"LAND" => {
@@ -332,6 +358,9 @@ fn extras_of(buf: &[u8]) -> Extras {
                 if rec.tag == *b"CREA" {
                     if let Some(x) = sound_gen_of(rec.body) {
                         e.sound_gen_of.push(x);
+                    }
+                    if let Some(x) = creature_flies(rec.body) {
+                        e.flyers.push(x);
                     }
                 }
                 if let Some((id, r)) = actor_ai(rec.body) {
@@ -795,6 +824,44 @@ fn item_weight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<f32>)> {
     Some((id.to_ascii_lowercase(), if deleted { None } else { w.filter(|x| x.is_finite() && *x >= 0.0) }))
 }
 
+/// An armor's slot type: the first word of ARMO's AODT (0 helmet, 1 cuirass, 2 left pauldron,
+/// 3 right pauldron, 4 greaves, 5 boots, 6 left gauntlet, 7 right gauntlet, 8 shield, 9 left
+/// bracer, 10 right bracer). A deleted record takes it away (`Some(None)`); `None` for one
+/// with no name.
+fn armor_type(body: &[u8]) -> Option<(String, Option<u8>)> {
+    let mut id = String::new();
+    let mut t = None;
+    for s in Subs::new(body) {
+        if &s.tag == b"NAME" {
+            id = cstring(s.data);
+        } else if &s.tag == b"AODT" && s.data.len() >= 4 {
+            t = u8::try_from(i32le(s.data, 0)).ok();
+        }
+    }
+    if id.is_empty() {
+        return None;
+    }
+    Some((id.to_ascii_lowercase(), if deleted_of(body) { None } else { t }))
+}
+
+/// Whether a creature's record has the Flies flag (FLAG 0x20): its lowercased id and the answer;
+/// `None` for one with no name.
+fn creature_flies(body: &[u8]) -> Option<(String, bool)> {
+    let mut id = String::new();
+    let mut flag = 0u32;
+    for s in Subs::new(body) {
+        if &s.tag == b"NAME" {
+            id = cstring(s.data);
+        } else if &s.tag == b"FLAG" && s.data.len() >= 4 {
+            flag = i32le(s.data, 0) as u32;
+        }
+    }
+    if id.is_empty() {
+        return None;
+    }
+    Some((id.to_ascii_lowercase(), flag & 0x20 != 0 && !deleted_of(body)))
+}
+
 /// An NPC's or creature's fighting numbers from its NPDT: `[health, magicka, fatigue,
 /// level, strength, agility, attack, most damage, speed, athletics]` - the last two for how
 /// fast it walks and runs (a creature has no Athletics: -1). An NPC's long form (52 bytes: level, 8
@@ -1025,6 +1092,22 @@ mod wraithguard_world_tests {
         assert_eq!(super::start_script(&sscr), Some(("1234".into(), Some("MusicBox".into()))));
         let glob = [sub(b"NAME", b"GameHour\0"), sub(b"FNAM", b"f"), sub(b"FLTV", &13.5f32.to_le_bytes())].concat();
         assert_eq!(super::global_var(&glob), Some(("gamehour".into(), Some(("GameHour".into(), 'f', 13.5)))));
+    }
+
+    #[test]
+    fn an_armor_s_slot_and_a_creature_s_flies_flag_are_read() {
+        let sub = |t: &[u8; 4], d: &[u8]| { let mut v = t.to_vec(); v.extend((d.len() as u32).to_le_bytes()); v.extend(d); v };
+        let mut aodt = 5i32.to_le_bytes().to_vec();
+        aodt.extend(vec![0u8; 20]);
+        let boots = [sub(b"NAME", b"Iron_Boots\0"), sub(b"AODT", &aodt)].concat();
+        assert_eq!(super::armor_type(&boots), Some(("iron_boots".into(), Some(5))));
+        let gone = [sub(b"NAME", b"Iron_Boots\0"), sub(b"AODT", &aodt), sub(b"DELE", &[0; 4])].concat();
+        assert_eq!(super::armor_type(&gone), Some(("iron_boots".into(), None)));
+        let bat = [sub(b"NAME", b"Bat\0"), sub(b"FLAG", &(0x20u32 | 0x2).to_le_bytes())].concat();
+        assert_eq!(super::creature_flies(&bat), Some(("bat".into(), true)));
+        let rat = [sub(b"NAME", b"Rat\0"), sub(b"FLAG", &(0x10u32 | 0x40).to_le_bytes())].concat();
+        assert_eq!(super::creature_flies(&rat), Some(("rat".into(), false)));
+        assert_eq!(super::creature_flies(&sub(b"FLAG", &[0; 4])), None);
     }
 
     #[test]

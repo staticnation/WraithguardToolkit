@@ -27,6 +27,10 @@
        u32 vertex count, u32 triangle count
        f32 x3n positions, f32 x3n normals, f32 x2n uvs, u16 x3t indices
        u8 has vertex colours, then u8 x3n RGB when it is 1     (GDN2, round 11)
+     ...and the sections after the parts, each a count first, the last of them the sort
+     groups (Gardenfell 0034): per shape under a NiSortAdjustNode set to off or subsort,
+     u32 part index, u8 mode (1 off, 2 subsort), u32 group (the node's index), u32 order
+     (depth-first). Optional at the end: a payload without it has no groups.
 */
 
 fn put_u16(o: &mut Vec<u8>, v: u16) {
@@ -441,6 +445,20 @@ pub fn mesh_bytes_all(
         }
         put_f32(&mut o, b.scale);
     }
+    /* Gardenfell 0034: the sort groups - a count, then per entry the part's index, one byte of
+       sort mode (1 off, 2 subsort), the NiSortAdjustNode's index (the group) and the shape's
+       depth-first order. Only the shapes under such a node; four bytes of zero on nearly every
+       mesh. Appended after the billboards, so a reader that stops there never sees it and a
+       payload that ends there reads as no groups. Last in the payload. */
+    let sorts: Vec<(usize, &crate::nif::DrawPart)> =
+        parts.iter().enumerate().filter(|(_, p)| p.sort_mode == 1 || p.sort_mode == 2).collect();
+    put_u32(&mut o, sorts.len() as u32);
+    for (i, p) in sorts {
+        put_u32(&mut o, i as u32);
+        o.push(p.sort_mode);
+        put_u32(&mut o, p.sort_group);
+        put_u32(&mut o, p.sort_order);
+    }
     o
 }
 
@@ -643,5 +661,63 @@ mod link_name_tests {
         };
         let bj = bones_json(&[b]);
         assert!(bj.contains("\"name\":\"Bip01 Spine\"") && bj.contains("\"name\":\"Bip01 Head\""), "{bj}");
+    }
+}
+
+#[cfg(test)]
+mod sort_group_tests {
+    use super::*;
+    use crate::nif::DrawPart;
+
+    fn part(name: &str, mode: u8, group: u32, order: u32) -> DrawPart {
+        DrawPart { name: name.to_string(), sort_mode: mode, sort_group: group, sort_order: order, ..Default::default() }
+    }
+
+    /// The sort section is last: a count, then 13 bytes an entry.
+    fn sort_tail(b: &[u8], n: usize) -> Vec<(u32, u8, u32, u32)> {
+        let at = b.len() - 4 - n * 13;
+        assert_eq!(u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize, n);
+        (0..n)
+            .map(|k| {
+                let o = at + 4 + k * 13;
+                let u = |a: usize| u32::from_le_bytes(b[a..a + 4].try_into().unwrap());
+                (u(o), b[o + 4], u(o + 5), u(o + 9))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sort_modes_groups_and_orders_round_trip_in_the_tail() {
+        let parts = vec![part("a", 0, u32::MAX, 4), part("b", 1, 7, 5), part("c", 2, 9, 8), part("d", 1, 7, 6)];
+        let b = mesh_bytes(&parts, None);
+        // Mode 0 is not written; the others keep their part index, mode, group and order.
+        assert_eq!(sort_tail(&b, 3), vec![(1, 1, 7, 5), (2, 2, 9, 8), (3, 1, 7, 6)]);
+    }
+
+    #[test]
+    fn a_mesh_with_no_sort_node_ends_in_a_count_of_nought() {
+        let b = mesh_bytes(&[part("a", 0, u32::MAX, 0)], None);
+        assert_eq!(&b[b.len() - 4..], &[0, 0, 0, 0]);
+    }
+
+    /// The payload the page's test (`ui/tests/editor/sort_adjust.test.js`) decodes: three small
+    /// parts, the first and third in one mode-1 group. Run with `WG_WRITE_FIXTURE=1` to
+    /// rewrite it after a deliberate format change.
+    #[test]
+    fn the_page_s_fixture_is_what_the_encoder_writes() {
+        let tri = |name: &str, x: f32, mode: u8, group: u32, order: u32| DrawPart {
+            pos: vec![x, 0.0, 0.0, x + 2.0, 0.0, 0.0, x, 2.0, 0.0],
+            nrm: vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
+            uv: vec![0.0; 6],
+            idx: vec![0, 1, 2],
+            ..part(name, mode, group, order)
+        };
+        let parts = vec![tri("a", 0.0, 1, 7, 5), tri("b", 10.0, 0, u32::MAX, 6), tri("c", 20.0, 1, 7, 8)];
+        let hex: String = mesh_bytes(&parts, None).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join("") + "\n";
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/tests/fixture/sort_groups.gdn2.hex");
+        if std::env::var_os("WG_WRITE_FIXTURE").is_some() {
+            std::fs::write(&path, &hex).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), hex, "rerun with WG_WRITE_FIXTURE=1 to rewrite {path:?}");
     }
 }

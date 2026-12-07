@@ -59,6 +59,13 @@ module.exports = async (t) => {
   t.ok(W.sound([0, 'gen', 4], false, gens).id === 'MC Moan' && !W.sound([0, 'gen', 4], false, gens).foot, 'its Moan: its own, not a step');
   t.ok(W.sound([0, 'gen', 2], false, gens) === null && W.sound([0, 'gen', 0], false, null) === null, 'a type it has no sound for: nothing');
 
+  // Boots and water (r16): the Water pair when wading, else by the boots' class, bare with none.
+  const pair = (boots, wading) => [0, 1].map(n => W.sound([0, 'gen', n], true, null, { boots, wading }).id).join(',');
+  t.ok(pair(0, false) === 'FootBareLeft,FootBareRight' && pair(undefined, false) === pair(0, false), 'no boots: the bare pair');
+  t.ok(pair(1, false) === 'footLightLeft,footLightRight' && pair(2, false) === 'FootMedLeft,FootMedRight' && pair(3, false) === 'footHeavyLeft,footHeavyRight', 'Light, Medium, Heavy boots: their pairs');
+  t.ok([0, 1, 2, 3].every(b => pair(b, true) === 'FootWaterLeft,FootWaterRight'), 'in water: the Water pair whatever the boots');
+  t.ok(W.sound([0, 'gen', 4], true, null, { boots: 3, wading: true }) === null, 'the dropped keys stay dropped');
+
   // frame(): the actors' plays on their clocks, heard at them.
   const at = key => ({ key, id: key === 'c1' ? 'mudcrab' : 'guard' });
   const played = [];
@@ -93,4 +100,19 @@ module.exports = async (t) => {
   ctx.WgSound.place.on = false; played.length = 0;
   W.frame(S, 5000); await tick();
   t.ok(played.length === 0, 'Sounds off: silent');
+
+  // The same step by an NPC in heavy boots, then wading in the Preview's water.
+  const S2 = { ...S, played: null, actors: new Map([['n1', { id: 'guard', tag: 'NPC_', boots: 3 }]]), anims: new Map([['n1', { slots: new Array(4).fill(play([[0, 'gen', 0]], 'WalkForward')), queue: [] }]]) };
+  S2.actorOf = x => S2.actors.get(x.key) || { id: x.id, tag: 'NPC_' };
+  ctx.WgSound.place.on = true; played.length = 0;
+  W.frame(S2, 1000); await tick();
+  t.ok(played.length === 1 && played[0].id === 'footHeavyLeft', 'an NPC in heavy boots steps heavy: ' + JSON.stringify(played));
+  ctx.App = { R: { water: { z: 50 } } };   // the NPC stands at z 0, the water above its feet
+  played.length = 0; S2.anims.get('n1').slots.forEach(p => { p._snd = null; });
+  W.frame(S2, 1000); await tick();
+  t.ok(played.length === 1 && played[0].id === 'FootWaterLeft', 'wading: the Water pair: ' + JSON.stringify(played));
+  ctx.App = { R: { water: { z: -50 } } };   // water below its feet
+  played.length = 0; S2.anims.get('n1').slots.forEach(p => { p._snd = null; });
+  W.frame(S2, 1000); await tick();
+  t.ok(played.length === 1 && played[0].id === 'footHeavyLeft', 'water below its feet: the boots again: ' + JSON.stringify(played));
 };

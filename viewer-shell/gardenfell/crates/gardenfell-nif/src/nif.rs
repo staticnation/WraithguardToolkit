@@ -109,6 +109,9 @@ struct Node {
     skinned: bool,
     /// The controller chain's head: a particle node's NiParticleSystemController.
     ctrl: i32,
+    /// Patch 0034: an NiSortAdjustNode's sorting mode (0 inherit, 1 off, 2 subsort); 0 for
+    /// every other node.
+    sort_mode: i32,
     /// Round 18dl: the node's dynamic effects - the NiTextureEffect that puts an
     /// environment map on everything below (the Telvanni crystals, the bump-mapped pods).
     effects: Vec<i32>,
@@ -1301,6 +1304,7 @@ fn node_of(kind: &str, av: &ni::NiAVObject) -> Node {
         skinned: false,
         ctrl: av.base.controller.index,
         effects: Vec::new(),
+        sort_mode: 0,
     }
 }
 
@@ -1310,6 +1314,43 @@ fn group_node(kind: &str, n: &ni::NiNode) -> Node {
     let mut out = node_of(kind, &n.base);
     out.children = indices(&n.children);
     out.effects = indices(&n.effects);
+    out
+}
+
+/// Patch 0034: for each node, the sorting rule of the nearest NiSortAdjustNode above it
+/// (or itself) whose mode is 1 (off) or 2 (subsort), that node's index, and the node's
+/// place in a depth-first walk from the root (children in file order). Mode 0 (inherit)
+/// and a node with no such ancestor are left out; Morrowind.exe handles modes 0-2 only,
+/// so any other value (Grouped, 64, is a later Gamebryo's) is taken as 0.
+fn sort_adjust_map(rec: &Records) -> std::collections::HashMap<i32, (u8, u32, u32)> {
+    sort_rules(rec.root, |idx| {
+        rec.nodes.get(idx as usize).and_then(|n| n.as_ref()).map(|n| (n.sort_mode, n.children.clone()))
+    })
+}
+
+/// The walk behind [`sort_adjust_map`], over `node(idx) -> (sort mode, children)`.
+fn sort_rules(root: i32, node: impl Fn(i32) -> Option<(i32, Vec<i32>)>) -> std::collections::HashMap<i32, (u8, u32, u32)> {
+    let mut out = std::collections::HashMap::new();
+    let mut order = 0u32;
+    let mut guard = 0u32;
+    let mut stack: Vec<(i32, Option<(u8, u32)>, u32)> = vec![(root, None, 0)];
+    while let Some((idx, mut rule, depth)) = stack.pop() {
+        guard += 1;
+        if idx < 0 || depth > 64 || guard > 400_000 {
+            continue;
+        }
+        let Some((mode, children)) = node(idx) else { continue };
+        if mode == 1 || mode == 2 {
+            rule = Some((mode as u8, idx as u32));
+        }
+        if let Some((m, group)) = rule {
+            out.insert(idx, (m, group, order));
+        }
+        order += 1;
+        for &c in children.iter().rev() {
+            stack.push((c, rule, depth + 1));
+        }
+    }
     out
 }
 
@@ -1609,7 +1650,11 @@ fn records_from_stream_opts(s: &Stream, kf: Option<&KfSequence>, keep_skin: bool
             ni::NiType::NiBSAnimationNode(x) => nodes[i] = Some(group_node(name, &x.base)),
             ni::NiType::NiBillboardNode(x) => nodes[i] = Some(group_node(name, &x.base)),
             ni::NiType::NiCollisionSwitch(x) => nodes[i] = Some(group_node(name, &x.base)),
-            ni::NiType::NiSortAdjustNode(x) => nodes[i] = Some(group_node(name, &x.base)),
+            ni::NiType::NiSortAdjustNode(x) => {
+                let mut g = group_node(name, &x.base);
+                g.sort_mode = x.sorting_mode;
+                nodes[i] = Some(g);
+            }
             // A switch node draws whichever child is the live one.
             ni::NiType::NiSwitchNode(x) => {
                 let mut nd = group_node(name, &x.base);
@@ -2401,6 +2446,15 @@ pub struct DrawPart {
     /// sorted far to near, and the viewport does the same now. The kwama eggs, the magic
     /// targets and the mods' pools say test-only, and are drawn over without writing.
     pub no_zwrite: bool,
+    /// Patch 0034: how the nearest NiSortAdjustNode above this shape says it is sorted, as
+    /// Morrowind.exe's NiSortAdjustNode::Display does it (read in Ghidra, Wraithguard
+    /// cs-ghidra r26): 0 the ordinary rule (no such node, or mode 0 inherit); 1 off, the
+    /// node's subtree drawn at once in tree order, unsorted; 2 subsort, the subtree sorted
+    /// among itself, as one unit. `sort_group` is that node's index (`u32::MAX` for none),
+    /// and `sort_order` the shape's place in a depth-first walk, for mode 1's tree order.
+    pub sort_mode: u8,
+    pub sort_group: u32,
+    pub sort_order: u32,
     /// Round 17y: what moves about this shape — the animated nodes above it, whose
     /// transforms the geometry here is baked *under* rather than through, and the
     /// material's alpha keys. `None` on nearly every shape; the effect sheets
@@ -2481,6 +2535,9 @@ pub fn draw_from_geom(g: &MeshGeom, name: &str) -> Vec<DrawPart> {
         draw_mode: 0,
         day_night: 0,
         no_zwrite: false,
+        sort_mode: 0,
+        sort_group: u32::MAX,
+        sort_order: 0,
         anim: None,
     }]
 }
@@ -2490,8 +2547,11 @@ pub fn draw_from_geom(g: &MeshGeom, name: &str) -> Vec<DrawPart> {
 /// The rules match the visible walk in `build`: nothing culled, nothing under a
 /// collision node, no billboards, particles or effects, editor markers only when the
 /// root says MRK, and one live child per switch node.
-/* The root node's own transform is not applied — the game does not apply it, and
-neither does OpenMW. Found in round 15 with `ex_stronghold_wall00.nif`, whose root
+/* The root node's own transform is not applied: the reference's pose takes its place.
+Morrowind.exe clones the model's root and keeps the clone as the reference's own scene
+node, adding an empty NiNode above it only when the root is not a NiNode (patch 0033,
+read in Ghidra, Wraithguard cs-ghidra r26); the code that writes the pose onto that node
+was not read, so "replaces" is inferred, medium-low. OpenMW does the same. Found in round 15 with `ex_stronghold_wall00.nif`, whose root
 NiNode carries a 90° turn: with it the wall runs along x, and every stronghold in
 Morrowind.esm places the piece with rotations that only line the walls up if it runs
 along y. Robin: "looks rotated 90 degrees wrong". The rule holds for every walk that
@@ -2780,6 +2840,7 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
         None
     };
 
+    let sort_of = sort_adjust_map(rec);
     let mut out: Vec<DrawPart> = Vec::new();
     // Each entry carries the properties inherited from above it, the UV animation, which
     // branch of a day/night switch it is under (round 17x; 0 for none), and (round 17y)
@@ -2965,6 +3026,11 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
                 vcol_mode: 2,
                 ..Default::default()
             };
+            if let Some(&(mode, group, order)) = sort_of.get(&idx) {
+                part.sort_mode = mode;
+                part.sort_group = group;
+                part.sort_order = order;
+            }
             let mut base_uv_set = 0u32;
             let mut bump_seen = false;
             let mut detail_uv_set = 0u32;
@@ -3140,7 +3206,9 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
                 part.uv.push(uv[1]);
             }
             /* The detail map's own UVs. A detail map that names UV set 1 on a shape that
-            only has one set reads the set it has, which is what the game does. */
+            only has one set reads the set it has. The game's own handling is unknown: no
+            code turning a map's UV set into a texture stage, or clamping it to the shape's
+            set count, was found in Morrowind.exe (patch 0033, Wraithguard cs-ghidra r26). */
             let uv_set_of = |set: u32| -> &Vec<[f32; 2]> {
                 if set >= 1 {
                     if let Some(s) = d.uv_more.get(set as usize - 1) {
@@ -3988,6 +4056,35 @@ fn mul(parent: &[f32; 12], ps: f32, child: &[f32; 12], cs: f32) -> ([f32; 12], f
         ],
         ps * cs,
     )
+}
+
+#[cfg(test)]
+mod sort_adjust_rules {
+    //! Patch 0034: the nearest NiSortAdjustNode with mode 1 or 2 rules its subtree.
+    use super::sort_rules;
+
+    #[test]
+    fn the_nearest_off_or_subsort_node_rules_its_subtree() {
+        // 0 root -> [1 off -> [3, 4], 2 inherit -> [5 subsort -> [6]], 7 grouped(64) -> [8]]
+        let tree = |i: i32| -> Option<(i32, Vec<i32>)> {
+            Some(match i {
+                0 => (0, vec![1, 2, 7]),
+                1 => (1, vec![3, 4]),
+                2 => (0, vec![5]),
+                5 => (2, vec![6]),
+                7 => (64, vec![8]),
+                3 | 4 | 6 | 8 => (0, vec![]),
+                _ => return None,
+            })
+        };
+        let m = sort_rules(0, tree);
+        assert_eq!(m.get(&3).map(|r| (r.0, r.1)), Some((1, 1)));
+        assert_eq!(m.get(&4).map(|r| (r.0, r.1)), Some((1, 1)));
+        assert!(m[&3].2 < m[&4].2, "tree order, children in file order");
+        assert_eq!(m.get(&6).map(|r| (r.0, r.1)), Some((2, 5)));
+        assert!(!m.contains_key(&0) && !m.contains_key(&2), "no rule above them");
+        assert!(!m.contains_key(&8), "Grouped (64) is not one the game handles: inherit");
+    }
 }
 
 #[cfg(test)]

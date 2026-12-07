@@ -760,7 +760,10 @@ const WgScripts={
         // NPC has no Strength here: its burden is not known and it is never stopped.
         weight:(def && +def.weight>0)? +def.weight : 0, strength:(def && def.stats && +def.stats[4]>0)? +def.stats[4] : 0,
         items:def? items : null, itemWeight:def? (id=>this.itemWeights.get(String(id).toLowerCase())||0) : null},
-      rates:(def && def.rates)||[0, 0, 0, 0]};
+      rates:(def && def.rates)||[0, 0, 0, 0],
+      // The class of the boots it wears (0 none, 1 Light, 2 Medium, 3 Heavy: its footsteps,
+      // 91_wg_animsound.js) and whether it flies (the fight score's vertical term, 77_wg_ai.js).
+      boots:(def && def.boots)|0, flies:!!(def && def.flies)};
     this.actors.set(key, A);
     if(!quiet) this.drawState();
     return A;
@@ -1498,7 +1501,7 @@ const WgScripts={
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
-   *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex}},
+   *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true}},
    *  itemWeights:{item: weight}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
@@ -1510,6 +1513,9 @@ const WgScripts={
     for(const [row,at,female] of tb.actor_race||[]) if(rows[row] && races[at]) rows[row].weight=races[at].w[female? 1 : 0];
     const itemWeights={};
     for(const [item,x] of tb.item_weights||[]) itemWeights[item]=x;
+    // The class of an NPC's boots (1 Light, 2 Medium, 3 Heavy; none: bare) and the creatures that fly (r16.md).
+    for(const [row,c] of tb.actor_boots||[]) if(rows[row]) rows[row].boots=c;
+    for(const [row] of tb.actor_flies||[]) if(rows[row]) rows[row].flies=true;
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).

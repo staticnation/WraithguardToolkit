@@ -60,4 +60,15 @@ module.exports = async (t) => {
   // Reset: a fresh read of the stored setting.
   W._fightNear = null; store.set('wg.aiFightNear', '0');
   t.ok(W.fightNear === false, 'read back from storage');
+
+  // A flyer (its record's Flies flag, `A.flies`): the height between it and the player comes off
+  // the distance in the fight score (r16.md 1c). Far above the player, 3000 units away, a Fight
+  // that falls short on the plain distance reaches 100.
+  W.setFightNear(true); A.combat = null; A.dead = false; A.disp = 50; A.rates = [0, 85, 0, 0];
+  cam.tz = 116 + 3000;
+  t.ok(!W.startsFight(A, 3000), 'not a flyer, 3000 units off: 85 + 20 - 15 is under 100');
+  A.flies = true;
+  t.ok(W.startsFight(A, 3000), 'a flyer 3000 units below: the height is taken off the distance');
+  cam.tz = 116;
+  A.flies = false;
 };

@@ -14,8 +14,10 @@
      `[time from the group's start, "sound", id, volume, pitch]` or `[time, "gen", type]`.
      73_wg_scripts.js keeps them on each play (`keys`) and calls `frame` every frame.
 
-   Not as the game: an NPC's boots are not known to the Preview, so its steps are the bare
-   feet's; wading (FootWater) is not known either; the pitch is not applied. The first-person
+   An NPC's steps are chosen as the game does (r16.md): the Water pair when its feet are in the
+   water the Preview draws (the water level above its z), else by the class of its boots (the
+   engine sends the first Boots armor the NPC carries: the game's own pick is not known): Light,
+   Medium or Heavy, and the Bare pair with none. Not as the game: the pitch is not applied. The first-person
    body (71_wg_walk.js) has no animation here and steps by stride length instead - the
    Preview's own timing.
 
@@ -59,15 +61,21 @@ const WgAnimSound={
     }
     return out;
   },
+  /** The foot pair for an NPC: water when it wades, else its boots' class (1 Light, 2 Medium,
+   *  3 Heavy), else bare. */
+  feet(boots, wading){
+    return wading? this.FEET.water : this.FEET[['bare','light','medium','heavy'][boots|0]||'bare'];
+  },
   /** What a key plays for an actor: `{id, vol, foot}` (the sound's id, the key's volume, a
-   *  step), or null for a key that plays nothing. `gens`: a creature's SNDG sound ids by type. */
-  sound(key, npc, gens){
+   *  step), or null for a key that plays nothing. `gens`: a creature's SNDG sound ids by type.
+   *  `o` (an NPC's): `{boots, wading}` for `feet`. */
+  sound(key, npc, gens, o){
     if(key[1]==='sound') return {id:String(key[2]), vol:key[3]==null? 1 : +key[3], foot:false};
     if(key[1]!=='gen') return null;
     const type=key[2]|0;
     if(npc){
       if(type>1) return null;   // an NPC: Left and Right only; the rest are dropped
-      return {id:this.FEET.bare[type], vol:1, foot:true};
+      return {id:this.feet(o && o.boots, o && o.wading)[type], vol:1, foot:true};
     }
     const id=gens && gens[type];
     return id? {id, vol:1, foot:type<4} : null;
@@ -95,14 +103,21 @@ const WgAnimSound={
       }
     }
   },
+  /** Whether an actor's feet are in the water the Preview draws: its water level above its z. */
+  wading(S, at){
+    const R=typeof App==='object' && App.R, w=R && R.water;
+    if(!w || !(w.z>-Infinity)) return false;
+    const p=S.posOf(at);
+    return !!p && w.z>p[2];
+  },
   async play(S, key, k){
     const A=S.actors.get(key) || S.actorOf(S.inst.get(key) || {key, id:''}, true);
     const npc=!A || A.tag!=='CREA';
     const gens=!npc && k[1]==='gen'? await this.gensOf(A.id) : null;
-    const s=this.sound(k, npc, gens);
+    const at=S.inst.get(key) || {key, id:A? A.id : ''};
+    const s=this.sound(k, npc, gens, npc? {boots:A && A.boots, wading:this.wading(S, at)} : null);
     if(!s) return;
     const d=await S.rec(s.id); if(!d) return;
-    const at=S.inst.get(key) || {key, id:A? A.id : ''};
     const me=S.posOf({player:true}), pos=S.posOf(at);
     if(Math.hypot(pos[0]-me[0], pos[1]-me[1], pos[2]-me[2])>Math.max(500, d.max||0)) return;   // out of earshot
     const foot=s.foot && typeof WgWalk==='object'? Math.max(0, WgWalk.st.footVol)/100 : 1;
