@@ -232,7 +232,10 @@ const WgAI={
    *    (1 - fEncumberedMoveEffect x burden/capacity) when `move.burden` and `move.capacity` are
    *    known (capacity may be given as `move.strength`: fEncumbranceStrMult x Strength; the Preview
    *    has no item weights, so `encumbrance` derives the burden when the caller has them), then
-   *    divided by the race's weight for its sex, `move.weight` (RADT; r16.md 2; unknown: no divisor);
+   *    times the race's weight for its sex, `move.weight` (RADT; unknown: 1). The unpatched game's walk
+   *    has no race term, but it draws the body scaled by that weight and the steps carry with it, so a
+   *    heavier race covers more ground (the Morrowind Code Patch's fix 73 divides by the weight to cancel
+   *    that, which is what r16.md 2 read in a patched exe; cs-ghidra/r33.md);
    *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100
    *    (no race weight);
    *  - run = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics/100) x walk (a creature has no Athletics: 0);
@@ -248,7 +251,7 @@ const WgAI={
     let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
               : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
     if(!cr && enc.known && enc.capacity>0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
-    if(!cr && +m.weight>0) walk/=+m.weight;
+    if(!cr && +m.weight>0) walk*=+m.weight;
     const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
     const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath;
     return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), stopped:false};

@@ -608,7 +608,7 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
 }
 
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
-/// numbers 103, 141, 143, 164; cs-ghidra/r32.md). The script compiles and the CS is silent; the game then goes wrong
+/// numbers 103, 141, 143, 164, 174; cs-ghidra/r32.md, r33.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
 /// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
 fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
@@ -644,9 +644,16 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     let read_part = if first == "set" { re(&SET_ANY, r"(?i)^\s*set\s+\S+\s+to\s+(.+)$").captures(&u).map_or(String::new(), |c| c[1].to_string()) } else { u.clone() };
     for c in re(&REMOTE_READ, r"(?:^|[^\w.\-])([A-Za-z_]\w*)\.([A-Za-z_]\w*)").captures_iter(&read_part) {
         if kinds(&c[1]) == Some(*b"SCPT") {
-            out.push(("info", format!("{}.{} reads a global script's local through its id: the unpatched game reads 0 (writing works); it needs the Morrowind Code Patch, or a reference with the script", &c[1], &c[2])));
+            out.push(("info", format!("{}.{} reads a global script's local through its id: the unpatched game reads this script's own local of the same type and number instead (writing works); it needs the Morrowind Code Patch, or a reference with the script", &c[1], &c[2])));
             break;
         }
+    }
+    // AddItem of a levelled list: the unpatched game adds the list itself, not an item from it (patch 174; r33.md).
+    if name == "additem"
+        && let Some(id) = statement_words(code).first().map(|w| w.text.trim_matches('"').to_string())
+        && kinds(&id) == Some(*b"LEVI")
+    {
+        out.push(("info", format!("AddItem {id}: a levelled list; the unpatched game adds the list itself (not an item from it) unless the player has the Morrowind Code Patch")));
     }
     // PlaySoundVP and PlaySound3DVP: the game ignores the volume (patch 103).
     if matches!(name, "playsoundvp" | "playsound3dvp") && literal(args_after(code, name).get(1)).is_none_or(|v| v != 1.0) {
@@ -1884,6 +1891,11 @@ mod tests {
         assert_eq!(r("set gkeep.kept to 3"), 0, "a write works");
         assert_eq!(r("set gkeep.kept to gkeep.other"), 1, "a read on the right of a remote write");
         assert_eq!(r("set x to someone.kept"), 0);
+        // AddItem of a levelled list.
+        let lev = |id: &str| match id.to_lowercase().as_str() { "random_gold" => Some(*b"LEVI"), "gold_001" => Some(*b"MISC"), _ => None };
+        let a = |body: &str| check_script_full(&format!("begin t\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &lev).into_iter().filter(|f| f.2.contains("levelled list")).count();
+        assert_eq!(a("player->AddItem random_gold 1"), 1);
+        assert_eq!(a("player->AddItem gold_001 1"), 0);
         // SetAngle U/V/W.
         assert_eq!(said("SetAngle W 90").len(), 1);
         assert_eq!(said("SetAngle Z 90").len(), 0);

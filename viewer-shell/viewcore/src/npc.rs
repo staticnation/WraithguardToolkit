@@ -137,6 +137,8 @@ pub struct WearDef {
     pub clothing: bool,
     /// A light that can be carried: a torch.
     pub torch: bool,
+    /// Any LIGH record, carriable or not: what the unpatched game's NPCs take out in the dark (cs-ghidra/r33.md).
+    pub light: bool,
     /// AODT's or CTDT's type.
     pub kind: u32,
     /// What the auto-equip compares: an armour's rating, a garment's value.
@@ -357,6 +359,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                 w.radius = i32le(s.data, 12).max(0) as f32;
                 w.colour = [s.data[16], s.data[17], s.data[18]];
                 w.torch = i32le(s.data, 20) & 2 != 0;
+                w.light = true;
             }
             // LEVI: each entry's item, then its level.
             b"INAM" if &tag == b"LEVI" => levi.push((0, cstring(s.data))),
@@ -470,7 +473,7 @@ const SLOTS: [(u8, i32); 13] =
 
 /// The slot (index into `SLOTS`) an item goes in, when it shows at all.
 fn slot_of(w: &WearDef) -> Option<u8> {
-    if w.weapon || w.torch {
+    if w.weapon || w.torch || w.light {
         return None;
     }
     if w.armor {
@@ -652,8 +655,9 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
         if w.weapon && w.kind != 12 && w.kind != 13 && weapon.map(|c| w.rank > c.rank).unwrap_or(true) {
             weapon = Some(w);
         }
-        // The game takes the FIRST carriable light in inventory order (cs-ghidra/r30.md 5), not the best one.
-        if w.torch && torch.is_none() {
+        // The game takes the FIRST light in inventory order (cs-ghidra/r30.md 5), not the best one, and in the unpatched
+        // game a light that cannot be carried too (the Can Carry test is the Morrowind Code Patch's fix 134; r33.md).
+        if (w.light || w.torch) && torch.is_none() {
             torch = Some(w);
         }
         let Some(slot) = slot_of(w) else { continue };
@@ -839,7 +843,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
         }
         any
     };
-    /* The left hand: a torch when the page says it is dark (`night`: the game's NPCs take the first carriable light out
+    /* The left hand: a torch when the page says it is dark (`night`: the game's NPCs take the first light out
        when it is dark - a room's ambient under 0.8 at any hour, out of doors 20:00-6:00 under a dim weather; the page
        decides, 18_cellpreview.js `npcTorchOut`), in place of the shield; else the shield's own mesh when its armour
        names no body parts. */
@@ -1106,17 +1110,20 @@ mod tests {
     }
 
     #[test]
-    fn the_first_carriable_light_is_the_torch_and_displaces_the_shield() {
+    fn the_first_light_is_the_torch_and_displaces_the_shield() {
         let mut t = NpcTables::default();
-        let light = |rank| WearDef { torch: true, rank, model: "l\\t.nif".into(), ..Default::default() };
+        let light = |rank| WearDef { torch: true, light: true, rank, model: "l\\t.nif".into(), ..Default::default() };
         t.wear.insert("weak".into(), light(1));
         t.wear.insert("strong".into(), light(50));
+        // A light that cannot be carried: the unpatched game takes it all the same (r33.md).
+        t.wear.insert("lamp".into(), WearDef { light: true, rank: 7, model: "l\\lamp.nif".into(), ..Default::default() });
         t.wear.insert("shield".into(), WearDef { armor: true, kind: 0, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
         let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
         let first = |items: &[&str]| choose_kit(&t, &npc(items), false).torch.map(|w| w.rank);
         assert_eq!(first(&["weak", "strong"]), Some(1), "inventory order, not the best light");
         assert_eq!(first(&["strong", "weak"]), Some(50));
         assert_eq!(first(&["shield"]), None);
+        assert_eq!(first(&["lamp", "weak"]), Some(7), "a non-carry light first: taken");
     }
 
     #[test]

@@ -91,14 +91,16 @@ module.exports = async (t) => {
   const mk = (key) => { const it = { key, id: key, script: 'cnt', locals: null, cell: '0,0' }; S.inst.set(key, it); return it; };
   const live = mk('kl'), off = mk('kd'), gone = mk('kx');
   S.disabled.add('kd'); S.deleted.add('kx');
-  // Reading a global script's local through its id (no reference): 0 in the unpatched game, logged once; writing works
-  // (the Morrowind Code Patch's fix 164; r32.md).
-  learn('gkeep', 'long kept\nset kept to 7');
+  // Reading a global script's local through its id (no reference): the unpatched game reads the READING script's own
+  // local of the same type and place (r33.md), logged once; writing works (the Morrowind Code Patch's fix 164).
+  learn('gkeep', 'long first\nlong kept\nset first to 1\nset kept to 7');
   const gk = run('gkeep');
-  learn('greader', 'long got\nset got to gkeep.kept\nset gkeep.kept to 9');
+  learn('greader', 'long mine1\nlong mine2\nlong got\nset mine2 to 42\nset got to gkeep.kept\nset gkeep.kept to 9');
   const gr = run('greader');
-  t.ok(L(gr, 'got') === 0 && L(gk, 'kept') === 9, 'gkeep.kept reads 0, the write lands: ' + [L(gr, 'got'), L(gk, 'kept')]);
-  t.ok(said('warn', /gkeep\.kept reads 0/), 'logged');
+  t.ok(L(gr, 'got') === 42 && L(gk, 'kept') === 9, 'gkeep.kept (its 2nd long) reads greader\'s 2nd long, 42; the write lands: ' + [L(gr, 'got'), L(gk, 'kept')]);
+  t.ok(said('warn', /gkeep\.kept reads this script's own mine2/), 'logged');
+  learn('greader2', 'float only\nset only to gkeep.kept');
+  t.ok(L(run('greader2'), 'only') === 0, 'no long in its place: 0');
   // PlaySoundVP: the volume is not used.
   let vol = null; const realSound = S.sound; S.sound = (id, v) => { vol = v; };
   learn('psv', 'PlaySoundVP "Heart" 0.25 1.0'); run('psv');

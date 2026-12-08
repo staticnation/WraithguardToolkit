@@ -1,5 +1,9 @@
 # Reading the Construction Set and Morrowind.exe in Ghidra (for research subagents)
 
+**The unpatched game is `/Morrowind.Original.exe` (r33.md).** `/Morrowind.exe` has the Morrowind Code Patch applied
+and carries the project's names; read behavior in the original (same addresses outside `mcp_changed_functions.txt`),
+and check any finding inside a changed function against it before relying on it.
+
 Static's Ghidra (GUI, project "TES CS") holds two analyzed programs: `/TES Construction Set.exe` and `/Morrowind.exe`
 (32-bit x86, image base 0x400000). Its HTTP server is `http://127.0.0.1:8089` on Static's machine. You cannot reach
 it from Bash. Reach it from the built-in browser pane on Static's machine:

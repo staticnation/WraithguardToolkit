@@ -135,11 +135,15 @@ module.exports = async (t) => {
   // A global script (no reference) casts nothing, and says so.
   logged.length = 0; cast('Cast', 'sap', 'porter', null); cast('ExplodeSpell', 'sap', null, null);
   t.ok(N3.move.burdenMod === 0 && logged.length === 2 && /global script has no reference/.test(logged[0]), 'a global script: nothing cast, logged: ' + logged.join(' | '));
-  // Magnitude: an integer in [low, high], rolled once per cast; a fixed RNG picks it, and it is undone as rolled.
+  // Magnitude: the unpatched game's roll, min + trunc(rand / 32767 x (max - min)) with rand in 0..32767 (r33.md): the top
+  // value only on the top draw; a fixed RNG picks it, and it is undone as rolled.
+  S.rng = () => 0.999; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 49 && N3.move.strengthMod === -19, 'just under the top draw: Burden 49, Drain Strength 19, not the top');
+  S.spellsFrame(61); S.spellsFrame(0.1);
   S.rng = () => 0.999999; cast('Cast', 'sap', 'porter', P3.t);
-  t.ok(N3.move.burdenMod === 50 && N3.move.strengthMod === -20, 'the top of the range: Burden 50, Drain Strength 20');
+  t.ok(N3.move.burdenMod === 50 && N3.move.strengthMod === -20, 'the top draw: Burden 50, Drain Strength 20');
   S.rng = () => 0.5; cast('Cast', 'sap', 'porter', P3.t);
-  t.ok(N3.move.burdenMod === 45 && N3.fx.size === 1, 'recast from the same caster: replaced, magnitude rolled again (40 + floor(.5 x 11) = 45), not added');
+  t.ok(N3.move.burdenMod === 45 && N3.fx.size === 1, 'recast from the same caster: replaced, magnitude rolled again (40 + trunc(16384 / 32767 x 10) = 45), not added');
   S.spellsFrame(61); S.spellsFrame(0.1);
   t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0, 'undone with the rolled value');
   // Another caster's same spell adds a second instance; each expires on its own.

@@ -623,14 +623,23 @@
   Morrowind Code Patch's list of fixes, checked in Ghidra where it mattered): `Random` with a multiple of 256 (a
   warning: the game crashes); a set of locals 65-84 to an expression naming a global or an object; `PlaySoundVP` and
   `PlaySound3DVP` with a volume (the game ignores it); `SetAngle` on the U, V or W axis (only the Code Patch has them);
-  reading a global script's local through the script's id (the game reads 0). Each names the Code Patch as the fix.
+  reading a global script's local through the script's id (the game reads the wrong script's local); `AddItem` of a
+  levelled list (the game adds the list itself). Each names the Code Patch as the fix.
 - **The Preview runs those the unpatched game's way**: `PlaySoundVP` and `PlaySound3DVP` play at full volume, and a
-  global script's local read through its id gives 0 (logged once; writing still works).
+  global script's local read through its id gives the reading script's own local of the same type and place (0 if it
+  has none; logged once; writing still works).
 - **Verify warns of land above 32767 units** (`land_too_high`): the Construction Set builds it, the unpatched game
   draws it wrong.
 - **The walk's game-setting fallbacks are the game's own** (`commands.rs` `MOVEMENT_GMSTS`, `71_wg_walk.js`): when no
   plugin sets them, walk 150-300, run 1.5, athletics 1.5, encumbrance 0.75, sneak 0.5 and fly 300, as the AI already
   used (they were 100-200, 1.75, 1.0, 0.3, 0.75 and 50). The greeting distance multiplier and greeting time fall back to 10 and 3.
+- **The Ghidra project's Morrowind.exe had the Morrowind Code Patch applied** (new note `cs-ghidra/r33.md`, with the
+  list of functions the patch changed, `mcp_changed_functions.txt`): readings of the patched game, compared with the
+  untouched `Morrowind.Original.exe`, are corrected to the unpatched game:
+  - an NPC's walk is scaled up by its race weight (heavier races cover more ground), not divided by it (`speeds`);
+  - a `Cast`'s magnitude reaches its top value only on one draw in 32768, as the game rolls it (`castSpell`);
+  - NPCs take the first light in their inventory in the dark, whether or not it can be carried (`npc.rs`).
+  METHOD.md now says to read the original; the cited places still to recheck are listed in r33.
 
 ### Changed (internal)
 

@@ -20,16 +20,16 @@ module.exports = async (t) => {
   const W = ctx.WgAI, near = (a, b) => Math.abs(a - b) < 1e-9;
   t.ok(W.gs.ai.fEncumbranceStrMult === 5 && W.gs.ai.iWereWolfFightMod === 100, 'the exe\'s defaults for the new settings');
 
-  // 1. Race weight: the NPC's walk divided by it (before the clamp); run and swim follow; creatures have none.
+  // 1. Race weight: the NPC's walk times it, as the unpatched game's scaled body carries it (r33.md); run and swim follow; creatures have none.
   const base = W.speeds({ move: { speed: 50, athletics: 50 } });
   const heavy = W.speeds({ move: { speed: 50, athletics: 50, weight: 1.25 } });
-  t.ok(near(heavy.walk, 225 / 1.25) && near(heavy.run, base.run / 1.25) && near(heavy.swimWalk, base.swimWalk / 1.25), 'weight 1.25 divides walk, run and swim ' + JSON.stringify(heavy));
-  t.ok(near(W.speeds({ move: { speed: 50, athletics: 50, weight: 0.8 } }).walk, 225 / 0.8), 'a light race walks faster');
-  t.ok(near(W.speeds({ move: { speed: 50, athletics: 50, weight: 0 } }).walk, 225), 'no weight (unknown race): no divisor');
+  t.ok(near(heavy.walk, 225 * 1.25) && near(heavy.run, base.run * 1.25) && near(heavy.swimWalk, base.swimWalk * 1.25), 'weight 1.25 scales walk, run and swim ' + JSON.stringify(heavy));
+  t.ok(near(W.speeds({ move: { speed: 50, athletics: 50, weight: 0.8 } }).walk, 225 * 0.8), 'a light race walks slower');
+  t.ok(near(W.speeds({ move: { speed: 50, athletics: 50, weight: 0 } }).walk, 225), 'no weight (unknown race): as weight 1');
   const cw = W.speeds({ move: { speed: 40, creature: true, weight: 2 } });
-  t.ok(near(cw.walk, 5 + 0.4 * 295), 'a creature has no race divisor');
+  t.ok(near(cw.walk, 5 + 0.4 * 295), 'a creature has no race term');
   const both = W.speeds({ move: { speed: 50, athletics: 50, weight: 1.5, burden: 50, capacity: 100 } });
-  t.ok(near(both.walk, 225 * (1 - 0.75 * 0.5) / 1.5), 'encumbrance factor, then the divisor');
+  t.ok(near(both.walk, 225 * (1 - 0.75 * 0.5) * 1.5), 'encumbrance factor, then the weight');
 
   // 2. The stop: strictly above capacity, NPC and creature; equal still moves.
   const eq = W.speeds({ move: { speed: 50, athletics: 50, burden: 100, capacity: 100 } });

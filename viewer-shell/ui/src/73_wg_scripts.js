@@ -399,17 +399,21 @@ const WgScripts={
     return name;
   },
   /** `ref.var` read. Through a reference whose script runs: its local. Through a global script's id with no
-   *  reference: 0, as in the unpatched game (the Morrowind Code Patch's fix 164 lets such reads work; writes always
-   *  worked, `assign`); logged once per script. cs-ghidra/r32.md: the evaluator's 'M' read itself takes the
-   *  script's live block, so where the unpatched game loses the value was not found; the patch's own text is
-   *  followed. */
+   *  reference, the unpatched game reads with "the running script's block" on (cs-ghidra/r33.md, the evaluator's 'M'
+   *  operand; the Morrowind Code Patch's fix 164 turns it off): the READING script's own local of the same type at the
+   *  same place (the target's n-th float gives the reader's n-th float), 0 when the reader has no such local. Writing
+   *  works (`assign`). Logged once per name. */
   readRemote(ref, name, ctx){
     const it=this.firstOf(ref);
     if(it && it.locals && it.locals.has(name)) return it.locals.get(name).v;
     const run=!it && this.globalRun.get(ref);
     if(run && run.locals && run.locals.has(name)){
+      const want=run.locals.get(name), same=k=>(this.isF(k)? 'f' : k)===(this.isF(want.kind)? 'f' : want.kind);
+      const at=[...run.locals.values()].filter(l=>same(l.kind)).indexOf(want);
+      const mine=ctx && ctx.run && ctx.run.locals? [...ctx.run.locals.entries()].filter(([, l])=>same(l.kind))[at] : null;
       const k='remote:'+ref+'.'+name;
-      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx && ctx.run && ctx.run.script, 'warn', ref+'.'+name+' reads 0: the unpatched game does not read a global script\'s locals without a reference (the Morrowind Code Patch does)'); }
+      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx && ctx.run && ctx.run.script, 'warn', ref+'.'+name+' reads '+(mine? 'this script\'s own '+mine[0] : '0 (this script has no local in its place)')+': the unpatched game reads a global script\'s local through its id from the reading script (the Morrowind Code Patch fixes it)'); }
+      return mine? mine[1].v : 0;
     }
     return 0;
   },
@@ -1542,7 +1546,8 @@ const WgScripts={
    *  Touch on the named target, Target on the named target too (the game launches a projectile that may miss; that is
    *  not modeled). ExplodeSpell's target is the caster, so all of it is on the caster. The cast is free and always
    *  succeeds (no magicka, no animation). Magnitude: an integer in [low, high] rolled once per effect per cast
-   *  (all four effects are AppliedOnce in the game), by `this.rng` so a test can fix it. Stacking is by (spell,
+   *  (all four effects are AppliedOnce in the game), the unpatched game's way (the top value almost never; r33.md),
+   *  by `this.rng` so a test can fix it. Stacking is by (spell,
    *  caster): the same spell from the same caster replaces the old one on that actor (duration restarts, magnitude
    *  rolled again); another caster's adds a second instance. The game's NonRecastable effect flag (the old instance
    *  stays) is not modeled: none of these four effects has it (r30.md 2) and the MGEF flags are not sent. Resist
@@ -1564,7 +1569,9 @@ const WgScripts={
       any=true;
       const A=range===0? this.actorOf(caster) : ta;
       if(!A || !A.move){ lost=true; continue; }
-      const m=low+Math.floor(this.rng()*(Math.max(low, high)+1-low));
+      // The unpatched game's roll (r33.md): rand() in 0..32767, min + trunc(rand / 32767 x (max - min)), so the top
+      // value needs the one top draw in 32768 (the Morrowind Code Patch's fix 20 adds 1 to the span).
+      const draw=Math.min(32767, Math.floor(this.rng()*32768)), m=low+Math.trunc(draw/32767*(Math.max(low, high)-low));
       const onto=[A].concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
       for(const B of onto){
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }

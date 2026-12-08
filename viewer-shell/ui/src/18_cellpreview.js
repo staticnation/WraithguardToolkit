@@ -42,7 +42,7 @@ function roomAmbientSum(cells){
   const a=room.ambi && room.ambi.ambient;
   return Array.isArray(a)? ((+a[0]||0)+(+a[1]||0)+(+a[2]||0))/255 : 1.05;
 }
-/** The game's NPCs hold the first carriable light in their inventory when it is dark (r30.md 5): in a room, at any hour,
+/** The game's NPCs hold the first light in their inventory (carriable or not in the unpatched game, r33.md) when it is dark (r30.md 5): in a room, at any hour,
  *  once its ambient colour sums to under 0.8 (`roomAmbientSum`); out of doors by `npcNightHour`. */
 function npcTorchOut(roomSum){ return roomSum==null? npcNightHour() : npcDarkSum(roomSum, 0.8); }
 /** Night falls or breaks, or the weather changes the light: the NPCs take out or put away their torches, which is a

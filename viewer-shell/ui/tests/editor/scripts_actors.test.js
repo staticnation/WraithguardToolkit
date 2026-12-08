@@ -211,8 +211,8 @@ module.exports = async (t) => {
   t.ok(S.actorOf({ id: 'porter_a', key: 'p1' }).boots === 2 && S.actorOf({ id: 'rat_a', key: 'r9' }).flies === true && !S.actorOf({ id: 'guard_a', key: 'g9' }).flies && S.actorOf({ id: 'guard_a', key: 'g9' }).boots === 0,
     'boots class and Flies fed to the actor');
   const P1 = S.actors.get('p1'), sp1 = W.speeds(P1);
-  // Speed 50: 225 a second; burden 30 of 100: x (1 - fEncumberedMoveEffect x 0.3); then / 1.25.
-  t.ok(!sp1.stopped && Math.abs(sp1.walk - 225 * (1 - W.gs.ai.fEncumberedMoveEffect * 0.3) / 1.25) < 1e-6, 'the walk is divided by the race weight: ' + sp1.walk);
+  // Speed 50: 225 a second; burden 30 of 100: x (1 - fEncumberedMoveEffect x 0.3); then x 1.25 (the race weight, r33.md).
+  t.ok(!sp1.stopped && Math.abs(sp1.walk - 225 * (1 - W.gs.ai.fEncumberedMoveEffect * 0.3) * 1.25) < 1e-6, 'the walk is scaled by the race weight: ' + sp1.walk);
   P1.items.set('iron_cuirass', 4);
   t.ok(W.speeds(P1).stopped, 'a burden of 120 over a capacity of 100 stops it (items are live)');
   P1.items.set('iron_cuirass', 3);
