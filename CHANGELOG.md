@@ -640,6 +640,15 @@
   - a `Cast`'s magnitude reaches its top value only on one draw in 32768, as the game rolls it (`castSpell`);
   - NPCs take the first light in their inventory in the dark, whether or not it can be carried (`npc.rs`).
   METHOD.md now says to read the original; the cited places still to recheck are listed in r33.
+- **The rest of r33's list, rechecked** (new note `cs-ghidra/r34.md`): the fight score, carrying capacity, the
+  light-and-shield swap, head tracking and the script loop are the unpatched game as read; the Code Patch changed only
+  some script command cases. Two of those now run the unpatched game's way in the Preview: `MoveWorld` on Z moves the
+  speed plus the frame time every frame, and `GetAngle` on an NPC or creature reads its placed (or last `SetAngle`)
+  rotation, not the way it has since turned. Script Edit notes the first.
+- **The last cited places, rechecked** (new note `cs-ghidra/r35.md`): notes only. In the unpatched game, a plugin's
+  moved reference is matched by the master's place ANDed with its load-order slot, falling back to any reference in the
+  cell with the same index; spell-casting fatigue multiplies its base; CellChanged's frame-start copy is the Code Patch's.
+  r12, r16 and r25 are corrected; the bone sets, the area hit test and the camera stand.
 
 ### Changed (internal)
 

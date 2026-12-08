@@ -608,7 +608,7 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
 }
 
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
-/// numbers 103, 141, 143, 164, 174; cs-ghidra/r32.md, r33.md). The script compiles and the CS is silent; the game then goes wrong
+/// numbers 103, 141, 143, 164, 174, 175; cs-ghidra/r32.md, r33.md, r34.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
 /// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
 fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
@@ -658,6 +658,10 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     // PlaySoundVP and PlaySound3DVP: the game ignores the volume (patch 103).
     if matches!(name, "playsoundvp" | "playsound3dvp") && literal(args_after(code, name).get(1)).is_none_or(|v| v != 1.0) {
         out.push(("info", format!("{name}: the game plays at full volume whatever the volume given (only the pitch is used) unless the player has the Morrowind Code Patch")));
+    }
+    // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling (patch 175; r34.md).
+    if name == "moveworld" && statement_words(code).first().is_some_and(|w| w.text.eq_ignore_ascii_case("z")) {
+        out.push(("info", "MoveWorld Z: the unpatched game moves the speed plus the frame time every frame (so faster at a higher frame rate), not the speed per second, unless the player has the Morrowind Code Patch".to_string()));
     }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
@@ -1896,6 +1900,9 @@ mod tests {
         let a = |body: &str| check_script_full(&format!("begin t\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &lev).into_iter().filter(|f| f.2.contains("levelled list")).count();
         assert_eq!(a("player->AddItem random_gold 1"), 1);
         assert_eq!(a("player->AddItem gold_001 1"), 0);
+        // MoveWorld on Z only.
+        assert_eq!(said("MoveWorld Z 50").len(), 1);
+        assert_eq!(said("MoveWorld X 50").len(), 0);
         // SetAngle U/V/W.
         assert_eq!(said("SetAngle W 90").len(), 1);
         assert_eq!(said("SetAngle Z 90").len(), 0);

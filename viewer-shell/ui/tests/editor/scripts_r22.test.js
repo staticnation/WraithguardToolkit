@@ -106,6 +106,22 @@ module.exports = async (t) => {
   learn('psv', 'PlaySoundVP "Heart" 0.25 1.0'); run('psv');
   t.ok(vol === 1, 'PlaySoundVP plays at full volume: ' + vol);
   S.sound = realSound;
+  // GetAngle on an NPC: the reference's own rotation, not the way the AI has turned it; SetAngle sets that own rotation.
+  // MoveWorld on Z: speed + frame time every frame (the unpatched game; the Code Patch's fixes 143 and 175; r34.md).
+  S.actorDefs.set('guard_r34', { tag: 'NPC_' });
+  const gref = { id: 'guard_r34', key: 'g34', pos: [0, 0, 0], rot: [0, 0, 0.5], scale: 1 };
+  const guard = { id: 'guard_r34', key: 'g34', ref: gref };
+  const box = { id: 'crate_r34', key: 'c34', ref: { id: 'crate_r34', key: 'c34', pos: [0, 0, 100], rot: [0, 0, 0], scale: 1 } };
+  const N = v => ({ k: 'num', v }), W = v => ({ k: 'word', v });
+  const call = (self, fn, args) => S.call({ fn, args, ref: null }, { run: { script: 'r34', locals: new Map() }, self });
+  const deg = v => Math.round(v * 1000) / 1000;
+  S.place(guard, { rot: [0, 0, 1.2] });   // the AI has turned it
+  t.ok(deg(S.fn({ name: 'getangle', args: [W('z')] }, { run: { script: 'r34', locals: new Map() }, self: guard })) === deg(0.5 * 180 / Math.PI), 'GetAngle Z on an NPC: as placed, not as turned');
+  call(guard, 'setangle', [W('z'), N(90)]);
+  t.ok(deg(S.fn({ name: 'getangle', args: [W('z')] }, { run: { script: 'r34', locals: new Map() }, self: guard })) === 90, 'after SetAngle: the angle set');
+  S._dt = 0.1; call(box, 'moveworld', [W('z'), N(50)]); call(box, 'moveworld', [W('x'), N(50)]);
+  const bp = S.posOf(box);
+  t.ok(Math.abs(bp[2] - 150.1) < 1e-9 && Math.abs(bp[0] - 5) < 1e-9, 'MoveWorld Z 50 at dt 0.1: +50.1 in one frame; X: +5 ' + bp);
   S.globalRun.clear(); S.frame = realFrame;
   S.frame(0.016);
   t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');

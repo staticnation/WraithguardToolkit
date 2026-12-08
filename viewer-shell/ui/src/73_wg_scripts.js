@@ -524,6 +524,14 @@ const WgScripts={
     const r=this.refOf(t); return r && r.rot? r.rot.slice() : (t && t.base && t.base.rot? t.base.rot.slice() : [0,0,0]);
   },
   axis(a){ return {x:0, y:1, z:2}[String(a).toLowerCase()]; },
+  /** Whether a target is an NPC or creature reference (not the player). */
+  isActorRef(t){ if(!t || t.player) return false; const d=this.actorDefs.get(String(t.id||'').toLowerCase()); return !!d && (d.tag==='NPC_' || d.tag==='CREA'); },
+  /** An actor reference's own rotation, the one the unpatched game's GetAngle reads: a script's SetAngle, else as
+   *  placed. */
+  refRot(t){
+    const k=this._refRot && this._refRot.get(t.key); if(k) return k.slice();
+    const r=this.refOf(t); return r && r.rot? r.rot.slice() : (t.base && t.base.rot? t.base.rot.slice() : null);
+  },
 
   fn(e, ctx){
     const a=e.args.map(x=>this.val(x, ctx)), name=e.name;
@@ -548,7 +556,10 @@ const WgScripts={
       // gives 0..|n|-1; n = 0 is an integer divide fault that kills the script.
       case 'random': { const n=Math.trunc(this.num(a[0])); if(n===0) throw new Error('Random 0: integer divide fault (DIVIDEBYZERO)'); return Math.floor(Math.random()*32768)%Math.abs(n); }
       case 'getpos': { const i=this.axis(a[0]); return i==null? 0 : this.posOf(t)[i]; }
-      case 'getangle': { const i=this.axis(a[0]); return i==null? 0 : this.rotOf(t)[i]*180/Math.PI; }
+      // An NPC's or creature's GetAngle reads the reference's own rotation (as placed, or as a script last set it), not
+      // the way the actor has since turned: the unpatched game (r34.md; the Morrowind Code Patch's fix 143 reads the
+      // actor's live facing).
+      case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=this.isActorRef(t) && this.refRot(t); return (own || this.rotOf(t))[i]*180/Math.PI; }
       case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.pos[i] : r.pos[i]); }
       case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.rot[i] : r.rot[i])*180/Math.PI; }
       case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene; return (sc && sc.cells||[]).some(c=>String(c.name||'').toLowerCase().startsWith(want))? 1 : 0; }
@@ -609,11 +620,14 @@ const WgScripts={
       case 'stopsound': if(t) this.loopStop(t.key+'|'+String(a[0]).toLowerCase()); return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;
       case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); return; }
-      case 'setangle': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]=this.num(a[1])*Math.PI/180; this.place(t, {rot:r}); return; }
+      case 'setangle': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]=this.num(a[1])*Math.PI/180; this.place(t, {rot:r});
+        if(this.isActorRef(t)){ const own=this.refRot(t) || [0,0,0]; own[i]=r[i]; (this._refRot=this._refRot||new Map()).set(t.key, own); } return; }
       case 'move': case 'moveworld': {
         const i=this.axis(a[0]); if(i==null || !t || t.player) return;
         const d=this.num(a[1])*(this._dt||0), p=this.posOf(t);
-        if(fn==='moveworld') p[i]+=d;
+        // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling by it, so Z moves
+        // speed + dt units every frame (r34.md; the Morrowind Code Patch's fix 175). X and Y are per second.
+        if(fn==='moveworld') p[i]+=i===2? this.num(a[1])+(this._dt||0) : d;
         else{ const v=[0,0,0]; v[i]=d; const w=this.local(this.rotOf(t), v); p[0]+=w[0]; p[1]+=w[1]; p[2]+=w[2]; }
         this.place(t, {pos:p}); return;
       }
