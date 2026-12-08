@@ -3681,9 +3681,11 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
    `sdd` (the race, its RADT weight male and female - only the races these NPCs are, once each),
    `actor_race` `uuu` (an NPC's row, its row in `races`, 1 for a woman) and `item_weights` `sd`
    (an item the NPCs and creatures carry, its weight; a weightless one is left out),
-   `actor_boots` `uu` (an NPC's row, the weight class of the first Boots armor it carries: 1
-   Light, 2 Medium, 3 Heavy; none without boots) and `actor_flies` `u` (the rows of the creatures
-   with the Flies flag; r16.md). An actor's
+   `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
+   game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; r27.md 2),
+   `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_guard` `u`
+   (the NPCs of class "guard") and `actor_consts` `uiii` (row, Burden, Feather, change to
+   Strength: an NPC's abilities, r27.md 5). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
@@ -3766,34 +3768,186 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
 /// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
 type SceneActor<'a> = (String, String, Option<&'a [i32; 10]>, &'a [(String, i32)]);
 
+/// The game's numbers for the auto-equip pass (cs-ghidra/r27.md 2), from the load order's GMSTs
+/// with the game's defaults: the slots' weight limits, `iBaseArmorSkill` (30), `fUnarmoredBase1`
+/// (0.1) and `fUnarmoredBase2` (0.065).
+struct EquipRules {
+    settings: editcore::columns::Settings,
+    base_skill: f32,
+    unarmored: [f32; 2],
+}
+
+/// An armor's slot name by its type (AODT's first word), for the weight limits.
+const ARMOR_SLOT_NAMES: [&str; 11] =
+    ["Helmet", "Cuirass", "LeftPauldron", "RightPauldron", "Greaves", "Boots", "LeftGauntlet", "RightGauntlet", "Shield", "LeftBracer", "RightBracer"];
+
+impl EquipRules {
+    fn new(w: &World) -> Self {
+        let mut settings = editcore::columns::settings_from(std::iter::empty());
+        for (name, _) in editcore::columns::DEFAULTS.iter() {
+            if let Some(v) = w.gmst.get(&name.to_ascii_lowercase()) {
+                settings.insert(name.to_string(), *v as f64);
+            }
+        }
+        let g = |name: &str, default: f32| w.gmst.get(&name.to_ascii_lowercase()).copied().unwrap_or(default);
+        EquipRules { settings, base_skill: g("iBaseArmorSkill", 30.0), unarmored: [g("fUnarmoredBase1", 0.1), g("fUnarmoredBase2", 0.065)] }
+    }
+
+    /// The weight class of an armor of this type and weight: 1 Light, 2 Medium, 3 Heavy (by
+    /// editcore's `weight_class`), or 0 for a weightless piece or a type with no slot.
+    fn class(&self, kind: u32, weight: f32) -> u8 {
+        let Some(slot) = ARMOR_SLOT_NAMES.get(kind as usize) else { return 0 };
+        if weight <= 0.0 {
+            return 0;
+        }
+        match editcore::columns::weight_class(slot, weight as f64, &self.settings).as_str() {
+            "Light" => 1,
+            "Medium" => 2,
+            "Heavy" => 3,
+            _ => 0,
+        }
+    }
+
+    /// An armor piece's rating for an NPC with these skills: its armor rating times the NPC's
+    /// skill for its weight class (Light Armor 21, Medium 2, Heavy 3) over `iBaseArmorSkill`;
+    /// a weightless piece keeps its raw rating (`ComputeArmorPieceRatingAlt`, 0x4a0fd0).
+    fn rating(&self, kind: u32, weight: f32, raw: i32, skills: &[u8; 27]) -> f32 {
+        let skill = match self.class(kind, weight) {
+            1 => skills[21],
+            2 => skills[2],
+            3 => skills[3],
+            _ => return raw as f32,
+        };
+        raw as f32 * skill as f32 / self.base_skill
+    }
+}
+
 /// The weight class of an armor worn in the Boots slot (1 Light, 2 Medium, 3 Heavy, by
 /// editcore's `weight_class` with the load order's iBootsWeight, fLightMaxMod and fMedMaxMod),
 /// or 0 for anything else. cs-ghidra/r16.md: the game picks the foot sounds by the boots' class.
-fn boots_class(w: &World, item: &str) -> u8 {
-    const BOOTS: u8 = 5;
-    if w.armor_types.get(item) != Some(&BOOTS) {
-        return 0;
-    }
-    let Some(&weight) = w.item_weights.get(item) else { return 0 };
-    let mut settings = editcore::columns::settings_from(std::iter::empty());
-    for (name, _) in editcore::columns::DEFAULTS.iter() {
-        if let Some(v) = w.gmst.get(&name.to_ascii_lowercase()) {
-            settings.insert(name.to_string(), *v as f64);
-        }
-    }
-    match editcore::columns::weight_class("Boots", weight as f64, &settings).as_str() {
-        "Light" => 1,
-        "Medium" => 2,
-        "Heavy" => 3,
+fn boots_class(w: &World, rules: &EquipRules, item: &str) -> u8 {
+    const BOOTS: u32 = 5;
+    match w.npc.wear.get(item) {
+        Some(d) if d.armor && d.kind == BOOTS => rules.class(BOOTS, w.item_weights.get(item).copied().unwrap_or(0.0)),
         _ => 0,
     }
+}
+
+/// What the auto-equip pass leaves on an NPC: each armor slot's `(rating, item id)` (by type
+/// 0 to 8; a bracer is in its gauntlet's slot) and each clothing type's value.
+#[derive(Default)]
+struct Worn<'a> {
+    armor: [Option<(f32, &'a str)>; 9],
+    cloth: [Option<i32>; 10],
+}
+
+/// The game's auto-equip pass (FUN_004d9a20, cs-ghidra/r27.md 2): the NPC's inventory in order,
+/// equipping as it goes.
+/// - Armor: rating (see `EquipRules::rating`) strictly greater than the same-slot armor worn
+///   (0 for none) and greater than Unarmored squared x fUnarmoredBase1 x fUnarmoredBase2.
+///   A tie keeps the first.
+/// - Clothing competes only within its slot, by value, strictly greater.
+/// - Boots and shoes unequip each other, as do a gauntlet and the glove on its hand.
+/// - A beast race skips armor with Head or Foot parts and clothing with Foot parts (a piece
+///   that lists no parts, by its type: helmet, boots, shoes).
+///
+/// `None` for an NPC with no skills in its record (auto-calculated: the game works them out from
+/// its class and level, which is not done here).
+fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcDef, items: &'a [(String, i32)]) -> Option<Worn<'a>> {
+    let skills = npc.skills.as_ref()?;
+    let beast = w.npc.races.get(&npc.race.to_ascii_lowercase()).map(|r| r.beast).unwrap_or(false);
+    let unarmored = skills[17] as f32;
+    let floor = unarmored * unarmored * rules.unarmored[0] * rules.unarmored[1];
+    let mut worn = Worn::default();
+    let has = |d: &viewcore::npc::WearDef, refs: &[u8]| d.parts.iter().any(|p| refs.contains(&p.0));
+    for (item, count) in items {
+        if *count == 0 {
+            continue;
+        }
+        let Some(item) = viewcore::npc::level_item(&w.npc, item, npc.level) else { continue };
+        let Some(d) = w.npc.wear.get(&item.to_ascii_lowercase()) else { continue };
+        if d.armor {
+            let slot = match d.kind {
+                0..=8 => d.kind as usize,
+                9 | 10 => d.kind as usize - 3,
+                _ => continue,
+            };
+            // Part references: 0 head, 1 hair; 15 and 16 the feet.
+            if beast && (has(d, &[0, 1, 15, 16]) || (d.parts.is_empty() && matches!(d.kind, 0 | 5))) {
+                continue;
+            }
+            let weight = w.item_weights.get(&item.to_ascii_lowercase()).copied().unwrap_or(0.0);
+            let rating = rules.rating(d.kind, weight, d.rank, skills);
+            if rating > worn.armor[slot].map(|a| a.0).unwrap_or(0.0) && rating > floor {
+                worn.armor[slot] = Some((rating, item));
+                match slot {
+                    5 => worn.cloth[1] = None, // the boots take off the shoes
+                    6 => worn.cloth[6] = None, // a left gauntlet, the left glove
+                    7 => worn.cloth[5] = None,
+                    _ => {}
+                }
+            }
+        } else if d.clothing && d.kind <= 9 {
+            let kind = d.kind as usize;
+            if beast && (has(d, &[15, 16]) || (d.parts.is_empty() && kind == 1)) {
+                continue;
+            }
+            if worn.cloth[kind].map(|v| d.rank > v).unwrap_or(true) {
+                worn.cloth[kind] = Some(d.rank);
+                match kind {
+                    1 => worn.armor[5] = None, // the shoes take off the boots
+                    6 => worn.armor[6] = None,
+                    5 => worn.armor[7] = None,
+                    _ => {}
+                }
+            }
+        }
+    }
+    Some(worn)
+}
+
+/// The boots class (0 bare or in shoes, 1 to 3) the auto-equip pass leaves an NPC in; `None` for
+/// an NPC with no skills (the caller then takes the first boots).
+fn equip_boots_class(w: &World, rules: &EquipRules, npc: &viewcore::npc::NpcDef, items: &[(String, i32)]) -> Option<u8> {
+    let worn = auto_equip(w, rules, npc, items)?;
+    Some(worn.armor[5].map(|(_, id)| boots_class(w, rules, &id.to_ascii_lowercase())).unwrap_or(0))
+}
+
+/// An NPC's constant effects from its abilities (and its race's): `(Burden, Feather, change to
+/// Strength)`, the magnitudes summed, each ability counted once. The change to Strength is
+/// Fortify Attribute less Drain Attribute on attribute 0. The magnitude is the effect's low end
+/// (an ability's effects are fixed in the base game). Not here: enchanted worn items and the
+/// effects of spells in force; a creature's abilities (its record is not read).
+fn constant_effects(w: &World, npc: &viewcore::npc::NpcDef) -> (i32, i32, i32) {
+    let race = w.npc.races.get(&npc.race.to_ascii_lowercase());
+    let mut seen = std::collections::HashSet::new();
+    let (mut burden, mut feather, mut strength) = (0, 0, 0);
+    for spell in npc.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter())) {
+        let k = spell.to_ascii_lowercase();
+        if !seen.insert(k.clone()) {
+            continue;
+        }
+        for [id, attr, low, _] in w.npc.abilities.get(&k).into_iter().flatten() {
+            match (id, attr) {
+                (7, _) => burden += low,
+                (8, _) => feather += low,
+                (79, 0) => strength += low,
+                (17, 0) => strength -= low,
+                _ => {}
+            }
+        }
+    }
+    (burden, feather, strength)
 }
 
 /// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`,
 /// and for what it sounds and fights like: `actor_boots` and `actor_flies` (see there). A race
 /// or item the load order has no weight for is left out, so the page divides by nothing and
-/// counts nothing for it. The boots are the first Boots armor in the NPC's inventory: the rule
-/// the game equips by is not known (a stocked actor's own choice at load), so that is a stand-in.
+/// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
+/// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (auto-calculated) takes the
+/// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
+/// id is "guard" (case-insensitive) and `actor_consts` `uiii` (row, Burden, Feather, change to
+/// Strength) the constant effects of an NPC's abilities (`constant_effects`).
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -3839,15 +3993,44 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (item, x) in &weights {
         tb.s(item).d(*x as f64);
     }
+    let rules = EquipRules::new(w);
     let boots: Vec<(usize, u8)> = actors
         .iter()
         .enumerate()
         .filter(|(_, a)| a.1 == "NPC_")
-        .filter_map(|(row, a)| a.3.iter().filter(|(_, n)| *n != 0).map(|(item, _)| boots_class(w, item)).find(|c| *c > 0).map(|c| (row, c)))
+        .filter_map(|(row, a)| {
+            let first = || a.3.iter().filter(|(_, n)| *n != 0).map(|(item, _)| boots_class(w, &rules, item)).find(|c| *c > 0);
+            let c = match w.npc.npcs.get(&a.0) {
+                Some(n) => equip_boots_class(w, &rules, n, a.3).or_else(first),
+                None => first(),
+            };
+            c.filter(|c| *c > 0).map(|c| (row, c))
+        })
         .collect();
     tb.table("actor_boots", "uu", boots.len());
     for (row, c) in &boots {
         tb.u(*row as u64).u(*c as u64);
+    }
+    let guards: Vec<usize> = actors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.1 == "NPC_" && w.npc.npcs.get(&a.0).is_some_and(|n| n.class.eq_ignore_ascii_case("guard")))
+        .map(|(row, _)| row)
+        .collect();
+    tb.table("actor_guard", "u", guards.len());
+    for row in &guards {
+        tb.u(*row as u64);
+    }
+    let consts: Vec<(usize, (i32, i32, i32))> = actors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.1 == "NPC_")
+        .filter_map(|(row, a)| w.npc.npcs.get(&a.0).map(|n| (row, constant_effects(w, n))))
+        .filter(|(_, c)| *c != (0, 0, 0))
+        .collect();
+    tb.table("actor_consts", "uiii", consts.len());
+    for (row, (b, f, st)) in &consts {
+        tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64);
     }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
@@ -5176,14 +5359,15 @@ mod actor_body_tests {
         assert!(matches!(table(&t, "item_weights").rows[0][1], Val::D(_)));
     }
 
-    /* The boots an NPC wears sound its steps (r16.md): the class of the first Boots armor it
-       carries by the Boots slot's limits (iBootsWeight 20: Light to 12, Medium to 18), nothing
-       for other armor or an NPC with none; a creature's Flies flag rides along by row. */
+    /* The boots an NPC wears sound its steps (r16.md): the class by the Boots slot's limits
+       (iBootsWeight 20: Light to 12, Medium to 18), nothing for other armor or an NPC with none;
+       a creature's Flies flag rides along by row. These NPCs have no record with skills
+       (auto-calculated), so the stand-in is the first Boots armor they carry. */
     #[test]
     fn an_npc_s_boots_class_and_a_creature_s_flies_flag_are_sent() {
         let mut w = World::default();
-        for (id, ty, x) in [("cuirass", 1u8, 5.0f32), ("slippers", 5, 4.0), ("chain_boots", 5, 15.0), ("iron_boots", 5, 30.0), ("light_boots", 5, 12.0)] {
-            w.armor_types.insert(id.into(), ty);
+        for (id, ty, x) in [("cuirass", 1u32, 5.0f32), ("slippers", 5, 4.0), ("chain_boots", 5, 15.0), ("iron_boots", 5, 30.0), ("light_boots", 5, 12.0)] {
+            w.npc.wear.insert(id.into(), viewcore::npc::WearDef { armor: true, kind: ty, rank: 10, ..Default::default() });
             w.item_weights.insert(id.into(), x);
         }
         w.flyers.insert("bat".into());
@@ -5215,13 +5399,199 @@ mod actor_body_tests {
         assert_eq!(table(&t, "actor_boots").rows[1][1].num(), 2.0);
     }
 
+    fn wear(armor: bool, kind: u32, rank: i32, parts: &[u8]) -> viewcore::npc::WearDef {
+        viewcore::npc::WearDef {
+            armor,
+            clothing: !armor,
+            kind,
+            rank,
+            parts: parts.iter().map(|p| (*p, "x".to_string(), String::new())).collect(),
+            ..Default::default()
+        }
+    }
+
+    /// A world with the NPC "ulf", a Nord with these skills (Light 21, Medium 2, Heavy 3,
+    /// Unarmored 17), and some pieces: each (id, record, weight; 0 for none). Boots limits: Light
+    /// to 12, Medium to 18.
+    fn equip_world(skills: Option<[u8; 27]>, beast: bool) -> World {
+        let mut w = World::default();
+        w.npc.races.insert("nord".into(), RaceDef { beast, ..Default::default() });
+        w.npc.npcs.insert("ulf".into(), NpcDef { race: "Nord".into(), skills, ..Default::default() });
+        let feet = [15u8, 16];
+        let pieces = [
+            ("light_boots", wear(true, 5, 40, &feet), 10.0),
+            ("medium_boots", wear(true, 5, 40, &feet), 15.0),
+            ("heavy_boots", wear(true, 5, 40, &feet), 30.0),
+            ("plain_boots", wear(true, 5, 40, &[]), 30.0),
+            ("weak_boots", wear(true, 5, 5, &feet), 30.0),
+            ("ghost_boots", wear(true, 5, 50, &feet), 0.0),
+            ("shoes", wear(false, 1, 10, &feet), 1.0),
+            ("fine_shoes", wear(false, 1, 50, &feet), 1.0),
+            ("gauntlet", wear(true, 6, 40, &[]), 5.0),
+            ("bracer", wear(true, 9, 100, &[]), 1.0),
+            ("glove", wear(false, 6, 10, &[]), 1.0),
+        ];
+        for (id, d, x) in pieces {
+            w.npc.wear.insert(id.into(), d);
+            if x > 0.0 {
+                w.item_weights.insert(id.into(), x);
+            }
+        }
+        w
+    }
+
+    fn skills(light: u8, medium: u8, heavy: u8, unarmored: u8) -> Option<[u8; 27]> {
+        let mut s = [0u8; 27];
+        s[21] = light;
+        s[2] = medium;
+        s[3] = heavy;
+        s[17] = unarmored;
+        Some(s)
+    }
+
+    /// The boots class `ulf` ends up in with these items (id, count), in order.
+    fn boots_of(w: &World, items: &[(&str, i32)]) -> Option<u8> {
+        let items: Vec<(String, i32)> = items.iter().map(|(a, n)| (a.to_string(), *n)).collect();
+        equip_boots_class(w, &EquipRules::new(w), &w.npc.npcs["ulf"], &items)
+    }
+
+    /* The game's sequential pass (r27.md 2): each piece's rating is its armor rating times the NPC's
+       skill for its weight class over iBaseArmorSkill (30), and replaces the worn one only when
+       strictly greater and above the Unarmored floor; a tie keeps the first. */
+    #[test]
+    fn the_auto_equip_pass_picks_boots_by_rating_in_inventory_order() {
+        // Heavy 60 (rating 80), Light 30 (40), Medium 30 (40): the heavy ones win in either order.
+        let w = equip_world(skills(30, 30, 60, 10), false);
+        assert_eq!(boots_of(&w, &[("light_boots", 1), ("heavy_boots", 1)]), Some(3), "a later, better piece replaces");
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1), ("light_boots", 1)]), Some(3), "a later, worse one does not");
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1), ("weak_boots", 1)]), Some(3));
+        assert_eq!(boots_of(&w, &[("light_boots", 1), ("medium_boots", 1)]), Some(1), "a tie (both 40) keeps the first");
+        assert_eq!(boots_of(&w, &[("medium_boots", 1), ("light_boots", 1)]), Some(2));
+        assert_eq!(boots_of(&w, &[("heavy_boots", 0), ("light_boots", -1)]), Some(1), "a count of 0 is not carried; a restock count is");
+        assert_eq!(boots_of(&w, &[]), Some(0), "nothing carried: bare");
+        // A piece without weight keeps its raw rating (50 here): it beats the heavy boots at Heavy 5 (40 x 5 / 30).
+        let w2 = equip_world(skills(30, 30, 5, 10), false);
+        assert_eq!(boots_of(&w2, &[("heavy_boots", 1)]), Some(3));
+        assert_eq!(boots_of(&w2, &[("ghost_boots", 1), ("heavy_boots", 1)]), Some(0), "the weightless one stays: 50 is more than 6.7");
+        // The Unarmored floor: 100 x 100 x 0.1 x 0.065 = 65, above 40 x 30 / 30.
+        let w3 = equip_world(skills(30, 30, 30, 100), false);
+        assert_eq!(boots_of(&w3, &[("light_boots", 1)]), Some(0), "not above the Unarmored floor: not worn");
+        assert_eq!(boots_of(&w3, &[("ghost_boots", 1)]), Some(0));
+    }
+
+    #[test]
+    fn the_game_settings_move_the_auto_equip_numbers() {
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        assert_eq!(boots_of(&w, &[("light_boots", 1)]), Some(1), "40 x 30 / 30 is over the floor 0.65");
+        // iBaseArmorSkill 3000: the rating falls to 0.4, under the floor 0.65.
+        w.gmst.insert("ibasearmorskill".into(), 3000.0);
+        assert_eq!(boots_of(&w, &[("light_boots", 1)]), Some(0));
+        // A bigger fUnarmoredBase1 lifts the floor (10 x 10 x 1 x 0.065 = 6.5) over a rating of 5 x 30 / 30.
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        assert_eq!(boots_of(&w, &[("weak_boots", 1)]), Some(3));
+        w.gmst.insert("funarmoredbase1".into(), 10.0);
+        assert_eq!(boots_of(&w, &[("weak_boots", 1)]), Some(0));
+        // The weight limits: iBootsWeight 40 makes the 30-weight boots Medium (limit 36).
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        w.gmst.insert("ibootsweight".into(), 40.0);
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1)]), Some(2));
+    }
+
+    #[test]
+    fn boots_and_shoes_and_gauntlets_and_gloves_take_each_other_off() {
+        let w = equip_world(skills(30, 30, 30, 10), false);
+        assert_eq!(boots_of(&w, &[("shoes", 1), ("heavy_boots", 1)]), Some(3), "boots over shoes");
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1), ("shoes", 1)]), Some(0), "shoes after boots take them off");
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1), ("shoes", 1), ("light_boots", 1)]), Some(1), "and a later boots, with nothing worn, go on");
+        // Clothing competes by value within its slot: the finer shoes stay.
+        assert_eq!(boots_of(&w, &[("fine_shoes", 1), ("shoes", 1), ("heavy_boots", 1)]), Some(3));
+        let items: Vec<(String, i32)> = [("glove", 1), ("gauntlet", 1)].iter().map(|(a, n)| (a.to_string(), *n)).collect();
+        let rules = EquipRules::new(&w);
+        let worn = auto_equip(&w, &rules, &w.npc.npcs["ulf"], &items).unwrap();
+        assert!(worn.cloth[6].is_none() && worn.armor[6].is_some(), "the gauntlet takes off the left glove");
+        let items: Vec<(String, i32)> = [("gauntlet", 1), ("glove", 1)].iter().map(|(a, n)| (a.to_string(), *n)).collect();
+        let worn = auto_equip(&w, &rules, &w.npc.npcs["ulf"], &items).unwrap();
+        assert!(worn.cloth[6].is_some() && worn.armor[6].is_none(), "and the glove, the gauntlet");
+        // A bracer is in its gauntlet's slot: the better rating (100 x 30 / 30, weight 1: Light) wins.
+        let items: Vec<(String, i32)> = [("gauntlet", 1), ("bracer", 1)].iter().map(|(a, n)| (a.to_string(), *n)).collect();
+        let worn = auto_equip(&w, &rules, &w.npc.npcs["ulf"], &items).unwrap();
+        assert_eq!(worn.armor[6].map(|a| a.1), Some("bracer"));
+    }
+
+    #[test]
+    fn a_beast_race_skips_head_and_foot_pieces() {
+        let w = equip_world(skills(30, 30, 30, 10), true);
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1)]), Some(0), "boots with foot parts");
+        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(0), "boots that list no parts, by their type");
+        let w = equip_world(skills(30, 30, 30, 10), false);
+        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3));
+        // A beast keeps the gauntlet (no head or foot parts).
+        let w = equip_world(skills(30, 30, 30, 10), true);
+        let items = vec![("gauntlet".to_string(), 1)];
+        let worn = auto_equip(&w, &EquipRules::new(&w), &w.npc.npcs["ulf"], &items).unwrap();
+        assert!(worn.armor[6].is_some());
+        // Foot clothing is skipped too: the shoes do not take off a gauntlet-free, boot-free foot, and
+        // the beast's shoes slot stays empty.
+        let items = vec![("shoes".to_string(), 1)];
+        let worn = auto_equip(&w, &EquipRules::new(&w), &w.npc.npcs["ulf"], &items).unwrap();
+        assert!(worn.cloth[1].is_none());
+    }
+
+    #[test]
+    fn an_npc_with_no_skills_takes_the_first_boots_and_the_scene_sends_it() {
+        // The record is auto-calculated (no skills): the first Boots armor, as before.
+        let w = equip_world(None, false);
+        assert_eq!(boots_of(&w, &[("heavy_boots", 1)]), None, "the pass is not run");
+        let items: &'static [(String, i32)] = Box::leak(vec![("shoes".to_string(), 1), ("medium_boots".to_string(), 1), ("heavy_boots".to_string(), 1)].into_boxed_slice());
+        let actors = vec![("ulf".to_string(), "NPC_".to_string(), None, items)];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        assert_eq!(table(&t, "actor_boots").rows[0][1].num(), 2.0);
+        // With skills the pass runs: Heavy 90 makes the heavy boots the better (120 against 40).
+        let w = equip_world(skills(30, 30, 90, 10), false);
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        assert_eq!(table(&t, "actor_boots").rows[0][1].num(), 3.0);
+    }
+
+    /* The guard rule's class (r27.md 4) and the constant effects (r27.md 5) are sent by row. */
+    #[test]
+    fn guards_and_constant_effects_are_sent() {
+        let mut w = World::default();
+        w.npc.races.insert("nord".into(), RaceDef { spells: vec!["Race_Light".into()], ..Default::default() });
+        let npc = |class: &str, spells: &[&str]| NpcDef { race: "Nord".into(), class: class.into(), spells: spells.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+        w.npc.npcs.insert("g1".into(), npc("Guard", &[]));
+        w.npc.npcs.insert("g2".into(), npc("GUARD", &["Feather_a", "feather_A", "Weight_a"]));
+        w.npc.npcs.insert("bard".into(), npc("Bard", &["Str_ab"]));
+        w.npc.npcs.insert("plain".into(), npc("Guardsman", &[]));
+        // [effect, attribute, low, high]
+        w.npc.abilities.insert("feather_a".into(), vec![[8, 0, 30, 30]]);
+        w.npc.abilities.insert("weight_a".into(), vec![[7, 0, 12, 12], [79, 0, 20, 20]]);
+        w.npc.abilities.insert("str_ab".into(), vec![[79, 0, 25, 25], [17, 0, 5, 5], [79, 3, 99, 99]]);
+        w.npc.abilities.insert("race_light".into(), vec![[8, 0, 10, 10]]);
+        let none: &'static [(String, i32)] = &[];
+        let row = |id: &str, tag: &str| (id.to_string(), tag.to_string(), None, none);
+        let actors = vec![row("g1", "NPC_"), row("g2", "NPC_"), row("bard", "NPC_"), row("plain", "NPC_"), row("g1", "CREA")];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let guards: Vec<f64> = table(&t, "actor_guard").rows.iter().map(|r| r[0].num()).collect();
+        assert_eq!(guards, vec![0.0, 1.0], "class id guard in any case; not Guardsman, not a creature");
+        let c: Vec<(f64, f64, f64, f64)> = table(&t, "actor_consts").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
+        // g1: the race's Feather 10; g2: Feather 30 once (listed twice) and the race's 10, Burden 12, Fortify Strength 20;
+        // bard: +25 - 5 on Strength (not the other attribute) and the race's Feather; "plain" has only the race's.
+        assert_eq!(c, vec![(0.0, 0.0, 10.0, 0.0), (1.0, 12.0, 40.0, 20.0), (2.0, 0.0, 10.0, 20.0), (3.0, 0.0, 10.0, 0.0)]);
+    }
+
     #[test]
     fn nothing_known_sends_empty_tables() {
         let w = World::default();
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 

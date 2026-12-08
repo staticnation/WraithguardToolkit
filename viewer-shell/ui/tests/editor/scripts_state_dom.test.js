@@ -162,6 +162,14 @@ module.exports = async (t) => {
   st().querySelector('#wgScrHeadTrack').checked = true; st().querySelector('#wgScrHeadTrack').onchange({ target: st().querySelector('#wgScrHeadTrack') });
   st().querySelector('#wgScrFightNear').checked = false; st().querySelector('#wgScrFightNear').onchange({ target: st().querySelector('#wgScrFightNear') });
   t.ok(AI.headTrack === true && AI.fightNear === false, 'the two settings go to the AI');
+  // The player-status test switches (r27.md 6) go to the AI; Chameleon as the AI keeps it (clamped).
+  AI.playerInvisible = false; AI.playerChameleon = 0; AI.setPlayerInvisible = (v) => { AI.playerInvisible = v; }; AI.setPlayerChameleon = (v) => { AI.playerChameleon = Math.min(100, +v); };
+  S.drawStateNow();
+  st().querySelector('#wgScrPInvis').checked = true; st().querySelector('#wgScrPInvis').onchange({ target: st().querySelector('#wgScrPInvis') });
+  st().querySelector('#wgScrPCham').value = '250'; st().querySelector('#wgScrPCham').onchange({ target: st().querySelector('#wgScrPCham') });
+  t.ok(AI.playerInvisible === true && AI.playerChameleon === 100 && st().querySelector('#wgScrPCham').value === '100', 'Player invisible and Chameleon go to the AI, and the field shows what it kept');
+  t.ok(/fight tests/.test(st().querySelector('#wgScrPInvis').parentNode.title) && /fight tests/.test(st().querySelector('#wgScrPCham').title), 'the tooltips say they model the game\'s tests');
+  delete AI.playerInvisible; delete AI.playerChameleon; delete AI.setPlayerInvisible; delete AI.setPlayerChameleon;
   st().querySelector('#wgScrJId').value = ' New_Quest '; st().querySelector('#wgScrJIx').value = '30'; st().querySelector('#wgScrJSet').onclick();
   t.ok(S.state.journal.get('new_quest') === 30 && /new_quest 30/.test(st().querySelector('.hint').textContent), 'the journal is set and drawn again');
   S.state.journal = new Map();

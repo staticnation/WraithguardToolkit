@@ -350,6 +350,9 @@ function sceneTables(r) {
     // The class of an NPC's boots (`boots`: 1 Light, 2 Medium, 3 Heavy) and the creatures that fly (`flies`).
     ['actor_boots', 'uu', actors.flatMap(([, a], row) => a.boots ? [[row, a.boots]] : [])],
     ['actor_flies', 'u', actors.flatMap(([, a], row) => a.flies ? [[row]] : [])],
+    // An NPC whose class id is "guard" (`guard`) and its abilities' constant effects (`consts`: [Burden, Feather, change to Strength]).
+    ['actor_guard', 'u', actors.flatMap(([, a], row) => a.guard ? [[row]] : [])],
+    ['actor_consts', 'uiii', actors.flatMap(([, a], row) => a.consts ? [[row, ...a.consts]] : [])],
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],
     // Each actor's own AI packages: [kind, args `|`-separated] (commands.rs `actor_packages`).
     ['actor_packages', 'uss', actors.flatMap(([, a], row) => (a.packages || []).map(([kind, args]) => [row, kind, args]))],

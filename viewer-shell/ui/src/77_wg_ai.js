@@ -247,24 +247,28 @@ const WgAI={
     if(enc.stopped) return {walk:1, run:1, swimWalk:1, swimRun:1, stopped:true};
     let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
               : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
-    if(!cr && enc.known) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
+    if(!cr && enc.known && enc.capacity>0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
     if(!cr && +m.weight>0) walk/=+m.weight;
     const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
     const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath;
     return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), stopped:false};
   },
-  /** An actor's burden against its capacity (r16.md 4): capacity = `move.capacity`, else
-   *  fEncumbranceStrMult x `move.strength`; burden = `move.burden`, else the sum of weight x |count|
-   *  over `move.items` (a Map or [[id, count]]) by `move.itemWeight(id)`. `known` when both are;
-   *  `stopped` when burden is above capacity (equal still moves). */
+  /** An actor's burden against its capacity (r16.md 4, r27.md 5): capacity = `move.capacity`, else
+   *  fEncumbranceStrMult x its current Strength: `move.strength` (the record's) plus `move.strengthMod`
+   *  (Fortify less Drain Strength from its abilities), not below 0; burden = `move.burden`, else the sum of
+   *  weight x |count| over `move.items` (a Map or [[id, count]]) by `move.itemWeight(id)`, plus
+   *  `move.burdenMod` (Burden less Feather from its abilities), not below 0. `known` when both are;
+   *  `stopped` when burden is above capacity (equal still moves; a Strength drained to 0 carries nothing). */
   encumbrance(m){
     const g=this.gs.ai; m=m||{};
-    const capacity=+m.capacity>0? +m.capacity : (+m.strength>0? g.fEncumbranceStrMult*m.strength : 0);
+    const base=+m.strength>0? +m.strength : 0, str=base>0? Math.max(0, base+(+m.strengthMod||0)) : 0;
+    const capacity=+m.capacity>0? +m.capacity : g.fEncumbranceStrMult*str;
     let burden=(m.burden!=null && +m.burden>=0)? +m.burden : NaN;
     if(isNaN(burden) && m.items && typeof m.itemWeight==='function'){
       burden=0; for(const [id, n] of (m.items instanceof Map? m.items.entries() : m.items)) burden+=(+m.itemWeight(id)||0)*Math.abs(+n||0);
     }
-    const known=capacity>0 && burden>=0;
+    if(burden>=0) burden=Math.max(0, burden+(+m.burdenMod||0));
+    const known=(capacity>0 || (base>0 && !(+m.capacity>0))) && burden>=0;
     return {capacity, burden: burden>=0? burden : 0, known, stopped: known && burden>capacity};
   },
   swimming(A){
@@ -286,14 +290,17 @@ const WgAI={
    *  (the distance less the vertical separation for a flying or swimming actor), plus
    *  fFightDispMult x (50 - disposition) for an NPC (`disp`: the live disposition, else its base;
    *  unknown is 50, no term). Attacks at 100 (`fightStarts`).
-   *  `x` (all optional, all off unless a caller knows them; the Preview has no werewolves and
-   *  reads no class, so only `vertical` is passed, for a creature that flies or swims, by `startsFight`): `guard` (the actor's class is guard) with
-   *  `werewolf` (the target is one) or `creatureVsNpc` (the target is a creature fighting an NPC):
+   *  `x` (all optional, all off unless a caller knows them; `fightExtras` makes it for the player as the target):
+   *  `invisible` (the target's Invisibility, nonzero) or `chameleon` (its Chameleon, above 74): 0 at once, before the guard
+   *  rule (r27.md 6; the exe's early 100s for an enemy already listed are not modeled, so nothing comes before it);
+   *  `guard` (the actor's class id is "guard") with `werewolf` (the target is a known werewolf: the Global
+   *  `PCKnownWerewolf` is nonzero) or `creatureVsNpc` (the target is a creature whose current enemy is an NPC):
    *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
    *  two, for a flying or swimming actor).
-   *  (Left out: crime and witnesses, the wanted-player guard branch, invisibility/chameleon.) */
+   *  (Left out: crime and witnesses, the wanted-player guard branch.) */
   fightScore(fight, dist, disp, npc, x){
     const g=this.gs.ai, f=+fight||0; x=x||{};
+    if(+x.invisible || +x.chameleon>74) return 0;
     if(npc && x.guard && (x.werewolf || x.creatureVsNpc)) return 100;
     let v=f;
     if(npc && x.werewolf) v+=g.iWereWolfFightMod;
@@ -301,6 +308,53 @@ const WgAI={
     if(v>0) s+=g.iFightDistanceBase-g.fFightDistanceMultiplier*Math.max(0, dist-Math.abs(+x.vertical||0));
     if(npc) s+=g.fFightDispMult*(50-(disp==null? 50 : +disp));
     return s;
+  },
+  /** What `fightScore` is told about a target, for the actor `A` (`actorOf`'s state): `target` is
+   *  `{player:true}` (the default) or another actor's state.
+   *  - `guard`: A's class id is "guard" (`A.guard`, from the engine: its record's class, case-insensitive).
+   *  - Against the player: `werewolf` when the Global `PCKnownWerewolf` is nonzero (a known werewolf: that
+   *    global, not the form flag), and the player status the Preview's two switches stand in for
+   *    (`playerInvisible`, `playerChameleon`; the Preview has no player effects).
+   *  - Against a creature: `creatureVsNpc` when its current enemy (`combat`) is an NPC; the player
+   *    does not count (the exe tells the player's kind from an NPC's). Nothing in the Preview yet scores
+   *    an actor against a creature, so only a caller that does makes use of this.
+   *  - `vertical`, when given. */
+  fightExtras(A, target, vertical){
+    const x={}, S=typeof WgScripts==='object'? WgScripts : null;
+    if(A && A.guard) x.guard=true;
+    if(vertical) x.vertical=vertical;
+    if(!target || target.player || target.key==='player'){
+      const k=S && S.state && S.state.globals && S.state.globals.get('pcknownwerewolf');
+      if(k && +k.v!==0) x.werewolf=true;
+      if(this.playerInvisible) x.invisible=1;
+      if(this.playerChameleon>0) x.chameleon=this.playerChameleon;
+    }else if(target.tag==='CREA' && target.combat && !target.combat.player && S && S.actorOf){
+      const foe=S.actorOf(target.combat, true);
+      if(foe && foe.tag==='NPC_') x.creatureVsNpc=true;
+    }
+    return x;
+  },
+  /** Whether the player cannot be seen as the exe's tests have it (r27.md 6): Invisibility nonzero or
+   *  Chameleon above 74, from the two test switches. The greeting and the fight score both stop. */
+  playerUnseen(){ return !!this.playerInvisible || this.playerChameleon>74; },
+  /* The player's status for the tests (the Preview has no player effects): kept in `wg.aiPlayerInvisible` and
+     `wg.aiPlayerChameleon`, set in the Scripts panel's game state. Chameleon is a percent, 0 to 100. */
+  _pInvis:null, _pCham:null,
+  get playerInvisible(){
+    if(this._pInvis==null){ let v=''; try{ v=localStorage.getItem('wg.aiPlayerInvisible')||''; }catch(_){ } this._pInvis=v==='1'; }
+    return this._pInvis;
+  },
+  setPlayerInvisible(on){
+    this._pInvis=!!on;
+    try{ localStorage.setItem('wg.aiPlayerInvisible', on? '1' : '0'); }catch(_){ }
+  },
+  get playerChameleon(){
+    if(this._pCham==null){ let v=''; try{ v=localStorage.getItem('wg.aiPlayerChameleon')||''; }catch(_){ } this._pCham=Math.max(0, Math.min(100, Math.trunc(+v)||0)); }
+    return this._pCham;
+  },
+  setPlayerChameleon(n){
+    this._pCham=Math.max(0, Math.min(100, Math.trunc(+n)||0));
+    try{ localStorage.setItem('wg.aiPlayerChameleon', String(this._pCham)); }catch(_){ }
   },
   /** Whether an actor starts a fight: score at 100 and the other within 7168 units. */
   fightStarts(fight, dist, disp, npc, x){
@@ -410,19 +464,20 @@ const WgAI={
     if(!this.fightNear || !A || A.dead || A.combat || A.key==='player') return false;
     const fight=(A.rates && A.rates[1])||0, npc=A.tag==='NPC_';
     // A flying or swimming actor's vertical separation is taken off the distance (`fightScore`; r16.md 1c): a creature with the Flies flag (`A.flies`, from its record) or one in deep water.
-    let x=null;
-    if(typeof WgScripts==='object' && A.t && (A.flies || this.swimming(A))){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); x={vertical:p[2]-q[2]}; }
+    let vertical=0;
+    if(typeof WgScripts==='object' && A.t && (A.flies || this.swimming(A))){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); vertical=p[2]-q[2]; }
+    const x=this.fightExtras(A, null, vertical);
     if(!this.fightStarts(fight, d, A.disp, npc, x)) return false;
-    return !this.flees(A, d);
+    return !this.flees(A, d, x);
   },
   /** Whether a fighter runs from a foe `dist` away: its flee score counts at 100 and wins when
-   *  it is higher than its fight score. */
-  flees(A, dist){
+   *  it is higher than its fight score (told `x`, as `fightScore` takes it, when given). */
+  flees(A, dist, x){
     const flee=(A.rates && A.rates[2])||0, max=(A.max && A.max[0])||100;
     if(!flee || !(max>0)) return false;
     const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist);
     if(fs<100) return false;
-    return fs>this.fightScore((A.rates && A.rates[1])||0, dist, A.disp, A.tag==='NPC_');
+    return fs>this.fightScore((A.rates && A.rates[1])||0, dist, A.disp, A.tag==='NPC_', x);
   },
   /** Where a fleeing actor runs first: a random pathgrid node (the exe takes rand % count of
    *  its cell's; here the loaded grid's within a cell's reach of it), or null with none. */
@@ -452,12 +507,13 @@ const WgAI={
    *  starts it does not again until the player has been past twice that distance. For
    *  iGreetDuration seconds the actor turns to the player, cancelled once the player is past
    *  fGreetDistanceReset. Not for a follow, escort or activate package. True while it greets (a
-   *  wanderer stands for it). Not known to the Preview, so left out: the player's invisibility
-   *  and Chameleon above 74. */
+   *  wanderer stands for it). Not while the player is unseen (Invisibility nonzero or Chameleon above 74,
+   *  r8.md and r27.md 6: `playerUnseen`, the Preview's two switches): no greeting starts and one under way ends. */
   greet(A, dt){
     const hello=(A.rates && A.rates[0])||0, S=WgScripts, g=this.gs.ai;
     if(!hello || A.key==='player') return false;
     const gr=A._greet||(A._greet={armed:true, left:0});
+    if(this.playerUnseen()){ gr.left=0; return false; }
     if(A.ai && !A.ai.done && ['follow', 'escort', 'activate'].includes(A.ai.kind)){ gr.left=0; return false; }
     const p=S.posOf(A.t), pl=S.posOf({player:true}), d=Math.hypot(pl[0]-p[0], pl[1]-p[1], pl[2]-p[2]);
     const reach=hello*g.iGreetDistanceMultiplier;

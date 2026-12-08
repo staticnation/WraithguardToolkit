@@ -27,10 +27,20 @@ pub fn atmosphere_json_with(order_file: &std::path::Path, vfs: &crate::vfs::Vfs,
 /// The `[Weather]` keys the page's `timing` reads that Gardenfell's `ini_json_with` does not
 /// send: (JSON name, ini key). Sent only when the ini has a numeric value; absent means the
 /// page's own defaults (1.0 and 0.8, r20).
-const EXTRA_TIMING: [(&str, &str); 2] = [
+const EXTRA_TIMING: [(&str, &str); 3] = [
     ("fogDepthChangeSpeed", "Fog Depth Change Speed"),
     ("sunGlareFaderMax", "Sun Glare Fader Max"),
+    // Degrees (r27 item 3); the page's default is 15.
+    ("sunGlareFaderAngleMax", "Sun Glare Fader Angle Max"),
 ];
+
+/// "r,g,b" (0-255 each, spaces allowed) as the JSON array the page reads; None unless all
+/// three parse. The ini's `Sun Glare Fader Color` (r27 item 3).
+fn parse_rgb(v: &str) -> Option<[u8; 3]> {
+    let mut it = v.split(',').map(|p| p.trim().parse::<u8>());
+    let c = [it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?];
+    it.next().is_none().then_some(c)
+}
 
 /// Adds [`EXTRA_TIMING`] to the `"timing"` object of Gardenfell's ini JSON, read from the same
 /// text with Gardenfell's rules (an openmw.cfg's `fallback=Weather_...` lines converted the same
@@ -44,6 +54,9 @@ fn with_extra_timing(json: String, text: &str, weathers: &[&str]) -> String {
         if let Some(v) = lookup(&w, key).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) {
             add.push_str(&format!(",\"{name}\":{v}"));
         }
+    }
+    if let Some(c) = lookup(&w, "Sun Glare Fader Color").and_then(parse_rgb) {
+        add.push_str(&format!(",\"sunGlareFaderColor\":[{},{},{}]", c[0], c[1], c[2]));
     }
     let marker = "\"timing\":{";
     match (add.is_empty(), json.find(marker)) {
@@ -152,5 +165,26 @@ mod tests {
         assert_eq!(t.get("sunGlareFaderMax").and_then(|v| v.as_f64()), Some(0.25));
         let none = timing_of("openmw.cfg", "fallback=Weather_Sunrise_Time,6\n");
         assert!(none.get("fogDepthChangeSpeed").is_none() && none.get("sunGlareFaderMax").is_none());
+        assert!(none.get("sunGlareFaderAngleMax").is_none() && none.get("sunGlareFaderColor").is_none());
+    }
+
+    #[test]
+    fn glare_fader_angle_and_color_come_through_when_present() {
+        let t = timing_of("Morrowind.ini", "[Weather]\nSun Glare Fader Angle Max=30.0\nSun Glare Fader Color=222, 95,39\n");
+        assert_eq!(t.get("sunGlareFaderAngleMax").and_then(|v| v.as_f64()), Some(30.0));
+        let c = t.get("sunGlareFaderColor").and_then(|v| v.as_arr()).expect("color array");
+        let c: Vec<f64> = c.iter().filter_map(|v| v.as_f64()).collect();
+        assert_eq!(c, vec![222.0, 95.0, 39.0]);
+        let t = timing_of("openmw.cfg", "fallback=Weather_Sun_Glare_Fader_Color,10,20,30\nfallback=Weather_Sun_Glare_Fader_Angle_Max,12.5\n");
+        assert_eq!(t.get("sunGlareFaderAngleMax").and_then(|v| v.as_f64()), Some(12.5));
+        assert!(t.get("sunGlareFaderColor").is_some());
+    }
+
+    #[test]
+    fn glare_fader_color_that_is_not_three_bytes_is_left_out() {
+        for bad in ["1,2", "1,2,3,4", "a,b,c", "300,1,1", ""] {
+            let t = timing_of("Morrowind.ini", &format!("[Weather]\nSunrise Time=6\nSun Glare Fader Color={bad}\n"));
+            assert!(t.get("sunGlareFaderColor").is_none(), "{bad}");
+        }
     }
 }

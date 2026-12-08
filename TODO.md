@@ -16,10 +16,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** `r26.md` (the NoSorter comment near `06_gl.js` 2361: the game's reading of the
-  flag was not found; which boots an NPC wears), `r19.md` (the game's 3 animation slots against OpenMW's 4), `r20.md` (`sunGlare` is not
-  drawn), `r16.md` (Chameleon and invisibility once the Preview has a player state; guard and werewolf states;
-  Feather, Burden and current Strength in the weight stop).
+- **Ghidra notes still to act on:** the CS's and the game's notes r1-r27 are acted on, but for: spells in force and
+  enchanted worn items in an NPC's weight and Strength; creature abilities; the Special animation slot's use
+  (`r27.md`); NiSortAdjustNode's "drawn at once" is approximated by keeping the group together (`r26.md`).
 
 ## Security
 

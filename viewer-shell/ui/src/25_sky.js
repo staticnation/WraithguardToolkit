@@ -177,6 +177,8 @@ const Sky={
          yet (the Rust reader lives in the vendored gardenfell crate); the game's own code
          defaults stand in then. */
       fogDepthChangeSpeed: g('fogDepthChangeSpeed',1), sunGlareFaderMax: g('sunGlareFaderMax',0.8),
+      sunGlareFaderAngleMax: g('sunGlareFaderAngleMax',15),   // degrees (r27 item 3; ini default 15)
+      sunGlareFaderColor: this._glareColor(t.sunGlareFaderColor),
       precipGravity: g('precipGravity',575),   // round 17b: the rain's fall, units a second
       snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
     };
@@ -263,6 +265,30 @@ const Sky={
     const tri=hour<=m? (hour-a)/Math.max(1e-4,m-a) : (b-hour)/Math.max(1e-4,b-m);
     const fader=Math.max(0,Math.min(1,T.sunGlareFaderMax!=null? T.sunGlareFaderMax : 0.8));
     return tri*fader*(glareView==null? 1 : glareView);
+  },
+
+  /* r27 item 3: "Sun Glare Fader Color", sent by the Rust reader as [r,g,b] 0-255 only when the
+     ini has it. Without it the game uses "255,255,255", white (the default string it passes to
+     the ini read in its weather manager, read in Ghidra); "15.0" degrees likewise for the angle. */
+  _glareColor(c){
+    const ok=Array.isArray(c) && c.length===3 && c.every(v=>isFinite(v));
+    return (ok? c.map(v=>Math.max(0,Math.min(255,+v))) : [255,255,255]).map(v=>v/255);
+  },
+  /* The full-screen glare fader's alpha (r27 item 3, UpdateSunPosition): `sunGlare` (Glare
+     View x the sunrise-to-sunset triangle x Sun Glare Fader Max, from `at()`) times
+     max(0, 1 - angle / Sun Glare Fader Angle Max). `angleDeg` is the angle between the
+     camera's view direction and the sun, in degrees. No occlusion test, as in the game. */
+  glareFaderAlpha(sunGlare,angleDeg,angleMaxDeg){
+    const m=(angleMaxDeg>0 && isFinite(angleMaxDeg))? +angleMaxDeg : 15;
+    if(!(sunGlare>0) || !isFinite(angleDeg)) return 0;
+    return sunGlare*Math.max(0,1-Math.max(0,angleDeg)/m);
+  },
+  /* Degrees between two direction vectors (any length). */
+  angleDeg(a,b){
+    const la=Math.hypot(a[0],a[1],a[2]), lb=Math.hypot(b[0],b[1],b[2]);
+    if(!(la>0 && lb>0)) return 180;
+    const d=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(la*lb);
+    return Math.acos(Math.max(-1,Math.min(1,d)))*180/Math.PI;
   },
 
   /* How visible the stars are, 0..1, by the game's rule (r20 section 1, FUN_00440940, high

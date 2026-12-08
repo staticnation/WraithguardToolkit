@@ -3,6 +3,13 @@
 //! MWScript's `PlayGroup` and `LoopGroup` and OpenMW Lua's `openmw.animation` name a
 //! group ("Idle3", "Hit2", "WalkForward"), on the whole body or on some of OpenMW's four
 //! bone groups (lower body, torso, left arm, right arm: legs walking while the arms swing).
+//!
+//! Morrowind.exe has three animation slots, not four: Lower, Upper and Special
+//! (`GUESS_RequestAnimationGroup`, cs-ghidra/r27.md 7). OpenMW's LowerBody is the game's
+//! Lower; Torso and RightArm together are its Upper; LeftArm has no counterpart in the game
+//! (it is OpenMW's own, for casting and blocking). What Special is used for was not read.
+//! So a four-slot spec is OpenMW's, and what reads as the game's own is only these pairings.
+//!
 //! The renderer plays one clip per mesh, the one [`KfSequence::idle`] picks, so a request
 //! is turned into one clip that holds all of them:
 //!
@@ -30,7 +37,9 @@ use crate::nif::{AnimLink, DrawPart, KfData, KfSequence, KfTrack};
 /// The path prefix the page asks a mesh playing named groups by.
 pub const GROUP_PREFIX: &str = "__grp/";
 
-/// OpenMW's bone groups, in the order of a four-slot spec (and of `BLEND_MASK`'s bits).
+/// OpenMW's bone groups, in the order of a four-slot spec (and of `BLEND_MASK`'s bits). The game's
+/// own slots are Lower (LowerBody), Upper (Torso and RightArm together) and Special; LeftArm is
+/// OpenMW's alone (see the module's header).
 pub const BONE_GROUPS: [&str; 4] = ["LowerBody", "Torso", "LeftArm", "RightArm"];
 
 /// One bone group's part of a request: the group (empty: the mesh's idle), the renderer's
@@ -845,5 +854,20 @@ mod tests {
         assert_eq!(sound_keys_over(&[&base, &k], "Walk").len(), 3);
         assert_eq!(sound_keys_over(&[&k, &base], "Walk"), vec![(0.5, SoundKey::Gen(0))]);
         assert_eq!(sound_keys_over(&[&base], "Run"), Vec::new());
+    }
+
+    /* The game has three slots, Lower, Upper and Special; OpenMW's four bone groups map onto them
+       as the header says (cs-ghidra/r27.md 7): LowerBody is Lower, Torso and RightArm together
+       are Upper, LeftArm is OpenMW's own. The spec's four slots keep that order. */
+    #[test]
+    fn the_four_bone_groups_are_openmw_s_and_three_slots_are_the_game_s() {
+        assert_eq!(BONE_GROUPS, ["LowerBody", "Torso", "LeftArm", "RightArm"]);
+        let game_slots = |g: &str| match g {
+            "LowerBody" => "Lower",
+            "Torso" | "RightArm" => "Upper",
+            _ => "",
+        };
+        assert_eq!(BONE_GROUPS.iter().map(|g| game_slots(g)).filter(|s| !s.is_empty()).collect::<std::collections::BTreeSet<_>>().len(), 2);
+        assert_eq!(game_slots("LeftArm"), "", "LeftArm has no counterpart in the game");
     }
 }

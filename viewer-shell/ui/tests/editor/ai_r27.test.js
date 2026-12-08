@@ -1,0 +1,154 @@
+/* r27 (cs-ghidra/r27.md) in the Preview's AI: the guard class and the known-werewolf Global feeding the fight
+   score (4), Invisibility and Chameleon in the fight score and the greeting through the two player-status test
+   switches (6), and Feather, Burden and current Strength in the burden (5). */
+'use strict';
+const { addTables, sceneTables } = require('./harness');
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const UI = path.join(__dirname, '..', '..');
+const src = f => fs.readFileSync(path.join(UI, 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+
+module.exports = async (t) => {
+  const store = new Map();
+  const ref = (id, key, pos) => ({ id, key, pos, rot: [0, 0, 0], scale: 1 });
+  const cells = [{ kind: 'ext', gx: 0, gy: 0, name: '', refs: [ref('guard_b', 'n1', [100, 100, 0]), ref('rat', 'c1', [300, 0, 0]), ref('porter', 'n2', [0, 400, 0])] }];
+  const cam = { tx: 0, ty: 0, tz: 116, dist: 0, el: 0, az: 0 };
+  const ctx = {
+    console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite,
+    performance: { now: () => 0 }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: f => f(), clearTimeout() {},
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) },
+    document: { activeElement: null },
+    $: () => null, escHtml: s => String(s), schedulePreview() {}, toast() {},
+    App: { _scene: { origin: [0, 0], cells }, R: { _uvSecs: 5, groundZ: () => 0, cam, pickables: [] } },
+    WgSound: { place: { on: false } },
+    Engine: { async bytes() { throw new Error('none'); }, async call() { return {}; } },
+  };
+  vm.createContext(ctx);
+  addTables(ctx);
+  vm.runInContext(src('38_wg_cellkey.js') + '\n' + src('73_wg_scripts.js') + '\n' + src('77_wg_ai.js'), ctx);
+  const S = ctx.WgScripts, W = ctx.WgAI;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+  // ---- 1. The fight score: Invisibility and Chameleon (r27.md 6), before the guard rule.
+  t.ok(near(W.fightScore(30, 100, null, true), 49.5), 'no status: unchanged');
+  t.ok(W.fightScore(90, 100, null, true, { invisible: 1 }) === 0, 'an invisible target: 0');
+  t.ok(near(W.fightScore(90, 100, null, true, { invisible: 0, chameleon: 74 }), 90 + 20 - 0.5), 'Chameleon 74 is not above 74');
+  t.ok(W.fightScore(90, 100, null, true, { chameleon: 75 }) === 0, 'Chameleon 75: 0');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, invisible: 1 }) === 0, 'before the guard rule: an invisible werewolf is not fought');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, chameleon: 80 }) === 0, 'nor one in Chameleon');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, chameleon: 50 }) === 100, 'a low Chameleon does not hide it');
+
+  // ---- 2. The player-status switches: kept, clamped.
+  t.ok(W.playerInvisible === false && W.playerChameleon === 0 && !W.playerUnseen(), 'off by default');
+  W.setPlayerInvisible(true);
+  t.ok(store.get('wg.aiPlayerInvisible') === '1' && W.playerInvisible && W.playerUnseen(), 'Invisibility is kept');
+  W.setPlayerInvisible(false);
+  W.setPlayerChameleon(74); t.ok(!W.playerUnseen() && store.get('wg.aiPlayerChameleon') === '74', 'Chameleon 74: seen');
+  W.setPlayerChameleon(75); t.ok(W.playerUnseen(), 'Chameleon 75: unseen');
+  W.setPlayerChameleon(900); t.ok(W.playerChameleon === 100, 'a percent: clamped to 100');
+  W.setPlayerChameleon(-5); t.ok(W.playerChameleon === 0, 'and to 0');
+  W.setPlayerChameleon('x'); t.ok(W.playerChameleon === 0, 'a non-number is 0');
+  W._pInvis = W._pCham = null; store.set('wg.aiPlayerInvisible', '1'); store.set('wg.aiPlayerChameleon', '80');
+  t.ok(W.playerInvisible && W.playerChameleon === 80, 'read back from storage');
+  W.setPlayerInvisible(false); W.setPlayerChameleon(0);
+
+  // ---- 3. What the engine feeds: the guard class, the abilities' constant effects (the scene's tables).
+  const got = S.readScene(ctx.unpackTables(sceneTables({ actors: {
+    guard_b: { tag: 'NPC_', items: [], stats: [100, 100, 100, 5, 40, 40, 30, 0, 50, 30], guard: true, consts: [12, 40, 20] },
+    porter: { tag: 'NPC_', items: [['sack', 10]], stats: [100, 100, 100, 5, 40, 40, 30, 0, 50, 30] },
+    rat: { tag: 'CREA', items: [], stats: [10, 0, 10, 1, 10, 10, 5, 5, 40, -1] },
+  }, itemWeights: { sack: 10 } })));
+  t.ok(got.actors.guard_b.guard === true && got.actors.porter.guard === undefined, 'guard rides by row');
+  t.ok(JSON.stringify(got.actors.guard_b.consts) === '[12,40,20]' && got.actors.porter.consts === undefined, 'constant effects ride by row');
+  for (const [id, d] of Object.entries(got.actors)) S.actorDefs.set(id, d);
+  for (const [id, x] of Object.entries(got.itemWeights)) S.itemWeights.set(id, x);
+  const G = S.actorOf({ key: 'n1', id: 'guard_b' }, true);
+  t.ok(G.guard === true && G.move.burdenMod === -28 && G.move.strengthMod === 20, 'the actor has the guard flag, Burden less Feather and the change to Strength');
+  t.ok(S.actorOf({ key: 'n2', id: 'porter' }, true).guard === false && S.actorOf({ key: 'n2', id: 'porter' }, true).move.burdenMod === 0, 'others have none');
+
+  // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
+  G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight
+  W.setFightNear(true);
+  const P = () => S.state.globals;
+  t.ok(!W.startsFight(G, 141), 'a guard with Fight 0 and no werewolf: no fight');
+  P().set('pcknownwerewolf', { name: 'PCKnownWerewolf', kind: 's', v: 1 });
+  const x = W.fightExtras(G);
+  t.ok(x.guard === true && x.werewolf === true && !x.invisible && !x.chameleon, 'extras: guard and the known-werewolf Global ' + JSON.stringify(x));
+  t.ok(W.startsFight(G, 141), 'a guard fights a known werewolf at once (100)');
+  const N = S.actorOf({ key: 'n2', id: 'porter' }, true);
+  N.tag = 'NPC_'; N.rates = [0, 60, 0, 0];     // 60 + 20 - 0.7: not a guard, but the werewolf mod adds 100
+  t.ok(W.startsFight(N, 141) && !W.fightExtras(N).guard, 'any NPC takes iWereWolfFightMod against a known werewolf');
+  P().get('pcknownwerewolf').v = 0;
+  t.ok(!W.fightExtras(G).werewolf && !W.startsFight(G, 141) && !W.startsFight(N, 141), 'the Global back at 0: no werewolf, no fight');
+  P().get('pcknownwerewolf').v = 1;
+  // Invisibility and Chameleon: no fight on sight; 74 does not hide.
+  W.setPlayerInvisible(true);
+  t.ok(!W.startsFight(G, 141) && !W.startsFight(N, 141), 'an invisible player is not fought');
+  W.setPlayerInvisible(false); W.setPlayerChameleon(75);
+  t.ok(!W.startsFight(G, 141), 'Chameleon 75: not fought');
+  W.setPlayerChameleon(74);
+  t.ok(W.startsFight(G, 141), 'Chameleon 74: fought');
+  W.setPlayerChameleon(0);
+  P().get('pcknownwerewolf').v = 0;
+
+  // ---- 5. A creature's current enemy: the Preview knows it (`combat`), so a guard fights a creature that fights an NPC.
+  const R = S.actorOf({ key: 'c1', id: 'rat' }, true);
+  R.tag = 'CREA';
+  t.ok(!W.fightExtras(G, R).creatureVsNpc, 'a creature with no enemy: no');
+  R.combat = { player: true };
+  t.ok(!W.fightExtras(G, R).creatureVsNpc, 'its enemy the player: no (the player is not an NPC)');
+  R.combat = { key: 'n2', id: 'porter' };
+  t.ok(W.fightExtras(G, R).creatureVsNpc === true, 'its enemy an NPC: yes');
+  t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(G, R)) === 100, 'so the guard scores 100 against it');
+  t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(N, R)) < 100, 'a plain NPC does not');
+  R.combat = null;
+
+  // ---- 6. The greeting stops for an unseen player.
+  const said = []; S.say = (...a) => said.push(a.join('|'));
+  W.onHello = () => {};
+  N.rates = [50, 0, 0, 0]; N.ai = null; N._greet = null;      // reach 500; the player is 400 away
+  t.ok(W.greet(N, 0.1) && said.length === 1, 'seen: it greets');
+  for (let i = 0; i < 40; i++) W.greet(N, 0.1);
+  N._greet = null; said.length = 0;
+  W.setPlayerInvisible(true);
+  t.ok(!W.greet(N, 0.1) && !said.length, 'an invisible player is not greeted');
+  W.setPlayerInvisible(false); W.setPlayerChameleon(75);
+  t.ok(!W.greet(N, 0.1) && !said.length, 'Chameleon 75: not greeted');
+  W.setPlayerChameleon(74);
+  t.ok(W.greet(N, 0.1) && said.length === 1, 'Chameleon 74: greeted');
+  W.setPlayerChameleon(75);
+  t.ok(!W.greet(N, 0.1) && N._greet.left === 0, 'a greeting under way ends when the player turns unseen');
+  W.setPlayerChameleon(0);
+
+  // ---- 7. Burden, Feather and current Strength in the capacity (r27.md 5).
+  const mv = o => Object.assign({ speed: 50, athletics: 50, strength: 40, items: new Map([['a', 10]]), itemWeight: () => 10 }, o);   // burden 100, capacity 200
+  let e = W.encumbrance(mv({}));
+  t.ok(e.burden === 100 && e.capacity === 200 && !e.stopped, 'baseline');
+  e = W.encumbrance(mv({ burdenMod: 80 }));
+  t.ok(e.burden === 180 && !e.stopped, 'Burden adds its magnitude');
+  e = W.encumbrance(mv({ burdenMod: 101 }));
+  t.ok(e.burden === 201 && e.stopped, 'past the capacity it stops');
+  e = W.encumbrance(mv({ burdenMod: -30 }));
+  t.ok(e.burden === 70, 'Feather takes its magnitude off');
+  e = W.encumbrance(mv({ burdenMod: -500 }));
+  t.ok(e.burden === 0 && e.known && !e.stopped, 'never below 0');
+  e = W.encumbrance(mv({ strengthMod: -20 }));
+  t.ok(e.capacity === 100 && !e.stopped, 'drained Strength: capacity by the current one (20 x 5)... 100 is not over 100');
+  e = W.encumbrance(mv({ strengthMod: -21 }));
+  t.ok(e.capacity === 95 && e.stopped, 'and one point more and it is over');
+  e = W.encumbrance(mv({ strengthMod: 20, items: new Map([['a', 14]]) }));
+  t.ok(e.capacity === 300 && e.burden === 140 && !e.stopped, 'Fortify Strength raises it');
+  e = W.encumbrance(mv({ strengthMod: -100 }));
+  t.ok(e.capacity === 0 && e.known && e.stopped, 'Strength drained to 0: it carries nothing');
+  e = W.encumbrance(mv({ strengthMod: -100, items: new Map() }));
+  t.ok(e.known && !e.stopped && W.speeds({ move: mv({ strengthMod: -100, items: new Map() }) }).walk > 1, 'with nothing carried it still moves, with no divide by 0');
+  e = W.encumbrance({ strengthMod: 30, burdenMod: 5 });
+  t.ok(!e.known && e.capacity === 0, 'no Strength or items known: the modifiers do not make it known');
+  t.ok(W.speeds({ move: mv({ burdenMod: 100 }) }).walk < W.speeds({ move: mv({}) }).walk, 'a heavier burden slows the walk');
+  t.ok(W.speeds({ move: mv({ strengthMod: -30 }) }).walk < W.speeds({ move: mv({}) }).walk, 'so does a drained Strength (the burden is the larger share of the capacity)');
+  // The actor from the scene: its Strength 40 + 20 = 60 (capacity 300), burden 0 + (12 - 40) floored at 0.
+  const e2 = W.encumbrance(G.move);
+  t.ok(e2.capacity === 300 && e2.burden === 0, 'the guard: Strength 60 and Feather over its pack ' + JSON.stringify(e2));
+};

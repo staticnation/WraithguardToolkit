@@ -2024,6 +2024,11 @@ void main(){
   vP=vec2(x,y);
   gl_Position=vec4(x,y,0.999999,1.0);
 }`;
+/* r27 item 3: the sun glare fader - one untextured full-screen colour, blended by the caller. */
+const FS_GLARE=`#version 300 es
+precision mediump float;
+uniform vec4 uCol; out vec4 o;
+void main(){ o=uCol; }`;
 const FS_SKY=`#version 300 es
 precision highp float;
 in vec2 vP;
@@ -2368,11 +2373,14 @@ function alphaBlend(part){
   const a=(part&&part.matAlpha!=null)? +part.matAlpha : 1;
   /* Round 18dg: NoSorter (bit 13) with a test - the Bloodmoon trees, the holly, the
      colony houses, 1,007 vanilla shapes at a test of 192 or more. The game keeps these
-     out of its far-to-near sort and draws them among the solid things, blending and
-     testing, depth written; so does the viewport now (`nosort` puts the group in the
+     out of its far-to-near sort and draws them among the solid things, blending (and
+     testing, where the shape has a test), depth written; so does the viewport now (`nosort` puts the group in the
      solid pass with its blend on). Before this they were cut at their own threshold when
      their texture was a stencil and sorted with the foliage when it was a gradient. */
-  if((f&0x2000) && (f&0x200)) return {src, dst, alpha:a, nosort:true};
+  /* r27 item 1 (Morrowind.exe, the alpha accumulator's register method): a blended shape
+     (bit 0, already true here) with NoSorter (bit 13) is refused by the accumulator and
+     drawn at once in the walk. The alpha test (bit 9) plays no part. */
+  if(f&0x2000) return {src, dst, alpha:a, nosort:true};
   /* A material whose alpha is animated is see-through by definition: it is on its way
      from clear to something and back (round 17y). The alpha here is only the resting
      value; `_meshTex` reads the keys each frame. */
@@ -2745,6 +2753,7 @@ class Renderer{
     this.progStaticPaint=this._prog(VS_STATIC_PAINT,FS_STATIC_PAINT);
     this.progArrow=this._prog(VS_ARROW,FS_ARROW);
     this.progSky=this._prog(VS_SKY,FS_SKY);
+    this.progGlare=this._prog(VS_SKY,FS_GLARE);
     // The brush ring compiled into FS_GRASS starts off in both its programs; only the
     // placed-object pass ever turns it on, per frame, and turns it back off.
     for(const pr of [this.progGrass,this.progStatic]){
@@ -10204,6 +10213,25 @@ class Renderer{
     this.drawPlainWater(VP,airOn,fogK);
     drawScene(VP,eye,{phase:'translucent'});
     }   // plain water
+
+    /* r27 item 3: the game's sun glare fader - a full-screen untextured quad in the ini's Sun
+       Glare Fader Color over the finished 3D view, SRC_ALPHA / INV_SRC_ALPHA, under the stepping arrows and
+       the UI overlays below. Behind the same switch as the sky (atmosphere on, not a room), and
+       not while the eye is under the water. The angle is the camera's view direction
+       against the sun's (3D); no occlusion test, as in the game. */
+    if(scat && now && !under && typeof Sky==='object' && now.sunGlare>0){
+      const T=Sky.timing();
+      const fw=[c.tx-eye[0],c.ty-eye[1],c.tz-eye[2]];
+      const al=Sky.glareFaderAlpha(now.sunGlare, Sky.angleDeg(fw,now.sunDir), T.sunGlareFaderAngleMax);
+      if(al>0.0005){
+        const gp=this.progGlare; gl.useProgram(gp.p);
+        gl.uniform4f(gp.u.uCol, T.sunGlareFaderColor[0],T.sunGlareFaderColor[1],T.sunGlareFaderColor[2], Math.min(1,al));
+        gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
+      }
+    }
 
     /* The stepping arrows, last and with the depth buffer cleared under them. They are
        controls rather than scenery: an arrow that disappeared behind a hill would be a

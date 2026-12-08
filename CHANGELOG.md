@@ -559,6 +559,24 @@
   Flies flag is sent with the actor).
 - Gardenfell patch 0033, comments only: the root transform, the detail map's UV set and the `.kf` pairing now say
   what Morrowind.exe does, or that it was not found.
+- **NPCs put on armor and clothing as the game does** (`commands.rs` `auto_equip`, `r27.md`): a pass over the
+  inventory in order; a piece of armor is worn if its rating times the NPC's skill for its weight class, over
+  iBaseArmorSkill, beats the piece already in that slot and the NPC's Unarmored threshold; clothing goes by value
+  within its slot; boots and shoes, and gauntlets and gloves, take each other off; beast races skip head and foot
+  pieces. The foot sounds follow the boots left on. An auto-calculated NPC (no skills here) still takes its first boots.
+- **Guards, werewolves, the player unseen** (`77_wg_ai.js`, `73_wg_scripts.js`): an NPC of class "guard" fights a known
+  werewolf (the Global PCKnownWerewolf) at 100, as the game rules; an invisible target, or one above 74 Chameleon,
+  starts no fight and gets no greeting. The Scripts panel's Game state has **Player invisible** and **Player
+  Chameleon %** to try those rules, since the Preview has no player effects.
+- **Weight and Strength:** an NPC's and its race's abilities add Burden and take off Feather, and Fortify and Drain
+  Strength change its capacity, as the game counts current Strength. Spells in force and enchanted items are not
+  counted.
+- **The sun's glare tints the screen** (`25_sky.js`, `06_gl.js`, `weather.rs`; `r27.md`): as the game draws it, a
+  full-screen wash in Sun Glare Fader Color (white if the ini doesn't say), strongest at midday looking at the sun, gone
+  15 degrees off it (Sun Glare Fader Angle Max), with nothing in the way hiding it. Outdoors, above water.
+- **NoSorter:** a blended shape with the flag is drawn unsorted, with or without an alpha test, as the game's alpha
+  sorter refuses it. The game's 3 animation slots against OpenMW's 4 are written down in `anim.rs`.
+- Gardenfell's `patches/check_series.sh` works in a folder whose path has a space in it.
 
 ### Changed (internal)
 

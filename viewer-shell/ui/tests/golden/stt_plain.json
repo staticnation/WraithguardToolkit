@@ -316,5 +316,92 @@
     ]
    }
   ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Player invisible"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Test switch: the player has Invisibility. Models the game's greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. The Preview has no player effects."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrPInvis",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Invisibility on"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Player Chameleon %"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "id": "wgScrPCham",
+       "max": "100",
+       "min": "0",
+       "step": "1",
+       "style": "width: 60px;",
+       "title": "Test switch: the player's Chameleon magnitude, 0 to 100. Models the game's greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. The Preview has no player effects.",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
  }
 ]

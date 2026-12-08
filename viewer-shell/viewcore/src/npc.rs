@@ -97,6 +97,8 @@ pub struct RaceDef {
     /// Male, female.
     pub height: [f32; 2],
     pub weight: [f32; 2],
+    /// RACE NPCS: its abilities and powers (spell ids), for the constant effects.
+    pub spells: Vec<String>,
 }
 
 /// An NPC_ record: what the figure is built from, and (for the object inspector) who it is.
@@ -119,6 +121,10 @@ pub struct NpcDef {
     pub level: i32,
     /// NPCS: its spells and abilities (a vampire's among them).
     pub spells: Vec<String>,
+    /// NPDT's 27 skills in the record's order (0 Block, 2 Medium Armor, 3 Heavy Armor, 17
+    /// Unarmored, 21 Light Armor...). `None` for an auto-calculated NPC (the short NPDT): the
+    /// game works its skills out from the class and level, which is not done here.
+    pub skills: Option<[u8; 27]>,
 }
 
 /// An ARMO, CLOT, WEAP or LIGH record: its type, how good it is, and the body parts it
@@ -127,6 +133,8 @@ pub struct NpcDef {
 pub struct WearDef {
     pub armor: bool,
     pub weapon: bool,
+    /// A CLOT record (a light that is not a torch has neither flag).
+    pub clothing: bool,
     /// A light that can be carried: a torch.
     pub torch: bool,
     /// AODT's or CTDT's type.
@@ -167,6 +175,11 @@ pub struct NpcTables {
     pub wear: HashMap<String, WearDef>,
     /// LEVI: a leveled item list's entries, (level, item id).
     pub levi: HashMap<String, Vec<(i32, String)>>,
+    /// SPEL: a spell's effects as `[effect id, attribute, magnitude low, magnitude high]`, for
+    /// the abilities only (SPDT type 1: the constant effects) and only the effects whose
+    /// numbers the Preview works with: Burden (7), Feather (8), Drain Attribute (17) and
+    /// Fortify Attribute (79).
+    pub abilities: HashMap<String, Vec<[i32; 4]>>,
     /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
     /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
     pub models: crate::models::Models,
@@ -197,6 +210,9 @@ impl NpcTables {
                 b"LEVI" => {
                     self.levi.remove(&k);
                 }
+                b"SPEL" => {
+                    self.abilities.remove(&k);
+                }
                 _ => {
                     self.wear.remove(&k);
                 }
@@ -207,6 +223,7 @@ impl NpcTables {
         self.npcs.extend(raw.tables.npcs);
         self.wear.extend(raw.tables.wear);
         self.levi.extend(raw.tables.levi);
+        self.abilities.extend(raw.tables.abilities);
     }
 }
 
@@ -219,7 +236,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL")
 }
 
 /// Reads one record of the kinds above into `raw`.
@@ -232,8 +249,10 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut b = BodyPartDef::default();
     let mut r = RaceDef::default();
     let mut n = NpcDef::default();
-    let mut w = WearDef { armor: &tag == b"ARMO", weapon: &tag == b"WEAP", ..Default::default() };
+    let mut w = WearDef { armor: &tag == b"ARMO", weapon: &tag == b"WEAP", clothing: &tag == b"CLOT", ..Default::default() };
     let mut levi: Vec<(i32, String)> = Vec::new();
+    // SPEL: whether it is an ability, and its effects that matter here.
+    let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
     for s in Subs::new(body) {
         match &s.tag {
             b"NAME" => id = cstring(s.data),
@@ -270,8 +289,27 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             b"SCRI" => n.script = cstring(s.data),
             b"FLAG" if s.data.len() >= 4 => n.female = i32le(s.data, 0) & 1 != 0,
             b"NPCO" if s.data.len() >= 36 => n.items.push((i32le(s.data, 0), cstring(&s.data[4..36]))),
-            b"NPCS" => n.spells.push(cstring(s.data)),
-            b"NPDT" if &tag == b"NPC_" && s.data.len() >= 2 => n.level = i16::from_le_bytes([s.data[0], s.data[1]]) as i32,
+            b"NPCS" => {
+                n.spells.push(cstring(s.data));
+                r.spells.push(cstring(s.data));
+            }
+            b"NPDT" if &tag == b"NPC_" && s.data.len() >= 2 => {
+                n.level = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
+                // The full NPDT (52 bytes): level, 8 attributes, 27 skills; the short one is auto-calculated.
+                if s.data.len() >= 52 {
+                    let mut k = [0u8; 27];
+                    k.copy_from_slice(&s.data[10..37]);
+                    n.skills = Some(k);
+                }
+            }
+            // SPEL: DATA's type (1 ability), then each effect: id, skill, attribute, range, area, duration, low, high.
+            b"SPDT" if &tag == b"SPEL" && s.data.len() >= 4 => ability = i32le(s.data, 0) == 1,
+            b"ENAM" if &tag == b"SPEL" && s.data.len() >= 24 => {
+                let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
+                if matches!(id, 7 | 8 | 17 | 79) {
+                    effects.push([id, s.data[3] as i8 as i32, i32le(s.data, 16), i32le(s.data, 20)]);
+                }
+            }
             // WEAP: weight, value, then the type.
             b"WPDT" if s.data.len() >= 10 => {
                 w.rank = i32le(s.data, 4);
@@ -336,6 +374,9 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
         }
         b"LEVI" => {
             raw.tables.levi.insert(k, levi);
+        }
+        b"SPEL" => {
+            raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
         _ => {
             raw.tables.wear.insert(k, w);
@@ -523,7 +564,7 @@ fn choose(t: &NpcTables, npc: &NpcDef, beast: bool) -> [Option<String>; 27] {
 /// A leveled item list as one item: the entry of the highest level the NPC has reached
 /// (the lowest when it has reached none), followed through lists inside lists. The
 /// game rolls this when the NPC is first met; the viewer takes the same pick every time.
-fn level_item<'a>(t: &'a NpcTables, id: &'a str, level: i32) -> Option<&'a str> {
+pub fn level_item<'a>(t: &'a NpcTables, id: &'a str, level: i32) -> Option<&'a str> {
     let mut at = id;
     for _ in 0..8 {
         let Some(list) = t.levi.get(&at.to_ascii_lowercase()) else { return Some(at) };
@@ -839,6 +880,61 @@ mod tests {
         cached(&FILES, old_key, || load(&old, "body.nif").unwrap());
         assert_eq!(cached(&FILES, new_key, || panic!("must be cached")).as_slice(), &[2]);
         assert_eq!(current.as_slice(), &[2]);
+    }
+
+    /* What the auto-equip pass and the constant effects need (cs-ghidra/r27.md 2 and 5): an NPC's
+       27 skills from a full NPDT (none from the short, auto-calculated one), a race's abilities, a
+       clothing record's flag, and an ability's Burden, Feather, Fortify and Drain effects. */
+    #[test]
+    fn skills_abilities_and_the_clothing_flag_are_read() {
+        let rec = |subs: &[(&[u8; 4], Vec<u8>)]| subs.iter().flat_map(|(t, d)| sub(t, d)).collect::<Vec<u8>>();
+        let mut npdt = vec![0u8; 52];
+        npdt[0] = 7;
+        npdt[10 + 17] = 44; // Unarmored
+        npdt[10 + 21] = 60; // Light Armor
+        let mut raw = NpcRaw::default();
+        collect(&mut raw, *b"NPC_", &rec(&[(b"NAME", b"ulf\0".to_vec()), (b"NPDT", npdt), (b"CNAM", b"Guard\0".to_vec())]));
+        collect(&mut raw, *b"NPC_", &rec(&[(b"NAME", b"auto\0".to_vec()), (b"NPDT", vec![0u8; 12])]));
+        let ulf = &raw.tables.npcs["ulf"];
+        assert_eq!((ulf.level, ulf.class.as_str()), (7, "Guard"));
+        let sk = ulf.skills.unwrap();
+        assert_eq!((sk[17], sk[21], sk[2]), (44, 60, 0));
+        assert!(raw.tables.npcs["auto"].skills.is_none());
+
+        collect(&mut raw, *b"RACE", &rec(&[(b"NAME", b"Nord\0".to_vec()), (b"NPCS", b"Frost_Resist\0".to_vec())]));
+        assert_eq!(raw.tables.races["nord"].spells, vec!["Frost_Resist".to_string()]);
+
+        collect(&mut raw, *b"CLOT", &rec(&[(b"NAME", b"shoes\0".to_vec())]));
+        collect(&mut raw, *b"ARMO", &rec(&[(b"NAME", b"cuirass\0".to_vec())]));
+        collect(&mut raw, *b"LIGH", &rec(&[(b"NAME", b"lamp\0".to_vec())]));
+        assert!(raw.tables.wear["shoes"].clothing && !raw.tables.wear["shoes"].armor);
+        assert!(raw.tables.wear["cuirass"].armor && !raw.tables.wear["cuirass"].clothing && !raw.tables.wear["lamp"].clothing);
+
+        // A spell: effect id, skill, attribute, range, area, duration, low, high.
+        let effect = |id: i16, attr: i8, low: i32, high: i32| {
+            let mut d = id.to_le_bytes().to_vec();
+            d.extend([0, attr as u8]);
+            for v in [0, 0, 0, low, high] {
+                d.extend(v.to_le_bytes());
+            }
+            d
+        };
+        let spdt = |kind: i32| [kind, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+        collect(
+            &mut raw,
+            *b"SPEL",
+            &rec(&[(b"NAME", b"weight_a\0".to_vec()), (b"SPDT", spdt(1)), (b"ENAM", effect(7, -1, 12, 12)), (b"ENAM", effect(79, 0, 20, 25)), (b"ENAM", effect(14, 0, 5, 5))]),
+        );
+        collect(&mut raw, *b"SPEL", &rec(&[(b"NAME", b"fire_bolt\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", effect(8, -1, 30, 30))]));
+        assert_eq!(raw.tables.abilities["weight_a"], vec![[7, -1, 12, 12], [79, 0, 20, 25]], "an ability keeps Burden and Fortify Attribute, not Fire Damage");
+        assert!(raw.tables.abilities["fire_bolt"].is_empty(), "a spell that is not an ability has no constant effects");
+        // A later plugin deleting the spell takes it away.
+        let mut t = NpcTables::default();
+        t.merge(raw);
+        let mut gone = NpcRaw::default();
+        gone.deleted.push((*b"SPEL", "weight_a".into()));
+        t.merge(gone);
+        assert!(!t.abilities.contains_key("weight_a") && t.abilities.contains_key("fire_bolt"));
     }
 
     fn sub(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {

@@ -759,11 +759,16 @@ const WgScripts={
         // live inventory, so a burden follows what a script gives or takes. An auto-calculated
         // NPC has no Strength here: its burden is not known and it is never stopped.
         weight:(def && +def.weight>0)? +def.weight : 0, strength:(def && def.stats && +def.stats[4]>0)? +def.stats[4] : 0,
+        // Its abilities' constant effects (r27.md 5): Burden less Feather added to the burden (below 0 is 0), and Fortify
+        // less Drain on Strength, so that capacity is by the current Strength (77_wg_ai.js `encumbrance`).
+        burdenMod:def && def.consts? (def.consts[0]|0)-(def.consts[1]|0) : 0, strengthMod:def && def.consts? def.consts[2]|0 : 0,
         items:def? items : null, itemWeight:def? (id=>this.itemWeights.get(String(id).toLowerCase())||0) : null},
       rates:(def && def.rates)||[0, 0, 0, 0],
       // The class of the boots it wears (0 none, 1 Light, 2 Medium, 3 Heavy: its footsteps,
       // 91_wg_animsound.js) and whether it flies (the fight score's vertical term, 77_wg_ai.js).
-      boots:(def && def.boots)|0, flies:!!(def && def.flies)};
+      boots:(def && def.boots)|0, flies:!!(def && def.flies),
+      // Whether its class id is "guard": the fight score's rule against a werewolf or a creature fighting an NPC (r27.md 4).
+      guard:!!(def && def.guard)};
     this.actors.set(key, A);
     if(!quiet) this.drawState();
     return A;
@@ -1501,7 +1506,8 @@ const WgScripts={
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
-   *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true}},
+   *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true,
+   *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' constant effects)}},
    *  itemWeights:{item: weight}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
@@ -1516,6 +1522,10 @@ const WgScripts={
     // The class of an NPC's boots (1 Light, 2 Medium, 3 Heavy; none: bare) and the creatures that fly (r16.md).
     for(const [row,c] of tb.actor_boots||[]) if(rows[row]) rows[row].boots=c;
     for(const [row] of tb.actor_flies||[]) if(rows[row]) rows[row].flies=true;
+    // An NPC whose class id is "guard" (the fight score's guard rule, r27.md 4) and its abilities' constant effects:
+    // Burden, Feather and the change to Strength (Fortify less Drain; r27.md 5).
+    for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
+    for(const [row,b,f,st] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st];
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).
@@ -1874,6 +1884,9 @@ const WgScripts={
     h.push(wgEl('div',{class:'hint'},[...S.journal].map(([k,v])=>k+' '+v).join(' · ')));
     h.push(row('Fight on sight',wgEl('label',{title:'An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile.'},wgEl('input',{type:'checkbox',id:'wgScrFightNear',checked:typeof WgAI==='object' && WgAI.fightNear}),' by proximity')));
     h.push(row('Head tracking',wgEl('label',{title:'Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does.'},wgEl('input',{type:'checkbox',id:'wgScrHeadTrack',checked:typeof WgAI==='object' && WgAI.headTrack}),' look at the nearest')));
+    // The Preview has no player effects: two switches stand in for them in the game's greeting and fight tests (77_wg_ai.js `playerUnseen`).
+    h.push(row('Player invisible',wgEl('label',{title:'Test switch: the player has Invisibility. Models the game\'s greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. The Preview has no player effects.'},wgEl('input',{type:'checkbox',id:'wgScrPInvis',checked:typeof WgAI==='object' && WgAI.playerInvisible}),' Invisibility on')));
+    h.push(row('Player Chameleon %',wgEl('input',{class:'fld',type:'number',id:'wgScrPCham',min:'0',max:'100',step:'1',value:typeof WgAI==='object'? WgAI.playerChameleon : 0,style:'width:60px',title:'Test switch: the player\'s Chameleon magnitude, 0 to 100. Models the game\'s greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. The Preview has no player effects.'})));
     if(this.topics.size) h.push(row('Topics added',wgEl('span',{class:'hint'},[...this.topics].join(', '))));
     wgSet(box, h);
     this.drawPlayer();
@@ -1881,6 +1894,8 @@ const WgScripts={
     box.querySelector('#wgScrSave').onclick=()=>this.fromSave();
     box.querySelector('#wgScrHeadTrack').onchange=e=>{ if(typeof WgAI==='object') WgAI.setHeadTrack(e.target.checked); };
     box.querySelector('#wgScrFightNear').onchange=e=>{ if(typeof WgAI==='object') WgAI.setFightNear(e.target.checked); };
+    box.querySelector('#wgScrPInvis').onchange=e=>{ if(typeof WgAI==='object') WgAI.setPlayerInvisible(e.target.checked); };
+    box.querySelector('#wgScrPCham').onchange=e=>{ if(typeof WgAI==='object'){ WgAI.setPlayerChameleon(e.target.value); e.target.value=WgAI.playerChameleon; } };
     const drawG=()=>{
       const f=(box.querySelector('#wgScrGF').value||'').toLowerCase();
       const list=[...S.globals.entries()].filter(([k])=>!f || k.includes(f)).sort((a,b)=>a[0]<b[0]?-1:1).slice(0, 200);

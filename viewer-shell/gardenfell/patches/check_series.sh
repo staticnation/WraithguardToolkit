@@ -12,7 +12,11 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/rev"
 ( cd "$here" && tar -c --exclude=./target --exclude=./fixture --exclude=./patches . ) | tar -x -C "$tmp/rev"
 fail=0
-for p in $(ls "$here"/patches/0*.patch | sort -r); do
+# The patch list, one path a line: read with `read -r`, never word-split, so a tree under a
+# folder with a space in its name (`subset sort`) works.
+for p in "$here"/patches/0*.patch; do printf '%s\n' "$p"; done > "$tmp/fwd.list"
+sort -r "$tmp/fwd.list" > "$tmp/rev.list"
+while IFS= read -r p; do
   if ! ( cd "$tmp/rev" && git apply -R --whitespace=nowarn "$p" ) 2>"$tmp/err"; then
     echo "REVERSE FAILS: $(basename "$p")"; sed 's/^/    /' "$tmp/err" | head -5; fail=1; break
   fi
@@ -20,14 +24,14 @@ for p in $(ls "$here"/patches/0*.patch | sort -r); do
   awk '/^\+\+\+ b\//{f=substr($2,3)} /^@@ -0,0 \+/{print f}' "$p" | while read -r f; do
     [ -f "$tmp/rev/$f" ] && [ ! -s "$tmp/rev/$f" ] && rm "$tmp/rev/$f"
   done
-done
-[ $fail = 0 ] && echo "reverse: all $(ls "$here"/patches/0*.patch | wc -l) patches reverse cleanly"
+done < "$tmp/rev.list"
+[ $fail = 0 ] && echo "reverse: all $(wc -l < "$tmp/fwd.list" | tr -d ' ') patches reverse cleanly"
 if [ $fail = 0 ]; then
-  for p in $(ls "$here"/patches/0*.patch | sort); do
+  while IFS= read -r p; do
     if ! ( cd "$tmp/rev" && git apply --whitespace=nowarn "$p" ) 2>"$tmp/err"; then
       echo "FORWARD FAILS: $(basename "$p")"; sed 's/^/    /' "$tmp/err" | head -5; fail=1; break
     fi
-  done
+  done < "$tmp/fwd.list"
   if [ $fail = 0 ] || [ -d "$tmp/rev/crates" ]; then
     d=$(diff -rq "$here" "$tmp/rev" -x patches -x target -x fixture)
     if [ -n "$d" ]; then echo "FORWARD differs from the tree:"; echo "$d"; fail=1
