@@ -4,11 +4,19 @@
 //! group ("Idle3", "Hit2", "WalkForward"), on the whole body or on some of OpenMW's four
 //! bone groups (lower body, torso, left arm, right arm: legs walking while the arms swing).
 //!
-//! Morrowind.exe has three animation slots, not four: Lower, Upper and Special
-//! (`GUESS_RequestAnimationGroup`, cs-ghidra/r27.md 7). OpenMW's LowerBody is the game's
-//! Lower; Torso and RightArm together are its Upper; LeftArm has no counterpart in the game
-//! (it is OpenMW's own, for casting and blocking). What Special is used for was not read.
-//! So a four-slot spec is OpenMW's, and what reads as the game's own is only these pairings.
+//! Morrowind.exe has three animation slots: Lower, Upper and Special
+//! (`GUESS_RequestAnimationGroup`, `SplitSkeletonBodyParts`; cs-ghidra/r28.md 1; the bone-name
+//! lists are at Morrowind.exe 0x788a24, 0x788a68 and 0x788acc). Each slot owns a fixed, disjoint
+//! set of bones and has its own clock; the slots do not override one another, and root motion
+//! comes from Lower. OpenMW's bone groups correspond to them:
+//!
+//! - Lower = LowerBody: Bip01, Pelvis, Spine, the legs and toes, MRT and the tails;
+//! - Upper = Torso + RightArm: Spine1, Spine2, Neck, Head, the right arm and fingers, and Weapon Bone;
+//! - Special = LeftArm: Bip01 L Clavicle, UpperArm, Forearm, Hand and the left fingers.
+//!
+//! So the "four slots against three" difference is only that OpenMW lets Torso and RightArm
+//! take different groups, which the game cannot. "Shield Bone" is in our LeftArm but in none of
+//! the game's three lists (it is ours). Which groups the game plays on Special alone was not found.
 //!
 //! The renderer plays one clip per mesh, the one [`KfSequence::idle`] picks, so a request
 //! is turned into one clip that holds all of them:
@@ -38,8 +46,8 @@ use crate::nif::{AnimLink, DrawPart, KfData, KfSequence, KfTrack};
 pub const GROUP_PREFIX: &str = "__grp/";
 
 /// OpenMW's bone groups, in the order of a four-slot spec (and of `BLEND_MASK`'s bits). The game's
-/// own slots are Lower (LowerBody), Upper (Torso and RightArm together) and Special; LeftArm is
-/// OpenMW's alone (see the module's header).
+/// own slots are Lower (LowerBody), Upper (Torso and RightArm together) and Special (LeftArm);
+/// see the module's header (cs-ghidra/r28.md 1).
 pub const BONE_GROUPS: [&str; 4] = ["LowerBody", "Torso", "LeftArm", "RightArm"];
 
 /// One bone group's part of a request: the group (empty: the mesh's idle), the renderer's
@@ -857,17 +865,21 @@ mod tests {
     }
 
     /* The game has three slots, Lower, Upper and Special; OpenMW's four bone groups map onto them
-       as the header says (cs-ghidra/r27.md 7): LowerBody is Lower, Torso and RightArm together
-       are Upper, LeftArm is OpenMW's own. The spec's four slots keep that order. */
+       as the header says (cs-ghidra/r28.md 1): LowerBody is Lower, Torso and RightArm together
+       are Upper, LeftArm is Special. The spec's four slots keep that order. */
     #[test]
-    fn the_four_bone_groups_are_openmw_s_and_three_slots_are_the_game_s() {
+    fn the_four_bone_groups_map_onto_the_game_s_three_slots() {
         assert_eq!(BONE_GROUPS, ["LowerBody", "Torso", "LeftArm", "RightArm"]);
         let game_slots = |g: &str| match g {
             "LowerBody" => "Lower",
             "Torso" | "RightArm" => "Upper",
+            "LeftArm" => "Special",
             _ => "",
         };
-        assert_eq!(BONE_GROUPS.iter().map(|g| game_slots(g)).filter(|s| !s.is_empty()).collect::<std::collections::BTreeSet<_>>().len(), 2);
-        assert_eq!(game_slots("LeftArm"), "", "LeftArm has no counterpart in the game");
+        assert_eq!(BONE_GROUPS.iter().map(|g| game_slots(g)).collect::<std::collections::BTreeSet<_>>().len(), 3);
+        assert_eq!(game_slots("LeftArm"), "Special");
+        assert_eq!(bone_group("Bip01 L Hand"), 2);
+        assert_eq!(bone_group("Bip01 R Forearm"), 3);
+        assert_eq!(bone_group("Weapon Bone"), 3);
     }
 }

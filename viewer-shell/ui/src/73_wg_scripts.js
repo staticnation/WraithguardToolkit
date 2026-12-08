@@ -53,6 +53,7 @@ const WgScripts={
   // The actors and containers the scripts touch, by ref key ('player' for the player):
   // what each carries, its health, magicka and fatigue, its AI package and its fight.
   actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
+  abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength], for AddSpell / RemoveSpell (r27.md 5)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
 
@@ -672,6 +673,7 @@ const WgScripts={
         A.spells=A.spells||new Set();
         const k=String(a[0]).toLowerCase();
         if(fn==='addspell') A.spells.add(k); else A.spells.delete(k);
+        this.abilityChange(A, k, fn==='addspell');
         did((fn==='addspell'? 'AddSpell ' : 'RemoveSpell ')+a[0]); this.drawState(); return;
       }
       case 'cast': case 'explodespell': {
@@ -745,6 +747,8 @@ const WgScripts={
     const items=new Map(((def && def.items)||[]).filter(([, n])=>n).map(([i, n])=>[i, Math.abs(n)]));
     A={key, id:t.player? 'player' : t.id, tag:t.player? 'NPC_' : def? def.tag : '', t:t.player? {player:true} : t,
       items,
+      // The abilities (SPEL type 1) whose constant effects are in `move.burdenMod` / `strengthMod` (its record's, then AddSpell / RemoveSpell: `abilityChange`).
+      abil:new Set((def && def.abils)||[]),
       hp:st[0], mp:st[1], fp:st[2], max:st.slice(0, 3), ai:null, combat:null, dead:false, attacked:false, _hitT:0,
       // How it fights (its NPDT's level, strength, agility, attack skill and, for a creature,
       // its strongest attack); an auto-calculated NPC and the player: middling numbers.
@@ -1497,6 +1501,16 @@ const WgScripts={
     try{ got=this.readScene(unpackTables(await Engine.bytes('scene_scripts',{ids:[]}))); }catch(_){ return; }
     for(const g of (got && got.globals)||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
   },
+  /** An ability added or removed at run time (AddSpell / RemoveSpell; only abilities, SPEL type 1, are in
+   *  `abilityConsts`): its Burden less Feather and change to Strength join or leave the actor's sums, each ability
+   *  once (one its record already has is not added again, one it does not have is not taken away).
+   *  Spells in force (a Cast) are not worked out. */
+  abilityChange(A, k, on){
+    const c=this.abilityConsts.get(k); if(!c || !A || !A.move || !A.abil || A.abil.has(k)===on) return;
+    if(on) A.abil.add(k); else A.abil.delete(k);
+    const sg=on? 1 : -1;
+    A.move.burdenMod=(A.move.burdenMod||0)+sg*((c[0]|0)-(c[1]|0)); A.move.strengthMod=(A.move.strengthMod||0)+sg*(c[2]|0);
+  },
   /** `dialogue_state_from_save`'s tables (WGTB, commands) as the object its JSON was: {name,
    *  sex, race, class, level, factions, globals:[{name, kind, value}], journal, inventory}. */
   readSave(tb){
@@ -1507,8 +1521,9 @@ const WgScripts={
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
    *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true,
-   *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' constant effects)}},
-   *  itemWeights:{item: weight}}. */
+   *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' and worn enchantments' constant effects; a creature's abilities),
+   *  abils?: [ability ids among them]}},
+   *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength]}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
     for(const [row,item,n] of tb.actor_items||[]) rows[row].items.push([item,n]);
@@ -1526,12 +1541,16 @@ const WgScripts={
     // Burden, Feather and the change to Strength (Fortify less Drain; r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
     for(const [row,b,f,st] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st];
+    // The abilities among them (by row) and every ability's own sums, for AddSpell / RemoveSpell (`abilityChange`).
+    for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
+    const abilityConsts={};
+    for(const [k,b,f,st] of tb.ability_consts||[]) abilityConsts[k]=[b,f,st];
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).
     for(const [row,kind,args] of tb.actor_packages||[]) if(rows[row]) (rows[row].packages=rows[row].packages||[]).push([kind, String(args).split('|')]);
     return {objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights};
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -1556,6 +1575,7 @@ const WgScripts={
     for(const [id, s] of Object.entries(got.objects||{})) this.objScript.set(id, s);
     for(const [id, d] of Object.entries(got.actors||{})) this.actorDefs.set(id, d);
     for(const [id, x] of Object.entries(got.itemWeights||{})) this.itemWeights.set(id, x);
+    for(const [id, x] of Object.entries(got.abilityConsts||{})) this.abilityConsts.set(id, x);
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -1695,7 +1715,7 @@ const WgScripts={
     this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

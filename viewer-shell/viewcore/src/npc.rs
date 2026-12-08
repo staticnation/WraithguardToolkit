@@ -145,6 +145,8 @@ pub struct WearDef {
     pub parts: Vec<(u8, String, String)>,
     /// The item's own mesh: what a shield is drawn with on the arm.
     pub model: String,
+    /// An ARMO, CLOT or WEAP record's enchantment (ENAM), an ENCH id.
+    pub enchant: String,
     /// A light's radius and colour (LHDT), for a carried torch's light.
     pub radius: f32,
     pub colour: [u8; 3],
@@ -180,6 +182,11 @@ pub struct NpcTables {
     /// numbers the Preview works with: Burden (7), Feather (8), Drain Attribute (17) and
     /// Fortify Attribute (79).
     pub abilities: HashMap<String, Vec<[i32; 4]>>,
+    /// ENCH: the effects of a constant-effect enchantment (ENDT type 3), same shape and same
+    /// effects as `abilities`; an enchantment of any other type has none. By lowercased id.
+    pub enchants: HashMap<String, Vec<[i32; 4]>>,
+    /// CREA NPCS: a creature's spells and abilities (ids as written), by lowercased id.
+    pub creature_spells: HashMap<String, Vec<String>>,
     /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
     /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
     pub models: crate::models::Models,
@@ -213,6 +220,12 @@ impl NpcTables {
                 b"SPEL" => {
                     self.abilities.remove(&k);
                 }
+                b"ENCH" => {
+                    self.enchants.remove(&k);
+                }
+                b"CREA" => {
+                    self.creature_spells.remove(&k);
+                }
                 _ => {
                     self.wear.remove(&k);
                 }
@@ -224,6 +237,8 @@ impl NpcTables {
         self.wear.extend(raw.tables.wear);
         self.levi.extend(raw.tables.levi);
         self.abilities.extend(raw.tables.abilities);
+        self.enchants.extend(raw.tables.enchants);
+        self.creature_spells.extend(raw.tables.creature_spells);
     }
 }
 
@@ -236,7 +251,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA")
 }
 
 /// Reads one record of the kinds above into `raw`.
@@ -253,6 +268,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut levi: Vec<(i32, String)> = Vec::new();
     // SPEL: whether it is an ability, and its effects that matter here.
     let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
+    // ENCH: whether it is a constant-effect one (ENDT type 3).
+    let mut constant = false;
     for s in Subs::new(body) {
         match &s.tag {
             b"NAME" => id = cstring(s.data),
@@ -304,7 +321,9 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             }
             // SPEL: DATA's type (1 ability), then each effect: id, skill, attribute, range, area, duration, low, high.
             b"SPDT" if &tag == b"SPEL" && s.data.len() >= 4 => ability = i32le(s.data, 0) == 1,
-            b"ENAM" if &tag == b"SPEL" && s.data.len() >= 24 => {
+            b"ENDT" if &tag == b"ENCH" && s.data.len() >= 4 => constant = i32le(s.data, 0) == 3,
+            b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP") => w.enchant = cstring(s.data),
+            b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
                 if matches!(id, 7 | 8 | 17 | 79) {
                     effects.push([id, s.data[3] as i8 as i32, i32le(s.data, 16), i32le(s.data, 20)]);
@@ -377,6 +396,12 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
         }
         b"SPEL" => {
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
+        }
+        b"ENCH" => {
+            raw.tables.enchants.insert(k, if constant { effects } else { Vec::new() });
+        }
+        b"CREA" => {
+            raw.tables.creature_spells.insert(k, n.spells);
         }
         _ => {
             raw.tables.wear.insert(k, w);
@@ -928,6 +953,17 @@ mod tests {
         collect(&mut raw, *b"SPEL", &rec(&[(b"NAME", b"fire_bolt\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", effect(8, -1, 30, 30))]));
         assert_eq!(raw.tables.abilities["weight_a"], vec![[7, -1, 12, 12], [79, 0, 20, 25]], "an ability keeps Burden and Fortify Attribute, not Fire Damage");
         assert!(raw.tables.abilities["fire_bolt"].is_empty(), "a spell that is not an ability has no constant effects");
+        // An enchantment: only a constant-effect one (ENDT type 3) keeps its effects; an item names it (ENAM).
+        let endt = |kind: i32| [kind, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+        collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"feather_ench\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(8, -1, 50, 50))]));
+        collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"cast_ench\0".to_vec()), (b"ENDT", endt(2)), (b"ENAM", effect(8, -1, 50, 50))]));
+        assert_eq!(raw.tables.enchants["feather_ench"], vec![[8, -1, 50, 50]]);
+        assert!(raw.tables.enchants["cast_ench"].is_empty(), "a cast-when-used enchantment is not a constant effect");
+        collect(&mut raw, *b"ARMO", &rec(&[(b"NAME", b"boot_a\0".to_vec()), (b"ENAM", b"feather_ench\0".to_vec())]));
+        assert_eq!(raw.tables.wear["boot_a"].enchant, "feather_ench");
+        // A creature's spell list.
+        collect(&mut raw, *b"CREA", &rec(&[(b"NAME", b"Ox\0".to_vec()), (b"NPCS", b"weight_a\0".to_vec())]));
+        assert_eq!(raw.tables.creature_spells["ox"], vec!["weight_a".to_string()]);
         // A later plugin deleting the spell takes it away.
         let mut t = NpcTables::default();
         t.merge(raw);

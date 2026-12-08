@@ -35,21 +35,28 @@ module.exports = async (t) => {
   for (const p of [4, 5, 6]) mid[p * 3 + 2] = 500;
   const itex = new Float32Array(16); itex[0] = itex[5] = itex[10] = 1;
   const VP = new Float32Array(16); VP[11] = 1;
-  const draws = (sorts) => {
-    const g = { visInst: P, vis: P, dbase: new Int32Array(P), dinst: new Int32Array(P).fill(1), dpart: Int32Array.from({ length: P }, (_, i) => i) };
-    const G = { clear: [g], itex, sorted: null, partMid: sorts ? mid : ownMid, partOwn: ownMid, partCount: Int32Array.from({ length: P }, (_, i) => 100 + i),
+  /* r28 2 (cs-ghidra/r28.md): the game draws an off group (mode 1) at once in tree order with the
+     solids, so its blended shapes are NoSorter ones (`alphaBlend`), not in the sorted list; a
+     subsort group (mode 2) is drawn before the main sorted pass, its own list (`G.sub`), the group's
+     shapes far to near among themselves. */
+  const draws = (list, ids, sorts) => {
+    const g = { visInst: ids.length, vis: ids.length, dbase: new Int32Array(ids.length), dinst: new Int32Array(ids.length).fill(1), dpart: Int32Array.from(ids) };
+    const G = { clear: [], sub: [], itex, sorted: null, subSorted: null, partMid: sorts ? mid : ownMid, partOwn: ownMid, partCount: Int32Array.from({ length: P }, (_, i) => 100 + i),
                 partOff: new Int32Array(P), sortMode: mode, sortGrp: grp, sortOrd: ord, sortLead: [1, 4], sorts };
-    ctx.Renderer.prototype._sortClear.call({}, G, VP);
-    return Array.from(G.sorted.dcount.subarray(0, G.sorted.draws), c => c - 100);
+    G[list] = [g];
+    const slot = list === 'sub' ? 'subSorted' : 'sorted';
+    ctx.Renderer.prototype._sortClear.call({}, G, VP, list, slot);
+    return Array.from(G[slot].dcount.subarray(0, G[slot].draws), c => c - 100);
   };
-  const got = draws(true).join(',');
-  if (got !== '7,2,3,1,0,5,6,4,8') t.fail('draw order with groups: ' + got + ' (want 7,2,3,1,0,5,6,4,8)');
-  // Without the groups every shape sorts by its own centre, far to near.
-  const flat = draws(false).join(',');
-  const want = own.map((z, i) => [z, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]).join(',');
-  const none = (() => { const m = mode.slice(); mode.fill(0); grp.fill(-1); const r = draws(false).join(','); mode.set(m); return r; })();
-  if (none !== want) t.fail('ordinary shapes: ' + none + ' (want ' + want + ')');
-  if (flat === got) t.fail('the groups changed nothing');
+  const sub = draws('sub', [4, 5, 6], true).join(',');
+  if (sub !== '5,6,4') t.fail('subsort group far to near: ' + sub + ' (want 5,6,4)');
+  // The main sorted pass, with the off group's shapes out of it: ordinary shapes far to near.
+  const main = draws('clear', [0, 7, 8], false).join(',');
+  if (main !== '7,0,8') t.fail('main sorted pass: ' + main + ' (want 7,0,8)');
+  const bl = (m) => ctx.alphaBlend({ alphaFlags: 0x0ed3, sortMode: m, matAlpha: 0.5 });
+  if (!bl(1) || !bl(1).nosort) t.fail('a blended shape under an off node is drawn like a NoSorter one');
+  if (!bl(2) || !bl(2).subsort || bl(2).nosort) t.fail('a blended shape under a subsort node is a subsort one');
+  if (bl(0).nosort || bl(0).subsort) t.fail('an ordinary blended shape is neither');
 
   /* The payload, as the engine writes it (`preview::mesh_bytes`; the Rust test keeps the
      fixture current): parts a and c in one mode-1 group, b ordinary. */

@@ -126,4 +126,9 @@ module.exports = async (t) => {
   run(1, { W: true, J: true });
   t.ok(near(body.walkSt.vz, top * Math.SQRT1_2 - W.GRAVITY * dt), 'moving jump: 0.707 up ' + body.walkSt.vz);
   t.ok(body.fly.vel[0] > vx0 + top * Math.SQRT1_2 - 5 && Math.abs(body.fly.vel[1]) < 1e-6, 'and 0.707 forward, along +x: ' + vx0 + ' -> ' + body.fly.vel[0]);
+
+  // r28 3: the game clamps the fall speed at -4005.5 (settings +0x18). High above the floor, falling fast.
+  body.cam.tz = 100000; body.walkSt.ground = false; body.walkSt.vz = -4000;
+  run(3, {});
+  t.ok(W.TERMINAL_FALL === 4005.5 && near(body.walkSt.vz, -4005.5), 'terminal fall speed: ' + body.walkSt.vz);
 };

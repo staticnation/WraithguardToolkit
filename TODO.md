@@ -16,9 +16,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** the CS's and the game's notes r1-r27 are acted on, but for: spells in force and
-  enchanted worn items in an NPC's weight and Strength; creature abilities; the Special animation slot's use
-  (`r27.md`); NiSortAdjustNode's "drawn at once" is approximated by keeping the group together (`r26.md`).
+- **Ghidra notes still to act on:** notes r1-r28 are acted on, but for: spells in force from Cast and ExplodeSpell in an
+  NPC's weight and Strength; which groups the game plays on its Special (left-arm) slot alone (`r28.md`); an "off"
+  sort group keeps tree order only within a texture batch, and NoSorter shapes draw after the solids, not among them
+  in tree order (`r28.md`).
+- `meshopt-port`'s two oracle tests (and `gardenfell-g7`'s `differential_nif`) read real Morrowind meshes from
+  `ui/tests/fixture/Data Files/meshes`, which the repository does not carry: they fail where that folder is missing.
 
 ## Security
 

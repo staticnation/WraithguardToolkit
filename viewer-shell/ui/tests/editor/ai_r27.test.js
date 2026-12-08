@@ -68,6 +68,24 @@ module.exports = async (t) => {
   t.ok(G.guard === true && G.move.burdenMod === -28 && G.move.strengthMod === 20, 'the actor has the guard flag, Burden less Feather and the change to Strength');
   t.ok(S.actorOf({ key: 'n2', id: 'porter' }, true).guard === false && S.actorOf({ key: 'n2', id: 'porter' }, true).move.burdenMod === 0, 'others have none');
 
+  // ---- 3b. AddSpell / RemoveSpell on an ability at run time: its Burden, Feather and Strength join or leave the sums.
+  const got2 = S.readScene(ctx.unpackTables(sceneTables({ actors: {
+    ox: { tag: 'CREA', items: [], stats: [10, 0, 10, 1, 40, 10, 5, 5, 40, -1], consts: [12, 0, 0], abils: ['weight_a'] },
+  }, abilityConsts: { weight_a: [12, 0, 0], feather_a: [0, 30, 0], str_a: [0, 0, 25] } })));
+  t.ok(got2.abilityConsts.feather_a.join() === '0,30,0' && got2.actors.ox.abils.join() === 'weight_a', 'abilities ride by row and by id');
+  S.actorDefs.set('ox', got2.actors.ox); for (const [k, c] of Object.entries(got2.abilityConsts)) S.abilityConsts.set(k, c);
+  const O = S.actorOf({ key: 'o1', id: 'ox' }, true);
+  t.ok(O.move.burdenMod === 12 && O.move.strengthMod === 0, 'a creature starts with its own ability');
+  S.abilityChange(O, 'feather_a', true); t.ok(O.move.burdenMod === -18, 'AddSpell of a Feather ability: -30');
+  S.abilityChange(O, 'feather_a', true); t.ok(O.move.burdenMod === -18, 'added again: counted once');
+  S.abilityChange(O, 'str_a', true); t.ok(O.move.strengthMod === 25, 'a Strength ability');
+  S.abilityChange(O, 'weight_a', true); t.ok(O.move.burdenMod === -18, 'one its record has: not counted twice');
+  S.abilityChange(O, 'weight_a', false); t.ok(O.move.burdenMod === -30, 'RemoveSpell of the record ability takes it away');
+  S.abilityChange(O, 'feather_a', false); S.abilityChange(O, 'str_a', false); S.abilityChange(O, 'feather_a', false);
+  t.ok(O.move.burdenMod === 0 && O.move.strengthMod === 0, 'removed: back to none, and removing twice takes nothing more');
+  S.abilityChange(O, 'fire_bolt', true); t.ok(O.move.burdenMod === 0 && !O.abil.has('fire_bolt'), 'a spell that is not an ability (not in the table) changes nothing');
+  t.ok(W.encumbrance({ strength: 40, strengthMod: 25, burden: 10, burdenMod: -30 }).burden === 0, 'burden floors at 0');
+
   // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
   G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight
   W.setFightNear(true);

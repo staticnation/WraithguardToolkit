@@ -132,13 +132,17 @@ mod tests {
     }
 
     fn timing_of(order_name: &str, body: &str) -> crate::json::Val {
-        let dir = std::env::temp_dir().join(format!("wg_weather_extra_{}_{}", order_name.replace('.', "_"), std::process::id()));
+        /* A folder of its own per call: the tests run in parallel, and two calls with the same
+        file name shared one folder by name and process, each removing it under the other. */
+        static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("wg_weather_extra_{}_{}_{}", order_name.replace('.', "_"), std::process::id(), n));
         std::fs::create_dir_all(&dir).unwrap();
         let order = dir.join(order_name);
         std::fs::write(&order, body).unwrap();
         let layout = crate::layout::Layout { order_file: order.clone(), ..Default::default() };
         let json = super::atmosphere_json_with(&order, &crate::vfs::Vfs::default(), &layout, &super::ALL_WEATHERS);
-        std::fs::remove_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
         crate::json::parse(&json).unwrap().get("ini").unwrap().get("timing").unwrap().clone()
     }
 

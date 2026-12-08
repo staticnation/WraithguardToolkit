@@ -3834,11 +3834,11 @@ fn boots_class(w: &World, rules: &EquipRules, item: &str) -> u8 {
 }
 
 /// What the auto-equip pass leaves on an NPC: each armor slot's `(rating, item id)` (by type
-/// 0 to 8; a bracer is in its gauntlet's slot) and each clothing type's value.
+/// 0 to 8; a bracer is in its gauntlet's slot) and each clothing type's `(value, item id)`.
 #[derive(Default)]
 struct Worn<'a> {
     armor: [Option<(f32, &'a str)>; 9],
-    cloth: [Option<i32>; 10],
+    cloth: [Option<(i32, &'a str)>; 10],
 }
 
 /// The game's auto-equip pass (FUN_004d9a20, cs-ghidra/r27.md 2): the NPC's inventory in order,
@@ -3892,8 +3892,8 @@ fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
             if beast && (has(d, &[15, 16]) || (d.parts.is_empty() && kind == 1)) {
                 continue;
             }
-            if worn.cloth[kind].map(|v| d.rank > v).unwrap_or(true) {
-                worn.cloth[kind] = Some(d.rank);
+            if worn.cloth[kind].map(|v| d.rank > v.0).unwrap_or(true) {
+                worn.cloth[kind] = Some((d.rank, item));
                 match kind {
                     1 => worn.armor[5] = None, // the shoes take off the boots
                     6 => worn.armor[6] = None,
@@ -3913,31 +3913,64 @@ fn equip_boots_class(w: &World, rules: &EquipRules, npc: &viewcore::npc::NpcDef,
     Some(worn.armor[5].map(|(_, id)| boots_class(w, rules, &id.to_ascii_lowercase())).unwrap_or(0))
 }
 
-/// An NPC's constant effects from its abilities (and its race's): `(Burden, Feather, change to
-/// Strength)`, the magnitudes summed, each ability counted once. The change to Strength is
-/// Fortify Attribute less Drain Attribute on attribute 0. The magnitude is the effect's low end
-/// (an ability's effects are fixed in the base game). Not here: enchanted worn items and the
-/// effects of spells in force; a creature's abilities (its record is not read).
-fn constant_effects(w: &World, npc: &viewcore::npc::NpcDef) -> (i32, i32, i32) {
-    let race = w.npc.races.get(&npc.race.to_ascii_lowercase());
-    let mut seen = std::collections::HashSet::new();
+/// The constant effects of one ability: `(Burden, Feather, change to Strength)`, magnitudes at
+/// the effect's low end. The change to Strength is Fortify Attribute less Drain Attribute on
+/// attribute 0 (Strength).
+fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32) {
     let (mut burden, mut feather, mut strength) = (0, 0, 0);
-    for spell in npc.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter())) {
+    for [id, attr, low, _] in effects {
+        match (id, attr) {
+            (7, _) => burden += low,
+            (8, _) => feather += low,
+            (79, 0) => strength += low,
+            (17, 0) => strength -= low,
+            _ => {}
+        }
+    }
+    (burden, feather, strength)
+}
+
+/// An actor's constant effects: `(Burden, Feather, change to Strength)` summed, and the abilities
+/// (lowercased ids, each once, only those with an effect here) that made part of it.
+/// - Abilities: an NPC's own and its race's, or a creature's own (SPEL type 1; `spells`).
+/// - Worn items: the constant-effect enchantment (ENCH type 3) of each item the auto-equip pass
+///   leaves worn (`worn`: item ids), one per item, as the game applies it while equipped.
+///
+/// The magnitude is the effect's low end (an ability's and an enchantment's effects are fixed in
+/// the base game). Not here: the effects of spells in force, and a worn weapon (the pass does not
+/// pick one).
+fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ((i32, i32, i32), Vec<String>) {
+    let mut seen = std::collections::HashSet::new();
+    let mut abils = Vec::new();
+    let mut sum = (0, 0, 0);
+    let mut add = |(b, f, st): (i32, i32, i32)| {
+        sum = (sum.0 + b, sum.1 + f, sum.2 + st);
+    };
+    for spell in spells {
         let k = spell.to_ascii_lowercase();
         if !seen.insert(k.clone()) {
             continue;
         }
-        for [id, attr, low, _] in w.npc.abilities.get(&k).into_iter().flatten() {
-            match (id, attr) {
-                (7, _) => burden += low,
-                (8, _) => feather += low,
-                (79, 0) => strength += low,
-                (17, 0) => strength -= low,
-                _ => {}
-            }
+        let e = effect_sums(w.npc.abilities.get(&k).map(|v| v.as_slice()).unwrap_or(&[]));
+        if e != (0, 0, 0) {
+            add(e);
+            abils.push(k);
         }
     }
-    (burden, feather, strength)
+    for item in worn {
+        if let Some(d) = w.npc.wear.get(&item.to_ascii_lowercase()).filter(|d| !d.enchant.is_empty()) {
+            add(effect_sums(w.npc.enchants.get(&d.enchant.to_ascii_lowercase()).map(|v| v.as_slice()).unwrap_or(&[])));
+        }
+    }
+    (sum, abils)
+}
+
+/// The ids of the items an NPC's auto-equip pass leaves worn (none for one with no skills).
+fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcDef, items: &'a [(String, i32)]) -> Vec<&'a str> {
+    match auto_equip(w, rules, npc, items) {
+        Some(x) => x.armor.iter().flatten().map(|a| a.1).chain(x.cloth.iter().flatten().map(|c| c.1)).collect(),
+        None => Vec::new(),
+    }
 }
 
 /// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`,
@@ -3947,7 +3980,10 @@ fn constant_effects(w: &World, npc: &viewcore::npc::NpcDef) -> (i32, i32, i32) {
 /// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (auto-calculated) takes the
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
 /// id is "guard" (case-insensitive) and `actor_consts` `uiii` (row, Burden, Feather, change to
-/// Strength) the constant effects of an NPC's abilities (`constant_effects`).
+/// Strength) the constant effects of an NPC's abilities and worn enchantments and a creature's
+/// abilities (`constant_effects`), `actor_abils` `us` (row, ability id) the abilities among
+/// them and `ability_consts` `siii` (ability id, Burden, Feather, change to Strength) every
+/// ability with such an effect (for AddSpell and RemoveSpell at run time).
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -4021,16 +4057,43 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for row in &guards {
         tb.u(*row as u64);
     }
-    let consts: Vec<(usize, (i32, i32, i32))> = actors
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| a.1 == "NPC_")
-        .filter_map(|(row, a)| w.npc.npcs.get(&a.0).map(|n| (row, constant_effects(w, n))))
-        .filter(|(_, c)| *c != (0, 0, 0))
-        .collect();
+    let mut consts: Vec<(usize, (i32, i32, i32))> = Vec::new();
+    let mut abils: Vec<(usize, String)> = Vec::new();
+    for (row, a) in actors.iter().enumerate() {
+        let (sum, ab) = match a.1.as_str() {
+            "NPC_" => match w.npc.npcs.get(&a.0) {
+                Some(n) => {
+                    let race = w.npc.races.get(&n.race.to_ascii_lowercase());
+                    constant_effects(w, n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter())), &worn_items(w, &rules, n, a.3))
+                }
+                None => continue,
+            },
+            "CREA" => match w.npc.creature_spells.get(&a.0) {
+                Some(sp) => constant_effects(w, sp.iter(), &[]),
+                None => continue,
+            },
+            _ => continue,
+        };
+        if sum != (0, 0, 0) {
+            consts.push((row, sum));
+        }
+        abils.extend(ab.into_iter().map(|k| (row, k)));
+    }
     tb.table("actor_consts", "uiii", consts.len());
     for (row, (b, f, st)) in &consts {
         tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64);
+    }
+    // The abilities in each actor's constant effects, and every ability's own sums, for a script's
+    // AddSpell / RemoveSpell at run time.
+    tb.table("actor_abils", "us", abils.len());
+    for (row, k) in &abils {
+        tb.u(*row as u64).s(k);
+    }
+    let ability_sums: std::collections::BTreeMap<&String, (i32, i32, i32)> =
+        w.npc.abilities.iter().map(|(k, v)| (k, effect_sums(v))).filter(|(_, e)| *e != (0, 0, 0)).collect();
+    tb.table("ability_consts", "siii", ability_sums.len());
+    for (k, (b, f, st)) in &ability_sums {
+        tb.s(k).i(*b as i64).i(*f as i64).i(*st as i64);
     }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
@@ -5585,13 +5648,59 @@ mod actor_body_tests {
         assert_eq!(c, vec![(0.0, 0.0, 10.0, 0.0), (1.0, 12.0, 40.0, 20.0), (2.0, 0.0, 10.0, 20.0), (3.0, 0.0, 10.0, 0.0)]);
     }
 
+    /* A constant-effect enchantment on a worn item counts; one on an item the pass leaves in the
+       pack, or of another type, does not. A creature's own abilities count, and every ability's
+       sums are sent for AddSpell / RemoveSpell (r27.md 5). */
+    #[test]
+    fn worn_enchantments_and_creature_abilities_are_summed() {
+        let mut w = equip_world(skills(30, 30, 60, 10), false);
+        let mut with = |id: &str, ench: &str| {
+            let mut d = w.npc.wear[id].clone();
+            d.enchant = ench.into();
+            w.npc.wear.insert(id.into(), d);
+        };
+        with("heavy_boots", "Feather_Ench");
+        with("weak_boots", "feather_ench"); // not worn: the heavy boots beat it
+        with("shoes", "cast_ench"); // shoes the boots take off: not worn
+        with("glove", "str_ench"); // a glove worn: Fortify Strength 20 by its enchantment
+        w.npc.enchants.insert("feather_ench".into(), vec![[8, -1, 50, 60]]);
+        w.npc.enchants.insert("cast_ench".into(), Vec::new());
+        w.npc.enchants.insert("str_ench".into(), vec![[79, 0, 20, 20], [79, 3, 90, 90]]);
+        w.npc.abilities.insert("weight_a".into(), vec![[7, -1, 12, 12]]);
+        w.npc.creature_spells.insert("ox".into(), vec!["Weight_A".into(), "weight_a".into(), "fire_bolt".into()]);
+        w.npc.abilities.insert("fire_bolt".into(), Vec::new());
+        let items: &'static [(String, i32)] =
+            Box::leak(["shoes", "weak_boots", "heavy_boots", "glove"].iter().map(|a| (a.to_string(), 1)).collect::<Vec<_>>().into_boxed_slice());
+        let none: &'static [(String, i32)] = &[];
+        let actors = vec![("ulf".to_string(), "NPC_".to_string(), None, items), ("ox".to_string(), "CREA".to_string(), None, none)];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let c: Vec<(f64, f64, f64, f64)> = table(&t, "actor_consts").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
+        assert_eq!(c, vec![(0.0, 0.0, 50.0, 20.0), (1.0, 12.0, 0.0, 0.0)], "the worn boots' Feather 50 (low end) and the glove's Strength; the ox's Burden 12 once");
+        let a: Vec<(f64, &str)> = table(&t, "actor_abils").rows.iter().map(|r| (r[0].num(), r[1].str())).collect();
+        assert_eq!(a, vec![(1.0, "weight_a")]);
+        let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
+        assert_eq!(k, vec![("weight_a", 12.0)]);
+        // No skills, no pass: nothing is known to be worn.
+        let w2 = {
+            let mut x = equip_world(None, false);
+            x.npc.wear = w.npc.wear.clone();
+            x.npc.enchants = w.npc.enchants.clone();
+            x
+        };
+        let mut tb = Tables::new();
+        actor_body_tables(&w2, &actors[..1], &mut tb);
+        assert!(table(&read(&tb.done()).unwrap(), "actor_consts").rows.is_empty());
+    }
+
     #[test]
     fn nothing_known_sends_empty_tables() {
         let w = World::default();
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 

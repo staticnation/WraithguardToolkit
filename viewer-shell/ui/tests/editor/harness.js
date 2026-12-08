@@ -353,6 +353,9 @@ function sceneTables(r) {
     // An NPC whose class id is "guard" (`guard`) and its abilities' constant effects (`consts`: [Burden, Feather, change to Strength]).
     ['actor_guard', 'u', actors.flatMap(([, a], row) => a.guard ? [[row]] : [])],
     ['actor_consts', 'uiii', actors.flatMap(([, a], row) => a.consts ? [[row, ...a.consts]] : [])],
+    // The abilities among them (`abils`) and every ability's own sums (`abilityConsts`).
+    ['actor_abils', 'us', actors.flatMap(([, a], row) => (a.abils || []).map(k => [row, k]))],
+    ['ability_consts', 'siii', Object.entries(r.abilityConsts || {}).map(([k, c]) => [k, ...c])],
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],
     // Each actor's own AI packages: [kind, args `|`-separated] (commands.rs `actor_packages`).
     ['actor_packages', 'uss', actors.flatMap(([, a], row) => (a.packages || []).map(([kind, args]) => [row, kind, args]))],

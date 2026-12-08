@@ -29,6 +29,10 @@ pub const UNITS_PER_METER: f32 = 64.0;
 /// The game's gravity, units per second squared, downward (-627.2 in the exe).
 pub const GRAVITY: f32 = 627.2;
 
+/// The game's terminal fall speed, units per second: it clamps velocity z at -4005.5 each frame
+/// (physics settings +0x18, `cs-ghidra/r28.md` 3). Reached after 6.39 s of free fall.
+pub const TERMINAL_FALL: f32 = 4005.5;
+
 /// How the drop runs.
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -373,6 +377,12 @@ pub fn drop(statics: &[Static], bodies: &[Body], s: &Settings) -> Outcome {
     while step < max_steps {
         pipeline.step(gravity, &params, &mut islands, &mut broad, &mut narrow, &mut rbs, &mut cols, &mut joints, &mut multi, &mut soft, &mut ccd, &(), &());
         step += 1;
+        for h in handles.iter().flatten() {
+            let v = rbs[*h].linvel();
+            if v.z < -TERMINAL_FALL {
+                rbs[*h].set_linvel(Vector::new(v.x, v.y, -TERMINAL_FALL), false);
+            }
+        }
         if step.is_multiple_of(steps_per_frame) {
             frames.push(pose_of(&rbs));
         }
@@ -498,6 +508,17 @@ mod tests {
         let out = drop(&[], &[b], &s);
         let (z, t) = (out.frames.last().unwrap()[0].0[2], out.seconds);
         assert!((-z - 0.5 * GRAVITY * t * t).abs() < 0.03 * 0.5 * GRAVITY * t * t + 1.0, "fell {z} in {t} s");
+    }
+
+    #[test]
+    fn a_long_fall_stops_at_the_terminal_speed() {
+        // Free fall for 9 s (past the 6.39 s the game takes to reach 4005.5): the last frames move at the cap.
+        let b = Body { key: "b".into(), points: cube(4.0), pos: [0.0, 0.0, 0.0], rot: [0.0; 3], scale: 1.0, vel: [0.0; 3] };
+        let s = Settings { max_seconds: 9.0, hollow: false, fps: 30.0, ..Settings::default() };
+        let out = drop(&[], &[b], &s);
+        let n = out.frames.len();
+        let step = out.frames[n - 2][0].0[2] - out.frames[n - 1][0].0[2];
+        assert!((step * 30.0 - TERMINAL_FALL).abs() < 40.0, "last frame fell at {} units/s", step * 30.0);
     }
 
     #[test]

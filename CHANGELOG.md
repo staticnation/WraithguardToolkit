@@ -577,6 +577,20 @@
 - **NoSorter:** a blended shape with the flag is drawn unsorted, with or without an alpha test, as the game's alpha
   sorter refuses it. The game's 3 animation slots against OpenMW's 4 are written down in `anim.rs`.
 - Gardenfell's `patches/check_series.sh` works in a folder whose path has a space in it.
+- **The game's animation slots are documented right** (`viewcore/src/anim.rs`, `r28.md`): the game's Special slot is
+  the left arm (the left clavicle, arm, hand and fingers); Upper is the spine, neck, head, right arm and weapon bone;
+  Lower the pelvis, legs and tails; the three are separate bone sets with their own clocks, root motion from Lower. So
+  OpenMW's LowerBody, Torso plus RightArm, and LeftArm are the game's three (the note before said LeftArm had none).
+- **NiSortAdjustNode groups are drawn when the game draws them** (`06_gl.js`, `r28.md`): before the sorted blended
+  pass, an "off" group with the NoSorter shapes, a "subsort" group sorted far to near among itself. The page still
+  draws NoSorter shapes after all solids, where the game draws them in tree order among them (labeled as the page's).
+- **A fall stops speeding up at 4005.5 units a second**, the game's cap (`71_wg_walk.js`, `06_gl.js`, physcore).
+- The weather tests no longer share a temporary folder when run in parallel (three failed at random in CI).
+- **Constant effects count wherever the game counts them** (`npc.rs`, `commands.rs`, `73_wg_scripts.js`; `r27.md`): a
+  constant-effect enchantment on an item an NPC ends up wearing adds its Burden, Feather and Strength change, as the
+  game applies it while worn; a creature's own abilities (its spell list) count as an NPC's do; and an ability a script
+  adds or takes away (AddSpell, RemoveSpell) changes the sums while the Preview runs. Spells in force from Cast and
+  ExplodeSpell are not worked out.
 
 ### Changed (internal)
 

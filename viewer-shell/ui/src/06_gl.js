@@ -50,7 +50,7 @@ const VIEW_FOV=48*Math.PI/180, WALK_FOV=60*Math.PI/180;
 /* The first-person body: eye height, a step it climbs, its half-width, and how deep water
    has to be over its feet to swim (OpenMW: fSwimHeightScale 0.9 of a 128-unit body). The
    speeds here are the fallback; `walkBody` (71_wg_walk.js) gives OpenMW's from the stats. */
-const WALK={eye:116, walk:150, run:300, gravity:627.2, jump:400, step:34, radius:29, swim:115};
+const WALK={eye:116, walk:150, run:300, gravity:627.2, jump:400, terminal:4005.5, step:34, radius:29, swim:115};
 /* Round 18fh/18fi: how much faster the WASD flight goes while Shift is held with the right
    button down. The one number to change if the boost feels too little or too much: the
    speed on the bar stays what it is, and this multiplies it for as long as Shift is held.
@@ -2355,7 +2355,16 @@ function rgba4(part){
   part._rgba=out; part._rgbaOf=c; part._rgbaA=a;
   return out;
 }
+/* r28 2 (Morrowind.exe, NiSortAdjustNode Display 0x6de030): a blended shape under a sort-adjust node
+   set to off (1) is drawn at once in tree order with the solids, like a NoSorter shape (`nosort`); under
+   subsort (2) it is drawn at its node's place, before the main sorted pass, far to near within its group
+   (`subsort`, `Renderer._sortClear` on `G.sub`). */
 function alphaBlend(part){
+  const b=alphaBlend0(part);
+  if(b && !b.nosort){ const m=(part&&part.sortMode)|0; if(m===1) b.nosort=true; else if(m===2) b.subsort=true; }
+  return b;
+}
+function alphaBlend0(part){
   const f=(part&&part.alphaFlags)|0;
   if(!(f&1)) return null;
   const src=NIF_BLEND_FACTOR[(f>>1)&15], dst=NIF_BLEND_FACTOR[(f>>5)&15];
@@ -2380,6 +2389,8 @@ function alphaBlend(part){
   /* r27 item 1 (Morrowind.exe, the alpha accumulator's register method): a blended shape
      (bit 0, already true here) with NoSorter (bit 13) is refused by the accumulator and
      drawn at once in the walk. The alpha test (bit 9) plays no part. */
+  /* Where the shape is drawn: the game draws it in tree order among the solids; the page draws the
+     NoSorter groups after the solids, its own choice (see the solid phase, cs-ghidra/r28 2). */
   if(f&0x2000) return {src, dst, alpha:a, nosort:true};
   /* A material whose alpha is animated is see-through by definition: it is on its way
      from clear to something and back (round 17y). The alpha here is only the resting
@@ -4462,7 +4473,7 @@ class Renderer{
   _groupKey(b){
     const id=t=>t? this._texId(t) : 0;
     return [id(b.tex), b.alpha.fn, b.alpha.ref,
-            b.blend? b.blend.src+'|'+b.blend.dst+'|'+b.blend.alpha+(b.blend.nosort? '|ns' : '') : '',
+            b.blend? b.blend.src+'|'+b.blend.dst+'|'+b.blend.alpha+(b.blend.nosort? '|ns' : '')+(b.blend.subsort? '|ss' : '') : '',
             b.drawMode|0, b.unlit?1:0, b.dayNight|0, b.vcolMode==null? 2 : b.vcolMode,
             id(b.detail), id(b.glow), id(b.dark),
             (b.emissive||BLACK3).join(','), (b.diffuse||[1,1,1]).join(','),
@@ -4692,7 +4703,10 @@ class Renderer{
        off (1) or subsort (2) is sorted as its node's group: the whole group takes the depth
        of the group's centre (the middle of its members' box), `partMid` for every member,
        and `_sortClear` keeps its shapes together - by tree order (off) or back to front by
-       their own centres, `partOwn` (subsort). `sortLead` is a group's lowest part id. */
+       their own centres, `partOwn` (subsort). `sortLead` is a group's lowest part id.
+       r28 2: a BLENDED shape of an off group no longer comes here (`alphaBlend` makes it a
+       NoSorter one, drawn with the solids), and a subsort group is sorted in `G.sub`, its own
+       list drawn before the main sorted pass. */
     const partOwn=partMid.slice(), sortMode=new Uint8Array(P), sortGrp=new Int32Array(P).fill(-1), sortOrd=new Int32Array(P);
     const gids=new Map(), sortLead=[];
     for(const [p,s] of parts){
@@ -4736,7 +4750,7 @@ class Renderer{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0);
     const multi=(!this.noMultiDraw && this._mdraw)? this._mdraw : null;
-    this._groups={src:list, vao, bufs, instTex, all, solid:all.filter(g=>!seeThrough(g)), clear:all.filter(g=>seeThrough(g)),
+    this._groups={src:list, vao, bufs, instTex, all, solid:all.filter(g=>!seeThrough(g)), clear:all.filter(g=>seeThrough(g) && !g.blend.subsort), sub:all.filter(g=>g.blend && g.blend.subsort),
                   runBox, runBase, runN, runPart, partCount, partOff, partMid, partSize, partOwn, sortMode, sortGrp, sortOrd, sortLead, sorts:gids.size>0, runs:R, parts:P, inst:ninst,
                   /* Round 18dg: what the far-to-near sort of the see-through instances
                      reads - the instance matrices as uploaded - and what it writes each
@@ -4815,6 +4829,7 @@ class Renderer{
        rejections bought nothing measurable and the sort cost a millisecond of binds. */
     G.order=this.drawOrder(G.solid);
     this._sortClear(G,VP);
+    this._sortClear(G,VP,'sub','subSorted');
   }
   /** Round 18dg: the see-through instances of this view, far to near, as the sub-draws
    *  of the translucent pass.
@@ -4842,11 +4857,13 @@ class Renderer{
    *  distance are drawn group-first rather than by their centres; the game's own order
    *  between those flips as you move anyway. A tree's own clusters span many bins and
    *  keep their order. */
-  _sortClear(G,VP){
+  _sortClear(G,VP,list,slot){
+    list=list||'clear'; slot=slot||'sorted';
+    const L=G[list];
     let total=0;
-    for(const g of G.clear) total+=g.visInst;
-    if(!total){ G.sorted=null; return; }
-    const S=G.sorted && G.sorted.cap>=total? G.sorted : (G.sorted={cap:total,
+    for(const g of L) total+=g.visInst;
+    if(!total){ G[slot]=null; return; }
+    const S=G[slot] && G[slot].cap>=total? G[slot] : (G[slot]={cap:total,
       key:new Float64Array(total), own:new Float32Array(total), grp:new Int32Array(total), inst:new Int32Array(total), part:new Int32Array(total),
       dcount:new Int32Array(total), doff:new Int32Array(total), dinst:new Int32Array(total),
       dbase:new Int32Array(total+4), segs:[], run:[]});
@@ -4867,8 +4884,8 @@ class Renderer{
        double - 52 bits, exact; within a bin the order is the entries', part by part. */
     const BINS=64/Math.LN2, LN16=Math.log(16), M20=1048576, pm=G.partMid;
     let n=0;
-    for(let gi=0;gi<G.clear.length;gi++){
-      const g=G.clear[gi];
+    for(let gi=0;gi<L.length;gi++){
+      const g=L[gi];
       for(let d=0;d<g.vis;d++){
         const base=g.dbase[d], cnt=g.dinst[d], pid=g.dpart[d];
         const cx=pm[pid*3], cy=pm[pid*3+1], cz=pm[pid*3+2];
@@ -4898,7 +4915,7 @@ class Renderer{
     let nd=0, seg=null, lastPart=-1, lastEnd=-1;
     const emit=(i)=>{
       const gi=grp[i], pid=part[i], ii=inst[i];
-      if(!seg || seg.gi!==gi){ seg={gi, g:G.clear[gi], at:nd, len:0, inst:0}; segs.push(seg); lastPart=-1; }
+      if(!seg || seg.gi!==gi){ seg={gi, g:L[gi], at:nd, len:0, inst:0}; segs.push(seg); lastPart=-1; }
       if(lastPart===pid && lastEnd===ii){ din[nd-1]++; lastEnd++; }
       else{ dc[nd]=pc[pid]; dof[nd]=po[pid]; din[nd]=1; dbs[nd]=ii; nd++; seg.len++; lastPart=pid; lastEnd=ii+1; }
       seg.inst++;
@@ -4930,8 +4947,8 @@ class Renderer{
   /** Round 18dg: the see-through groups' instances in `_sortClear`'s order, each
    *  segment's material once, depth written unless the shape's NiZBufferProperty says
    *  test-only. */
-  _drawSorted(pm,G){
-    const S=G.sorted; if(!S || !S.n) return;
+  _drawSorted(pm,G,slot){
+    const S=G[slot||'sorted']; if(!S || !S.n) return;
     const gl=this.gl;
     let zw=null;
     for(const seg of S.segs){
@@ -8227,7 +8244,7 @@ class Renderer{
       if(w.ground && floor!=null){ feet=floor; w.vz=0; }
       else if(floor==null && w.ground){ w.vz=0; }   // nothing loaded under: stand where it is
       else{
-        w.vz-=sp.gravity*dt;
+        w.vz=Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));   // r28 3: the game's terminal fall speed
         feet+=w.vz*dt;
         const under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
         if(under!=null && feet<=under){ feet=under; w.vz=0; w.ground=true; }
@@ -9908,8 +9925,11 @@ class Renderer{
            picture, and this order costs nothing. */
         const pm=this._progM(!!G.multi);
         setup(pm);
-        /* Round 18di: the NoSorter groups after every other solid thing. The game draws
-           them in scene order among the solids, which for a mesh puts a pool's water
+        /* Round 18di: the NoSorter groups after every other solid thing. THE PAGE'S OWN CHOICE, not the
+           game's order (cs-ghidra/r28 2: the game draws a NoSorter shape at once in tree order, mixed with
+           the opaque ones; it differs only for a NoSorter shape that precedes opaque shapes behind it in
+           the file). The game draws them
+           in scene order among the solids, which for a mesh puts a pool's water
            after the pool's bottom; here the groups go by texture, and a water drawn
            before its bottom wrote the depth that then rejected the bottom - Robin's
            wellpod "should be transparent for one". Last, they blend over what they
@@ -9923,6 +9943,14 @@ class Renderer{
           gl.useProgram(pm.p);   // the see-through groups draw through `pm`; its uniforms and shadow still stand
         }
         if(opaqueP) for(const g of G.order) if(ns(g)) this._drawGroup(pm,g,G);
+        /* r28 2: the subsort groups (NiSortAdjustNode mode 2) draw where the game draws them, in the
+           walk and before the main sorted pass below, far to near within each group. */
+        if(clearP && G.sub.length){
+          gl.enable(gl.BLEND);
+          this._drawSorted(pm,G,'subSorted');
+          gl.depthMask(true); gl.disable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        }
         if(clearP && G.clear.length){
           /* Round 18dg: far to near, instance by instance, depth written (see
              `_sortClear`). Until now: group by group in texture order with the depth

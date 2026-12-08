@@ -55,6 +55,7 @@ const WgWalk={
       fMaxFlySpeed:50, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
       fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5},
   GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/r26.md 8); 64 units to the meter
+  TERMINAL_FALL:4005.5,   // units/s: the game clamps fall velocity z here (physics settings +0x18; cs-ghidra/r28.md 3), reached after 6.39 s
   BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
   gm:null, _gmSig:undefined,
   _el:null, _stride:0, _left:false, _sounds:new Map(),
@@ -120,7 +121,7 @@ const WgWalk={
     const s=this.st, g=k=>this.g(k);
     const enc=Math.max(0, +s.encumbrance||0)/100, fat=Math.max(0, Math.min(100, +s.fatigue))/100;
     const speed=+s.speed||0, ath=+s.athletics||0, acro=+s.acrobatics||0;
-    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity:this.GRAVITY, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
+    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity:this.GRAVITY, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
     let walk=g('fMinWalkSpeed')+0.01*speed*(g('fMaxWalkSpeed')-g('fMinWalkSpeed'));
     walk=Math.max(0, walk*(1-g('fEncumberedMoveEffect')*enc));
     const run=walk*(0.01*ath*g('fAthleticsRunBonus')+g('fBaseRunMultiplier'));
@@ -136,7 +137,7 @@ const WgWalk={
     x*=g('fFatigueBase')-g('fFatigueMult')*(1-fat);
     const jumpWalk=(x+this.GRAVITY)/3;
     x=(x*g('fJumpRunMultiplier')+this.GRAVITY)/3;   // running (the game's default stance)
-    return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity:this.GRAVITY,
+    return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity:this.GRAVITY, terminal:this.TERMINAL_FALL,
       swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
   },
 
