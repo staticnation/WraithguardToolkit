@@ -187,7 +187,7 @@ pub struct NpcTables {
     /// Attribute on Strength (attribute 0), as `[effect id, attribute, magnitude low, magnitude
     /// high, duration in seconds, range (0 Self, 1 Touch, 2 Target)]`, for a Cast or an
     /// ExplodeSpell. An ability has none here (its effects are in `abilities`).
-    pub spell_effects: HashMap<String, (i32, Vec<[i32; 6]>)>,
+    pub spell_effects: HashMap<String, (i32, Vec<[i32; 7]>)>,
     /// ENCH: the effects of a constant-effect enchantment (ENDT type 3), same shape and same
     /// effects as `abilities`; an enchantment of any other type has none. By lowercased id.
     pub enchants: HashMap<String, Vec<[i32; 4]>>,
@@ -276,8 +276,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut levi: Vec<(i32, String)> = Vec::new();
     // SPEL: whether it is an ability, and its effects that matter here.
     let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
-    // SPEL: every effect counted, and the modeled ones with their duration and range (a Cast's).
-    let (mut effect_count, mut timed): (i32, Vec<[i32; 6]>) = (0, Vec::new());
+    // SPEL: every effect counted, and the modeled ones with their duration, range and area in feet (a Cast's).
+    let (mut effect_count, mut timed): (i32, Vec<[i32; 7]>) = (0, Vec::new());
     // ENCH: whether it is a constant-effect one (ENDT type 3).
     let mut constant = false;
     for s in Subs::new(body) {
@@ -340,7 +340,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                     let attr = s.data[3] as i8 as i32;
                     effects.push([id, attr, i32le(s.data, 16), i32le(s.data, 20)]);
                     if matches!(id, 7 | 8) || attr == 0 {
-                        timed.push([id, attr, i32le(s.data, 16), i32le(s.data, 20), i32le(s.data, 12), i32le(s.data, 4)]);
+                        timed.push([id, attr, i32le(s.data, 16), i32le(s.data, 20), i32le(s.data, 12), i32le(s.data, 4), i32le(s.data, 8)]);
                     }
                 }
             }
@@ -976,12 +976,12 @@ mod tests {
         assert!(raw.tables.abilities["fire_bolt"].is_empty(), "a spell that is not an ability has no constant effects");
         assert!(raw.tables.spell_effects["weight_a"].1.is_empty(), "an ability has no timed effects");
         // fire_bolt (type 0): Feather 30 (duration 0, Self) is a modeled effect with its duration and range, here one of one.
-        assert_eq!(raw.tables.spell_effects["fire_bolt"], (0, vec![[8, -1, 30, 30, 0, 0]]));
+        assert_eq!(raw.tables.spell_effects["fire_bolt"], (0, vec![[8, -1, 30, 30, 0, 0, 0]]));
         // A cast spell: Burden for 60 s on Target, Drain Strength and Drain Agility (not modeled), Fire Damage.
         let timed = |id: i16, attr: i8, range: i32, dur: i32, low: i32| {
             let mut d = id.to_le_bytes().to_vec();
             d.extend([0, attr as u8]);
-            for v in [range, 0, dur, low, low] {
+            for v in [range, if id == 7 { 5 } else { 0 }, dur, low, low] {
                 d.extend(v.to_le_bytes());
             }
             d
@@ -991,7 +991,7 @@ mod tests {
             *b"SPEL",
             &rec(&[(b"NAME", b"Sap\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", timed(7, -1, 2, 60, 40)), (b"ENAM", timed(17, 0, 1, 30, 15)), (b"ENAM", timed(17, 1, 1, 30, 15)), (b"ENAM", timed(14, 0, 0, 1, 5))]),
         );
-        assert_eq!(raw.tables.spell_effects["sap"], (2, vec![[7, -1, 40, 40, 60, 2], [17, 0, 15, 15, 30, 1]]), "two effects not modeled; duration and range kept");
+        assert_eq!(raw.tables.spell_effects["sap"], (2, vec![[7, -1, 40, 40, 60, 2, 5], [17, 0, 15, 15, 30, 1, 0]]), "two effects not modeled; duration, range and area kept");
         // An enchantment: only a constant-effect one (ENDT type 3) keeps its effects; an item names it (ENAM).
         let endt = |kind: i32| [kind, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
         collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"feather_ench\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(8, -1, 50, 50))]));

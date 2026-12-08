@@ -55,7 +55,7 @@ const WgScripts={
   actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
   abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength], for AddSpell / RemoveSpell (r27.md 5)
   rng:Math.random,         // a test fixes this: the roll of a Cast's magnitude (`castSpell`)
-  spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
+  spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range, area ft]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
 
@@ -1532,7 +1532,9 @@ const WgScripts={
    *  caster): the same spell from the same caster replaces the old one on that actor (duration restarts, magnitude
    *  rolled again); another caster's adds a second instance. The game's NonRecastable effect flag (the old instance
    *  stays) is not modeled: none of these four effects has it (r30.md 2) and the MGEF flags are not sent. Resist
-   *  rolls are not modeled (none of the Preview's actors has a resistance here). Area is not modeled either. A
+   *  rolls are not modeled (none of the Preview's actors has a resistance here). Area (r30.md 3): a Touch or Target
+   *  effect with an area also lands on every other living actor whose position is within area x 22.1 units (3D) of
+   *  the one it hit, the caster never among them (`areaActors`); the same rolled magnitude. Self effects have none. A
    *  duration under 1 second lasts nothing and is not applied. Returns the log text. */
   castSpell(caster, target, k){
     const sp=this.spellEffects.get(k);
@@ -1540,16 +1542,19 @@ const WgScripts={
     const ck=caster.player? 'player' : caster.key, fk=k+'|'+ck, ta=this.actorOf(target);
     const mine=new Map();   // recipient actor -> its effects' parts
     let any=false, lost=false;
-    for(const [e, low, high, dur, range] of sp.list){
+    for(const [e, low, high, dur, range, area] of sp.list){
       if(dur<1 || (e!==7 && e!==8 && e!==79 && e!==17)) continue;
       any=true;
       const A=range===0? this.actorOf(caster) : ta;
       if(!A || !A.move){ lost=true; continue; }
       const m=low+Math.floor(this.rng()*(Math.max(low, high)+1-low));
-      let r=mine.get(A); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(A, r); }
-      r.left=Math.max(r.left, dur);
-      if(e===7){ r.b+=m; r.parts.push('Burden '+m); } else if(e===8){ r.b-=m; r.parts.push('Feather '+m); }
-      else if(e===79){ r.st+=m; r.parts.push('Fortify Strength '+m); } else { r.st-=m; r.parts.push('Drain Strength '+m); }
+      const onto=[A].concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
+      for(const B of onto){
+        let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
+        r.left=Math.max(r.left, dur);
+        if(e===7){ r.b+=m; r.parts.push('Burden '+m); } else if(e===8){ r.b-=m; r.parts.push('Feather '+m); }
+        else if(e===79){ r.st+=m; r.parts.push('Fortify Strength '+m); } else { r.st-=m; r.parts.push('Drain Strength '+m); }
+      }
     }
     if(!mine.size) return any? 'its Burden, Feather and Strength effects have nothing to land on' : 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
     const out=[];
@@ -1562,6 +1567,28 @@ const WgScripts={
       out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s'+(was? ', restarted' : ''));
     }
     return out.join('; ')+(lost? '; an effect on a reference that is no actor is lost' : '')+(sp.others>0? '; its other effects are not worked out' : '');
+  },
+  /** The other actors a Touch or Target effect's area reaches (r30.md 3): the living ones (the player and the
+   *  scene's NPCs and creatures that are not disabled, also those a script placed) within `area` x 22.1 units, 3D, of `hit` (whoever the
+   *  effect landed on), not `hit` itself and never the caster. The game measures to each actor's body centre (its
+   *  position plus half its height) from the impact point; the Preview takes their positions, the same offset for
+   *  actors of one height. Only actors with a body (`move`). */
+  areaActors(hit, area, caster){
+    const rad=area*22.1, at=this.posOf(hit), out=[];
+    const skip=new Set([hit && (hit.player? 'player' : hit.key), caster && (caster.player? 'player' : caster.key)]);
+    const near=t=>{ const p=this.posOf(t); return Math.hypot(p[0]-at[0], p[1]-at[1], p[2]-at[2])<=rad; };
+    const take=t=>{ const A=this.actorOf(t, true); if(A && A.move && !A.dead && !out.includes(A)) out.push(A); };
+    if(!skip.has('player') && near({player:true})) take({player:true});
+    const refs=[];
+    for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]) if(r) refs.push(r);
+    for(const r of refs.concat(this.placed)){
+      if(!r.key || skip.has(r.key) || this.disabled.has(r.key)) continue;
+      const id=String(r.id).toLowerCase(), d=this.actorDefs.get(id);
+      if(!d || (d.tag!=='NPC_' && d.tag!=='CREA')) continue;
+      const t=this.inst.get(r.key) || {key:r.key, id, ref:r};
+      if(near(t)) take(t);
+    }
+    return out;
   },
   /** The spells in force count down by the Preview's clock (frames, so a pause stops them) and come off at 0. */
   spellsFrame(dt){
@@ -1588,7 +1615,7 @@ const WgScripts={
    *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' and worn enchantments' constant effects; a creature's abilities),
    *  abils?: [ability ids among them]}},
    *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength]},
-   *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range]]}}}. */
+   *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range, area ft]]}}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
     for(const [row,item,n] of tb.actor_items||[]) rows[row].items.push([item,n]);
@@ -1610,9 +1637,9 @@ const WgScripts={
     for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
     const abilityConsts={};
     for(const [k,b,f,st] of tb.ability_consts||[]) abilityConsts[k]=[b,f,st];
-    // A Cast's spells: {id: {others, list:[[effect, low, high, duration, range]]}} (`castSpell`).
+    // A Cast's spells: {id: {others, list:[[effect, low, high, duration, range, area in feet]]}} (`castSpell`).
     const spellEffects={};
-    for(const [k,e,lo,hi,dur,range,others] of tb.spell_effects||[]) (spellEffects[k]=spellEffects[k]||{others, list:[]}).list.push([e, lo, hi, dur, range]);
+    for(const [k,e,lo,hi,dur,range,others,area] of tb.spell_effects||[]) (spellEffects[k]=spellEffects[k]||{others, list:[]}).list.push([e, lo, hi, dur, range, area|0]);
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).

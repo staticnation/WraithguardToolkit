@@ -3984,8 +3984,9 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// abilities (`constant_effects`), `actor_abils` `us` (row, ability id) the abilities among
 /// them and `ability_consts` `siii` (ability id, Burden, Feather, change to Strength) every
 /// ability with such an effect (for AddSpell and RemoveSpell at run time). `spell_effects`
-/// `siiiiii` (spell id, effect id, magnitude low, magnitude high, duration in seconds, range 0 Self,
-/// 1 Touch, 2 Target, the number of the spell's other effects the Preview does not work out) is
+/// `siiiiiii` (spell id, effect id, magnitude low, magnitude high, duration in seconds, range 0 Self,
+/// 1 Touch, 2 Target, the number of the spell's other effects the Preview does not work out, area
+/// in feet) is
 /// one row per Burden, Feather and Strength Fortify or Drain effect of every spell that is not
 /// an ability (for Cast and ExplodeSpell); spells with none of these are left out.
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
@@ -4099,14 +4100,14 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (k, (b, f, st)) in &ability_sums {
         tb.s(k).i(*b as i64).i(*f as i64).i(*st as i64);
     }
-    let mut spells: Vec<(&String, i32, &[i32; 6])> = Vec::new();
+    let mut spells: Vec<(&String, i32, &[i32; 7])> = Vec::new();
     for (k, (others, effects)) in &w.npc.spell_effects {
         spells.extend(effects.iter().map(|e| (k, *others, e)));
     }
     spells.sort_by(|a, b| a.0.cmp(b.0));
-    tb.table("spell_effects", "siiiiii", spells.len());
-    for (k, others, [id, _, low, high, dur, range]) in &spells {
-        tb.s(k).i(*id as i64).i(*low as i64).i(*high as i64).i(*dur as i64).i(*range as i64).i(*others as i64);
+    tb.table("spell_effects", "siiiiiii", spells.len());
+    for (k, others, [id, _, low, high, dur, range, area]) in &spells {
+        tb.s(k).i(*id as i64).i(*low as i64).i(*high as i64).i(*dur as i64).i(*range as i64).i(*others as i64).i(*area as i64);
     }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
@@ -5709,24 +5710,24 @@ mod actor_body_tests {
     }
 
     /* A Cast's and an ExplodeSpell's spells: one row per modeled effect (id, effect, low, high,
-       duration, range, the spell's other effects), only for spells that have one. */
+       duration, range, the spell's other effects, area in feet), only for spells that have one. */
     #[test]
-    fn spell_effects_are_sent_with_duration_and_range() {
+    fn spell_effects_are_sent_with_duration_range_and_area() {
         let mut w = World::default();
-        w.npc.spell_effects.insert("sap".into(), (2, vec![[7, -1, 40, 50, 60, 2], [17, 0, 15, 20, 30, 1]]));
+        w.npc.spell_effects.insert("sap".into(), (2, vec![[7, -1, 40, 50, 60, 2, 10], [17, 0, 15, 20, 30, 1, 0]]));
         w.npc.spell_effects.insert("fire".into(), (1, Vec::new()));
-        w.npc.spell_effects.insert("lift".into(), (0, vec![[8, -1, 25, 25, 10, 0]]));
+        w.npc.spell_effects.insert("lift".into(), (0, vec![[8, -1, 25, 25, 10, 0, 0]]));
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
         let rows: Vec<(String, Vec<f64>)> =
-            table(&t, "spell_effects").rows.iter().map(|r| (r[0].str().to_string(), (1..7).map(|i| r[i].num()).collect())).collect();
+            table(&t, "spell_effects").rows.iter().map(|r| (r[0].str().to_string(), (1..8).map(|i| r[i].num()).collect())).collect();
         assert_eq!(
             rows,
             vec![
-                ("lift".to_string(), vec![8.0, 25.0, 25.0, 10.0, 0.0, 0.0]),
-                ("sap".to_string(), vec![7.0, 40.0, 50.0, 60.0, 2.0, 2.0]),
-                ("sap".to_string(), vec![17.0, 15.0, 20.0, 30.0, 1.0, 2.0]),
+                ("lift".to_string(), vec![8.0, 25.0, 25.0, 10.0, 0.0, 0.0, 0.0]),
+                ("sap".to_string(), vec![7.0, 40.0, 50.0, 60.0, 2.0, 2.0, 10.0]),
+                ("sap".to_string(), vec![17.0, 15.0, 20.0, 30.0, 1.0, 2.0, 0.0]),
             ],
             "sorted by spell, the spell with no modeled effect left out"
         );

@@ -16,9 +16,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** notes r1-r30 are acted on, but for: a Target spell's projectile, area and
-  resistances (`r30.md`); the 20:00-20:15 torch ramp, a threshold here; torch and shield shown only with the off hand
-  free, as the game does (`r29.md`, once the Preview's NPCs draw weapons); an "off"
+- **Ghidra notes still to act on:** notes r1-r30 are acted on, but for: a Target spell's projectile and
+  resistances (`r30.md`; the resist formula's per-effect categories are only of medium confidence); torch and shield
+  shown only with the off hand free, as the game does (`r29.md`, once the Preview's NPCs draw weapons); an "off"
   sort group keeps tree order only within a texture batch, and NoSorter shapes draw after the solids, not among them
   in tree order (`r28.md`).
 

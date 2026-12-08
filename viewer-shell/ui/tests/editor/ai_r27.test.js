@@ -94,7 +94,7 @@ module.exports = async (t) => {
     lift: { others: 0, list: [[8, 25, 30, 10, 0]] },
     might: { others: 0, list: [[79, 30, 30, 20, 0]] },
   } })));
-  t.ok(got3.spellEffects.sap.others === 1 && got3.spellEffects.sap.list.length === 2 && got3.spellEffects.sap.list[1].join() === '17,15,20,30,1', 'a spell\'s effects ride by id, with duration and range');
+  t.ok(got3.spellEffects.sap.others === 1 && got3.spellEffects.sap.list.length === 2 && got3.spellEffects.sap.list[1].join() === '17,15,20,30,1,0', 'a spell\'s effects ride by id, with duration, range and area');
   S.actorDefs.set('porter', got3.actors.porter); for (const [k, v] of Object.entries(got3.spellEffects)) S.spellEffects.set(k, v);
   S.rng = () => 0;   // the low end of every roll, until a test below fixes another
   const logged = []; S.say = (s, kind, text) => logged.push(text);
@@ -151,6 +151,30 @@ module.exports = async (t) => {
   // Another spell (not in the table): still not worked out; no sums change.
   logged.length = 0; cast('Cast', 'fire_bolt', 'porter', P3.t);
   t.ok(logged[0].includes('its effects are not worked out') && N3.move.burdenMod === 0, 'a spell with none of these effects: not worked out');
+  // Area (r30.md 3): a Target effect with area 10 reaches every other living actor within 10 x 22.1 = 221 units of the one
+  // it hit, never the caster; a Self effect has none. Two guars a script placed, 200 and 300 units from the porter (at 0, 400, 0).
+  S.actorDefs.set('guar', { tag: 'CREA', items: [], stats: [50, 0, 50, 3, 40, 40, 30, 0, 50, -1] });
+  S.spellEffects.set('gust', { others: 0, list: [[7, 10, 10, 30, 2, 10], [8, 5, 5, 30, 0, 10]] });
+  S.placed.push({ id: 'Guar', key: 'scr:g1', pos: [0, 600, 0], rot: [0, 0, 0] }, { id: 'Guar', key: 'scr:g2', pos: [0, 700, 0], rot: [0, 0, 0] });
+  const G1 = S.actorOf({ key: 'scr:g1', id: 'guar', ref: S.placed[S.placed.length - 2] }, true), G2 = S.actorOf({ key: 'scr:g2', id: 'guar', ref: S.placed[S.placed.length - 1] }, true);
+  logged.length = 0;   cast('Cast', 'gust', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 10 && G1.move.burdenMod === 10 && G2.move.burdenMod === 0, 'Burden 10 on the porter and the guar 200 away, not the one 300 away: ' + [N3.move.burdenMod, G1.move.burdenMod, G2.move.burdenMod]);
+  t.ok(P3.move.burdenMod === -5, 'the Self Feather on the caster only (no area for Self), the caster outside the Burden area: ' + P3.move.burdenMod);
+  t.ok(/guar: Burden 10/.test(logged[0]), 'the log names each actor the area reached: ' + logged[0]);
+  S.spellsFrame(31); S.spellsFrame(0.1);
+  t.ok(N3.move.burdenMod === 0 && G1.move.burdenMod === 0 && P3.move.burdenMod === 0 && !G1.fx.size, 'all of it comes off at the end');
+  // The caster is never in its own area, even standing in it: the near guar casts on the porter.
+  cast('Cast', 'gust', 'porter', G1.t);
+  t.ok(N3.move.burdenMod === 10 && G1.move.burdenMod === -5 && G2.move.burdenMod === 0 && P3.move.burdenMod === 0, 'the caster (the near guar) gets only its Self Feather, not the Burden its area covers: ' + [N3.move.burdenMod, G1.move.burdenMod]);
+  S.spellsFrame(31); S.spellsFrame(0.1);
+  // A disabled actor and a dead one are not reached.
+  S.disabled.add('scr:g1'); cast('Cast', 'gust', 'porter', P3.t);
+  t.ok(G1.move.burdenMod === 0, 'a disabled actor: not reached');
+  S.spellsFrame(31); S.spellsFrame(0.1); S.disabled.delete('scr:g1');
+  G1.dead = true; cast('Cast', 'gust', 'porter', P3.t);
+  t.ok(G1.move.burdenMod === 0, 'a dead one: not reached');
+  S.spellsFrame(31); S.spellsFrame(0.1); G1.dead = false;
+  S.placed.splice(S.placed.length - 2, 2); S.actors.delete('scr:g1'); S.actors.delete('scr:g2');
 
   // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
   G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight

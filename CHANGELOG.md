@@ -598,7 +598,7 @@
   reference (a global script casts nothing); Self effects land on the caster, Touch and Target effects on the named
   target, everything on the caster for ExplodeSpell; Burden, Feather and Fortify or Drain Strength roll a whole number
   between their minimum and maximum once per cast; the same spell from the same caster replaces its last cast, from
-  another caster adds a second. A Target spell's projectile, area and resistances are not modeled.
+  another caster adds a second. A Target spell's projectile and resistances are not modeled.
 - **NPCs hold their torch when the game's NPCs do** (`18_cellpreview.js`, `npc.rs`, `r30.md`): indoors whenever the
   cell is dark (its ambient summing under 0.8), at any hour; outdoors from 20:00 to 6:00 when the weather is dark
   enough (its ambient under 0.6, under 1.2 after 20:00). The first light it can carry, in inventory order, in place
@@ -606,6 +606,12 @@
 - **What the game plays on the left arm** (`r29.md`): a script's PlayGroup and LoopGroup play on all three of the
   game's slots, the whole body (the Preview's per-bone-group mask is OpenMW's); no group the game plays on the left
   arm alone was found. Comments say so in `anim.rs` and `73_wg_scripts.js`.
+- **A spell's area reaches the actors around its target** (`73_wg_scripts.js` `areaActors`, `npc.rs`, `r30.md` 3): a
+  Cast's or ExplodeSpell's Touch or Target effect with an area also lands on every other living, enabled actor (the
+  player, the scene's NPCs and creatures, those a script placed) within area x 22.1 units of the actor it hit, with
+  the same magnitude; the caster is never in its own area, and Self effects have none. The log names each actor
+  reached. The spell table sent to the page carries each effect's area (a new last column of `spell_effects`). The
+  game measures to body centres; the Preview measures between positions.
 
 ### Changed (internal)
 
