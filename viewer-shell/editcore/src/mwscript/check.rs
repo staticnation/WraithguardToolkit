@@ -607,6 +607,61 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
     out
 }
 
+/// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
+/// numbers 103, 141, 143, 164; cs-ghidra/r32.md). The script compiles and the CS is silent; the game then goes wrong
+/// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
+/// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
+fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
+    static RANDOM: OnceLock<Regex> = OnceLock::new();
+    static SET: OnceLock<Regex> = OnceLock::new();
+    let mut out = Vec::new();
+    let u = unquoted(code);
+    // Random's maximum a multiple of 256: the game crashes (patch 141).
+    for c in re(&RANDOM, r"(?i)\brandom\s*,?\s*(\d+)").captures_iter(&u) {
+        if c[1].parse::<u64>().is_ok_and(|v| v > 0 && v % 256 == 0) {
+            out.push(("warning", format!("Random {}: a multiple of 256, which crashes the game unless the player has the Morrowind Code Patch", &c[1])));
+            break;
+        }
+    }
+    // A set of the 65th to 84th local of its type to an expression naming a global, an object or an actor (patch 141).
+    if first == "set"
+        && let Some(c) = re(&SET, r"(?i)^\s*set\s+([A-Za-z_]\w*)\s+to\s+(.+)$").captures(&u)
+        && let Some(&at) = place.get(&c[1].to_lowercase())
+        && (65..=84).contains(&at)
+    {
+        let names_global = re(&TOKEN_SPLIT, r"->|[\s(),:]+").split(&c[2]).any(|t| {
+            let t = t.trim_matches('"').to_lowercase();
+            !t.is_empty() && !place.contains_key(&t) && (globals.contains(&t) || kinds(&t).is_some())
+        });
+        if names_global {
+            out.push(("info", format!("{} is local number {at} of its type, set to an expression with a global or an object id in it: the game evaluates that wrongly (locals 65 to 84) unless the player has the Morrowind Code Patch; set a lower-numbered local first and copy it", &c[1])));
+        }
+    }
+    // `script.var` read through a global script's id (no reference): 0 in the unpatched game; writing works (patch 164).
+    static REMOTE_READ: OnceLock<Regex> = OnceLock::new();
+    // What the line reads: a `set`'s value (its target is a write), any other line whole.
+    static SET_ANY: OnceLock<Regex> = OnceLock::new();
+    let read_part = if first == "set" { re(&SET_ANY, r"(?i)^\s*set\s+\S+\s+to\s+(.+)$").captures(&u).map_or(String::new(), |c| c[1].to_string()) } else { u.clone() };
+    for c in re(&REMOTE_READ, r"(?:^|[^\w.\-])([A-Za-z_]\w*)\.([A-Za-z_]\w*)").captures_iter(&read_part) {
+        if kinds(&c[1]) == Some(*b"SCPT") {
+            out.push(("info", format!("{}.{} reads a global script's local through its id: the unpatched game reads 0 (writing works); it needs the Morrowind Code Patch, or a reference with the script", &c[1], &c[2])));
+            break;
+        }
+    }
+    // PlaySoundVP and PlaySound3DVP: the game ignores the volume (patch 103).
+    if matches!(name, "playsoundvp" | "playsound3dvp") && literal(args_after(code, name).get(1)).is_none_or(|v| v != 1.0) {
+        out.push(("info", format!("{name}: the game plays at full volume whatever the volume given (only the pitch is used) unless the player has the Morrowind Code Patch")));
+    }
+    // SetAngle U, V, W: axes the Code Patch adds (patch 143).
+    if name == "setangle"
+        && let Some(axis) = statement_words(code).first().map(|w| w.text.to_lowercase())
+        && matches!(axis.chars().next(), Some('u' | 'v' | 'w'))
+    {
+        out.push(("info", format!("SetAngle {}: the U, V and W axes come from the Morrowind Code Patch; the unpatched game does not turn the object", axis.to_uppercase())));
+    }
+    out
+}
+
 /// A `Choice` line carries more than its buttons: the game reads everything after `Choice` as labels and numbers
 /// (r10.md 4), so a function on the same line is not run. Only a word that is a function (and not a local) is named.
 fn cs_choice(code: &str, first: &str, scope: Scope<'_>) -> Vec<String> {
@@ -960,6 +1015,9 @@ pub fn check_script_start(
     static WHILE_WORD: OnceLock<Regex> = OnceLock::new();
     let mut found: Vec<Finding> = Vec::new();
     let mut types: HashMap<String, &'static str> = HashMap::new();
+    // Each local's 1-based place among the locals of its type, in declaration order (`game_bugs`).
+    let mut place: HashMap<String, usize> = HashMap::new();
+    let mut per_kind: HashMap<&'static str, usize> = HashMap::new();
     let mut names_size = 0usize;
     let mut names_warned = false;
     let mut whiles: Vec<WhileInfo> = Vec::new();
@@ -1043,6 +1101,11 @@ pub fn check_script_start(
                 _ => "float",
             };
             types.entry(var.clone()).or_insert(kind);
+            if !place.contains_key(&var) {
+                let k = per_kind.entry(kind).or_insert(0);
+                *k += 1;
+                place.insert(var.clone(), *k);
+            }
             if let Some(&first_at) = local.get(&var) {
                 found.push((n, "warning", format!("{} is declared again (first on line {first_at})", &d[2])));
             } else {
@@ -1083,6 +1146,9 @@ pub fn check_script_start(
             .unwrap_or_default();
         for message in cs_axis(code, first, &name) {
             found.push((n, "warning", message));
+        }
+        for (severity, message) in game_bugs(code, first, &name, &place, &known_globals, kinds) {
+            found.push((n, severity, message));
         }
         for message in advice(code, first, &own, &local, &known_globals, others) {
             found.push((n, "warning", message));
@@ -1779,5 +1845,47 @@ mod tests {
         let text = "begin t\nToggleStats\nTST\nShowVars\nTAI\nBetaComment\nCreateMaps\nOutputObjCounts\nHelp\nTA\nend\n";
         let said: Vec<String> = msgs(text).into_iter().filter(|m| m.2.contains("not a function the game knows")).map(|m| m.2).collect();
         assert_eq!(said, vec!["ta is not a function the game knows".to_string()], "{said:?}");
+    }
+
+    /// Bugs of the unpatched game (the Morrowind Code Patch's fixes 103, 141, 143; r32.md).
+    #[test]
+    fn unpatched_game_bugs() {
+        let said = |body: &str| -> Vec<(String, String)> {
+            let kinds = |id: &str| (id.eq_ignore_ascii_case("gold_001")).then_some(*b"MISC");
+            check_script_full(&format!("begin t\n{body}\nend\n"), "t", &["gvar".to_string()], &OtherLocals::new(), &kinds)
+                .into_iter()
+                .filter(|f| f.2.contains("Code Patch"))
+                .map(|f| (f.1.to_string(), f.2))
+                .collect()
+        };
+        assert_eq!(said("if ( Random 256 > 3 )\nendif").len(), 1, "a multiple of 256 in a condition");
+        assert_eq!(said("set a to Random 512").first().map(|f| f.0.as_str()), Some("warning"));
+        assert!(said("set a to Random 255").is_empty() && said("set a to Random 100").is_empty());
+        // The 65th float, set to an expression with a global or an object id: info; the 64th, or a plain number: nothing.
+        let decls: String = (1..=66).map(|i| format!("float f{i}\n")).collect();
+        let hit = said(&format!("{decls}set f65 to gvar + 1"));
+        assert!(hit.len() == 1 && hit[0].0 == "info" && hit[0].1.contains("local number 65"), "{hit:?}");
+        assert_eq!(said(&format!("{decls}set f66 to ( GetItemCount gold_001 )")).len(), 1, "an object id");
+        assert!(said(&format!("{decls}set f64 to gvar + 1")).is_empty(), "the 64th");
+        assert!(said(&format!("{decls}set f65 to f1 + 1")).is_empty(), "only locals");
+        let shorts: String = (1..=65).map(|i| format!("short s{i}\n")).collect();
+        assert!(said(&format!("{shorts}float x\nset x to gvar")).is_empty(), "x is the first float");
+        // PlaySoundVP / PlaySound3DVP: the volume is ignored.
+        assert_eq!(said("PlaySoundVP \"Heart\" 0.5 1.0").len(), 1);
+        assert_eq!(said("PlaySound3DVP \"Heart\" 1.0 0.8").len(), 0, "full volume: nothing lost");
+        assert_eq!(said("PlaySound \"Heart\"").len(), 0);
+        // A global script's local read through its id: info; written: nothing; through a non-script id: nothing.
+        let kinds = |id: &str| match id.to_lowercase().as_str() { "gkeep" => Some(*b"SCPT"), "gold_001" => Some(*b"MISC"), _ => None };
+        let r = |body: &str| -> usize {
+            check_script_full(&format!("begin t\nlong x\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &kinds).into_iter().filter(|f| f.2.contains("global script's local")).count()
+        };
+        assert_eq!(r("set x to gkeep.kept"), 1);
+        assert_eq!(r("if ( gkeep.kept == 1 )\nendif"), 1);
+        assert_eq!(r("set gkeep.kept to 3"), 0, "a write works");
+        assert_eq!(r("set gkeep.kept to gkeep.other"), 1, "a read on the right of a remote write");
+        assert_eq!(r("set x to someone.kept"), 0);
+        // SetAngle U/V/W.
+        assert_eq!(said("SetAngle W 90").len(), 1);
+        assert_eq!(said("SetAngle Z 90").len(), 0);
     }
 }

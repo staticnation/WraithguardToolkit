@@ -398,10 +398,19 @@ const WgScripts={
     if(name in this.EXPR) return this.fn({name, args:[]}, ctx);
     return name;
   },
+  /** `ref.var` read. Through a reference whose script runs: its local. Through a global script's id with no
+   *  reference: 0, as in the unpatched game (the Morrowind Code Patch's fix 164 lets such reads work; writes always
+   *  worked, `assign`); logged once per script. cs-ghidra/r32.md: the evaluator's 'M' read itself takes the
+   *  script's live block, so where the unpatched game loses the value was not found; the patch's own text is
+   *  followed. */
   readRemote(ref, name, ctx){
     const it=this.firstOf(ref);
-    const run=it || this.globalRun.get(ref);
-    if(run && run.locals && run.locals.has(name)) return run.locals.get(name).v;
+    if(it && it.locals && it.locals.has(name)) return it.locals.get(name).v;
+    const run=!it && this.globalRun.get(ref);
+    if(run && run.locals && run.locals.has(name)){
+      const k='remote:'+ref+'.'+name;
+      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx && ctx.run && ctx.run.script, 'warn', ref+'.'+name+' reads 0: the unpatched game does not read a global script\'s locals without a reference (the Morrowind Code Patch does)'); }
+    }
     return 0;
   },
   global(name){
@@ -589,8 +598,9 @@ const WgScripts={
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
       case 'setdelete': if(t && t.key && this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete'); } return;
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
-      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), fn==='playsoundvp'? this.num(a[1]) : 1, null); return;
-      case 'playsound3d': case 'playsound3dvp': did(s.raw); this.sound(String(a[0]), fn==='playsound3dvp'? this.num(a[1]) : 1, t); return;
+      // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume.
+      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null); return;
+      case 'playsound3d': case 'playsound3dvp': did(s.raw); this.sound(String(a[0]), 1, t); return;
       case 'playloopsound3d': case 'playloopsound3dvp': this.loop(t, String(a[0]), fn==='playloopsound3dvp'? this.num(a[1]) : 1, ctx); return;
       case 'stopsound': if(t) this.loopStop(t.key+'|'+String(a[0]).toLowerCase()); return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;

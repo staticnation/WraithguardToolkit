@@ -413,6 +413,24 @@ pub fn land_without_normals(key: &str, record: &Value) -> Option<Value> {
     ))
 }
 
+/// A LAND record with a vertex above 32767 units: the Construction Set builds such land, but the unpatched game's land
+/// building squeezes heights into 16 bits, so it comes out wrong in the game (the Morrowind Code Patch's fix 189;
+/// cs-ghidra/r32.md). The highest vertex is named.
+pub fn land_too_high(key: &str, record: &Value) -> Option<Value> {
+    let heights = land_heights(record)?;
+    let top = heights.iter().flatten().copied().fold(f64::MIN, f64::max);
+    (top > 32767.0).then(|| {
+        finding(
+            "warning",
+            "Landscape",
+            "LAND",
+            key,
+            "vertex_heights",
+            format!("has land {top} units high: above 32767 the game draws it wrong (its land building keeps 16 bits) unless the player has the Morrowind Code Patch; the Construction Set shows it fine"),
+        )
+    })
+}
+
 /// An exterior cell whose flags are 0x100 or more: the game logs "File '%s' contains corrupt
 /// data for cell" and reads the cell as an interior (`cs-ghidra/r23.md` section 5). The flags
 /// as the JSON gives them: names, a hex token for bits with no name, or a number.
@@ -1790,6 +1808,7 @@ impl Editor {
             if rtype == "Landscape" {
                 findings.extend(self.land_borders(key, &record));
                 findings.extend(land_without_normals(key, &record));
+                findings.extend(land_too_high(key, &record));
                 if !has_flag(&record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") {
                     findings.extend(land_loses_heights(key, &record, self.earlier_land_has_heights(key)));
                 }
@@ -2563,6 +2582,21 @@ mod land_scale_tests {
         assert!(land_without_normals("(1, 2)", &up).is_none());
         let no_heights = json!({"landscape_flags": "USES_TEXTURES"});
         assert!(land_without_normals("(1, 2)", &no_heights).is_none());
+    }
+
+    #[test]
+    fn land_above_32767_is_warned_of() {
+        // Offset (x8 units) plus one step up on the first column of the top row.
+        let land = |offset: i64, step: i64| {
+            let mut rows = vec![vec![0i64; 65]; 65];
+            rows[64][0] = step;
+            json!({"type": "Landscape", "vertex_heights": {"offset": offset, "data": rows}})
+        };
+        let w = land_too_high("(1, 2)", &land(4095, 1)).unwrap();
+        assert!(w["message"].as_str().unwrap().contains("32768 units high"), "{w}");
+        assert!(land_too_high("(1, 2)", &land(4095, 0)).is_none(), "32760: fine");
+        assert!(land_too_high("(1, 2)", &land(-5000, 0)).is_none(), "deep: not this check");
+        assert!(land_too_high("(1, 2)", &json!({"type": "Landscape"})).is_none());
     }
 
     #[test]

@@ -10,6 +10,9 @@ const UI = path.join(__dirname, '..', '..');
 const src = f => fs.readFileSync(path.join(UI, 'src', f), 'utf8')
   .replace(/^class (\w+)/mg, 'var $1=class $1').replace(/^const (\w+)=/mg, 'var $1=');
 
+// The movement settings these checks were written with (the fallbacks before r32), standing in for a load order's.
+const MW_ESM = { fMinWalkSpeed: 100, fMaxWalkSpeed: 200, fBaseRunMultiplier: 1.75, fAthleticsRunBonus: 1, fEncumberedMoveEffect: 0.3, fSneakSpeedMultiplier: 0.75, fMaxFlySpeed: 50 };
+
 module.exports = async (t) => {
   const played = [];
   const ctx = {
@@ -22,7 +25,7 @@ module.exports = async (t) => {
     WgSound: { place: { on: true }, oneShot: d => played.push(d) },
     Engine: {
       async call(c, a) {
-        if (c === 'game_settings') return { move: {} };
+        if (c === 'game_settings') return { move: MW_ESM };
         if (c === 'sound_records') return [{ id: a.ids[0], file: a.ids[0] + '.wav', gain: 1 }];
         return {};
       },
@@ -53,7 +56,9 @@ module.exports = async (t) => {
 
   // Speed 50, Athletics 30, Acrobatics 30, rested, unburdened: Morrowind's settings.
   Object.assign(W.st, { speed: 50, athletics: 30, acrobatics: 30, encumbrance: 0, fatigue: 100, levitate: 10, jump: 0, swiftSwim: 0, footVol: 100 });
-  W.gm = Object.assign({}, W.GM);
+  // With no plugin setting them, the exe's own values (cs-ghidra/r9.md 1, r32.md).
+  t.ok(W.GM.fMinWalkSpeed === 150 && W.GM.fMaxWalkSpeed === 300 && W.GM.fBaseRunMultiplier === 1.5 && W.GM.fEncumberedMoveEffect === 0.75 && W.GM.fSneakSpeedMultiplier === 0.5 && W.GM.fMaxFlySpeed === 300, 'the fallbacks are the exe\'s');
+  W.gm = Object.assign({}, W.GM, MW_ESM);
   const sp = W.speeds();
   const near = (a, b) => Math.abs(a - b) < 0.01;
   t.ok(near(sp.walk, 150) && near(sp.run, 307.5) && near(sp.sneak, 112.5), 'walk, run, sneak: ' + [sp.walk, sp.run, sp.sneak]);

@@ -11,6 +11,8 @@ module.exports = async (t) => {
   const { w, d } = page({ modules: ['src/71_wg_walk.js'], html: '<div id="wgWalkPanel"><div id="wgWalkBody"></div></div>' });
   const W = w.WgWalk;
   W._el = d.getElementById('wgWalkPanel');
+  // The movement settings the snapshots were made with (the fallbacks before r32), standing in for a load order's.
+  W.gm = Object.assign({}, W.GM, { fMinWalkSpeed: 100, fMaxWalkSpeed: 200, fBaseRunMultiplier: 1.75, fAthleticsRunBonus: 1, fEncumberedMoveEffect: 0.3, fSneakSpeedMultiplier: 0.75, fMaxFlySpeed: 50 });
   W.keep = () => { W._kept = (W._kept || 0) + 1; };
   const box = () => d.getElementById('wgWalkBody');
   const golden = (name, shape) => { const bad = G.check(name, shape); t.ok(bad === null, bad); };

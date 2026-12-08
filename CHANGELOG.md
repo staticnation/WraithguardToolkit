@@ -619,6 +619,18 @@
   from its abilities and worn constant enchantments, and AddSpell / RemoveSpell move it (`actor_consts` and
   `ability_consts` gain it as a last column). The game's Willpower and Luck saving throw adds under one point for these
   effects and is left out.
+- **The unpatched game's script bugs, in Script Edit** (`check.rs` `game_bugs`; new note `cs-ghidra/r32.md`, from the
+  Morrowind Code Patch's list of fixes, checked in Ghidra where it mattered): `Random` with a multiple of 256 (a
+  warning: the game crashes); a set of locals 65-84 to an expression naming a global or an object; `PlaySoundVP` and
+  `PlaySound3DVP` with a volume (the game ignores it); `SetAngle` on the U, V or W axis (only the Code Patch has them);
+  reading a global script's local through the script's id (the game reads 0). Each names the Code Patch as the fix.
+- **The Preview runs those the unpatched game's way**: `PlaySoundVP` and `PlaySound3DVP` play at full volume, and a
+  global script's local read through its id gives 0 (logged once; writing still works).
+- **Verify warns of land above 32767 units** (`land_too_high`): the Construction Set builds it, the unpatched game
+  draws it wrong.
+- **The walk's game-setting fallbacks are the game's own** (`commands.rs` `MOVEMENT_GMSTS`, `71_wg_walk.js`): when no
+  plugin sets them, walk 150-300, run 1.5, athletics 1.5, encumbrance 0.75, sneak 0.5 and fly 300, as the AI already
+  used (they were 100-200, 1.75, 1.0, 0.3, 0.75 and 50). The greeting distance multiplier and greeting time fall back to 10 and 3.
 
 ### Changed (internal)
 

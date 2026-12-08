@@ -50,9 +50,10 @@ const WgWalk={
   },
   // Morrowind's defaults, until the load order's are read. fJumpRunMultiplier is the exe's own
   // fallback, 1.2 (cs-ghidra/r16.md 5a; OpenMW's is 1); Morrowind.esm sets its own, which wins.
-  GM:{fMinWalkSpeed:100, fMaxWalkSpeed:200, fBaseRunMultiplier:1.75, fAthleticsRunBonus:1, fEncumberedMoveEffect:0.3,
-      fSneakSpeedMultiplier:0.75, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
-      fMaxFlySpeed:50, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
+  // The exe's own values (cs-ghidra/r9.md 1), as `game_settings`' fallbacks: what the game uses when no plugin sets one.
+  GM:{fMinWalkSpeed:150, fMaxWalkSpeed:300, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5, fEncumberedMoveEffect:0.75,
+      fSneakSpeedMultiplier:0.5, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
+      fMaxFlySpeed:300, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
       fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5},
   GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/r26.md 8); 64 units to the meter
   TERMINAL_FALL:4005.5,   // units/s: the game clamps fall velocity z here (physics settings +0x18; cs-ghidra/r28.md 3), reached after 6.39 s

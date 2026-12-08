@@ -3603,9 +3603,9 @@ fn game_settings(state: State) -> Result<String, String> {
     let ai: serde_json::Map<String, serde_json::Value> = AI_GMSTS.iter().map(|k| (k.to_string(), serde_json::json!(w.gmst.get(&k.to_ascii_lowercase()).copied()))).collect();
     Ok(serde_json::json!({
         "activate": g("imaxactivatedist", 192.0),
-        "greetMult": g("igreetdistancemultiplier", 6.0),
+        "greetMult": g("igreetdistancemultiplier", 10.0), // the exe's own value (cs-ghidra/r8.md), when no plugin sets it
         // The greeting's length and how far the player goes before another (77_wg_ai.js `greet`).
-        "greetDuration": g("igreetduration", 4.0),
+        "greetDuration": g("igreetduration", 3.0), // the exe's own value (r8.md)
         "greetReset": g("fgreetdistancereset", 512.0),
         "move": movement,
         // The AI's game settings (77_wg_ai.js `AI_GMSTS`): a number where the load order sets
@@ -3643,21 +3643,23 @@ const AI_GMSTS: [&str; 21] = [
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
+// The fallbacks are the exe's own values (cs-ghidra/r9.md section 1, r16.md 5a), what the game uses when no plugin sets
+// one; Morrowind.esm sets its own, which the load order then supplies (these were 100 / 200, 1.75, 1.0, 0.3 before).
 const MOVEMENT_GMSTS: [(&str, f32); 20] = [
-    ("fMinWalkSpeed", 100.0),
-    ("fMaxWalkSpeed", 200.0),
+    ("fMinWalkSpeed", 150.0),
+    ("fMaxWalkSpeed", 300.0),
     // A creature's walk (77_wg_ai.js): the same formula over these.
     ("fMinWalkSpeedCreature", 5.0),
     ("fMaxWalkSpeedCreature", 300.0),
-    ("fBaseRunMultiplier", 1.75),
-    ("fAthleticsRunBonus", 1.0),
-    ("fEncumberedMoveEffect", 0.3),
-    ("fSneakSpeedMultiplier", 0.75),
+    ("fBaseRunMultiplier", 1.5),
+    ("fAthleticsRunBonus", 1.5),
+    ("fEncumberedMoveEffect", 0.75),
+    ("fSneakSpeedMultiplier", 0.5),
     ("fSwimRunBase", 0.5),
     ("fSwimRunAthleticsMult", 0.1),
     ("fSwimHeightScale", 0.9),
     ("fMinFlySpeed", 5.0),
-    ("fMaxFlySpeed", 50.0),
+    ("fMaxFlySpeed", 300.0),
     ("fJumpAcrobaticsBase", 128.0),
     ("fJumpAcroMultiplier", 4.0),
     ("fJumpRunMultiplier", 1.2), // the exe's own default (cs-ghidra/r16.md 5a); OpenMW's is 1

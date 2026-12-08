@@ -414,7 +414,7 @@ const WgTools={
   async gameSettings(){
     const sig=(typeof GameData==='object')? GameData.sig : null;
     if(this._gs && this._gsSig===sig) return this._gs;
-    try{ this._gs=await Engine.call('game_settings'); }catch(_){ this._gs={activate:192, greetMult:6}; }
+    try{ this._gs=await Engine.call('game_settings'); }catch(_){ this._gs={activate:192, greetMult:10}; }
     this._gsSig=sig;
     return this._gs;
   },
@@ -720,7 +720,7 @@ const WgTools={
         const c=[p.m[3],p.m[7],p.m[11]+8];
         L.circle(c, +gs.activate||192, [0.95,0.95,0.95,0.85], 'z', 48);
         const h=+a.hello||0;
-        if(h>0) L.circle(c, h*(+gs.greetMult||6), [0.35,1,0.45,0.85], 'z', 64);
+        if(h>0) L.circle(c, h*(+gs.greetMult||10), [0.35,1,0.45,0.85], 'z', 64);
       }
       R.setOverlay(k,L,{xray:true});
     }else if(k==='markers'){

@@ -91,6 +91,19 @@ module.exports = async (t) => {
   const mk = (key) => { const it = { key, id: key, script: 'cnt', locals: null, cell: '0,0' }; S.inst.set(key, it); return it; };
   const live = mk('kl'), off = mk('kd'), gone = mk('kx');
   S.disabled.add('kd'); S.deleted.add('kx');
+  // Reading a global script's local through its id (no reference): 0 in the unpatched game, logged once; writing works
+  // (the Morrowind Code Patch's fix 164; r32.md).
+  learn('gkeep', 'long kept\nset kept to 7');
+  const gk = run('gkeep');
+  learn('greader', 'long got\nset got to gkeep.kept\nset gkeep.kept to 9');
+  const gr = run('greader');
+  t.ok(L(gr, 'got') === 0 && L(gk, 'kept') === 9, 'gkeep.kept reads 0, the write lands: ' + [L(gr, 'got'), L(gk, 'kept')]);
+  t.ok(said('warn', /gkeep\.kept reads 0/), 'logged');
+  // PlaySoundVP: the volume is not used.
+  let vol = null; const realSound = S.sound; S.sound = (id, v) => { vol = v; };
+  learn('psv', 'PlaySoundVP "Heart" 0.25 1.0'); run('psv');
+  t.ok(vol === 1, 'PlaySoundVP plays at full volume: ' + vol);
+  S.sound = realSound;
   S.globalRun.clear(); S.frame = realFrame;
   S.frame(0.016);
   t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');
