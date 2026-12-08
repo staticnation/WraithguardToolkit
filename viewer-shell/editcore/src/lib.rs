@@ -40,6 +40,7 @@ pub mod dialogue;
 pub mod dialogue_graph;
 pub mod edit;
 pub mod fields;
+pub mod gmst;
 pub mod frames;
 pub mod inplace;
 pub mod journal;

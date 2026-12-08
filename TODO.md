@@ -20,7 +20,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   (`r30.md`); what r34 / r35 did not compare (the compiler-side script functions, and the script
   commands the Code Patch changed that the Preview hardly uses: Position(Cell), GetWaterLevel, GetWeaponType,
   GetLevel, AIActivate, the effect queries, PlayGroup); the open list of `r32.md` (StopSound / SayDone, constant
-  effects after combat; the two equipment choosers; GMST categories and defaults in the editor); torch and shield
+  effects after combat; the two equipment choosers); torch and shield
   shown only with the off hand free, as the game does (`r29.md`, once the Preview's NPCs draw weapons); an "off"
   sort group keeps tree order only within a texture batch, and NoSorter shapes draw after the solids, not among them
   in tree order (`r28.md`).

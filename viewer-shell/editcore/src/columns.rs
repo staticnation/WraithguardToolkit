@@ -36,6 +36,12 @@ enum Get {
     Truthy(&'static str),
     /// An armor piece's weight class.
     ArmorClass,
+    /// A game setting's group (`gmst::category`).
+    GmstCategory,
+    /// A game setting's value, as text (a number unrounded).
+    GmstValue,
+    /// The unpatched exe's own value for a game setting of a number (`gmst::default_of`).
+    GmstDefault,
 }
 
 type Column = (&'static str, Get, &'static str, &'static str);
@@ -194,6 +200,11 @@ fn columns(tag: &str) -> Option<Vec<Column>> {
             ("Cost", Get::At("data.cost"), "num", ""),
             ("AutoCalc", Get::Truthy("data.flags"), "bool", ""),
         ],
+        "GMST" => vec![
+            ("Category", Get::GmstCategory, "text", "Wraithguard's grouping by the words in the name (Movement, Combat, Magic...); text settings are Text"),
+            ("Value", Get::GmstValue, "text", "The setting's value as the load order (and the patch) leave it"),
+            ("Game default", Get::GmstDefault, "text", "Morrowind.exe's own value for a number setting: what the game uses when no plugin sets it (Morrowind.esm sets most of them). Empty for a text setting, and for a name the game does not know"),
+        ],
         _ => return None,
     })
 }
@@ -348,6 +359,17 @@ fn read(get: Get, rec: &Value, settings: &Settings) -> Option<Value> {
             [("WALKS", "Walk"), ("SWIMS", "Swim"), ("FLIES", "Fly")].iter().filter(|(f, _)| flag(rec, "creature_flags", f)).map(|(_, w)| *w).collect::<Vec<_>>().join(", ")
         ),
         Get::Truthy(p) => json!(truthy(at(rec, p))),
+        Get::GmstCategory => json!(crate::gmst::category(&text_or_empty(rec.get("id").unwrap_or(&Value::Null)))),
+        Get::GmstValue => match at(rec, "value.data") {
+            // A float setting is a 32-bit float in the file: shown at that precision (0.3, not 0.30000001192092896).
+            Value::Number(n) => json!(match n.as_i64() {
+                Some(i) => i.to_string(),
+                None => n.as_f64().map_or_else(|| n.to_string(), |f| (f as f32).to_string()),
+            }),
+            Value::Null => json!(""),
+            v => json!(text_or_empty(v)),
+        },
+        Get::GmstDefault => json!(crate::gmst::default_of(&text_or_empty(rec.get("id").unwrap_or(&Value::Null))).unwrap_or("")),
         Get::ArmorClass => {
             let data = match rec.get("data") {
                 Some(d) if truthy(d) => d,
@@ -543,5 +565,25 @@ mod tests {
         assert_eq!(weight_class("Helmet", 4.5, &s), "Medium");
         assert_eq!(weight_class("Helmet", 9.0, &s), "Heavy");
         assert_eq!(weight_class("Hat", 1.0, &s), "");
+    }
+
+    #[test]
+    fn game_settings_show_their_group_value_and_default() {
+        let mut recs: IndexMap<String, Value> = IndexMap::new();
+        recs.insert("fminwalkspeed".into(), json!({"type": "GameSetting", "id": "fMinWalkSpeed", "value": {"type": "Float", "data": 100.0}}));
+        recs.insert("fcombatdistancewerewolfmod".into(), json!({"type": "GameSetting", "id": "fCombatDistanceWerewolfMod", "value": {"type": "Float", "data": 0.30000001192092896}}));
+        recs.insert("igreetduration".into(), json!({"type": "GameSetting", "id": "iGreetDuration", "value": {"type": "Integer", "data": 4}}));
+        recs.insert("smonthmorningstar".into(), json!({"type": "GameSetting", "id": "sMonthMorningstar", "value": {"type": "String", "data": "Morning Star"}}));
+        recs.insert("fmymod".into(), json!({"type": "GameSetting", "id": "fMyMod", "value": {"type": "Float", "data": 2.5}}));
+        let t = table("GMST", &[&recs], &Settings::new());
+        let labels: Vec<&str> = t["columns"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+        assert_eq!(&labels[..3], ["Category", "Value", "Game default"]);
+        let row = |k: &str| t["rows"][k].as_array().unwrap()[..3].iter().map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(row("fminwalkspeed"), ["Movement", "100", "150"]);
+        assert_eq!(row("fcombatdistancewerewolfmod"), ["Werewolf", "0.3", "0.3"]);
+        assert_eq!(row("igreetduration"), ["AI", "4", "3"]);
+        assert_eq!(row("smonthmorningstar"), ["Text", "Morning Star", ""]);
+        assert_eq!(row("fmymod"), ["Other", "2.5", ""], "a name the game does not know: no default");
+        assert!(t["columns"].as_array().unwrap()[..3].iter().all(|c| c["path"].is_null()), "worked out: edited in the record, not in the table");
     }
 }

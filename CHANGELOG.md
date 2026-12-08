@@ -664,6 +664,13 @@
 - **Verify notes a game setting the game does not know** (`verify.rs`, `editcore/data/gmst_names.txt` from MWSE's list):
   an info, since nothing in the game reads it (a script, Lua or another tool may), with the known name one or two
   letters away when there is one ("Did you mean fMinWalkSpeed?").
+- **The editor's Game Settings list shows a category, the value and the game's default** (`editcore/src/gmst.rs`,
+  `columns.rs`; `cs-ghidra/r36.md`). Category is Wraithguard's own grouping by the words in a setting's name
+  (Movement, Combat, Magic, Social, Crime and sneaking, Services, Werewolf, Levelling, AI, Sound, Graphics,
+  Respawning, Fatigue; Text for the s* settings, Other for the few left over). Game default is the unpatched
+  Morrowind.exe's own value for each of the 341 number settings, read from its table of defaults: what the game uses
+  when no plugin sets one. A float shows at its file precision (0.3, not 0.30000001). The filter box matches the
+  new columns, so typing "Movement" lists that group. Text settings have no default here: that is game text.
 
 ### Changed (internal)
 

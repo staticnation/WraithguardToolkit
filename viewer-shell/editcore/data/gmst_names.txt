@@ -1,5 +1,6 @@
 # The game settings Morrowind.exe knows, by its index (the names MWSE documents, viewcore/src/lua_api/mwse.json `enums.gmst`;
-# a test keeps the two the same). One per line: index, a tab, the name.
+# a test keeps the two the same). One per line: index, a tab, the name, and for a number setting a tab and the unpatched
+# exe's own default (its GMST table, /Morrowind.Original.exe 0x79ac28 back, cs-ghidra/r36.md; what the game uses when no plugin sets it).
 0	sMonthMorningstar
 1	sMonthSunsdawn
 2	sMonthFirstseed
@@ -104,8 +105,8 @@
 101	sAlways
 102	sWaterTerrainReflect
 103	sWaterReflectUpdate
-104	fWaterReflectUpdateAlways
-105	fWaterReflectUpdateSeldom
+104	fWaterReflectUpdateAlways	0
+105	fWaterReflectUpdateSeldom	10
 106	sMaster
 107	sVoice
 108	sEffects
@@ -464,14 +465,14 @@
 461	sLockLevel
 462	sKeyUsed
 463	sUnlocked
-464	fRepairMult
-465	fRepairAmountMult
-466	fSpellValueMult
-467	fSpellMakingValueMult
-468	fEnchantmentValueMult
-469	fTravelMult
-470	fTravelTimeMult
-471	fMagesGuildTravel
+464	fRepairMult	1
+465	fRepairAmountMult	0.5
+466	fSpellValueMult	10
+467	fSpellMakingValueMult	1
+468	fEnchantmentValueMult	1
+469	fTravelMult	200
+470	fTravelTimeMult	2667
+471	fMagesGuildTravel	10
 472	sBarter
 473	sRepair
 474	sSpells
@@ -750,7 +751,7 @@
 744	sRestMenu2
 745	sRestMenu3
 746	sRestMenu4
-747	fRestMagicMult
+747	fRestMagicMult	0.05
 748	sSaveMenu1
 749	sServiceRepairTitle
 750	sServiceTravelTitle
@@ -954,338 +955,338 @@
 948	sFatDesc
 949	sHealthDesc
 950	sMagDesc
-951	fWortChanceValue
+951	fWortChanceValue	15
 952	sDefaultCellname
-953	fMinWalkSpeed
-954	fMaxWalkSpeed
-955	fMinWalkSpeedCreature
-956	fMaxWalkSpeedCreature
-957	fEncumberedMoveEffect
-958	fBaseRunMultiplier
-959	fAthleticsRunBonus
-960	fJumpAcrobaticsBase
-961	fJumpAcroMultiplier
-962	fJumpEncumbranceBase
-963	fJumpEncumbranceMultiplier
-964	fJumpRunMultiplier
-965	fJumpMoveBase
-966	fJumpMoveMult
-967	fSwimWalkBase
-968	fSwimRunBase
-969	fSwimWalkAthleticsMult
-970	fSwimRunAthleticsMult
-971	fSwimHeightScale
-972	fHoldBreathTime
-973	fHoldBreathEndMult
-974	fSuffocationDamage
-975	fMinFlySpeed
-976	fMaxFlySpeed
-977	fStromWindSpeed
-978	fStromWalkMult
-979	fFallDamageDistanceMin
-980	fFallDistanceBase
-981	fFallDistanceMult
-982	fFallAcroBase
-983	fFallAcroMult
-984	iMaxActivateDist
-985	iMaxInfoDist
-986	fVanityDelay
-987	fMaxHeadTrackDistance
-988	fInteriorHeadTrackMult
-989	iHelmWeight
-990	iPauldronWeight
-991	iCuirassWeight
-992	iGauntletWeight
-993	iGreavesWeight
-994	iBootsWeight
-995	iShieldWeight
-996	fLightMaxMod
-997	fMedMaxMod
-998	fUnarmoredBase1
-999	fUnarmoredBase2
-1000	iBaseArmorSkill
-1001	fBlockStillBonus
-1002	fDamageStrengthBase
-1003	fDamageStrengthMult
-1004	fSwingBlockBase
-1005	fSwingBlockMult
-1006	fFatigueBase
-1007	fFatigueMult
-1008	fFatigueReturnBase
-1009	fFatigueReturnMult
-1010	fEndFatigueMult
-1011	fFatigueAttackBase
-1012	fFatigueAttackMult
-1013	fWeaponFatigueMult
-1014	fFatigueBlockBase
-1015	fFatigueBlockMult
-1016	fWeaponFatigueBlockMult
-1017	fFatigueRunBase
-1018	fFatigueRunMult
-1019	fFatigueJumpBase
-1020	fFatigueJumpMult
-1021	fFatigueSwimWalkBase
-1022	fFatigueSwimRunBase
-1023	fFatigueSwimWalkMult
-1024	fFatigueSwimRunMult
-1025	fFatigueSneakBase
-1026	fFatigueSneakMult
-1027	fMinHandToHandMult
-1028	fMaxHandToHandMult
-1029	fHandtoHandHealthPer
-1030	fCombatInvisoMult
-1031	fCombatKODamageMult
-1032	fCombatCriticalStrikeMult
-1033	iBlockMinChance
-1034	iBlockMaxChance
-1035	fLevelUpHealthEndMult
-1036	fSoulGemMult
-1037	fEffectCostMult
-1038	fSpellPriceMult
-1039	fFatigueSpellBase
-1040	fFatigueSpellMult
-1041	fFatigueSpellCostMult
-1042	fPotionStrengthMult
-1043	fPotionT1MagMult
-1044	fPotionT1DurMult
-1045	fPotionMinUsefulDuration
-1046	fPotionT4BaseStrengthMult
-1047	fPotionT4EquipStrengthMult
-1048	fIngredientMult
-1049	fMagicItemCostMult
-1050	fMagicItemPriceMult
-1051	fMagicItemOnceMult
-1052	fMagicItemUsedMult
-1053	fMagicItemStrikeMult
-1054	fMagicItemConstantMult
-1055	fEnchantmentMult
-1056	fEnchantmentChanceMult
-1057	fPCbaseMagickaMult
-1058	fNPCbaseMagickaMult
-1059	fAutoSpellChance
-1060	fAutoPCSpellChance
-1061	iAutoSpellTimesCanCast
-1062	iAutoSpellAttSkillMin
-1063	iAutoSpellAlterationMax
-1064	iAutoSpellConjurationMax
-1065	iAutoSpellDestructionMax
-1066	iAutoSpellIllusionMax
-1067	iAutoSpellMysticismMax
-1068	iAutoSpellRestorationMax
-1069	iAutoPCSpellMax
-1070	iAutoRepFacMod
-1071	iAutoRepLevMod
-1072	iMagicItemChargeOnce
-1073	iMagicItemChargeConst
-1074	iMagicItemChargeUse
-1075	iMagicItemChargeStrike
-1076	iMonthsToRespawn
-1077	fCorpseClearDelay
-1078	fCorpseRespawnDelay
-1079	fBarterGoldResetDelay
-1080	fEncumbranceStrMult
-1081	fPickLockMult
-1082	fTrapCostMult
-1083	fMessageTimePerChar
-1084	fMagicItemRechargePerSecond
-1085	i1stPersonSneakDelta
-1086	iBarterSuccessDisposition
-1087	iBarterFailDisposition
-1088	iLevelupTotal
-1089	iLevelupMajorMult
-1090	iLevelupMinorMult
-1091	iLevelupMajorMultAttribute
-1092	iLevelupMinorMultAttribute
-1093	iLevelupMiscMultAttriubte
-1094	iLevelupSpecialization
-1095	iLevelUp01Mult
-1096	iLevelUp02Mult
-1097	iLevelUp03Mult
-1098	iLevelUp04Mult
-1099	iLevelUp05Mult
-1100	iLevelUp06Mult
-1101	iLevelUp07Mult
-1102	iLevelUp08Mult
-1103	iLevelUp09Mult
-1104	iLevelUp10Mult
-1105	iSoulAmountForConstantEffect
-1106	fConstantEffectMult
-1107	fEnchantmentConstantDurationMult
-1108	fEnchantmentConstantChanceMult
-1109	fWeaponDamageMult
-1110	fSeriousWoundMult
-1111	fKnockDownMult
-1112	iKnockDownOddsBase
-1113	iKnockDownOddsMult
-1114	fCombatArmorMinMult
-1115	fHandToHandReach
-1116	fVoiceIdleOdds
-1117	iVoiceAttackOdds
-1118	iVoiceHitOdds
-1119	fProjectileMinSpeed
-1120	fProjectileMaxSpeed
-1121	fThrownWeaponMinSpeed
-1122	fThrownWeaponMaxSpeed
-1123	fTargetSpellMaxSpeed
-1124	fProjectileThrownStoreChance
-1125	iPickMinChance
-1126	iPickMaxChance
-1127	fDispRaceMod
-1128	fDispPersonalityMult
-1129	fDispPersonalityBase
-1130	fDispFactionMod
-1131	fDispFactionRankBase
-1132	fDispFactionRankMult
-1133	fDispCrimeMod
-1134	fDispDiseaseMod
-1135	iDispAttackMod
-1136	fDispWeaponDrawn
-1137	fDispBargainSuccessMod
-1138	fDispBargainFailMod
-1139	fDispPickPocketMod
-1140	iDaysinPrisonMod
-1141	fDispAttacking
-1142	fDispStealing
-1143	iDispTresspass
-1144	iDispKilling
-1145	iTrainingMod
-1146	iAlchemyMod
-1147	fBargainOfferBase
-1148	fBargainOfferMulti
-1149	fDispositionMod
-1150	fPersonalityMod
-1151	fLuckMod
-1152	fReputationMod
-1153	fLevelMod
-1154	fBribe10Mod
-1155	fBribe100Mod
-1156	fBribe1000Mod
-1157	fPerDieRollMult
-1158	fPerTempMult
-1159	iPerMinChance
-1160	iPerMinChange
-1161	fSpecialSkillBonus
-1162	fMajorSkillBonus
-1163	fMinorSkillBonus
-1164	fMiscSkillBonus
-1165	iAlarmKilling
-1166	iAlarmAttack
-1167	iAlarmStealing
-1168	iAlarmPickPocket
-1169	iAlarmTresspass
-1170	fAlarmRadius
-1171	iCrimeKilling
-1172	iCrimeAttack
-1173	fCrimeStealing
-1174	iCrimePickPocket
-1175	iCrimeTresspass
-1176	iCrimeThreshold
-1177	iCrimeThresholdMultiplier
-1178	fCrimeGoldDiscountMult
-1179	fCrimeGoldTurnInMult
-1180	iFightAttack
-1181	iFightAttacking
-1182	iFightDistanceBase
-1183	fFightDistanceMultiplier
-1184	iFightAlarmMult
-1185	fFightDispMult
-1186	fFightStealing
-1187	iFightPickpocket
-1188	iFightTrespass
-1189	iFightKilling
-1190	iFlee
-1191	iGreetDistanceMultiplier
-1192	iGreetDuration
-1193	fGreetDistanceReset
-1194	fIdleChanceMultiplier
-1195	fSneakUseDist
-1196	fSneakUseDelay
-1197	fSneakDistanceBase
-1198	fSneakDistanceMultiplier
-1199	fSneakSpeedMultiplier
-1200	fSneakViewMult
-1201	fSneakNoViewMult
-1202	fSneakSkillMult
-1203	fSneakBootMult
-1204	fCombatDistance
-1205	fCombatAngleXY
-1206	fCombatAngleZ
-1207	fCombatForceSideAngle
-1208	fCombatTorsoSideAngle
-1209	fCombatTorsoStartPercent
-1210	fCombatTorsoStopPercent
-1211	fCombatBlockLeftAngle
-1212	fCombatBlockRightAngle
-1213	fCombatDelayCreature
-1214	fCombatDelayNPC
+953	fMinWalkSpeed	150
+954	fMaxWalkSpeed	300
+955	fMinWalkSpeedCreature	5
+956	fMaxWalkSpeedCreature	300
+957	fEncumberedMoveEffect	0.75
+958	fBaseRunMultiplier	1.5
+959	fAthleticsRunBonus	1.5
+960	fJumpAcrobaticsBase	128
+961	fJumpAcroMultiplier	4
+962	fJumpEncumbranceBase	0.5
+963	fJumpEncumbranceMultiplier	1
+964	fJumpRunMultiplier	1.2
+965	fJumpMoveBase	0.5
+966	fJumpMoveMult	0.5
+967	fSwimWalkBase	0.5
+968	fSwimRunBase	0.5
+969	fSwimWalkAthleticsMult	0.02
+970	fSwimRunAthleticsMult	0.1
+971	fSwimHeightScale	0.9
+972	fHoldBreathTime	20
+973	fHoldBreathEndMult	0.5
+974	fSuffocationDamage	3
+975	fMinFlySpeed	5
+976	fMaxFlySpeed	300
+977	fStromWindSpeed	0.7
+978	fStromWalkMult	0.2
+979	fFallDamageDistanceMin	300
+980	fFallDistanceBase	0
+981	fFallDistanceMult	0.1
+982	fFallAcroBase	0.25
+983	fFallAcroMult	0.01
+984	iMaxActivateDist	128
+985	iMaxInfoDist	128
+986	fVanityDelay	30
+987	fMaxHeadTrackDistance	400
+988	fInteriorHeadTrackMult	0.5
+989	iHelmWeight	5
+990	iPauldronWeight	10
+991	iCuirassWeight	30
+992	iGauntletWeight	5
+993	iGreavesWeight	15
+994	iBootsWeight	20
+995	iShieldWeight	15
+996	fLightMaxMod	0.6
+997	fMedMaxMod	0.9
+998	fUnarmoredBase1	0.05
+999	fUnarmoredBase2	0.1
+1000	iBaseArmorSkill	30
+1001	fBlockStillBonus	1.25
+1002	fDamageStrengthBase	0.5
+1003	fDamageStrengthMult	0.1
+1004	fSwingBlockBase	0.5
+1005	fSwingBlockMult	0.5
+1006	fFatigueBase	1
+1007	fFatigueMult	1
+1008	fFatigueReturnBase	1.5
+1009	fFatigueReturnMult	1
+1010	fEndFatigueMult	0.01
+1011	fFatigueAttackBase	1
+1012	fFatigueAttackMult	1
+1013	fWeaponFatigueMult	0.2
+1014	fFatigueBlockBase	1
+1015	fFatigueBlockMult	1
+1016	fWeaponFatigueBlockMult	0.2
+1017	fFatigueRunBase	1.5
+1018	fFatigueRunMult	1.5
+1019	fFatigueJumpBase	3
+1020	fFatigueJumpMult	10
+1021	fFatigueSwimWalkBase	0.5
+1022	fFatigueSwimRunBase	1.5
+1023	fFatigueSwimWalkMult	0.5
+1024	fFatigueSwimRunMult	1.5
+1025	fFatigueSneakBase	1.5
+1026	fFatigueSneakMult	1.5
+1027	fMinHandToHandMult	0.5
+1028	fMaxHandToHandMult	1
+1029	fHandtoHandHealthPer	0.1
+1030	fCombatInvisoMult	0.2
+1031	fCombatKODamageMult	2
+1032	fCombatCriticalStrikeMult	4
+1033	iBlockMinChance	5
+1034	iBlockMaxChance	50
+1035	fLevelUpHealthEndMult	0.1
+1036	fSoulGemMult	3
+1037	fEffectCostMult	0.5
+1038	fSpellPriceMult	1
+1039	fFatigueSpellBase	1
+1040	fFatigueSpellMult	1
+1041	fFatigueSpellCostMult	1
+1042	fPotionStrengthMult	0.5
+1043	fPotionT1MagMult	3
+1044	fPotionT1DurMult	2
+1045	fPotionMinUsefulDuration	20
+1046	fPotionT4BaseStrengthMult	20
+1047	fPotionT4EquipStrengthMult	12
+1048	fIngredientMult	1
+1049	fMagicItemCostMult	1
+1050	fMagicItemPriceMult	1
+1051	fMagicItemOnceMult	1
+1052	fMagicItemUsedMult	1
+1053	fMagicItemStrikeMult	1
+1054	fMagicItemConstantMult	1
+1055	fEnchantmentMult	1
+1056	fEnchantmentChanceMult	3
+1057	fPCbaseMagickaMult	1
+1058	fNPCbaseMagickaMult	2
+1059	fAutoSpellChance	50
+1060	fAutoPCSpellChance	75
+1061	iAutoSpellTimesCanCast	3
+1062	iAutoSpellAttSkillMin	70
+1063	iAutoSpellAlterationMax	5
+1064	iAutoSpellConjurationMax	5
+1065	iAutoSpellDestructionMax	5
+1066	iAutoSpellIllusionMax	5
+1067	iAutoSpellMysticismMax	5
+1068	iAutoSpellRestorationMax	5
+1069	iAutoPCSpellMax	100
+1070	iAutoRepFacMod	2
+1071	iAutoRepLevMod	0
+1072	iMagicItemChargeOnce	1
+1073	iMagicItemChargeConst	10
+1074	iMagicItemChargeUse	5
+1075	iMagicItemChargeStrike	10
+1076	iMonthsToRespawn	4
+1077	fCorpseClearDelay	6
+1078	fCorpseRespawnDelay	6
+1079	fBarterGoldResetDelay	24
+1080	fEncumbranceStrMult	5
+1081	fPickLockMult	-10
+1082	fTrapCostMult	-0.5
+1083	fMessageTimePerChar	0.1
+1084	fMagicItemRechargePerSecond	0.00277777
+1085	i1stPersonSneakDelta	10
+1086	iBarterSuccessDisposition	1
+1087	iBarterFailDisposition	-1
+1088	iLevelupTotal	10
+1089	iLevelupMajorMult	2
+1090	iLevelupMinorMult	1
+1091	iLevelupMajorMultAttribute	1
+1092	iLevelupMinorMultAttribute	1
+1093	iLevelupMiscMultAttriubte	1
+1094	iLevelupSpecialization	1
+1095	iLevelUp01Mult	1
+1096	iLevelUp02Mult	2
+1097	iLevelUp03Mult	3
+1098	iLevelUp04Mult	4
+1099	iLevelUp05Mult	5
+1100	iLevelUp06Mult	6
+1101	iLevelUp07Mult	7
+1102	iLevelUp08Mult	8
+1103	iLevelUp09Mult	9
+1104	iLevelUp10Mult	10
+1105	iSoulAmountForConstantEffect	400
+1106	fConstantEffectMult	15
+1107	fEnchantmentConstantDurationMult	100
+1108	fEnchantmentConstantChanceMult	0.5
+1109	fWeaponDamageMult	0.1
+1110	fSeriousWoundMult	0.25
+1111	fKnockDownMult	0.5
+1112	iKnockDownOddsBase	25
+1113	iKnockDownOddsMult	25
+1114	fCombatArmorMinMult	0.25
+1115	fHandToHandReach	0.7
+1116	fVoiceIdleOdds	100
+1117	iVoiceAttackOdds	30
+1118	iVoiceHitOdds	30
+1119	fProjectileMinSpeed	400
+1120	fProjectileMaxSpeed	1000
+1121	fThrownWeaponMinSpeed	100
+1122	fThrownWeaponMaxSpeed	500
+1123	fTargetSpellMaxSpeed	1000
+1124	fProjectileThrownStoreChance	75
+1125	iPickMinChance	5
+1126	iPickMaxChance	75
+1127	fDispRaceMod	5
+1128	fDispPersonalityMult	0.5
+1129	fDispPersonalityBase	50
+1130	fDispFactionMod	5
+1131	fDispFactionRankBase	0.5
+1132	fDispFactionRankMult	0.5
+1133	fDispCrimeMod	0.01
+1134	fDispDiseaseMod	-10
+1135	iDispAttackMod	-20
+1136	fDispWeaponDrawn	-5
+1137	fDispBargainSuccessMod	1
+1138	fDispBargainFailMod	-1
+1139	fDispPickPocketMod	-25
+1140	iDaysinPrisonMod	100
+1141	fDispAttacking	-10
+1142	fDispStealing	-0.1
+1143	iDispTresspass	-20
+1144	iDispKilling	-50
+1145	iTrainingMod	10
+1146	iAlchemyMod	10
+1147	fBargainOfferBase	50
+1148	fBargainOfferMulti	-4
+1149	fDispositionMod	1
+1150	fPersonalityMod	5
+1151	fLuckMod	10
+1152	fReputationMod	1
+1153	fLevelMod	5
+1154	fBribe10Mod	25
+1155	fBribe100Mod	50
+1156	fBribe1000Mod	100
+1157	fPerDieRollMult	0.2
+1158	fPerTempMult	2
+1159	iPerMinChance	5
+1160	iPerMinChange	10
+1161	fSpecialSkillBonus	0.8
+1162	fMajorSkillBonus	0.75
+1163	fMinorSkillBonus	1
+1164	fMiscSkillBonus	1.25
+1165	iAlarmKilling	90
+1166	iAlarmAttack	50
+1167	iAlarmStealing	1
+1168	iAlarmPickPocket	20
+1169	iAlarmTresspass	5
+1170	fAlarmRadius	4096
+1171	iCrimeKilling	1000
+1172	iCrimeAttack	40
+1173	fCrimeStealing	1
+1174	iCrimePickPocket	25
+1175	iCrimeTresspass	5
+1176	iCrimeThreshold	100
+1177	iCrimeThresholdMultiplier	10
+1178	fCrimeGoldDiscountMult	0.3
+1179	fCrimeGoldTurnInMult	0.9
+1180	iFightAttack	100
+1181	iFightAttacking	50
+1182	iFightDistanceBase	20
+1183	fFightDistanceMultiplier	0.005
+1184	iFightAlarmMult	1
+1185	fFightDispMult	1
+1186	fFightStealing	0.1
+1187	iFightPickpocket	25
+1188	iFightTrespass	25
+1189	iFightKilling	50
+1190	iFlee	0
+1191	iGreetDistanceMultiplier	10
+1192	iGreetDuration	3
+1193	fGreetDistanceReset	512
+1194	fIdleChanceMultiplier	1
+1195	fSneakUseDist	512
+1196	fSneakUseDelay	2
+1197	fSneakDistanceBase	0.5
+1198	fSneakDistanceMultiplier	0.0005
+1199	fSneakSpeedMultiplier	0.5
+1200	fSneakViewMult	1.5
+1201	fSneakNoViewMult	0.5
+1202	fSneakSkillMult	1
+1203	fSneakBootMult	-0.5
+1204	fCombatDistance	128
+1205	fCombatAngleXY	60
+1206	fCombatAngleZ	60
+1207	fCombatForceSideAngle	30
+1208	fCombatTorsoSideAngle	45
+1209	fCombatTorsoStartPercent	0.3
+1210	fCombatTorsoStopPercent	0.7
+1211	fCombatBlockLeftAngle	-90
+1212	fCombatBlockRightAngle	30
+1213	fCombatDelayCreature	0.1
+1214	fCombatDelayNPC	0.1
 1215	sTargetCriticalStrike
-1216	fAIMeleeWeaponMult
-1217	fAIRangeMeleeWeaponMult
-1218	fAIMagicSpellMult
-1219	fAIRangeMagicSpellMult
-1220	fAIMeleeArmorMult
-1221	fAIMeleeSummWeaponMult
-1222	fAIFleeHealthMult
-1223	fAIFleeFleeMult
-1224	fPickPocketMod
-1225	fSleepRandMod
-1226	fSleepRestMod
-1227	iNumberCreatures
-1228	fAudioDefaultMinDistance
-1229	fAudioDefaultMaxDistance
-1230	fAudioVoiceDefaultMinDistance
-1231	fAudioVoiceDefaultMaxDistance
-1232	fAudioMinDistanceMult
-1233	fAudioMaxDistanceMult
-1234	fNPCHealthBarTime
-1235	fNPCHealthBarFade
-1236	fDifficultyMult
-1237	fWereWolfRunMult
-1238	fWereWolfSilverWeaponDamageMult
-1239	iWereWolfBounty
-1240	fWereWolfStrength
-1241	fWereWolfAgility
-1242	fWereWolfEndurance
-1243	fWereWolfSpeed
-1244	fWereWolfHandtoHand
-1245	fWereWolfUnarmored
-1246	iWereWolfLevelToAttack
-1247	iWereWolfFightMod
-1248	iWereWolfFleeMod
-1249	fWereWolfAthletics
-1250	fWereWolfAcrobatics
-1251	fWereWolfHealth
-1252	fWereWolfFatigue
-1253	fWereWolfMagicka
-1254	fWereWolfIntellegence
-1255	fWereWolfWillPower
-1256	fWereWolfPersonality
-1257	fWereWolfLuck
-1258	fWereWolfBlock
-1259	fWereWolfArmorer
-1260	fWereWolfMediumArmor
-1261	fWereWolfHeavyArmor
-1262	fWereWolfBluntWeapon
-1263	fWereWolfLongBlade
-1264	fWereWolfAxe
-1265	fWereWolfSpear
-1266	fWereWolfDestruction
-1267	fWereWolfAlteration
-1268	fWereWolfIllusion
-1269	fWereWolfConjuration
-1270	fWereWolfMysticism
-1271	fWereWolfRestoration
-1272	fWereWolfEnchant
-1273	fWereWolfAlchemy
-1274	fWereWolfSecurity
-1275	fWereWolfSneak
-1276	fWereWolfLightArmor
-1277	fWereWolfShortBlade
-1278	fWereWolfMarksman
-1279	fWereWolfMerchantile
-1280	fWereWolfSpeechcraft
-1281	fCombatDistanceWerewolfMod
-1282	fFleeDistance
+1216	fAIMeleeWeaponMult	2
+1217	fAIRangeMeleeWeaponMult	5
+1218	fAIMagicSpellMult	3
+1219	fAIRangeMagicSpellMult	5
+1220	fAIMeleeArmorMult	1
+1221	fAIMeleeSummWeaponMult	1
+1222	fAIFleeHealthMult	10
+1223	fAIFleeFleeMult	1
+1224	fPickPocketMod	0.5
+1225	fSleepRandMod	0.5
+1226	fSleepRestMod	0.3
+1227	iNumberCreatures	3
+1228	fAudioDefaultMinDistance	5
+1229	fAudioDefaultMaxDistance	40
+1230	fAudioVoiceDefaultMinDistance	10
+1231	fAudioVoiceDefaultMaxDistance	60
+1232	fAudioMinDistanceMult	20
+1233	fAudioMaxDistanceMult	50
+1234	fNPCHealthBarTime	3
+1235	fNPCHealthBarFade	0.5
+1236	fDifficultyMult	5
+1237	fWereWolfRunMult	1.5
+1238	fWereWolfSilverWeaponDamageMult	1.5
+1239	iWereWolfBounty	10000
+1240	fWereWolfStrength	150
+1241	fWereWolfAgility	150
+1242	fWereWolfEndurance	150
+1243	fWereWolfSpeed	150
+1244	fWereWolfHandtoHand	100
+1245	fWereWolfUnarmored	100
+1246	iWereWolfLevelToAttack	20
+1247	iWereWolfFightMod	100
+1248	iWereWolfFleeMod	100
+1249	fWereWolfAthletics	150
+1250	fWereWolfAcrobatics	150
+1251	fWereWolfHealth	2
+1252	fWereWolfFatigue	400
+1253	fWereWolfMagicka	100
+1254	fWereWolfIntellegence	1
+1255	fWereWolfWillPower	1
+1256	fWereWolfPersonality	1
+1257	fWereWolfLuck	1
+1258	fWereWolfBlock	1
+1259	fWereWolfArmorer	1
+1260	fWereWolfMediumArmor	1
+1261	fWereWolfHeavyArmor	1
+1262	fWereWolfBluntWeapon	1
+1263	fWereWolfLongBlade	1
+1264	fWereWolfAxe	1
+1265	fWereWolfSpear	1
+1266	fWereWolfDestruction	1
+1267	fWereWolfAlteration	1
+1268	fWereWolfIllusion	1
+1269	fWereWolfConjuration	1
+1270	fWereWolfMysticism	1
+1271	fWereWolfRestoration	1
+1272	fWereWolfEnchant	1
+1273	fWereWolfAlchemy	1
+1274	fWereWolfSecurity	1
+1275	fWereWolfSneak	1
+1276	fWereWolfLightArmor	1
+1277	fWereWolfShortBlade	1
+1278	fWereWolfMarksman	1
+1279	fWereWolfMerchantile	1
+1280	fWereWolfSpeechcraft	1
+1281	fCombatDistanceWerewolfMod	0.3
+1282	fFleeDistance	3000
 1283	sEffectWaterBreathing
 1284	sEffectSwiftSwim
 1285	sEffectWaterWalking
