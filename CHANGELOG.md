@@ -658,6 +658,12 @@
   `fillMasters`): every plugin loaded before the patch's last master is declared too, so each master's place in the
   list is its place in the load order and the warning above cannot arise. Off by default (the patch then needs those
   plugins); not for a plugin edited in place, which keeps its own masters.
+- **Head tracking and the AI's swim depth follow the load order's game settings** (`77_wg_ai.js`,
+  `commands.rs` `AI_GMSTS`; `cs-ghidra/r36.md`): fMaxHeadTrackDistance, fInteriorHeadTrackMult and fSwimHeightScale
+  were fixed numbers; a plugin's values now apply, the unpatched exe's 400, 0.5 and 0.9 when none sets them.
+- **Verify notes a game setting the game does not know** (`verify.rs`, `editcore/data/gmst_names.txt` from MWSE's list):
+  an info, since nothing in the game reads it (a script, Lua or another tool may), with the known name one or two
+  letters away when there is one ("Did you mean fMinWalkSpeed?").
 
 ### Changed (internal)
 

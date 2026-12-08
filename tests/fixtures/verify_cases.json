@@ -1078,6 +1078,14 @@
         "message": "iBadSetting is a Float setting; its name says Integer"
        },
        {
+        "level": "info",
+        "check": "GameSetting",
+        "tag": "GMST",
+        "id": "iBadSetting",
+        "path": "id",
+        "message": "iBadSetting is not a setting the game knows: the game never reads it (only a script, Lua or another tool could)."
+       },
+       {
         "level": "error",
         "check": "Missing ID",
         "tag": "NPC_",
@@ -1361,6 +1369,14 @@
         "id": "iBadSetting",
         "path": "value",
         "message": "iBadSetting is a Float setting; its name says Integer"
+       },
+       {
+        "level": "info",
+        "check": "GameSetting",
+        "tag": "GMST",
+        "id": "iBadSetting",
+        "path": "id",
+        "message": "iBadSetting is not a setting the game knows: the game never reads it (only a script, Lua or another tool could)."
        },
        {
         "level": "error",

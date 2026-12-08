@@ -3618,7 +3618,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 21] = [
+const AI_GMSTS: [&str; 24] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3640,6 +3640,10 @@ const AI_GMSTS: [&str; 21] = [
     "fSwimRunAthleticsMult",
     "fEncumbranceStrMult",
     "iWereWolfFightMod",
+    // Head tracking and the AI's swim depth (r9.md; the unpatched exe's defaults 400, 0.5, 0.9, r36.md).
+    "fMaxHeadTrackDistance",
+    "fInteriorHeadTrackMult",
+    "fSwimHeightScale",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.

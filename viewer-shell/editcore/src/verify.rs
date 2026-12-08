@@ -640,6 +640,54 @@ fn twice(values: &[Value]) -> Vec<String> {
 
 /// OpenMW-CS's per-type checks, on one record as the patch leaves it; files looked for
 /// when `file_exists` can tell.
+/// The game settings Morrowind.exe knows, lower case, with their spelling (`data/gmst_names.txt`, MWSE's list).
+fn gmst_names() -> &'static HashMap<String, &'static str> {
+    static NAMES: std::sync::OnceLock<HashMap<String, &'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        include_str!("../data/gmst_names.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| l.split('\t').nth(1))
+            .map(|n| (n.to_lowercase(), n))
+            .collect()
+    })
+}
+
+/// Whether the game knows a setting of this name (any case).
+pub fn gmst_known(name: &str) -> bool {
+    gmst_names().contains_key(&name.trim().to_lowercase())
+}
+
+/// The known setting nearest `name` within two edits (letters added, dropped or changed; any case), when one is
+/// nearest alone.
+fn gmst_nearest(name: &str) -> Option<&'static str> {
+    fn edits(a: &[u8], b: &[u8]) -> usize {
+        let mut row: Vec<usize> = (0..=b.len()).collect();
+        for (i, ca) in a.iter().enumerate() {
+            let mut prev = row[0];
+            row[0] = i + 1;
+            for (j, cb) in b.iter().enumerate() {
+                let cur = row[j + 1];
+                row[j + 1] = (prev + usize::from(ca != cb)).min(row[j] + 1).min(cur + 1);
+                prev = cur;
+            }
+        }
+        row[b.len()]
+    }
+    let low = name.trim().to_lowercase();
+    let mut best: Vec<(usize, &'static str)> = gmst_names()
+        .iter()
+        .filter(|(k, _)| k.len().abs_diff(low.len()) <= 2)
+        .map(|(k, n)| (edits(low.as_bytes(), k.as_bytes()), *n))
+        .filter(|(d, _)| *d <= 2)
+        .collect();
+    best.sort();
+    match best.as_slice() {
+        [(d, n), rest @ ..] if rest.first().is_none_or(|(e, _)| e > d) => Some(n),
+        _ => None,
+    }
+}
+
 pub fn record_checks(
     tag: &str,
     key: &str,
@@ -928,6 +976,12 @@ pub fn record_checks(
                 && have != w
             {
                 add("error", "value", format!("{key} is a {have} setting; its name says {w}"));
+            }
+            // A name the game does not know: nothing in the game reads it (a script, Lua or another tool may), so most
+            // likely a misspelling; a known name one or two letters away is offered.
+            if !key.trim().is_empty() && !gmst_known(key) {
+                let near = gmst_nearest(key).map(|n| format!(" Did you mean {n}?")).unwrap_or_default();
+                add("info", "id", format!("{key} is not a setting the game knows: the game never reads it (only a script, Lua or another tool could).{near}"));
             }
         }
         _ => {}
@@ -2771,5 +2825,23 @@ mod cs_alignment_tests {
         let rec = json!({"sound_path": "Fx\\quiet.wav"});
         let found = record_checks("SOUN", "q", "Sound", &rec, Some(&have), None, None);
         assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    #[test]
+    fn a_game_setting_the_game_does_not_know_is_noted() {
+        let gmst = |id: &str, kind: &str, v: Value| json!({"type": "GameSetting", "id": id, "value": {"type": kind, "data": v}});
+        let notes = |r: &Value, id: &str| record_checks("GMST", id, "GameSetting", r, None, None, None).into_iter().filter(|f| f["level"] == "info").map(|f| f["message"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert!(notes(&gmst("fMinWalkSpeed", "Float", json!(100.0)), "fMinWalkSpeed").is_empty());
+        assert!(notes(&gmst("fminwalkspeed", "Float", json!(100.0)), "fminwalkspeed").is_empty(), "any case");
+        assert!(notes(&gmst("fWereWolfIntellegence", "Float", json!(1.0)), "fWereWolfIntellegence").is_empty(), "the game's own misspelling");
+        let n = notes(&gmst("fMinWalkSpeeed", "Float", json!(100.0)), "fMinWalkSpeeed");
+        assert!(n.len() == 1 && n[0].contains("Did you mean fMinWalkSpeed?"), "{n:?}");
+        let n = notes(&gmst("sMyModGreeting", "String", json!("hi")), "sMyModGreeting");
+        assert!(n.len() == 1 && !n[0].contains("Did you mean"), "{n:?}");
+        // The list is MWSE's, as viewcore has it.
+        let mwse: Value = serde_json::from_str(include_str!("../../viewcore/src/lua_api/mwse.json")).unwrap();
+        let theirs = mwse["enums"]["gmst"].as_object().unwrap();
+        assert_eq!(theirs.len(), gmst_names().len(), "the same names (the bribe ones MWSE spells with and without spaces both kept)");
+        assert!(theirs.keys().all(|k| gmst_known(k)), "every MWSE name is known");
     }
 }

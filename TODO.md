@@ -16,11 +16,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** notes r1-r35 are acted on, but for: a Target spell's projectile
+- **Ghidra notes still to act on:** notes r1-r36 are acted on, but for: a Target spell's projectile
   (`r30.md`); what r34 / r35 did not compare (the compiler-side script functions, and the script
   commands the Code Patch changed that the Preview hardly uses: Position(Cell), GetWaterLevel, GetWeaponType,
   GetLevel, AIActivate, the effect queries, PlayGroup); the open list of `r32.md` (StopSound / SayDone, constant
-  effects after combat; the two equipment choosers; GMST categories and checks); torch and shield
+  effects after combat; the two equipment choosers; GMST categories and defaults in the editor); torch and shield
   shown only with the off hand free, as the game does (`r29.md`, once the Preview's NPCs draw weapons); an "off"
   sort group keeps tree order only within a texture batch, and NoSorter shapes draw after the solids, not among them
   in tree order (`r28.md`).

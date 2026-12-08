@@ -73,4 +73,15 @@ module.exports = async (t) => {
   t.ok(near(c.yaw, 0.25), 'no target: back toward 0');
   for (let i = 0; i < 30; i++) W.headEase(c, null, 0.1);
   t.ok(c.yaw === 0 && c.pitch === 0, 'and to rest');
+
+  // The range and the indoor factor are the load order's GMSTs (r36.md); the exe's 400 and 0.5 when none sets them.
+  const ahead = d => at(0, d);
+  const me = self();
+  t.ok(W.gs.ai.fMaxHeadTrackDistance === 400 && W.gs.ai.fInteriorHeadTrackMult === 0.5, 'the exe defaults');
+  t.ok(!!pick(me, [ahead(390)], false) && !pick(me, [ahead(410)], false), '400 outdoors');
+  t.ok(!!pick(me, [ahead(190)], true) && !pick(me, [ahead(210)], true), '200 indoors');
+  const keep = Object.assign({}, W.gs.ai);
+  W.gs.ai.fMaxHeadTrackDistance = 1000; W.gs.ai.fInteriorHeadTrackMult = 0.25;
+  t.ok(!!pick(me, [ahead(990)], false) && !!pick(me, [ahead(240)], true) && !pick(me, [ahead(260)], true), 'a plugin\'s 1000 and 0.25');
+  W.gs.ai = keep;
 };

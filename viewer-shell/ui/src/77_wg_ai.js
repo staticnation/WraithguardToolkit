@@ -51,6 +51,9 @@ const AI_GMSTS={
   fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
   // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
+  // Head tracking's range and its factor indoors, and how deep an actor stands to swim (r9.md; the unpatched exe's
+  // defaults, checked in /Morrowind.Original.exe's GMST table, r36.md).
+  fMaxHeadTrackDistance:400, fInteriorHeadTrackMult:0.5, fSwimHeightScale:0.9,
 };
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
@@ -277,7 +280,7 @@ const WgAI={
   swimming(A){
     const R=App.R, w=R && R.water; if(!w || !(w.z>-Infinity)) return false;
     const p=WgScripts.posOf(A.t);
-    return w.z-p[2]>0.9*128;
+    return w.z-p[2]>(+this.gs.ai.fSwimHeightScale||0.9)*128;
   },
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
@@ -376,13 +379,13 @@ const WgAI={
     try{ localStorage.setItem('wg.aiFightNear', on? '1' : '0'); }catch(_){ }
   },
   /* ---- head tracking (r9.md section 3, Morrowind.exe FUN_0046f910) --------------------- */
-  /** The exe's numbers: 400 units (fMaxHeadTrackDistance) times the target's scale over the
-   *  actor's, halved (fInteriorHeadTrackMult) in a room not flagged to behave like an exterior;
+  /** The exe's numbers: fMaxHeadTrackDistance (400; the load order's, `gs.ai`) times the target's scale over the
+   *  actor's, times fInteriorHeadTrackMult (0.5) in a room not flagged to behave like an exterior;
    *  in front only; a target counts when |sin yaw| <= 0.7 or |sin pitch| <= 0.9; the turn is
    *  those sines clamped to 0.6 and 0.8. `EYE`: how high an eye stands over the feet (scene
    *  units, times scale), standing in for the exe's bounding-box height. `EASE`: seconds the
    *  head takes to come round (the exe's own smoothing was not traced). */
-  HEAD:{RANGE:400, INTERIOR:0.5, YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, EASE:0.2, EYE:116, BONE:'bip01 head'},
+  HEAD:{YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, EASE:0.2, EYE:116, BONE:'bip01 head'},
   /** Whether actors turn their heads to look at others. On by default; kept in `wg.aiHeadTrack`. */
   _headTrack:null,
   get headTrack(){
@@ -401,7 +404,7 @@ const WgAI={
   headTarget(self, others, indoors){
     const H=this.HEAD, ss=self.scale||1;
     const fx=Math.sin(self.yaw), fy=Math.cos(self.yaw);
-    const base=H.RANGE*(indoors? H.INTERIOR : 1);
+    const g=this.gs.ai, base=(+g.fMaxHeadTrackDistance||0)*(indoors? (+g.fInteriorHeadTrackMult||0) : 1);
     let best=null;
     for(const o of others){
       if(!o || o===self.ref) continue;
