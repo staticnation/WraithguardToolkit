@@ -854,6 +854,32 @@ pub fn build_header(masters: &[(String, u64)], num_objects: usize, description: 
     }))
 }
 
+/// The masters whose references the unpatched game may look up wrongly in a plugin with this master list: a moved or
+/// changed reference names its master by its 1-based place `b` in the list, and Morrowind.exe takes the master's
+/// 1-based place `s` in the load order (Morrowind.esm 1) and looks for the reference with load place `b AND s`, then for
+/// the cell's first reference with the same index from any plugin (cs-ghidra/r35.md). When `b AND s` is not `s` that
+/// can be another plugin's reference. Only masters in `used` (lower case) are told; a master not in the load order is
+/// left to the missing-master warnings. The Morrowind Code Patch looks it up rightly.
+pub fn master_slot_warnings(masters: &[String], load_order: &[String], used: &HashSet<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, m) in masters.iter().enumerate() {
+        let b = i + 1;
+        if !used.contains(&m.to_lowercase()) {
+            continue;
+        }
+        let Some(at) = load_order.iter().position(|n| n.eq_ignore_ascii_case(m)) else { continue };
+        let s = at + 1;
+        if b & s != s {
+            let other = load_order.get((b & s).wrapping_sub(1)).filter(|_| b & s > 0).map_or("none".to_string(), |n| n.clone());
+            out.push(format!(
+                "warning: {m} is master {b} of the patch but plugin {s} in the load order: the unpatched game looks for its references the patch changes under load place {} ({other}) first, then takes the cell's first reference with the same index, which may be another plugin's (the Morrowind Code Patch finds the right one). Declaring every plugin loaded before {m} as a master too makes the places agree.",
+                b & s
+            ));
+        }
+    }
+    out
+}
+
 /// What a patch must declare (`_masters_for`): the plugins records are taken from
 /// (whole, merged, a new record's source), the plugins that created the references it
 /// changes and define what it places, and an earlier build's masters - never itself.
@@ -1067,6 +1093,13 @@ pub fn build_records(
         masters.push(base.clone());
     }
     say(format!("declaring {} master(s): {}", masters.len(), masters.join(", ")), &mut lines);
+    // The unpatched game finds a reference the patch changes by ANDing the master's place in this list with that
+    // master's place in the load order (cs-ghidra/r35.md); where the two do not agree it may change another plugin's
+    // reference with the same index.
+    let used: HashSet<String> = ref_edits.iter().map(|e| e.origin.to_lowercase()).chain(selections.iter().filter(|s| s.record_type == "Cell").map(|s| s.plugin.to_lowercase())).collect();
+    for line in master_slot_warnings(&masters, load_order, &used) {
+        say(line, &mut lines);
+    }
     let mut decided: HashSet<(String, String)> = whole.iter().chain(merged.iter()).cloned().collect();
     decided.extend(new_records.iter().map(|m| (m.record_type.clone(), m.key.clone())));
     let mut records = if carried.is_empty() { Vec::new() } else { carry_forward(carried, &masters, &decided)? };
@@ -1749,5 +1782,28 @@ mod tests {
                 "Landscape(8, 8)", "SoundGen sg", "Dialogue a1", "DialogueInfo 9", "Dialogue greeting 0", "DialogueInfo 2", "DialogueInfo 1",
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod master_slot_tests {
+    use super::*;
+
+    #[test]
+    fn a_master_list_with_a_gap_is_warned_of() {
+        let order: Vec<String> = ["Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm", "mod.esp"].iter().map(|s| s.to_string()).collect();
+        let used: HashSet<String> = ["bloodmoon.esm", "morrowind.esm"].iter().map(|s| s.to_string()).collect();
+        let gap: Vec<String> = ["Morrowind.esm", "Bloodmoon.esm"].iter().map(|s| s.to_string()).collect();
+        let w = master_slot_warnings(&gap, &order, &used);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("Bloodmoon.esm is master 2") && w[0].contains("plugin 3 in the load order") && w[0].contains("load place 2 (Tribunal.esm)"), "{}", w[0]);
+        let full: Vec<String> = order[..3].to_vec();
+        assert!(master_slot_warnings(&full, &order, &used).is_empty(), "no gap");
+        let unused: HashSet<String> = ["morrowind.esm"].iter().map(|s| s.to_string()).collect();
+        assert!(master_slot_warnings(&gap, &order, &unused).is_empty(), "Bloodmoon's references are not touched");
+        // 3 AND 5 = 1: Morrowind.esm's place.
+        let order5: Vec<String> = ["A.esm", "B.esm", "C.esm", "D.esm", "E.esm"].iter().map(|s| s.to_string()).collect();
+        let w = master_slot_warnings(&["A.esm".into(), "B.esm".into(), "E.esm".into()], &order5, &["e.esm".to_string()].into_iter().collect());
+        assert!(w.len() == 1 && w[0].contains("load place 1 (A.esm)"), "{w:?}");
     }
 }

@@ -17,8 +17,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
 - **Ghidra notes still to act on:** notes r1-r35 are acted on, but for: a Target spell's projectile
-  (`r30.md`); r35's suggested Verify warning for a moved reference the unpatched game may match to another plugin's;
-  what r34 / r35 did not compare (the compiler-side script functions, and the script
+  (`r30.md`); an option to declare the in-between plugins as masters when the build warns of a master place that
+  ANDs wrong (r35); what r34 / r35 did not compare (the compiler-side script functions, and the script
   commands the Code Patch changed that the Preview hardly uses: Position(Cell), GetWaterLevel, GetWeaponType,
   GetLevel, AIActivate, the effect queries, PlayGroup); the open list of `r32.md` (StopSound / SayDone, constant
   effects after combat; the two equipment choosers; GMST categories and checks); torch and shield

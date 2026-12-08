@@ -649,6 +649,11 @@
   moved reference is matched by the master's place ANDed with its load-order slot, falling back to any reference in the
   cell with the same index; spell-casting fatigue multiplies its base; CellChanged's frame-start copy is the Code Patch's.
   r12, r16 and r25 are corrected; the bone sets, the area hit test and the camera stand.
+- **The patch build warns when the unpatched game would look up a changed reference in the wrong plugin**
+  (`build::master_slot_warnings`, `cs-ghidra/r35.md`): Morrowind.exe finds a reference by ANDing its master's place
+  in the patch's master list with that master's place in the load order; when a patch skips a plugin between its
+  masters (Morrowind.esm and Bloodmoon.esm with Tribunal.esm loaded, say) the two disagree and the game may change
+  another plugin's reference with the same index. The build log names the master and how to avoid it.
 
 ### Changed (internal)
 
