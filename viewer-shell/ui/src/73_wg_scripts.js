@@ -54,6 +54,7 @@ const WgScripts={
   // what each carries, its health, magicka and fatigue, its AI package and its fight.
   actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
   abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength], for AddSpell / RemoveSpell (r27.md 5)
+  spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
 
@@ -248,6 +249,7 @@ const WgScripts={
     if(typeof WgHtn==='object' && WgHtn.run) WgHtn.frame(dt);
     const t2=performance.now();
     this.actorsFrame(dt);
+    this.spellsFrame(dt);
     if(P){ P.add('ai', performance.now()-t2); P.count('actors', this.actors.size); }
     this.animsFrame();
     this.loopsFrame();
@@ -550,7 +552,7 @@ const WgScripts={
       // Spells: those the actor has (AddSpell), and those cast on it still running (ten
       // seconds; their effects themselves are not worked out).
       case 'getspell': { const A=this.actorOf(t); return A && A.spells && A.spells.has(String(a[0]).toLowerCase())? 1 : 0; }
-      case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now())? 1 : 0; }
+      case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now() || (A.fx && A.fx.has(k)))? 1 : 0; }
       case 'getmagicka': { const A=this.actorOf(t); return A? A.mp : 0; }
       case 'getfatigue': { const A=this.actorOf(t); return A? A.fp : 0; }
       case 'ondeath': case 'onmurder': { const A=this.actorOf(t); if(A && A.dead && !A[name+'Seen']){ A[name+'Seen']=true; return 1; } return 0; }
@@ -683,12 +685,15 @@ const WgScripts={
         const A=this.actorOf(on); if(!A) return;
         A.active=A.active||new Map(); A.active.set(String(a[0]).toLowerCase(), performance.now()+10000);
         this.flash(on);
-        did((fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '')+' (its effects are not worked out)'); return;
+        const what=this.castSpell(A, String(a[0]).toLowerCase());
+        did((fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '')+' ('+what+')'); return;
       }
       case 'playgroup': case 'loopgroup': {
         // Played on the object's mesh (`playAnim`): once for PlayGroup, the count's times
         // more for LoopGroup, then back to its idle. The flag: 0 (the default) after what a
         // script already plays on it, 1 at once, 2 at once and looping until something else.
+        // The game plays a script's group on all three of its slots, the whole body (cs-ghidra r29);
+        // a per-bone-group mask is OpenMW's, not the game's.
         if(!t || t.player) return;
         const lg=fn==='loopgroup', flag=this.num(a[lg? 2 : 1])|0;
         // Asked again while it plays (every frame, in some scripts): nothing to do or to say.
@@ -1504,12 +1509,48 @@ const WgScripts={
   /** An ability added or removed at run time (AddSpell / RemoveSpell; only abilities, SPEL type 1, are in
    *  `abilityConsts`): its Burden less Feather and change to Strength join or leave the actor's sums, each ability
    *  once (one its record already has is not added again, one it does not have is not taken away).
-   *  Spells in force (a Cast) are not worked out. */
+   *  Spells in force (a Cast) are `castSpell`'s. */
   abilityChange(A, k, on){
     const c=this.abilityConsts.get(k); if(!c || !A || !A.move || !A.abil || A.abil.has(k)===on) return;
     if(on) A.abil.add(k); else A.abil.delete(k);
     const sg=on? 1 : -1;
     A.move.burdenMod=(A.move.burdenMod||0)+sg*((c[0]|0)-(c[1]|0)); A.move.strengthMod=(A.move.strengthMod||0)+sg*(c[2]|0);
+  },
+  /** A Cast or an ExplodeSpell's spell on `A` (r27.md 5): its Burden, Feather and Strength Fortify and Drain effects, at the
+   *  low end of their magnitudes, join the actor's sums (the same `move.burdenMod` / `strengthMod` as an ability) for the
+   *  spell's duration in seconds of the Preview's clock (`spellsFrame` counts it down and takes them off). The same spell
+   *  again restarts the duration and is not added twice (the game's rule for one spell from one caster; assumed here, not
+   *  confirmed in the exe, and the Preview does not tell casters apart). Range: ExplodeSpell is on the caster and Cast on
+   *  its target, so every modeled effect is on `A` whatever its range (Self, Touch or Target); Area is not modeled (the
+   *  one actor is the whole area). A duration under 1 second lasts nothing and is not applied. Returns the log text. */
+  castSpell(A, k){
+    const sp=this.spellEffects.get(k);
+    if(!sp || !sp.list.length || !A.move) return 'its effects are not worked out';
+    A.fx=A.fx||new Map();
+    const parts=[]; let b=0, st=0, left=0;
+    for(const [e, low, , dur] of sp.list){
+      if(dur<1) continue;
+      left=Math.max(left, dur);
+      if(e===7){ b+=low; parts.push('Burden '+low); } else if(e===8){ b-=low; parts.push('Feather '+low); }
+      else if(e===79){ st+=low; parts.push('Fortify Strength '+low); } else if(e===17){ st-=low; parts.push('Drain Strength '+low); }
+    }
+    if(!parts.length) return 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
+    const was=A.fx.get(k);
+    if(was){ was.left=left; was.dur=left; }
+    else { A.fx.set(k, {left, dur:left, b, st}); A.move.burdenMod=(A.move.burdenMod||0)+b; A.move.strengthMod=(A.move.strengthMod||0)+st; }
+    return parts.join(', ')+' for '+left+' s'+(was? ', restarted' : '')+(sp.others>0? '; its other effects are not worked out' : '');
+  },
+  /** The spells in force count down by the Preview's clock (frames, so a pause stops them) and come off at 0. */
+  spellsFrame(dt){
+    for(const A of this.actors.values()){
+      if(!A.fx || !A.fx.size) continue;
+      for(const [k, f] of A.fx){
+        f.left-=dt;
+        if(f.left>0) continue;
+        A.fx.delete(k);
+        if(A.move){ A.move.burdenMod-=f.b; A.move.strengthMod-=f.st; }
+      }
+    }
   },
   /** `dialogue_state_from_save`'s tables (WGTB, commands) as the object its JSON was: {name,
    *  sex, race, class, level, factions, globals:[{name, kind, value}], journal, inventory}. */
@@ -1523,7 +1564,8 @@ const WgScripts={
    *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true,
    *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' and worn enchantments' constant effects; a creature's abilities),
    *  abils?: [ability ids among them]}},
-   *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength]}}. */
+   *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength]},
+   *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range]]}}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
     for(const [row,item,n] of tb.actor_items||[]) rows[row].items.push([item,n]);
@@ -1545,12 +1587,15 @@ const WgScripts={
     for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
     const abilityConsts={};
     for(const [k,b,f,st] of tb.ability_consts||[]) abilityConsts[k]=[b,f,st];
+    // A Cast's spells: {id: {others, list:[[effect, low, high, duration, range]]}} (`castSpell`).
+    const spellEffects={};
+    for(const [k,e,lo,hi,dur,range,others] of tb.spell_effects||[]) (spellEffects[k]=spellEffects[k]||{others, list:[]}).list.push([e, lo, hi, dur, range]);
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).
     for(const [row,kind,args] of tb.actor_packages||[]) if(rows[row]) (rows[row].packages=rows[row].packages||[]).push([kind, String(args).split('|')]);
     return {objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts};
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -1576,6 +1621,7 @@ const WgScripts={
     for(const [id, d] of Object.entries(got.actors||{})) this.actorDefs.set(id, d);
     for(const [id, x] of Object.entries(got.itemWeights||{})) this.itemWeights.set(id, x);
     for(const [id, x] of Object.entries(got.abilityConsts||{})) this.abilityConsts.set(id, x);
+    for(const [id, x] of Object.entries(got.spellEffects||{})) this.spellEffects.set(id, x);
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -1715,7 +1761,7 @@ const WgScripts={
     this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

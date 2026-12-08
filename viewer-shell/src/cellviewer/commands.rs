@@ -3983,7 +3983,11 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// Strength) the constant effects of an NPC's abilities and worn enchantments and a creature's
 /// abilities (`constant_effects`), `actor_abils` `us` (row, ability id) the abilities among
 /// them and `ability_consts` `siii` (ability id, Burden, Feather, change to Strength) every
-/// ability with such an effect (for AddSpell and RemoveSpell at run time).
+/// ability with such an effect (for AddSpell and RemoveSpell at run time). `spell_effects`
+/// `siiiiii` (spell id, effect id, magnitude low, magnitude high, duration in seconds, range 0 Self,
+/// 1 Touch, 2 Target, the number of the spell's other effects the Preview does not work out) is
+/// one row per Burden, Feather and Strength Fortify or Drain effect of every spell that is not
+/// an ability (for Cast and ExplodeSpell); spells with none of these are left out.
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -4094,6 +4098,15 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("ability_consts", "siii", ability_sums.len());
     for (k, (b, f, st)) in &ability_sums {
         tb.s(k).i(*b as i64).i(*f as i64).i(*st as i64);
+    }
+    let mut spells: Vec<(&String, i32, &[i32; 6])> = Vec::new();
+    for (k, (others, effects)) in &w.npc.spell_effects {
+        spells.extend(effects.iter().map(|e| (k, *others, e)));
+    }
+    spells.sort_by(|a, b| a.0.cmp(b.0));
+    tb.table("spell_effects", "siiiiii", spells.len());
+    for (k, others, [id, _, low, high, dur, range]) in &spells {
+        tb.s(k).i(*id as i64).i(*low as i64).i(*high as i64).i(*dur as i64).i(*range as i64).i(*others as i64);
     }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
@@ -5682,6 +5695,7 @@ mod actor_body_tests {
         assert_eq!(a, vec![(1.0, "weight_a")]);
         let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
         assert_eq!(k, vec![("weight_a", 12.0)]);
+        assert!(table(&t, "spell_effects").rows.is_empty(), "nothing timed in this world");
         // No skills, no pass: nothing is known to be worn.
         let w2 = {
             let mut x = equip_world(None, false);
@@ -5694,13 +5708,37 @@ mod actor_body_tests {
         assert!(table(&read(&tb.done()).unwrap(), "actor_consts").rows.is_empty());
     }
 
+    /* A Cast's and an ExplodeSpell's spells: one row per modeled effect (id, effect, low, high,
+       duration, range, the spell's other effects), only for spells that have one. */
+    #[test]
+    fn spell_effects_are_sent_with_duration_and_range() {
+        let mut w = World::default();
+        w.npc.spell_effects.insert("sap".into(), (2, vec![[7, -1, 40, 50, 60, 2], [17, 0, 15, 20, 30, 1]]));
+        w.npc.spell_effects.insert("fire".into(), (1, Vec::new()));
+        w.npc.spell_effects.insert("lift".into(), (0, vec![[8, -1, 25, 25, 10, 0]]));
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &[], &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let rows: Vec<(String, Vec<f64>)> =
+            table(&t, "spell_effects").rows.iter().map(|r| (r[0].str().to_string(), (1..7).map(|i| r[i].num()).collect())).collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("lift".to_string(), vec![8.0, 25.0, 25.0, 10.0, 0.0, 0.0]),
+                ("sap".to_string(), vec![7.0, 40.0, 50.0, 60.0, 2.0, 2.0]),
+                ("sap".to_string(), vec![17.0, 15.0, 20.0, 30.0, 1.0, 2.0]),
+            ],
+            "sorted by spell, the spell with no modeled effect left out"
+        );
+    }
+
     #[test]
     fn nothing_known_sends_empty_tables() {
         let w = World::default();
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts", "spell_effects"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 

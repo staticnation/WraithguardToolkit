@@ -589,8 +589,14 @@
 - **Constant effects count wherever the game counts them** (`npc.rs`, `commands.rs`, `73_wg_scripts.js`; `r27.md`): a
   constant-effect enchantment on an item an NPC ends up wearing adds its Burden, Feather and Strength change, as the
   game applies it while worn; a creature's own abilities (its spell list) count as an NPC's do; and an ability a script
-  adds or takes away (AddSpell, RemoveSpell) changes the sums while the Preview runs. Spells in force from Cast and
-  ExplodeSpell are not worked out.
+  adds or takes away (AddSpell, RemoveSpell) changes the sums while the Preview runs. **Cast** (on its target) and
+  **ExplodeSpell** (on the caster) apply a spell's Burden, Feather and Fortify or Drain Strength for its duration on
+  the Preview's clock and take them off when it ends; casting the same spell again restarts it (assumed, not read in
+  the exe). The log names what was applied and says when a spell's other effects are not worked out. Every modeled
+  effect lands on the target whatever its range, and area is not modeled.
+- **What the game plays on the left arm** (`r29.md`): a script's PlayGroup and LoopGroup play on all three of the
+  game's slots, the whole body (the Preview's per-bone-group mask is OpenMW's); no group the game plays on the left
+  arm alone was found. Comments say so in `anim.rs` and `73_wg_scripts.js`.
 
 ### Changed (internal)
 

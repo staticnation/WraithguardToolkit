@@ -86,6 +86,51 @@ module.exports = async (t) => {
   S.abilityChange(O, 'fire_bolt', true); t.ok(O.move.burdenMod === 0 && !O.abil.has('fire_bolt'), 'a spell that is not an ability (not in the table) changes nothing');
   t.ok(W.encumbrance({ strength: 40, strengthMod: 25, burden: 10, burdenMod: -30 }).burden === 0, 'burden floors at 0');
 
+  // ---- 3c. Cast and ExplodeSpell: Burden, Feather and Strength Fortify / Drain for the spell's duration (r27.md 5).
+  const got3 = S.readScene(ctx.unpackTables(sceneTables({ actors: {
+    porter: { tag: 'NPC_', items: [['sack', 10]], stats: [100, 100, 100, 5, 40, 40, 30, 0, 50, 30] },
+  }, itemWeights: { sack: 1 }, spellEffects: {
+    sap: { others: 1, list: [[7, 40, 50, 60, 2], [17, 15, 20, 30, 1]] },
+    lift: { others: 0, list: [[8, 25, 30, 10, 0]] },
+    might: { others: 0, list: [[79, 30, 30, 20, 0]] },
+  } })));
+  t.ok(got3.spellEffects.sap.others === 1 && got3.spellEffects.sap.list.length === 2 && got3.spellEffects.sap.list[1].join() === '17,15,20,30,1', 'a spell\'s effects ride by id, with duration and range');
+  S.actorDefs.set('porter', got3.actors.porter); for (const [k, v] of Object.entries(got3.spellEffects)) S.spellEffects.set(k, v);
+  const logged = []; S.say = (s, kind, text) => logged.push(text);
+  const cast = (fn, spell, target, self) => {
+    const e = S.parse('begin x\n' + (target ? fn + ' "' + spell + '", "' + target + '"' : fn + ' "' + spell + '"') + '\nend');
+    const st = e.body ? e.body[0] : (e.stmts || e.list || [])[0];
+    S.call(st, { run: { script: 'x' }, self });
+  };
+  const porter = { key: 'n2', id: 'porter' };
+  const N3 = S.actorOf(porter, true), P3 = S.actorOf({ player: true }, true);
+  // Apply: Cast on a Target-range effect lands on the target (the named one), not the caster.
+  cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === 0, 'Cast: Burden 40 and Drain Strength 15 (low end) on the target only: ' + N3.move.burdenMod + '/' + N3.move.strengthMod);
+  t.ok(logged.some(l => /Burden 40, Drain Strength 15 for 60 s; its other effects are not worked out/.test(l)), 'logged what was applied, and that the rest is not worked out: ' + logged.join(' | '));
+  // Recast restarts the duration, not added twice.
+  S.spellsFrame(50); cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 40 && N3.fx.get('sap').left === 60, 'recast: the duration restarts, the sums are not doubled');
+  t.ok(logged[logged.length - 1].includes('restarted'), 'and the log says so');
+  // Expire: a frame past the end takes it off (the shorter effect does not end the spell early: the spell lasts its longest).
+  S.spellsFrame(59); t.ok(N3.move.burdenMod === 40, 'still in force at 59 s');
+  S.spellsFrame(2); t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0 && N3.fx.size === 0, 'off after 60 s');
+  t.ok(W.encumbrance(N3.move).capacity === 200, 'capacity back to 5 x 40');
+  // Strength change moves capacity while it lasts.
+  cast('Cast', 'might', 'porter', P3.t); t.ok(W.encumbrance(N3.move).capacity === 350, 'Fortify Strength 30: capacity 5 x 70');
+  S.spellsFrame(21); t.ok(W.encumbrance(N3.move).capacity === 200, 'and 200 once it ends');
+  // Touch on a target, with the caster named by self: only the target changes.
+  cast('Cast', 'lift', 'player', porter);
+  t.ok(P3.move.burdenMod === -25 && N3.move.burdenMod === 0, 'Cast on the player: Feather 25 on the player, not the script\'s object');
+  // ExplodeSpell: on the caster itself.
+  cast('ExplodeSpell', 'sap', null, porter);
+  t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === -25, 'ExplodeSpell: on the caster');
+  S.spellsFrame(61); S.spellsFrame(0.1); S.spellsFrame(11);
+  t.ok(N3.move.burdenMod === 0 && P3.move.burdenMod === 0 && N3.move.strengthMod === 0, 'everything off when the durations end');
+  // Another spell (not in the table): still not worked out; no sums change.
+  logged.length = 0; cast('Cast', 'fire_bolt', 'porter', P3.t);
+  t.ok(logged[0].includes('its effects are not worked out') && N3.move.burdenMod === 0, 'a spell with none of these effects: not worked out');
+
   // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
   G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight
   W.setFightNear(true);

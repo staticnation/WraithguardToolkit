@@ -16,7 +16,9 @@
 //!
 //! So the "four slots against three" difference is only that OpenMW lets Torso and RightArm
 //! take different groups, which the game cannot. "Shield Bone" is in our LeftArm but in none of
-//! the game's three lists (it is ours). Which groups the game plays on Special alone was not found.
+//! the game's three lists (it is ours). Which groups the game plays on Special alone was not found
+//! (cs-ghidra r28, r29): a script's PlayGroup/LoopGroup asks for the group on all three slots
+//! (FUN_00745b78, opcode 0x1014), and a slot whose once-group ends is refilled from its request.
 //!
 //! The renderer plays one clip per mesh, the one [`KfSequence::idle`] picks, so a request
 //! is turned into one clip that holds all of them:

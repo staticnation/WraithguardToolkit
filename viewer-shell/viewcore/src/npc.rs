@@ -182,6 +182,12 @@ pub struct NpcTables {
     /// numbers the Preview works with: Burden (7), Feather (8), Drain Attribute (17) and
     /// Fortify Attribute (79).
     pub abilities: HashMap<String, Vec<[i32; 4]>>,
+    /// SPEL, every type but ability: `(number of effects the spell has in all, the modeled ones)`
+    /// by lowercased id; a modeled effect is Burden (7), Feather (8) and Fortify (79) or Drain (17)
+    /// Attribute on Strength (attribute 0), as `[effect id, attribute, magnitude low, magnitude
+    /// high, duration in seconds, range (0 Self, 1 Touch, 2 Target)]`, for a Cast or an
+    /// ExplodeSpell. An ability has none here (its effects are in `abilities`).
+    pub spell_effects: HashMap<String, (i32, Vec<[i32; 6]>)>,
     /// ENCH: the effects of a constant-effect enchantment (ENDT type 3), same shape and same
     /// effects as `abilities`; an enchantment of any other type has none. By lowercased id.
     pub enchants: HashMap<String, Vec<[i32; 4]>>,
@@ -219,6 +225,7 @@ impl NpcTables {
                 }
                 b"SPEL" => {
                     self.abilities.remove(&k);
+                    self.spell_effects.remove(&k);
                 }
                 b"ENCH" => {
                     self.enchants.remove(&k);
@@ -237,6 +244,7 @@ impl NpcTables {
         self.wear.extend(raw.tables.wear);
         self.levi.extend(raw.tables.levi);
         self.abilities.extend(raw.tables.abilities);
+        self.spell_effects.extend(raw.tables.spell_effects);
         self.enchants.extend(raw.tables.enchants);
         self.creature_spells.extend(raw.tables.creature_spells);
     }
@@ -268,6 +276,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut levi: Vec<(i32, String)> = Vec::new();
     // SPEL: whether it is an ability, and its effects that matter here.
     let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
+    // SPEL: every effect counted, and the modeled ones with their duration and range (a Cast's).
+    let (mut effect_count, mut timed): (i32, Vec<[i32; 6]>) = (0, Vec::new());
     // ENCH: whether it is a constant-effect one (ENDT type 3).
     let mut constant = false;
     for s in Subs::new(body) {
@@ -325,8 +335,13 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP") => w.enchant = cstring(s.data),
             b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
+                effect_count += 1;
                 if matches!(id, 7 | 8 | 17 | 79) {
-                    effects.push([id, s.data[3] as i8 as i32, i32le(s.data, 16), i32le(s.data, 20)]);
+                    let attr = s.data[3] as i8 as i32;
+                    effects.push([id, attr, i32le(s.data, 16), i32le(s.data, 20)]);
+                    if matches!(id, 7 | 8) || attr == 0 {
+                        timed.push([id, attr, i32le(s.data, 16), i32le(s.data, 20), i32le(s.data, 12), i32le(s.data, 4)]);
+                    }
                 }
             }
             // WEAP: weight, value, then the type.
@@ -395,6 +410,9 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             raw.tables.levi.insert(k, levi);
         }
         b"SPEL" => {
+            let kept = if ability { Vec::new() } else { timed };
+            let others = effect_count - kept.len() as i32;
+            raw.tables.spell_effects.insert(k.clone(), (others, kept));
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
         b"ENCH" => {
@@ -953,6 +971,24 @@ mod tests {
         collect(&mut raw, *b"SPEL", &rec(&[(b"NAME", b"fire_bolt\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", effect(8, -1, 30, 30))]));
         assert_eq!(raw.tables.abilities["weight_a"], vec![[7, -1, 12, 12], [79, 0, 20, 25]], "an ability keeps Burden and Fortify Attribute, not Fire Damage");
         assert!(raw.tables.abilities["fire_bolt"].is_empty(), "a spell that is not an ability has no constant effects");
+        assert!(raw.tables.spell_effects["weight_a"].1.is_empty(), "an ability has no timed effects");
+        // fire_bolt (type 0): Feather 30 (duration 0, Self) is a modeled effect with its duration and range, here one of one.
+        assert_eq!(raw.tables.spell_effects["fire_bolt"], (0, vec![[8, -1, 30, 30, 0, 0]]));
+        // A cast spell: Burden for 60 s on Target, Drain Strength and Drain Agility (not modeled), Fire Damage.
+        let timed = |id: i16, attr: i8, range: i32, dur: i32, low: i32| {
+            let mut d = id.to_le_bytes().to_vec();
+            d.extend([0, attr as u8]);
+            for v in [range, 0, dur, low, low] {
+                d.extend(v.to_le_bytes());
+            }
+            d
+        };
+        collect(
+            &mut raw,
+            *b"SPEL",
+            &rec(&[(b"NAME", b"Sap\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", timed(7, -1, 2, 60, 40)), (b"ENAM", timed(17, 0, 1, 30, 15)), (b"ENAM", timed(17, 1, 1, 30, 15)), (b"ENAM", timed(14, 0, 0, 1, 5))]),
+        );
+        assert_eq!(raw.tables.spell_effects["sap"], (2, vec![[7, -1, 40, 40, 60, 2], [17, 0, 15, 15, 30, 1]]), "two effects not modeled; duration and range kept");
         // An enchantment: only a constant-effect one (ENDT type 3) keeps its effects; an item names it (ENAM).
         let endt = |kind: i32| [kind, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
         collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"feather_ench\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(8, -1, 50, 50))]));
