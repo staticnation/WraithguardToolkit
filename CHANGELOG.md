@@ -594,6 +594,15 @@
   the Preview's clock and take them off when it ends; casting the same spell again restarts it (assumed, not read in
   the exe). The log names what was applied and says when a spell's other effects are not worked out. Every modeled
   effect lands on the target whatever its range, and area is not modeled.
+- **A script's Cast lands where the game lands it** (`73_wg_scripts.js`, `r30.md`): the caster is the script's own
+  reference (a global script casts nothing); Self effects land on the caster, Touch and Target effects on the named
+  target, everything on the caster for ExplodeSpell; Burden, Feather and Fortify or Drain Strength roll a whole number
+  between their minimum and maximum once per cast; the same spell from the same caster replaces its last cast, from
+  another caster adds a second. A Target spell's projectile, area and resistances are not modeled.
+- **NPCs hold their torch when the game's NPCs do** (`18_cellpreview.js`, `npc.rs`, `r30.md`): indoors whenever the
+  cell is dark (its ambient summing under 0.8), at any hour; outdoors from 20:00 to 6:00 when the weather is dark
+  enough (its ambient under 0.6, under 1.2 after 20:00). The first light it can carry, in inventory order, in place
+  of the shield. Changing the weather redraws them. It was OpenMW's rule, night only.
 - **What the game plays on the left arm** (`r29.md`): a script's PlayGroup and LoopGroup play on all three of the
   game's slots, the whole body (the Preview's per-bone-group mask is OpenMW's); no group the game plays on the left
   arm alone was found. Comments say so in `anim.rs` and `73_wg_scripts.js`.

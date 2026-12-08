@@ -96,6 +96,7 @@ module.exports = async (t) => {
   } })));
   t.ok(got3.spellEffects.sap.others === 1 && got3.spellEffects.sap.list.length === 2 && got3.spellEffects.sap.list[1].join() === '17,15,20,30,1', 'a spell\'s effects ride by id, with duration and range');
   S.actorDefs.set('porter', got3.actors.porter); for (const [k, v] of Object.entries(got3.spellEffects)) S.spellEffects.set(k, v);
+  S.rng = () => 0;   // the low end of every roll, until a test below fixes another
   const logged = []; S.say = (s, kind, text) => logged.push(text);
   const cast = (fn, spell, target, self) => {
     const e = S.parse('begin x\n' + (target ? fn + ' "' + spell + '", "' + target + '"' : fn + ' "' + spell + '"') + '\nend');
@@ -110,23 +111,43 @@ module.exports = async (t) => {
   t.ok(logged.some(l => /Burden 40, Drain Strength 15 for 60 s; its other effects are not worked out/.test(l)), 'logged what was applied, and that the rest is not worked out: ' + logged.join(' | '));
   // Recast restarts the duration, not added twice.
   S.spellsFrame(50); cast('Cast', 'sap', 'porter', P3.t);
-  t.ok(N3.move.burdenMod === 40 && N3.fx.get('sap').left === 60, 'recast: the duration restarts, the sums are not doubled');
+  t.ok(N3.move.burdenMod === 40 && N3.fx.get('sap|player').left === 60, 'recast: the duration restarts, the sums are not doubled');
   t.ok(logged[logged.length - 1].includes('restarted'), 'and the log says so');
   // Expire: a frame past the end takes it off (the shorter effect does not end the spell early: the spell lasts its longest).
   S.spellsFrame(59); t.ok(N3.move.burdenMod === 40, 'still in force at 59 s');
   S.spellsFrame(2); t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0 && N3.fx.size === 0, 'off after 60 s');
   t.ok(W.encumbrance(N3.move).capacity === 200, 'capacity back to 5 x 40');
   // Strength change moves capacity while it lasts.
-  cast('Cast', 'might', 'porter', P3.t); t.ok(W.encumbrance(N3.move).capacity === 350, 'Fortify Strength 30: capacity 5 x 70');
+  cast('Cast', 'might', 'player', porter); t.ok(W.encumbrance(N3.move).capacity === 350, 'Fortify Strength 30: capacity 5 x 70');
   S.spellsFrame(21); t.ok(W.encumbrance(N3.move).capacity === 200, 'and 200 once it ends');
-  // Touch on a target, with the caster named by self: only the target changes.
+  // Self range lands on the caster, not the named target: `lift` (Feather 25, Self) cast by the porter on the player.
   cast('Cast', 'lift', 'player', porter);
-  t.ok(P3.move.burdenMod === -25 && N3.move.burdenMod === 0, 'Cast on the player: Feather 25 on the player, not the script\'s object');
-  // ExplodeSpell: on the caster itself.
+  t.ok(P3.move.burdenMod === 0 && N3.move.burdenMod === -25, 'Cast: a Self effect is on the caster (the script\'s object), not the target');
+  S.spellsFrame(11); t.ok(N3.move.burdenMod === 0, 'and comes off');
+  // Touch and Target on the named target, the porter's own `sap` cast on the player; ExplodeSpell: all on the caster.
+  cast('Cast', 'sap', 'player', porter);
+  t.ok(P3.move.burdenMod === 40 && P3.move.strengthMod === -15 && N3.move.burdenMod === 0, 'Cast: Touch and Target on the named target');
+  S.spellsFrame(61); S.spellsFrame(0.1);
   cast('ExplodeSpell', 'sap', null, porter);
-  t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === -25, 'ExplodeSpell: on the caster');
-  S.spellsFrame(61); S.spellsFrame(0.1); S.spellsFrame(11);
+  t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === 0, 'ExplodeSpell: on the caster');
+  S.spellsFrame(61); S.spellsFrame(0.1);
   t.ok(N3.move.burdenMod === 0 && P3.move.burdenMod === 0 && N3.move.strengthMod === 0, 'everything off when the durations end');
+  // A global script (no reference) casts nothing, and says so.
+  logged.length = 0; cast('Cast', 'sap', 'porter', null); cast('ExplodeSpell', 'sap', null, null);
+  t.ok(N3.move.burdenMod === 0 && logged.length === 2 && /global script has no reference/.test(logged[0]), 'a global script: nothing cast, logged: ' + logged.join(' | '));
+  // Magnitude: an integer in [low, high], rolled once per cast; a fixed RNG picks it, and it is undone as rolled.
+  S.rng = () => 0.999999; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 50 && N3.move.strengthMod === -20, 'the top of the range: Burden 50, Drain Strength 20');
+  S.rng = () => 0.5; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 45 && N3.fx.size === 1, 'recast from the same caster: replaced, magnitude rolled again (40 + floor(.5 x 11) = 45), not added');
+  S.spellsFrame(61); S.spellsFrame(0.1);
+  t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0, 'undone with the rolled value');
+  // Another caster's same spell adds a second instance; each expires on its own.
+  S.rng = () => 0; cast('Cast', 'sap', 'porter', P3.t); S.spellsFrame(10); cast('Cast', 'sap', 'porter', porter);
+  t.ok(N3.move.burdenMod === 80 && N3.fx.size === 2, 'a different caster: both run and add');
+  S.spellsFrame(51); t.ok(N3.move.burdenMod === 40 && N3.fx.size === 1, 'the older one ends first');
+  S.spellsFrame(10); t.ok(N3.move.burdenMod === 0 && N3.fx.size === 0, 'then the other');
+  t.ok(S.rng === S.rng && typeof S.rng === 'function', 'the RNG is a property a test can set');
   // Another spell (not in the table): still not worked out; no sums change.
   logged.length = 0; cast('Cast', 'fire_bolt', 'porter', P3.t);
   t.ok(logged[0].includes('its effects are not worked out') && N3.move.burdenMod === 0, 'a spell with none of these effects: not worked out');

@@ -42,8 +42,8 @@ pub fn npc_id_of(path: &str) -> Option<&str> {
     npc_request(path).map(|(id, _)| id)
 }
 
-/// How the page wants an NPC drawn, after a `?` on its path: `night` (a torch, where it
-/// carries one, in place of its shield) and `drawn` (its weapon in its hand), and
+/// How the page wants an NPC drawn, after a `?` on its path: `night` (it is dark: the first torch it
+/// carries, in place of its shield) and `drawn` (its weapon in its hand), and
 /// `group=<name>`: the animation group a script is playing on it (`crate::anim`), in
 /// place of its idle.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -637,7 +637,7 @@ fn is_vampire(npc: &NpcDef) -> bool {
 fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
     let mut chosen: [Option<String>; 27] = Default::default();
     let mut prio = [0i32; 27];
-    // The best item per slot, and the best weapon and torch.
+    // The best item per slot, the best weapon and the first torch.
     let mut best: [Option<&WearDef>; 13] = Default::default();
     let (mut weapon, mut torch): (Option<&WearDef>, Option<&WearDef>) = (None, None);
     for (count, item) in &npc.items {
@@ -650,7 +650,8 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
         if w.weapon && w.kind != 12 && w.kind != 13 && weapon.map(|c| w.rank > c.rank).unwrap_or(true) {
             weapon = Some(w);
         }
-        if w.torch && torch.map(|c| w.rank > c.rank).unwrap_or(true) {
+        // The game takes the FIRST carriable light in inventory order (cs-ghidra/r30.md 5), not the best one.
+        if w.torch && torch.is_none() {
             torch = Some(w);
         }
         let Some(slot) = slot_of(w) else { continue };
@@ -836,8 +837,10 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
         }
         any
     };
-    /* The left hand: a torch at night (OpenMW's NPCs take one out after dark, in place of
-       the shield), else the shield's own mesh when its armour names no body parts. */
+    /* The left hand: a torch when the page says it is dark (`night`: the game's NPCs take the first carriable light out
+       when it is dark - a room's ambient under 0.8 at any hour, out of doors 20:00-6:00 under a dim weather; the page
+       decides, 18_cellpreview.js `npcTorchOut`), in place of the shield; else the shield's own mesh when its armour
+       names no body parts. */
     let torch = kit.torch.filter(|_| opts.night && !beast);
     let mut light: Option<CarriedLight> = None;
     match (torch, kit.shield) {
@@ -1098,6 +1101,20 @@ mod tests {
         let w = &raw.tables.wear["torch"];
         assert!(w.torch);
         assert_eq!((w.radius, w.colour), (256.0, [255, 200, 120]));
+    }
+
+    #[test]
+    fn the_first_carriable_light_is_the_torch_and_displaces_the_shield() {
+        let mut t = NpcTables::default();
+        let light = |rank| WearDef { torch: true, rank, model: "l\\t.nif".into(), ..Default::default() };
+        t.wear.insert("weak".into(), light(1));
+        t.wear.insert("strong".into(), light(50));
+        t.wear.insert("shield".into(), WearDef { armor: true, kind: 0, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
+        let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
+        let first = |items: &[&str]| choose_kit(&t, &npc(items), false).torch.map(|w| w.rank);
+        assert_eq!(first(&["weak", "strong"]), Some(1), "inventory order, not the best light");
+        assert_eq!(first(&["strong", "weak"]), Some(50));
+        assert_eq!(first(&["shield"]), None);
     }
 
     #[test]

@@ -54,6 +54,7 @@ const WgScripts={
   // what each carries, its health, magicka and fatigue, its AI package and its fight.
   actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
   abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength], for AddSpell / RemoveSpell (r27.md 5)
+  rng:Math.random,         // a test fixes this: the roll of a Cast's magnitude (`castSpell`)
   spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
@@ -552,7 +553,7 @@ const WgScripts={
       // Spells: those the actor has (AddSpell), and those cast on it still running (ten
       // seconds; their effects themselves are not worked out).
       case 'getspell': { const A=this.actorOf(t); return A && A.spells && A.spells.has(String(a[0]).toLowerCase())? 1 : 0; }
-      case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now() || (A.fx && A.fx.has(k)))? 1 : 0; }
+      case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now() || (A.fx && [...A.fx.keys()].some(f=>f.startsWith(k+'|'))))? 1 : 0; }
       case 'getmagicka': { const A=this.actorOf(t); return A? A.mp : 0; }
       case 'getfatigue': { const A=this.actorOf(t); return A? A.fp : 0; }
       case 'ondeath': case 'onmurder': { const A=this.actorOf(t); if(A && A.dead && !A[name+'Seen']){ A[name+'Seen']=true; return 1; } return 0; }
@@ -679,13 +680,17 @@ const WgScripts={
         did((fn==='addspell'? 'AddSpell ' : 'RemoveSpell ')+a[0]); this.drawState(); return;
       }
       case 'cast': case 'explodespell': {
-        // On the target (Cast) or the caster itself (ExplodeSpell): flashed, and counted as
-        // on it for GetSpellEffects for ten seconds.
+        // The caster is the script's own reference (`ref->` names another), the target the named actor for Cast and
+        // the caster for ExplodeSpell (r30.md 1). A global script has no reference: the game does nothing.
+        const sk=String(a[0]).toLowerCase();
+        if(!t){ this.say(ctx.run.script, 'do', (fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+' does nothing: a global script has no reference to cast from'); return; }
         const on=fn==='cast'? this.target(String(a[1]||'').toLowerCase(), ctx) : t;
-        const A=this.actorOf(on); if(!A) return;
-        A.active=A.active||new Map(); A.active.set(String(a[0]).toLowerCase(), performance.now()+10000);
+        if(!this.actorOf(on)) return;
+        // Counted as on the target for GetSpellEffects for ten seconds, and flashed.
+        const A=this.actorOf(on);
+        A.active=A.active||new Map(); A.active.set(sk, performance.now()+10000);
         this.flash(on);
-        const what=this.castSpell(A, String(a[0]).toLowerCase());
+        const what=this.castSpell(t, on, sk);
         did((fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '')+' ('+what+')'); return;
       }
       case 'playgroup': case 'loopgroup': {
@@ -1516,29 +1521,47 @@ const WgScripts={
     const sg=on? 1 : -1;
     A.move.burdenMod=(A.move.burdenMod||0)+sg*((c[0]|0)-(c[1]|0)); A.move.strengthMod=(A.move.strengthMod||0)+sg*(c[2]|0);
   },
-  /** A Cast or an ExplodeSpell's spell on `A` (r27.md 5): its Burden, Feather and Strength Fortify and Drain effects, at the
-   *  low end of their magnitudes, join the actor's sums (the same `move.burdenMod` / `strengthMod` as an ability) for the
-   *  spell's duration in seconds of the Preview's clock (`spellsFrame` counts it down and takes them off). The same spell
-   *  again restarts the duration and is not added twice (the game's rule for one spell from one caster; assumed here, not
-   *  confirmed in the exe, and the Preview does not tell casters apart). Range: ExplodeSpell is on the caster and Cast on
-   *  its target, so every modeled effect is on `A` whatever its range (Self, Touch or Target); Area is not modeled (the
-   *  one actor is the whole area). A duration under 1 second lasts nothing and is not applied. Returns the log text. */
-  castSpell(A, k){
+  /** A Cast or an ExplodeSpell's spell from `caster` (the script's own reference) at `target` (r27.md 5, r30.md 1, 2, 4):
+   *  its Burden, Feather and Strength Fortify and Drain effects join the sums (the same `move.burdenMod` /
+   *  `strengthMod` as an ability) of whoever they land on, for the spell's duration in seconds of the Preview's clock
+   *  (`spellsFrame` counts it down and takes them off). Where each lands, by the effect's range: Self on the caster,
+   *  Touch on the named target, Target on the named target too (the game launches a projectile that may miss; that is
+   *  not modeled). ExplodeSpell's target is the caster, so all of it is on the caster. The cast is free and always
+   *  succeeds (no magicka, no animation). Magnitude: an integer in [low, high] rolled once per effect per cast
+   *  (all four effects are AppliedOnce in the game), by `this.rng` so a test can fix it. Stacking is by (spell,
+   *  caster): the same spell from the same caster replaces the old one on that actor (duration restarts, magnitude
+   *  rolled again); another caster's adds a second instance. The game's NonRecastable effect flag (the old instance
+   *  stays) is not modeled: none of these four effects has it (r30.md 2) and the MGEF flags are not sent. Resist
+   *  rolls are not modeled (none of the Preview's actors has a resistance here). Area is not modeled either. A
+   *  duration under 1 second lasts nothing and is not applied. Returns the log text. */
+  castSpell(caster, target, k){
     const sp=this.spellEffects.get(k);
-    if(!sp || !sp.list.length || !A.move) return 'its effects are not worked out';
-    A.fx=A.fx||new Map();
-    const parts=[]; let b=0, st=0, left=0;
-    for(const [e, low, , dur] of sp.list){
-      if(dur<1) continue;
-      left=Math.max(left, dur);
-      if(e===7){ b+=low; parts.push('Burden '+low); } else if(e===8){ b-=low; parts.push('Feather '+low); }
-      else if(e===79){ st+=low; parts.push('Fortify Strength '+low); } else if(e===17){ st-=low; parts.push('Drain Strength '+low); }
+    if(!sp || !sp.list.length) return 'its effects are not worked out';
+    const ck=caster.player? 'player' : caster.key, fk=k+'|'+ck, ta=this.actorOf(target);
+    const mine=new Map();   // recipient actor -> its effects' parts
+    let any=false, lost=false;
+    for(const [e, low, high, dur, range] of sp.list){
+      if(dur<1 || (e!==7 && e!==8 && e!==79 && e!==17)) continue;
+      any=true;
+      const A=range===0? this.actorOf(caster) : ta;
+      if(!A || !A.move){ lost=true; continue; }
+      const m=low+Math.floor(this.rng()*(Math.max(low, high)+1-low));
+      let r=mine.get(A); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(A, r); }
+      r.left=Math.max(r.left, dur);
+      if(e===7){ r.b+=m; r.parts.push('Burden '+m); } else if(e===8){ r.b-=m; r.parts.push('Feather '+m); }
+      else if(e===79){ r.st+=m; r.parts.push('Fortify Strength '+m); } else { r.st-=m; r.parts.push('Drain Strength '+m); }
     }
-    if(!parts.length) return 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
-    const was=A.fx.get(k);
-    if(was){ was.left=left; was.dur=left; }
-    else { A.fx.set(k, {left, dur:left, b, st}); A.move.burdenMod=(A.move.burdenMod||0)+b; A.move.strengthMod=(A.move.strengthMod||0)+st; }
-    return parts.join(', ')+' for '+left+' s'+(was? ', restarted' : '')+(sp.others>0? '; its other effects are not worked out' : '');
+    if(!mine.size) return any? 'its Burden, Feather and Strength effects have nothing to land on' : 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
+    const out=[];
+    for(const [A, r] of mine){
+      A.fx=A.fx||new Map();
+      const was=A.fx.get(fk);
+      if(was){ A.move.burdenMod-=was.b; A.move.strengthMod-=was.st; }
+      A.fx.set(fk, {left:r.left, dur:r.left, b:r.b, st:r.st});
+      A.move.burdenMod=(A.move.burdenMod||0)+r.b; A.move.strengthMod=(A.move.strengthMod||0)+r.st;
+      out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s'+(was? ', restarted' : ''));
+    }
+    return out.join('; ')+(lost? '; an effect on a reference that is no actor is lost' : '')+(sp.others>0? '; its other effects are not worked out' : '');
   },
   /** The spells in force count down by the Preview's clock (frames, so a pause stops them) and come off at 0. */
   spellsFrame(dt){

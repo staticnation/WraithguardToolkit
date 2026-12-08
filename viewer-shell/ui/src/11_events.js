@@ -609,7 +609,7 @@ function boot(){
   { const e=$('#p_music'); if(e){ const f=()=>{ if(typeof WgSound==='object') WgSound.placeMusic(e.checked); }; e.onchange=f; f(); } }
   { const e=$('#p_sndscripts'); if(e){ const f=()=>{ if(typeof WgSound==='object') WgSound.placeScripts(e.checked); }; e.onchange=f; f(); } }
   lightSlider('#p_caust','#p_caustV',v=>{ if(App.R) App.R.opts.caustics=v; });
-  { const e=$('#p_weather'); if(e){ const f=()=>{ if(typeof Sky==='object'){ Sky.weather=e.value||'Clear'; } if(App.R){ App.R.opts.weather=e.value||'Clear'; App.R.dirty=true; } if(typeof Sky==='object' && Sky.showSources) Sky.showSources(); }; e.onchange=f; e.oninput=f; f(); } }   // Wraithguard: the weathers
+  { const e=$('#p_weather'); if(e){ const f=()=>{ if(typeof Sky==='object'){ Sky.weather=e.value||'Clear'; } if(App.R){ App.R.opts.weather=e.value||'Clear'; App.R.dirty=true; } if(typeof Sky==='object' && Sky.showSources) Sky.showSources(); if(typeof npcNightRefresh==='function' && App.hour!=null) npcNightRefresh(); }; e.onchange=f; e.oninput=f; f(); } }   // Wraithguard: the weathers
   { const e=$('#p_wdepth'); if(e){ const f=()=>{ if(App.R){ App.R.opts.waterDepth=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }   // Wonders of Water
   { const e=$('#p_wblur'); if(e){ const f=()=>{ if(App.R){ App.R.opts.reflBlur=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }
   /* Round 17h, Robin: "Add a reset fog to install density button by the fog density
@@ -644,11 +644,8 @@ function boot(){
     App.hour=+e.value;
     const apply=()=>{ $('#p_hourV').textContent=Sky.clock(App.hour);
                       if(App.R){ App.R.opts.hour=App.hour; App.R.dirty=true; }
-                      /* Wraithguard: night falls or breaks - the NPCs take out or put away
-                         their torches, which is a different NPC to the engine. */
-                      const night=typeof npcNightHour==='function' && npcNightHour();
-                      if(App._npcNight!=null && night!==App._npcNight && App.showActors!==false && typeof schedulePreview==='function') schedulePreview();
-                      App._npcNight=night; };
+                      // Wraithguard: night falls or breaks (the NPCs' torches).
+                      if(typeof npcNightRefresh==='function') npcNightRefresh(); };
     /* Rounded to the five minutes the slider steps in. `step="0.0833333"` is an inexact
        twelfth, so the browser snaps 17:30 to 17.499993 and a profile would remember that
        instead of half past five. The step is what the thumb moves in; this is what the

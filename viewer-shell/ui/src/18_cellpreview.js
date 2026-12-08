@@ -20,13 +20,43 @@ const CORPSE_SLAB='__corpse_slab';
 /** Wraithguard: the mesh path the engine assembles an NPC for (viewcore npc.rs NPC_PREFIX),
  *  followed by the NPC's id. */
 const NPC_MESH_PREFIX='__npc/';
-/** Wraithguard: night, for the NPCs' torches - OpenMW's NPCs take one out after dark. */
-function npcNightHour(){ const h=+App.hour; return isFinite(h) && (h>=20 || h<6); }
-/** How the engine is asked to dress an NPC (viewcore npc.rs `npc_request`): a torch at
- *  night out of doors, the weapon in the hand when the Preview says so. */
-function npcFlags(indoors){
+/** Wraithguard: whether the game's NPCs have a torch out at this hour in the weather on screen, out of doors or in a
+ *  room flagged to behave like an exterior (cs-ghidra/r30.md 5): the hour is before 6:00 or after 20:00 and the
+ *  weather's ambient colour sums to under 0.6 (1.2 after 20:00). The game thins 20:00-20:15 with a per-call chance (10%
+ *  rising to 90%); an NPC here is either dressed or not, so the ramp is a threshold at 20:00. With no weather data the
+ *  hours alone decide. */
+function npcNightHour(){
+  const h0=+App.hour; if(!isFinite(h0)) return false;
+  const h=((h0%24)+24)%24;
+  if(!(h<6 || h>20)) return false;
+  const amb=(typeof Sky==='object' && Sky.has && Sky.has())? Sky.at(h).ambient : null;
+  return npcDarkSum(amb && (+amb[0]+amb[1]+amb[2]), h>20? 1.2 : 0.6);
+}
+/** An ambient colour sum under a limit; an unknown sum is dark (the hours alone decide). */
+function npcDarkSum(sum, limit){ return !isFinite(sum) || sum<limit; }
+/** A room not flagged to behave like an exterior (`roomIndoors`): its AMBI ambient colour's channels summed (0-1 each;
+ *  the Preview's flat grey, 1.05, when it has no AMBI), or null for any other scene. */
+function roomAmbientSum(cells){
+  const room=(cells||[]).find(c=>c && c.kind==='int');
+  if(!room || room.quasi) return null;
+  const a=room.ambi && room.ambi.ambient;
+  return Array.isArray(a)? ((+a[0]||0)+(+a[1]||0)+(+a[2]||0))/255 : 1.05;
+}
+/** The game's NPCs hold the first carriable light in their inventory when it is dark (r30.md 5): in a room, at any hour,
+ *  once its ambient colour sums to under 0.8 (`roomAmbientSum`); out of doors by `npcNightHour`. */
+function npcTorchOut(roomSum){ return roomSum==null? npcNightHour() : npcDarkSum(roomSum, 0.8); }
+/** Night falls or breaks, or the weather changes the light: the NPCs take out or put away their torches, which is a
+ *  different NPC to the engine, so the scene is drawn again. */
+function npcNightRefresh(){
+  const night=npcNightHour();
+  if(App._npcNight!=null && night!==App._npcNight && App.showActors!==false && typeof schedulePreview==='function') schedulePreview();
+  App._npcNight=night;
+}
+/** How the engine is asked to dress an NPC (viewcore npc.rs `npc_request`): a torch when it is dark (`npcTorchOut`; the
+ *  room's ambient sum, or null out of doors), the weapon in the hand when the Preview says so. */
+function npcFlags(roomSum){
   const f=[];
-  if(npcNightHour() && !indoors) f.push('night');
+  if(npcTorchOut(roomSum)) f.push('night');
   if(App.npcDrawn) f.push('drawn');
   return f.length? '?'+f.join('&') : '';
 }   // forward slash: VFS.norm turns every backslash into one
@@ -1390,7 +1420,7 @@ async function _rebuildCellPreview(){
           const dead=actor.health===0;
           const living=App.showActors!==false && !dead;
           if(living){
-            if(actor.kind==='npc') model=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAlwaysOn);
+            if(actor.kind==='npc') model=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells));
             else if(actor.kind==='lev'){
               model=actor.model||'';
               /* Wraithguard: the Construction Set's creature marker, drawn with its fix
