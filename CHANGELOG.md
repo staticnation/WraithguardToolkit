@@ -654,6 +654,10 @@
   in the patch's master list with that master's place in the load order; when a patch skips a plugin between its
   masters (Morrowind.esm and Bloodmoon.esm with Tribunal.esm loaded, say) the two disagree and the game may change
   another plugin's reference with the same index. The build log names the master and how to avoid it.
+- **Write the patch: "Declare the plugins in between as masters"** (`Plan::fill_masters`, `editBuild`'s
+  `fillMasters`): every plugin loaded before the patch's last master is declared too, so each master's place in the
+  list is its place in the load order and the warning above cannot arise. Off by default (the patch then needs those
+  plugins); not for a plugin edited in place, which keeps its own masters.
 
 ### Changed (internal)
 

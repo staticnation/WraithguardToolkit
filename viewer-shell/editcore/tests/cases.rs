@@ -1209,6 +1209,7 @@ fn build_plan(p: &Value) -> editcore::build::Plan {
             })
             .collect(),
         only_own: Default::default(),
+        fill_masters: p.get("fill_masters").and_then(Value::as_bool).unwrap_or(false),
     }
 }
 
@@ -1480,4 +1481,17 @@ fn a_plain_record_after_a_move_stands_where_the_move_put_it() {
         assert_eq!((found.winner.as_str(), &found.reference["moved_cell"], &found.reference["scale"], &found.reference["translation"]), ("C.esp", &json!(to), &json!(2.5), &json!([500.0, 700.0, 0.0])));
         assert_eq!((stands.0.as_str(), stands.2), ("C.esp", Some((to[0], to[1]))));
     }
+}
+
+/// `fill_masters`: the plugins loaded between the masters are declared too, in load order (cs-ghidra/r35.md).
+#[test]
+fn a_patch_can_declare_the_plugins_between_its_masters() {
+    let mut case = cases("build_cases.json").into_iter().next().unwrap();
+    case["plan"] = json!({"selections": [["Late.esp", "Npc", "fargoth"]]});
+    let plain = run_build(&case);
+    assert_eq!(plain["masters"], json!(["Morrowind.esm", "Late.esp"]), "only what it takes from: {}", plain["lines"]);
+    case["plan"]["fill_masters"] = json!(true);
+    let filled = run_build(&case);
+    assert_eq!(filled["masters"], json!(["Morrowind.esm", "Tribunal.esm", "Mod.esp", "Late.esp"]), "{}", filled["lines"]);
+    assert!(filled["lines"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("declaring the 2 plugin(s) loaded between the masters")), "{}", filled["lines"]);
 }

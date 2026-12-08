@@ -667,6 +667,31 @@
       ]
      }
     ]
+   },
+   {
+    "t": "div",
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "List every plugin loaded before the patch's last master as a master too. Without the Morrowind Code Patch, the game finds a reference the patch changes by its master's place in this list ANDed with that master's place in the load order, and a gap between the masters can make it change another plugin's object. Costs: the patch then needs those plugins too. Not for a plugin edited in place"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "edBuildFill",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " Declare the plugins in between as masters"
+      ]
+     }
+    ]
    }
   ]
  },

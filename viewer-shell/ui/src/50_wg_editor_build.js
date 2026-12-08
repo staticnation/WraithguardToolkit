@@ -445,7 +445,10 @@ Object.assign(WgEditor, {
         wgEl('label', {title:'Throw away what the file carries and write only the pool'},
           wgEl('input', {type:'radio', name:'edBuildMode', value:'replace'}), ' Replace'), ' ',
         wgEl('label', {id:'edBuildInPlace', hidden:true, title:'Write the pool into this plugin of the load order, as the Construction Set saves its active file: a record the pool changes takes its own record\'s place, a new one is added, and every other record stays byte for byte as it is. The plugin as it was is kept beside it (name.preedit.bak; the Tools page\'s Backups puts it back)'},
-          wgEl('input', {type:'radio', name:'edBuildMode', value:'inplace'}), ' Edit it in place'))]});
+          wgEl('input', {type:'radio', name:'edBuildMode', value:'inplace'}), ' Edit it in place')),
+      wgEl('div', {},
+        wgEl('label', {title:'List every plugin loaded before the patch\'s last master as a master too. Without the Morrowind Code Patch, the game finds a reference the patch changes by its master\'s place in this list ANDed with that master\'s place in the load order, and a gap between the masters can make it change another plugin\'s object. Costs: the patch then needs those plugins too. Not for a plugin edited in place'},
+          wgEl('input', {type:'checkbox', id:'edBuildFill', checked:!!this._buildFill}), ' Declare the plugins in between as masters'))]});
     sec.push({key:'report', title:'Report', kids:wgEl('pre', {id:'edBuildLog', class:'edLog'}, 'Nothing written yet.')});
     wgSet(body, hint, WgUI.sectionsEl('BUILD', sec),
       wgEl('div', {class:'hint'}, 'Your mods are not changed: the patch is one new plugin. Load it last, and back up your saves.'),
@@ -583,7 +586,8 @@ Object.assign(WgEditor, {
     const rep=body.querySelector('details[data-sec="BUILD:report"]'); if(rep) rep.open=true;
     go.disabled=true; go.textContent='Writing…'; log.textContent=''; done.innerHTML='';
     let job;
-    try{ job=(await this.ask('editBuild', {path, mode})).job; }
+    const fill=body.querySelector('#edBuildFill'); this._buildFill=!!(fill && fill.checked);
+    try{ job=(await this.ask('editBuild', {path, mode, fillMasters:this._buildFill})).job; }
     catch(e){
       go.disabled=false; go.textContent='Write the patch';
       log.textContent=String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'');

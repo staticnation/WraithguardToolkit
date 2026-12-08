@@ -310,17 +310,19 @@ impl Builds {
         });
     }
 
-    /// `editBuild` (`{path, mode?}`): the queue written as a patch on a thread of its
+    /// `editBuild` (`{path, mode?, fillMasters?}`): the queue written as a patch on a thread of its
     /// own - gathered under the Editor's lock (refused there, with the reason), the
     /// plugins read and the patch written outside it, and the queue spent under it once
     /// written. `{job}`, for [`Builds::status`].
     pub fn build(&self, editor: &Arc<Mutex<Editor>>, req: &Value) -> Res<Value> {
         let target = patch_target(req)?;
         let mode = build_mode(req, &target, self.current().as_ref())?;
-        let job = {
+        let mut job = {
             let ed = editor.lock().unwrap_or_else(|p| p.into_inner());
             if mode == "inplace" { ed.prepare_in_place(&target) } else { ed.prepare_patch(&target, mode == "append") }.map_err(|e| e.0)?
         };
+        // `fillMasters`: the plugins loaded between the masters are declared too (`Plan::fill_masters`).
+        job.plan.fill_masters = mode != "inplace" && req.get("fillMasters").and_then(Value::as_bool).unwrap_or(false);
         let number = self.begin()?;
         let (me, editor) = (self.clone(), editor.clone());
         std::thread::Builder::new()

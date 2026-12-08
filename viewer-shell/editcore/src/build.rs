@@ -872,7 +872,7 @@ pub fn master_slot_warnings(masters: &[String], load_order: &[String], used: &Ha
         if b & s != s {
             let other = load_order.get((b & s).wrapping_sub(1)).filter(|_| b & s > 0).map_or("none".to_string(), |n| n.clone());
             out.push(format!(
-                "warning: {m} is master {b} of the patch but plugin {s} in the load order: the unpatched game looks for its references the patch changes under load place {} ({other}) first, then takes the cell's first reference with the same index, which may be another plugin's (the Morrowind Code Patch finds the right one). Declaring every plugin loaded before {m} as a master too makes the places agree.",
+                "warning: {m} is master {b} of the patch but plugin {s} in the load order: the unpatched game looks for its references the patch changes under load place {} ({other}) first, then takes the cell's first reference with the same index, which may be another plugin's (the Morrowind Code Patch finds the right one). Declaring every plugin loaded before {m} as a master too makes the places agree (Write the patch: Declare the plugins in between as masters).",
                 b & s
             ));
         }
@@ -948,6 +948,10 @@ pub struct Plan {
     /// Construction Set does not write a deleted form that is new to its file); the others
     /// get their DELETED record, as the Construction Set writes one (`plugin::cs_layout`).
     pub only_own: HashSet<(String, String)>,
+    /// Declare every plugin loaded before the patch's last master as a master too, so each master's place in the list
+    /// is its place in the load order and the unpatched game finds the references the patch changes
+    /// (`master_slot_warnings`, cs-ghidra/r35.md). Not for a plugin edited in place, which keeps its own masters.
+    pub fill_masters: bool,
 }
 
 /// The patch's records (header first) and what was made of them; `say` hears each line
@@ -1091,6 +1095,18 @@ pub fn build_records(
         })
     {
         masters.push(base.clone());
+    }
+    if plan.fill_masters && kept.is_none() {
+        let listed = masters.iter().filter(|m| load_order.iter().any(|n| n.eq_ignore_ascii_case(m))).count();
+        if let Some(last) = masters.iter().filter_map(|m| load_order.iter().position(|n| n.eq_ignore_ascii_case(m))).max() {
+            let mut filled: Vec<String> = load_order[..=last].iter().filter(|n| own.is_empty() || !n.eq_ignore_ascii_case(own)).cloned().collect();
+            let added = filled.len().saturating_sub(listed);
+            filled.extend(masters.iter().filter(|m| !load_order.iter().any(|n| n.eq_ignore_ascii_case(m))).cloned());
+            masters = filled;
+            if added > 0 {
+                say(format!("declaring the {added} plugin(s) loaded between the masters as masters too, so each master's place is its place in the load order"), &mut lines);
+            }
+        }
     }
     say(format!("declaring {} master(s): {}", masters.len(), masters.join(", ")), &mut lines);
     // The unpatched game finds a reference the patch changes by ANDing the master's place in this list with that
@@ -1488,6 +1504,7 @@ impl Editor {
             new_refs: self.queue.new_refs().cloned().collect(),
             new_records: self.queue.new_records().cloned().collect(),
             only_own: HashSet::new(),
+            fill_masters: false,
         };
         // The records no other plugin has: a deleted one is not written (the Construction Set
         // skips a deleted form that is new to its file), in a patch as in a plugin edited in
