@@ -350,12 +350,12 @@ function sceneTables(r) {
     // The class of an NPC's boots (`boots`: 1 Light, 2 Medium, 3 Heavy) and the creatures that fly (`flies`).
     ['actor_boots', 'uu', actors.flatMap(([, a], row) => a.boots ? [[row, a.boots]] : [])],
     ['actor_flies', 'u', actors.flatMap(([, a], row) => a.flies ? [[row]] : [])],
-    // An NPC whose class id is "guard" (`guard`) and its abilities' constant effects (`consts`: [Burden, Feather, change to Strength]).
+    // An NPC whose class id is "guard" (`guard`) and its abilities' constant effects (`consts`: [Burden, Feather, change to Strength, Resist Magicka]; the last is 0 when left out).
     ['actor_guard', 'u', actors.flatMap(([, a], row) => a.guard ? [[row]] : [])],
-    ['actor_consts', 'uiii', actors.flatMap(([, a], row) => a.consts ? [[row, ...a.consts]] : [])],
+    ['actor_consts', 'uiiii', actors.flatMap(([, a], row) => a.consts ? [[row, ...a.consts.slice(0, 3), a.consts[3] | 0]] : [])],
     // The abilities among them (`abils`) and every ability's own sums (`abilityConsts`).
     ['actor_abils', 'us', actors.flatMap(([, a], row) => (a.abils || []).map(k => [row, k]))],
-    ['ability_consts', 'siii', Object.entries(r.abilityConsts || {}).map(([k, c]) => [k, ...c])],
+    ['ability_consts', 'siiii', Object.entries(r.abilityConsts || {}).map(([k, c]) => [k, ...c.slice(0, 3), c[3] | 0])],
     // A Cast's spells (`spellEffects`: {id: {others, list: [[effect, low, high, duration, range, area]]}}).
     ['spell_effects', 'siiiiiii', Object.entries(r.spellEffects || {}).flatMap(([k, v]) => v.list.map(e => [k, ...e.slice(0, 5), v.others | 0, e[5] | 0]))],
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],

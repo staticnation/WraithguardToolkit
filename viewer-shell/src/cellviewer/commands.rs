@@ -3684,8 +3684,8 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
    `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
    game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; r27.md 2),
    `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_guard` `u`
-   (the NPCs of class "guard") and `actor_consts` `uiii` (row, Burden, Feather, change to
-   Strength: an NPC's abilities, r27.md 5). An actor's
+   (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
+   Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, r27.md 5, r31.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
@@ -3916,21 +3916,23 @@ fn equip_boots_class(w: &World, rules: &EquipRules, npc: &viewcore::npc::NpcDef,
 /// The constant effects of one ability: `(Burden, Feather, change to Strength)`, magnitudes at
 /// the effect's low end. The change to Strength is Fortify Attribute less Drain Attribute on
 /// attribute 0 (Strength).
-fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32) {
-    let (mut burden, mut feather, mut strength) = (0, 0, 0);
+fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32, i32) {
+    let (mut burden, mut feather, mut strength, mut magicka) = (0, 0, 0, 0);
     for [id, attr, low, _] in effects {
         match (id, attr) {
             (7, _) => burden += low,
             (8, _) => feather += low,
             (79, 0) => strength += low,
             (17, 0) => strength -= low,
+            (93, _) => magicka += low,
+            (31, _) => magicka -= low,
             _ => {}
         }
     }
-    (burden, feather, strength)
+    (burden, feather, strength, magicka)
 }
 
-/// An actor's constant effects: `(Burden, Feather, change to Strength)` summed, and the abilities
+/// An actor's constant effects: `(Burden, Feather, change to Strength, Resist Magicka less Weakness to Magicka)` summed, and the abilities
 /// (lowercased ids, each once, only those with an effect here) that made part of it.
 /// - Abilities: an NPC's own and its race's, or a creature's own (SPEL type 1; `spells`).
 /// - Worn items: the constant-effect enchantment (ENCH type 3) of each item the auto-equip pass
@@ -3939,12 +3941,12 @@ fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32) {
 /// The magnitude is the effect's low end (an ability's and an enchantment's effects are fixed in
 /// the base game). Not here: the effects of spells in force, and a worn weapon (the pass does not
 /// pick one).
-fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ((i32, i32, i32), Vec<String>) {
+fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ((i32, i32, i32, i32), Vec<String>) {
     let mut seen = std::collections::HashSet::new();
     let mut abils = Vec::new();
-    let mut sum = (0, 0, 0);
-    let mut add = |(b, f, st): (i32, i32, i32)| {
-        sum = (sum.0 + b, sum.1 + f, sum.2 + st);
+    let mut sum = (0, 0, 0, 0);
+    let mut add = |(b, f, st, rm): (i32, i32, i32, i32)| {
+        sum = (sum.0 + b, sum.1 + f, sum.2 + st, sum.3 + rm);
     };
     for spell in spells {
         let k = spell.to_ascii_lowercase();
@@ -3952,7 +3954,7 @@ fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
             continue;
         }
         let e = effect_sums(w.npc.abilities.get(&k).map(|v| v.as_slice()).unwrap_or(&[]));
-        if e != (0, 0, 0) {
+        if e != (0, 0, 0, 0) {
             add(e);
             abils.push(k);
         }
@@ -3979,10 +3981,11 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
 /// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (auto-calculated) takes the
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
-/// id is "guard" (case-insensitive) and `actor_consts` `uiii` (row, Burden, Feather, change to
-/// Strength) the constant effects of an NPC's abilities and worn enchantments and a creature's
+/// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
+/// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
 /// abilities (`constant_effects`), `actor_abils` `us` (row, ability id) the abilities among
-/// them and `ability_consts` `siii` (ability id, Burden, Feather, change to Strength) every
+/// them and `ability_consts` `siiii` (ability id, Burden, Feather, change to Strength, Resist Magicka less
+/// Weakness to Magicka) every
 /// ability with such an effect (for AddSpell and RemoveSpell at run time). `spell_effects`
 /// `siiiiiii` (spell id, effect id, magnitude low, magnitude high, duration in seconds, range 0 Self,
 /// 1 Touch, 2 Target, the number of the spell's other effects the Preview does not work out, area
@@ -4062,7 +4065,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for row in &guards {
         tb.u(*row as u64);
     }
-    let mut consts: Vec<(usize, (i32, i32, i32))> = Vec::new();
+    let mut consts: Vec<(usize, (i32, i32, i32, i32))> = Vec::new();
     let mut abils: Vec<(usize, String)> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         let (sum, ab) = match a.1.as_str() {
@@ -4079,14 +4082,14 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
             },
             _ => continue,
         };
-        if sum != (0, 0, 0) {
+        if sum != (0, 0, 0, 0) {
             consts.push((row, sum));
         }
         abils.extend(ab.into_iter().map(|k| (row, k)));
     }
-    tb.table("actor_consts", "uiii", consts.len());
-    for (row, (b, f, st)) in &consts {
-        tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64);
+    tb.table("actor_consts", "uiiii", consts.len());
+    for (row, (b, f, st, rm)) in &consts {
+        tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64).i(*rm as i64);
     }
     // The abilities in each actor's constant effects, and every ability's own sums, for a script's
     // AddSpell / RemoveSpell at run time.
@@ -4094,11 +4097,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (row, k) in &abils {
         tb.u(*row as u64).s(k);
     }
-    let ability_sums: std::collections::BTreeMap<&String, (i32, i32, i32)> =
-        w.npc.abilities.iter().map(|(k, v)| (k, effect_sums(v))).filter(|(_, e)| *e != (0, 0, 0)).collect();
-    tb.table("ability_consts", "siii", ability_sums.len());
-    for (k, (b, f, st)) in &ability_sums {
-        tb.s(k).i(*b as i64).i(*f as i64).i(*st as i64);
+    let ability_sums: std::collections::BTreeMap<&String, (i32, i32, i32, i32)> =
+        w.npc.abilities.iter().map(|(k, v)| (k, effect_sums(v))).filter(|(_, e)| *e != (0, 0, 0, 0)).collect();
+    tb.table("ability_consts", "siiii", ability_sums.len());
+    for (k, (b, f, st, rm)) in &ability_sums {
+        tb.s(k).i(*b as i64).i(*f as i64).i(*st as i64).i(*rm as i64);
     }
     let mut spells: Vec<(&String, i32, &[i32; 7])> = Vec::new();
     for (k, (others, effects)) in &w.npc.spell_effects {
@@ -5647,7 +5650,7 @@ mod actor_body_tests {
         w.npc.abilities.insert("feather_a".into(), vec![[8, 0, 30, 30]]);
         w.npc.abilities.insert("weight_a".into(), vec![[7, 0, 12, 12], [79, 0, 20, 20]]);
         w.npc.abilities.insert("str_ab".into(), vec![[79, 0, 25, 25], [17, 0, 5, 5], [79, 3, 99, 99]]);
-        w.npc.abilities.insert("race_light".into(), vec![[8, 0, 10, 10]]);
+        w.npc.abilities.insert("race_light".into(), vec![[8, 0, 10, 10], [93, -1, 50, 50], [31, -1, 20, 20]]);
         let none: &'static [(String, i32)] = &[];
         let row = |id: &str, tag: &str| (id.to_string(), tag.to_string(), None, none);
         let actors = vec![row("g1", "NPC_"), row("g2", "NPC_"), row("bard", "NPC_"), row("plain", "NPC_"), row("g1", "CREA")];
@@ -5660,6 +5663,11 @@ mod actor_body_tests {
         // g1: the race's Feather 10; g2: Feather 30 once (listed twice) and the race's 10, Burden 12, Fortify Strength 20;
         // bard: +25 - 5 on Strength (not the other attribute) and the race's Feather; "plain" has only the race's.
         assert_eq!(c, vec![(0.0, 0.0, 10.0, 0.0), (1.0, 12.0, 40.0, 20.0), (2.0, 0.0, 10.0, 20.0), (3.0, 0.0, 10.0, 0.0)]);
+        // Resist Magicka less Weakness to Magicka, last: the race's 50 - 20 for every NPC (r31.md).
+        let rm: Vec<f64> = table(&t, "actor_consts").rows.iter().map(|r| r[4].num()).collect();
+        assert_eq!(rm, vec![30.0; 4]);
+        let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().filter(|r| r[0].str() == "race_light").map(|r| (r[0].str(), r[4].num())).collect();
+        assert_eq!(k, vec![("race_light", 30.0)], "and an ability's own row carries it");
     }
 
     /* A constant-effect enchantment on a worn item counts; one on an item the pass leaves in the

@@ -53,7 +53,7 @@ const WgScripts={
   // The actors and containers the scripts touch, by ref key ('player' for the player):
   // what each carries, its health, magicka and fatigue, its AI package and its fight.
   actors:new Map(), actorDefs:new Map(), itemWeights:new Map(),
-  abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength], for AddSpell / RemoveSpell (r27.md 5)
+  abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength, Resist Magicka], for AddSpell / RemoveSpell (r27.md 5, r31.md)
   rng:Math.random,         // a test fixes this: the roll of a Cast's magnitude (`castSpell`)
   spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range, area ft]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
   topics:new Set(),
@@ -776,6 +776,9 @@ const WgScripts={
         // Its abilities' constant effects (r27.md 5): Burden less Feather added to the burden (below 0 is 0), and Fortify
         // less Drain on Strength, so that capacity is by the current Strength (77_wg_ai.js `encumbrance`).
         burdenMod:def && def.consts? (def.consts[0]|0)-(def.consts[1]|0) : 0, strengthMod:def && def.consts? def.consts[2]|0 : 0,
+        // Its Resist Magicka less Weakness to Magicka (abilities, worn enchantments): what a Cast's Burden and Drain
+        // Strength are resisted by (`castSpell`, cs-ghidra/r31.md).
+        resistMagicka:def && def.consts? def.consts[3]|0 : 0,
         items:def? items : null, itemWeight:def? (id=>this.itemWeights.get(String(id).toLowerCase())||0) : null},
       rates:(def && def.rates)||[0, 0, 0, 0],
       // The class of the boots it wears (0 none, 1 Light, 2 Medium, 3 Heavy: its footsteps,
@@ -1512,7 +1515,7 @@ const WgScripts={
     for(const g of (got && got.globals)||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
   },
   /** An ability added or removed at run time (AddSpell / RemoveSpell; only abilities, SPEL type 1, are in
-   *  `abilityConsts`): its Burden less Feather and change to Strength join or leave the actor's sums, each ability
+   *  `abilityConsts`): its Burden less Feather, change to Strength and Resist Magicka join or leave the actor's sums, each ability
    *  once (one its record already has is not added again, one it does not have is not taken away).
    *  Spells in force (a Cast) are `castSpell`'s. */
   abilityChange(A, k, on){
@@ -1520,6 +1523,7 @@ const WgScripts={
     if(on) A.abil.add(k); else A.abil.delete(k);
     const sg=on? 1 : -1;
     A.move.burdenMod=(A.move.burdenMod||0)+sg*((c[0]|0)-(c[1]|0)); A.move.strengthMod=(A.move.strengthMod||0)+sg*(c[2]|0);
+    A.move.resistMagicka=(A.move.resistMagicka||0)+sg*(c[3]|0);
   },
   /** A Cast or an ExplodeSpell's spell from `caster` (the script's own reference) at `target` (r27.md 5, r30.md 1, 2, 4):
    *  its Burden, Feather and Strength Fortify and Drain effects join the sums (the same `move.burdenMod` /
@@ -1532,7 +1536,10 @@ const WgScripts={
    *  caster): the same spell from the same caster replaces the old one on that actor (duration restarts, magnitude
    *  rolled again); another caster's adds a second instance. The game's NonRecastable effect flag (the old instance
    *  stays) is not modeled: none of these four effects has it (r30.md 2) and the MGEF flags are not sent. Resist
-   *  rolls are not modeled (none of the Preview's actors has a resistance here). Area (r30.md 3): a Touch or Target
+   *  rolls (r31.md): Burden and Drain Strength are resisted by the target's Resist Magicka less Weakness to Magicka (`move.resistMagicka`,
+   *  capped at 100; a weakness makes it stronger): what lands is the magnitude x (1 - resist / 100), and at 100 nothing lands
+   *  ("resisted"). Feather and Fortify Strength are never resisted. The game's Willpower and Luck saving throw adds under
+   *  one point to the resist for these effects (they have a magnitude), so it is left out. Area (r30.md 3): a Touch or Target
    *  effect with an area also lands on every other living actor whose position is within area x 22.1 units (3D) of
    *  the one it hit, the caster never among them (`areaActors`); the same rolled magnitude. Self effects have none. A
    *  duration under 1 second lasts nothing and is not applied. Returns the log text. */
@@ -1551,14 +1558,20 @@ const WgScripts={
       const onto=[A].concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
       for(const B of onto){
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
+        // Burden and Drain Strength: resisted by Resist Magicka (r31.md); Feather and Fortify: never.
+        const res=(e===7 || e===17)? Math.min(B.move.resistMagicka||0, 100) : 0;
+        const v=m*(1-res/100), say=(Math.round(v*10)/10)+(res? ' ('+m+', '+res+'% resisted)' : '');
+        if(v<=0){ r.parts.push((e===7? 'Burden' : 'Drain Strength')+' resisted'); continue; }
         r.left=Math.max(r.left, dur);
-        if(e===7){ r.b+=m; r.parts.push('Burden '+m); } else if(e===8){ r.b-=m; r.parts.push('Feather '+m); }
-        else if(e===79){ r.st+=m; r.parts.push('Fortify Strength '+m); } else { r.st-=m; r.parts.push('Drain Strength '+m); }
+        if(e===7){ r.b+=v; r.parts.push('Burden '+say); } else if(e===8){ r.b-=v; r.parts.push('Feather '+say); }
+        else if(e===79){ r.st+=v; r.parts.push('Fortify Strength '+say); } else { r.st-=v; r.parts.push('Drain Strength '+say); }
       }
     }
     if(!mine.size) return any? 'its Burden, Feather and Strength effects have nothing to land on' : 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
     const out=[];
     for(const [A, r] of mine){
+      // All of it resisted: nothing lands, and nothing it had from this caster's spell is touched.
+      if(!r.left){ out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')); continue; }
       A.fx=A.fx||new Map();
       const was=A.fx.get(fk);
       if(was){ A.move.burdenMod-=was.b; A.move.strengthMod-=was.st; }
@@ -1612,9 +1625,9 @@ const WgScripts={
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
    *  {tag, items:[[item, count]], stats:[...] | null, weight?: the NPC's race weight for its sex, boots?: 1-3, flies?: true,
-   *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength] (its abilities' and worn enchantments' constant effects; a creature's abilities),
+   *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength, Resist Magicka less Weakness to Magicka] (its abilities' and worn enchantments' constant effects; a creature's abilities),
    *  abils?: [ability ids among them]}},
-   *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength]},
+   *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength, Resist Magicka]},
    *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range, area ft]]}}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
@@ -1632,11 +1645,11 @@ const WgScripts={
     // An NPC whose class id is "guard" (the fight score's guard rule, r27.md 4) and its abilities' constant effects:
     // Burden, Feather and the change to Strength (Fortify less Drain; r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
-    for(const [row,b,f,st] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st];
+    for(const [row,b,f,st,rm] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st,rm|0];
     // The abilities among them (by row) and every ability's own sums, for AddSpell / RemoveSpell (`abilityChange`).
     for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
     const abilityConsts={};
-    for(const [k,b,f,st] of tb.ability_consts||[]) abilityConsts[k]=[b,f,st];
+    for(const [k,b,f,st,rm] of tb.ability_consts||[]) abilityConsts[k]=[b,f,st,rm|0];
     // A Cast's spells: {id: {others, list:[[effect, low, high, duration, range, area in feet]]}} (`castSpell`).
     const spellEffects={};
     for(const [k,e,lo,hi,dur,range,others,area] of tb.spell_effects||[]) (spellEffects[k]=spellEffects[k]||{others, list:[]}).list.push([e, lo, hi, dur, range, area|0]);

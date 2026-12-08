@@ -61,7 +61,7 @@ module.exports = async (t) => {
     rat: { tag: 'CREA', items: [], stats: [10, 0, 10, 1, 10, 10, 5, 5, 40, -1] },
   }, itemWeights: { sack: 10 } })));
   t.ok(got.actors.guard_b.guard === true && got.actors.porter.guard === undefined, 'guard rides by row');
-  t.ok(JSON.stringify(got.actors.guard_b.consts) === '[12,40,20]' && got.actors.porter.consts === undefined, 'constant effects ride by row');
+  t.ok(JSON.stringify(got.actors.guard_b.consts) === '[12,40,20,0]' && got.actors.porter.consts === undefined, 'constant effects ride by row');
   for (const [id, d] of Object.entries(got.actors)) S.actorDefs.set(id, d);
   for (const [id, x] of Object.entries(got.itemWeights)) S.itemWeights.set(id, x);
   const G = S.actorOf({ key: 'n1', id: 'guard_b' }, true);
@@ -72,7 +72,7 @@ module.exports = async (t) => {
   const got2 = S.readScene(ctx.unpackTables(sceneTables({ actors: {
     ox: { tag: 'CREA', items: [], stats: [10, 0, 10, 1, 40, 10, 5, 5, 40, -1], consts: [12, 0, 0], abils: ['weight_a'] },
   }, abilityConsts: { weight_a: [12, 0, 0], feather_a: [0, 30, 0], str_a: [0, 0, 25] } })));
-  t.ok(got2.abilityConsts.feather_a.join() === '0,30,0' && got2.actors.ox.abils.join() === 'weight_a', 'abilities ride by row and by id');
+  t.ok(got2.abilityConsts.feather_a.join() === '0,30,0,0' && got2.actors.ox.abils.join() === 'weight_a', 'abilities ride by row and by id');
   S.actorDefs.set('ox', got2.actors.ox); for (const [k, c] of Object.entries(got2.abilityConsts)) S.abilityConsts.set(k, c);
   const O = S.actorOf({ key: 'o1', id: 'ox' }, true);
   t.ok(O.move.burdenMod === 12 && O.move.strengthMod === 0, 'a creature starts with its own ability');
@@ -175,6 +175,33 @@ module.exports = async (t) => {
   t.ok(G1.move.burdenMod === 0, 'a dead one: not reached');
   S.spellsFrame(31); S.spellsFrame(0.1); G1.dead = false;
   S.placed.splice(S.placed.length - 2, 2); S.actors.delete('scr:g1'); S.actors.delete('scr:g2');
+  // Resistance (r31.md): Burden and Drain Strength are resisted by the target's Resist Magicka less Weakness to Magicka;
+  // Feather and Fortify Strength never. A weakness makes them stronger; 100 or more: resisted, nothing lands.
+  S.rng = () => 0;
+  N3.move.resistMagicka = 50; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 20 && N3.move.strengthMod === -7.5, 'Resist Magicka 50: Burden 40 -> 20, Drain Strength 15 -> 7.5: ' + [N3.move.burdenMod, N3.move.strengthMod]);
+  t.ok(/Burden 20 \(40, 50% resisted\)/.test(logged[logged.length - 1]), 'the log gives the rolled value and the share resisted: ' + logged[logged.length - 1]);
+  S.spellsFrame(61); S.spellsFrame(0.1);
+  t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0, 'undone with what landed');
+  cast('Cast', 'lift', 'player', porter); cast('Cast', 'might', 'player', porter);
+  t.ok(N3.move.burdenMod === -25 && N3.move.strengthMod === 30, 'Feather and Fortify Strength: not resisted');
+  S.spellsFrame(21); S.spellsFrame(0.1);
+  N3.move.resistMagicka = -50; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 60, 'Weakness to Magicka 50 (resist -50): Burden 40 -> 60');
+  S.spellsFrame(61); S.spellsFrame(0.1);
+  N3.move.resistMagicka = 120; logged.length = 0; cast('Cast', 'sap', 'porter', P3.t);
+  t.ok(N3.move.burdenMod === 0 && N3.move.strengthMod === 0 && !(N3.fx && N3.fx.size), 'Resist Magicka 120 (capped at 100): nothing lands, nothing in force');
+  t.ok(/Burden resisted, Drain Strength resisted/.test(logged[0]) && !/ for /.test(logged[0]), 'logged as resisted: ' + logged[0]);
+  N3.move.resistMagicka = 0;
+  // From the record: an ability's and a worn enchantment's Resist Magicka (`consts`' fourth) and AddSpell / RemoveSpell.
+  const got4 = S.readScene(ctx.unpackTables(sceneTables({ actors: { breton: { tag: 'NPC_', items: [], stats: [100, 100, 100], consts: [0, 0, 0, 50] } },
+    abilityConsts: { magic_skin: [0, 0, 0, 25] } })));
+  t.ok(got4.actors.breton.consts[3] === 50 && got4.abilityConsts.magic_skin[3] === 25, 'Resist Magicka rides in both tables');
+  S.actorDefs.set('breton', got4.actors.breton); S.abilityConsts.set('magic_skin', got4.abilityConsts.magic_skin);
+  const B4 = S.actorOf({ key: 'n9', id: 'breton' }, true);
+  t.ok(B4.move.resistMagicka === 50, 'an actor starts with its record\'s Resist Magicka');
+  S.abilityChange(B4, 'magic_skin', true); t.ok(B4.move.resistMagicka === 75, 'AddSpell adds an ability\'s');
+  S.abilityChange(B4, 'magic_skin', false); t.ok(B4.move.resistMagicka === 50, 'RemoveSpell takes it off');
 
   // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
   G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight

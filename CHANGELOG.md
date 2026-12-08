@@ -598,7 +598,7 @@
   reference (a global script casts nothing); Self effects land on the caster, Touch and Target effects on the named
   target, everything on the caster for ExplodeSpell; Burden, Feather and Fortify or Drain Strength roll a whole number
   between their minimum and maximum once per cast; the same spell from the same caster replaces its last cast, from
-  another caster adds a second. A Target spell's projectile and resistances are not modeled.
+  another caster adds a second. A Target spell's projectile is not modeled.
 - **NPCs hold their torch when the game's NPCs do** (`18_cellpreview.js`, `npc.rs`, `r30.md`): indoors whenever the
   cell is dark (its ambient summing under 0.8), at any hour; outdoors from 20:00 to 6:00 when the weather is dark
   enough (its ambient under 0.6, under 1.2 after 20:00). The first light it can carry, in inventory order, in place
@@ -612,6 +612,13 @@
   the same magnitude; the caster is never in its own area, and Self effects have none. The log names each actor
   reached. The spell table sent to the page carries each effect's area (a new last column of `spell_effects`). The
   game measures to body centres; the Preview measures between positions.
+- **Resist Magicka works against a Cast's Burden and Drain Strength** (`73_wg_scripts.js` `castSpell`, `npc.rs`,
+  `commands.rs`; new note `cs-ghidra/r31.md`): what lands is the magnitude less the target's Resist Magicka (less its
+  Weakness to Magicka, which makes it stronger) as a percent, and nothing at 100 or more; the log gives the roll and
+  the share resisted. Feather and Fortify Strength are never resisted, as in the game. An actor's Resist Magicka comes
+  from its abilities and worn constant enchantments, and AddSpell / RemoveSpell move it (`actor_consts` and
+  `ability_consts` gain it as a last column). The game's Willpower and Luck saving throw adds under one point for these
+  effects and is left out.
 
 ### Changed (internal)
 

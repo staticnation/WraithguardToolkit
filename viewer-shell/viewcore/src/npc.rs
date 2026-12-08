@@ -336,10 +336,12 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
                 effect_count += 1;
-                if matches!(id, 7 | 8 | 17 | 79) {
+                // Weakness to Magicka (31) and Resist Magicka (93) too: the actor's resistance a Cast's Burden and Drain
+                // Attribute are resisted by (cs-ghidra/r31.md).
+                if matches!(id, 7 | 8 | 17 | 79 | 31 | 93) {
                     let attr = s.data[3] as i8 as i32;
                     effects.push([id, attr, i32le(s.data, 16), i32le(s.data, 20)]);
-                    if matches!(id, 7 | 8) || attr == 0 {
+                    if matches!(id, 7 | 8) || (matches!(id, 17 | 79) && attr == 0) {
                         timed.push([id, attr, i32le(s.data, 16), i32le(s.data, 20), i32le(s.data, 12), i32le(s.data, 4), i32le(s.data, 8)]);
                     }
                 }
