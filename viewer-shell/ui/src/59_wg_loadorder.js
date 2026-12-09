@@ -503,9 +503,20 @@ const WgLoadOrder={
         finalOrder:this.content.filter(r=>r.on).map(r=>r.name),
         dataOrder:this.plan.dataResult? this.data.filter(r=>r.on).map(r=>r.line) : null})});
       if(typeof got==='string') got=JSON.parse(got);
+      // A connect stands the cell side down (`unloadForSwitch`: the cell controls hidden, the
+      // cell forgotten); the start puts it back after its own connect (`openWraithguardSetup`),
+      // so this does the same, on the cell the person was looking at.
+      const was=App.cellSel;
       const r=await openInstall(sp.kind, sp.path, sp.profile, null, got.path);
       if(r){
         App.wgPreviewSig=sig;
+        try{
+          if(typeof WgCoverage==='object') WgCoverage.load();
+          const ms=$('#pvMode');
+          if(ms){ ms.value='cell'; if(ms.onchange) ms.onchange(); }
+          if(was && typeof syncCellButton==='function' && typeof schedulePreview==='function'){ App.cellSel=was; syncCellButton(); schedulePreview(); }
+          else if(typeof openCellPicker==='function') openCellPicker();
+        }catch(_){ }
         toast('The map shows what is on the Load order page, not yet exported. Export keeps it.','ok',6000);
       }
     }catch(e){ toast('The map could not load the Load order page\'s lists: '+String(e.message||e),'warn',7000); }

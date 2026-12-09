@@ -37,11 +37,19 @@ module.exports = async (t) => {
     const { p, L, calls } = mk();
     L.content.push({ name: 'Dropped.esp', on: true, isNew: true });
     L.data.push({ line: 'data="/g/dropped"', on: true, isNew: true });
+    p.w.eval("window.App=window.App||{}; App.cellSel='was-cell'; window.__cellBack=null;"
+      + "document.body.insertAdjacentHTML('beforeend','<select id=pvMode><option value=cell>cell</option></select>');"
+      + "window.syncCellButton=()=>{}; window.openCellPicker=()=>{ window.__cellBack={picker:true}; };"
+      + "window.schedulePreview=()=>{ window.__cellBack={sel:App.cellSel, mode:document.querySelector('#pvMode').value, shown:window.__shown}; };"
+      + "document.querySelector('#pvMode').onchange=()=>{ window.__shown=true; };"
+      + "window.openInstall=async(...a)=>{ window.__opened.push(a); App.cellSel=null; return {ok:1}; };");
     await L.previewConnect();
     const prev = calls.find(c => c[0] === 'loadorder_preview_cfg');
     t.ok(prev, 'the page asks for a preview of its lists');
     const sent = prev && JSON.parse(prev[1].args);
     t.ok(sent && sent.finalOrder.includes('Dropped.esp') && sent.dataOrder.includes('data="/g/dropped"'), 'with the dropped plugin and its folder in it: ' + JSON.stringify(sent));
+    // the cell side is put back, on the cell that was open (a connect stands it down)
+    t.ok(p.w.__cellBack && p.w.__cellBack.sel === 'was-cell' && p.w.__cellBack.mode === 'cell' && p.w.__cellBack.shown, 'the cell controls are shown again and the cell reopened: ' + JSON.stringify(p.w.__cellBack));
     const o = p.w.__opened[0];
     t.ok(o && o[0] === 'openmw' && o[1] === 'C:/Docs/openmw.cfg' && o[4] === 'C:/Docs/openmw.preview.cfg', 'the map connects to the preview, under the real cfg\'s name: ' + JSON.stringify(o));
     // and again with nothing new: it is not loaded twice

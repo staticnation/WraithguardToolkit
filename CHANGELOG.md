@@ -28,7 +28,9 @@
   same lists are not loaded twice, a page that is what the cfg holds connects nothing, and another install than
   the one the page sorted is left alone. The openmw.cfg and the customizations TOML are not touched: only Export
   writes those. `loadorder_preview.test.js` (new) holds the cases (nothing changed, a plugin and its folder
-  dropped, the same lists again, a row unticked, the page open, another install).
+  dropped, the same lists again, a row unticked, the page open, another install). A connect stands the cell side
+  down (`unloadForSwitch` hides the cell controls and forgets the cell), so the reconnect puts it back as the start
+  does after its own: the mode handler, the coverage, and the cell that was open again (the picker when none was).
 
 ## 5.0.8
 
