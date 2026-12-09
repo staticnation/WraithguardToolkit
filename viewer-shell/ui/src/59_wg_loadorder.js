@@ -141,6 +141,8 @@ const WgLoadOrder={
     $('#wgLO').hidden=true;
     const i=document.querySelector('#brand i'); if(i && this._brand) i.textContent=this._brand;
     const b=$('#btnLoadOrder'); if(b) b.classList.remove('on');
+    // Another page opening calls this too and is on a moment later: only the map is left to.
+    setTimeout(()=>{ this.previewConnect(); }, 0);
   },
 
   /** Fields from the settings file (the Setup page's names, which are this page's). */
@@ -462,8 +464,52 @@ const WgLoadOrder={
     this.content=order.map(n=>({name:n, on:true, mine:mine.has(n.toLowerCase()), bad:bad.has(n.toLowerCase())}));
     const lines=plan.dataResult ? plan.dataResult.map(([l,isNew])=>({line:l, on:true, isNew})) : plan.dataOrder.map(l=>({line:l, on:true, isNew:false}));
     this.data=lines;
+    // What the cfg on disk holds, as the sort read it: the map is loaded from it until the page
+    // has something else (`mapSig`).
+    this._baseSig=JSON.stringify([plan.baseOrder||[], plan.dataOrder||[]]);
     this.drawOrders();
     $('#loExport').disabled=false;
+  },
+
+  /** The lists as Export would write them (the ticked rows; the data= lines only when their
+   *  paths are sorted), as one string to compare. */
+  mapSig(){
+    if(!this.plan) return '';
+    return JSON.stringify([this.content.filter(r=>r.on).map(r=>r.name),
+      this.plan.dataResult? this.data.filter(r=>r.on).map(r=>r.line) : (this.plan.dataOrder||[])]);
+  },
+
+  /** The map reads the load order from the cfg on disk, which only Export writes: so what was
+   *  added or changed on this page did not show there (a plugin dropped in, its folder, its
+   *  land). When the page is left and its lists are not what the map loaded, the map is loaded
+   *  again from them (`loadorder_preview_cfg`: a copy of the cfg beside it, `openmw.preview.cfg`,
+   *  with the page's lists in it). The openmw.cfg and the customizations TOML are not touched. */
+  async previewConnect(){
+    if(this.on || this._previewing || !this.plan || this.plan.plain) return;
+    if(typeof WgConflicts==='object' && WgConflicts.on) return;
+    if(typeof WgToolsPage==='object' && WgToolsPage.on) return;
+    if(typeof WgHelp==='object' && WgHelp.on) return;
+    if(typeof VFS!=='object' || !VFS.connected || App.swapping) return;
+    const want=window.__WG_VIEW__||{}; if(!want.cfg) return;
+    const sp=setupSpec(want.cfg);
+    // only the openmw.cfg the page sorted is the install the map has open
+    const mine=this.val('cfg');
+    if(sp.kind!=='openmw' || !mine || String(sp.path).toLowerCase()!==String(mine).toLowerCase()) return;
+    const sig=this.mapSig();
+    if(sig===(App.wgPreviewSig!=null? App.wgPreviewSig : this._baseSig)) return;
+    this._previewing=true;
+    try{
+      let got=await Engine.call('loadorder_preview_cfg',{args:JSON.stringify({cfg:mine,
+        finalOrder:this.content.filter(r=>r.on).map(r=>r.name),
+        dataOrder:this.plan.dataResult? this.data.filter(r=>r.on).map(r=>r.line) : null})});
+      if(typeof got==='string') got=JSON.parse(got);
+      const r=await openInstall(sp.kind, sp.path, sp.profile, null, got.path);
+      if(r){
+        App.wgPreviewSig=sig;
+        toast('The map shows what is on the Load order page, not yet exported. Export keeps it.','ok',6000);
+      }
+    }catch(e){ toast('The map could not load the Load order page\'s lists: '+String(e.message||e),'warn',7000); }
+    finally{ this._previewing=false; }
   },
 
   drawOrders(){

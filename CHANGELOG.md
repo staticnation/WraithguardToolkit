@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.0.9
+
+### Fixed
+
+- **A folder dropped on the Load order page after the sort kept its place in openmw.cfg but not in the
+  customizations TOML** (`ordercore/src/export.rs` `cfg_segments`). Export looked each `data=` row up in the plan;
+  a row the plan did not have (a mod folder dropped in after the sort) was answered as `false, None`: not new, no
+  path. The cfg still got the line, but the TOML only gets an insert for rows that are new or already declared, so
+  the plugin's insert was written and its folder's was not. The next Sort read the TOML, the folder was gone, and
+  the openmw.cfg Export then wrote held the plugin's `content=` line with no folder to find it in (Static,
+  2026-12-09: six plugins, 690 `content=` lines and 618 merged; the cfg's 1247 `data=` lines were the same before
+  and after). A row the plan does not have is the person's now: new, with the path it names, so it is written into
+  the TOML as an insert like any other. `plan_cases.rs` has two new tests: the dropped folder in the written TOML
+  (it fails on the old code), and every shared plan case keeping every `data=` line through Export.
+
+### Added
+
+- **The map loads what is on the Load order page, with no Export first** (`59_wg_loadorder.js` `previewConnect`,
+  `mapSig`; `13_mo2.js` `openInstall`; `loadorder.rs` `loadorder_preview_cfg`; `commands.rs` `open_install`). The
+  map reads its load order from the openmw.cfg on disk, which only Export writes, so a plugin added on the page
+  (and its folder, and its land) did not show on the map until it was exported and the program restarted. Leaving
+  the page now compares its ticked plugins and data folders with what the map loaded; when they differ the map is
+  connected again to a copy of the cfg with the page's lists in it, `openmw.preview.cfg` beside the real one (a
+  cfg's relative paths and the `settings.cfg` next to it resolve from its folder). The install keeps its own name
+  and path, so the undo history and the other pages are not reset. Nothing is asked and there is no button; the
+  same lists are not loaded twice, a page that is what the cfg holds connects nothing, and another install than
+  the one the page sorted is left alone. The openmw.cfg and the customizations TOML are not touched: only Export
+  writes those. `loadorder_preview.test.js` (new) holds the cases (nothing changed, a plugin and its folder
+  dropped, the same lists again, a row unticked, the page open, another install).
+
 ## 5.0.8
 
 ### Security (the DOM API slices, `viewer-shell/DOM-API-PLAN.md`)

@@ -1026,15 +1026,21 @@ pub fn cfg_segments(
     if let (Some(order), Some(result)) = (data_order, &data_result) {
         let lookup: HashMap<&String, (bool, &Option<String>)> =
             result.iter().map(|(line, is_new, value)| (line, (*is_new, value))).collect();
-        data_result = Some(
-            order
-                .iter()
-                .map(|line| match lookup.get(line) {
-                    Some((is_new, value)) => (line.clone(), *is_new, (*value).clone()),
-                    None => (line.clone(), false, None),
-                })
-                .collect(),
-        );
+        let mut rebuilt: Vec<DataLine> = Vec::with_capacity(order.len());
+        for line in order {
+            rebuilt.push(match lookup.get(line) {
+                Some((is_new, value)) => (line.clone(), *is_new, (*value).clone()),
+                // A line the plan never had: a folder the person dropped on the page after the
+                // sort. It is theirs (new, with its path), so the customizations TOML gets its
+                // insert. It was `false, None`, which left it out of the TOML, and the
+                // configurator rebuilt openmw.cfg without the folder.
+                None => {
+                    let value = extract_data_path_value(line)?.filter(|v| !v.is_empty());
+                    (line.clone(), value.is_some(), value)
+                }
+            });
+        }
+        data_result = Some(rebuilt);
     }
     let mut segments: Vec<Segment> = Vec::new();
     if !final_order.is_empty() {

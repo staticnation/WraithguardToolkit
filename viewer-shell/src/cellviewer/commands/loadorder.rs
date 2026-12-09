@@ -267,6 +267,41 @@ pub(super) fn loadorder_export(args: String) -> Result<tauri::ipc::Response, Str
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
+/// Wraithguard: the openmw.cfg the page's lists would write, written beside the real one as
+/// `openmw.preview.cfg` so the map can load what is on the page before anything is exported.
+/// `args`: JSON with `cfg` (the openmw.cfg the sort read), `finalOrder` / `dataOrder` (the
+/// panels' enabled entries; null: the plan's). Answers `{"path": ...}`. The real openmw.cfg and
+/// the customizations TOML are not touched: only Export writes those.
+///
+/// Beside the real cfg, not in a temp folder: a cfg's relative paths and the settings.cfg the
+/// viewer reads next to it resolve from where the cfg is.
+#[tauri::command(async)]
+pub(super) fn loadorder_preview_cfg(args: String) -> Result<String, String> {
+    use viewcore::ordercore::export::{cfg_bytes, render_cfg_lines};
+    let a: serde_json::Value = serde_json::from_str(&args).map_err(|e| format!("the preview's arguments did not read: {e}"))?;
+    let cfg = a.get("cfg").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).ok_or("no openmw.cfg given")?;
+    let list = |k: &str| -> Option<Vec<String>> {
+        a.get(k).and_then(|v| v.as_array()).map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+    };
+    let real = std::path::Path::new(cfg);
+    // The same rule as Export's: the openmw.cfg itself is a file the person named in Setup; any
+    // other path is one they have to have chosen.
+    let is_cfg = real.is_file() && real.file_name().is_some_and(|n| n.eq_ignore_ascii_case("openmw.cfg"));
+    if !is_cfg {
+        granted::check(cfg)?;
+    }
+    let dir = real.parent().ok_or("the openmw.cfg has no folder")?;
+    let slot = LOADORDER.lock().unwrap_or_else(|p| p.into_inner());
+    let got = slot.as_ref().ok_or("sort first: there is no plan to preview")?;
+    let final_order = list("finalOrder");
+    let data_order = list("dataOrder");
+    let lines = render_cfg_lines(&got.plan, final_order.as_deref(), data_order.as_deref())
+        .map_err(|_| "the preview holds something the writer does not write".to_string())?;
+    let out = dir.join("openmw.preview.cfg");
+    write_file_whole(&out, &cfg_bytes(&lines))?;
+    Ok(serde_json::json!({ "path": out.to_string_lossy() }).to_string())
+}
+
 /* ---- the Load order page: Update rules, Sources and the rule maker ------------------
 
    The downloads (`ordercore::updates`, as Wraithguard's Update rules and Sources do them) over

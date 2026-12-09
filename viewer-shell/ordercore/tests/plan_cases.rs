@@ -286,3 +286,56 @@ fn a_whole_sort_gives_the_recorded_plan_and_report() {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+
+#[test]
+fn export_keeps_every_data_line_of_the_shared_cases() {
+    let doc: Value = serde_json::from_str(CASES).unwrap();
+    let mut checked = 0;
+    for case in doc["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let dir = root_for(&format!("zz{name}"));
+        let root = dir.to_string_lossy().into_owned();
+        make_setup(&dir, &case["files"]);
+        let argv: Vec<String> = case["argv"].as_array().unwrap().iter().map(s).collect();
+        let args = args_of(&argv, &case["extra"], &root);
+        let Ok(got) = compute_plan(&args) else { continue };
+        let cfg = fs::read_to_string(&args.cfg).unwrap();
+        let before = cfg.lines().filter(|l| l.trim_start().to_lowercase().starts_with("data=")).count();
+        let counts = Counts { rule_warnings: 0, yml_warnings: 0 };
+        let mut ex = export_args_of(&argv, &root);
+        ex.write_cfg = true; ex.dry_run = false; ex.no_backup = true;
+        // the page's way: dataOrder = every row of the data panel
+        let data_order: Option<Vec<String>> = got.plan.data_result.as_ref().map(|r| r.iter().map(|(l, _, _)| l.clone()).collect());
+        let final_order: Vec<String> = got.plan.final_order.clone();
+        let fo = if final_order.is_empty() { None } else { Some(final_order.as_slice()) };
+        let Ok(_) = export(&ex, &got.plan, counts, fo, data_order.as_deref(), &[], &[]) else { continue };
+        let after_txt = fs::read_to_string(&args.cfg).unwrap();
+        let after = after_txt.lines().filter(|l| l.trim_start().to_lowercase().starts_with("data=")).count();
+        let expect = got.plan.data_result.as_ref().map_or(before, |r| r.len());
+        checked += 1;
+        eprintln!("{name}: data= before {before}, after {after}, panel {expect}, sort_data_paths {}", ex.sort_data_paths);
+        assert!(after >= before, "{name}: data= lines fell {before} -> {after}");
+    }
+    eprintln!("checked {checked}");
+}
+
+#[test]
+fn a_folder_dropped_after_the_sort_gets_its_toml_insert() {
+    let dir = root_for("zz_dropped");
+    let root = dir.to_string_lossy().into_owned();
+    let cfg = dir.join("openmw.cfg");
+    fs::write(&cfg, format!("data=\"{root}/a\"\ndata=\"{root}/b\"\ncontent=Morrowind.esm\ncontent=A.esp\n")).unwrap();
+    let toml = dir.join("c.toml");
+    fs::write(&toml, format!("[[Customizations]]\nlistName = 'L'\n\n[[Customizations.insert]]\ninsert = '{root}/b'\nafter = '{root}/a'\n")).unwrap();
+    let args = PlanArgs { cfg: cfg.to_string_lossy().into(), customizations: Some(toml.to_string_lossy().into()), sort_data_paths: true, emit_toml: true, list_name: Some("L".into()), allow_empty_sort: true, ..PlanArgs::default() };
+    let got = compute_plan(&args).expect("plan");
+    let mut order: Vec<String> = got.plan.data_result.as_ref().expect("live").iter().map(|(l, _, _)| l.clone()).collect();
+    order.push(format!("data=\"{root}/dropped\""));
+    let mut ex = ExportArgs { write_cfg: true, cfg: args.cfg.clone(), emit_toml: Some(toml.to_string_lossy().into()), sort_data_paths: true, list_name: Some("L".into()), no_backup: true, stamp: "x".into(), toml_line_ending: Some(LineEnding::Lf), ..ExportArgs::default() };
+    ex.dry_run = false;
+    export(&ex, &got.plan, Counts { rule_warnings: 0, yml_warnings: 0 }, None, Some(&order), &[], &[]).expect("export");
+    let t = fs::read_to_string(&toml).unwrap();
+    let c = fs::read_to_string(&cfg).unwrap();
+    assert!(c.contains("dropped"), "cfg: {c}");
+    assert!(t.contains(&format!("{root}/b\n{root}/dropped'''")), "the dropped folder is missing from the toml:\n{t}");
+}

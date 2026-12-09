@@ -60,14 +60,18 @@ function wgSetupWords(kind){ return kind==='mo2'? 'an MO2 install' : kind==='van
 /** The setup's name for an install opened (`setupSpec` the other way). */
 function setupName(kind, path, profile){ return kind==='mo2'? 'mo2:'+path+(profile? '|'+profile : '') : String(path||''); }
 
-async function openInstall(kind, path, profile, plugins){
+async function openInstall(kind, path, profile, plugins, cfgOverride){
   /* The load order is Wraithguard's (its sort lists, written as the cfg this opens), so
      there is nothing to choose here: `plugins` is the whole of it - or, for the mesh
      viewer, an empty list: the data folders and archives, and no plugin parsed at all. */
   if(!(Array.isArray(plugins) && plugins.length===0)) plugins=null;
   App.swapEpoch=(App.swapEpoch|0)+1; App.swapping=true;
   try{
-    const r=await openInstallRun(kind, path, profile, plugins);
+    const r=await openInstallRun(kind, path, profile, plugins, cfgOverride);
+    /* Wraithguard: what the map was loaded from, for the Load order page: nothing but the cfg
+       on disk, unless this connect read the page's own lists (`cfgOverride`, which the page
+       marks itself with its signature once this returns). */
+    if(r) App.wgPreviewSig=null;
     // The pages (Load order, Conflicts, Tools, the Editor) read the install by this name: an
     // MO2 profile or a Morrowind.ini install as well as an openmw.cfg.
     if(r && !(Array.isArray(plugins) && plugins.length===0)){ const v=window.__WG_VIEW__||(window.__WG_VIEW__={}); v.cfg=setupName(kind, path, profile); }
@@ -115,7 +119,7 @@ function installId(kind, path, profile){
   return [kind||'', String(path||''), String(profile||'')].join('\u0000');
 }
 
-async function openInstallRun(kind, path, profile, plugins){
+async function openInstallRun(kind, path, profile, plugins, cfgOverride){
   const wasId=App.installId||null;
   /* Round 18bo: the card is claimed and on screen *before* anything is taken down.
    *
@@ -176,7 +180,8 @@ async function openInstallRun(kind, path, profile, plugins){
   let last='';
   try{ if(typeof WgEditor==='object' && typeof WgEditor.activePlugin==='function') last=WgEditor.activePlugin(); }catch(_){ }
   try{ r=await Engine.call('open_install',{kind, path, profile:profile||null,
-                                          ...(plugins? {plugins} : {}), ...(last? {last} : {})}); }
+                                          ...(plugins? {plugins} : {}), ...(last? {last} : {}),
+                                          ...(cfgOverride? {cfgOverride} : {})}); }
   catch(e){ clearInterval(stepPoll); card.done(); toast(Text.word(String(e.message||e)),'err',12000); return null; }
   finally{ clearInterval(stepPoll); }
   ct.open=performance.now()-ct.tOpen;

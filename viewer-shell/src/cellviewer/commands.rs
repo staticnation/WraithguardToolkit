@@ -363,6 +363,7 @@ fn open_install(
     profile: Option<String>,
     plugins: Option<Vec<String>>,
     last: Option<String>,
+    cfg_override: Option<String>,
     state: State,
 ) -> Result<String, String> {
     /* The overlay the chooser already built, when this is the connect it was built for.
@@ -374,7 +375,7 @@ fn open_install(
     let reuse = {
         let mut app = state.app();
         match app.pending.take() {
-            Some((id, o)) if id == want => Some(o),
+            Some((id, o)) if id == want && cfg_override.as_deref().is_none_or(str::is_empty) => Some(o),
             _ => None,
         }
     };
@@ -382,7 +383,10 @@ fn open_install(
     let Opened { l, vfs, order, on_disk, order_file, dirs, mut warnings, ms: ms_overlay, index_stats } =
         match reuse {
             Some(o) => o,
-            None => open_overlay(&kind, &path, profile.as_deref())?,
+            // Wraithguard: `cfg_override` is the preview the Load order page wrote
+            // (loadorder_preview_cfg): the install keeps its own name and path (history, the
+            // pages), the load order is read from the preview.
+            None => open_overlay(&kind, cfg_override.as_deref().filter(|c| !c.is_empty() && kind == "openmw").unwrap_or(&path), profile.as_deref())?,
         };
 
     /* Round 18bi: which of the order to actually parse. Absent means all of it — never
@@ -6004,6 +6008,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             editor_setup,
             loadorder_compute,
             loadorder_export,
+            loadorder_preview_cfg,
             loadorder_plain_sort,
             loadorder_why,
             loadorder_plain_write,
