@@ -508,7 +508,7 @@ Each tool is a section on the left with its work on the right.
 
 ### Help, Report and Settings
 
-- **Help** shows this document, the [Quick Start](QUICKSTART.md) and
+- **Help** shows this document, the [Quick Start](QUICKSTART.md), the [FAQ](FAQ.md) and
   [Writing mlox rules](MLOX_RULES.md), with their contents beside them.
 - **Report** lists what was read: the plugins with their masters, the archives, the meshes
   and textures found, and anything that couldn't be read. Its **Performance** part says

@@ -17,6 +17,13 @@
 
 ### Added
 
+- **A FAQ** (`FAQ.md`), for users: getting started, Setup, the Load order page, the Cell Preview, Conflicts, the
+  troubleshooting tools, and what is written and where. It is one of the documents the Help page offers
+  (`toolscore/src/docs.rs` `DOCUMENTS`, after the Read me), is bundled with the program (`tauri.conf.json`) and
+  copied into the release packages (`build-app.yml`), and is linked from the Read me and the Quick Start. The Quick
+  Start's "your mods are never modified" (the Editor line and the golden rules) now says when a plugin of yours is
+  written, as the Read me's Safety section does: Edit a plugin, tes3cmd and Remove / rename master, each with a
+  backup first.
 - **The map loads what is on the Load order page, with no Export first** (`59_wg_loadorder.js` `previewConnect`,
   `mapSig`; `13_mo2.js` `openInstall`; `loadorder.rs` `loadorder_preview_cfg`; `commands.rs` `open_install`). The
   map reads its load order from the openmw.cfg on disk, which only Export writes, so a plugin added on the page

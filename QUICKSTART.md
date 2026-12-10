@@ -1,7 +1,8 @@
 # Quick Start
 
 From "I added some mods to my OpenMW setup" to "they're sorted, checked, and the fix is
-saved" in a few minutes. The full reference is [README.md](README.md).
+saved" in a few minutes. The full reference is [README.md](README.md); common questions
+are answered in the [FAQ](FAQ.md).
 
 ## What you need
 
@@ -67,7 +68,8 @@ The top bar switches between the pages.
   patch.
 - **Editor**: the Construction Set's windows around the render window. Change records,
   place and move objects, edit dialogue, scripts, path grids and terrain, then **Build
-  patch** writes one new plugin. Your mods are never modified. **Test in OpenMW** starts
+  patch** writes one new plugin (or, if you pick a plugin under **Edit a plugin**, into that
+  plugin, with a backup). **Test in OpenMW** starts
   the game on it. **Ctrl+P** finds any page, tool, cell or record by typing.
 - **Land**: sculpt, paint and color the terrain with a brush, into the Editor's patch; lay
   roads, paint textures by height, slope and water, and import or export a heightmap PNG.
@@ -104,8 +106,10 @@ everything.
 - **Nothing is written until you Export.** *Dry run* writes nothing even then, and the
   command line previews by default.
 - **A curated MOMW order is never reordered.** Only your additions move.
-- **Your mods are never modified.** Patches, Merged Lands, Merged Objects and the Land
-  view's edits all go into new plugins; optimized and repaired meshes go into a folder of
-  their own, which you add last.
+- **Your mods change only when you ask for it.** Patches, Merged Lands, Merged Objects and
+  the Land view's edits all go into new plugins. A plugin of yours is written only when you
+  pick it under *Edit a plugin*, or run tes3cmd or Remove / rename master on it, each with a
+  backup first. Optimized and repaired meshes go into a folder of their own, which you add
+  last.
 - The MOMW team doesn't support customizations. This program helps you place and
   inspect them; it can't promise they're conflict-free.

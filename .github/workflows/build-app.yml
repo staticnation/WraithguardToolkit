@@ -105,7 +105,7 @@ jobs:
           mkdir -p "$out"
           cp viewer-shell/target/release/wraithguard-toolkit${{ matrix.exe }} "$out/"
           cp viewer-shell/target/release/wraithguard${{ matrix.exe }} "$out/"
-          cp QUICKSTART.md README.md MLOX_RULES.md CHANGELOG.md LICENSE CREDITS.md "$out/" 2>/dev/null || true
+          cp QUICKSTART.md README.md FAQ.md MLOX_RULES.md CHANGELOG.md LICENSE CREDITS.md "$out/" 2>/dev/null || true
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a "$out.zip" "$out" >/dev/null; else tar czf "$out.tar.gz" "$out"; fi
           ls -lh "$out"
 
@@ -277,7 +277,7 @@ jobs:
           $out = "wraithguard-windows-x86_64-webview2"
           New-Item -ItemType Directory -Force -Path "$out/webview2" | Out-Null
           Copy-Item viewer-shell/target/release/wraithguard-toolkit.exe, viewer-shell/target/release/wraithguard.exe $out
-          foreach ($f in "QUICKSTART.md","README.md","MLOX_RULES.md","CHANGELOG.md","CREDITS.md") { if (Test-Path $f) { Copy-Item $f $out } }
+          foreach ($f in "QUICKSTART.md","README.md","FAQ.md","MLOX_RULES.md","CHANGELOG.md","CREDITS.md") { if (Test-Path $f) { Copy-Item $f $out } }
           if (-not $env:WEBVIEW2_URL.StartsWith("https://")) { throw "the WebView2 runtime URL must be https" }
           Invoke-WebRequest -Uri $env:WEBVIEW2_URL -OutFile webview2.cab
           # Pin it: the repository variable WEBVIEW2_FIXED_SHA256 (or the manual run's input) is the

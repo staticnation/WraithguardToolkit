@@ -40,6 +40,7 @@
     "resources": {
       "../QUICKSTART.md": "QUICKSTART.md",
       "../README.md": "README.md",
+      "../FAQ.md": "FAQ.md",
       "../MLOX_RULES.md": "MLOX_RULES.md",
       "../MERGED_LANDS.md": "MERGED_LANDS.md",
       "../CHANGELOG.md": "CHANGELOG.md",

@@ -12,8 +12,12 @@ use comrak::{Arena, Options, parse_document};
 use std::path::{Path, PathBuf};
 
 /// The documents the Help offers, in menu order (`HELP_DOCUMENTS`), with their titles.
-pub const DOCUMENTS: [(&str, &str); 3] =
-    [("QUICKSTART.md", "Quick start"), ("README.md", "Read me"), ("MLOX_RULES.md", "Writing mlox rules")];
+pub const DOCUMENTS: [(&str, &str); 4] = [
+    ("QUICKSTART.md", "Quick start"),
+    ("README.md", "Read me"),
+    ("FAQ.md", "Questions"),
+    ("MLOX_RULES.md", "Writing mlox rules"),
+];
 
 /// A run of text inside a block. Strings are plain text: nothing here is markup.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -682,6 +686,7 @@ mod tests {
         for (name, md) in [
             ("README.md", include_str!("../../../README.md")),
             ("QUICKSTART.md", include_str!("../../../QUICKSTART.md")),
+            ("FAQ.md", include_str!("../../../FAQ.md")),
             ("MLOX_RULES.md", include_str!("../../../MLOX_RULES.md")),
         ] {
             let arena = Arena::new();
@@ -777,6 +782,7 @@ mod tests {
         let docs = [
             ("README.md", include_str!("../../../README.md")),
             ("QUICKSTART.md", include_str!("../../../QUICKSTART.md")),
+            ("FAQ.md", include_str!("../../../FAQ.md")),
             ("MLOX_RULES.md", include_str!("../../../MLOX_RULES.md")),
         ];
         for (name, md) in docs {
