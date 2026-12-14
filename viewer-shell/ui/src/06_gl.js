@@ -8721,7 +8721,7 @@ class Renderer{
     /* Round 18fh: is the viewport held? The window hidden or a dialogue up holds it
        whatever the option says; the option holds it while the camera stands. The camera
        steps above come first so that a glide still in progress counts as moving. */
-    const why=this.holdReason();
+    const hidden=this.hiddenNow(), why=this.holdReason();
     this._setHold(!!why, why);
     if(!why){
       // The wind moves every frame, so while it blows there is always a frame to draw.

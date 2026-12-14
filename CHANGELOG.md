@@ -155,6 +155,10 @@
 
 ### Fixed (the Preview's actors)
 
+- **The scene drew black after the walk fix** (`06_gl.js`; caught by `node boot.js`, CI's "cell viewer boots"). Moving
+  the hold decision into `holdReason` took the loop's own `hidden` with it, and the loop still read it: every frame
+  threw before it drew. It is the loop's again.
+
 - **Walkers no longer slide while the camera stands still** (`06_gl.js` `holdReason`; `hold_live.test.js`). With "Don't
   render when still" on, a still camera held the clock every body is posed from, while the scripts and the AI went on
   moving the actors by their own: they slid in a frozen pose until the camera moved (Static: "if I right click the
