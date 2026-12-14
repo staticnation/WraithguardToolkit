@@ -51,6 +51,9 @@ pub struct NpcOpts {
     pub night: bool,
     pub drawn: bool,
     pub group: Option<String>,
+    /// What the game's auto-equip pass leaves on the NPC (item ids), set by the program before it assembles the NPC
+    /// (not part of the path): [`choose_kit`] draws exactly these. `None`: its own pick.
+    pub worn: Option<Vec<String>>,
 }
 
 /// The NPC id and the options in a mesh path the page asked for.
@@ -152,6 +155,27 @@ pub struct WearDef {
     /// A light's radius and colour (LHDT), for a carried torch's light.
     pub radius: f32,
     pub colour: [u8; 3],
+    /// WPDT: chop, slash and thrust, each its minimum and maximum (the auto-equip takes the weapon with the highest of
+    /// the three maxima, cs-ghidra/r37.md 3), the speed and the reach.
+    pub attack: [u8; 6],
+    pub speed: f32,
+    pub reach: f32,
+    /// A weapon's or armor piece's condition at its best (WPDT, AODT health): its wear (cs-ghidra/r39.md 4).
+    pub health: i32,
+}
+
+impl WearDef {
+    /// A weapon's best single attack: the highest of its chop, slash and thrust maxima.
+    pub fn attack_max(&self) -> u8 {
+        self.attack[1].max(self.attack[3]).max(self.attack[5])
+    }
+
+    /// Whether a weapon takes both hands or is shot, so the game takes the shield (and any light) off when it is
+    /// equipped (cs-ghidra/r37.md 3): a long blade two-handed (2), the two-handed blunts (4, 5), a spear (6), a battle
+    /// axe (8), a bow (9) and a crossbow (10). The one-handed (0, 1, 3, 7) and thrown (11) keep them.
+    pub fn two_handed(&self) -> bool {
+        self.weapon && matches!(self.kind, 2 | 4 | 5 | 6 | 8 | 9 | 10)
+    }
 }
 
 /// The light a carried torch throws: where it is in the NPC's own space, its colour
@@ -190,14 +214,51 @@ pub struct NpcTables {
     /// high, duration in seconds, range (0 Self, 1 Touch, 2 Target)]`, for a Cast or an
     /// ExplodeSpell. An ability has none here (its effects are in `abilities`).
     pub spell_effects: HashMap<String, (i32, Vec<[i32; 7]>)>,
+    /// SPEL, every type but ability: the id of the first effect whose range is Target (2), by lowercased id. A
+    /// Cast launches one bolt for such a spell (`Bolt`), whichever effects it has (the Preview works out only four).
+    /// Every spell has an entry (`None`: no Target effect, or an ability), so a later plugin's spell that has none takes
+    /// the earlier one's bolt away.
+    pub spell_target: HashMap<String, Option<i32>>,
+    /// SPEL, every type but ability: every effect's id, in order. A bolt's speed is the average of their MGEF speeds
+    /// (cs-ghidra/r37.md 1: the unpatched game's SpellProjectile aim, over all the spell's effects, any range).
+    pub spell_fx: HashMap<String, Vec<i32>>,
+    /// MGEF: a magic effect's bolt, by the effect's id (INDX). The later plugin's record replaces the earlier.
+    pub mgef: HashMap<i32, Bolt>,
     /// ENCH: the effects of a constant-effect enchantment (ENDT type 3), same shape and same
     /// effects as `abilities`; an enchantment of any other type has none. By lowercased id.
     pub enchants: HashMap<String, Vec<[i32; 4]>>,
     /// CREA NPCS: a creature's spells and abilities (ids as written), by lowercased id.
     pub creature_spells: HashMap<String, Vec<String>>,
+    /// SPEL: every spell whole (type, cost, flags, effects), by lowercased id: what an actor can cast in a fight.
+    pub spells: HashMap<String, SpellDef>,
     /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
     /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
     pub models: crate::models::Models,
+}
+
+/// MGEF: what a Target-range spell's bolt is made of. `speed` is MEDT's speed, a multiplier of the game setting
+/// `fTargetSpellMaxSpeed`; `rgb` its light colour (0 to 255 each), which the bolt is drawn in; `model` the id of
+/// the static (BVFX) its bolt is, empty when the record names none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bolt {
+    pub speed: f32,
+    pub rgb: [u8; 3],
+    pub model: String,
+    /// MEDT's school (0 Alteration, 1 Conjuration, 2 Destruction, 3 Illusion, 4 Mysticism, 5 Restoration), base cost
+    /// and flags (0x10 harmful, 0x10000 an effect the AI never casts to attack; cs-ghidra/r39.md 3).
+    pub school: i32,
+    pub base_cost: f32,
+    pub flags: i32,
+}
+
+/// SPEL (any type): SPDT's type (0 spell, 1 ability, 2 blight, 3 disease, 4 curse, 5 power), cost and flags (4 always
+/// succeeds), and every effect as ENAM has it: id, skill, attribute, range, area, duration, least, most.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SpellDef {
+    pub kind: i32,
+    pub cost: i32,
+    pub flags: i32,
+    pub effects: Vec<[i32; 8]>,
 }
 
 /// One plugin's share, before the merge: definitions, and what it deletes.
@@ -228,12 +289,15 @@ impl NpcTables {
                 b"SPEL" => {
                     self.abilities.remove(&k);
                     self.spell_effects.remove(&k);
+                    self.spell_target.remove(&k);
+                    self.spell_fx.remove(&k);
                 }
                 b"ENCH" => {
                     self.enchants.remove(&k);
                 }
                 b"CREA" => {
                     self.creature_spells.remove(&k);
+                    self.spells.remove(&k);
                 }
                 _ => {
                     self.wear.remove(&k);
@@ -247,8 +311,12 @@ impl NpcTables {
         self.levi.extend(raw.tables.levi);
         self.abilities.extend(raw.tables.abilities);
         self.spell_effects.extend(raw.tables.spell_effects);
+        self.spell_target.extend(raw.tables.spell_target);
+        self.spell_fx.extend(raw.tables.spell_fx);
+        self.mgef.extend(raw.tables.mgef);
         self.enchants.extend(raw.tables.enchants);
         self.creature_spells.extend(raw.tables.creature_spells);
+        self.spells.extend(raw.tables.spells);
     }
 }
 
@@ -261,12 +329,48 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF")
+}
+
+/// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
+/// that have an MGEF record (any range), 1 when that is not above 0 (cs-ghidra/r37.md 1: the unpatched game's aim).
+pub fn bolt_speed(fx: &[i32], mgef: &HashMap<i32, Bolt>) -> f32 {
+    let speeds: Vec<f32> = fx.iter().filter_map(|e| mgef.get(e)).map(|b| b.speed).filter(|v| v.is_finite()).collect();
+    let avg = if speeds.is_empty() { 0.0 } else { speeds.iter().sum::<f32>() / speeds.len() as f32 };
+    if avg > 0.0 { avg } else { 1.0 }
+}
+
+/// MGEF: INDX (the effect's id), MEDT (school, base cost, flags, red, green, blue, speed, size, size cap; 36 bytes) and
+/// BVFX (the static the bolt is).
+fn collect_mgef(raw: &mut NpcRaw, body: &[u8]) {
+    let (mut index, mut bolt) = (None, Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"INDX" if s.data.len() >= 4 => index = Some(i32le(s.data, 0)),
+            b"MEDT" if s.data.len() >= 28 => {
+                let c = |at| i32le(s.data, at).clamp(0, 255) as u8;
+                bolt.rgb = [c(12), c(16), c(20)];
+                bolt.speed = f32le(s.data, 24);
+                bolt.school = i32le(s.data, 0);
+                bolt.base_cost = f32le(s.data, 4);
+                bolt.flags = i32le(s.data, 8);
+            }
+            b"BVFX" => bolt.model = cstring(s.data),
+            _ => {}
+        }
+    }
+    if let Some(i) = index {
+        raw.tables.mgef.insert(i, bolt);
+    }
 }
 
 /// Reads one record of the kinds above into `raw`.
 pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     if !wants(tag) {
+        return;
+    }
+    if &tag == b"MGEF" {
+        collect_mgef(raw, body);
         return;
     }
     let mut id = String::new();
@@ -280,6 +384,11 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
     // SPEL: every effect counted, and the modeled ones with their duration, range and area in feet (a Cast's).
     let (mut effect_count, mut timed): (i32, Vec<[i32; 7]>) = (0, Vec::new());
+    // SPEL: the first effect whose range is Target (2): the one a Cast's bolt is made from.
+    let mut target: Option<i32> = None;
+    // SPEL: every effect's id (a bolt's speed is their MGEF speeds' average).
+    let mut fx_ids: Vec<i32> = Vec::new();
+    let mut spell = SpellDef::default();
     // ENCH: whether it is a constant-effect one (ENDT type 3).
     let mut constant = false;
     for s in Subs::new(body) {
@@ -332,12 +441,24 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                 }
             }
             // SPEL: DATA's type (1 ability), then each effect: id, skill, attribute, range, area, duration, low, high.
-            b"SPDT" if &tag == b"SPEL" && s.data.len() >= 4 => ability = i32le(s.data, 0) == 1,
+            b"SPDT" if &tag == b"SPEL" && s.data.len() >= 4 => {
+                ability = i32le(s.data, 0) == 1;
+                spell.kind = i32le(s.data, 0);
+                if s.data.len() >= 12 {
+                    spell.cost = i32le(s.data, 4);
+                    spell.flags = i32le(s.data, 8);
+                }
+            }
             b"ENDT" if &tag == b"ENCH" && s.data.len() >= 4 => constant = i32le(s.data, 0) == 3,
             b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP") => w.enchant = cstring(s.data),
             b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
                 effect_count += 1;
+                fx_ids.push(id);
+                spell.effects.push([id, s.data[2] as i8 as i32, s.data[3] as i8 as i32, i32le(s.data, 4), i32le(s.data, 8), i32le(s.data, 12), i32le(s.data, 16), i32le(s.data, 20)]);
+                if target.is_none() && i32le(s.data, 4) == 2 {
+                    target = Some(id);
+                }
                 // Weakness to Magicka (31) and Resist Magicka (93) too: the actor's resistance a Cast's Burden and Drain
                 // Attribute are resisted by (cs-ghidra/r31.md).
                 if matches!(id, 7 | 8 | 17 | 79 | 31 | 93) {
@@ -348,10 +469,19 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                     }
                 }
             }
-            // WEAP: weight, value, then the type.
+            // WEAP: weight, value, the type, health, speed, reach, enchantment points, then chop, slash and thrust
+            // (a minimum and a maximum byte each), flags.
             b"WPDT" if s.data.len() >= 10 => {
                 w.rank = i32le(s.data, 4);
                 w.kind = i16::from_le_bytes([s.data[8], s.data[9]]) as u32;
+                if s.data.len() >= 12 {
+                    w.health = i16::from_le_bytes([s.data[10], s.data[11]]) as i32;
+                }
+                if s.data.len() >= 28 {
+                    w.speed = f32le(s.data, 12);
+                    w.reach = f32le(s.data, 16);
+                    w.attack.copy_from_slice(&s.data[22..28]);
+                }
             }
             // LIGH: weight, value, time, radius, colour, flags (2: can be carried).
             b"LHDT" if s.data.len() >= 24 => {
@@ -372,6 +502,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             b"AODT" if s.data.len() >= 24 => {
                 w.kind = i32le(s.data, 0) as u32;
                 w.rank = i32le(s.data, 20);
+                w.health = i32le(s.data, 12);
             }
             b"CTDT" if s.data.len() >= 12 => {
                 w.kind = i32le(s.data, 0) as u32;
@@ -418,6 +549,9 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             let kept = if ability { Vec::new() } else { timed };
             let others = effect_count - kept.len() as i32;
             raw.tables.spell_effects.insert(k.clone(), (others, kept));
+            raw.tables.spell_target.insert(k.clone(), if ability { None } else { target });
+            raw.tables.spell_fx.insert(k.clone(), if ability { Vec::new() } else { fx_ids });
+            raw.tables.spells.insert(k.clone(), spell);
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
         b"ENCH" => {
@@ -606,7 +740,7 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
 /// head, hair and skin wherever nothing covers. An empty id is a reserved, bare place.
 #[cfg(test)]
 fn choose(t: &NpcTables, npc: &NpcDef, beast: bool) -> [Option<String>; 27] {
-    choose_kit(t, npc, beast).chosen
+    choose_kit(t, npc, beast, None).chosen
 }
 
 /// A leveled item list as one item: the entry of the highest level the NPC has reached
@@ -639,12 +773,19 @@ fn is_vampire(npc: &NpcDef) -> bool {
 }
 
 /// [`choose`], and the shield, weapon and torch the NPC carries.
-fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
+///
+/// `worn`: what the game's auto-equip pass leaves on the NPC (the program's `auto_equip`, cs-ghidra/r27.md 2 and r37.md 3:
+/// armour by its rating against the NPC's armour skill, clothing by value, the weapon by its best weapon skill and its
+/// strongest attack), passed in as item ids: the NPC is drawn in exactly those. `None` (an auto-calculated NPC, whose
+/// skills the game works out from its class and level): the best item of each slot by rating or value, and the most
+/// valuable weapon. Either way a shield is not drawn beside a two-handed weapon, a bow or a crossbow.
+fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&[String]>) -> Kit<'a> {
     let mut chosen: [Option<String>; 27] = Default::default();
     let mut prio = [0i32; 27];
     // The best item per slot, the best weapon and the first torch.
     let mut best: [Option<&WearDef>; 13] = Default::default();
     let (mut weapon, mut torch): (Option<&WearDef>, Option<&WearDef>) = (None, None);
+    let on = |id: &str| worn.is_none_or(|w| w.iter().any(|x| x.eq_ignore_ascii_case(id)));
     for (count, item) in &npc.items {
         if *count == 0 {
             continue;
@@ -652,7 +793,7 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
         let Some(item) = level_item(t, item, npc.level) else { continue };
         let Some(w) = t.wear.get(&item.to_ascii_lowercase()) else { continue };
         // Arrows and bolts are not held; a thrown weapon is.
-        if w.weapon && w.kind != 12 && w.kind != 13 && weapon.map(|c| w.rank > c.rank).unwrap_or(true) {
+        if w.weapon && w.kind != 12 && w.kind != 13 && on(item) && (worn.is_some() || weapon.map(|c| w.rank > c.rank).unwrap_or(true)) {
             weapon = Some(w);
         }
         // The game takes the FIRST light in inventory order (cs-ghidra/r30.md 5), not the best one, and in the unpatched
@@ -661,6 +802,13 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
             torch = Some(w);
         }
         let Some(slot) = slot_of(w) else { continue };
+        if worn.is_some() {
+            // The pass's own choice: worn or not (it has settled the beast's parts and the pairs that exclude each other).
+            if on(item) && (w.armor || w.clothing) {
+                best[slot as usize] = Some(w);
+            }
+            continue;
+        }
         // The beast races wear no boots (OpenMW: they cannot).
         if beast && slot == 7 {
             continue;
@@ -669,6 +817,10 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool) -> Kit<'a> {
         if cur.map(|c| w.rank > c.rank).unwrap_or(true) {
             *cur = Some(w);
         }
+    }
+    // A weapon in both hands, or a bow: the game takes the shield off (r37.md 3).
+    if weapon.is_some_and(WearDef::two_handed) {
+        best[12] = None;
     }
     for (slot, base) in SLOTS {
         let Some(w) = best[slot as usize] else { continue };
@@ -762,7 +914,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     let skel_read = skeleton(t, vfs, npc, beast, opts.group.as_deref())?;
     let (skel, windows) = skel_read.as_ref().as_ref()?;
     let skel: &nif::Skeleton = skel;
-    let kit = choose_kit(t, npc, beast);
+    let kit = choose_kit(t, npc, beast, opts.worn.as_deref());
     let chosen = &kit.chosen;
     let mut systems: Vec<nif::ParticleSystem> = Vec::new();
 
@@ -998,6 +1150,64 @@ mod tests {
             &rec(&[(b"NAME", b"Sap\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", timed(7, -1, 2, 60, 40)), (b"ENAM", timed(17, 0, 1, 30, 15)), (b"ENAM", timed(17, 1, 1, 30, 15)), (b"ENAM", timed(14, 0, 0, 1, 5))]),
         );
         assert_eq!(raw.tables.spell_effects["sap"], (2, vec![[7, -1, 40, 40, 60, 2, 5], [17, 0, 15, 15, 30, 1, 0]]), "two effects not modeled; duration, range and area kept");
+        // Every spell whole (r39.md 3): its type, cost, flags and every effect.
+        let sap = &raw.tables.spells["sap"];
+        assert_eq!(sap.effects.len(), 4);
+        assert_eq!(sap.effects[0][0], 7);
+        // A Cast's bolt: the spell's first Target-range effect (whichever it is: Fire Damage 14 here, not a modeled one),
+        // and the MGEF that effect is (INDX, MEDT's colour and speed, BVFX's static). A spell with no Target effect,
+        // and an ability, have none.
+        assert_eq!(raw.tables.spell_target["sap"], Some(7), "Burden is the first effect on Target");
+        assert!(raw.tables.spell_target["fire_bolt"].is_none() && raw.tables.spell_target["weight_a"].is_none());
+        collect(&mut raw, *b"SPEL", &rec(&[(b"NAME", b"Fireball\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", timed(14, 0, 0, 0, 5)), (b"ENAM", timed(14, 0, 2, 1, 20))]));
+        assert_eq!(raw.tables.spell_target["fireball"], Some(14), "Self first, Target second: the Target one");
+        let medt = |r: i32, g: i32, b: i32, speed: f32| {
+            let mut d: Vec<u8> = [0, 0, 0, r, g, b].iter().flat_map(|v: &i32| v.to_le_bytes()).collect();
+            d.extend(speed.to_le_bytes());
+            d.extend([0u8; 8]);
+            d
+        };
+        collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 14i32.to_le_bytes().to_vec()), (b"MEDT", medt(255, 100, 40, 1.5)), (b"BVFX", b"VFX_FireBolt\0".to_vec())]));
+        collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 7i32.to_le_bytes().to_vec()), (b"MEDT", medt(0, 300, -4, 1.0))]));
+        assert_eq!(raw.tables.mgef[&14], Bolt { speed: 1.5, rgb: [255, 100, 40], model: "VFX_FireBolt".into(), ..Default::default() });
+        // School, base cost and flags (r39.md 3): MEDT's first three.
+        let mut m = medt(1, 2, 3, 1.0);
+        m[0..4].copy_from_slice(&2i32.to_le_bytes());
+        m[4..8].copy_from_slice(&5.0f32.to_le_bytes());
+        m[8..12].copy_from_slice(&0x10i32.to_le_bytes());
+        collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 23i32.to_le_bytes().to_vec()), (b"MEDT", m)]));
+        let dh = &raw.tables.mgef[&23];
+        assert_eq!((dh.school, dh.base_cost, dh.flags), (2, 5.0, 0x10));
+        assert_eq!(raw.tables.mgef[&7].rgb, [0, 255, 0], "a colour is kept in 0 to 255");
+        assert_eq!(raw.tables.mgef[&7].model, "", "no BVFX: no model named");
+        // WEAP: WPDT's speed, reach and the three attacks (min, max each), for the auto-equip and the fights.
+        let mut wpdt = Vec::new();
+        wpdt.extend(10.0f32.to_le_bytes());
+        wpdt.extend(80i32.to_le_bytes());
+        wpdt.extend(1i16.to_le_bytes());
+        wpdt.extend(400i16.to_le_bytes());
+        wpdt.extend(1.25f32.to_le_bytes());
+        wpdt.extend(1.5f32.to_le_bytes());
+        wpdt.extend(0i16.to_le_bytes());
+        wpdt.extend([2u8, 12, 3, 11, 1, 7]);
+        wpdt.extend(0i32.to_le_bytes());
+        collect(&mut raw, *b"WEAP", &rec(&[(b"NAME", b"steel_longsword\0".to_vec()), (b"WPDT", wpdt)]));
+        let sw = &raw.tables.wear["steel_longsword"];
+        assert_eq!((sw.kind, sw.rank, sw.speed, sw.reach, sw.attack, sw.attack_max(), sw.two_handed()), (1, 80, 1.25, 1.5, [2, 12, 3, 11, 1, 7], 12, false));
+        // The bolt's speed: the average over every effect of the spell that has an MGEF (r37.md 1), 1 when none has one.
+        assert_eq!(raw.tables.spell_fx["sap"], vec![7, 17, 17, 14]);
+        assert_eq!(bolt_speed(&raw.tables.spell_fx["fireball"], &raw.tables.mgef), 1.5, "both Fire Damage");
+        assert_eq!(bolt_speed(&[7, 14, 99], &raw.tables.mgef), 1.25, "Burden 1.0 and Fire 1.5; 99 has no MGEF and is not counted");
+        assert_eq!(bolt_speed(&[99], &raw.tables.mgef), 1.0, "no MGEF at all: 1");
+        assert!(raw.tables.spell_fx["weight_a"].is_empty(), "an ability flies nothing");
+        // A later plugin's spell loses its Target effect: it has no bolt any more (the merge's replace).
+        let mut later = NpcRaw::default();
+        collect(&mut later, *b"SPEL", &rec(&[(b"NAME", b"Sap\0".to_vec()), (b"SPDT", spdt(0)), (b"ENAM", timed(17, 0, 1, 30, 15))]));
+        let mut all = NpcTables::default();
+        all.merge(raw.clone());
+        all.merge(later);
+        assert_eq!(all.spell_target["sap"], None, "the later plugin's Sap has no Target effect");
+        assert_eq!(all.spell_target["fireball"], Some(14));
         // An enchantment: only a constant-effect one (ENDT type 3) keeps its effects; an item names it (ENAM).
         let endt = |kind: i32| [kind, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
         collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"feather_ench\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(8, -1, 50, 50))]));
@@ -1032,7 +1242,7 @@ mod tests {
 
     #[test]
     fn options_follow_the_id() {
-        assert_eq!(npc_request("__npc/caius cosades?night&drawn"), Some(("caius cosades", NpcOpts { night: true, drawn: true, group: None })));
+        assert_eq!(npc_request("__npc/caius cosades?night&drawn"), Some(("caius cosades", NpcOpts { night: true, drawn: true, group: None, worn: None })));
         assert_eq!(
             npc_request("__npc/fargoth?group=Idle3"),
             Some(("fargoth", NpcOpts { group: Some("Idle3".into()), ..Default::default() }))
@@ -1119,11 +1329,40 @@ mod tests {
         t.wear.insert("lamp".into(), WearDef { light: true, rank: 7, model: "l\\lamp.nif".into(), ..Default::default() });
         t.wear.insert("shield".into(), WearDef { armor: true, kind: 0, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
         let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
-        let first = |items: &[&str]| choose_kit(&t, &npc(items), false).torch.map(|w| w.rank);
+        let first = |items: &[&str]| choose_kit(&t, &npc(items), false, None).torch.map(|w| w.rank);
         assert_eq!(first(&["weak", "strong"]), Some(1), "inventory order, not the best light");
         assert_eq!(first(&["strong", "weak"]), Some(50));
         assert_eq!(first(&["shield"]), None);
         assert_eq!(first(&["lamp", "weak"]), Some(7), "a non-carry light first: taken");
+    }
+
+    /// What the auto-equip pass leaves worn is what is drawn (r37.md 3), and a weapon in both hands, a bow or a crossbow
+    /// takes the shield off, with the pass or without.
+    #[test]
+    fn the_kit_is_what_the_pass_leaves_and_a_two_handed_weapon_drops_the_shield() {
+        let mut t = NpcTables::default();
+        let weapon = |kind: u32, rank: i32| WearDef { weapon: true, kind, rank, model: "w\\x.nif".into(), ..Default::default() };
+        t.wear.insert("dagger".into(), weapon(0, 10));
+        t.wear.insert("claymore".into(), weapon(2, 500));
+        t.wear.insert("bow".into(), weapon(9, 50));
+        t.wear.insert("shield".into(), WearDef { armor: true, kind: 8, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
+        t.wear.insert("big_shield".into(), WearDef { armor: true, kind: 8, rank: 50, model: "a\\b.nif".into(), ..Default::default() });
+        let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
+        let kit = |items: &[&str], worn: Option<&[&str]>| {
+            let worn: Option<Vec<String>> = worn.map(|w| w.iter().map(|x| x.to_string()).collect());
+            let n = npc(items);
+            let k = choose_kit(&t, &n, false, worn.as_deref());
+            (k.weapon.map(|w| w.kind), k.shield.map(|w| w.rank))
+        };
+        let all = ["dagger", "claymore", "shield", "big_shield"];
+        assert_eq!(kit(&all, Some(&["dagger", "shield"])), (Some(0), Some(5)), "the pass's dagger and its shield, not the dearer ones");
+        assert_eq!(kit(&all, Some(&["claymore"])), (Some(2), None));
+        assert_eq!(kit(&all, Some(&["claymore", "shield"])), (Some(2), None), "a two-handed weapon: no shield drawn");
+        assert_eq!(kit(&["bow", "shield"], Some(&["bow", "shield"])), (Some(9), None), "nor with a bow");
+        assert_eq!(kit(&all, Some(&[])), (None, None), "the pass left nothing on");
+        // No pass (an auto-calculated NPC): its own pick (the dearest), and still no shield beside the claymore.
+        assert_eq!(kit(&all, None), (Some(2), None));
+        assert_eq!(kit(&["dagger", "shield", "big_shield"], None), (Some(0), Some(50)));
     }
 
     #[test]

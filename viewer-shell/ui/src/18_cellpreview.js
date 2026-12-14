@@ -2758,8 +2758,12 @@ function cellRuns(list, m, visAabb){
 async function previewSwapActor(key, spec){
   const L=App._liveRefs && App._liveRefs.get(key), R=App.R;
   if(!L || !R || !R.swapLive) return false;
+  // An actor whose links are its own: the group set on them at once, no mesh built (`WgAnimPool`).
+  if(WgAnimPool.play(L, spec)) return true;
+  // Not adopted yet (or playing a group the pool lacks), and the pool has this one: adopted now, onto it.
+  if(!L.pool && WgAnimPool.covers(L.base, spec) && await WgAnimPool.adopt(key, spec||null)){ WgAnimPool.play(L, spec); return true; }
   const model=spec? animModel(L.base, spec) : L.base;
-  if(model===L.model) return true;
+  if(model===L.model && !L.pool) return true;
   const ask=++L.ask;
   L.want=model;
   let info=null;
@@ -2771,43 +2775,258 @@ async function previewSwapActor(key, spec){
   if(ask!==L.ask || App._liveRefs.get(key)!==L) return false;
   if(!info || info.err || !info.parts || !info.parts.length) return false;
   const tSwap=performance.now();
-  const add=info.parts.map(part=>{
-    const bt=R.buildStaticBatch(part, {m:L.arr, n:L.arr.length/12|0, groups:L.runs, lamp:null}, part.glTex? part.glTex.gl : null, true);
-    bt.live=true;
-    return bt;
-  });
-  /* The scene's own list too (58_wg_distant_objects.js installs it again with the far objects
-     once they load): left as it was built, that put the actor's first batches back - a ghost
-     standing where it was, not pickable - and dropped the swapped ones the AI moves, so the
-     next swap drew a second actor (Static: "two fargoths"). */
-  if(typeof WgDistantObjects==='object' && Array.isArray(WgDistantObjects._scene)){
-    const sc=WgDistantObjects._scene, gone=new Set(L.batches);
-    for(let i=sc.length-1;i>=0;i--) if(gone.has(sc[i])) sc.splice(i,1);
-    for(const b of add) sc.push(b);
-  }
+  const add=liveBatches(L, info.parts);
   /* Animation blending (78_wg_animblend.js): the new mesh's nodes start from the pose the old
      one is in, and ease into the new animation over the rule's duration, as OpenMW's do. */
   if(typeof WgAnimBlend==='object'){
     WgAnimBlend.begin(L.batches, add, L.spec, spec||null, L.base, R._uvSecs||0);
     WgAnimBlend.load([L.base]);
   }
-  R.swapLive(L.batches, add);
-  L.batches=add; L.model=model; L.spec=spec||null; L.vis=info.visAabb||L.vis;
+  liveReplace(L, add);
+  L.model=model; L.spec=spec||null; L.vis=info.visAabb||L.vis; L.pool=null;
   if(L.pick){ L.pick.model=model; L.pick.parts=info.parts; L.pick.phase=null; }
   if(typeof WgPerf==='object'){ WgPerf.add('swap', performance.now()-tSwap); WgPerf.count('swapped'); }
+  // Back on a group the pool has: its own links again, from the base mesh, the next time it changes.
+  WgAnimPool.adopt(key);
   return true;
+}
+
+/** Wraithguard: a live actor's batches for `parts`, at its place. */
+function liveBatches(L, parts){
+  const R=App.R;
+  return parts.map(part=>{
+    const bt=R.buildStaticBatch(part, {m:L.arr, n:L.arr.length/12|0, groups:L.runs, lamp:null}, part.glTex? part.glTex.gl : null, true);
+    bt.live=true;
+    return bt;
+  });
+}
+/** Wraithguard: a live actor's batches replaced by `add`, in the renderer and in the scene's own list.
+ *  The scene's list (58_wg_distant_objects.js installs it again with the far objects once they load):
+ *  left as it was built, that put the actor's first batches back - a ghost standing where it was, not
+ *  pickable - and dropped the swapped ones the AI moves, so the next swap drew a second actor (Static:
+ *  "two fargoths"). */
+function liveReplace(L, add){
+  if(typeof WgDistantObjects==='object' && Array.isArray(WgDistantObjects._scene)){
+    const sc=WgDistantObjects._scene, gone=new Set(L.batches);
+    for(let i=sc.length-1;i>=0;i--) if(gone.has(sc[i])) sc.splice(i,1);
+    for(const b of add) sc.push(b);
+  }
+  App.R.swapLive(L.batches, add);
+  L.batches=add;
 }
 
 /** Wraithguard: a live actor's mesh for `spec` loaded ahead, so its first walk is drawn walking
  *  at once (73_wg_scripts.js, when the AI takes it up): the first swap waited on the engine
- *  building the mesh, and the actor glided meanwhile. Nothing is drawn; the mesh cache keeps it. */
+ *  building the mesh, and the actor glided meanwhile. Nothing is drawn; the mesh cache keeps it.
+ *  When the animation pool has the groups, the actor takes its own links instead (`WgAnimPool.adopt`)
+ *  and nothing is built at all. */
 function previewWarmActor(key, spec){
   const L=App._liveRefs && App._liveRefs.get(key);
   if(!L || !spec) return Promise.resolve(false);
-  const model=animModel(L.base, spec);
-  const isOwn=model===CORPSE_SLAB || model.startsWith(NPC_MESH_PREFIX) || model.startsWith('__');
-  return loadMeshes([isOwn? model : {path:'Meshes\\'+model, still:false}]).then(()=>true, ()=>false);
+  return WgAnimPool.adopt(key).then(ok=>{
+    if(ok && WgAnimPool.covers(L.base, spec)) return true;
+    const model=animModel(L.base, spec);
+    const isOwn=model===CORPSE_SLAB || model.startsWith(NPC_MESH_PREFIX) || model.startsWith('__');
+    return loadMeshes([isOwn? model : {path:'Meshes\\'+model, still:false}]).then(()=>true, ()=>false);
+  });
 }
+
+/** Wraithguard: one live NPC's weapon out (or away) for its fight (92_wg_combat.js): its base mesh is the NPC with `drawn`
+ *  among its flags (the weapon the auto-equip pass gives it in its hand, viewcore npc.rs), built once, and the actor takes
+ *  its links from it again. The whole scene's weapons are `App.npcDrawn`'s. */
+function previewDrawWeapon(key, on){
+  const L=App._liveRefs && App._liveRefs.get(key);
+  if(!L || !String(L.base).startsWith(NPC_MESH_PREFIX)) return Promise.resolve(false);
+  const [path, q]=String(L.base).split('?'), flags=new Set((q||'').split('&').filter(Boolean));
+  if(on) flags.add('drawn'); else flags.delete('drawn');
+  const base=path+(flags.size? '?'+[...flags].join('&') : '');
+  if(base===L.base) return Promise.resolve(true);
+  const spec=L.spec;
+  L.base=base; L.pool=null; L.hold=false;
+  return WgAnimPool.adopt(key, spec && WgAnimPool.covers(base, spec)? spec : null);
+}
+
+/** Wraithguard: an actor's animation groups switched in place (cs-ghidra/r37.md 5). Every group used
+ *  to be a mesh of its own built by the engine - a walk, a run, a script's group, each rate of each -
+ *  seconds each, so a town's actors waited for theirs, or glided in their idle. The renderer needs
+ *  none of that: it poses every bone here from each animated link's keys and clock (`animNodeAt`,
+ *  `ctrlTime`). So a live actor gets links of its own once (`adopt`: its base mesh's parts copied, one
+ *  set of batches made), and a group is played by pointing each link at that group's keys and
+ *  setting its window and clock (`play`). The keys come from the engine once per model and are
+ *  shared by every actor of it (`anim_pool`: each group laid out as a whole-body play of it is, its
+ *  root's travel off). A slot of a four-slot spec sets the links of its bone group only. A spec with a
+ *  group the pool does not have is built as before. */
+const WgAnimPool={
+  /** The groups kept: what the AI plays, the idles a wanderer picks, the moves around them, and a fight's: the stance
+   *  idles and moves of a drawn weapon (suffix hh, 1h, 2c, 2w), the weapon groups (each with its equip, attacks and
+   *  follow-throughs, played by their text keys), the shield and the torch, the hits, knockdowns and deaths (the exe's
+   *  group table, cs-ghidra/r38.md 2). */
+  GROUPS:(()=>{
+    const moves=['WalkForward','WalkBack','WalkLeft','WalkRight','RunForward','RunBack','RunLeft','RunRight','TurnLeft','TurnRight','SneakForward'];
+    const out=['Idle','Idle2','Idle3','Idle4','Idle5','Idle6','Idle7','Idle8','Idle9','Idlehh','Idle1h','Idle2c','Idle2w','IdleSneak','IdleSwim','IdleSpell','IdleCrossbow',
+      'SwimWalkForward','SwimRunForward','Torch','Shield','SpellCast',
+      'HandToHand','WeaponOneHand','WeaponTwoHand','WeaponTwoWide','BowAndArrow','Crossbow','ThrowWeapon','Attack1','Attack2','Attack3',
+      'Hit1','Hit2','Hit3','Hit4','Hit5','KnockDown','KnockOut','Death1','Death2','Death3','Death4','Death5','DeathKnockDown','DeathKnockOut'];
+    for(const m of moves) for(const x of ['', 'hh', '1h', '2c', '2w']) out.push(m+x);
+    return out;
+  })(),
+  libs:new Map(),      // model -> Promise of {group (lower case): [length, {node (lower case): keys}]} or null
+  ready:new Map(),     // model -> the same, once it is in
+  on:true,
+  /** The pool of `model`, asked of the engine once. */
+  load(model){
+    if(this.libs.has(model)) return this.libs.get(model);
+    const p=(async()=>{
+      try{
+        let got=await Engine.call('anim_pool', {models:[model], groups:this.GROUPS});
+        if(typeof got==='string') got=JSON.parse(got);
+        const lib=got && got[model];
+        const ok=lib && typeof lib==='object' && Object.keys(lib).length? lib : null;
+        this.ready.set(model, ok);
+        return ok;
+      }catch(_){ this.ready.set(model, null); return null; }
+    })();
+    this.libs.set(model, p);
+    return p;
+  },
+  /** A spec's four slots, `{group, at, speed}` each (an empty group: the idle), or null for none. */
+  slots(spec){
+    if(!spec) return null;
+    const one=x=>{ const m=/^([^@*]*)(?:@([^*]*))?(?:\*(.*))?$/.exec(x||''); return {group:(m && m[1]) || '', at:+(m && m[2])||0, speed:m && m[3]!=null && +m[3]>0? +m[3] : 1}; };
+    const parts=String(spec).split(',');
+    if(parts.length===1){ const s=one(parts[0]); return [s, s, s, s]; }
+    return [0, 1, 2, 3].map(i=>one(parts[i]));
+  },
+  /** Whether the pool of `model`, already in, has every group `spec` plays. */
+  covers(model, spec){
+    const lib=this.ready.get(model);
+    if(!lib) return false;
+    const sl=this.slots(spec);
+    return !sl || sl.every(s=>!!lib[(s.group || 'idle').toLowerCase()]);
+  },
+  /** OpenMW's bone groups by node name, as viewcore's `anim::bone_group` has them: 0 lower body,
+   *  1 torso, 2 left arm (and the shield), 3 right arm (and the weapon). */
+  boneGroup(name){
+    const n=' '+String(name||'').toLowerCase()+' ';
+    const arm=side=>['clavicle', 'upperarm', 'forearm', 'hand', 'finger'].some(w=>n.includes(' '+side+' '+w));
+    if(arm('l') || n.includes('shield bone')) return 2;
+    if(arm('r') || n.includes('weapon bone')) return 3;
+    if(['spine1', 'spine2', 'neck', 'head'].some(w=>n.includes(w))) return 1;
+    return 0;
+  },
+  /** Every animated link of the actor's parts, once each part. */
+  links(L){
+    const out=[];
+    for(const b of L.batches){
+      const p=b.part; if(!p) continue;
+      if(p.anim && p.anim.nodes) for(const x of p.anim.nodes) out.push(x);
+      if(p.skin && p.skin.bones) for(const bo of p.skin.bones) for(const x of (bo.chain||[])) out.push(x);
+    }
+    return out;
+  },
+  /** A part with links of its own over the shared geometry (as `phasedPart` gives a herd's bin its clock). */
+  ownPart(part){
+    const q=Object.create(part);
+    if(part.morph) q._gpu=null;
+    q._skinAt=undefined; q._skinPos=null; q._skinNrm=null; q._skinTex=null; q._skinGpu=false; q._phased=null; q._blend=null;
+    q._animShift=0; q._animSpeed=1;
+    const copy=x=>Object.assign({}, x);
+    if(part.anim && part.anim.nodes) q.anim=Object.assign({}, part.anim, {nodes:part.anim.nodes.map(copy), _sigs:null});
+    if(part.skin && part.skin.bones) q.skin=Object.assign({}, part.skin, {bones:part.skin.bones.map(b=>Object.assign({}, b, {chain:(b.chain||[]).map(copy)})), _tree:null});
+    return q;
+  },
+  /** The actor at `key` given links of its own (its base mesh's parts copied), once: true when it has them.
+   *  The pool of its model is asked for first; a model with none stays as it is. `want`: what it then plays
+   *  (left out: what it plays now), blended from the pose its old batches were in. */
+  adopt(key, want){
+    const L=App._liveRefs && App._liveRefs.get(key);
+    if(!this.on || !L || !App.R || !App.R.swapLive) return Promise.resolve(false);
+    if(L.pool) return Promise.resolve(true);
+    if(L._adopting) return L._adopting;
+    const run=(async()=>{
+      const lib=await this.load(L.base);
+      if(!lib || App._liveRefs.get(key)!==L) return false;
+      let info=null;
+      try{
+        const isOwn=L.base===CORPSE_SLAB || L.base.startsWith(NPC_MESH_PREFIX) || L.base.startsWith('__');
+        [info]=await loadMeshes([isOwn? L.base : {path:'Meshes\\'+L.base, still:false}]);
+      }catch(_){ info=null; }
+      if(!info || info.err || !info.parts || !info.parts.length || App._liveRefs.get(key)!==L || L.pool) return !!L.pool;
+      const was=L.spec, spec=want===undefined? was : want;
+      // A group the pool does not have plays on from its built mesh; the actor is adopted at its next change.
+      if(spec && !this.covers(L.base, spec)) return false;
+      ++L.ask;   // a build still on its way for this actor is not wanted any more
+      const old=L.batches, add=liveBatches(L, info.parts.map(p=>this.ownPart(p)));
+      if((spec||null)!==(was||null) && typeof WgAnimBlend==='object'){
+        WgAnimBlend.begin(old, add, was, spec||null, L.base, (App.R && App.R._uvSecs)||0);
+        WgAnimBlend.load([L.base]);
+      }
+      liveReplace(L, add);
+      L.model=L.base; L.pool={lib}; L.spec=null;
+      if(L.pick){ L.pick.model=L.base; L.pick.parts=info.parts; L.pick.phase=null; }
+      if(spec) this.play(L, spec, true);
+      return true;
+    })();
+    L._adopting=run;
+    run.finally(()=>{ if(L._adopting===run) L._adopting=null; });
+    return run;
+  },
+  /** `spec` (null: the idle) set on an adopted actor's links: false when it is not adopted or its pool lacks a
+   *  group of it (the caller builds a mesh). Blended from the pose it is in (78_wg_animblend.js) unless `quiet`. */
+  play(L, spec, quiet){
+    if(!L || !L.pool) return false;
+    // A body held where it fell (92_wg_combat.js `die`): nothing plays over it.
+    if(L.hold) return true;
+    if((spec||null)===L.spec && L.pool && !L._slotsSet) return true;
+    const sl=this.slots(spec) || this.slots('Idle@'+(((App.R && App.R._uvSecs)||0)));
+    if(!this.set(L, sl, quiet, spec||null)) return false;
+    L._slotsSet=false;
+    return true;
+  },
+  /** A group's text key times (from its start), by key (`"chop start"`...), for a pooled model; null when not in. */
+  keys(model, group){
+    const lib=this.ready.get(model), g=lib && lib[String(group).toLowerCase()];
+    if(!g) return null;
+    const m=new Map();
+    for(const [t, k] of (g[2]||[])) if(!m.has(k)) m.set(k, +t);
+    return m;
+  },
+  /** Four slots set on an adopted actor's links (the fight's own, `slots` for a spec): each `{group, at, speed}` and,
+   *  for a stretch of a group (an attack inside its weapon group), `from` and `to` (times from the group's start, by its
+   *  text keys) and `hold` (stay on `to` rather than loop: a wind-up held at Max Attack). False when a group is not in the
+   *  pool. `label`: what L.spec becomes (a spec, or the fight's own name for it). */
+  set(L, sl, quiet, label){
+    if(!L || !L.pool) return false;
+    const lib=L.pool.lib;
+    if(!sl.every(s=>!!lib[(s.group || 'idle').toLowerCase()])) return false;
+    const secs=(App.R && App.R._uvSecs)||0;
+    if(!quiet && typeof WgAnimBlend==='object'){
+      WgAnimBlend.begin(L.batches, L.batches, L.spec, label, L.base, secs);
+      WgAnimBlend.load([L.base]);
+    }
+    for(const x of this.links(L)){
+      if(!x.name) continue;
+      const s=sl[this.boneGroup(x.name)], g=lib[(s.group || 'idle').toLowerCase()];
+      const len=+g[0]||0, k=g[1][String(x.name).toLowerCase()];
+      // A node the group does not key stands in its rest pose, as a built mesh has it (no controller on it).
+      x.rot=k? k.rot : []; x.xyz=k? k.xyz : null; x.xyzOrder=k? k.xyzOrder : 0; x.trans=k? k.trans : []; x.scale=k? k.scale : [];
+      const a=s.from!=null? Math.max(0, +s.from) : 0, b=s.to!=null? Math.min(len, +s.to) : len;
+      x.start=a; x.stop=Math.max(a, b); x.freq=s.speed; x.phase=a-s.speed*s.at;
+      // On; looping (a play once is ended by the page, as a built one is), or held on its last frame (clamp).
+      x.flags=((x.flags|0)&~6)|8|(s.hold? 4 : 0);
+    }
+    for(const b of L.batches){
+      const p=b.part; if(!p) continue;
+      if(p.anim) p.anim._sigs=null;
+      if(p.skin) p.skin._tree=null;
+      p._skinAt=undefined;
+    }
+    L.spec=label;
+    L._slotsSet=true;
+    if(typeof WgPerf==='object') WgPerf.count('pooled');
+    return true;
+  },
+};
 
 /** Wraithguard: a live reference (an actor while the Scripts run) moved where the scripts put
  *  it, without rebuilding the scene - so it glides rather than stepping a few times a

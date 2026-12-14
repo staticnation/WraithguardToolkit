@@ -1,0 +1,33 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x005583d0	ApplyWeaponWear	ApplyWeaponWear	high	weapon wear at the hit frame: max(1, trunc(0.1 x stored damage)); unequip at 0
+/Morrowind.exe	0x00558690	GUESS_DamageShieldCondition	ApplyShieldWearOnBlock	high	shield loses trunc(blocked damage); unequip at 0
+/Morrowind.exe	0x0054d820		ComputeArmorReducedDamageAndWear	high	actor vfunc 0xe0: armor reduction, hit-slot roll, piece wear (no Ghidra function; create function to name)
+/Morrowind.exe	0x0054d3b0		ComputeTotalArmorRating	high	actor vfunc 0xe4: weighted rating of 11 slots with condition; out param = worn count
+/Morrowind.exe	0x004a1120	GUESS_ComputeArmorPieceRating	ComputeArmorPieceRating	high	armor rating x skill by weight class / iBaseArmorSkill
+/Morrowind.exe	0x00496710		UnequipItem	medium-high	remove an entry from the worn list, clear slots, refresh body parts (used by wear breaks, equip swaps, unequip-all)
+/Morrowind.exe	0x004958b0		EquipItem	medium-high	equip; removes the worn piece of the same slot via UnequipItem
+/Morrowind.exe	0x00496680		UnequipAllItems	medium	loops UnequipItem over the worn list
+/Morrowind.exe	0x0047e6a0		ListRemoveEntry	medium	unlink a payload from a linked list
+/Morrowind.exe	0x00549b80		UpdateCombatStrafe	high	per-update strafe rolls, left/right flags 0x4/0x8
+/Morrowind.exe	0x00549940		UpdateCombatApproach	high	run (0x201) or walk (0x101) at the target when out of reach
+/Morrowind.exe	0x00549c70		FaceCombatTarget	high	snaps heading to the target each update (zeroes no-turn timer in reach)
+/Morrowind.exe	0x00549ce0		CheckSwimFlyCombatGate	medium	swim/fly gate before the turn step
+/Morrowind.exe	0x0054a0b0		EnsureWeaponDrawnForMelee	high	mode 1: unready spell, start draw (state 8) or allow the attack
+/Morrowind.exe	0x0054a1e0		SheatheWeaponForUnarmedMode	high	mode 3 with a weapon: sheathe (state 9), drop shield slot
+/Morrowind.exe	0x0054a240		DrawHandToHand	high	mode 3: clear weapon slot, state 8 with group HandToHand
+/Morrowind.exe	0x0054a180		SheatheOrReadySpell	high	spell modes: sheathe weapon, then state 0xc
+/Morrowind.exe	0x00528050		CanActorDrawWeapon	high	attack class is not a creature's natural attack
+/Morrowind.exe	0x00528000		ClearWeaponDrawnState	high	clear drawn flag bit 13, delete held weapon model
+/Morrowind.exe	0x0052cb70		SetEquippedWeaponSlot	medium-high	set/clear +0x388 (and the arrow/bolt slot +0x38c)
+/Morrowind.exe	0x00558720		EndCombat	high	ends a fight; non-player: sheathe (state 9) / unready spell
+/Morrowind.exe	0x00539410		InvalidateStaleCombatMode	high	drops the combat mode to 0 when the weapon is gone or at condition < 1
+/Morrowind.exe	0x00559120		RunCombatAiUpdate	high	per-update combat loop (r38_ai)
+/Morrowind.exe	0x0052f830		SheatheWhenNotFighting	medium	AI package state that sheathes a drawn weapon / readies spell
+/Morrowind.exe	0x0053fba0	GUESS_RollIdleVoiceLine	UpdateActorAnimationSlotsAndState	high	slot composer and state machine: draw (8), sheathe (9), spell ready/unready, hit, knock, death; the current name is wrong
+/Morrowind.exe	0x0053f2d0		SelectMovementGroup	high	movement flags to Walk/Run/Sneak/Swim x Forward/Back/Left/Right/Turn group ids
+/Morrowind.exe	0x005217e0		IsBipedCreature	high	creature record flag bit 0
+/Morrowind.exe	0x0053efa0		BearingToPoint	medium	absolute heading angle from the actor to a point
+/Morrowind.exe	0x00524c50		SetActorHeading	medium	sets heading outright
+/Morrowind.exe	0x0052eaa0	RunActorStateMachine	RunActorStateMachine	high	saves movement flags to +0xa then clears them each update
+/Morrowind.exe	0x00568910		UpdatePlayerControls	medium	player input to movement flags, action indices 0 Forward 1 Back 2 SlideLeft 3 SlideRight
+/Morrowind.exe	0x00558660		ArmorStubCreature	medium	creature armor stub: max(d,1) (r38)

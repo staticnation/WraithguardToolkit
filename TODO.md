@@ -16,14 +16,16 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
     order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
     `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** notes r1-r36 are acted on, but for: a Target spell's projectile
-  (`r30.md`); what r34 / r35 did not compare (the compiler-side script functions, and the script
-  commands the Code Patch changed that the Preview hardly uses: Position(Cell), GetWaterLevel, GetWeaponType,
-  GetLevel, AIActivate, the effect queries, PlayGroup); the open list of `r32.md` (StopSound / SayDone, constant
-  effects after combat; the two equipment choosers); torch and shield
-  shown only with the off hand free, as the game does (`r29.md`, once the Preview's NPCs draw weapons); an "off"
-  sort group keeps tree order only within a texture batch, and NoSorter shapes draw after the solids, not among them
-  in tree order (`r28.md`).
+- **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: the Script Edit notes r37.md 1 left (RaiseRank / LowerRank not saved, GetWeaponType of a lockpick,
+  GetLevel's lock level), and GetSpellEffects counting a spell only while it is in force; torch and shield shown only
+  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons); an "off" sort group keeps tree order only
+  within a texture batch (`r37.md` 4 gives the change), and NoSorter shapes draw after the solids, not among them in
+  tree order (`r28.md`).
+- **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`): melee, bows, spells, wear, strafing, draw and
+  sheathe are in. Next: StopCombat by ally groups and the +0x94 groups joining (r39_settle 2-3), NPC-vs-NPC fight start,
+  resistances, the heal/buff branch, the arrow lead, OnMurder/OnKnockout flags (r39_settle 7). The naming pass: apply
+  `cs-ghidra/r39_*_names.tsv` in Ghidra (about 220 names; Static to approve, after discarding the two stray
+  `disassemble_bytes` edits).
 
 ## Security
 

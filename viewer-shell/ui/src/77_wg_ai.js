@@ -54,6 +54,8 @@ const AI_GMSTS={
   // Head tracking's range and its factor indoors, and how deep an actor stands to swim (r9.md; the unpatched exe's
   // defaults, checked in /Morrowind.Original.exe's GMST table, r36.md).
   fMaxHeadTrackDistance:400, fInteriorHeadTrackMult:0.5, fSwimHeightScale:0.9,
+  // A fight (92_wg_combat.js `g`; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults.
+  fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25, iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1, fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1, fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fEndFatigueMult:0.01,
 };
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
@@ -783,28 +785,79 @@ const WgAI={
     return st? st.slots.find(p=>p && p.by==='AI') || null : null;
   },
   /** `group` looped on the actor by the AI (the walk, the run), or nothing when a script is
-   *  playing something or its model lacks the group. */
+   *  playing something or its model lacks the group. Played at `playRate`; when the mesh for that exact rate is
+   *  not built yet, at the nearest rate that is (`standIn`) - the feet a little off the ground rather than the actor
+   *  gliding in its idle pose or held still - and its own is asked for (`upgrade`) and takes over when it is in. */
   loop(key, group, pace){
     const S=WgScripts;
     if(this.scripted(key)) return;
     const cur=this.own(key);
-    if(cur && cur.group.toLowerCase()===group.toLowerCase()) return;
-    const model=S.modelOfKey(key);
+    const model=S.modelOfKey(key), exact=this.playRate(model, group, pace, this.stretch(key)), use=this.standIn(model, group, exact);
+    if(cur && cur.group.toLowerCase()===group.toLowerCase()){
+      // Playing. Its own rate's mesh has come in since: the walk starts over at that rate (one hop in the stride).
+      if(cur.speed!==exact && use===exact) this._restart(key, cur, group, exact);
+      // Played at a stand-in, and its own is not in yet: asked for, once.
+      else if(cur.speed!==exact) this.upgrade(key, model, group, exact);
+      return;
+    }
     if(this.lacks.has(model+'|'+group.toLowerCase())) return;
     if(cur) S.stopAnim(key, cur.group);
-    S.playAnim(key, group, Infinity, this.playRate(model, group, pace), 'AI', {quiet:true, at:0, onLack:()=>this.lacks.add(model+'|'+group.toLowerCase())});
+    S.playAnim(key, group, Infinity, use, 'AI', {quiet:true, at:0, onLack:()=>this.lacks.add(model+'|'+group.toLowerCase())});
+    if(use!==exact) this.upgrade(key, model, group, exact);
+  },
+  _restart(key, cur, group, rate){
+    const S=WgScripts;
+    S.stopAnim(key, cur.group);
+    S.playAnim(key, group, Infinity, rate, 'AI', {quiet:true, at:0});
+  },
+  /** The rates of a model's group the engine has built (a swap that went through, or `warm`'s build), as a set. */
+  builtRates(model, group){ return (this.built && this.built.get(String(model)+'|'+String(group).toLowerCase())) || new Set(); },
+  markBuilt(model, group, rate){
+    const m=(this.built=this.built||new Map()), k=String(model)+'|'+String(group).toLowerCase();
+    if(!m.has(k)) m.set(k, new Set());
+    m.get(k).add(rate);
+  },
+  /** The rate to play now: `rate` itself when its mesh is built, else the built one nearest to it, else `rate` (the first of
+   *  a model: it is built on demand, and `warm` holds the actor until it is). */
+  standIn(model, group, rate){
+    const have=this.builtRates(model, group);
+    if(!have.size || have.has(rate)) return rate;
+    let best=null;
+    for(const r of have) if(best==null || Math.abs(r-rate)<Math.abs(best-rate)) best=r;
+    return best;
+  },
+  /** The mesh of an actor's own rate asked for, once, in the background; `loop` swaps to it when it is built. */
+  upgrade(key, model, group, rate){
+    const U=(this._upgrading=this._upgrading||new Map());
+    if(U.has(key+'|'+rate) || typeof previewWarmActor!=='function') return;
+    U.set(key+'|'+rate, 1);
+    Promise.resolve(previewWarmActor(key, group+'@0'+(rate!==1? '*'+rate : ''))).then(ok=>{ if(ok) this.markBuilt(model, group, rate); }, ()=>{}).then(()=>{ U.delete(key+'|'+rate); });
   },
   /** How fast a walk or run is played for an actor moving at `pace` (units a second): its
    *  pace over how fast the group carries the body across the ground (`anim_groups`' fourth
    *  number), as OpenMW's character controller sets it - the feet keep the ground. 1 until
-   *  the groups are known, or for a group that does not travel. Two decimals, so an actor's
-   *  walk is one mesh whenever it starts. */
-  playRate(model, group, pace){
+   *  the groups are known, or for a group that does not travel. In steps of 0.05 (2.5% of a stride at
+   *  most): each rate is a mesh of its own, built, and an exact two decimals meant a town's people - each
+   *  with its own Speed, and its race's weight - asked for dozens of them, and waited, or glided, for the
+   *  last. An actor's walk is one mesh whenever it starts. */
+  playRate(model, group, pace, stretch){
     const list=WgScripts.groupsKnown && WgScripts.groupsKnown(model);
     const g=list && list.find(x=>String(x[0]).toLowerCase()===String(group).toLowerCase());
-    const vel=g && +g[3];
+    // The stride is the clip's as the body is drawn: an NPC is stretched along its walk by its race's weight
+    // (viewcore npc.rs) and a reference by its scale, and its feet cover that much more ground a cycle.
+    const vel=g && +g[3]*(stretch>0? stretch : 1);
     if(!(vel>1) || !(pace>0)) return 1;
-    return Math.round(Math.min(4, Math.max(0.25, pace/vel))*100)/100;
+    return Math.round(Math.min(4, Math.max(0.25, pace/vel))*20)/20;
+  },
+  /** How much longer than the clip's an actor's stride is drawn: its race's weight (npc.rs stretches the body
+   *  across by it, along the walk too) times its reference's scale. 1 when neither is known. Since the pace is
+   *  multiplied by the weight as the game has it (`speeds`, cs-ghidra/r33.md), a rate against the clip alone
+   *  played a Nord's legs 25% faster than the ground they covered. */
+  stretch(key){
+    const S=WgScripts, A=S.actors && S.actors.get(key), r=S.inst && S.inst.get(key);
+    const w=A && A.move && +A.move.weight>0 && !A.move.creature? +A.move.weight : 1;
+    const sc=r && +r.scale>0? +r.scale : 1;
+    return w*sc;
   },
   /** The AI's looping walk off the actor (back to its idle); an idle it chose is left to end. */
   still(key){

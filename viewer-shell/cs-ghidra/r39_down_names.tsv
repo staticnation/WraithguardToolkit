@@ -1,0 +1,32 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x00527680	GUESS_ClampActorFatigue	ModActorFatigue	high	adds a delta to fatigue (clamp flag skips the KO test); knocks the actor out (state 0xf, OnKnockout) when fatigue <= 0
+/Morrowind.Original.exe	0x005272c0	FUN_005272c0	RegenActorFatiguePerTick	high	per-tick fatigue return dt x (fFatigueReturnBase + fFatigueReturnMult x Endurance), clamped to max
+/Morrowind.Original.exe	0x0052b610	FUN_0052b610	RestRegenActorStats	high	time-pass/rest regen of fatigue (uses fEndFatigueMult x Endurance x ... x 3600), health and magicka
+/Morrowind.Original.exe	0x00527870	FUN_00527870	ApplySwimFatigueCost	medium	per-tick swim fatigue cost (ids 0x3fd..0x400); dying actors drain fatigue to 0
+/Morrowind.Original.exe	0x00527580	GUESS_IsActorAvailableForAi	IsActorAbleToAct	high	true when fatigue >= 0 and not knocked down/out (states 0xe/0xf, or state 1 on group 0x22/0x23)
+/Morrowind.Original.exe	0x005275d0	FUN_005275d0	IsActorKnockedDown	high	state 0xe or state 1 playing group 0x22
+/Morrowind.Original.exe	0x005275f0	FUN_005275f0	IsActorKnockedOut	high	state 0xf or state 1 playing group 0x23
+/Morrowind.Original.exe	0x00527610	FUN_00527610	GetFatigueTerm	high	max(0, fFatigueBase - fFatigueMult x (1 - fatigue/max))
+/Morrowind.Original.exe	0x004012b0	FUN_004012b0	StatGetCurrentOverMax	high	stat current/max (1.0 when max is 0)
+/Morrowind.Original.exe	0x00401150	FUN_00401150	StatAddDelta	high	add to a stat's current with optional clamp at 0 / at max
+/Morrowind.Original.exe	0x00557840	GUESS_TryKnockDownTarget	TryKnockDownTarget	high	knockdown test (damage >= fKnockDownMult x Agility, rand >= odds) -> state 0xe else stagger; died flag branch = kill bookkeeping
+/Morrowind.Original.exe	0x00524070	FUN_00524070	UpdateActorTick (NPC/creature vfunc)	high	per-tick: KO at fatigue < 0, death at health < 1.0, run/sneak costs, fatigue regen, breath
+/Morrowind.Original.exe	0x00567cb0	FUN_00567cb0	UpdatePlayerTick (player vfunc)	high	player version of the actor tick: same KO (<0) and death (<1.0) tests, plus player-only handling
+/Morrowind.Original.exe	0x0053fba0	GUESS_RollIdleVoiceLine	UpdateAnimationGroupRequests	high	per-tick slot request builder; states 0xe/0xf -> KnockDown/KnockOut groups; KO stands when fatigue > 0
+/Morrowind.Original.exe	0x00540a90	FUN_00540a90	UpdateAnimationPlayback	medium	applies the group requests to slots, sets playback speed, ends the dying state when the death group ends
+/Morrowind.Original.exe	0x00470ae0	FUN_00470ae0	RequestAnimationGroup	medium	starts/continues a group on a slot by request mode and group kind (0x78b0a8)
+/Morrowind.Original.exe	0x00492ce0	FUN_00492ce0	GetAnimGroupKeyTime	medium	time of text key number n of an animation group
+/Morrowind.Original.exe	0x005581b0	GUESS_ApplyHandToHandFatigueDamage	ApplyHandToHandFatigueDamage	high	subtracts hand-to-hand damage from fatigue (KO-capable), hit sound, stagger request
+/Morrowind.Original.exe	0x00557cf0	ApplyFinalHealthDamage	ApplyFinalHealthDamage	high	difficulty scaling, health -= d (clamped at 0), death when health <= 1.0
+/Morrowind.Original.exe	0x005577f0	FUN_005577f0	ApplyDirectHealthDamage	medium	direct (non-weapon) damage: death check via 0x557cf0 then knockdown test
+/Morrowind.Original.exe	0x00570600	FUN_00570600	RollSneakNoticed	high	sneak vs observer roll (debug string 'Sneak: ... vs ...'); sets observer flag bit 29 or 30; only for the player as sneaker
+/Morrowind.Original.exe	0x00570960	FUN_00570960	DoesObserverNoticeSubject	high	visible (0x53b200) and fails the sneak roll -> noticed; else unaware (drives the critical-strike flag)
+/Morrowind.Original.exe	0x00570c60	FUN_00570c60	DetectAttackWitnesses	high	'ProcessManager::DetectAttack': finds an observer that sees an attack on the victim
+/Morrowind.Original.exe	0x0053b200	FUN_0053b200	IsLineOfSightClear	medium	range limit + ray probes between two positions (+5 units eye offset); true when the target is visible
+/Morrowind.Original.exe	0x005264c0	FUN_005264c0	GetFacingAngleToTarget	medium	signed degrees between an actor's facing and the bearing to a point
+/Morrowind.Original.exe	0x0054d160	(no function)	GetFistMinDamage	high	hand-to-hand min = ftol(skill x fMinHandToHandMult x WereWolfClawMult if werewolf); code region without a Ghidra function
+/Morrowind.Original.exe	0x0054d250	(no function)	GetFistMaxDamage	high	hand-to-hand max = ftol(skill x fMaxHandToHandMult x WereWolfClawMult if werewolf); no Ghidra function
+/Morrowind.Original.exe	0x00565b80	FUN_00565b80	ConstructPlayerCharacter	medium	player ctor: creates globals PCKnownWerewolf (0) and WereWolfClawMult (1.0) when absent
+/Morrowind.Original.exe	0x00523aa0	FUN_00523aa0	KillActorCleanup	medium	death bookkeeping: OnDeath flag, leaves all combat lists, +0xdc mode 0xe/0xf by swim state
+/Morrowind.Original.exe	0x00521b50	FUN_00521b50	GetActorSecondList	medium	returns actor + 0x94 (second AI list, followers/allies)
+/Morrowind.Original.exe	0x00521b60	FUN_00521b60	GetActorEnemyList	medium	returns actor + 0x80 (the enemy list)

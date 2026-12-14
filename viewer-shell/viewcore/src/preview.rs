@@ -478,6 +478,25 @@ fn put_uv_anim(o: &mut Vec<u8>, a: &crate::nif::UvAnim) {
     }
 }
 
+/// Wraithguard: an animated node's keys as JSON object members (no braces) - `"rot":[[t,w,x,y,z]...],"xyz":
+/// [[...],[...],[...]] or null,"xyzOrder":n,"trans":[[t,x,y,z]...],"scale":[[t,s]...]` - as a link carries them
+/// (`link_json`) and as the page's animation library takes a group's (`anim_pool`).
+pub fn kf_data_members(d: &crate::nif::KfData) -> String {
+    use crate::toml::num;
+    let keys2 = |k: &[(f32, f32)]| {
+        let v: Vec<String> = k.iter().map(|(t, x)| format!("[{},{}]", num(*t), num(*x))).collect();
+        format!("[{}]", v.join(","))
+    };
+    let rot: Vec<String> = d.rot.iter().map(|(t, q)| format!("[{},{},{},{},{}]", num(*t), num(q[0]), num(q[1]), num(q[2]), num(q[3]))).collect();
+    let trans: Vec<String> = d.trans.iter().map(|(t, v)| format!("[{},{},{},{}]", num(*t), num(v[0]), num(v[1]), num(v[2]))).collect();
+    let xyz = match &d.rot_xyz {
+        Some(ch) => format!("[{},{},{}]", keys2(&ch[0]), keys2(&ch[1]), keys2(&ch[2])),
+        None => "null".to_string(),
+    };
+    // Gardenfell 18hu: the XYZ rotation keys' axis order.
+    format!("\"rot\":[{}],\"xyz\":{},\"xyzOrder\":{},\"trans\":[{}],\"scale\":{}", rot.join(","), xyz, d.rot_order, trans.join(","), keys2(&d.scales))
+}
+
 /// Round 18ag: one animated node's link as JSON - what `anims_json` writes for each of a
 /// part's nodes, shared with the bones of a skinned shape.
 fn link_json(l: &crate::nif::AnimLink) -> String {
@@ -486,28 +505,8 @@ fn link_json(l: &crate::nif::AnimLink) -> String {
         let v: Vec<String> = m.iter().map(|x| num(*x)).collect();
         format!("[{}]", v.join(","))
     };
-    let keys2 = |k: &[(f32, f32)]| {
-        let v: Vec<String> = k.iter().map(|(t, x)| format!("[{},{}]", num(*t), num(*x))).collect();
-        format!("[{}]", v.join(","))
-    };
-    let rot: Vec<String> = l
-        .data
-        .rot
-        .iter()
-        .map(|(t, q)| format!("[{},{},{},{},{}]", num(*t), num(q[0]), num(q[1]), num(q[2]), num(q[3])))
-        .collect();
-    let trans: Vec<String> = l
-        .data
-        .trans
-        .iter()
-        .map(|(t, v)| format!("[{},{},{},{}]", num(*t), num(v[0]), num(v[1]), num(v[2])))
-        .collect();
-    let xyz = match &l.data.rot_xyz {
-        Some(ch) => format!("[{},{},{}]", keys2(&ch[0]), keys2(&ch[1]), keys2(&ch[2])),
-        None => "null".to_string(),
-    };
     format!(
-        "{{\"name\":{},\"pre\":{},\"preS\":{},\"local\":{},\"localS\":{},\"flags\":{},\"freq\":{},\"phase\":{},\"start\":{},\"stop\":{},\"rot\":[{}],\"xyz\":{},\"xyzOrder\":{},\"trans\":[{}],\"scale\":{}}}",
+        "{{\"name\":{},\"pre\":{},\"preS\":{},\"local\":{},\"localS\":{},\"flags\":{},\"freq\":{},\"phase\":{},\"start\":{},\"stop\":{},{}}}",
         json_str(&l.name),
         m12(&l.pre.0),
         num(l.pre.1),
@@ -518,12 +517,7 @@ fn link_json(l: &crate::nif::AnimLink) -> String {
         num(l.ctrl.phase),
         num(l.ctrl.start),
         num(l.ctrl.stop),
-        rot.join(","),
-        xyz,
-        // Gardenfell 18hu: the XYZ rotation keys' axis order.
-        l.data.rot_order,
-        trans.join(","),
-        keys2(&l.data.scales)
+        kf_data_members(&l.data)
     )
 }
 

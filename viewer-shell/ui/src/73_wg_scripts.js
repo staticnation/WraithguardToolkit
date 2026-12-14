@@ -56,6 +56,12 @@ const WgScripts={
   abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength, Resist Magicka], for AddSpell / RemoveSpell (r27.md 5, r31.md)
   rng:Math.random,         // a test fixes this: the roll of a Cast's magnitude (`castSpell`)
   spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range, area ft]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
+  spellDefs:new Map(),     // spell id -> {kind, cost, flags, effects:[[effect, attribute, range, area, duration, least, most]]}: what actors cast in a fight (92_wg_combat.js)
+  mgefInfo:new Map(),      // effect id -> {school, flags, base, speed}: the magic effects of those spells
+  weapons:new Map(),       // weapon id -> {kind, attack:[chop lo, hi, slash lo, hi, thrust lo, hi], speed, reach, weight}: the ones actors carry drawn (80_wg_combat.js)
+  spellBolts:new Map(),    // spell id -> {effect, speed (units per second), rgb:[r, g, b], model}: the bolt a Cast launches for a spell's first Target-range effect (`launchBolt`)
+  boltPool:new Map(),      // bolt static id (lowercase) -> [{key, id, ref, t, busy}]: the effect meshes a bolt is drawn as, parked until one flies (`boltMesh`)
+  bolts:[], bursts:[], _castN:0,   // the bolts in flight, the rings where they landed (drawn a moment), and the count of casts (`boltsFrame`)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
 
@@ -251,6 +257,7 @@ const WgScripts={
     const t2=performance.now();
     this.actorsFrame(dt);
     this.spellsFrame(dt);
+    this.boltsFrame(dt);
     if(P){ P.add('ai', performance.now()-t2); P.count('actors', this.actors.size); }
     this.animsFrame();
     this.loopsFrame();
@@ -569,7 +576,7 @@ const WgScripts={
       case 'getscale': { const m=t && this.moved.get(t.key); const r=this.refOf(t); return m && m.scale!=null? m.scale : (r && r.scale) || 1; }
       case 'scriptrunning': return this.globalRun.has(String(a[0]).toLowerCase())? 1 : 0;
       case 'getsoundplaying': return t && this.soundOn(t, String(a[0]))? 1 : 0;
-      case 'saydone': return t && this.soundOn(t, '*say')? 0 : 1;
+      case 'saydone': return t && this.soundOn(t, '#say')? 0 : 1;   // the key `voice` keeps (it read '*say': always done)
       case 'getlos': return this.los(t, this.target(String(a[0]).toLowerCase(), ctx))? 1 : 0;
       case 'getdetected': { const o=this.target(String(a[0]).toLowerCase(), ctx); return this.los(o, t) && this.dist(o, t)<2000? 1 : 0; }
       case 'getitemcount': { const A=this.actorOf(t); return A? A.items.get(String(a[0]).toLowerCase())||0 : 0; }
@@ -617,7 +624,9 @@ const WgScripts={
       case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null); return;
       case 'playsound3d': case 'playsound3dvp': did(s.raw); this.sound(String(a[0]), 1, t); return;
       case 'playloopsound3d': case 'playloopsound3dvp': this.loop(t, String(a[0]), fn==='playloopsound3dvp'? this.num(a[1]) : 1, ctx); return;
-      case 'stopsound': if(t) this.loopStop(t.key+'|'+String(a[0]).toLowerCase()); return;
+      // The unpatched game (cs-ghidra/r37.md 1): the named sound on it, and every voice and one-shot sound the reference has
+      // playing, whatever its name (the game's list of those matches on the reference alone; the Code Patch's fix 95).
+      case 'stopsound': if(t){ this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t); } return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;
       case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); return; }
       case 'setangle': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]=this.num(a[1])*Math.PI/180; this.place(t, {rot:r});
@@ -714,25 +723,36 @@ const WgScripts={
         if(!t){ this.say(ctx.run.script, 'do', (fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+' does nothing: a global script has no reference to cast from'); return; }
         const on=fn==='cast'? this.target(String(a[1]||'').toLowerCase(), ctx) : t;
         if(!this.actorOf(on)) return;
+        const A=this.actorOf(on), castN=++this._castN, label=(fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '');
+        // A Cast with a Target-range effect launches a bolt (`launchBolt`): its Self and Touch effects land at the
+        // release, its Target effects where the bolt ends. Without one (an ExplodeSpell aims at itself; a spell the
+        // data has no bolt for) all of it lands at once, on the named target, as before.
+        const spec=fn==='cast'? this.spellBolts.get(sk) : null;
+        if(spec){
+          const now=this.castSpell(t, on, sk, 'now', castN), flight=this.launchBolt(t, on, sk, spec, ctx.run.script, castN);
+          if(now){ A.active=A.active||new Map(); A.active.set(sk, performance.now()+10000); this.flash(on); }
+          did(label+' ('+(now? now+'; ' : '')+flight+')'); return;
+        }
         // Counted as on the target for GetSpellEffects for ten seconds, and flashed.
-        const A=this.actorOf(on);
         A.active=A.active||new Map(); A.active.set(sk, performance.now()+10000);
         this.flash(on);
-        const what=this.castSpell(t, on, sk);
-        did((fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '')+' ('+what+')'); return;
+        const what=this.castSpell(t, on, sk, undefined, castN);
+        did(label+' ('+what+')'); return;
       }
       case 'playgroup': case 'loopgroup': {
         // Played on the object's mesh (`playAnim`): once for PlayGroup, the count's times
         // more for LoopGroup, then back to its idle. The flag: 0 (the default) after what a
         // script already plays on it, 1 at once, 2 at once and looping until something else.
-        // The game plays a script's group on all three of its slots, the whole body (cs-ghidra r29);
-        // a per-bone-group mask is OpenMW's, not the game's.
+        // The unpatched game asks for a script's group on its first slot alone, the lower body (Bip01, the pelvis, spine
+        // and legs): an NPC's upper body and arms stay in what they played (cs-ghidra/r37.md 1, against r29: the
+        // all-three-slots request it read is the Morrowind Code Patch's own code). A creature whose bones are not Biped
+        // is all lower body, so it plays whole. Mask 1, the LowerBody bone group.
         if(!t || t.player) return;
         const lg=fn==='loopgroup', flag=this.num(a[lg? 2 : 1])|0;
         // Asked again while it plays (every frame, in some scripts): nothing to do or to say.
         if(flag!==0 && this.animPlaying(t.key, String(a[0])) && !lg) return;
         const loops=flag===2? Infinity : lg? Math.max(0, this.num(a[1])|0) : 0;
-        this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0});
+        this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:1});
         did((fn==='playgroup'? 'PlayGroup ' : 'LoopGroup ')+a.join(' ')); this.drawLive(); return;
       }
       case 'skipanim': return;
@@ -751,8 +771,11 @@ const WgScripts={
       }
       case 'resurrect': { const A=this.actorOf(t); if(A && A.dead){ A.dead=false; A.hp=A.max[0]; A.ondeathSeen=A.onmurderSeen=false; const r=this.rotOf(t); r[0]=0; this.place(t, {rot:r}); did('Resurrect'); } return; }
       case 'aiwander': case 'aitravel': case 'aifollow': case 'aiescort': case 'aiactivate': this.ai(t, fn.slice(2), a, ctx); did(s.raw); return;
-      case 'startcombat': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); if(A && o && !A.dead){ A.combat=o.player? {player:true} : o; did('StartCombat '+a[0]); } return; }
-      case 'stopcombat': { const A=this.actorOf(t); if(A && A.combat){ A.combat=null; did('StopCombat'); } return; }
+      // StartCombat adds the foe to the actor's enemies (the first one is its target); the foe is not told: it fights
+      // back once struck, or when its own fight score says so (cs-ghidra/r38.md 1).
+      case 'startcombat': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); if(A && o && !A.dead){ this.enemyAdd(A, o.player? {player:true} : o); did('StartCombat '+a[0]); } return; }
+      // StopCombat ends the fights of every actor in one (r38.md 1: the unpatched game's, medium).
+      case 'stopcombat': { let any=false; for(const B of this.actors.values()) if(B.combat || (B.enemies && B.enemies.length)){ this.combatEnd(B); any=true; } if(any) did('StopCombat'); return; }
       case 'activate': if(t) t._activate=true; return;
     }
     this.unknown(ctx.run.script, fn);
@@ -790,7 +813,11 @@ const WgScripts={
       hp:st[0], mp:st[1], fp:st[2], max:st.slice(0, 3), ai:null, combat:null, dead:false, attacked:false, _hitT:0,
       // How it fights (its NPDT's level, strength, agility, attack skill and, for a creature,
       // its strongest attack); an auto-calculated NPC and the player: middling numbers.
-      fight:{level:st[3]||1, str:st[4]||50, agi:st[5]||50, attack:st[6]||(t.player? 50 : 35), most:st[7]||0},
+      fight:{level:st[3]||1, str:st[4]||50, agi:st[5]||50, attack:st[6]||(t.player? 50 : 35), most:st[7]||0,
+        // Its fight sheet, skills and gear (92_wg_combat.js; `readScene`): null for an auto-calculated NPC and the player.
+        sheet:(def && def.fighter)||null, skills:(def && def.skills)||null, gear:(def && def.gear)? Object.assign({}, def.gear) : null,
+        // Its own copies of what wears (r39.md 4): each armor piece's condition, its weapon's, its ammunition left; its spells.
+        armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[]},
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
       // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
       // at a middling Speed.
@@ -893,7 +920,9 @@ const WgScripts={
       if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
       // The walk while it moves; its idle once it stops (a script's own group wins, `WgAI.loop`).
       // Only near the camera: farther off a walk is not seen, and each change is a new mesh.
-      if(W && A.key && W.near(A)){ if(A._moved && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk); else W.still(A.key); }
+      // A fighter the fight animates (92_wg_combat.js `anim`) and a body lying where it fell are left alone.
+      const fights=typeof WgCombat==='object' && (A.combat || A.dead) && WgCombat.animates(A);
+      if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk); else W.still(A.key); }
     }
   },
   /** An actor moved by its Lua script's controls, as OpenMW's character controller takes them:
@@ -913,15 +942,55 @@ const WgScripts={
     this.place(A.t, {pos:p, rot:r});
     A._moved=true; A._running=!!c.run;
   },
+  /** Whether two references are the same (the player, or one key). */
+  sameRef(a, b){ return !!a && !!b && (a.player? !!b.player : !b.player && a.key===b.key); },
+  /** `foe` in A's enemies (cs-ghidra/r38.md 1): an actor has a list, and one target - the first of them that can be
+   *  fought; a new enemy does not change a target it has. */
+  enemyAdd(A, foe){
+    if(!A || !foe || A.dead || this.sameRef(A.t, foe)) return;
+    A.enemies=A.enemies||[];
+    if(!A.enemies.some(e=>this.sameRef(e, foe))) A.enemies.push(foe);
+    if(!A.combat) this.retarget(A);
+  },
+  /** A's target again: the first of its enemies alive and not disabled (the game's list order, no scoring, r38.md 2);
+   *  none left, its fight is over. */
+  retarget(A){
+    const ok=e=>{ const B=this.actorOf(e, true); return B && !B.dead && !(e.key && this.disabled.has(e.key)); };
+    A.enemies=(A.enemies||[]).filter(ok);
+    // Each step the nearest of them within 4000 units, the current target counted 128 nearer (0x549fb0, the combat loop's;
+    // the list's first is what a fight that ended takes up again: cs-ghidra/r39.md 5).
+    let next=null, best=Infinity;
+    for(const e of A.enemies){
+      const d=this.dist(A.t, e)-(this.sameRef(e, A.combat)? 128 : 0);
+      if(d<=4000 && d<best){ best=d; next=e; }
+    }
+    if(!next) next=A.enemies[0]||null;
+    if(!next){ if(A.combat) this.combatEnd(A); return null; }
+    if(!this.sameRef(A.combat, next)){ A.combat=next; A._route=null; }
+    return next;
+  },
+  /** A fight over (r38.md 3): the enemies and the target gone, and its AI package goes on (the fight was only a mode). */
+  combatEnd(A){
+    A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null;
+    if(A._cb){ A._cb.swing=null; A._cb.cast=null; A._cb.draw=null; A._cb.strafe=0; }
+    // A fight over: its weapon put away (r39.md 4), unless it died.
+    if(!A.dead && typeof WgCombat==='object') WgCombat.sheathe(this, A);
+  },
   actorStep(A, dt, walk, run, W){
+    // Every actor's fatigue comes back, and one at or under 0 is knocked out (92_wg_combat.js `tick`, r39.md 1).
+    if(typeof WgCombat==='object' && !A.dead) WgCombat.tick(this, A, dt);
+    if(A.out) return;
     if(A.combat){
-      const foe=A.combat, fa=this.actorOf(foe);
-      if(!fa || fa.dead){ A.combat=null; A._route=null; A._fleeing=false; return; }
+      let foe=A.combat, fa=this.actorOf(foe);
+      if(!fa || fa.dead || (foe.key && this.disabled.has(foe.key)) || (A.enemies && A.enemies.length>1)){
+        foe=this.retarget(A); if(!foe) return;
+        fa=this.actorOf(foe);
+      }
       const d=this.dist(A.t, foe);
       // Fleeing: its Flee and its lost health come to 100 - it runs, and stops once clear.
       if(W && W.flees(A, d)){
         if(!A._fleeing){ A._fleeing=true; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
-        if(d>=W.FLEE){ A.combat=null; A._fleeing=false; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' stops fleeing'); return; }
+        if(d>=W.FLEE){ this.combatEnd(A); this.say(A.id, 'do', A.id+' stops fleeing'); return; }
         A._running=true;
         // A random pathgrid node, else straight away from the foe (planned again every two seconds).
         if(!A._fleeTo || (A._fleeAway && (A._fleeAge=(A._fleeAge||0)+dt)>2)){
@@ -932,6 +1001,8 @@ const WgScripts={
         return;
       }
       A._fleeing=false;
+      // The fight itself: the unpatched game's reach, timing, swings and blows (92_wg_combat.js).
+      if(typeof WgCombat==='object' && WgCombat.step(this, A, foe, fa, dt, walk, run)) return;
       if(d>120){ A._running=true; this.go(A, this.posOf(foe), run, 100, dt, true); }
       else{
         this.face(A.t, this.posOf(foe));
@@ -942,7 +1013,7 @@ const WgScripts={
     }
     // Fight start by proximity (off unless chosen, 77_wg_ai.js `startsFight`): the same combat state StartCombat sets.
     if(W && W.fightNear && A.luaAI!==false && W.startsFight(A, this.dist(A.t, {player:true}))){
-      A.combat={player:true}; A._route=null; this.say(A.id, 'do', A.id+' starts a fight with the player'); return;
+      this.enemyAdd(A, {player:true}); this.say(A.id, 'do', A.id+' starts a fight with the player'); return;
     }
     if(A.ai && A.ai.done) this.nextPackage(A);
     const ai=A.ai;
@@ -986,6 +1057,16 @@ const WgScripts={
    *  without one), at `speed` units a second; true once within `near` of it. Planned again
    *  when the destination moves away from where the route ends, and every two seconds after
    *  one that moves (`moving`: a target it follows or fights). */
+  /** The blends an actor's walk (or run) meets: `inn`, from its idle to the walk, and `out`, the walk to its idle - each
+   *  `{dur, ease}` by the rule `WgAnimBlend` finds for them (the load order's, or OpenMW's), or null when blending is off
+   *  or no rule fits (the pace is then the plain ramp, and it stops dead as before). */
+  fades(A){
+    const B=typeof WgAnimBlend==='object'? WgAnimBlend : null;
+    if(!B || !B.on) return {inn:null, out:null};
+    const model=A.key? this.modelOfKey(A.key) : null, g=A._running? 'runforward:start' : 'walkforward:start';
+    const one=(from, to)=>{ const r=B.find(from, to, model), e=r && B.EASE[r.easing]; return r && r.duration>0 && e? {dur:r.duration, ease:e} : null; };
+    return {inn:one('idle:start', g), out:one(g, 'idle:start')};
+  },
   go(A, dest, speed, near, dt, moving){
     if(!dest) return true;
     const W=typeof WgAI==='object'? WgAI : null;
@@ -998,8 +1079,26 @@ const WgScripts={
     if(moving) R.pts[R.pts.length-1]=dest.slice();
     /* Its pace eases up to the walk or the run over a fifth of a second, and starts again from
        still after it stood (Static 2026-11-23: "could still use optimization to be more fluid
-       and smooth"): no jump from standing to full stride. */
-    const sp=A._pace=Math.min(speed, (A._pace||0)+speed*5*dt);
+       and smooth"): no jump from standing to full stride. With animation blending on, the pace
+       follows the blend instead (`fades`): the legs go from the idle pose to the walk by the rule's
+       easing over its duration, and the body from still to the walk's pace by the same - a body
+       that moves faster than its legs show slid. */
+    const fd=this.fades(A), grp=A._running? 'runforward:start' : 'walkforward:start';
+    if(!(A._pace>0)) A._rampT=0;
+    A._rampT=(A._rampT||0)+dt;
+    let sp=fd.inn? speed*Math.max(0, Math.min(1, fd.inn.ease(Math.min(1, A._rampT/fd.inn.dur)))) : Math.min(speed, (A._pace||0)+speed*5*dt);
+    /* And it comes to rest as the blend to its idle runs (`fd.out`): from where the pace, falling to nothing over
+       the rule's duration, would stop it at the point (the distance left less `near`), so the legs do not turn
+       over in the idle blend while the body has stopped dead. `_settle` says it has begun: the AI then plays its
+       idle (`actorsFrame`) while it still comes in. Never under 12 units a second, so it arrives. */
+    A._settle=false;
+    if(fd.out){
+      const p=this.posOf(A.t); let rem=Math.hypot(R.pts[0][0]-p[0], R.pts[0][1]-p[1]);
+      for(let i=1;i<R.pts.length;i++) rem+=Math.hypot(R.pts[i][0]-R.pts[i-1][0], R.pts[i][1]-R.pts[i-1][1]);
+      rem=Math.max(0, rem-near);
+      if(rem<=0.5*speed*fd.out.dur){ A._settle=true; sp=Math.max(Math.min(12, sp), Math.min(sp, Math.sqrt(2*speed*rem/fd.out.dur))); }
+    }
+    A._pace=sp; A._grp=grp;
     for(let n=0;n<64;n++){
       const last=R.pts.length===1;
       // A corner is taken early (a turn begun a stride before the point), not walked into.
@@ -1013,7 +1112,7 @@ const WgScripts={
       }
       A._blockedT=0;
       if(!st){ A._moved=true; A._moving=true; return false; }
-      if(last){ A._route=null; A._moved=false; A._moving=false; A._pace=0; return true; }   // arrived: it stands (its idle, or one the AI plays)
+      if(last){ A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
       R.pts.shift();
     }
     return false;
@@ -1096,12 +1195,18 @@ const WgScripts={
   hurt(A, n, by, ctx){
     if(A.dead) return;
     if(n){ A.hp-=n; A.attacked=true; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
-    if(by && !A.combat && A.key!=='player') A.combat=by.t;
-    if(A.hp<=0){
-      A.hp=0; A.dead=true; A.combat=null; if(A.ai) A.ai.done=true;
-      for(const B of this.actors.values()) if(B.combat && (B.combat.player? A.key==='player' : B.combat.key===A.key)) B.combat=null;
+    // Struck: the striker joins the victim's enemies (it keeps a target it has), and the victim the striker's
+    // (cs-ghidra/r38.md 1: when either was not fighting; one already fighting adds the striker to its list).
+    if(by && by.t && !A.dead && A.key!=='player'){ this.enemyAdd(A, by.t); if(by.key!=='player') this.enemyAdd(by, A.t); }
+    // Dead at health 1 or below (cs-ghidra/r39.md 1: the hit path's compare is <= 1.0, the actor tick's < 1.0).
+    if(A.hp<=1 && (n || A.hp<1)){
+      A.hp=0; A.dead=true; this.combatEnd(A); if(A.ai) A.ai.done=true;
+      // Out of every list; each hunter takes its next enemy (or its fight ends) on its next step.
+      for(const B of this.actors.values()) if(B.enemies && B.enemies.length) B.enemies=B.enemies.filter(e=>!this.sameRef(e, A.t));
       this.say(A.id, 'do', A.id+' dies');
-      if(A.key!=='player'){ const r=this.rotOf(A.t); r[0]=-Math.PI/2; this.place(A.t, {rot:r}); }
+      // Its death group, held (92_wg_combat.js `die`); an actor the pool cannot play it on is laid down as before.
+      const fell=A.key!=='player' && typeof WgCombat==='object' && WgCombat.die(this, A);
+      if(A.key!=='player' && !fell){ const r=this.rotOf(A.t); r[0]=-Math.PI/2; this.place(A.t, {rot:r}); }
     }
     this.drawState();
   },
@@ -1259,7 +1364,10 @@ const WgScripts={
     // (18_cellpreview.js `previewSwapActor`); the scene is drawn again only if that cannot be.
     if(key && typeof previewSwapActor==='function' && App._liveRefs && App._liveRefs.has(key)){
       const spec=this.animSpec(key);
-      previewSwapActor(key, spec).then(ok=>{ if(!ok && this.animSpec(key)===spec){ if(p && p.by==='AI') this._dirtyAI=true; else this._dirtyScene=true; } }, ()=>{ this._dirtyScene=true; });
+      previewSwapActor(key, spec).then(ok=>{
+        if(ok && p && p.by==='AI' && typeof WgAI==='object'){ const m=this.modelOfKey(key); if(m) WgAI.markBuilt(m, p.group, p.speed); }
+        if(!ok && this.animSpec(key)===spec){ if(p && p.by==='AI') this._dirtyAI=true; else this._dirtyScene=true; }
+      }, ()=>{ this._dirtyScene=true; });
       return;
     }
     /* Anything else shows a group only by the scene being drawn again - but only when what
@@ -1401,6 +1509,14 @@ const WgScripts={
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     this.playAt({file:path, gain:1, min:100, max:2000}, 1, at && !at.player? at : null, k);
   },
+  /** StopSound's other half: every one-shot sound and voice playing on `t` (`playAt`'s), stopped, so GetSoundPlaying
+   *  and SayDone see them ended. Its loops are `loopStop`'s. */
+  oneShotsStop(t){
+    const pre=(t.player? 'player' : t.key)+'|';
+    for(const k of [...this.playing.keys()]) if(k.startsWith(pre)) this.playing.delete(k);
+    const src=this._oneShots;
+    if(src) for(const [k, list] of src) if(k.startsWith(pre)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
+  },
   async playAt(d, gain, at, k){
     const S=WgSound;
     try{
@@ -1418,6 +1534,11 @@ const WgScripts={
         g.connect(pan); out=pan;
       }
       src.connect(g); out.connect(S.place.fx); src.start();
+      // Kept until it ends, for StopSound (`oneShotsStop`).
+      const all=(this._oneShots=this._oneShots||new Map());
+      if(!all.has(k)) all.set(k, []);
+      all.get(k).push(src);
+      src.onended=()=>{ const l=all.get(k); if(l){ const i=l.indexOf(src); if(i>=0) l.splice(i, 1); if(!l.length) all.delete(k); } };
     }catch(_){ this.playing.delete(k); }
   },
   soundOn(t, id){
@@ -1571,22 +1692,32 @@ const WgScripts={
    *  one point to the resist for these effects (they have a magnitude), so it is left out. Area (r30.md 3): a Touch or Target
    *  effect with an area also lands on every other living actor whose position is within area x 22.1 units (3D) of
    *  the one it hit, the caster never among them (`areaActors`); the same rolled magnitude. Self effects have none. A
-   *  duration under 1 second lasts nothing and is not applied. Returns the log text. */
-  castSpell(caster, target, k){
+   *  duration under 1 second lasts nothing and is not applied. `phase` splits a Cast that launches a bolt
+   *  (`launchBolt`): 'now' is what the cast itself lands (Self and Touch, at the release), 'bolt' what the bolt
+   *  lands when it hits (the Target-range effects, on whoever it hit); left out, all of it at once. `cast` is the
+   *  cast's number: the two phases of one cast on the same actor are one spell in force (they add to its entry),
+   *  not a recast that replaces it. Returns the log text ('' for a phase with no effect of its own). */
+  castSpell(caster, target, k, phase, cast){
     const sp=this.spellEffects.get(k);
-    if(!sp || !sp.list.length) return 'its effects are not worked out';
-    const ck=caster.player? 'player' : caster.key, fk=k+'|'+ck, ta=this.actorOf(target);
+    if(!sp || !sp.list.length) return phase? '' : 'its effects are not worked out';
+    const list=phase? sp.list.filter(e=>phase==='bolt'? e[4]===2 : e[4]!==2) : sp.list;
+    if(phase && !list.length) return '';
+    // `target.point`: a bolt's contact with no actor (a wall, the land): only its area lands, around that point.
+    const pt=!!(target && target.point);
+    if(pt && !list.some(e=>e[4]>0 && e[5]>0)) return '';
+    const ck=caster.player? 'player' : caster.key, fk=k+'|'+ck, ta=pt? null : this.actorOf(target);
     const mine=new Map();   // recipient actor -> its effects' parts
     let any=false, lost=false;
-    for(const [e, low, high, dur, range, area] of sp.list){
+    for(const [e, low, high, dur, range, area] of list){
       if(dur<1 || (e!==7 && e!==8 && e!==79 && e!==17)) continue;
       any=true;
       const A=range===0? this.actorOf(caster) : ta;
-      if(!A || !A.move){ lost=true; continue; }
+      if(pt && !(range>0 && area>0)) continue;
+      if(!pt && (!A || !A.move)){ lost=true; continue; }
       // The unpatched game's roll (r33.md): rand() in 0..32767, min + trunc(rand / 32767 x (max - min)), so the top
       // value needs the one top draw in 32768 (the Morrowind Code Patch's fix 20 adds 1 to the span).
       const draw=Math.min(32767, Math.floor(this.rng()*32768)), m=low+Math.trunc(draw/32767*(Math.max(low, high)-low));
-      const onto=[A].concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
+      const onto=(pt? [] : [A]).concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
       for(const B of onto){
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
         // Burden and Drain Strength: resisted by Resist Magicka (r31.md); Feather and Fortify: never.
@@ -1598,6 +1729,7 @@ const WgScripts={
         else if(e===79){ r.st+=v; r.parts.push('Fortify Strength '+say); } else { r.st-=v; r.parts.push('Drain Strength '+say); }
       }
     }
+    if(!mine.size && pt) return any? 'no one within its area' : '';
     if(!mine.size) return any? 'its Burden, Feather and Strength effects have nothing to land on' : 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
     const out=[];
     for(const [A, r] of mine){
@@ -1605,12 +1737,19 @@ const WgScripts={
       if(!r.left){ out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')); continue; }
       A.fx=A.fx||new Map();
       const was=A.fx.get(fk);
+      if(was && cast!=null && was.cast===cast){
+        // The same cast's other phase (its bolt landing where its Touch did): one spell in force, both parts of it.
+        was.b+=r.b; was.st+=r.st; was.left=Math.max(was.left, r.left); was.dur=Math.max(was.dur, r.left);
+        A.move.burdenMod=(A.move.burdenMod||0)+r.b; A.move.strengthMod=(A.move.strengthMod||0)+r.st;
+        out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s');
+        continue;
+      }
       if(was){ A.move.burdenMod-=was.b; A.move.strengthMod-=was.st; }
-      A.fx.set(fk, {left:r.left, dur:r.left, b:r.b, st:r.st});
+      A.fx.set(fk, {left:r.left, dur:r.left, b:r.b, st:r.st, cast});
       A.move.burdenMod=(A.move.burdenMod||0)+r.b; A.move.strengthMod=(A.move.strengthMod||0)+r.st;
       out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s'+(was? ', restarted' : ''));
     }
-    return out.join('; ')+(lost? '; an effect on a reference that is no actor is lost' : '')+(sp.others>0? '; its other effects are not worked out' : '');
+    return out.join('; ')+(lost? '; an effect on a reference that is no actor is lost' : '')+(sp.others>0 && phase!=='bolt'? '; its other effects are not worked out' : '');
   },
   /** The other actors a Touch or Target effect's area reaches (r30.md 3): the living ones (the player and the
    *  scene's NPCs and creatures that are not disabled, also those a script placed) within `area` x 22.1 units, 3D, of `hit` (whoever the
@@ -1618,7 +1757,7 @@ const WgScripts={
    *  position plus half its height) from the impact point; the Preview takes their positions, the same offset for
    *  actors of one height. Only actors with a body (`move`). */
   areaActors(hit, area, caster){
-    const rad=area*22.1, at=this.posOf(hit), out=[];
+    const rad=area*22.1, at=hit && hit.point? hit.point.slice() : this.posOf(hit), out=[];
     const skip=new Set([hit && (hit.player? 'player' : hit.key), caster && (caster.player? 'player' : caster.key)]);
     const near=t=>{ const p=this.posOf(t); return Math.hypot(p[0]-at[0], p[1]-at[1], p[2]-at[2])<=rad; };
     const take=t=>{ const A=this.actorOf(t, true); if(A && A.move && !A.dead && !out.includes(A)) out.push(A); };
@@ -1633,6 +1772,220 @@ const WgScripts={
       if(near(t)) take(t);
     }
     return out;
+  },
+  /* ---- the bolt of a Cast with a Target-range effect (cs-ghidra/r30.md 1, TODO) ------------------------------- */
+
+  /** What a Cast does with a Target-range effect (r30.md 1): the game launches a projectile (`FUN_005165b0`) and the
+   *  effect lands on whatever the bolt hits, not on the actor the script named. The Preview flies it: one bolt per
+   *  Cast, made from the spell's first Target effect (`spellBolts`: its MGEF's colour and bolt static), a straight line
+   *  (no gravity) at the named target's body centre (its position plus half its height) where it stood at the release,
+   *  `bolt.speed` units a second: the average MGEF speed of all the spell's effects x 1000 (`fTargetSpellMaxSpeed`'s
+   *  default; r37.md 1, the unpatched game's SpellProjectile aim), on the Preview's clock (a pause stops it). It starts
+   *  at an actor caster's chest, 0.7 of its height up and a body's half-width ahead along its facing; a caster that is no
+   *  actor (an activator's Cast) launches it from its own origin, no offset (r37.md 1). It hits the first living actor its
+   *  path reaches (`BOLT_BODY`: a cylinder, an ordinary actor's; the caster never), a wall or an object (`wallAhead`), the
+   *  ground, or nothing: the game has no range or lifetime, the Preview stops at `BOLT_RANGE`. Not modeled: the game's
+   *  lead on a walking target beyond 512 units, and a player caster firing along the view. Returns the text for the
+   *  log, or '' when there is nothing to fly. */
+  launchBolt(caster, named, k, spec, script, cast){
+    const from=this.posOf(caster).slice(), at=this.posOf(named).slice();
+    if(caster.player || this.isActorRef(caster)){
+      const yaw=this.rotOf(caster)[2]||0, ahead=this.BOLT_BODY.r/2;
+      from[0]+=Math.sin(yaw)*ahead; from[1]+=Math.cos(yaw)*ahead; from[2]+=0.7*this.BOLT_BODY.h;
+    }
+    at[2]+=this.BOLT_BODY.h/2;
+    const d=[at[0]-from[0], at[1]-from[1], at[2]-from[2]], len=Math.hypot(d[0], d[1], d[2]);
+    // Aimed at the caster's own spot: straight up the way it faces would be a guess; it has nothing to fly at.
+    if(len<1) return 'the target is where the caster is: no bolt flies';
+    const speed=Math.max(1, spec.speed||1000);
+    const skip=new Set([caster.player? 'player' : caster.key]);
+    const b={k, spec, script, cast, caster, named, p:from, dir:d.map(x=>x/len), speed, travelled:0, from:from.slice(), cands:this.bodyCandidates(skip), trail:[from.slice()]};
+    this.bolts.push(b);
+    this.wallAhead(b);
+    return 'a bolt is launched at '+(named.player? 'the player' : named.id)+' ('+Math.round(len)+' units away, '+speed+' units a second: about '+(Math.round(len/speed*10)/10)+' s)';
+  },
+  /** What a bolt cannot fly through: asked of the program once, at the launch (`scene_bolt_ray`, which casts the segment
+   *  to the bolt's range against the collision shapes of the objects it crosses and, outside, the land: the way
+   *  `nearby.castRay` does, without OpenMW Lua running). It answers after the bolt has set off: `b.wall` is
+   *  `{dist, key}` (the object's key, null for the land) or null for nothing, and the bolt stops there (`boltsFrame`); one that
+   *  was already past it ends at it at once. Actors are not asked (their cylinders are); the objects are the renderer's
+   *  pickables (`R.pickables`) whose box the segment crosses, the nearest 64. A failed question is no wall. */
+  async wallAhead(b){
+    b.wall=null;
+    try{
+      const o=(App._scene && App._scene.origin)||[0,0], c=App._scene && App._scene.centre, exterior=!(c && c.kind==='int');
+      const objects=this.wallCandidates(b, o);
+      if(!objects.length && !exterior) return;
+      const end=b.from.map((x,i)=>x+b.dir[i]*this.BOLT_RANGE);
+      let got=await Engine.call('scene_bolt_ray', {args:JSON.stringify({a:b.from, b:end, origin:o, exterior, objects})});
+      if(typeof got==='string') got=JSON.parse(got);
+      if(got && got.hit && isFinite(got.dist)) b.wall={dist:Math.max(0, got.dist), key:got.key||null};
+    }catch(_){ b.wall=null; }
+  },
+  /** The renderer's objects the bolt's segment crosses, as {key, model, m} (the shape's model and its 3x4 matrix), nearest
+   *  first, at most 64: not the caster's own, not an actor (an actor's body is a cylinder, `boltsFrame`). */
+  wallCandidates(b, o){
+    const R=App.R, out=[], p0=[b.from[0]-o[0], b.from[1]-o[1], b.from[2]], d=b.dir;
+    const keys=new Set([b.caster.player? 'player' : b.caster.key]);
+    const actorKey=new Map();
+    for(const c of b.cands) if(c.key) actorKey.set(c.key, true);
+    for(const pk of (R && R.pickables)||[]){
+      if(!pk.refKey || !pk.model || !pk.m || !pk.aabb || keys.has(pk.refKey) || actorKey.has(pk.refKey) || pk.refKey.startsWith('scr:bolt:')) continue;
+      const bx=pk.aabb;
+      // The slab test of the segment (p0, p0 + d x range) against the object's box, in the scene's frame.
+      let t0=0, t1=this.BOLT_RANGE, ok=true;
+      for(const [lo, hi, a, dd] of [[bx.x0, bx.x1, p0[0], d[0]], [bx.y0, bx.y1, p0[1], d[1]], [bx.z0, bx.z1, p0[2], d[2]]]){
+        if(Math.abs(dd)<1e-9){ if(a<lo || a>hi){ ok=false; break; } continue; }
+        let u0=(lo-a)/dd, u1=(hi-a)/dd; if(u0>u1){ const x=u0; u0=u1; u1=x; }
+        t0=Math.max(t0, u0); t1=Math.min(t1, u1);
+        if(t0>t1){ ok=false; break; }
+      }
+      if(ok) out.push({t:t0, key:pk.refKey, model:pk.model, m:Array.from(pk.m)});
+    }
+    out.sort((x, y)=>x.t-y.t);
+    return out.slice(0, 64).map(({key, model, m})=>({key, model, m}));
+  },
+  BOLT_BODY:{r:30, h:128},   // an ordinary actor, as the bolt meets it: radius and height of its cylinder (an assumption: the Preview has no collision size per actor)
+  BOLT_RANGE:32768,          // how far a bolt flies before the Preview drops it: four cells (the game has no limit, r37.md 1: a bolt lives until it hits)
+  /** The actors a bolt can meet, found once at its launch: the player and every NPC or creature of the scene (those a
+   *  script placed too) but `skip`. Their positions are read as the bolt flies (`posOf`), so they can move out of the way. */
+  bodyCandidates(skip){
+    const out=[];
+    if(!skip.has('player')) out.push({player:true});
+    const refs=[];
+    for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]) if(r) refs.push(r);
+    for(const r of refs.concat(this.placed)){
+      if(!r.key || skip.has(r.key)) continue;
+      const id=String(r.id).toLowerCase(), d=this.actorDefs.get(id);
+      if(!d || (d.tag!=='NPC_' && d.tag!=='CREA')) continue;
+      out.push(this.inst.get(r.key) || {key:r.key, id, ref:r});
+    }
+    return out;
+  },
+  /** The bolts' flight, a frame of `dt` seconds: each moves on in steps of at most 8 units, and ends where it meets a
+   *  living actor with a body (not disabled or dead), the ground, or its range. Then the bolts and the rings where they
+   *  landed are drawn (`drawBolts`). */
+  boltsFrame(dt){
+    // The fights' arrows (92_wg_combat.js `arrowsFrame`) fly on the same clock.
+    if(typeof WgCombat==='object') WgCombat.arrowsFrame(this, dt);
+    if(!this.bolts.length && !this.bursts.length) return;
+    const R=App.R, o=(App._scene && App._scene.origin)||[0,0], body=this.BOLT_BODY;
+    for(const b of this.bolts.slice()){
+      let left=b.speed*Math.max(0, dt), end=null;
+      // The wall can be answered after the bolt has passed it: it ends there at once.
+      const atWall=()=>{ if(!b.wall || b.travelled<b.wall.dist-1e-9) return false; b.travelled=b.wall.dist; b.p=b.from.map((x, i)=>x+b.dir[i]*b.wall.dist); return true; };
+      if(atWall()) end={wall:b.wall};
+      while(left>1e-9 && !end){
+        const s=Math.min(8, left, this.BOLT_RANGE-b.travelled, b.wall? b.wall.dist-b.travelled : Infinity); left-=s;
+        b.p=[b.p[0]+b.dir[0]*s, b.p[1]+b.dir[1]*s, b.p[2]+b.dir[2]*s]; b.travelled+=s;
+        const gz=R && R.groundZ? R.groundZ(b.p[0]-o[0], b.p[1]-o[1]) : null;
+        if(gz!=null && b.p[2]<gz){ end={ground:true}; break; }
+        for(const t of b.cands){
+          if(t.key && this.disabled.has(t.key)) continue;
+          const A=this.actorOf(t, true); if(!A || !A.move || A.dead) continue;
+          const q=this.posOf(t);
+          if(Math.hypot(b.p[0]-q[0], b.p[1]-q[1])<=body.r && b.p[2]>=q[2] && b.p[2]<=q[2]+body.h){ end={hit:t}; break; }
+        }
+        if(!end && atWall()) end={wall:b.wall};
+        if(!end && b.travelled>=this.BOLT_RANGE-1e-9) end={gone:true};
+      }
+      b.trail.push(b.p.slice()); if(b.trail.length>8) b.trail.shift();
+      if(end) this.endBolt(b, end);
+    }
+    this.drawBolts(dt);
+  },
+  /** A bolt's end: on a hit, the Target-range effects land on whoever it hit (and its area, `castSpell`'s) and the actor
+   *  flashes; on a wall, an object, the land or the ground, nothing lands directly but an effect with an area still reaches
+   *  the actors around the contact point (r37.md 1: every contact is the same impact); at the Preview's range, nothing.
+   *  Said in the log either way, and a ring is drawn there. */
+  endBolt(b, end){
+    this.bolts.splice(this.bolts.indexOf(b), 1);
+    this.boltMeshFree(b);
+    this.bursts.push({p:b.p.slice(), rgb:b.spec.rgb, t:0});
+    const named=b.named.player? 'the player' : b.named.id, sp=b.spec;
+    if(end.hit){
+      const hit=end.hit, A=this.actorOf(hit, true), who=hit.player? 'the player' : hit.id;
+      A.active=A.active||new Map(); A.active.set(b.k, performance.now()+10000);
+      this.flash(hit);
+      const what=this.castSpell(b.caster, hit, b.k, 'bolt', b.cast);
+      if(typeof WgCombat==='object') WgCombat.boltHit(this, b, hit);
+      const same=(hit.player && b.named.player) || (hit.key && hit.key===b.named.key);
+      this.say(b.script, 'do', 'Cast '+b.k+': the bolt hit '+who+(same? '' : ', not '+named+' it was aimed at')+' after '+Math.round(b.travelled)+' units ('+(what||'its Target effects are not worked out')+')');
+    }else{
+      const where=end.wall? 'hit '+(end.wall.key? 'an object ('+end.wall.key+')' : 'the land')+' after '+Math.round(b.travelled)+' units' : end.ground? 'hit the ground' : 'flew '+Math.round(b.travelled)+' units and was dropped (the game flies on until it hits)';
+      const what=(end.wall || end.ground)? this.castSpell(b.caster, {point:b.p.slice()}, b.k, 'bolt', b.cast) : '';
+      this.say(b.script, 'do', 'Cast '+b.k+': the bolt '+where+' without hitting '+(end.wall||end.ground? named+' or anyone' : 'anyone')+
+        (what? '; its area: '+what : '; its Target effects landed on no one'));
+    }
+  },
+  /** The bolt's own mesh (what the spell's effect names, BVFX: the static of its bolt; `VFX_DefaultBolt` when it names
+   *  none, as OpenMW does), drawn where the bolt is. The renderer moves an object in place only once it is drawn live
+   *  (`previewMoveRef`), and a new one takes a scene build, so a bolt cannot bring its own: each model has a pool of
+   *  objects the page placed, parked far below the world (`BOLT_PARK`) and drawn live; a bolt takes a free one that is
+   *  live and moves it every frame, and gives it back parked when it ends. The first bolt of a model finds none (it asks
+   *  for one, which the next scene build draws) and is drawn as lines until one is ready; a model the scene has no static
+   *  for never becomes live, so those stay lines. At most 3 of a model. */
+  boltMesh(b){
+    const id=String(b.spec.model || 'VFX_DefaultBolt'), k=id.toLowerCase();
+    let pool=this.boltPool.get(k); if(!pool){ pool=[]; this.boltPool.set(k, pool); }
+    const live=e=>App._liveRefs && App._liveRefs.has(e.key);
+    const free=pool.find(e=>!e.busy && live(e));
+    if(free){ free.busy=true; return free; }
+    if(pool.length<3 && pool.every(e=>live(e))){
+      const key='scr:bolt:'+(++this._boltN), ref={id, pos:this.BOLT_PARK.slice(), rot:[0, 0, 0], scale:1, key, cell:this.cellOf(b.caster), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+      this.placed.push(ref);
+      pool.push({key, id, ref, t:{key, id:k, ref}, busy:false});
+      this._liveWant.add(key); this._needLive=true; this._dirtyScene=true;
+    }
+    return null;
+  },
+  BOLT_PARK:[0, 0, -100000],   // where an idle bolt object waits: nobody sees it
+  _boltN:0,
+  /** The orientation (`refMatrix`'s Euler angles) that turns a model's +Y, the way OpenMW points a projectile's, along `d`. */
+  boltRot(d){
+    const c=Math.sqrt(Math.max(0, 1-d[0]*d[0]));
+    const x=c>1e-6? Math.atan2(d[2], d[1]) : 0, z=-Math.asin(Math.max(-1, Math.min(1, d[0])));
+    return [-x, 0, -z];
+  },
+  /** A bolt's mesh back to its pool, parked. */
+  boltMeshFree(b){
+    const e=b.mesh; if(!e) return;
+    b.mesh=null; e.busy=false;
+    this.place(e.t, {pos:this.BOLT_PARK.slice()});
+  },
+  /** The bolts in the viewport: the effect's own mesh moved to the head when one is ready (`boltMesh`), else as lines
+   *  (`setOverlay`, 47_wg_overlay.js): a short fading streak behind the head, a ring
+   *  round it and a cross, in the effect's own colour; and a ring that opens where a bolt landed. */
+  drawBolts(dt){
+    for(const b of this.bolts){
+      if(!b.mesh) b.mesh=this.boltMesh(b);
+      if(b.mesh) this.place(b.mesh.t, {pos:b.p.slice(), rot:this.boltRot(b.dir)});
+    }
+    const R=App.R; if(!R || !R.setOverlay || typeof OvlLines==='undefined') return;
+    const o=(App._scene && App._scene.origin)||[0,0], L=new OvlLines(), sh=p=>[p[0]-o[0], p[1]-o[1], p[2]];
+    for(const b of this.bolts){
+      if(b.mesh) continue;   // the effect's own mesh is drawn instead
+      const c=b.spec.rgb.map(x=>x/255), h=sh(b.p);
+      for(let i=1;i<b.trail.length;i++){
+        const a=i/b.trail.length;
+        L.seg(sh(b.trail[i-1]), sh(b.trail[i]), [c[0], c[1], c[2], 0.15+0.85*a]);
+      }
+      L.circle(h, 7, [c[0], c[1], c[2], 1], 'x', 12); L.circle(h, 7, [c[0], c[1], c[2], 1], 'y', 12);
+      L.cross(h, 10, [1, 1, 1, 0.9]);
+    }
+    for(const u of this.bursts.slice()){
+      u.t+=Math.max(0, dt);
+      if(u.t>0.45){ this.bursts.splice(this.bursts.indexOf(u), 1); continue; }
+      const f=u.t/0.45, c=u.rgb.map(x=>x/255), h=sh(u.p);
+      L.circle(h, 8+60*f, [c[0], c[1], c[2], 1-f], 'z', 24); L.circle(h, 8+60*f, [c[0], c[1], c[2], 1-f], 'x', 24); L.circle(h, 8+60*f, [c[0], c[1], c[2], 1-f], 'y', 24);
+    }
+    R.setOverlay('wg_bolts', L.size? L : null);
+  },
+  /** The bolts and their rings gone (a new scene, Scripts off, the page's reset). */
+  clearBolts(quiet){
+    if(!quiet) for(const b of this.bolts) this.boltMeshFree(b);
+    this.bolts=[]; this.bursts=[];
+    const R=App.R; if(R && R.setOverlay){ try{ R.setOverlay('wg_bolts', null); }catch(_){ } }
   },
   /** The spells in force count down by the Preview's clock (frames, so a pause stops them) and come off at 0. */
   spellsFrame(dt){
@@ -1659,7 +2012,8 @@ const WgScripts={
    *  guard?: true (its class id is "guard"), consts?: [Burden, Feather, change to Strength, Resist Magicka less Weakness to Magicka] (its abilities' and worn enchantments' constant effects; a creature's abilities),
    *  abils?: [ability ids among them]}},
    *  itemWeights:{item: weight}, abilityConsts:{ability id: [Burden, Feather, change to Strength, Resist Magicka]},
-   *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range, area ft]]}}}. */
+   *  spellEffects:{spell id: {others, list:[[effect, low, high, duration s, range, area ft]]}},
+   *  spellBolts:{spell id: {effect, speed: units per second, rgb:[r, g, b], model: the bolt's static id}}}. */
   readScene(tb){
     const actors={}, rows=(tb.actors||[]).map(([id,tag,has])=>(actors[id]={tag, items:[], stats:has? [] : null}));
     for(const [row,item,n] of tb.actor_items||[]) rows[row].items.push([item,n]);
@@ -1684,12 +2038,34 @@ const WgScripts={
     // A Cast's spells: {id: {others, list:[[effect, low, high, duration, range, area in feet]]}} (`castSpell`).
     const spellEffects={};
     for(const [k,e,lo,hi,dur,range,others,area] of tb.spell_effects||[]) (spellEffects[k]=spellEffects[k]||{others, list:[]}).list.push([e, lo, hi, dur, range, area|0]);
+    // A Cast's bolts: {spell id: {effect, speed, rgb, model}} (`launchBolt`). The speed is the effect's MGEF speed times
+    // fTargetSpellMaxSpeed's 1000 (the table carries it in thousandths of the multiplier, which is units per second).
+    const spellBolts={};
+    for(const [k,e,milli,r,g,b,model] of tb.spell_bolts||[]) spellBolts[k]={effect:e, speed:milli, rgb:[r,g,b], model:String(model||'')};
     // Wraithguard: the AI ratings, [hello, fight, flee, alarm] (77_wg_ai.js).
     for(const [row,h,f,fl,al] of tb.actor_rates||[]) if(rows[row]) rows[row].rates=[h,f,fl,al];
     // Its own AI packages, in order: [kind, args] (MWScript's Ai* arguments, `|` between).
     for(const [row,kind,args] of tb.actor_packages||[]) if(rows[row]) (rows[row].packages=rows[row].packages||[]).push([kind, String(args).split('|')]);
+    /* What each fights with (80_wg_combat.js; cs-ghidra/r10.md, r38.md): `fighter` {creature, weaponShield, combat, attrs:[the
+       eight], attacks:[[least, most] x3]}; an NPC's 27 skills; `gear` {weapon (the auto-equip pass's, '' none), ar (its armor
+       rating), shield}; `weapons` {id: {kind, attack:[six], speed, reach, weight}}. */
+    for(const r of tb.actor_fight||[]){
+      const [row, cr, ws, combat]=r;
+      if(rows[row]) rows[row].fighter={creature:!!cr, weaponShield:!!ws, combat, attrs:r.slice(4, 12), attacks:[[r[12], r[13]], [r[14], r[15]], [r[16], r[17]]]};
+    }
+    for(const r of tb.actor_skills||[]) if(rows[r[0]]) rows[r[0]].skills=r.slice(1, 28);
+    for(const [row, weapon, ar, shield, ammo, count] of tb.actor_gear||[]) if(rows[row]) rows[row].gear={weapon:String(weapon||''), ar:+ar||0, shield:!!shield, ammo:String(ammo||''), ammoCount:count|0};
+    const weapons={};
+    for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0};
+    // Each worn armor piece {slot, rating at full condition, health}; what each casts; the spells and their effects.
+    for(const [row, slot, rating, health] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push({slot, rating:+rating||0, health:health|0});
+    for(const [row, k] of tb.actor_spells||[]) if(rows[row]) (rows[row].spells=rows[row].spells||[]).push(k);
+    const spellDefs={}, mgefInfo={};
+    for(const [k, kind, cost, flags] of tb.spells||[]) spellDefs[k]={kind, cost, flags, effects:[]};
+    for(const [k, e, attr, range, area, dur, lo, hi] of tb.spell_all||[]) if(spellDefs[k]) spellDefs[k].effects.push([e, attr, range, area, dur, lo, hi]);
+    for(const [e, school, flags, base, speed] of tb.mgef_info||[]) mgefInfo[e]={school, flags, base:+base||0, speed:+speed||1};
     return {objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects};
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -1716,6 +2092,10 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.itemWeights||{})) this.itemWeights.set(id, x);
     for(const [id, x] of Object.entries(got.abilityConsts||{})) this.abilityConsts.set(id, x);
     for(const [id, x] of Object.entries(got.spellEffects||{})) this.spellEffects.set(id, x);
+    for(const [id, x] of Object.entries(got.spellBolts||{})) this.spellBolts.set(id, x);
+    for(const [id, x] of Object.entries(got.weapons||{})) this.weapons.set(id, x);
+    for(const [id, x] of Object.entries(got.spellDefs||{})) this.spellDefs.set(id, x);
+    for(const [id, x] of Object.entries(got.mgefInfo||{})) this.mgefInfo.set(+id, x);
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -1737,35 +2117,115 @@ const WgScripts={
     // kept until it is (`keepLive`).
     if(!(App._liveRefs && App._liveRefs.has(key))){ (this._warmWant=this._warmWant||new Set()).add(key); return; }
     (this._warmList=this._warmList||[]).push(key);
+    // The wait is counted from here, not from when the AI took it up: a big scene is some time becoming live, and a
+    // minute that ran out before the queue had begun left every actor to glide (the recording of Seyda Neen).
+    W.set(key, performance.now());
+    // A walk of its model is already built, at some rate: it starts on that (`loop`'s stand-in) rather than waiting
+    // for its own, which is built meanwhile.
+    const st=(this._warmStats=this._warmStats||{n:0, rates:new Set(), standIns:0, t0:performance.now()});
+    if(!st.t0) st.t0=performance.now();
+    st.n++;
+    this.releaseStandIns(this.modelOfKey(key), key);
     // Three at a time (the engine builds each walk mesh; one at a time, the last of a town's
-    // people waited out all the others').
+    // people waited out all the others'), the nearest to the player first.
     this._warmBusy=this._warmBusy|0;
-    while(this._warmBusy<3 && this._warmList.length){
+    while(this._warmBusy<this.WARM_PARALLEL && this._warmList.length){
       this._warmBusy++;
       const next=async()=>{
-        const k=this._warmList.shift();
-        if(k==null){ this._warmBusy--; return; }
+        const k=this.nextWarm();
+        if(k==null){
+          this._warmBusy--;
+          if(!this._warmBusy) this.warmDone();
+          return;
+        }
         try{
           if(this.on){
             // The very mesh its walk will be: at its pace against the walk's velocity (77_wg_ai.js `playRate`).
-            const A=this.actors.get(k), model=this.modelOfKey(k);
+            const A=this.actors.get(k), model=this.modelOfKey(k), t0=performance.now();
+            (this._warmBuilding=this._warmBuilding||new Map()).set(k, t0);
             await this.groupsOf(model);
             const pace=(A && typeof WgAI==='object')? WgAI.speeds(A).walk : 0;
-            const rate=typeof WgAI==='object'? WgAI.playRate(model, 'WalkForward', pace) : 1;
-            await previewWarmActor(k, 'WalkForward@0'+(rate!==1? '*'+rate : ''));
+            const rate=typeof WgAI==='object'? WgAI.playRate(model, 'WalkForward', pace, WgAI.stretch(k)) : 1;
+            st.rates.add(rate);
+            const ok=await previewWarmActor(k, 'WalkForward@0'+(rate!==1? '*'+rate : ''));
+            if(ok && typeof WgAI==='object'){ WgAI.markBuilt(model, 'WalkForward', rate); this.releaseStandIns(model); }
+            this._warmBuilding.delete(k);
+            (st.times=st.times||[]).push([A && A.id || k, performance.now()-t0, !!ok]);
+            this.warmProgress(st);
           }
         }catch(_){ }
+        if(this._warmBuilding) this._warmBuilding.delete(k);
         this._warming.delete(k);
         return next();
       };
       next();
     }
   },
-  /** Whether `key` still waits for its walk mesh (`warm`): held where it stands, a minute at most. */
+  /** Every actor waiting for a walk mesh of `model` is let go (`warming`) once one of that model is built: it walks on the
+   *  nearest rate built (`WgAI.standIn`), its own is built after. `only`: just that actor. Counted for `warmDone`. */
+  releaseStandIns(model, only){
+    if(!model || typeof WgAI!=='object' || !WgAI.builtRates(model, 'WalkForward').size) return;
+    const W=this._warming; if(!W) return;
+    const st=this._warmStats;
+    for(const k of [...W.keys()]){
+      if((only && k!==only) || this.modelOfKey(k)!==model) continue;
+      W.delete(k); if(st) st.standIns++;
+    }
+  },
+  WARM_PARALLEL:6,   // walk meshes built at once: a burst of ~30 on demand was built in about 10 s, so the engine takes more than the three this was
+  WARM_RANGE:3000,   // an actor farther from the camera than this is not held for its walk mesh: it cannot be seen glide
+  /** While the queue works, a line every 10 seconds: how many are built, how long they take, the slowest. */
+  warmProgress(st){
+    const now=performance.now();
+    if(st.said && now-st.said<10000) return;
+    if(!this._warmList.length && !this._warmBusy) return;
+    st.said=now;
+    const t=st.times||[], ms=t.map(x=>x[1]), avg=ms.length? ms.reduce((a, b)=>a+b, 0)/ms.length : 0, worst=t.reduce((a, b)=>b[1]>(a? a[1] : -1)? b : a, null);
+    this.say('', 'do', 'AI: walk meshes: '+t.length+' of '+st.n+' built, '+this._warmList.length+' waiting, '+(this._warmBuilding? this._warmBuilding.size : 0)+' building (each takes '
+      +Math.round(avg/100)/10+' s on average'+(worst? ', the slowest '+Math.round(worst[1]/100)/10+' s: '+worst[0] : '')+')');
+  },
+  /** Where `key` stands for its walk mesh, for the Actor info: building (how long), queued (how many wait), not live yet. */
+  warmState(key){
+    const b=this._warmBuilding && this._warmBuilding.get(key);
+    if(b!=null) return 'building for '+Math.round((performance.now()-b)/100)/10+' s';
+    if(this._warmList && this._warmList.includes(key)) return 'queued, '+this._warmList.length+' waiting';
+    if(this._warmWant && this._warmWant.has(key)) return 'not drawn live yet';
+    return null;
+  },
+  /** The next actor to warm: the nearest to the player (the camera's spot) of those waiting. */
+  nextWarm(){
+    const L=this._warmList; if(!L || !L.length) return null;
+    let at=0;
+    if(L.length>1){
+      const me=this.posOf({player:true}); let best=Infinity;
+      L.forEach((k, i)=>{
+        const A=this.actors.get(k), p=A && A.t? this.posOf(A.t) : null;
+        const d=p? (p[0]-me[0])**2+(p[1]-me[1])**2 : Infinity;
+        if(d<best){ best=d; at=i; }
+      });
+    }
+    return L.splice(at, 1)[0];
+  },
+  /** The queue emptied: said once, with what it took - how many actors, how many distinct rates (each a mesh built),
+   *  how many started on another actor's rate while their own was built. */
+  warmDone(){
+    const st=this._warmStats; this._warmStats=null;
+    if(!st || !st.n) return;
+    this.say('', 'do', 'AI: walk meshes ready for '+st.n+' actor'+(st.n===1? '' : 's')+': '+st.rates.size+' distinct rate'+(st.rates.size===1? '' : 's')
+      +(st.standIns? ', '+st.standIns+' started on a neighbouring rate while their own was built' : '')+', in '+Math.round((performance.now()-st.t0)/100)/10+' s');
+  },
+  /** Whether `key` still waits for its walk mesh (`warm`): held where it stands, a minute at most from its place in the
+   *  queue, and only while within `WARM_RANGE` of the camera. */
   warming(key){
     const W=this._warming, t=W && W.get(key);
     if(t==null) return false;
     if(performance.now()-t>60000){ W.delete(key); return false; }
+    // One too far to be seen is not held: it may glide where nobody looks (its mesh is built all the same).
+    const A=this.actors.get(key);
+    if(A && A.t){
+      const me=this.posOf({player:true}), p=this.posOf(A.t);
+      if(Math.hypot(p[0]-me[0], p[1]-me[1])>this.WARM_RANGE) return false;
+    }
     return true;
   },
   /** The current scene's references to what is known of them: an instance for each scripted
@@ -1852,10 +2312,10 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

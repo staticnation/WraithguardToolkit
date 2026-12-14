@@ -169,6 +169,10 @@ see, never a plugin.
     walks.
   - ForceGreeting opens the dialogue rehearsal, and a Lua mod's windows are drawn over the
     view.
+  - A script's `Cast` with a Target-range effect launches a bolt, drawn as the spell's own
+    bolt effect: its Self and Touch effects land at the release, its Target effects where the bolt
+    ends. It can hit an actor in the way instead of the one it was aimed at, stop at a wall or an
+    object, or miss when the target steps aside, and the log says which.
   - **OpenMW folder…** points it at your install's LuaJIT and built-in scripts (`I.AI`,
     `I.Combat`, `I.UI`, music, activation).
   - Ctrl+click an object to activate it.

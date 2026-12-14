@@ -122,6 +122,24 @@ module.exports = async (t) => {
   S._dt = 0.1; call(box, 'moveworld', [W('z'), N(50)]); call(box, 'moveworld', [W('x'), N(50)]);
   const bp = S.posOf(box);
   t.ok(Math.abs(bp[2] - 150.1) < 1e-9 && Math.abs(bp[0] - 5) < 1e-9, 'MoveWorld Z 50 at dt 0.1: +50.1 in one frame; X: +5 ' + bp);
+  // r37 (cs-ghidra/r37.md 1): SayDone is false while the reference's voice plays (it read the wrong key: always
+  // true); StopSound stops the named sound, and also every voice and one-shot playing on that reference.
+  const f = (self, name, args) => S.fn({ name, args: args || [] }, { run: { script: 'r37', locals: new Map() }, self });
+  const Q = v => ({ k: 'str', v });
+  call(guard, 'say', [Q('vo\\d\\m\\hlo_dm001.mp3'), Q('Hello')]);
+  t.ok(f(guard, 'saydone') === 0, 'SayDone while it speaks: 0');
+  call(guard, 'playsound3d', [Q('Door Open')]);
+  t.ok(f(guard, 'getsoundplaying', [Q('Door Open')]) === 1, 'a one-shot plays');
+  call(box, 'playsound3d', [Q('Door Open')]);
+  call(guard, 'stopsound', [Q('Some Other Sound')]);
+  t.ok(f(guard, 'saydone') === 1 && f(guard, 'getsoundplaying', [Q('Door Open')]) === 0, 'StopSound of another sound: its voice and one-shots stop too (SayDone 1)');
+  t.ok(f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'another reference\'s sound plays on');
+  // PlayGroup and LoopGroup: the unpatched game's first slot alone, the lower body (r37.md 1): mask 1.
+  const plays = []; const realPlay = S.playAnim;
+  S.playAnim = (key, group, loops, speed, by, o) => { plays.push([key, group, by, o && o.mask]); return null; };
+  call(guard, 'playgroup', [W('idle3'), N(1)]); call(guard, 'loopgroup', [W('idle4'), N(2), N(1)]);
+  S.playAnim = realPlay;
+  t.ok(plays.length === 2 && plays.every(p => p[3] === 1), 'PlayGroup and LoopGroup on the lower body: ' + JSON.stringify(plays));
   S.globalRun.clear(); S.frame = realFrame;
   S.frame(0.016);
   t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');

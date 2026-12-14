@@ -146,6 +146,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `89_wg_luadeps.js` | 8 KB | The Lua mods check's missing dependencies found in the setup, turned on through the Load order page, or searched for on Nexus. |
 | `90_wg_jobs.js` | 9 KB | The jobs panel: the long commands seen as they go through the engine, with how long, how far, Cancel and Open folder. |
 | `91_wg_animsound.js` | 5 KB | The sounds an actor's animation plays from its group's `Sound:` and `SoundGen:` text keys, as Morrowind.exe fires them: footsteps by key time, NPCs' Left and Right as the Foot ids, a creature's SNDG sound. |
+| `92_wg_combat.js` | 14 KB | A melee fight as the unpatched Morrowind.exe runs it (cs-ghidra/r10.md, r38.md): reach, approach, when and how hard to swing, the hit roll, the block, damage through armor, fatigue, knockdown, the stagger and death groups, and the swing's animation by its weapon group's text keys on the actor's pooled links. |
 | `11_events.js` | 125 KB | Wires every button, key and mouse event (WASD fly, orbit, picking). Loads last. |
 
 ## Engine commands (`src/cellviewer/commands.rs` and `commands/`: 166, and `pick.rs`: 2; 168 registered)
@@ -187,7 +188,7 @@ names a command that is not defined, or one is left unregistered.
 - **record**: `record_search` (records by id, best first)
 - **editor**: `editor_tags_bytes`, `editor_records`, `editor_rows`, `editor_actors`, `editor_cell_refs_bytes`, `editor_ref_names`, `editor_record_tag`, `editor_script_flowchart`, `editor_preview_patch`, `editor_open`, `editor_setup`, `editor_link`, `editor_land_link`
 - **htn**: `htn_deps`, `htn_read`, `htn_export` (Tools → HTN AI)
-- **lua**: `lua_scan`, `lua_chart`, `lua_scene`, `anim_groups`, `lua_run_start`, `lua_ui_font`, `lua_run_step`, `lua_run_stop`, `lua_deps`, `lua_check`, `lua_check_cancel`, `lua_find`, `lua_record`, `lua_settings_read`, `lua_settings_write`, `anim_blend_config`
+- **lua**: `lua_scan`, `lua_chart`, `lua_scene`, `anim_groups`, `anim_pool`, `lua_run_start`, `lua_ui_font`, `lua_run_step`, `lua_run_stop`, `lua_deps`, `lua_check`, `lua_check_cancel`, `lua_find`, `lua_record`, `lua_settings_read`, `lua_settings_write`, `anim_blend_config`
 - **scan**: `scan_cache_warm`
 - **loadorder**: `loadorder_drop_probe`, `loadorder_compute`, `loadorder_export`, `loadorder_preview_cfg`, `loadorder_rule_ages`, `loadorder_scan`, `loadorder_update_rules`, `loadorder_update_yml`, `loadorder_fetch_data_paths`, `loadorder_author`, `loadorder_plain_sort`, `loadorder_plain_write`, `loadorder_plain_restore_dates`, `loadorder_why`
 - **meshopt**: `meshopt_analyse`, `meshopt_write`, `meshopt_progress`
@@ -206,7 +207,7 @@ names a command that is not defined, or one is left unregistered.
 - **where**: `where_used`
 - **asset**: `asset_providers`
 - **game**: `game_settings`
-- **scene**: `scene_scripts`
+- **scene**: `scene_scripts`, `scene_bolt_ray`
 - **script**: `script_texts`, `script_writes` (each line that sets a variable)
 - **phys**: `phys_drop`
 - **dialogue**: `dialogue_state_from_save`

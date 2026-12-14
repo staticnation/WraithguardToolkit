@@ -79,6 +79,8 @@ pub struct World {
     /// An NPC's or creature's health, magicka and fatigue (NPDT), by lowercased id; an NPC
     /// whose stats the game works out (auto-calculated, the short NPDT) has none.
     pub actor_stats: HashMap<String, [i32; 10]>,
+    /// What an NPC or creature fights with beyond `actor_stats` (NPDT; cs-ghidra/r10.md, r38.md), by lowercased id.
+    pub actor_fight: HashMap<String, FightDef>,
     /// What an item weighs (the weight in its own data block: WPDT, AODT, CTDT, LHDT, MCDT,
     /// BKDT, ALDT, AADT, IRDT, LKDT, PBDT, RIDT), by lowercased id - an actor's burden
     /// (`scene_scripts`' `item_weights`; cs-ghidra/r16.md 4).
@@ -203,6 +205,12 @@ impl World {
                     None => self.actor_stats.remove(&k),
                 };
             }
+            for (k, v) in e.actor_fight {
+                match v {
+                    Some(d) => self.actor_fight.insert(k, d),
+                    None => self.actor_fight.remove(&k),
+                };
+            }
             for (k, v) in e.item_weights {
                 match v {
                     Some(d) => self.item_weights.insert(k, d),
@@ -287,6 +295,7 @@ struct Extras {
     globals: Vec<(String, Option<(String, char, f32)>)>,
     inventories: Vec<(String, Option<Vec<(String, i32)>>)>,
     actor_stats: Vec<(String, Option<[i32; 10]>)>,
+    actor_fight: Vec<(String, Option<FightDef>)>,
     item_weights: Vec<(String, Option<f32>)>,
     flyers: Vec<(String, bool)>,
     pathgrids: Vec<Pathgrid>,
@@ -360,6 +369,9 @@ fn extras_of(buf: &[u8]) -> Extras {
                 }
                 if let Some(x) = actor_stats(rec.tag, rec.body) {
                     e.actor_stats.push(x);
+                }
+                if let Some(x) = actor_fight(rec.tag, rec.body) {
+                    e.actor_fight.push(x);
                 }
             }
             b"CONT" => {
@@ -864,6 +876,64 @@ fn actor_stats(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<[i32; 10]>)>
     st.map(|v| (id.to_ascii_lowercase(), Some(v)))
 }
 
+/// What an NPC or creature fights with (cs-ghidra/r10.md, r38.md): its eight attributes (Strength, Intelligence,
+/// Willpower, Agility, Speed, Endurance, Personality, Luck), an NPC's 27 skills, a creature's combat skill, its three
+/// attacks (least, most) and whether it uses weapons and a shield (FLAG 0x4).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FightDef {
+    pub creature: bool,
+    pub attrs: [i32; 8],
+    pub skills: Option<[u8; 27]>,
+    pub combat: i32,
+    pub attacks: [[i32; 2]; 3],
+    pub weapon_shield: bool,
+}
+
+/// [`FightDef`] from an NPC's long NPDT (level, the attributes as bytes, the skills) or a creature's NPDT (type, level,
+/// the attributes as i32, health, magicka, fatigue, soul, combat, magic, stealth, the three attacks) and FLAG.
+/// An auto-calculated NPC (the short NPDT) has none.
+fn actor_fight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<FightDef>)> {
+    let mut id = String::new();
+    let mut f: Option<FightDef> = None;
+    let mut flag = 0u32;
+    for s in Subs::new(body) {
+        let d = s.data;
+        match &s.tag {
+            b"NAME" => id = cstring(d),
+            b"FLAG" if d.len() >= 4 => flag = u32::from_le_bytes([d[0], d[1], d[2], d[3]]),
+            b"NPDT" if &tag == b"NPC_" && d.len() >= 52 => {
+                let mut attrs = [0i32; 8];
+                for (i, a) in attrs.iter_mut().enumerate() {
+                    *a = d[2 + i] as i32;
+                }
+                let mut skills = [0u8; 27];
+                skills.copy_from_slice(&d[10..37]);
+                f = Some(FightDef { attrs, skills: Some(skills), ..Default::default() });
+            }
+            b"NPDT" if &tag == b"CREA" && d.len() >= 92 => {
+                let mut attrs = [0i32; 8];
+                for (i, a) in attrs.iter_mut().enumerate() {
+                    *a = i32le(d, 8 + 4 * i);
+                }
+                let attacks = [[i32le(d, 68), i32le(d, 72)], [i32le(d, 76), i32le(d, 80)], [i32le(d, 84), i32le(d, 88)]];
+                f = Some(FightDef { creature: true, attrs, combat: i32le(d, 56), attacks, ..Default::default() });
+            }
+            _ => {}
+        }
+    }
+    if id.is_empty() {
+        return None;
+    }
+    if deleted_of(body) {
+        return Some((id.to_ascii_lowercase(), None));
+    }
+    let f = f.map(|mut f| {
+        f.weapon_shield = f.creature && flag & 0x4 != 0;
+        f
+    });
+    f.map(|f| (id.to_ascii_lowercase(), Some(f)))
+}
+
 /// An NPC's or creature's own AI packages (AI_W, AI_T, AI_F, AI_E, AI_A), in record order,
 /// as `(kind, args)`: the args as MWScript's Ai* take them, `|` between them (an id may hold
 /// spaces), the Reset flag last -
@@ -1094,6 +1164,13 @@ mod wraithguard_world_tests {
         }
         let wolf = [sub(b"NAME", b"wolf\0"), sub(b"NPDT", &cdt)].concat();
         assert_eq!(super::actor_stats(*b"CREA", &wolf), Some(("wolf".into(), Some([30, 0, 0, 3, 40, 55, 45, 9, 70, -1]))));
+        // The fight sheet: the wolf's attributes, combat skill and attacks (as its NPDT above has them).
+        let wf = super::actor_fight(*b"CREA", &wolf).unwrap().1.unwrap();
+        assert!(wf.creature && wf.skills.is_none() && wf.combat == 45 && !wf.weapon_shield, "{wf:?}");
+        assert_eq!(wf.attrs[0], 40);
+        let fg = super::actor_fight(*b"NPC_", &npc).unwrap().1.unwrap();
+        assert!(!fg.creature && fg.skills.is_some(), "{fg:?}");
+        assert_eq!(super::actor_fight(*b"NPC_", &auto), None, "an auto-calculated NPC: none");
     }
 
     #[test]

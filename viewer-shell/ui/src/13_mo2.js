@@ -60,6 +60,26 @@ function wgSetupWords(kind){ return kind==='mo2'? 'an MO2 install' : kind==='van
 /** The setup's name for an install opened (`setupSpec` the other way). */
 function setupName(kind, path, profile){ return kind==='mo2'? 'mo2:'+path+(profile? '|'+profile : '') : String(path||''); }
 
+/* Connecting again to the install that is already open (the Editor's "read the load order again", the Load order
+   page's preview of its own lists). `openInstall` stands the cell side down first (`unloadForSwitch`: the cell
+   controls hidden, the cell forgotten) and the start puts it back after its own connect (`openWraithguardSetup`),
+   so a reconnect does the same, on the cell that was open: without it the Cell section stays empty. `opts.picker`:
+   open the cell picker when no cell was open (the map is where the person is going); the Editor leaves it, its
+   page is in front. Answers what `openInstall` does. */
+async function reopenInstall(kind, path, profile, plugins, cfgOverride, opts){
+  const was=App.cellSel;
+  const r=await openInstall(kind, path, profile, plugins, cfgOverride);
+  if(!r) return r;
+  try{
+    if(typeof WgCoverage==='object') WgCoverage.load();
+    const ms=$('#pvMode');
+    if(ms){ ms.value='cell'; if(ms.onchange) ms.onchange(); }
+    if(was && typeof syncCellButton==='function' && typeof schedulePreview==='function'){ App.cellSel=was; syncCellButton(); schedulePreview(); }
+    else if(opts && opts.picker && typeof openCellPicker==='function') openCellPicker();
+  }catch(_){ }
+  return r;
+}
+
 async function openInstall(kind, path, profile, plugins, cfgOverride){
   /* The load order is Wraithguard's (its sort lists, written as the cfg this opens), so
      there is nothing to choose here: `plugins` is the whole of it - or, for the mesh

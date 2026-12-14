@@ -2198,8 +2198,16 @@ fn extra_of(bcx: &Option<Vec<String>>) -> viewcore::img::Extra {
 fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(Vec<u8>, Vec<String>), String> {
     /* Wraithguard: an NPC, assembled from its skeleton, body parts and what it wears
        (`viewcore::npc`). The page asks for it by `__npc/<id>`. */
-    if let Some((id, opts)) = viewcore::npc::npc_request(path) {
+    if let Some((id, mut opts)) = viewcore::npc::npc_request(path) {
         let w = w.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+        // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an auto-calculated NPC (no skills):
+        // the mesh's own pick.
+        if let Some(npc) = w.npc.npcs.get(&id.to_ascii_lowercase()) {
+            let items: Vec<(String, i32)> = npc.items.iter().map(|(n, i)| (i.clone(), *n)).collect();
+            if npc.skills.is_some() {
+                opts.worn = Some(worn_items(w, &EquipRules::new(w), npc, &items).into_iter().map(str::to_string).collect());
+            }
+        }
         let a = viewcore::npc::assemble(&w.npc, v, id, opts)
             .ok_or_else(|| viewcore::msg!("eng.not_in_load_order", path = path))?;
         /* A carried torch's light rides where a lamp's does: its point as the attach
@@ -3622,7 +3630,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 24] = [
+const AI_GMSTS: [&str; 49] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3648,6 +3656,32 @@ const AI_GMSTS: [&str; 24] = [
     "fMaxHeadTrackDistance",
     "fInteriorHeadTrackMult",
     "fSwimHeightScale",
+    // A fight (92_wg_combat.js; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults are the page's.
+    "fFatigueBase",
+    "fFatigueMult",
+    "fCombatKODamageMult",
+    "fCombatArmorMinMult",
+    "fHandtoHandHealthPer",
+    "fFatigueAttackBase",
+    "fFatigueAttackMult",
+    "fWeaponFatigueMult",
+    "fKnockDownMult",
+    "iKnockDownOddsBase",
+    "iKnockDownOddsMult",
+    "fCombatDistance",
+    "fHandToHandReach",
+    "fCombatDelayNPC",
+    "fCombatDelayCreature",
+    "fSwingBlockBase",
+    "fSwingBlockMult",
+    "iBlockMinChance",
+    "iBlockMaxChance",
+    "fFatigueBlockBase",
+    "fFatigueBlockMult",
+    "fWeaponFatigueBlockMult",
+    "fFatigueReturnBase",
+    "fFatigueReturnMult",
+    "fEndFatigueMult",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
@@ -3757,6 +3791,7 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
         }
     }
     actor_body_tables(&w, &actors, &mut tb);
+    actor_fight_tables(&w, &actors, &mut tb);
     /* Wraithguard: the AI ratings, `actor_rates` `uuuuu` (row; hello, fight, flee, alarm), for
        the Preview's AI (77_wg_ai.js): an auto-calculated NPC has them too. */
     let rated: Vec<(usize, &[u8; 4])> = actors.iter().enumerate().filter_map(|(i, a)| w.ai_rates.get(&a.0).map(|r| (i, r))).collect();
@@ -3773,6 +3808,149 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
         tb.u(*row as u64).s(kind).s(args);
     }
     Ok(tauri::ipc::Response::new(tb.done()))
+}
+
+/// The armor slots' shares of an actor's armor rating (cs-ghidra/r10.md, r38.md 3): by `Worn::armor`'s index, helmet,
+/// cuirass, the pauldrons, greaves, boots, the gauntlets (a bracer in its gauntlet's), shield.
+const ARMOR_SHARE: [f32; 9] = [0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1];
+
+/// An NPC's armor rating as the game works it out (r10.md, r38.md 3: the total, not the slot hit): each slot's share of
+/// what is worn there (its rating against the NPC's skill for its weight class, as the auto-equip pass rates it, at full
+/// condition) or, bare, of Unarmored squared x fUnarmoredBase1 x fUnarmoredBase2.
+fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
+    let u = skills[17] as f32;
+    let bare = u * u * rules.unarmored[0] * rules.unarmored[1];
+    worn.armor.iter().zip(ARMOR_SHARE).map(|(a, w)| w * a.map_or(bare, |a| a.0)).sum()
+}
+
+/// `scene_scripts`' tables for the Preview's fights (cs-ghidra/r10.md, r38.md; `80_wg_combat.js`):
+/// - `actor_fight` `uuui` + 8 `i` + 6 `i`: row, a creature (1), uses weapons and a shield (a creature's FLAG 0x4), its
+///   combat skill (a creature's), the eight attributes, a creature's three attacks (least, most);
+/// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (none for an auto-calculated NPC);
+/// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
+///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
+/// - `weapons` `suuuuuuudddi`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
+///   reach, weight, condition at its best;
+/// - `actor_armor` `uudi`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
+///   condition, and its condition at its best (wear, r39.md 4);
+/// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
+/// - `spells` `siii` and `spell_all` `siiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
+///   attribute, range, area, duration, least, most);
+/// - `mgef_info` `iiidd`: each effect those spells have: id, school, flags, base cost, bolt speed (r39.md 3).
+fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
+    let rows: Vec<(usize, &viewcore::world::FightDef)> = actors.iter().enumerate().filter_map(|(i, a)| w.actor_fight.get(&a.0).map(|f| (i, f))).collect();
+    tb.table("actor_fight", "uuuiiiiiiiiiiiiiii", rows.len());
+    for (row, f) in &rows {
+        tb.u(*row as u64).u(f.creature as u64).u(f.weapon_shield as u64).i(f.combat as i64);
+        for a in f.attrs {
+            tb.i(a as i64);
+        }
+        for [lo, hi] in f.attacks {
+            tb.i(lo as i64).i(hi as i64);
+        }
+    }
+    let skilled: Vec<(usize, &[u8; 27])> = rows.iter().filter_map(|(i, f)| f.skills.as_ref().map(|s| (*i, s))).collect();
+    tb.table("actor_skills", &format!("u{}", "u".repeat(27)), skilled.len());
+    for (row, sk) in &skilled {
+        tb.u(*row as u64);
+        for v in sk.iter() {
+            tb.u(*v as u64);
+        }
+    }
+    let rules = EquipRules::new(w);
+    let mut gear: Vec<(usize, String, f32, bool, String, i32)> = Vec::new();
+    for (row, a) in actors.iter().enumerate() {
+        if a.1 != "NPC_" {
+            continue;
+        }
+        let Some(npc) = w.npc.npcs.get(&a.0) else { continue };
+        let Some(skills) = npc.skills.as_ref() else { continue };
+        let Some(worn) = auto_equip(w, &rules, npc, a.3) else { continue };
+        let ammo = worn.ammo.unwrap_or("").to_ascii_lowercase();
+        let count: i32 = a.3.iter().filter(|(i, _)| !ammo.is_empty() && i.eq_ignore_ascii_case(&ammo)).map(|(_, n)| n.abs()).sum();
+        gear.push((row, worn.weapon.unwrap_or("").to_ascii_lowercase(), armor_rating(&rules, &worn, skills), worn.armor[8].is_some(), ammo, count));
+    }
+    tb.table("actor_gear", "usdusi", gear.len());
+    for (row, weapon, ar, shield, ammo, count) in &gear {
+        tb.u(*row as u64).s(weapon).d(*ar as f64).u(*shield as u64).s(ammo).i(*count as i64);
+    }
+    let mut ids: Vec<&String> = gear.iter().flat_map(|g| [&g.1, &g.4]).filter(|x| !x.is_empty()).collect();
+    ids.sort();
+    ids.dedup();
+    let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
+    tb.table("weapons", "suuuuuuudddi", defs.len());
+    for (id, d) in &defs {
+        tb.s(id).u(d.kind as u64);
+        for v in d.attack {
+            tb.u(v as u64);
+        }
+        tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64);
+    }
+    // Each worn armor piece: its rating at full condition and its best condition (wear and its rating by condition).
+    let mut pieces: Vec<(usize, usize, f32, i32)> = Vec::new();
+    for (row, a) in actors.iter().enumerate() {
+        if a.1 != "NPC_" {
+            continue;
+        }
+        let Some(npc) = w.npc.npcs.get(&a.0) else { continue };
+        if npc.skills.is_none() {
+            continue;
+        }
+        let Some(worn) = auto_equip(w, &rules, npc, a.3) else { continue };
+        for (slot, piece) in worn.armor.iter().enumerate() {
+            if let Some((rating, id)) = piece {
+                let health = w.npc.wear.get(&id.to_ascii_lowercase()).map_or(0, |d| d.health);
+                pieces.push((row, slot, *rating, health));
+            }
+        }
+    }
+    tb.table("actor_armor", "uudi", pieces.len());
+    for (row, slot, rating, health) in &pieces {
+        tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64);
+    }
+    // What each can cast (r39.md 3): an NPC's own spells, a creature's; spells (0) and powers (5).
+    let mut cast: Vec<(usize, String)> = Vec::new();
+    for (row, a) in actors.iter().enumerate() {
+        let list: Vec<&String> = match a.1.as_str() {
+            "NPC_" => w.npc.npcs.get(&a.0).map(|n| n.spells.iter().collect()).unwrap_or_default(),
+            "CREA" => w.npc.creature_spells.get(&a.0).map(|v| v.iter().collect()).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        for k in list {
+            let k = k.to_ascii_lowercase();
+            if w.npc.spells.get(&k).is_some_and(|d| matches!(d.kind, 0 | 5)) && !cast.iter().any(|c| c.0 == row && c.1 == k) {
+                cast.push((row, k));
+            }
+        }
+    }
+    tb.table("actor_spells", "us", cast.len());
+    for (row, k) in &cast {
+        tb.u(*row as u64).s(k);
+    }
+    let mut ks: Vec<&String> = cast.iter().map(|c| &c.1).collect();
+    ks.sort();
+    ks.dedup();
+    let defs: Vec<(&String, &viewcore::npc::SpellDef)> = ks.into_iter().filter_map(|k| w.npc.spells.get(k).map(|d| (k, d))).collect();
+    tb.table("spells", "siii", defs.len());
+    for (k, d) in &defs {
+        tb.s(k).i(d.kind as i64).i(d.cost as i64).i(d.flags as i64);
+    }
+    let n: usize = defs.iter().map(|(_, d)| d.effects.len()).sum();
+    tb.table("spell_all", "siiiiiii", n);
+    let mut fx: Vec<i32> = Vec::new();
+    for (k, d) in &defs {
+        for [id, _skill, attr, range, area, dur, lo, hi] in &d.effects {
+            tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64);
+            fx.push(*id);
+        }
+    }
+    fx.sort();
+    fx.dedup();
+    let known: Vec<(i32, &viewcore::npc::Bolt)> = fx.iter().filter_map(|e| w.npc.mgef.get(e).map(|b| (*e, b))).collect();
+    tb.table("mgef_info", "iiidd", known.len());
+    for (e, b) in &known {
+        tb.i(*e as i64).i(b.school as i64).i(b.flags as i64).d(b.base_cost as f64).d(b.speed as f64);
+    }
 }
 
 /// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
@@ -3849,6 +4027,31 @@ fn boots_class(w: &World, rules: &EquipRules, item: &str) -> u8 {
 struct Worn<'a> {
     armor: [Option<(f32, &'a str)>; 9],
     cloth: [Option<(i32, &'a str)>; 10],
+    /// The second ring (the first is `cloth[8]`): the game wears two (r37.md 3).
+    ring2: Option<(i32, &'a str)>,
+    /// The weapon the pass equips (r37.md 3), if any.
+    weapon: Option<&'a str>,
+    /// Its ammunition (r39.md 2): for a bow the arrows, for a crossbow the bolts, of the highest chop maximum; a thrown
+    /// weapon is its own.
+    ammo: Option<&'a str>,
+}
+
+/// The six weapon skills the auto-equip tries in turn, in the exe's order (r37.md 3): Long Blade, Axe, Spear, Short Blade,
+/// Marksman, Blunt Weapon (skill numbers).
+const WEAPON_SKILLS: [usize; 6] = [5, 6, 7, 22, 23, 4];
+
+/// The skill a weapon type uses (WPDT's type): short blade 0; long blade 1, 2; blunt 3 to 5; spear 6; axe 7, 8; bow,
+/// crossbow and thrown 9 to 11 Marksman. Arrows and bolts (12, 13): none.
+fn weapon_skill(kind: u32) -> Option<usize> {
+    Some(match kind {
+        0 => 22,
+        1 | 2 => 5,
+        3..=5 => 4,
+        6 => 7,
+        7 | 8 => 6,
+        9..=11 => 23,
+        _ => return None,
+    })
 }
 
 /// The game's auto-equip pass (FUN_004d9a20, cs-ghidra/r27.md 2): the NPC's inventory in order,
@@ -3858,8 +4061,13 @@ struct Worn<'a> {
 ///   A tie keeps the first.
 /// - Clothing competes only within its slot, by value, strictly greater.
 /// - Boots and shoes unequip each other, as do a gauntlet and the glove on its hand.
-/// - A beast race skips armor with Head or Foot parts and clothing with Foot parts (a piece
-///   that lists no parts, by its type: helmet, boots, shoes).
+/// - A beast race skips armor with a Head part (0) or a foot part (15, 16) and clothing with a foot part; a piece that
+///   lists no parts passes, and hair does not count (r37.md 3).
+/// - Two rings: a third replaces the first when it is worth more (r37.md 3: medium).
+/// - Then a weapon (r37.md 3): of the six weapon skills, the NPC's highest unused one above 0 (a tie to the earlier in
+///   `WEAPON_SKILLS`), and of its weapons of that skill the one with the highest attack maximum (a tie to the later in
+///   the inventory); none of that skill, the next skill. A weapon in both hands, a bow or a crossbow takes the shield
+///   off. Lights are not this pass's.
 ///
 /// `None` for an NPC with no skills in its record (auto-calculated: the game works them out from
 /// its class and level, which is not done here).
@@ -3882,8 +4090,8 @@ fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
                 9 | 10 => d.kind as usize - 3,
                 _ => continue,
             };
-            // Part references: 0 head, 1 hair; 15 and 16 the feet.
-            if beast && (has(d, &[0, 1, 15, 16]) || (d.parts.is_empty() && matches!(d.kind, 0 | 5))) {
+            // Part references: 0 head; 15 and 16 the feet (hair does not count, a piece with no parts passes).
+            if beast && has(d, &[0, 15, 16]) {
                 continue;
             }
             let weight = w.item_weights.get(&item.to_ascii_lowercase()).copied().unwrap_or(0.0);
@@ -3899,7 +4107,12 @@ fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
             }
         } else if d.clothing && d.kind <= 9 {
             let kind = d.kind as usize;
-            if beast && (has(d, &[15, 16]) || (d.parts.is_empty() && kind == 1)) {
+            if beast && has(d, &[15, 16]) {
+                continue;
+            }
+            // A second ring goes on beside the first; a third replaces the first when it is worth more.
+            if kind == 8 && worn.cloth[8].is_some() && worn.ring2.is_none() {
+                worn.ring2 = Some((d.rank, item));
                 continue;
             }
             if worn.cloth[kind].map(|v| d.rank > v.0).unwrap_or(true) {
@@ -3911,6 +4124,60 @@ fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
                     _ => {}
                 }
             }
+        }
+    }
+    // The weapon.
+    let mut tried: Vec<usize> = Vec::new();
+    for _ in 0..WEAPON_SKILLS.len() {
+        // The highest unused weapon skill above 0; a tie to the earlier in the exe's order.
+        let mut pick: Option<usize> = None;
+        for &k in &WEAPON_SKILLS {
+            if !tried.contains(&k) && skills[k] > 0 && pick.is_none_or(|p| skills[k] > skills[p]) {
+                pick = Some(k);
+            }
+        }
+        let Some(skill) = pick else { break };
+        tried.push(skill);
+        let mut best: Option<(u8, &str)> = None;
+        for (item, count) in items {
+            if *count == 0 {
+                continue;
+            }
+            let Some(item) = viewcore::npc::level_item(&w.npc, item, npc.level) else { continue };
+            let Some(d) = w.npc.wear.get(&item.to_ascii_lowercase()).filter(|d| d.weapon) else { continue };
+            if weapon_skill(d.kind) == Some(skill) && best.is_none_or(|b| d.attack_max() >= b.0) {
+                best = Some((d.attack_max(), item));
+            }
+        }
+        if let Some((_, item)) = best {
+            worn.weapon = Some(item);
+            // The ammunition for a bow (arrows, 12) or a crossbow (bolts, 13): the stack with the highest chop maximum
+            // (0x49b570, r39.md 2); a thrown weapon (11) is its own.
+            let kind = w.npc.wear.get(&item.to_ascii_lowercase()).map(|d| d.kind);
+            worn.ammo = match kind {
+                Some(11) => Some(item),
+                Some(k @ (9 | 10)) => {
+                    let want = if k == 9 { 12 } else { 13 };
+                    let mut best: Option<(u8, &str)> = None;
+                    for (a, count) in items {
+                        if *count == 0 {
+                            continue;
+                        }
+                        let Some(a) = viewcore::npc::level_item(&w.npc, a, npc.level) else { continue };
+                        if let Some(d) = w.npc.wear.get(&a.to_ascii_lowercase()).filter(|d| d.weapon && d.kind == want) {
+                            if best.is_none_or(|b| d.attack[1] > b.0) {
+                                best = Some((d.attack[1], a));
+                            }
+                        }
+                    }
+                    best.map(|b| b.1)
+                }
+                _ => None,
+            };
+            if w.npc.wear.get(&item.to_ascii_lowercase()).is_some_and(|d| d.two_handed()) {
+                worn.armor[8] = None; // the shield
+            }
+            break;
         }
     }
     Some(worn)
@@ -3949,8 +4216,7 @@ fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32, i32) {
 ///   leaves worn (`worn`: item ids), one per item, as the game applies it while equipped.
 ///
 /// The magnitude is the effect's low end (an ability's and an enchantment's effects are fixed in
-/// the base game). Not here: the effects of spells in force, and a worn weapon (the pass does not
-/// pick one).
+/// the base game). Not here: the effects of spells in force. The weapon the pass equips counts (r37.md 3).
 fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ((i32, i32, i32, i32), Vec<String>) {
     let mut seen = std::collections::HashSet::new();
     let mut abils = Vec::new();
@@ -3980,7 +4246,7 @@ fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
 /// The ids of the items an NPC's auto-equip pass leaves worn (none for one with no skills).
 fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcDef, items: &'a [(String, i32)]) -> Vec<&'a str> {
     match auto_equip(w, rules, npc, items) {
-        Some(x) => x.armor.iter().flatten().map(|a| a.1).chain(x.cloth.iter().flatten().map(|c| c.1)).collect(),
+        Some(x) => x.armor.iter().flatten().map(|a| a.1).chain(x.cloth.iter().flatten().map(|c| c.1)).chain(x.ring2.map(|r| r.1)).chain(x.weapon).collect(),
         None => Vec::new(),
     }
 }
@@ -4001,7 +4267,12 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// 1 Touch, 2 Target, the number of the spell's other effects the Preview does not work out, area
 /// in feet) is
 /// one row per Burden, Feather and Strength Fortify or Drain effect of every spell that is not
-/// an ability (for Cast and ExplodeSpell); spells with none of these are left out.
+/// an ability (for Cast and ExplodeSpell); spells with none of these are left out. `spell_bolts`
+/// `siiiiis` (spell id, the id of its first Target-range effect, that effect's MGEF speed in
+/// thousandths of `fTargetSpellMaxSpeed`'s multiplier, the effect's red, green and blue, the id of the
+/// static (BVFX) its bolt is: empty when the record names none) is one row per spell that has a Target
+/// effect, whichever its effects are (a Cast launches a bolt for it); an MGEF the data lacks gives speed
+/// 1000 and white.
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -4122,6 +4393,16 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (k, others, [id, _, low, high, dur, range, area]) in &spells {
         tb.s(k).i(*id as i64).i(*low as i64).i(*high as i64).i(*dur as i64).i(*range as i64).i(*others as i64).i(*area as i64);
     }
+    let mut bolts: Vec<(&String, i32)> = w.npc.spell_target.iter().filter_map(|(k, e)| e.map(|e| (k, e))).collect();
+    bolts.sort();
+    tb.table("spell_bolts", "siiiiis", bolts.len());
+    for (k, e) in &bolts {
+        let b = w.npc.mgef.get(e).cloned().unwrap_or(viewcore::npc::Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
+        // The speed is the average over all the spell's effects (cs-ghidra/r37.md 1); the look is its first Target effect's.
+        let speed = viewcore::npc::bolt_speed(w.npc.spell_fx.get(*k).map(Vec::as_slice).unwrap_or(&[*e]), &w.npc.mgef);
+        let milli = (speed * 1000.0).round() as i64;
+        tb.s(k).i(*e as i64).i(milli).i(b.rgb[0] as i64).i(b.rgb[1] as i64).i(b.rgb[2] as i64).s(&b.model);
+    }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
     for row in &flies {
@@ -4165,17 +4446,14 @@ fn script_texts(names: Vec<String>, state: State) -> Result<tauri::ipc::Response
 fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
     let world = { state.app().world.clone() };
-    let base_model = world.as_deref().map(|w| w.npc.models.xbaseanim.clone()).unwrap_or_else(|| viewcore::models::Models::default().xbaseanim);
     let mut out = serde_json::Map::new();
     for m in models {
-        let file = if viewcore::npc::npc_id_of(&m).is_some() { base_model.clone() } else { viewcore::anim::model_of(&m).to_string() };
-        // The model's animation sources (a Biped creature's: `xbase_anim` under its own `.kf`).
-        let kfs = if viewcore::npc::npc_id_of(&m).is_some() {
-            // An NPC: the base the settings name, with the `.kf` they name for it.
-            let models = world.as_deref().map(|w| w.npc.models.clone()).unwrap_or_default();
-            models.xbase_kf(&v, false, false).into_iter().collect()
+        // The model's animation sources (a Biped creature's: `xbase_anim` under its own `.kf`; an NPC's: the base for
+        // its race's kind and its sex, as its mesh is built and `anim_pool` sends them).
+        let kfs = if viewcore::npc::npc_id_of(&m).is_some() && world.is_none() {
+            viewcore::models::Models::default().xbase_kf(&v, false, false).into_iter().collect()
         } else {
-            anim_sources(&v, world.as_deref(), &file)
+            model_kfs(&v, world.as_deref(), &m)
         };
         let refs: Vec<&viewcore::nif::KfSequence> = kfs.iter().collect();
         // Each group's window and, fourth, how fast it carries the actor across the ground
@@ -4196,6 +4474,63 @@ fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
         out.insert(m, serde_json::Value::Array(list));
     }
     Ok(serde_json::Value::Object(out).to_string())
+}
+
+/// A model's animation sources, base first, as its mesh is built from them: an NPC's base for its race's kind and its
+/// sex (`xbase_anim`, the beast or female one), with the `.kf` beside its own model when it has one; anything else
+/// `anim_sources`' (a Biped creature's `xbase_anim` under its own `.kf`).
+fn model_kfs(v: &Vfs, w: Option<&World>, m: &str) -> Vec<viewcore::nif::KfSequence> {
+    let Some(id) = viewcore::npc::npc_id_of(m) else { return anim_sources(v, w, viewcore::anim::model_of(m)) };
+    let Some(w) = w else { return Vec::new() };
+    let npc = w.npc.npcs.get(&id.to_ascii_lowercase());
+    let beast = npc.and_then(|n| w.npc.races.get(&n.race.to_ascii_lowercase())).is_some_and(|r| r.beast);
+    let female = npc.is_some_and(|n| n.female);
+    let mut out: Vec<viewcore::nif::KfSequence> = w.npc.models.xbase_kf(v, beast, female).into_iter().collect();
+    if let Some(n) = npc.filter(|n| !n.model.is_empty()) {
+        let own = viewcore::world::x_twin(v, &n.model).and_then(|p| viewcore::world::kf_beside(v, &p));
+        out.extend(own);
+    }
+    out
+}
+
+/// Wraithguard: the groups an actor switches between in place (`ui/src/18_cellpreview.js` `WgAnimPool`), for each model
+/// asked about: `{model: {group: [length, {node (lower case): {rot, xyz, xyzOrder, trans, scale}}, [[time, key]...]]}}`,
+/// the third its own text keys (`"chop start"`, `"equip attach"`... lower case, the group's name taken off) from 0, as
+/// the attacks inside a weapon group are played by them (cs-ghidra/r38.md 2); each group's keys
+/// from 0, laid out as a whole-body play of it is (`viewcore::anim::group_tracks`: the windows, the fills, the root's
+/// travel taken off). A group no source has is left out. One copy per model in the page, however many actors use it:
+/// a mesh carries every bone's keys once per body part, so a mesh with every group would be many times the size.
+#[tauri::command(async)]
+fn anim_pool(models: Vec<String>, groups: Vec<String>, state: State) -> Result<String, String> {
+    let v = vfs_of(&state)?;
+    let world = { state.app().world.clone() };
+    let mut out = String::from("{");
+    for (i, m) in models.iter().enumerate() {
+        let kfs = model_kfs(&v, world.as_deref(), m);
+        let refs: Vec<&viewcore::nif::KfSequence> = kfs.iter().collect();
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&serde_json::to_string(m).unwrap_or_default());
+        out.push_str(":{");
+        let mut first = true;
+        for g in &groups {
+            let Some((len, tracks)) = viewcore::anim::group_tracks(&refs, g) else { continue };
+            if !first {
+                out.push(',');
+            }
+            first = false;
+            let nodes: Vec<String> = tracks
+                .iter()
+                .map(|t| format!("{}:{{{}}}", serde_json::to_string(&t.node.to_ascii_lowercase()).unwrap_or_default(), viewcore::preview::kf_data_members(&t.data)))
+                .collect();
+            let keys = serde_json::to_string(&viewcore::anim::group_keys(&refs, g)).unwrap_or_else(|_| "[]".into());
+            out.push_str(&format!("{}:[{},{{{}}},{}]", serde_json::to_string(&g.to_ascii_lowercase()).unwrap_or_default(), viewcore::toml::num(len), nodes.join(","), keys));
+        }
+        out.push('}');
+    }
+    out.push('}');
+    Ok(out)
 }
 
 /// Wraithguard: OpenMW's animation blending rules (the Preview's transitions between an actor's
@@ -4793,6 +5128,63 @@ fn lua_ui_font() -> Result<tauri::ipc::Response, String> {
     let r = LUA_RESOURCES.lock().map_err(|e| e.to_string())?.clone();
     let bytes = r.and_then(|r| std::fs::read(r.join("vfs").join("fonts").join("MysticCards.ttf")).ok()).unwrap_or_default();
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Wraithguard: where a spell's bolt first meets the scene (`73_wg_scripts.js` `wallAhead`). The page sends the
+/// segment (world units) and the few objects whose box it crosses - each key, model and the renderer's 3x4
+/// matrix - and the scene's `origin`; this places their collision (`collision_tris`) and casts against it and,
+/// outside, the land, the way `nearby.castRay` does but on a collider of its own: the Lua's (`COLLIDER`) exists
+/// only while OpenMW Lua runs. Actors are the page's (a cylinder each), the water is not hit. Answers
+/// `{"hit": false}` or `{"hit": true, "dist": units from the start, "key": the object's, null for the land}`.
+#[tauri::command(async)]
+fn scene_bolt_ray(args: String, state: State) -> Result<String, String> {
+    use serde_json::Value;
+    let v: Value = serde_json::from_str(&args).map_err(|e| format!("the bolt's ray did not read: {e}"))?;
+    let vec3 = |k: &str| -> Option<[f64; 3]> {
+        let a = v.get(k)?.as_array()?;
+        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+    };
+    let (a, b) = (vec3("a").ok_or("no start")?, vec3("b").ok_or("no end")?);
+    let origin = v.get("origin").and_then(Value::as_array).map_or([0.0, 0.0], |o| {
+        [o.first().and_then(Value::as_f64).unwrap_or(0.0) as f32, o.get(1).and_then(Value::as_f64).unwrap_or(0.0) as f32]
+    });
+    let exterior = v.get("exterior").and_then(Value::as_bool).unwrap_or(false);
+    let (vfs, world) = {
+        let app = state.app();
+        (app.vfs.clone(), app.world.clone())
+    };
+    let mut shapes = Vec::new();
+    if let Some(vfs) = vfs {
+        for o in v.get("objects").and_then(Value::as_array).into_iter().flatten() {
+            let (Some(key), Some(model), Some(m)) =
+                (o.get("key").and_then(Value::as_str), o.get("model").and_then(Value::as_str), o.get("m").and_then(Value::as_array))
+            else {
+                continue;
+            };
+            let mut mm = [0f32; 12];
+            for (i, x) in m.iter().take(12).enumerate() {
+                mm[i] = x.as_f64().unwrap_or(0.0) as f32;
+            }
+            if let Some(t) = collision_tris(&vfs, world.as_deref(), model) {
+                shapes.push((key.to_string(), viewcore::luarun::Shape::placed(&t, &mm, origin, true)));
+            }
+        }
+    }
+    Ok(bolt_cast(shapes, world, exterior, a, b))
+}
+
+/// The first thing the segment `a` to `b` meets among `shapes` (the World and Door types) and, `exterior`, the land of
+/// `world`: `scene_bolt_ray`'s answer.
+fn bolt_cast(shapes: Vec<(String, viewcore::luarun::Shape)>, world: Option<std::sync::Arc<World>>, exterior: bool, a: [f64; 3], b: [f64; 3]) -> String {
+    use viewcore::luarun::{collision_type as ct, Collider};
+    let col = Collider { shapes: shapes.into_iter().collect(), world, exterior, ..Default::default() };
+    match col.cast(a, b, None, ct::WORLD | ct::DOOR | ct::HEIGHT_MAP) {
+        Some((p, _, key)) => {
+            let dist = ((p[0] - a[0]).powi(2) + (p[1] - a[1]).powi(2) + (p[2] - a[2]).powi(2)).sqrt();
+            serde_json::json!({ "hit": true, "dist": dist, "key": key }).to_string()
+        }
+        None => serde_json::json!({ "hit": false }).to_string(),
+    }
 }
 
 /// Wraithguard: one frame of the Preview's OpenMW Lua: what changed in the scene in (JSON,
@@ -5612,7 +6004,7 @@ mod actor_body_tests {
     fn a_beast_race_skips_head_and_foot_pieces() {
         let w = equip_world(skills(30, 30, 30, 10), true);
         assert_eq!(boots_of(&w, &[("heavy_boots", 1)]), Some(0), "boots with foot parts");
-        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(0), "boots that list no parts, by their type");
+        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3), "boots that list no parts pass: the game has no fallback by type (r37.md 3)");
         let w = equip_world(skills(30, 30, 30, 10), false);
         assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3));
         // A beast keeps the gauntlet (no head or foot parts).
@@ -5625,6 +6017,70 @@ mod actor_body_tests {
         let items = vec![("shoes".to_string(), 1)];
         let worn = auto_equip(&w, &EquipRules::new(&w), &w.npc.npcs["ulf"], &items).unwrap();
         assert!(worn.cloth[1].is_none());
+    }
+
+    /// The weapon (r37.md 3): the highest weapon skill's weapons, by their best attack (a tie to the later); a weapon in
+    /// both hands takes the shield off; two rings.
+    #[test]
+    fn the_auto_equip_pass_picks_a_weapon_by_skill_and_attack() {
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        let weapon = |kind: u32, att: [u8; 6]| viewcore::npc::WearDef { weapon: true, kind, attack: att, ..Default::default() };
+        w.npc.wear.insert("dagger".into(), weapon(0, [1, 5, 1, 5, 1, 9]));
+        w.npc.wear.insert("longsword".into(), weapon(1, [1, 12, 1, 10, 1, 8]));
+        w.npc.wear.insert("broadsword".into(), weapon(1, [1, 12, 1, 6, 1, 2]));
+        w.npc.wear.insert("claymore".into(), weapon(2, [1, 30, 1, 20, 1, 5]));
+        w.npc.wear.insert("spear".into(), weapon(6, [1, 2, 1, 2, 1, 20]));
+        w.npc.wear.insert("arrow".into(), weapon(12, [1, 50, 1, 50, 1, 50]));
+        w.npc.wear.insert("shield".into(), wear(true, 8, 40, &[]));
+        w.item_weights.insert("shield".into(), 10.0);
+        w.npc.wear.insert("ring_a".into(), wear(false, 8, 10, &[]));
+        w.npc.wear.insert("ring_b".into(), wear(false, 8, 20, &[]));
+        w.npc.wear.insert("ring_c".into(), wear(false, 8, 30, &[]));
+        let set = |w: &mut World, k: &[(usize, u8)]| {
+            let n = w.npc.npcs.get_mut("ulf").unwrap();
+            let mut sk = n.skills.unwrap();
+            for (i, v) in k {
+                sk[*i] = *v;
+            }
+            n.skills = Some(sk);
+        };
+        let pass = |w: &World, items: &[&str]| -> (Option<String>, bool, Vec<String>) {
+            let items: Vec<(String, i32)> = items.iter().map(|a| (a.to_string(), 1)).collect();
+            let x = auto_equip(w, &EquipRules::new(w), &w.npc.npcs["ulf"], &items).unwrap();
+            let rings = x.cloth[8].iter().chain(x.ring2.iter()).map(|r| r.1.to_string()).collect();
+            (x.weapon.map(str::to_string), x.armor[8].is_some(), rings)
+        };
+        // Long Blade 50 over Short Blade 40: the long blades, the best attack (12 against 12: the later, the broadsword).
+        set(&mut w, &[(5, 50), (22, 40)]);
+        assert_eq!(pass(&w, &["dagger", "longsword", "broadsword", "shield"]).0.as_deref(), Some("broadsword"));
+        assert!(pass(&w, &["dagger", "longsword", "shield"]).1, "a one-handed sword keeps the shield");
+        // The claymore (30) is the best long blade: two-handed, so no shield.
+        assert_eq!(pass(&w, &["shield", "longsword", "claymore"]), (Some("claymore".into()), false, vec![]));
+        // No long blade carried: the next skill, Short Blade.
+        assert_eq!(pass(&w, &["dagger", "spear"]).0.as_deref(), Some("dagger"));
+        // A tie between skills: Long Blade before Spear in the exe's order.
+        set(&mut w, &[(5, 40), (7, 40), (22, 0)]);
+        assert_eq!(pass(&w, &["spear", "longsword"]).0.as_deref(), Some("longsword"));
+        // No weapon skill above 0, or only arrows: no weapon.
+        set(&mut w, &[(5, 0), (7, 0)]);
+        assert_eq!(pass(&w, &["longsword"]).0, None);
+        set(&mut w, &[(23, 50)]);
+        assert_eq!(pass(&w, &["arrow"]).0, None, "arrows are not a weapon to hold");
+        // A bow: its arrows, the highest chop maximum; a bolt is not a bow's (r39.md 2).
+        w.npc.wear.insert("bow".into(), weapon(9, [1, 10, 0, 0, 0, 0]));
+        w.npc.wear.insert("steel_arrow".into(), weapon(12, [2, 8, 0, 0, 0, 0]));
+        w.npc.wear.insert("bolt".into(), weapon(13, [9, 30, 0, 0, 0, 0]));
+        w.npc.wear.insert("star".into(), weapon(11, [1, 6, 0, 0, 0, 0]));
+        let ammo = |w: &World, items: &[&str]| {
+            let items: Vec<(String, i32)> = items.iter().map(|a| (a.to_string(), 5)).collect();
+            auto_equip(w, &EquipRules::new(w), &w.npc.npcs["ulf"], &items).unwrap().ammo.map(str::to_string)
+        };
+        assert_eq!(ammo(&w, &["arrow", "bow", "steel_arrow", "bolt"]).as_deref(), Some("arrow"), "arrow's chop most 50 beats 8; the bolt is a crossbow's");
+        assert_eq!(ammo(&w, &["bow", "bolt"]), None, "a bow and only bolts: none");
+        assert_eq!(ammo(&w, &["star"]).as_deref(), Some("star"), "a thrown weapon is its own");
+        // Rings: two worn; a third worth more replaces the first.
+        assert_eq!(pass(&w, &["ring_a", "ring_b"]).2, vec!["ring_a", "ring_b"]);
+        assert_eq!(pass(&w, &["ring_a", "ring_b", "ring_c"]).2, vec!["ring_c", "ring_b"]);
     }
 
     #[test]
@@ -5751,13 +6207,66 @@ mod actor_body_tests {
         );
     }
 
+    /* A Cast's bolt: a row for every spell with a Target effect, with its effect's speed (in thousandths), colour and
+       bolt static; an MGEF the data lacks gives speed 1000 and white; an ability or a spell with none is left out. */
+    #[test]
+    fn a_cast_spells_bolt_is_sent_with_speed_colour_and_model() {
+        use viewcore::npc::Bolt;
+        let mut w = World::default();
+        w.npc.spell_target.insert("fireball".into(), Some(14));
+        w.npc.spell_target.insert("slow_bolt".into(), Some(77));
+        w.npc.spell_target.insert("heal".into(), None);
+        w.npc.mgef.insert(14, Bolt { speed: 1.5, rgb: [255, 100, 40], model: "VFX_FireBolt".into(), ..Default::default() });
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &[], &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let rows: Vec<(String, Vec<f64>, String)> =
+            table(&t, "spell_bolts").rows.iter().map(|r| (r[0].str().to_string(), (1..6).map(|i| r[i].num()).collect(), r[6].str().to_string())).collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("fireball".to_string(), vec![14.0, 1500.0, 255.0, 100.0, 40.0], "VFX_FireBolt".to_string()),
+                ("slow_bolt".to_string(), vec![77.0, 1000.0, 255.0, 255.0, 255.0], String::new()),
+            ],
+            "sorted by spell; the spell with no Target effect left out"
+        );
+    }
+
+    /* A bolt's ray (`bolt_cast`): the first wall of the shapes it crosses, by the distance from its start and the object's
+       key; a shape it misses, the Actor type (the page's cylinders are the actors) and nothing at all give no hit. */
+    #[test]
+    fn a_bolts_ray_meets_the_first_wall_and_no_actor() {
+        use viewcore::luarun::{collision_type, Shape};
+        let id = [1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        // A wall in the plane y = y0, x from -50 to 50, z from 0 to 200.
+        let wall = |y0: f32| {
+            let t = [[-50.0, y0, 0.0], [50.0, y0, 0.0], [50.0, y0, 200.0], [-50.0, y0, 0.0], [50.0, y0, 200.0], [-50.0, y0, 200.0]];
+            Shape::placed(&t, &id, [0.0, 0.0], true)
+        };
+        let ask = |shapes: Vec<(String, Shape)>, a: [f64; 3], b: [f64; 3]| -> serde_json::Value {
+            serde_json::from_str(&bolt_cast(shapes, None, false, a, b)).unwrap()
+        };
+        let r = ask(vec![("far".into(), wall(300.0)), ("near".into(), wall(100.0))], [0.0, 0.0, 64.0], [0.0, 500.0, 64.0]);
+        assert_eq!((r["hit"].as_bool(), r["key"].as_str()), (Some(true), Some("near")), "the nearer wall: {r}");
+        assert!((r["dist"].as_f64().unwrap() - 100.0).abs() < 1e-6, "100 units from the start: {r}");
+        let r = ask(vec![("w".into(), wall(100.0))], [80.0, 0.0, 64.0], [80.0, 500.0, 64.0]);
+        assert_eq!(r["hit"].as_bool(), Some(false), "a ray beside the wall misses it: {r}");
+        let r = ask(vec![("w".into(), wall(100.0))], [0.0, 0.0, 64.0], [0.0, 50.0, 64.0]);
+        assert_eq!(r["hit"].as_bool(), Some(false), "a segment that ends short of it misses: {r}");
+        let mut actor = wall(100.0);
+        actor.kind = collision_type::ACTOR;
+        let r = ask(vec![("npc".into(), actor)], [0.0, 0.0, 64.0], [0.0, 500.0, 64.0]);
+        assert_eq!(r["hit"].as_bool(), Some(false), "an actor's shape is not a wall: {r}");
+        assert_eq!(ask(vec![], [0.0, 0.0, 64.0], [0.0, 500.0, 64.0])["hit"].as_bool(), Some(false), "nothing in the way");
+    }
+
     #[test]
     fn nothing_known_sends_empty_tables() {
         let w = World::default();
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts", "spell_effects"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts", "spell_effects", "spell_bolts"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 
@@ -5981,6 +6490,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             script_texts,
             lua_scene,
             anim_groups,
+            anim_pool,
             lua_run_start,
             lua_check,
             lua_deps,
@@ -6009,6 +6519,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             loadorder_compute,
             loadorder_export,
             loadorder_preview_cfg,
+            scene_bolt_ray,
             loadorder_plain_sort,
             loadorder_why,
             loadorder_plain_write,

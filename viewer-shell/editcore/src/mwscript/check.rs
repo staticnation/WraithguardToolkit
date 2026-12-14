@@ -637,7 +637,8 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             out.push(("info", format!("{} is local number {at} of its type, set to an expression with a global or an object id in it: the game evaluates that wrongly (locals 65 to 84) unless the player has the Morrowind Code Patch; set a lower-numbered local first and copy it", &c[1])));
         }
     }
-    // `script.var` read through a global script's id (no reference): 0 in the unpatched game; writing works (patch 164).
+    // `script.var` read through a global script's id (no reference): the unpatched game reads the reading script's own local of
+    // the same type and number (r33.md); writing works (patch 164).
     static REMOTE_READ: OnceLock<Regex> = OnceLock::new();
     // What the line reads: a `set`'s value (its target is a write), any other line whole.
     static SET_ANY: OnceLock<Regex> = OnceLock::new();
@@ -662,6 +663,11 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling (patch 175; r34.md).
     if name == "moveworld" && statement_words(code).first().is_some_and(|w| w.text.eq_ignore_ascii_case("z")) {
         out.push(("info", "MoveWorld Z: the unpatched game moves the speed plus the frame time every frame (so faster at a higher frame rate), not the speed per second, unless the player has the Morrowind Code Patch".to_string()));
+    }
+    // PlayGroup and LoopGroup: the unpatched game plays the group on the lower body alone (its first animation slot; the
+    // Code Patch's improved animations ask for all three; r37.md 1). Only where it can show: on an NPC's Biped skeleton.
+    if matches!(name, "playgroup" | "loopgroup") {
+        out.push(("info", format!("{name}: on an NPC the unpatched game plays the group on the lower body only (the legs and hips; the upper body and arms keep what they were doing) unless the player has the Morrowind Code Patch; a creature or an object plays it whole")));
     }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
@@ -857,6 +863,34 @@ fn line_count(text: &str) -> usize {
         }
     }
     n + usize::from(open)
+}
+
+/// The unpatched game's script bugs (`game_bugs`) in a dialogue response's result: `locals` the speaker's script's
+/// shorts, longs and floats in declaration order (a result reads and sets them by bare name, so their numbers count),
+/// `globals` the load order's. The game compiles a result when the line is said, the same as a script, and runs it the
+/// same way (cs-ghidra/r37.md 2), so the same bugs bite. Lines are the result's own.
+pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String], kinds: KindOf) -> Vec<Finding> {
+    let mut place: HashMap<String, usize> = HashMap::new();
+    for names in locals {
+        for (i, n) in names.iter().enumerate() {
+            place.entry(n.to_lowercase()).or_insert(i + 1);
+        }
+    }
+    let known: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
+    let mut found = Vec::new();
+    for (i, raw) in text.replace("\r\n", "\n").replace('\r', "\n").split('\n').enumerate() {
+        let code = code_of(raw);
+        if code.is_empty() {
+            continue;
+        }
+        let low = code.to_lowercase();
+        let first = low.split_whitespace().next().map_or("", |w| w.trim_end_matches(','));
+        let name = ref_word_re().captures(code).or_else(|| word_re().captures(code)).map(|c| c[1].to_lowercase()).unwrap_or_default();
+        for (severity, message) in game_bugs(code, first, &name, &place, &known, kinds) {
+            found.push((i + 1, severity, message));
+        }
+    }
+    found
 }
 
 /// Whether a script has an `end` line (comments aside).
@@ -1906,5 +1940,15 @@ mod tests {
         // SetAngle U/V/W.
         assert_eq!(said("SetAngle W 90").len(), 1);
         assert_eq!(said("SetAngle Z 90").len(), 0);
+        // PlayGroup and LoopGroup: the lower body alone in the unpatched game (r37.md 1).
+        assert_eq!(said("PlayGroup idle3 1").len(), 1);
+        assert_eq!(said("\"fargoth\"->LoopGroup idle4 2").len(), 1);
+        // A dialogue result: the same notes, numbered by the speaker's locals and on the result's own lines (r37.md 2).
+        let floats: Vec<String> = (1..=66).map(|i| format!("f{i}")).collect();
+        let locals = [Vec::new(), Vec::new(), floats];
+        let none = |_: &str| None;
+        let got = result_game_bugs("Goodbye\r\nset f65 to gvar + 1\r\nset f3 to Random 512", &locals, &["gvar".to_string()], &none);
+        assert_eq!(got.iter().map(|f| (f.0, f.1)).collect::<Vec<_>>(), vec![(2, "info"), (3, "warning")], "{got:?}");
+        assert!(result_game_bugs("set f65 to gvar", &[Vec::new(), Vec::new(), Vec::new()], &["gvar".to_string()], &none).is_empty(), "no speaker's script: f65 is no local, nothing");
     }
 }

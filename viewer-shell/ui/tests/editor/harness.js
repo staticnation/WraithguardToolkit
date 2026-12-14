@@ -358,6 +358,8 @@ function sceneTables(r) {
     ['ability_consts', 'siiii', Object.entries(r.abilityConsts || {}).map(([k, c]) => [k, ...c.slice(0, 3), c[3] | 0])],
     // A Cast's spells (`spellEffects`: {id: {others, list: [[effect, low, high, duration, range, area]]}}).
     ['spell_effects', 'siiiiiii', Object.entries(r.spellEffects || {}).flatMap(([k, v]) => v.list.map(e => [k, ...e.slice(0, 5), v.others | 0, e[5] | 0]))],
+    // A Cast's bolts (`spellBolts`: {id: {effect, speed (units per second), rgb, model}}).
+    ['spell_bolts', 'siiiiis', Object.entries(r.spellBolts || {}).map(([k, v]) => [k, v.effect, v.speed, ...v.rgb, v.model || ''])],
     ['actor_rates', 'uuuuu', actors.filter(([, a]) => a.rates).map(([, a]) => [actors.findIndex(x => x[1] === a), ...a.rates])],
     // Each actor's own AI packages: [kind, args `|`-separated] (commands.rs `actor_packages`).
     ['actor_packages', 'uss', actors.flatMap(([, a], row) => (a.packages || []).map(([kind, args]) => [row, kind, args]))],

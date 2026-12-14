@@ -1,0 +1,72 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x00549fb0	FUN_00549fb0	PickNearestValidEnemyAsTarget	high	Per-frame target pick: nearest valid enemy within 4000, player gets 128 off, ties to later entry
+/Morrowind.exe	0x00558b40	FUN_00558b40	PickFirstValidEnemyAsTarget	high	First valid enemy in list order; only used by unforced end-of-combat check
+/Morrowind.exe	0x00558720	FUN_00558720	EndActorCombat	high	Ends an actor's combat; force 0 keeps fighting if a target remains
+/Morrowind.exe	0x00559120	FUN_00559120	RunCombatTick	high	Combat-mode per-frame loop (mode 3)
+/Morrowind.exe	0x00537120	FUN_00537120	ConstructCombatController	high	Builds combat controller; copies fCombatDistance
+/Morrowind.exe	0x00539410	FUN_00539410	DropStaleCombatMode	medium	Combat mode validity / drop
+/Morrowind.exe	0x0054a7a0	FUN_0054a7a0	TargetPlayerWhoHuntsMeAndFlee	high	Fallback: target player if player in combat and has me as enemy; sets mode 7
+/Morrowind.exe	0x005588f0	FUN_005588f0	IsValidEnemy	high	Validity test shared by both target pickers
+/Morrowind.exe	0x005564f0	FUN_005564f0	EndCombatForActorGroupAndTargetGroup	high	StopCombat: actor ally group plus target and its ally group
+/Morrowind.exe	0x00521b50	FUN_00521b50	GetAllyGroupList	high	Returns this+0x94
+/Morrowind.exe	0x00521b60	FUN_00521b60	GetEnemyList	high	Returns this+0x80
+/Morrowind.exe	0x00521c80	FUN_00521c80	ResetAllyGroupToSelf	high	Leaves group; group becomes only self
+/Morrowind.exe	0x00521b70	FUN_00521b70	MergeAllyGroups	high	Joins groups, removes mutual enemies
+/Morrowind.exe	0x00556320	GUESS_StartGuardResponse	AddHostilityBetweenGroups	high	Hit reaction: every member of each side gets the other side as enemies; OnPCHitMe exception
+/Morrowind.exe	0x00556ed0	FUN_00556ed0	IsHitHostileOrToleratedFollowerHit	medium	Hostility gate with 3-hit tolerance counter
+/Morrowind.exe	0x00556e50	FUN_00556e50	SetGroupAlertState	high	Writes +0x224 for active group members not at 3
+/Morrowind.exe	0x00556de0	FUN_00556de0	GetGroupAlertState	high	Reads +0x224 of first active member
+/Morrowind.exe	0x0050f670	FUN_0050f670	SetAttackedFlag	high	Sets actor flag bit 17 (GetAttacked); never cleared
+/Morrowind.exe	0x0050f660	FUN_0050f660	GetAttackedFlag	high	Reads bit 17
+/Morrowind.exe	0x0050f710	FUN_0050f710	IsInCombatFlagSet	medium	In-combat bit test
+/Morrowind.exe	0x0050f5f0	GUESS_IsReferenceActor	IsActorActiveAndEnabled	medium	Active and not disabled
+/Morrowind.exe	0x004e55a0	FUN_004e55a0	SetReferenceScriptEventFlag	high	Sets event bit in reference type-9 node (0x10 OnDeath, 0x20 OnKnockout, 0x40 OnMurder)
+/Morrowind.exe	0x004e5520	FUN_004e5520	TestReferenceScriptEventFlag	high	Tests event bit
+/Morrowind.exe	0x004e55e0	FUN_004e55e0	ClearReferenceScriptEventFlag	high	Clears event bit
+/Morrowind.exe	0x0047e7d0	GUESS_IsActorInDetectionList	ListContainsPointer	high	Generic list contains
+/Morrowind.exe	0x0047e710	FUN_0047e710	ListFirst	high	List iterator first
+/Morrowind.exe	0x0047e720	FUN_0047e720	ListNext	high	List iterator next
+/Morrowind.exe	0x0047e6f0	FUN_0047e6f0	ListClear	high	Clear list
+/Morrowind.exe	0x0047e460	FUN_0047e460	ListAddIfAbsent	high	Add unless present
+/Morrowind.exe	0x0047e360	FUN_0047e360	ListAdd	high	Append
+/Morrowind.exe	0x0047e3c0	FUN_0047e3c0	ListUnion	high	Union of lists
+/Morrowind.exe	0x0047e6a0	FUN_0047e6a0	ListRemove	high	Remove element
+/Morrowind.exe	0x0047b3b0	GUESS_RollPercentChance	GameRand	high	Raw random; callers take % 100
+/Morrowind.exe	0x005373b0	FUN_005373b0	ChooseMeleeAttackType	high	Ranks slash/thrust/chop by min+max; 81/10/9 best/middle/worst; unarmed thirds
+/Morrowind.exe	0x005411c0	FUN_005411c0	BeginAttackSwing	high	Starts swing: key block by type, attack voice roll
+/Morrowind.exe	0x0054a290	FUN_0054a290	TryStartAttack	medium	Picks type by weapon class table 0x78b0a8
+/Morrowind.exe	0x005565a0	FUN_005565a0	GetAttackMinDamageByType	high	Type 1 +0x6c, 2 +0x6a, 3 +0x6e, 4 +0x6a
+/Morrowind.exe	0x00557cf0	FUN_00557cf0	ApplyFinalHealthDamage	high	Subtracts health; kills at health <= 1.0
+/Morrowind.exe	0x00557840	GUESS_TryKnockDownTarget	ResolveKnockdownAndKillAftermath	medium	Knockdown plus kill aftermath; sets alert 3 (murder mark)
+/Morrowind.exe	0x005568f0	FUN_005568f0	ProcessWeaponHitResult	medium	Weapon hit result handling
+/Morrowind.exe	0x005577f0	FUN_005577f0	ApplyNonWeaponDamage	medium	Wrapper: 0x557cf0 then 0x557840
+/Morrowind.exe	0x00524070	FUN_00524070	UpdateActorPerFrame	high	NPC/creature per-frame; death at health < 1.0, knockout at fatigue < 0
+/Morrowind.exe	0x00567cb0	FUN_00567cb0	UpdatePlayerPerFrame	high	Player per-frame counterpart
+/Morrowind.exe	0x00523aa0	FUN_00523aa0	FinishActorDeath	high	Runs when death animation ends; OnDeath/OnMurder, list cleanup
+/Morrowind.exe	0x0053f120	FUN_0053f120	PickDeathAnimation	high	Random death group by rand%100 fifths
+/Morrowind.exe	0x0052d010	FUN_0052d010	RemoveConstantEnchantEffects	high	End of combat, non-player; walks type-3 enchantments
+/Morrowind.exe	0x0052cf40	FUN_0052cf40	ApplyConstantEnchantEffects	high	Re-apply from AddEnemy
+/Morrowind.exe	0x005379e0	FUN_005379e0	PickBestShield	high	Chooses carried shield into controller+0x18
+/Morrowind.exe	0x0052d5b0	FUN_0052d5b0	SyncShieldAndLightSlots	medium	Shield shown only with one-hand/thrown group
+/Morrowind.exe	0x00558690	FUN_00558690	ApplyShieldWearOnBlock	high	Shield condition loss on block
+/Morrowind.exe	0x00531f20	FUN_00531f20	ActorStateAvoid	high	Mode 4: walk away from fighters within 640
+/Morrowind.exe	0x00531d70	FUN_00531d70	ComputeAvoidFightScore	medium	640-unit join score leading to avoid
+/Morrowind.exe	0x00531e70	FUN_00531e70	StartAvoidMode	medium	Enters mode 4
+/Morrowind.exe	0x0052eaa0	FUN_0052eaa0	RunActorStateMachine	high	Per-actor per-frame mode dispatch
+/Morrowind.exe	0x00570960	FUN_00570960	DoesVictimNoticeAttacker	medium	Critical hit unaware test
+/Morrowind.exe	0x00570600	FUN_00570600	RollSneakDetection	high	Detect roll; returns noticed for non-player observed
+/Morrowind.exe	0x0052e870	FUN_0052e870	SetActorTarget	high	Sets +0xcc sub-object +0xec
+/Morrowind.exe	0x0052e890	FUN_0052e890	SetActorSwingTarget	medium	Sets +0xf0
+/Morrowind.exe	0x005648e0	FUN_005648e0	RebuildFollowerGroups	medium	Rebuild groups from Follow/Escort packages
+/Morrowind.exe	0x00534d70	FUN_00534d70	SetFollowPackageTarget	medium	Follow package setter; merges groups
+/Morrowind.exe	0x00535730	FUN_00535730	SetEscortPackageTarget	medium	Escort package setter; merges groups
+/Morrowind.exe	0x00568780	FUN_00568780	EndCombatOrClearEnemyLinks	medium	Unforced end-combat caller
+/Morrowind.exe	0x0054dd10	FUN_0054dd10	ApplyWerewolfTransform	medium	Werewolf change; unforced end-combat for in-combat actors
+/Morrowind.exe	0x00554e50	FUN_00554e50	CheckTargetInReach	medium	Reach test
+/Morrowind.exe	0x0054d330	FUN_0054d330	GetWeaponAnimationGroup	high	Weapon to anim group 137..145
+/Morrowind.exe	0x00527580	FUN_00527580	CanActorAct	high	Not dead/knocked/paralyzed
+/Morrowind.exe	0x005275d0	FUN_005275d0	IsActorKnockedDown	high	State 0xe
+/Morrowind.exe	0x005275f0	FUN_005275f0	IsActorKnockedOut	high	State 0xf
+/Morrowind.exe	0x0053ad70	FUN_0053ad70	ComputeDistance3D	high	3D distance
+/Morrowind.exe	0x005557f0	FUN_005557f0	TryBlockAttack	high	Block gate, angle and chance
+/Morrowind.exe	0x00556f40	FUN_00556f40	ApplyHitFrameDamage	high	Hit-frame handler

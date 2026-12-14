@@ -1,0 +1,58 @@
+program	address	current_name	proposed_name	confidence	role
+Morrowind.exe	0x00549a40	FUN_00549a40	UpdateRangedSpacing	high	Mode 2/5 move: approach when out of reach, back off only if reach < 1000
+Morrowind.exe	0x00559120	FUN_00559120	CombatAITick	high	per-tick combat loop: target, mode check, LOS, mode handlers
+Morrowind.exe	0x0053b200	FUN_0053b200	HasLineOfSight	high	ray between two heights with +5 and view distance limit
+Morrowind.exe	0x005375a0	FUN_005375a0	ScoreBestWeapon	high	weapon score over six skills x (melee 2 / ranged 5), remembers weapon
+Morrowind.exe	0x005374d0	FUN_005374d0	HasAmmoForWeapon	high	true for thrown; else first matching AMMO in inventory, sets damage bonus
+Morrowind.exe	0x00539410	FUN_00539410	ValidateCombatMode	high	drops a stale mode to 0 (ammo gone, weapon broken/missing)
+Morrowind.exe	0x005584c0	FUN_005584c0	GetAttackReach	high	melee reach, ranged reach = max(fProjectileMaxSpeed,1000) x ammo speed
+Morrowind.exe	0x00554e50	GUESS_CheckAttackReach	CheckAttackReach	high	in reach test; name GUESS_ can drop
+Morrowind.exe	0x00549940	FUN_00549940	ApproachTarget	high	run/walk toward target when out of reach
+Morrowind.exe	0x0054a290	FUN_0054a290	TryStartAttack	high	cadence timer, attack type, strength s, starts swing/shot
+Morrowind.exe	0x0054a0b0	FUN_0054a0b0	EnsureWeaponDrawn	high	returns 0 while drawing
+Morrowind.exe	0x005411c0	FUN_005411c0	BeginAttackAnimation	high	loads text key times (Shoot Start.. Release) per attack type
+Morrowind.exe	0x00541460	FUN_00541460	AttackWindUpTick	high	hold timer; release at hold/speed >= preset strength or Max Attack
+Morrowind.exe	0x00541530	FUN_00541530	ReleaseAttack	high	fixes strength, state 3, calls 0x556810
+Morrowind.exe	0x005415f0	FUN_005415f0	AttackStateTick	high	states 3-7: release, Hit/Release key, follow-through
+Morrowind.exe	0x00556810	FUN_00556810	ResolveSwingRelease	high	melee hit roll and block at release; skipped for types >= 9
+Morrowind.exe	0x00556f40	ApplyHitFrameDamage	ApplyHitFrameDamage	high	type 4: fire + wear only
+Morrowind.exe	0x005590e0	FUN_005590e0	FireHeldProjectile	high	actor vfunc +0xf4: damage, launch held arrow, consume ammo
+Morrowind.exe	0x00528200	FUN_00528200	ConsumeAmmoAfterShot	high	count-1, remove from inventory, reselect stack or unequip
+Morrowind.exe	0x00528050	FUN_00528050	IsWeaponAttackClass	medium	attack class table entry != 2
+Morrowind.exe	0x00528070	FUN_00528070	HasUsableAmmoEquipped	medium	bow/crossbow with matching equipped ammo and count, or thrown
+Morrowind.exe	0x005280f0	FUN_005280f0	AttachNextArrow	high	creates/attaches the held arrow object on ArrowBone
+Morrowind.exe	0x00575100	FUN_00575100	CreateHeldProjectile	high	new MPRJ object (0xac bytes) for the ammo record
+Morrowind.exe	0x00572340	FUN_00572340	MobileProjectile_ctor	high	vtable 0x74b2b4, tag MPRJ
+Morrowind.exe	0x00572420	FUN_00572420	MobileProjectile_copyctor	medium	flying copy made at launch
+Morrowind.exe	0x00572970	FUN_00572970	MobileProjectile_Launch	high	vtable +0x98: aim, lead, start position, calls +0x9c
+Morrowind.exe	0x005733e0	(no function)	MobileProjectile_Init_AddToManager	high	vtable +0x9c: speed min+(max-min)*s*ammoSpeed, velocity, AddProjectile; create function here
+Morrowind.exe	0x005735e0	(no function)	MobileProjectile_BeginMove	medium	vtable +0x14: stores frame time; create function here
+Morrowind.exe	0x005731c0	FUN_005731c0	MobileProjectile_UpdateVisual	high	gravity 22.5, pitch, SetConstantVelocity each frame, hide beyond view distance
+Morrowind.exe	0x00573860	(no function)	MobileProjectile_OnActorContact	high	vtable +0x80: enemy check, hit roll, damage, enchant, store chance; create function here
+Morrowind.exe	0x00573820	(no function)	MobileProjectile_OnContact1	medium	vtable +0x84: ends, casts strike enchant; create function here
+Morrowind.exe	0x005737f0	(no function)	MobileProjectile_OnContact2	medium	vtable +0x88: same; create function here
+Morrowind.exe	0x00573790	FUN_00573790	MobileProjectile_OnContact3	medium	vtable +0x8c: same
+Morrowind.exe	0x00573670	FUN_00573670	MobileProjectile_CastStrikeEnchant	high	cast-on-strike enchant of the ammo at the contact point
+Morrowind.exe	0x00573e80	FUN_00573e80	MobileProjectile_FillSaveRecord	medium	vtable +0xa0: shooter/ammo names, pos, velocity, speed, damage
+Morrowind.exe	0x00575410	FUN_00575410	ProjectileManager_Update	high	per-frame update and removal of finished projectiles
+Morrowind.exe	0x00575350	FUN_00575350	ProjectileManager_CalculateMovement	high	calls each projectile's +0x10
+Morrowind.exe	0x005753a0	FUN_005753a0	ProjectileManager_ResolveCollisions	high	calls +0x14 and +0x18
+Morrowind.exe	0x005751b0	FUN_005751b0	ProjectileManager_AddSpellProjectile	high	spell bolt creation (r37)
+Morrowind.exe	0x00561020	FUN_00561020	MobileObject_ResolveCollisions	high	generic mover, dispatches contact handlers
+Morrowind.exe	0x0055e960	FUN_0055e960	MobileObject_SetConstantVelocity	high	string in code
+Morrowind.exe	0x0055e7a0	FUN_0055e7a0	MobileObject_UpdateConstantVelocity	high	string in code
+Morrowind.exe	0x00555290	ComputeHitChance	ComputeHitChance	high	Marksman used when called with a projectile
+Morrowind.exe	0x00556660	ComputeSwingDamage	ComputeSwingDamage	high	type 4: bow chop + ammo chop, lerp s, Strength, bow condition
+Morrowind.exe	0x005565a0	FUN_005565a0	GetAttackMinDamageByte	high	type 1 slash 0x6c, 2 chop 0x6a, 3 thrust 0x6e, 4 chop 0x6a
+Morrowind.exe	0x00556600	FUN_00556600	GetAttackMaxDamageByte	high	0x6d / 0x6b / 0x6f / 0x6b
+Morrowind.exe	0x005568f0	GUESS_ProcessWeaponHitResult	ProcessWeaponHitResult	high	takes the projectile as 5th arg: resist normal weapons, armor, health
+Morrowind.exe	0x005583d0	ApplyWeaponWear	ApplyWeaponWear	high	max(1, trunc(0.1 x damage))
+Morrowind.exe	0x00554960	FUN_00554960	PickMeleeTargetAtRelease	medium	scans actors in front at release, sets +0xf0
+Morrowind.exe	0x0052cb70	FUN_0052cb70	EquipWeaponSlot	high	sets +0x388, auto-equips ammo (+0x38c, +0x368)
+Morrowind.exe	0x0049b570	FUN_0049b570	FindBestAmmoStack	high	highest chop max of the matching ammo class
+Morrowind.exe	0x004f2810	GUESS_GetWeaponAmmoClass	GetWeaponAmmoClass	high	9->12, 10->13, 11->11
+Morrowind.exe	0x00527960	ComputeSwingFatigueCost	ComputeSwingFatigueCost	high	named already
+Morrowind.exe	0x00556580	FUN_00556580	GetEquippedWeaponSpeed	high	record +0x60, 1.0 if none
+Morrowind.exe	0x005373b0	FUN_005373b0	PickMeleeAttackType	high	ranks slash/chop/thrust 81/10/9
+Morrowind.exe	0x00538f00	ChooseCombatAction	ChooseCombatAction	high	named already; mode 2 when best weapon type > 8
+Morrowind.exe	0x0078b0a8	(table)	AttackClassByGroup	medium	kind per animation group; 3 = shoot groups -> attack type 4

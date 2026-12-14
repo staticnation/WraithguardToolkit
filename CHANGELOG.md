@@ -15,8 +15,100 @@
   the TOML as an insert like any other. `plan_cases.rs` has two new tests: the dropped folder in the written TOML
   (it fails on the old code), and every shared plan case keeping every `data=` line through Export.
 
+- **The Editor's "read the load order again" left the Cell section empty** (`13_mo2.js` `reopenInstall`;
+  `50_wg_editor_build.js`, `50_wg_editor_record.js`, `59_wg_loadorder.js`). A connect stands the cell side down
+  (`unloadForSwitch` hides the cell controls and forgets the cell) and the start puts it back after its own connect, but
+  the two Editor reconnects (the reload button after Build patch, and the question after the plugin being edited
+  changes) did not, so the Cell section was empty until the program was restarted. The restore the Load order
+  page's preview had (the mode handler, the coverage, the cell that was open) is now one helper, `reopenInstall`, and
+  all three reconnects use it; the Editor's leaves the cell picker closed when no cell was open, its page is in
+  front. `reopen_install.test.js` (new) fails without it.
+
+- **NPCs slid at the game's own speeds: a walk mesh for every pace** (`77_wg_ai.js` `playRate`, `loop`, `standIn`,
+  `upgrade`; `73_wg_scripts.js` `warm`, `nextWarm`, `releaseStandIns`, `warmDone`). Since the actors moved at the speeds
+  of `r9.md` (Speed, and the race's weight as `r33.md` has it) each had a pace of its own, and a walk is played at
+  its pace over the clip's velocity, to two decimals: each rate a mesh of its own, built. A town's paces (195 to 285
+  units a second against a 120 clip) asked for 76 of them, built three at a time, and an actor waited where it stood for
+  its own (a minute at most) and then glided in its idle pose. Now: the rate is in steps of 0.05 (16 meshes for that
+  town; the feet within 2.5% of a stride); an actor whose own rate is not built walks at once on the nearest built
+  rate of its model (`standIn`) and takes its own over when it is in (one hop in the stride; asked for once, `upgrade`);
+  the actors nearest the player are built first; and the queue says what it took ("AI: walk meshes ready for N actors:
+  R distinct rates, S started on a neighbouring rate ..., in T s"). The first of a model still builds its own before it
+  walks. Runs are not warmed ahead (no one runs until a fight or a flight): the first run of a model builds on demand,
+  the rest take its rate. Animations were already swapped on a live actor alone (`previewSwapActor`), not by drawing the
+  scene again. `ai_walk_rates.test.js` (new): the rates, the stand-in, the upgrade, nearest first, the release and the
+  line (each broken on purpose to see it fail); `ai_routes.test.js` unchanged.
+
+- **NPCs slid while the animation blended** (`73_wg_scripts.js` `go`, `fades`, `actorStep`). A change of animation is
+  eased over the rule's duration (`78_wg_animblend.js`: OpenMW's 0.25 s `sineOut` unless the load order says otherwise),
+  but the body did not follow it: its pace rose in a straight line over 0.2 s and fell from full to nothing the instant it
+  arrived, while the legs blended from the idle to the walk and back. A body that moves faster or slower than its legs
+  show slid - at each start, and at each stop, of every wanderer. With blending on, the pace now follows the blend:
+  from still by the rule's own easing and duration for the idle-to-walk change, and, coming in, it falls to rest over the
+  walk-to-idle rule's duration - from where that stops it at the point (half the pace times the duration before it, less
+  its arrival distance, never under 12 units a second) - while the AI plays the idle that blend runs into (`_settle`).
+  Blending off, or no rule: the plain ramp and the dead stop as before. Walk and run alike. `ai_walk_rates.test.js`:
+  the pace at 8 frames against the easing, the point where it begins to settle, a pace that only falls, an arrival
+  within the blend's length and at the point, and blending off (each part broken on purpose to see it fail).
+
+- **Every NPC stood for a minute, then glided** (`73_wg_scripts.js` `warm`, `warming`, `warmState`, `warmProgress`;
+  `79_wg_actorinfo.js`). A recording of Seyda Neen (the Actors list at 30 s: nearly every wanderer "moved 0") shows
+  Fargoth, the nearest, labelled "waiting for its walk mesh" for the best part of a minute, then "loading" and
+  walking in his idle pose until the mesh came in ten seconds later. Three causes in the hold: its minute was counted from
+  when the AI took the actor up, before the scene was live, so a long scene build used it up before the queue had begun; it
+  held every actor of the cell ring, however far, and the far ones took queue places while the near ones waited; and only
+  three meshes were built at once, where the burst of ~30 built on demand when the hold ran out took about ten seconds.
+  Now the minute is counted from the actor's place in the queue; an actor farther than 3000 units from the camera is not held
+  (it cannot be seen glide); and six are built at once, the nearest first. While the queue works a line says every 10
+  seconds how many are built, how long they take on average and the slowest ("AI: walk meshes: 12 of 30 built, 14
+  waiting, 4 building (each takes 3.1 s on average, the slowest 8.4 s: fargoth)"), and the Actor info's "waiting
+  for its walk mesh" says where it stands: building for N s, queued with N waiting, or not drawn live yet. If the line
+  shows long builds, the cost is in the engine's mesh build and not the queue. `ai_walk_rates.test.js` holds the timer,
+  the range, the state and the line (the first two broken on purpose to see them fail).
+
 ### Added
 
+- **The Actor info says why an actor that moves is not walking** (`79_wg_actorinfo.js` `lines`). A walker that glides in
+  its idle (a recording of Seyda Neen showed one turn and cross the square with its legs still) had nothing on its
+  label to say why. When an actor moves but its walk (or run) is not the animation playing, the label's last line now
+  says which of four it is: a script is playing a group on it (the AI leaves it alone), its model has no such group (not
+  asked again), it is farther than the AI's reach from the camera, or the walk has not started yet. `actorinfo.test.js`
+  holds each (one broken on purpose to see it fail).
+- **A bolt is drawn as the game's own effect mesh** (`73_wg_scripts.js` `boltMesh`, `boltRot`, `boltMeshFree`,
+  `drawBolts`; `cs-ghidra/r30.md`). The bolt was lines in the effect's colour. It is now the static the spell's effect
+  names as its bolt (MGEF BVFX; `VFX_DefaultBolt` when none, as OpenMW has it), moved to the head of the bolt and
+  turned so the model's +Y points along its flight. The renderer moves an object in place only once it is drawn live and
+  a new one takes a scene build, so each model has a pool of at most 3 objects the page placed, parked far below the
+  world, that a bolt takes and gives back; the first bolt of a model is drawn as lines until one is live, and a model
+  the scene has no static for stays lines. The mesh's own particles move with it. The game's hit and area effects and
+  the bolt's light are not drawn. `scripts_bolt.test.js`: the orientation for eight directions, the pool asking
+  for an object, the move to the head, no lines for a bolt with a mesh, a second bolt asking for another, the object
+  parked and reused, the default model, and the bolt objects not counted as walls (broken on purpose to see it fail).
+- **A bolt stops at walls and objects** (`commands.rs` `scene_bolt_ray`, `bolt_cast`; `73_wg_scripts.js` `wallAhead`,
+  `wallCandidates`; `cs-ghidra/r30.md`). A bolt flew through everything but actors and the ground. At the launch the page
+  now sends the program the segment to the bolt's range and the renderer's objects whose box it crosses (nearest 64,
+  not the caster's or an actors'); the program places their collision shapes (the ones `nearby.castRay` and first
+  person use) and, outside, the land, on a collider of its own (the Lua's exists only while OpenMW Lua runs), and
+  answers the distance to the first hit. The bolt stops there; an answer that comes after it has flown past ends it at the
+  wall at once, and a failed question is no wall. An actor in front of a wall is still hit first. Doors count as walls
+  as the renderer has them; the water is not hit; a thing that moves after the launch is as it was then. The log says
+  "hit an object (key)" or "hit the land". Tests: `commands.rs` (`bolt_cast`: the nearer wall, a miss beside and short,
+  no actor shapes) and `scripts_bolt.test.js` (the objects sent, the wall, an actor in front, a late answer, the land,
+  a failed question, an interior with nothing to ask).
+- **A Cast's bolt: a Target-range effect flies and can miss** (`73_wg_scripts.js` `launchBolt`, `boltsFrame`,
+  `endBolt`, `drawBolts`; `viewcore/npc.rs` `Bolt`, `spell_target`, `mgef`; `commands.rs` `spell_bolts`;
+  `cs-ghidra/r30.md` 1, the TODO's last Ghidra item). The game launches a projectile for a Target effect and the effect
+  lands on whatever the bolt hits, not on the actor the script named; the Preview landed it on the named actor at once.
+  A Cast whose spell has a Target effect (any, not only the four effects the page works out) now launches one bolt: its
+  Self and Touch effects land at the release, its Target effects where the bolt ends. The bolt flies straight at where the
+  named target stood, at the effect's MGEF speed times `fTargetSpellMaxSpeed` (1000) units a second, on the Preview's clock
+  (a pause stops it), and meets the first living actor with a body, the ground, or the end of its range (8192 units); the
+  log says who it hit, that it was not the one aimed at, or that it missed. It is drawn as lines in the viewport in the
+  effect's own colour, with a ring where it ended. The speed rule is OpenMW's (the game's own use was not read), and the
+  body cylinder, the range and the aim height are assumptions; its mesh is not drawn (`r30.md` says so). The MGEF records are read for it (INDX, MEDT's speed and colour, BVFX), and a later plugin's spell that has
+  no Target effect takes the earlier one's bolt away (a test caught that merge). A spell the data has no bolt for, and
+  ExplodeSpell, land at once as before. Tests: `npc.rs`, `commands.rs`, and `scripts_bolt.test.js` (new: the table, the
+  release and the landing, an actor in the way, a target that steps aside, the ground, the drawing, the old path).
 - **A FAQ** (`FAQ.md`), for users: getting started, Setup, the Load order page, the Cell Preview, Conflicts, the
   troubleshooting tools, and what is written and where. It is one of the documents the Help page offers
   (`toolscore/src/docs.rs` `DOCUMENTS`, after the Read me), is bundled with the program (`tauri.conf.json`) and
@@ -38,6 +130,118 @@
   dropped, the same lists again, a row unticked, the page open, another install). A connect stands the cell side
   down (`unloadForSwitch` hides the cell controls and forgets the cell), so the reconnect puts it back as the start
   does after its own: the mode handler, the coverage, and the cell that was open again (the picker when none was).
+
+### Added (the Preview's fights, round 2: Ghidra `cs-ghidra/r39_*.md`, 2026-12-14)
+
+- **Knockdown, knockout, fatigue and death as the unpatched game has them** (`92_wg_combat.js` `tick`, `knockOut`;
+  r39_down.md). A knockdown lasts its KnockDown group; fatigue under 0 knocks out until it is above 0 again (KnockOut
+  held; double damage, no dodge); every actor regains fFatigueReturnBase + fFatigueReturnMult x Endurance a second;
+  death at health 1 or below. The critical strike is the player's only.
+- **Bows, crossbows and thrown weapons** (`shoot`, `arrowsFrame`; `commands.rs` ammo; r39_ranged.md): the equip pass
+  picks the ammunition; archers shoot from max(fProjectileMaxSpeed, 1000) x the ammo's speed, at the Release key, the
+  damage fixed then (bow + ammo chop range), arrows falling 22.5 units/s², landing only on the shooter's enemies, the
+  hit rolled where they land, kept by the victim 75% of the time.
+- **Spells in a fight** (`decide`, `spellPick`, `castChance`, `castStart`, `castStep`, `effects`; `commands.rs`
+  `actor_spells`, `spells`, `spell_all`, `mgef_info`; r39_spells.md): an NPC picks its best harmful spell by mult x cost
+  x cast chance against its weapon score, pays magicka and fatigue at the start, rolls at the Release key, Self, Touch
+  and Target (bolts) effects; damage, restore and elemental effects once or every frame over their duration.
+- **Wear, strafing, drawing and sheathing** (`wear`, `armorWear`, `armorRating`, `strafe`, `drawStart`, `sheathe`;
+  r39_wear.md): weapons and armor lose condition and scale damage and rating by it, break and come off; a sidestep
+  12.6% of the time in reach at 0.75 of the walk; the weapon drawn (Equip Start to Stop, in hand at Equip Attach) on
+  first sight of the target while running at it, put away when the fight ends.
+- **The target each step** is the nearest enemy within 4000 units (r39_settle.md 1).
+- Not done from r39: StopCombat ends the actor's and its target's ally groups, not everyone's (r39_settle.md 2); ally
+  groups joining; elemental resistances; the spells' heal and buff branch; a weapon's lead on a moving target.
+
+### Fixed (the Preview's actors)
+
+- **Walkers no longer slide while the camera stands still** (`06_gl.js` `holdReason`; `hold_live.test.js`). With "Don't
+  render when still" on, a still camera held the clock every body is posed from, while the scripts and the AI went on
+  moving the actors by their own: they slid in a frozen pose until the camera moved (Static: "if I right click the
+  screen and wiggle the mouse ... they walk again"). A running scene is not still; a paused one is.
+
+### Added (the Preview's fights: Ghidra `cs-ghidra/r38.md`, 2026-12-14)
+
+- **A melee fight as the unpatched game runs it** (`ui/src/92_wg_combat.js`, new; `73_wg_scripts.js` `actorStep`,
+  `hurt`; r38.md 3). An actor with a target closes to its weapon's reach (its reach x fCombatDistance; bare hands
+  fHandToHandReach x 128), running when more than 128 away; swings when the game's timer says (fCombatDelayNPC + a
+  random part); picks the swing the game's way (the best of the weapon's three 81%, then 10% and 9%; bare hands and a
+  creature's attacks by thirds) and its strength (0.1 + rand%100 / 100); rolls to hit at the release (skill, Agility,
+  Luck, both fighters' fatigue) and the defender's block when it has a shield; and at the swing's Hit key takes the
+  fatigue it costs and deals the damage (least to most by the strength, the Strength factor, double on a target that is
+  down; a fist on fatigue), through the target's armor rating as a whole (d x d / (d + AR), at least a quarter and 1),
+  then a knockdown by Agility or a stagger. The death group is the game's pick (DeathKnockDown when down, else Death1-5
+  by fifths), held where the body falls. Fatigue comes back by OpenMW's formula over the game's settings (the exe's
+  was not read). The settings are the load order's (`AI_GMSTS` +25; the exe's defaults otherwise). Not yet: spells,
+  bows, the critical strike, wear, resistances, strafing.
+- **Swings, hits and deaths are animated on the pool** (`18_cellpreview.js` `WgAnimPool.set`, `keys`; `anim.rs`
+  `group_keys`; r38.md 2). The legs play the stance's idle or move (the drawn weapon's suffix: hh, 1h, 2c, 2w), the torso
+  and arms the swing's stretch of its weapon group by its text keys (Start to Max Attack held while it winds up, Min Hit
+  to the follow-through's Stop), as the game's slots do; a hit or a knockdown plays on the whole body. The pool keeps
+  the stances, the weapon groups, the hits, knockdowns and deaths, and `anim_pool` sends each group's own text keys.
+  A fighter's weapon is drawn at the start of its fight (`previewDrawWeapon`: its mesh with `drawn`, one build).
+- **Enemies as the game keeps them** (`73_wg_scripts.js` `enemyAdd`, `retarget`, `combatEnd`; r38.md 1). An actor has a
+  list of enemies and one target, the first that can be fought: StartCombat adds to it without telling the foe; a blow
+  draws the victim in (and adds the striker to the list of one already fighting); a death leaves every list and each
+  hunter takes its next enemy or ends its fight; StopCombat ends every actor's.
+- **The equipment the game gives an NPC, drawn and fought with** (`commands.rs` `auto_equip`, `actor_fight_tables`;
+  `viewcore/npc.rs` `choose_kit`, `WearDef`; `world.rs` `FightDef`; r37.md 3). The auto-equip pass now picks a weapon as
+  the exe does (the highest weapon skill above 0, in the order Long Blade, Axe, Spear, Short Blade, Marksman, Blunt;
+  of its weapons the strongest single attack), takes the shield off for a two-handed weapon, a bow or a crossbow, wears
+  two rings, and skips a beast's armor by its parts only as the exe does (hair does not count; no fallback by type). The
+  NPC's mesh is dressed in exactly what that pass leaves (an auto-calculated NPC keeps the mesh's own pick, and loses
+  the shield beside a two-handed weapon too). The scene sends each actor's attributes, skills, a creature's attacks, the
+  equipped weapon (its attacks, speed, reach, weight) and the NPC's armor rating by the slots' shares.
+  Tests: `combat.test.js` (new), `anim_pool.test.js`, `commands.rs`, `npc.rs`, `world.rs`, `anim.rs`.
+
+### Changed (the Preview's actors)
+
+- **An actor switches animation at once: no mesh is built for a walk, a run or an idle** (`18_cellpreview.js`
+  `WgAnimPool`, `previewSwapActor`, `previewWarmActor`, `liveBatches`, `liveReplace`; `commands.rs` `anim_pool`,
+  `model_kfs`; `viewcore/anim.rs` `group_tracks`; `preview.rs` `kf_data_members`; `cs-ghidra/r37.md` 5). Every group
+  an actor played was a mesh of its own, built by the engine for each group and each rate, seconds each: since every
+  actor walks at its own pace (r9, r33), a town's people each waited for their own walk mesh, or glided in their idle.
+  The renderer poses every bone in the page from each animated link's keys and clock, so none of that is needed: a
+  live actor now takes links of its own once (its base mesh's parts copied, one set of batches), and a group is played
+  by pointing the links at that group's keys and setting their window and clock, blended from the pose it was in.
+  The keys come from the engine once per model (`anim_pool`: the idles, the walks, runs, turns, sneak and swim, each
+  laid out as a whole-body play is, its root's travel off) and every actor of the model shares them; a mesh with every
+  group in it would carry every bone's keys once per body part. A four-slot spec (a script's PlayGroup on the lower
+  body) sets each bone group's links; a node the group does not key stands in its rest pose, as in a built mesh. A
+  group the pool does not have is built as before, and the actor takes its links again at its next pooled group. The
+  warm-up asks for nothing to be built when the pool covers the walk. `anim_groups` reads an NPC's sources as its
+  mesh does (the beast or female base, its own model's `.kf`), so a beast's walk velocity is the beast walk's.
+  Tests: `anim_pool.test.js` (new: adopting, the walk's links and clock, the blend asked before the change, the
+  four slots, the idle, a group the pool lacks and back, the warm-up; each broken on purpose to see it fail),
+  `anim.rs` (`group_tracks`), `ai_routes.test.js`.
+
+### Changed (as the unpatched game does: Ghidra `cs-ghidra/r37.md`, 2026-12-14)
+
+- **A walk plays at the pace of the stride as it is drawn** (`77_wg_ai.js` `playRate`, `stretch`; `73_wg_scripts.js`
+  `warm`). An NPC is drawn stretched along its walk by its race's weight (`npc.rs`), so its stride is that much longer
+  than the clip's, but the rate was its pace over the clip's own velocity. Since r33 multiplied the pace by the weight,
+  as the game has it, a Nord's legs (1.25) moved 25% faster than the ground they covered; before r33 the feet slid by
+  the same amount the other way. The rate now divides by the stretch: the race's weight times the reference's scale (1
+  for a creature). `ai_walk_rates.test.js`.
+- **The bolt as the unpatched game flies it** (`73_wg_scripts.js` `launchBolt`, `endBolt`, `castSpell`, `areaActors`;
+  `viewcore/npc.rs` `spell_fx`, `bolt_speed`; `commands.rs` `spell_bolts`; r37.md 1). It starts at an actor caster's
+  chest (0.7 of its height) half a body ahead along its facing, and at an activator's own origin with no offset (it
+  started 64 up for both); its speed is the average MGEF speed of all the spell's effects, not the first Target
+  effect's; the game has no range, so the Preview's cap is 32768 units (was 8192) and a missed bolt flies on to the
+  ground; and a hit on a wall, an object or the land is the same impact as on an actor: an effect with an area reaches
+  the actors around that point. Not modeled: the game's lead on a walking target beyond 512 units, and a player caster
+  firing along the view. Tests: `npc.rs` (the average), `scripts_bolt.test.js` (the start points, the area at a land
+  hit, the new numbers).
+- **SayDone waits for the voice; StopSound stops what the game stops** (`73_wg_scripts.js`; r37.md 1). SayDone read a
+  key `Say` never wrote, so it was always done. StopSound stopped only a loop of that name; the unpatched game also
+  stops every voice and one-shot sound the reference has playing, whatever the name given. `scripts_r22.test.js`.
+- **PlayGroup and LoopGroup play on the lower body, as in the unpatched game** (`73_wg_scripts.js`, `anim.rs`'s note;
+  r37.md 1). The all-three-slots request r29 read is the Code Patch's own code; the game asks for its first slot
+  alone, so an NPC's upper body and arms keep what they were doing. A creature whose bones are not Biped plays whole.
+  Script Edit notes it (an info, `check.rs` `game_bugs`). `scripts_r22.test.js`, `check.rs`.
+- **Script Edit's game-bug notes cover dialogue results** (`check.rs` `result_game_bugs`, `scripts.rs` `result_check`;
+  r37.md 2). The game compiles a result when the line is said and runs it as a script, so Random 256, a 65th-84th
+  local set from a global, AddItem of a levelled list and the rest are noted there too, by the speaker's locals.
 
 ## 5.0.8
 

@@ -243,7 +243,8 @@ module.exports = async (t) => {
   t.ok(G.packages === null && !G.ai.own, 'a script\'s own package replaces the record\'s');
 
   // The swap: a live actor's own mesh changed alone when its walk starts or stops.
-  vm.runInContext(['animModel', 'previewSwapActor'].map(pick).join('\n') + "\nvar NPC_MESH_PREFIX='__npc/', CORPSE_SLAB='__corpse_slab';", ctx);
+  const pickConst = name => { const i = cp.search(new RegExp('^const ' + name + '\\b', 'm')); if (i < 0) throw new Error('no ' + name); const j = cp.slice(i + 1).search(/^\};$/m); return cp.slice(i, i + 1 + j + 3).replace(/^const /, 'var '); };
+  vm.runInContext(['animModel', 'previewSwapActor', 'liveBatches', 'liveReplace'].map(pick).join('\n') + '\n' + pickConst('WgAnimPool') + "\nvar NPC_MESH_PREFIX='__npc/', CORPSE_SLAB='__corpse_slab';", ctx);
   const loads = [], swaps = [];
   let hold = null;
   ctx.loadMeshes = async (asks) => { loads.push(asks[0]); if (hold) await hold; return [{ parts: [{ idx: [0, 1, 2], glTex: null, n: asks[0] }], visAabb: { x0: 0, y0: 0, z0: 0, x1: 1, y1: 1, z1: 1 } }]; };

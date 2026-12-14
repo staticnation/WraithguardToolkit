@@ -62,7 +62,23 @@ const WgActorInfo={
     const asked=L && L.want && L.want!==L.model;
     out.push('anim: '+anim+(blending? ' · blending' : '')+(asked? ' · loading' : ''));
     const flags=[];
-    if(typeof S.warming==='function' && S.warming(key)) flags.push('waiting for its walk mesh');
+    if(typeof S.warming==='function' && S.warming(key)){
+      const w=typeof S.warmState==='function'? S.warmState(key) : null;
+      flags.push('waiting for its walk mesh'+(w? ' ('+w+')' : ''));
+    }
+    // Moving, but not playing the walk (or run): the actor glides in its idle. Why: the AI leaves an actor a script
+    // plays a group on (`WgAI.scripted`), a model with no such group is not asked again (`lacks`), farther than
+    // `WgAI.NEAR` from the camera no walk is played, and else it has not started yet (its mesh is being built).
+    if(A._moved && typeof WgAI==='object' && !(typeof S.warming==='function' && S.warming(key))){
+      const group=A._running? 'RunForward' : 'WalkForward';
+      if(!anim.toLowerCase().startsWith(group.toLowerCase())){
+        const model=typeof S.modelOfKey==='function'? S.modelOfKey(key) : null;
+        if(WgAI.scripted && WgAI.scripted(key)) flags.push('moving, but a script is playing '+anim);
+        else if(WgAI.lacks && model!=null && WgAI.lacks.has(model+'|'+group.toLowerCase())) flags.push('moving, but its model has no '+group);
+        else if(WgAI.near && !WgAI.near(A)) flags.push('moving, too far for a '+group);
+        else flags.push('moving, '+group+' not playing yet');
+      }
+    }
     if(!L) flags.push('not drawn live');
     if(R && R.poseInterval){
       const iv=R.poseInterval(d2);

@@ -17,8 +17,9 @@
 //! So the "four slots against three" difference is only that OpenMW lets Torso and RightArm
 //! take different groups, which the game cannot. "Shield Bone" is in our LeftArm but in none of
 //! the game's three lists (it is ours). Which groups the game plays on Special alone was not found
-//! (cs-ghidra r28, r29): a script's PlayGroup/LoopGroup asks for the group on all three slots
-//! (FUN_00745b78, opcode 0x1014), and a slot whose once-group ends is refilled from its request.
+//! (cs-ghidra r28, r29). A script's PlayGroup/LoopGroup asks for the group on the Lower slot alone in
+//! the unpatched game (cs-ghidra/r37.md 1; the all-three-slots request at FUN_00745b78 that r29 read is
+//! the Morrowind Code Patch's own code), and a slot whose once-group ends is refilled from its request.
 //!
 //! The renderer plays one clip per mesh, the one [`KfSequence::idle`] picks, so a request
 //! is turned into one clip that holds all of them:
@@ -345,6 +346,42 @@ pub fn layered(kf: &KfSequence, slots: &[Slot; 4]) -> Option<(KfSequence, [Optio
 pub fn layered_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> Option<(KfSequence, [Option<Band>; 4])> {
     let w = windows_over(kfs, slots);
     layout_filled(kfs, &w, &fills_over(kfs, &w, slots)).map(|k| (k, bands(&w.map(|o| o.map(|(_, x)| x)), slots)))
+}
+
+/// One group of a model's animation sources as the page switches an actor to it in place (`ui/src/18_cellpreview.js`
+/// `previewSwapActor`'s pool): the group's length and every node's keys from 0, the same windows, fills and root motion
+/// taken off as [`layered_over`] lays out for a whole-body play. `None` when no source has the group.
+pub fn group_tracks(kfs: &[&KfSequence], group: &str) -> Option<(f32, Vec<KfTrack>)> {
+    if group.trim().is_empty() || !kfs.iter().any(|k| k.clip(group).is_some()) {
+        return None;
+    }
+    let slots: [Slot; 4] = std::array::from_fn(|_| Slot { group: group.to_string(), at: 0.0, speed: 1.0 });
+    let w = windows_over(kfs, &slots);
+    let (_, (a, b)) = w.iter().flatten().next().copied()?;
+    let laid = layout_filled(kfs, &w, &fills_over(kfs, &w, &slots))?;
+    let tracks = laid.tracks.into_iter().map(|t| KfTrack { data: shifted(&t.data, -band_start(bone_group(&t.node))), ..t }).collect();
+    Some(((b - a).max(0.0), tracks))
+}
+
+/// A group's own text keys, from the last source that has it, as `(time from the group's start, key)`: each line
+/// `"<group>: <key>"` in its window, the key in lower case (`"chop start"`, `"equip attach"`, `"hit"`), in time order.
+pub fn group_keys(kfs: &[&KfSequence], group: &str) -> Vec<(f32, String)> {
+    let Some((kf, (a, b))) = kfs.iter().rev().find_map(|k| k.clip(group).map(|w| (*k, w))) else { return Vec::new() };
+    let want = format!("{}:", group.to_ascii_lowercase());
+    let mut out = Vec::new();
+    for (t, text) in &kf.text_keys {
+        if *t < a - 1e-4 || *t > b + 1e-4 {
+            continue;
+        }
+        for line in text.lines() {
+            let l = line.trim().to_ascii_lowercase();
+            if let Some(rest) = l.strip_prefix(&want) {
+                out.push(((t - a).max(0.0), rest.trim().to_string()));
+            }
+        }
+    }
+    out.sort_by(|x, y| x.0.total_cmp(&y.0));
+    out
 }
 
 /// A spec without its times and speeds: what the laid-out clip depends on, for a cache key.
@@ -816,6 +853,44 @@ mod tests {
         // A creature that is the only source has nothing to fill from.
         let (one, _) = layered_over(&[&own], &parse_spec("Hit").unwrap()).unwrap();
         assert_eq!(one.tracks.len(), 1);
+    }
+
+    /// The page's library of a group (`group_tracks`): every node of the whole body from 0, the root's travel off, the
+    /// fills as a whole-body play has them; none for a group no source has.
+    #[test]
+    fn a_group_s_tracks_start_at_zero() {
+        let mut base = kf();
+        base.text_keys = vec![(0.0, "Idle: Start".into()), (1.0, "Idle: Stop".into()), (10.0, "Hit: Start".into()), (11.5, "Hit: Stop".into())];
+        base.tracks = vec![track("Bip01 Spine1", &[0.0, 1.0, 10.0, 11.5]), track("Bip01 L Thigh", &[0.0, 1.0, 10.0, 11.5])];
+        let mut own = kf();
+        own.text_keys = vec![(0.0, "Idle: Start".into()), (2.0, "Idle: Stop".into()), (5.0, "Hit: Start".into()), (6.0, "Hit: Stop".into())];
+        own.tracks = vec![track("bip01 head", &[0.0, 2.0, 5.0, 6.0])];
+        let (len, tracks) = group_tracks(&[&base, &own], "hit").unwrap();
+        assert_eq!(len, 1.0, "the creature's own Hit, the last source that has it");
+        let span = |n: &str| tracks.iter().find(|t| t.node.eq_ignore_ascii_case(n)).map(|t| (t.data.rot.first().unwrap().0, t.data.rot.last().unwrap().0));
+        assert_eq!(span("bip01 head"), Some((0.0, 1.0)));
+        assert_eq!(span("Bip01 Spine1"), Some((0.0, 1.5)), "filled from the base's Hit, from 0 too");
+        assert_eq!(span("Bip01 L Thigh"), Some((0.0, 1.5)), "a bone the creature does not key: the base's, in every bone group");
+        assert!(group_tracks(&[&base], "NoSuchGroup").is_none() && group_tracks(&[&base], "").is_none());
+        // Its own keys, from 0: the creature's Hit (5 to 6), not the base's.
+        assert_eq!(group_keys(&[&base, &own], "Hit"), vec![(0.0, "start".to_string()), (1.0, "stop".to_string())]);
+        let mut w = kf();
+        w.text_keys.push((20.0, "WeaponOneHand: Start\r\nWeaponOneHand: Equip Start".into()));
+        w.text_keys.push((20.5, "WeaponOneHand: Equip Attach".into()));
+        w.text_keys.push((22.0, "WeaponOneHand: Chop Hit\r\nIdle: Something".into()));
+        w.text_keys.push((24.0, "WeaponOneHand: Stop".into()));
+        assert_eq!(group_keys(&[&w], "weaponOneHand").iter().map(|k| (k.0, k.1.as_str())).collect::<Vec<_>>(), vec![(0.0, "start"), (0.0, "equip start"), (0.5, "equip attach"), (2.0, "chop hit"), (4.0, "stop")]);
+        // The walk: Bip01's travel is taken off, as in a play.
+        let mut root = track("Bip01", &[]);
+        root.data.trans = vec![(10.0, [0.0, 0.0, 0.0]), (11.0, [0.0, 100.0, 5.0]), (12.0, [0.0, 200.0, 0.0])];
+        let mut k = kf();
+        k.text_keys.push((10.0, "WalkForward: Start".into()));
+        k.text_keys.push((12.0, "WalkForward: Stop".into()));
+        k.tracks.push(root);
+        let (len, walk) = group_tracks(&[&k], "WalkForward").unwrap();
+        assert_eq!(len, 2.0);
+        let bip = walk.iter().find(|t| t.node == "Bip01").unwrap();
+        assert!(bip.data.trans.iter().all(|(_, v)| v[1] == 0.0) && bip.data.trans.first().unwrap().0 >= -1e-3, "{:?}", bip.data.trans);
     }
 
     #[test]

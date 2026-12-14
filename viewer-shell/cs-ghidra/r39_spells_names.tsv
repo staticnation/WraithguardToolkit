@@ -1,0 +1,48 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x00538b80	FUN_00538b80	ScoreAttackSpells	high	Combat controller: best harmful spell by mult x cost x cast chance; sets controller+0x20; returns the score
+/Morrowind.exe	0x00538f00	ChooseCombatAction	ChooseCombatAction	high	Existing name kept: utility, summons, bound items, attack spell vs weapon vs flee
+/Morrowind.exe	0x00537d40	FUN_00537d40	FindSpellWithEffect	high	Best affordable spell holding a given effect id (score cost x chance) into controller+0x20/+0x2c
+/Morrowind.exe	0x00537e50	FUN_00537e50	FindRestoreSpellForStat	medium	Like FindSpellWithEffect over a stat's 5-effect row of table 0x787950
+/Morrowind.exe	0x00537c50	FUN_00537c50	FindMostDamagedStat	medium	Weakest attribute/skill below half of base
+/Morrowind.exe	0x005380a0	FUN_005380a0	PickFatigueSpellIfLow	medium	Fatigue ratio < 0.5: effects 88, 82, 77
+/Morrowind.exe	0x005380f0	FUN_005380f0	PickStatRestoreSpell	medium	Restore the most damaged stat
+/Morrowind.exe	0x00538140	FUN_00538140	PickSpellForHarmfulActiveEffects	medium	For each harmful active effect on self look for a cure/restore spell
+/Morrowind.exe	0x00538240	FUN_00538240	PickSituationalBuffSpells	medium	Levitate, Sanctuary, Shield, Chameleon, Invisibility, Silence, Reflect, Resist Magicka by mode/target
+/Morrowind.exe	0x00537fc0	FUN_00537fc0	PickSummonSpell	high	Summon effects 102-116 when no summon is active
+/Morrowind.exe	0x00538940	FUN_00538940	ScoreEnchantedItemsForUse	medium	Cast-when-used enchanted items scored 3 or 5 x charge cost; controller+0x1c
+/Morrowind.exe	0x005375a0	FUN_005375a0	ScoreWeapons	high	Weapon score = best rating + fAIMeleeArmorMult x armor rating
+/Morrowind.exe	0x0054d3b0	(no function)	ComputeArmorRatingAllSlots	high	NPC actor vtable+0xe4; create function at this address
+/Morrowind.exe	0x00539410	FUN_00539410	DropStaleCombatMode	high	Resets controller mode to 0 when its weapon/spell/magicka went stale
+/Morrowind.exe	0x00537120	FUN_00537120	ConstructCombatController	high	Controller ctor: spell lists, scan flags 0xff, fCombatDistance
+/Morrowind.exe	0x00538ae0	FUN_00538ae0	AppendSpellsToControllerList	high	Dedup append of a spell list to controller+0x38
+/Morrowind.exe	0x00559120	FUN_00559120	RunCombatTick	high	Per-tick combat loop (r38 0)
+/Morrowind.exe	0x0054a180	FUN_0054a180	EnsureSpellStanceDrawn	medium	Sheathe weapon (+0xdd=9) then draw spell (+0xdd=0xc) until flag bit 14
+/Morrowind.exe	0x0054a500	FUN_0054a500	TryCastSpellAtTarget	high	Cadence timer + in-range test then StartSpellCast animation and create active spell
+/Morrowind.exe	0x0054a670	FUN_0054a670	TryCastSelfSpell	high	Same without a range test (modes 6, 8, 10)
+/Morrowind.exe	0x00549a40	FUN_00549a40	ApproachOrBackOffForSpell	high	Mode 5 movement: approach out of range, back off when reach below 1000
+/Morrowind.exe	0x00554e50	GUESS_CheckAttackReach	CheckTargetInReach	high	3D distance and |dz| both below the reach from 0x5584c0
+/Morrowind.exe	0x005584c0	FUN_005584c0	GetCombatReach	high	Melee reach, hand-to-hand reach, or 1000 x bolt speed for mode 5
+/Morrowind.exe	0x00541a90	FUN_00541a90	StartSpellCastAnimation	high	SpellCast group keys by the first effect's range; sets +0xdd=10
+/Morrowind.exe	0x0052b390	FUN_0052b390	SetReadiedSpell	high	Writes actor+0x378 (spell) and +0x37c
+/Morrowind.exe	0x0052d0e0	FUN_0052d0e0	IsSpellInForceOnActor	medium	Walks actor +0x1c8 active list for this spell record
+/Morrowind.exe	0x004aa950	FUN_004aa950	ComputeSpellCastChance	high	Cast chance percent (silence, magicka, 2 x skill - cost, Willpower, Luck, fatigue term)
+/Morrowind.exe	0x004aa700	FUN_004aa700	ComputeEffectMagickaCost	high	Per effect cost: area, magnitude, duration, x1.5 target, x fEffectCostMult
+/Morrowind.exe	0x00514380	ApplySpellCastFatigue	UpdateActiveSpell	high	Existing name misleads: the active spell's per-frame state machine (cost, fatigue, roll, release)
+/Morrowind.exe	0x00518460	GUESS_ApplyActorStatEffect	UpdateSpellEffectOnTarget	high	Per effect per target: resist, magnitude roll, state 4/5/6/7/8
+/Morrowind.exe	0x00519110	FUN_00519110	ApplyEffectStatDelta	high	Delta = magnitude x (1 - resist) x sign x dt; health damage reaction
+/Morrowind.exe	0x00519850	FUN_00519850	ModifyStatForEffect	medium	Current vs modifier change of a stat object
+/Morrowind.exe	0x00554c30	FUN_00554c30	FindActorHitByCombatSweep	high	Combat::WouldHitActor sweep; used by touch spells
+/Morrowind.exe	0x005293b0	FUN_005293b0	IsActorNearWaterLevel	low	Height against water level + margin (mode 5 stale test)
+/Morrowind.exe	0x004a9f00	FUN_004a9f00	GetSchoolFailureSound	high	Spell Failure <School> SOUN lookup, fallback Spell Failure
+/Morrowind.exe	0x004a9e40	FUN_004a9e40	GetEffectCastSoundName	high	MGEF cast sound or the "<School> Cast" default
+/Morrowind.exe	0x005577f0	FUN_005577f0	ReactToHealthDamage	low	Called when a negative health delta lands from an effect
+/Morrowind.exe	0x0054ca50	FUN_0054ca50	ConstructNpcActor	high	NPC actor ctor (vtable 0x74ae6c, +0x228 = 1)
+/Morrowind.exe	0x00460120	FUN_00460120	EffectHandlerDamageDrainHealth	high	Handler for effect ids 18 and 23
+/Morrowind.exe	0x00460180	FUN_00460180	EffectHandlerDamageDrainMagicka	high	Ids 19 and 24
+/Morrowind.exe	0x00460300	FUN_00460300	EffectHandlerDamageDrainFatigue	high	Ids 20 and 25
+/Morrowind.exe	0x00462030	FUN_00462030	EffectHandlerRestoreHealth	high	Id 75
+/Morrowind.exe	0x00462410	FUN_00462410	EffectHandlerFortifyHealth	high	Id 80
+/Morrowind.exe	0x00461490	FUN_00461490	EffectHandlerSilence	high	Id 46, writes actor +0x340 (cast chance 0)
+/Morrowind.exe	0x00461690	(no function)	EffectHandlerSound	medium	Id 48, writes actor +0x33c (added to cast chance)
+/Morrowind.exe	0x00527610	ComputeFatigueTerm	ComputeFatigueTerm	high	Existing name kept
+/Morrowind.exe	0x004012b0	GetCurrentToMaxRatio	GetCurrentToMaxRatio	high	Existing name kept (health, fatigue, encumbrance at +0x2cc)

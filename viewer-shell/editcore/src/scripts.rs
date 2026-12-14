@@ -334,6 +334,13 @@ impl Editor {
     pub fn result_check(&self, text: &str, speaker: &str, stored: bool) -> Value {
         let compiler = self.script_compiler();
         let mut messages = messages_json(&compiler.check_result(text, speaker));
+        // The unpatched game's script bugs, as Script Edit notes them in a script (r37.md 2: a result runs the same way).
+        let locals = (!speaker.is_empty()).then(|| compiler.script_locals(speaker)).flatten();
+        let locals: [Vec<String>; 3] = locals.map_or_else(Default::default, |l| l.map(|names| names.iter().map(|n| crate::mwscript::records::from_bytes(n)).collect()));
+        let kinds = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| r.rtype);
+        let bugs = crate::mwscript::check::result_game_bugs(text, &locals, &self.script_globals(), &kinds);
+        messages.extend(bugs.into_iter().map(|(line, level, message)| json!({"line": line, "level": level, "message": message})));
+        messages.sort_by_key(|m| m["line"].as_u64().unwrap_or(0));
         if stored && let Some(lf) = bare_lf_finding(text) {
             messages.push(lf);
             messages.sort_by_key(|m| m["line"].as_u64().unwrap_or(0));

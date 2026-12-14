@@ -8646,6 +8646,24 @@ class Renderer{
     }catch(_){ }
     return false;
   }
+  /** Round 18fh: why the viewport is held this tick ('' when it is not): the window hidden, a cell loading, a dialogue
+   *  over it, or - with "Don't render when still" - a camera that stands while no scene is running. */
+  holdReason(){
+    const hidden=this.hiddenNow();
+    /* Round 18hh: and a cell being loaded holds the last frame. Robin: "When loading a new
+       cell, freeze the rendered image from the last cell until load is complete, so when
+       I get a new image after the loading time, the new cell is fully loaded and it
+       switches only then from the frozen view to the new cell view." The load installs
+       the scene in pieces (terrain, then objects, then grass), and each used to be drawn
+       as it came; held, the canvas keeps what it last showed, and the first frame drawn
+       again is the whole of the new cell. `frozen` is set and cleared by the cell load
+       (`rebuildCellPreview`), never by the loop. */
+    /* Wraithguard: a running scene (the Preview's scripts and AI, 73_wg_scripts.js) is not still, camera or not. The
+       scripts move the actors on their own clock and their bodies are posed from this one: held, the actors went on
+       moving in a frozen pose - sliding until the camera moved (Static, 2026-12-14). */
+    const live=typeof WgScripts==='object' && WgScripts.on && !WgScripts.paused;
+    return hidden? 'hidden' : this.frozen? 'loading' : this.coveredNow()? 'covered' : (this.pauseStill && !live && !this._camMoving())? 'still' : '';
+  }
   /** Whether the camera moved this tick, or is being moved: a drag, a glide, a flight. */
   _camMoving(){
     const c=this.cam; if(!c) return false;
@@ -8703,16 +8721,7 @@ class Renderer{
     /* Round 18fh: is the viewport held? The window hidden or a dialogue up holds it
        whatever the option says; the option holds it while the camera stands. The camera
        steps above come first so that a glide still in progress counts as moving. */
-    const hidden=this.hiddenNow();
-    /* Round 18hh: and a cell being loaded holds the last frame. Robin: "When loading a new
-       cell, freeze the rendered image from the last cell until load is complete, so when
-       I get a new image after the loading time, the new cell is fully loaded and it
-       switches only then from the frozen view to the new cell view." The load installs
-       the scene in pieces (terrain, then objects, then grass), and each used to be drawn
-       as it came; held, the canvas keeps what it last showed, and the first frame drawn
-       again is the whole of the new cell. `frozen` is set and cleared by the cell load
-       (`rebuildCellPreview`), never by the loop. */
-    const why=hidden? 'hidden' : this.frozen? 'loading' : this.coveredNow()? 'covered' : (this.pauseStill && !this._camMoving())? 'still' : '';
+    const why=this.holdReason();
     this._setHold(!!why, why);
     if(!why){
       // The wind moves every frame, so while it blows there is always a frame to draw.

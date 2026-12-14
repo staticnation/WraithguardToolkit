@@ -1,0 +1,54 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x0053e270	IntegrateActorMovement	IntegrateActorMovement	high	per-frame movement vector: facing x1.0 (back x0.75), side x0.75, up x0.35, air control via fJumpMoveBase/Mult (S1)
+/Morrowind.exe	0x00541ca0	StartActorJump	StartActorJump	high	jump height term, vz=(x-g)/3, 0.707 up + 0.707 along horizontal motion when walking/running (S2)
+/Morrowind.exe	0x0055e7a0	FUN_0055e7a0	AddActorConstantVelocity	high	adds a velocity delta to the actor's constant velocity, clamps z at settings+0x18; string "UpdateConstantVelocity" (S3)
+/Morrowind.exe	0x0055eba0	FUN_0055eba0	SetActorInstantVelocity	high	stores instant velocity (string "SetInstantVelocity"), pushes to physics (S3)
+/Morrowind.exe	0x0055edd0	FUN_0055edd0	ApplyGravityToActorPhysics	high	per frame adds frame time x gravity vector (settings+4/8/0xc) when airborne flags set (S3)
+/Morrowind.exe	0x00563240	FUN_00563240	ConstructPhysicsSettings	high	builds the physics-settings object: gravity -627.2, terminal -4005.5, slope 46 deg and its cosine (S3)
+/Morrowind.exe	0x005272c0	FUN_005272c0	RegenerateActorFatigue	high	per-frame fatigue += dt x (fFatigueReturnBase + fFatigueReturnMult x Endurance) (S4)
+/Morrowind.exe	0x0052b610	FUN_0052b610	RestRegenerateActorStats	medium	rest/wait regeneration of health, magicka, fatigue (fEndFatigueMult x Endurance x ... x 3600) (S4)
+/Morrowind.exe	0x00524070	FUN_00524070	UpdateActorPerFrame	medium	actor vtable per-frame update: death check (health < 1), fatigue regen, run drain (S4, S5)
+/Morrowind.exe	0x00527680	GUESS_ClampActorFatigue	ModActorFatigue	high	applies a fatigue delta; at <= 0 knocks the actor out (state 0xf, OnKnockout) unless exempt (S4)
+/Morrowind.exe	0x00527580	GUESS_IsActorAvailableForAi	CanActorAct	high	fatigue >= 0 and not knocked down / out / dying states
+/Morrowind.exe	0x005275d0	GUESS_IsActorStateBlockingSpeechA	IsActorKnockedDown	high	state 0x0e, or state 1 playing group 34 (KnockDown) (S12)
+/Morrowind.exe	0x005275f0	GUESS_IsActorStateBlockingSpeechB	IsActorKnockedOut	high	state 0x0f, or state 1 playing group 35 (KnockOut) (S12)
+/Morrowind.exe	0x00558720	FUN_00558720	EndActorCombat	high	clears enemy lists/target/combat bit; removes worn constant effects for non-player actors (S8)
+/Morrowind.exe	0x00558b40	FUN_00558b40	PickFirstValidEnemyAsTarget	high	list-order re-pick used when combat ends (S7)
+/Morrowind.exe	0x00549fb0	FUN_00549fb0	PickNearestValidEnemyAsTarget	high	per-frame nearest valid enemy within 4000, current target gets a distance bonus (S7)
+/Morrowind.exe	0x00559120	FUN_00559120	UpdateActorCombatAI	medium	per-frame combat loop for an actor with the combat bit (S7)
+/Morrowind.exe	0x004d9a20	FUN_004d9a20	AutoEquipNpcItems	high	NPC auto-equip: clothing by value (u16 at +0xb0 via vtable+0xa0), armor by rating, weapon by skill (S6)
+/Morrowind.exe	0x0053fba0	FUN_0053fba0	SelectActorAnimationGroups	medium	chooser writing the per-slot group requests (+0xa4/+0xb4/+0xc4); Shield(144) and Torch(18) on slot 2 (S10)
+/Morrowind.exe	0x00540a90	ComputeAnimationPlaybackRate	ApplyActorAnimationSlotRequests	medium	contains the 3-slot request-apply loop (and the playback-rate part): name covers only half the function (S10)
+/Morrowind.exe	0x004e4ce0	GUESS_GetReferenceHeadController	GetReferenceAnimationController	high	attachment type 0 of the reference: its animation controller (RequestAnimationGroup is called on it)
+/Morrowind.exe	0x0047b3b0	GUESS_RollPercentChance	GameRand	high	lazily seeds srand (time or argument) then tail-calls rand(); callers take % 100
+/Morrowind.exe	0x0050f5f0	GUESS_IsReferenceActor	IsActorEnabledInWorld	medium	bit 2 of the object flags set and the reference's flags lack 0x800 (disabled); not an actor-type test, keep GUESS until a caller is read
+/Morrowind.exe	0x0050f590	GUESS_GetSecondsPassedValue	GetSecondsPassedValue	high	returns the float at game+0x2c (frame time as read); writer unknown (U1)
+/Morrowind.exe	0x0050f900	GUESS_GetMenuModeFlag	GetMenuModeFlag	high	returns the byte at game+0xd6
+/Morrowind.exe	0x00401030	GUESS_GetStatMaxValue	GetStatMaxValue	high	returns the float at stat+4 (max); current is the virtual at +0
+/Morrowind.exe	0x0047b2d0	GUESS_IsIntegerLiteralToken	IsIntegerLiteralToken	high	optional '-', then digits only (a lone '-' fails)
+/Morrowind.exe	0x0047b330	GUESS_IsFloatLiteralToken	IsFloatLiteralToken	high	digits with an optional '.', optional leading '-' (lone '-' or '.' fail); tail not read
+/Morrowind.exe	0x004e5520	GUESS_TestReferenceActivationFlag	TestReferenceActivationFlag	high	attachment type 9 value AND mask; with no attachment the result is (mask & 1) != 0
+/Morrowind.exe	0x004e55e0	GUESS_ClearReferenceActivationFlag	ClearReferenceActivationFlag	high	clears mask bits in attachment type 9 (creates it when absent)
+/Morrowind.exe	0x004e5750	GUESS_GetReferenceActorAttachment	GetReferenceActorAttachment	high	attachment type 8 pointer or 0
+/Morrowind.exe	0x004e7020	GUESS_GetReferenceScriptVariableBlock	GetReferenceScriptVariableBlock	medium	attachment type 6 -> object +0x18 (locals block)
+/Morrowind.exe	0x004eecc0	GUESS_SetReferenceBlockedFlag	SetReferenceBlockedFlag	high	flag 0x2000 at +8
+/Morrowind.exe	0x004eee10	GUESS_SetReferenceDisabledFlag	SetReferenceDisabledFlag	high	flag 0x800 at +8
+/Morrowind.exe	0x004e2320	GUESS_GetCellBehaveLikeExteriorBit	GetCellBehaveLikeExteriorBit	high	cell flags +0x18 bit 7
+/Morrowind.exe	0x0054dcb0	GUESS_AddToActorFightValue	AddToActorFightValue	high	Fight (+0x350) += x, clamped 0..100
+/Morrowind.exe	0x005688b0	GUESS_GetPlayerBountyValue	GetPlayerBountyValue	medium	reads the global named "bounty"
+/Morrowind.exe	0x0056dd20	GUESS_IsPlayerWerewolfState	IsPlayerWerewolfState	medium	true when the float at (player+0x690 object)+0x34 is nonzero; which global not read
+/Morrowind.exe	0x0053ad70	(unnamed)	GetDistance3D	high	3D Euclidean distance of two float[3] (matches GUESS_ComputeDistance3D, already named)
+/Morrowind.exe	0x004adfb0	(no function)	GetClothingValue	medium	CLOT class vtable 0x748634 slot +0xa0: u16 at +0xb0 (value); 0x4adfc0 returns u16 +0xb2 (enchant points), 0x4adfd0 byte +0xa8 (clothing type); no function exists at these in Ghidra
+/Morrowind.exe	0x004811a0	(no function)	PickRegionWeatherAtLoad	medium	code without a Ghidra function: weather roll over ten chance bytes at region+0x50 (S11); mind that one disassemble_bytes call touched 0x4811a0-0x48125f
+/TES Construction Set.exe	0x00547880	GUESS_SetReferenceBlockedFlag	SetReferenceBlockedFlag	high	flag 0x2000 at +8 (same as the game)
+/TES Construction Set.exe	0x00547980	GUESS_SetReferenceMovedFlag	SetReferenceMovedFlag	high	flag 0x40 at +8
+/TES Construction Set.exe	0x00547bb0	GUESS_SetReferenceDisabledFlag	SetReferenceDisabledFlag	high	flag 0x800 at +8
+/TES Construction Set.exe	0x0046cf10	GUESS_IsValidBookTextCharB	IsValidBookTextChar	high	isalnum, else not (< 0x20 as signed char) and not 0x7f
+/TES Construction Set.exe	0x0046cf50	GUESS_IsValidBookTextCharA	ValidateBookTextMarkup	high	takes a string (not a char): markup state machine over [ C F L R ] and calls the char test per character; false if any invalid
+/TES Construction Set.exe	0x004ee670	GUESS_TrimTrailingWhitespaceA	TrimTrailingWhitespace	high	zeroes trailing space/CR/LF, returns new length
+/TES Construction Set.exe	0x004ee640	GUESS_TrimTrailingWhitespaceB	IsNotTrimmableChar	high	false for CR, LF, space; true otherwise
+/TES Construction Set.exe	0x00500060	GUESS_FindScriptRecordById	FindScriptRecordById	high	stricmp walk of the list at this+0x28
+/TES Construction Set.exe	0x00500310	GUESS_FindGlobalVariableRecord	FindGlobalVariableRecord	high	stricmp walk of the list at this+0x34
+/TES Construction Set.exe	0x00500380	GUESS_FindDialogueTopicById	FindDialogueTopicById	medium	walk of the list at this+0x38 (compare tail not read)
+/TES Construction Set.exe	0x00550020	GUESS_IsPathGridPointLinked	IsPathGridPointLinked	medium	list at this+0xc searched for the given point; tail not read
+/TES Construction Set.exe	0x00549a80	GUESS_IsInstancedOrActorForm	IsInstancedOrActorForm	medium	type-tag test on CNTC/NPCC/CRCC and some CONT/NPC_/CREA; tail not read
