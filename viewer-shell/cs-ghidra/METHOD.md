@@ -46,7 +46,8 @@ loading). The r45 pass 152 more (magic effect handlers and the player), 75 of th
 created at the effect handler table's entries (0x7884b0), which Ghidra had not made functions. The
 r45 classes pass 319 more: the 87 NetImmerse block types' create functions and constructors, about 50 record and
 Mobile classes' constructors, destructors and first slots (`r45_classes.md`); 0x4f2490, 0x4a60b0 and 0x4a6b70 are
-Weapon_Save, Lockpick_Save and Probe_Save, not loaders. Search and
+Weapon_Save, Lockpick_Save and Probe_Save, not loaders. The r46 MWSE pass 665 (632 renames, 33 thunks; `r46_mwse.md`): MWSE's own names,
+applied over FUN_ and GUESS_ names; 59 real names that differ from MWSE's are kept and listed for review. Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task

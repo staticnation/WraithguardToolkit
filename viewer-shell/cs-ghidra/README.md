@@ -92,6 +92,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r45_classes.md` (R45): the game's classes: the 87 NetImmerse block types (create function, size, vtable, base
   chain; NIF virtuals: Load at +0xc), the record classes' shared vtable (destructor, Load, Save, SetModified, GetId,
   CopyFrom, SetId, GetName, GetModelPath) in its two families, and the Mobile classes; r44's NIF slot order corrected.
+- `r46_mwse.md` (R46): MWSE's function names by address (taken as facts), the earlier guesses they replaced, the real
+  names that differ from MWSE's (to review), and MWSE addresses Ghidra has no function for.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

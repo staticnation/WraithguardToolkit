@@ -167,6 +167,8 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - Classes: the record vtable's slots 11-81 (most unread); the actor magic list, AI planner, animation controller and
   inventory manager past their constructors; the record loaders in slot 1 that Ghidra has no function for (Weapon's
   0x4f2190 and the like) to be made functions and named.
+- MWSE's names (`cs-ghidra/r46_mwse.md`): review the 59 real names that differ from MWSE's and rename the ones that
+  are wrong; create functions at the 33 MWSE addresses Ghidra has none for.
 - Still thin: the script engine's helpers, sky and weather particles, the NetImmerse renderer (0x6c-0x6f), the UI
   (0x58-0x63).
 

@@ -2324,3 +2324,668 @@ program	address	old_name	new_name	plate	params_renamed	status
 /Morrowind.Original.exe	0x00575710	FUN_00575710	GUESS_MobileSpellProjectile_ctor			renamed
 /Morrowind.Original.exe	0x004e45c0	FUN_004e45c0	GUESS_Reference_ctor			renamed
 /Morrowind.Original.exe	0x004974a0	FUN_004974a0	GUESS_InventoryEntry_ctor			renamed
+/TES Construction Set.exe	0x00547810	FUN_00547810	BaseObject_setDeleted			renamed
+/TES Construction Set.exe	0x004019e7	thunk_FUN_00547af0	thunk_BaseObject_setFlag80			thunk_renamed
+/TES Construction Set.exe	0x00547af0	FUN_00547af0	BaseObject_setFlag80			renamed
+/TES Construction Set.exe	0x00539e40	FUN_00539e40	Cell_getOrCreateLandData			renamed
+/TES Construction Set.exe	0x005352f0	FUN_005352f0	Cell_addReference			renamed
+/TES Construction Set.exe	0x00403a99	thunk_FUN_0049f980	thunk_DataHandler_updateLightingForNonLightReference			thunk_renamed
+/TES Construction Set.exe	0x0049f980	FUN_0049f980	DataHandler_updateLightingForNonLightReference			renamed
+/TES Construction Set.exe	0x00401f5a	thunk_FUN_0049f7d0	thunk_DataHandler_updateAllLights			thunk_renamed
+/TES Construction Set.exe	0x0049f7d0	FUN_0049f7d0	DataHandler_updateAllLights			renamed
+/TES Construction Set.exe	0x00402bb7	thunk_FUN_004f1cc0	thunk_DialogueInfo_filter			thunk_renamed
+/TES Construction Set.exe	0x004f1cc0	FUN_004f1cc0	DialogueInfo_filter			renamed
+/TES Construction Set.exe	0x00402b1c	thunk_FUN_004f6cc0	thunk_GameFile_getIsMasterFile			thunk_renamed
+/TES Construction Set.exe	0x004f6cc0	FUN_004f6cc0	GameFile_getIsMasterFile			renamed
+/TES Construction Set.exe	0x0040148d	thunk_FUN_004f6e40	thunk_GameFile_getToLoadFlag			thunk_renamed
+/TES Construction Set.exe	0x004f6e40	FUN_004f6e40	GameFile_getToLoadFlag			renamed
+/TES Construction Set.exe	0x00401d84	thunk_FUN_004f6e60	thunk_GameFile_setToLoadFlag			thunk_renamed
+/TES Construction Set.exe	0x004f6e60	FUN_004f6e60	GameFile_setToLoadFlag			renamed
+/TES Construction Set.exe	0x00403f62	thunk_FUN_004e6930	thunk_GlobalVariable_ctor			thunk_renamed
+/TES Construction Set.exe	0x004e6930	FUN_004e6930	GlobalVariable_ctor			renamed
+/TES Construction Set.exe	0x00402f1d	thunk_FUN_004e69c0	thunk_GlobalVariable_dtor			thunk_renamed
+/TES Construction Set.exe	0x004e69c0	FUN_004e69c0	GlobalVariable_dtor			renamed
+/TES Construction Set.exe	0x00514070	FUN_00514070	Land_getVertexColorAtTileInfo			renamed
+/TES Construction Set.exe	0x005147c0	FUN_005147c0	Land_setVertexColorAtTile			renamed
+/TES Construction Set.exe	0x00514e90	FUN_00514e90	Land_setVertexColorAtBlockTile			renamed
+/TES Construction Set.exe	0x005110d0	FUN_005110d0	Land_refreshGeometry			renamed
+/TES Construction Set.exe	0x00510780	FUN_00510780	Land_notifyModified			renamed
+/TES Construction Set.exe	0x00403567	thunk_FUN_00525bd0	thunk_Light_updateLightingData			thunk_renamed
+/TES Construction Set.exe	0x00525bd0	FUN_00525bd0	Light_updateLightingData			renamed
+/TES Construction Set.exe	0x00545e00	FUN_00545e00	ModelLoader_loadNIF			renamed
+/TES Construction Set.exe	0x00546180	FUN_00546180	ModelLoader_releaseNIF			renamed
+/TES Construction Set.exe	0x005463f0	FUN_005463f0	ModelLoader_releaseNIF_2			renamed
+/TES Construction Set.exe	0x00547e80	FUN_00547e80	PhysicalObject_calculateBounds			renamed
+/TES Construction Set.exe	0x00401f7d	thunk_FUN_005004a0	thunk_RecordHandler_getCellCount			thunk_renamed
+/TES Construction Set.exe	0x005004a0	FUN_005004a0	RecordHandler_getCellCount			renamed
+/TES Construction Set.exe	0x00401230	thunk_FUN_00500860	thunk_RecordHandler_getCellByIndex			thunk_renamed
+/TES Construction Set.exe	0x00500860	FUN_00500860	RecordHandler_getCellByIndex			renamed
+/TES Construction Set.exe	0x00500960	GUESS_FindExistingCellForMerge	RecordHandler_getCellByGridPosition			renamed
+/TES Construction Set.exe	0x004042a0	thunk_FUN_004fda80	thunk_RecordHandler_getReference			thunk_renamed
+/TES Construction Set.exe	0x004fda80	FUN_004fda80	RecordHandler_getReference			renamed
+/TES Construction Set.exe	0x0040236f	thunk_FUN_00508bb0	thunk_RecordHandler_getBaseAnimation			thunk_renamed
+/TES Construction Set.exe	0x00508bb0	FUN_00508bb0	RecordHandler_getBaseAnimation			renamed
+/TES Construction Set.exe	0x00501140	FUN_00501140	RecordHandler_getAvailableGameFileByIndex			renamed
+/TES Construction Set.exe	0x00506c80	FUN_00506c80	RecordHandler_createReference			renamed
+/TES Construction Set.exe	0x004043ea	thunk_FUN_0053d5d0	thunk_Reference_getLightAttachment			thunk_renamed
+/TES Construction Set.exe	0x0053d5d0	FUN_0053d5d0	Reference_getLightAttachment			renamed
+/TES Construction Set.exe	0x0053d950	FUN_0053d950	Reference_getTravelDestination			renamed
+/TES Construction Set.exe	0x0053f3b0	FUN_0053f3b0	Reference_getAttachment7			renamed
+/TES Construction Set.exe	0x004026e4	thunk_FUN_00541c50	thunk_Reference_setModifiedUpdateBaseObjectAndAttachment7			thunk_renamed
+/TES Construction Set.exe	0x00541c50	FUN_00541c50	Reference_setModifiedUpdateBaseObjectAndAttachment7			renamed
+/TES Construction Set.exe	0x004028b0	thunk_FUN_005400c0	thunk_Reference_updateRotationMatrixForRaceAndSex			thunk_renamed
+/TES Construction Set.exe	0x005400c0	FUN_005400c0	Reference_updateRotationMatrixForRaceAndSex			renamed
+/TES Construction Set.exe	0x00540d50	FUN_00540d50	Reference_createSelectionWidget			renamed
+/TES Construction Set.exe	0x00540c60	FUN_00540c60	Reference_setSelectionWidgetEnabled			renamed
+/TES Construction Set.exe	0x00401b0e	thunk_FUN_00541d40	thunk_Reference_getCell			thunk_renamed
+/TES Construction Set.exe	0x00541d40	FUN_00541d40	Reference_getCell			renamed
+/TES Construction Set.exe	0x004041c4	thunk_FUN_005004c0	thunk_RecordHandler_whoCares			thunk_renamed
+/TES Construction Set.exe	0x005004c0	FUN_005004c0	RecordHandler_whoCares			renamed
+/TES Construction Set.exe	0x004f3360	GUESS_ChangeDialogueTopicType	Dialogue_LoadOver			renamed
+/TES Construction Set.exe	0x0040123a	GUESS_WriteWarningsLogMessage	thunk_ShowDuplicateReferenceWarning			thunk_renamed
+/TES Construction Set.exe	0x00485400	GUESS_WriteWarningsLogMessage	ShowDuplicateReferenceWarning			renamed
+/TES Construction Set.exe	0x00401d7f	GUESS_TES3File_ResolveMasters	thunk_cs_GameFile_CreateMasterArray			thunk_renamed
+/TES Construction Set.exe	0x004f6620	GUESS_TES3File_ResolveMasters	cs_GameFile_CreateMasterArray			renamed
+/TES Construction Set.exe	0x005cf270	FUN_005cf270	SortAdjustNode_Display			renamed
+/TES Construction Set.exe	0x00414e10	GUESS_BrowseForIconFile	RequestIconFilename			renamed
+/TES Construction Set.exe	0x005645e0	FUN_005645e0	Script_getShortName			renamed
+/TES Construction Set.exe	0x00564710	FUN_00564710	Script_getLongVarName			renamed
+/TES Construction Set.exe	0x00564820	FUN_00564820	Script_getFloatVarName			renamed
+/TES Construction Set.exe	0x00401442	thunk_FUN_0040e5b0	thunk_AddAllToRefsListView			thunk_renamed
+/TES Construction Set.exe	0x0040e5b0	FUN_0040e5b0	AddAllToRefsListView			renamed
+/TES Construction Set.exe	0x004037c4	thunk_FUN_0040e250	thunk_RefreshCellListView			thunk_renamed
+/TES Construction Set.exe	0x0040e250	FUN_0040e250	RefreshCellListView			renamed
+/TES Construction Set.exe	0x0040e4c0	FUN_0040e4c0	addRefrToRefsListView			renamed
+/TES Construction Set.exe	0x004f1070	FUN_004f1070	DialogueInfo_displayToEditor			renamed
+/TES Construction Set.exe	0x004e70e0	FUN_004e70e0	TopicListRefresh			renamed
+/TES Construction Set.exe	0x004e7050	FUN_004e7050	AddTopicToList			renamed
+/TES Construction Set.exe	0x004e7c00	FUN_004e7c00	FillConditionCombos			renamed
+/TES Construction Set.exe	0x004a0090	FUN_004a0090	CS_CellGridLoad			renamed
+/TES Construction Set.exe	0x00401e29	thunk_FUN_00490660	thunk_IteratedList_Begin			thunk_renamed
+/TES Construction Set.exe	0x00490660	FUN_00490660	IteratedList_Begin			renamed
+/TES Construction Set.exe	0x00403d8c	thunk_FUN_00490680	thunk_IteratedList_Next			thunk_renamed
+/TES Construction Set.exe	0x00490680	FUN_00490680	IteratedList_Next			renamed
+/TES Construction Set.exe	0x0043c260	GUESS_AddObjectWindowRow	AddObjectToWindow			renamed
+/TES Construction Set.exe	0x00466470	FUN_00466470	resetCumulativeRotationValues			renamed
+/TES Construction Set.exe	0x00469c50	FUN_00469c50	HandleCameraChange			renamed
+/TES Construction Set.exe	0x004652d0	FUN_004652d0	CS_OriginalRotationLogic			renamed
+/TES Construction Set.exe	0x00404949	thunk_FUN_00465230	thunk_VanillaScalingHandler			thunk_renamed
+/TES Construction Set.exe	0x00465230	FUN_00465230	VanillaScalingHandler			renamed
+/TES Construction Set.exe	0x00464b70	FUN_00464b70	DefaultDragMovementFunction			renamed
+/TES Construction Set.exe	0x00404881	thunk_FUN_0046e680	thunk_UpdateStatusMessage			thunk_renamed
+/TES Construction Set.exe	0x0046e680	FUN_0046e680	UpdateStatusMessage			renamed
+/TES Construction Set.exe	0x004a46c0	FUN_004a46c0	Land__worldPosToGridAndLandData			renamed
+/TES Construction Set.exe	0x00403a12	GUESS_RefreshRenderViewAtPosition	thunk_SendCommandToLoadCell			thunk_renamed
+/TES Construction Set.exe	0x00469b40	GUESS_RefreshRenderViewAtPosition	SendCommandToLoadCell			renamed
+/TES Construction Set.exe	0x0043bf60	GUESS_ConstructObjectWindowTab	TabController_ctor			renamed
+/TES Construction Set.exe	0x00449930	FUN_00449930	SceneGraphController_initialize			renamed
+/TES Construction Set.exe	0x00402919	thunk_FUN_00546920	thunk_SelectionData_recalculateCenter			thunk_renamed
+/TES Construction Set.exe	0x00546920	FUN_00546920	SelectionData_recalculateCenter			renamed
+/TES Construction Set.exe	0x00403df0	thunk_FUN_00546a10	thunk_SelectionData_recalculateRadius			thunk_renamed
+/TES Construction Set.exe	0x00546a10	FUN_00546a10	SelectionData_recalculateRadius			renamed
+/TES Construction Set.exe	0x00403391	thunk_FUN_00546b50	thunk_SelectionData_clear			thunk_renamed
+/TES Construction Set.exe	0x00546b50	FUN_00546b50	SelectionData_clear			renamed
+/TES Construction Set.exe	0x00546750	FUN_00546750	SelectionData__AddRef			renamed
+/TES Construction Set.exe	0x00546860	FUN_00546860	SelectionData__RemoveRef			renamed
+/TES Construction Set.exe	0x00546cc0	FUN_00546cc0	SelectionData_isSelected			renamed
+/TES Construction Set.exe	0x00471300	FUN_00471300	UndoManager_storeCheckpoint			renamed
+/TES Construction Set.exe	0x00471ad0	FUN_00471ad0	UndoManager_undo			renamed
+/TES Construction Set.exe	0x00472680	FUN_00472680	UndoManager_redo			renamed
+/TES Construction Set.exe	0x004754b0	FUN_004754b0	loadTextureRenderer			renamed
+/TES Construction Set.exe	0x00401ed3	thunk_FUN_0046b500	thunk_CreateAutosave			thunk_renamed
+/TES Construction Set.exe	0x0046b500	FUN_0046b500	CreateAutosave			renamed
+/TES Construction Set.exe	0x0046e630	FUN_0046e630	CreateStatusBar			renamed
+/Morrowind.Original.exe	0x004e5770	FUN_004e5770	Reference_SetMobile			renamed
+/Morrowind.Original.exe	0x005662f0	GUESS_MobilePlayer_ctor	MobilePlayer_Dtor			renamed
+/Morrowind.Original.exe	0x0040e790	FUN_0040e790	WorldController_InitDataHandler			renamed
+/Morrowind.Original.exe	0x00419ce0	FUN_00419ce0	Game_loadAllPlugins			renamed
+/Morrowind.Original.exe	0x00419a90	FUN_00419a90	Game_initPlayerAndStartScripts			renamed
+/Morrowind.Original.exe	0x0059d610	FUN_0059d610	alchemySkillRoll			renamed
+/Morrowind.Original.exe	0x0059c030	FUN_0059c030	AttemptPotionBrew			renamed
+/Morrowind.Original.exe	0x005b23e0	FUN_005b23e0	ui_ConsoleMenu_onFocus			renamed
+/Morrowind.Original.exe	0x00582f20	FUN_00582f20	ui_setMenuVisibleWithEvent			renamed
+/Morrowind.Original.exe	0x00649e40	FUN_00649e40	ui_ScrollPane_UpdateScrollBars			renamed
+/Morrowind.Original.exe	0x0041ca50	FUN_0041ca50	Game_CheckPlayerActivationTarget			renamed
+/Morrowind.Original.exe	0x00410fa0	FUN_00410fa0	WorldController_PlayEventMusic			renamed
+/Morrowind.Original.exe	0x0052d5b0	GUESS_SyncShieldAndLightSlots	MobileActor_offhandAnimState			renamed
+/Morrowind.Original.exe	0x0049a190	FUN_0049a190	Inventory_resolveLeveledLists			renamed
+/Morrowind.Original.exe	0x00629fc0	FUN_00629fc0	ShowSkillRaisedNotification			renamed
+/Morrowind.Original.exe	0x00649870	FUN_00649870	UpdateStatsScrollPane			renamed
+/Morrowind.Original.exe	0x005eb760	FUN_005eb760	ui_MenuMap_updateLocalPlayer			renamed
+/Morrowind.Original.exe	0x005cc720	FUN_005cc720	FilterInventoryTile			renamed
+/Morrowind.Original.exe	0x005a5430	FUN_005a5430	FilterBarterTile			renamed
+/Morrowind.Original.exe	0x00485c50	FUN_00485c50	DataHandler_updateAllLights			renamed
+/Morrowind.Original.exe	0x005b2c20	FUN_005b2c20	ConsoleLogResult			renamed
+/Morrowind.Original.exe	0x00411400	FUN_00411400	WorldController_CreateFilters			renamed
+/Morrowind.Original.exe	0x005d14f0	FUN_005d14f0	AttachTileToCursor			renamed
+/Morrowind.Original.exe	0x00522040	FUN_00522040	MobileActor_ProcessCrimes			renamed
+/Morrowind.Original.exe	0x005a66c0	FUN_005a66c0	GameBarterOffer			renamed
+/Morrowind.Original.exe	0x00484e50	FUN_00484e50	DataHandler_AddMobilesToCell			renamed
+/Morrowind.Original.exe	0x00484d80	FUN_00484d80	DataHandler_RemoveMobilesFromCell			renamed
+/Morrowind.Original.exe	0x00561cb0	FUN_00561cb0	MobileObject_EnterLeaveSimulation			renamed
+/Morrowind.Original.exe	0x0062ce60	FUN_0062ce60	ui_showStatReviewMenu			renamed
+/Morrowind.Original.exe	0x004f0400	FUN_004f0400	AnimatedObject_LoadMesh			renamed
+/Morrowind.Original.exe	0x00554960	GUESS_PickMeleeTargetAtRelease	CombatPhysicalHitDetection			renamed
+/Morrowind.Original.exe	0x00481d80	FUN_00481d80	AddObjectToHashMapById			renamed
+/Morrowind.Original.exe	0x0052afd0	GUESS_RollPickpocketSuccess	MobileActor_Pickpocket			renamed
+/Morrowind.Original.exe	0x004d51b0	GUESS_AdjustForLoaderThread	getThreadSafeStringBuffer			renamed
+/Morrowind.Original.exe	0x004174c0	FUN_004174c0	Game_Destructor			renamed
+/Morrowind.Original.exe	0x0048aed0	FUN_0048aed0	DataHandler_UpdateAllIdles			renamed
+/Morrowind.Original.exe	0x004e6e20	FUN_004e6e20	Reference_AnimIdleUpdate			renamed
+/Morrowind.Original.exe	0x0064fe20	FUN_0064fe20	DrawMovieFrame			renamed
+/Morrowind.Original.exe	0x00469cc0	FUN_00469cc0	SaveVisualEffects			renamed
+/Morrowind.Original.exe	0x006de030	FUN_006de030	SortAdjustNode_Display			renamed
+/Morrowind.Original.exe	0x00468620	FUN_00468620	VFXManager_createFromSaveData			renamed
+/Morrowind.Original.exe	0x004d33d0	FUN_004d33d0	Light_UpdateFlickerPulse			renamed
+/Morrowind.Original.exe	0x00465de0	FUN_00465de0	SwapBoundArmor			renamed
+/Morrowind.Original.exe	0x005d1f00	FUN_005d1f00	UI_PostAddAndEquipBoundItem			renamed
+/Morrowind.Original.exe	0x006f15b0	thunk_FUN_006f45c0	thunk_TriBasedGeometry_CopyMembers			thunk_renamed
+/Morrowind.Original.exe	0x006f45c0	FUN_006f45c0	TriBasedGeometry_CopyMembers			renamed
+/Morrowind.Original.exe	0x004d2f40	FUN_004d2f40	DynamicLightingTest			renamed
+/Morrowind.Original.exe	0x004ae8a0	GUESS_DialogueInfo_dtor	DialogueInfo_dtor			renamed
+/Morrowind.Original.exe	0x004b90f0	GUESS_GetFirstReferenceOfBase	RecordsHandler_findEntityInWorld			renamed
+/Morrowind.Original.exe	0x004b96f0	FUN_004b96f0	RecordsHandler_findClosestReferenceOfObject			renamed
+/Morrowind.Original.exe	0x005e99c0	FUN_005e99c0	ui_MenuMap_updateMapRender			renamed
+/Morrowind.Original.exe	0x00564df0	FUN_00564df0	AIPlanner_getActivePackage			renamed
+/Morrowind.Original.exe	0x00564fa0	FUN_00564fa0	AIPlanner_allowRestingNear			renamed
+/Morrowind.Original.exe	0x00564e40	FUN_00564e40	AIPlanner_assignMobileActor			renamed
+/Morrowind.Original.exe	0x00565350	FUN_00565350	AIPlanner_enterLeaveSimulation			renamed
+/Morrowind.Original.exe	0x00534d70	GUESS_SetFollowPackageTarget	AIPackage_setTargetActorAsFriend			renamed
+/Morrowind.Original.exe	0x00535730	GUESS_SetEscortPackageTarget	AIPackage_setTargetActorAsFriendIfActive			renamed
+/Morrowind.Original.exe	0x0049fa50	GUESS_Activator_dtor	Activator_dtor			renamed
+/Morrowind.Original.exe	0x004958b0	GUESS_EquipItem	Actor_equipItem			renamed
+/Morrowind.Original.exe	0x00496710	GUESS_UnequipItem	Actor_unequipItem			renamed
+/Morrowind.Original.exe	0x00496e60	GUESS_FindEquippedArmorForSlot	Actor_getEquippedArmorBySlot			renamed
+/Morrowind.Original.exe	0x00496e00	FUN_00496e00	Actor_getEquippedClothingBySlot			renamed
+/Morrowind.Original.exe	0x00496dd0	GUESS_FindInventoryItemByRecord	Actor_getEquippedItem			renamed
+/Morrowind.Original.exe	0x00496d90	FUN_00496d90	Actor_getEquippedItemExact			renamed
+/Morrowind.Original.exe	0x00496eb0	GUESS_GetClassSkillCategory	Actor_getEquippedWeapon			renamed
+/Morrowind.Original.exe	0x00496680	GUESS_UnequipAllItems	Actor_unequipAllItems			renamed
+/Morrowind.Original.exe	0x00541c30	FUN_00541c30	ActorAnimationController_castAnimationStateMachine			renamed
+/Morrowind.Original.exe	0x0053fba0	GUESS_SelectActorAnimationGroups	ActorAnimationController_actionDataStateMachine			renamed
+/Morrowind.Original.exe	0x00542130	FUN_00542130	ActorAnimationController_getOpacity			renamed
+/Morrowind.Original.exe	0x00542030	GUESS_SetActorModelAlpha	ActorAnimationController_setOpacity			renamed
+/Morrowind.Original.exe	0x00540a90	GUESS_ApplyActorAnimationSlotRequests	ActorAnimController_selectMovementAnimAndUpdate			renamed
+/Morrowind.Original.exe	0x004abb70	GUESS_Alchemy_dtor	Alchemy_dtor			renamed
+/Morrowind.Original.exe	0x0046b7a0	FUN_0046b7a0	AnimationData_ctor			renamed
+/Morrowind.Original.exe	0x00470ae0	GUESS_RequestAnimationGroup	AnimationData_playAnimationGroupForIndex			renamed
+/Morrowind.Original.exe	0x004704b0	FUN_004704b0	AnimationData_setHeadNode			renamed
+/Morrowind.Original.exe	0x00470320	GUESS_AccumulateRootMotionDelta	AnimationData_updateMovementDelta			renamed
+/Morrowind.Original.exe	0x0046ba30	GUESS_ProcessAnimationRootMotion	AnimationData_setLayerKeyframes			renamed
+/Morrowind.Original.exe	0x004708d0	FUN_004708d0	AnimationData_mergeAnimGroups			renamed
+/Morrowind.Original.exe	0x004936a0	GUESS_FindFileInArchives	BSALoader_findFile			renamed
+/Morrowind.Original.exe	0x00494380	FUN_00494380	Archive_CaseInsensitiveFileHash_ctor			renamed
+/Morrowind.Original.exe	0x00493b20	FUN_00493b20	Archive_findFileHash			renamed
+/Morrowind.Original.exe	0x004a0450	GUESS_Armor_dtor	Armor_dtor			renamed
+/Morrowind.Original.exe	0x004a0fd0	GUESS_ComputeArmorPieceRatingAlt	Armor_calculateArmorRatingForNPC			renamed
+/Morrowind.Original.exe	0x004a0f30	GUESS_ClassifyArmorWeightClass	Armor_getWeightClass			renamed
+/Morrowind.Original.exe	0x004a1280	FUN_004a1280	Armor_setupBodyParts			renamed
+/Morrowind.Original.exe	0x00403ac0	FUN_00403ac0	AudioController_changeMusicTrack			renamed
+/Morrowind.Original.exe	0x00403a10	FUN_00403a10	AudioController_setMusicVolume			renamed
+/Morrowind.Original.exe	0x00403570	FUN_00403570	AudioController_pauseMusic			renamed
+/Morrowind.Original.exe	0x004035e0	FUN_004035e0	AudioController_unpauseMusic			renamed
+/Morrowind.Original.exe	0x00402820	FUN_00402820	AudioController_playSoundBuffer			renamed
+/Morrowind.Original.exe	0x00402ac0	FUN_00402ac0	AudioController_setSoundBufferMinMaxDistance			renamed
+/Morrowind.Original.exe	0x00401da0	FUN_00401da0	AudioController_isDirectSoundAvailable			renamed
+/Morrowind.Original.exe	0x005a1e10	FUN_005a1e10	AdjustLoopingSoundsVolume			renamed
+/Morrowind.Original.exe	0x00403250	FUN_00403250	AudioController_commitDeferredSettings			renamed
+/Morrowind.Original.exe	0x004029f0	FUN_004029f0	AudioController_SetSoundBufferVolume			renamed
+/Morrowind.Original.exe	0x004029a0	FUN_004029a0	AudioController_SetSoundBufferCurrentPosition			renamed
+/Morrowind.Original.exe	0x00474990	FUN_00474990	Birthsign_getDescription			renamed
+/Morrowind.Original.exe	0x00474b70	FUN_00474b70	Birthsign_freeDescription			renamed
+/Morrowind.Original.exe	0x00472580	FUN_00472580	BodyPartManager_ctor			renamed
+/Morrowind.Original.exe	0x00472da0	FUN_00472da0	BodyPartManager_getActiveBodyPartForItem			renamed
+/Morrowind.Original.exe	0x00473030	FUN_00473030	BodyPartManager_getActiveBodyPartBaseNode			renamed
+/Morrowind.Original.exe	0x00472ea0	FUN_00472ea0	BodyPartManager_removeActiveBodyPart			renamed
+/Morrowind.Original.exe	0x00473cb0	FUN_00473cb0	BodyPartManager_setBodyPartForItem			renamed
+/Morrowind.Original.exe	0x00473c80	FUN_00473c80	BodyPartManager_setBodyPartByIdForItem			renamed
+/Morrowind.Original.exe	0x00472d70	FUN_00472d70	BodyPartManager_removeEquippedLayers			renamed
+/Morrowind.Original.exe	0x00473ea0	FUN_00473ea0	BodyPartManager_updateForReference			renamed
+/Morrowind.Original.exe	0x004a1f70	GUESS_Book_dtor	Book_dtor			renamed
+/Morrowind.Original.exe	0x004a2a90	FUN_004a2a90	Book_loadBookText			renamed
+/Morrowind.Original.exe	0x004f4560	FUN_004f4560	PathGrid_Show			renamed
+/Morrowind.Original.exe	0x004f48d0	FUN_004f48d0	PathGrid_Hide			renamed
+/Morrowind.Original.exe	0x004db660	GUESS_Cell_dtor	Cell_dtor			renamed
+/Morrowind.Original.exe	0x004dbef0	FUN_004dbef0	Cell_getFirstObjectOfType			renamed
+/Morrowind.Original.exe	0x004db9e0	GUESS_SetCellGridX	Cell_setGridX			renamed
+/Morrowind.Original.exe	0x004dba00	GUESS_SetCellGridY	Cell_setGridY			renamed
+/Morrowind.Original.exe	0x004e3730	FUN_004e3730	Cell_addMapNote			renamed
+/Morrowind.Original.exe	0x004dc030	GUESS_AddReferenceToCell	Cell_insertReference			renamed
+/Morrowind.Original.exe	0x004e2680	GUESS_GetCellDynamicsNode	Cell_getOrCreateActivatorsNode			renamed
+/Morrowind.Original.exe	0x004a81d0	FUN_004a81d0	Class_loadDescription			renamed
+/Morrowind.Original.exe	0x004a8200	FUN_004a8200	Class_setDescription			renamed
+/Morrowind.Original.exe	0x004a8450	FUN_004a8450	Class_freeDescription			renamed
+/Morrowind.Original.exe	0x004a2d60	GUESS_Clothing_dtor	Clothing_dtor			renamed
+/Morrowind.Original.exe	0x004a38f0	FUN_004a38f0	Clothing_setupBodyParts			renamed
+/Morrowind.Original.exe	0x005372f0	FUN_005372f0	CombatSessionVanilla_dtor			renamed
+/Morrowind.Original.exe	0x004a3ca0	GUESS_Container_dtor	Container_dtor			renamed
+/Morrowind.Original.exe	0x004a4460	FUN_004a4460	ContainerInstance_onCloseInventory			renamed
+/Morrowind.Original.exe	0x0049c280	GUESS_Creature_dtor	Creature_dtor			renamed
+/Morrowind.Original.exe	0x0049ef60	FUN_0049ef60	CreatureInstance_reevaluateEquipment			renamed
+/Morrowind.Original.exe	0x0051f250	FUN_0051f250	CrimeEvent_ctor			renamed
+/Morrowind.Original.exe	0x0051f580	FUN_0051f580	CrimeEvent_dtor			renamed
+/Morrowind.Original.exe	0x0051f3a0	FUN_0051f3a0	CrimeEvent_copy			renamed
+/Morrowind.Original.exe	0x004ee0a0	FUN_004ee0a0	MeshData_loadMesh			renamed
+/Morrowind.Original.exe	0x004ee200	GUESS_LoadNifIntoMeshCache	MeshData_loadKeyframes			renamed
+/Morrowind.Original.exe	0x004c4250	FUN_004c4250	NonDynamicData_saveGame			renamed
+/Morrowind.Original.exe	0x004c4800	FUN_004c4800	NonDynamicData_loadGameInGame			renamed
+/Morrowind.Original.exe	0x004c4eb0	FUN_004c4eb0	NonDynamicData_loadGameMainMenu			renamed
+/Morrowind.Original.exe	0x004b8b60	FUN_004b8b60	NonDynamicData_resolveObject			renamed
+/Morrowind.Original.exe	0x004b9180	FUN_004b9180	NonDynamicData_resolveReferenceBySourceID			renamed
+/Morrowind.Original.exe	0x004ba700	FUN_004ba700	NonDynamicData_findScriptByName			renamed
+/Morrowind.Original.exe	0x004ba820	FUN_004ba820	NonDynamicData_findGlobalVariable			renamed
+/Morrowind.Original.exe	0x004ba8d0	GUESS_FindTopicByName	NonDynamicData_findDialogue			renamed
+/Morrowind.Original.exe	0x004ba7a0	FUN_004ba7a0	NonDynamicData_findSound			renamed
+/Morrowind.Original.exe	0x004ba6b0	FUN_004ba6b0	NonDynamicData_findClass			renamed
+/Morrowind.Original.exe	0x004ba5c0	FUN_004ba5c0	NonDynamicData_findRace			renamed
+/Morrowind.Original.exe	0x004ba750	FUN_004ba750	NonDynamicData_findFaction			renamed
+/Morrowind.Original.exe	0x004b8980	FUN_004b8980	NonDynamicData_addNewObject			renamed
+/Morrowind.Original.exe	0x004b8b20	FUN_004b8b20	NonDynamicData_deleteObject			renamed
+/Morrowind.Original.exe	0x004c3b00	FUN_004c3b00	NonDynamicData_respawnContainers			renamed
+/Morrowind.Original.exe	0x004c0e80	FUN_004c0e80	NonDynamicData_createReference			renamed
+/Morrowind.Original.exe	0x004c8480	FUN_004c8480	NonDynamicData_showLocationOnMap			renamed
+/Morrowind.Original.exe	0x004c8540	FUN_004c8540	NonDynamicData_drawCellMapMarker			renamed
+/Morrowind.Original.exe	0x004baf80	FUN_004baf80	NonDynamicData_getGameFile			renamed
+/Morrowind.Original.exe	0x0048e410	FUN_0048e410	NonDynamicData_getLandHeightAtPosition			renamed
+/Morrowind.Original.exe	0x0048e530	FUN_0048e530	NonDynamicData_getLandNormalAtPosition			renamed
+/Morrowind.Original.exe	0x0048e660	FUN_0048e660	NonDynamicData_getLandShapeAtPosition			renamed
+/Morrowind.Original.exe	0x0048bd40	GUESS_PlaySoundOnReference	DataHandler_addSound			renamed
+/Morrowind.Original.exe	0x0048bcb0	FUN_0048bcb0	DataHandler_addSoundById			renamed
+/Morrowind.Original.exe	0x0048c0d0	GUESS_RemoveSoundsForReference	DataHandler_removeSound			renamed
+/Morrowind.Original.exe	0x0048db60	FUN_0048db60	DataHandler_loadSourceTexture			renamed
+/Morrowind.Original.exe	0x0048e0e0	FUN_0048e0e0	DataHandler_setDisplayCellBorders			renamed
+/Morrowind.Original.exe	0x0048dcc0	FUN_0048dcc0	DataHandler_setActorCollisionBoxesDisplay			renamed
+/Morrowind.Original.exe	0x00485e40	FUN_00485e40	DataHandler_updateLightingForReference			renamed
+/Morrowind.Original.exe	0x00485a70	FUN_00485a70	DataHandler_updateLightsBetweenCells			renamed
+/Morrowind.Original.exe	0x00485b00	FUN_00485b00	DataHandler_setDynamicLightingForReference			renamed
+/Morrowind.Original.exe	0x00488950	FUN_00488950	DataHandler_updateCollisionGroupsForActiveCells			renamed
+/Morrowind.Original.exe	0x0048ee30	FUN_0048ee30	DataHandler_getClosestPrisonReferences			renamed
+/Morrowind.Original.exe	0x00484af0	FUN_00484af0	DataHandler_isCellInMemory			renamed
+/Morrowind.Original.exe	0x0048ed70	FUN_0048ed70	DataHandler_incrementLoadedRecords			renamed
+/Morrowind.Original.exe	0x0048ed90	FUN_0048ed90	DataHandler_getTotalLoadedRecordsFraction			renamed
+/Morrowind.Original.exe	0x004b2f80	GUESS_AddJournalEntryForTopic	Dialogue_journalAdd			renamed
+/Morrowind.Original.exe	0x004b1a10	FUN_004b1a10	DialogueInfo_loadId			renamed
+/Morrowind.Original.exe	0x004af3a0	FUN_004af3a0	DialogueInfo_unloadId			renamed
+/Morrowind.Original.exe	0x004b1e40	GUESS_RunInfoResultScript	DialogueInfo_runScript			renamed
+/Morrowind.Original.exe	0x004aaea0	GUESS_Enchanting_dtor	Enchantment_dtor			renamed
+/Morrowind.Original.exe	0x004ad5e0	FUN_004ad5e0	Faction_getLowestJoinedReaction			renamed
+/Morrowind.Original.exe	0x004ad650	FUN_004ad650	Faction_getHighestJoinedReaction			renamed
+/Morrowind.Original.exe	0x004ad420	FUN_004ad420	Faction_getAdvancementPotential			renamed
+/Morrowind.Original.exe	0x004091b0	FUN_004091b0	Fader_ctor			renamed
+/Morrowind.Original.exe	0x00409210	FUN_00409210	Fader_dtor			renamed
+/Morrowind.Original.exe	0x00409890	FUN_00409890	Fader_activate			renamed
+/Morrowind.Original.exe	0x004098d0	FUN_004098d0	Fader_deactivate			renamed
+/Morrowind.Original.exe	0x00409590	FUN_00409590	Fader_updateForFrame			renamed
+/Morrowind.Original.exe	0x004096b0	FUN_004096b0	Fader_fadeTo			renamed
+/Morrowind.Original.exe	0x0040a230	FUN_0040a230	Fader_setColor			renamed
+/Morrowind.Original.exe	0x004098f0	FUN_004098f0	Fader_updateMaterialProperty			renamed
+/Morrowind.Original.exe	0x0040a3e0	FUN_0040a3e0	Fader_setTexture			renamed
+/Morrowind.Original.exe	0x00417880	GUESS_SetupInventoryCamera	Game_initialize			renamed
+/Morrowind.Original.exe	0x0041cd00	FUN_0041cd00	Game_clearTarget			renamed
+/Morrowind.Original.exe	0x004293a0	FUN_004293a0	Game_savePlayerOptions			renamed
+/Morrowind.Original.exe	0x0041be90	FUN_0041be90	Game_renderNextFrame			renamed
+/Morrowind.Original.exe	0x004b3f10	FUN_004b3f10	TES3File_ctor			renamed
+/Morrowind.Original.exe	0x004b4140	FUN_004b4140	TES3File_dtor			renamed
+/Morrowind.Original.exe	0x004b48f0	FUN_004b48f0	TES3File_delete			renamed
+/Morrowind.Original.exe	0x004b5bb0	FUN_004b5bb0	TES3File_collectActiveMods2			renamed
+/Morrowind.Original.exe	0x004b4530	FUN_004b4530	TES3File_loadByPath			renamed
+/Morrowind.Original.exe	0x004b6520	FUN_004b6520	TES3File_setFilePointer			renamed
+/Morrowind.Original.exe	0x004b6b00	FUN_004b6b00	TES3File_writeRecordHeader			renamed
+/Morrowind.Original.exe	0x004b6c50	FUN_004b6c50	TES3File_endRecord			renamed
+/Morrowind.Original.exe	0x004b6750	FUN_004b6750	TES3File_getFirstSubrecord			renamed
+/Morrowind.Original.exe	0x004b67f0	FUN_004b67f0	TES3File_hasNextSubrecord			renamed
+/Morrowind.Original.exe	0x004b67c0	FUN_004b67c0	TES3File_getNextSubrecord			renamed
+/Morrowind.Original.exe	0x004b6380	FUN_004b6380	TES3File_nextRecord			renamed
+/Morrowind.Original.exe	0x004b4510	FUN_004b4510	TES3File_reopen			renamed
+/Morrowind.Original.exe	0x004b47c0	FUN_004b47c0	TES3File_close			renamed
+/Morrowind.Original.exe	0x004b6250	FUN_004b6250	TES3File_getToLoad			renamed
+/Morrowind.Original.exe	0x004b6280	FUN_004b6280	TES3File_setToLoad			renamed
+/Morrowind.Original.exe	0x004b5cf0	FUN_004b5cf0	TES3File_getMaster			renamed
+/Morrowind.Original.exe	0x004b6200	FUN_004b6200	TES3File_getFlag20			renamed
+/Morrowind.Original.exe	0x004b6e80	GUESS_GameSetting_dtor	GameSetting_dtor			renamed
+/Morrowind.Original.exe	0x004065e0	FUN_004065e0	InputController_readKeyState			renamed
+/Morrowind.Original.exe	0x00406950	FUN_00406950	InputController_readButtonPressed			renamed
+/Morrowind.Original.exe	0x005a46e0	FUN_005a46e0	EquipmentStack_CalculateBarterItemValue			renamed
+/Morrowind.Original.exe	0x00465420	FUN_00465420	EquipmentStack_CanonicalCopy			renamed
+/Morrowind.Original.exe	0x00498530	FUN_00498530	Inventory_AddItem			renamed
+/Morrowind.Original.exe	0x00497bc0	GUESS_InventoryAddSingleItem	Inventory_AddItemByReference			renamed
+/Morrowind.Original.exe	0x004997f0	FUN_004997f0	Inventory_removeItemData			renamed
+/Morrowind.Original.exe	0x0049b090	FUN_0049b090	Inventory_DropItem			renamed
+/Morrowind.Original.exe	0x004e44b0	FUN_004e44b0	ItemData_constructor			renamed
+/Morrowind.Original.exe	0x004e44e0	FUN_004e44e0	ItemData_destructor			renamed
+/Morrowind.Original.exe	0x004e7970	FUN_004e7970	IsItemDataStackable			renamed
+/Morrowind.Original.exe	0x004cf870	FUN_004cf870	LeveledCreature_resolve			renamed
+/Morrowind.Original.exe	0x004cfcc0	FUN_004cfcc0	LeveledCreature_InsertEntry			renamed
+/Morrowind.Original.exe	0x004cfc40	FUN_004cfc40	LeveledCreature_RemoveEntry			renamed
+/Morrowind.Original.exe	0x004d0ee0	FUN_004d0ee0	LeveledItem_InsertEntry			renamed
+/Morrowind.Original.exe	0x004d0e60	FUN_004d0e60	LeveledItem_RemoveEntry			renamed
+/Morrowind.Original.exe	0x004d1c90	GUESS_Light_dtor	Light_dtor			renamed
+/Morrowind.Original.exe	0x004d3580	FUN_004d3580	EntityLight_setupInternalLight			renamed
+/Morrowind.Original.exe	0x004587e0	FUN_004587e0	LoadScreenManager_open			renamed
+/Morrowind.Original.exe	0x00458910	FUN_00458910	LoadScreenManager_render			renamed
+/Morrowind.Original.exe	0x004599e0	FUN_004599e0	LoadScreenManager_clearMovieState			renamed
+/Morrowind.Original.exe	0x004a8c90	GUESS_MagicEffect_ctor	MagicEffect_ctor			renamed
+/Morrowind.Original.exe	0x004a8e70	GUESS_MagicEffect_dtor	MagicEffect_dtor			renamed
+/Morrowind.Original.exe	0x004a9240	FUN_004a9240	MagicEffect_resolveLinks			renamed
+/Morrowind.Original.exe	0x004a8d20	FUN_004a8d20	MagicEffect_clearData			renamed
+/Morrowind.Original.exe	0x004a9e60	FUN_004a9e60	MagicEffect_getBoltSoundID			renamed
+/Morrowind.Original.exe	0x004a9e80	FUN_004a9e80	MagicEffect_getHitSoundID			renamed
+/Morrowind.Original.exe	0x004a9ea0	FUN_004a9ea0	MagicEffect_getAreaSoundID			renamed
+/Morrowind.Original.exe	0x004a9990	FUN_004a9990	MagicEffect_copyFromLoading			renamed
+/Morrowind.Original.exe	0x0055c9d0	FUN_0055c9d0	MACTActiveEffects_removeBySerial			renamed
+/Morrowind.Original.exe	0x005c36d0	FUN_005c36d0	UI_SortEnchantingMenu			renamed
+/Morrowind.Original.exe	0x00621eb0	FUN_00621eb0	UI_SortSpellmakingMenu			renamed
+/Morrowind.Original.exe	0x00455880	GUESS_RemoveActiveEffectById	MagicInstanceController_removeSpellsByEffect			renamed
+/Morrowind.Original.exe	0x004553b0	GUESS_GetActiveSpellByHandle	MagicInstanceController_getInstanceFromSerial			renamed
+/Morrowind.Original.exe	0x00455070	FUN_00455070	MagicInstanceController_retireMagicBySerial			renamed
+/Morrowind.Original.exe	0x00454ec0	FUN_00454ec0	MagicInstanceController_retireMagicCastedByActor			renamed
+/Morrowind.Original.exe	0x00455610	GUESS_ClearPackagesTargetingActor	MagicInstanceController_interruptCasting			renamed
+/Morrowind.Original.exe	0x005e2480	FUN_005e2480	UI_updateActiveMagicEffectIcons			renamed
+/Morrowind.Original.exe	0x00496fa0	FUN_00496fa0	MagicSourceCombo_getSourceEffects			renamed
+/Morrowind.Original.exe	0x00518380	FUN_00518380	MagicSourceInstance_getMagnitudeForIndex			renamed
+/Morrowind.Original.exe	0x00515d60	FUN_00515d60	PlaySpellVFX			renamed
+/Morrowind.Original.exe	0x005175c0	GUESS_ApplySpellOnProjectileImpact	MagicSourceInstance_projectileHit			renamed
+/Morrowind.Original.exe	0x00519900	FUN_00519900	MagicSourceInstance_onAbsorb			renamed
+/Morrowind.Original.exe	0x005127e0	FUN_005127e0	MagicSourceInstance_retire			renamed
+/Morrowind.Original.exe	0x00512940	FUN_00512940	MagicSourceInstance_retireEffectsOnReference			renamed
+/Morrowind.Original.exe	0x004a6400	GUESS_MiscItem_dtor	MiscItem_dtor			renamed
+/Morrowind.Original.exe	0x0049a750	FUN_0049a750	Misc_getGoldStackCount			renamed
+/Morrowind.Original.exe	0x00570a60	GUESS_IsActorDetectedByAnyObserver	ProcessManager_detectPresence			renamed
+/Morrowind.Original.exe	0x00570960	GUESS_ActorNoticesOtherActor	ProcessManager_detectByActor			renamed
+/Morrowind.Original.exe	0x005702b0	GUESS_CollectActorsInRadius	ProcessManager_findActorsInProximity			renamed
+/Morrowind.Original.exe	0x0056f730	FUN_0056f730	ProcessManager_checkPlayerDist			renamed
+/Morrowind.Original.exe	0x0056f810	FUN_0056f810	ProcessManager_checkNearbyEnemiesAllowRest			renamed
+/Morrowind.Original.exe	0x005636a0	GUESS_ReattachActorAi	MobManager_addMob			renamed
+/Morrowind.Original.exe	0x00563640	FUN_00563640	MobManager_addPlayerAsCollider			renamed
+/Morrowind.Original.exe	0x00563990	FUN_00563990	MobManager_resetConstantVelocities			renamed
+/Morrowind.Original.exe	0x00563cf0	FUN_00563cf0	MobManager_clampAllActors			renamed
+/Morrowind.Original.exe	0x005234a0	FUN_005234a0	MobileActor_onActorCollision			renamed
+/Morrowind.Original.exe	0x0052b220	GUESS_StartActorSpellCast	MobileActor_setCurrentMagicFromSourceCombo			renamed
+/Morrowind.Original.exe	0x0052b2a0	FUN_0052b2a0	MobileActor_setCurrentMagicFromEquipmentStack			renamed
+/Morrowind.Original.exe	0x00529af0	GUESS_ResurrectActor	MobileActor_resurrect			renamed
+/Morrowind.Original.exe	0x00521630	FUN_00521630	MobileActor_getCell			renamed
+/Morrowind.Original.exe	0x005264c0	GUESS_GetFacingAngleToTarget	MobileActor_getViewToPointWithFacing			renamed
+/Morrowind.Original.exe	0x00526f30	GUESS_GetSneakBootWeight	MobileActor_getBootsWeight			renamed
+/Morrowind.Original.exe	0x0051feb0	FUN_0051feb0	MobileActor_notifyActorDeadOrDestroyed			renamed
+/Morrowind.Original.exe	0x0052c990	FUN_0052c990	MobileActor_retireMagic			renamed
+/Morrowind.Original.exe	0x00527a60	GUESS_ApplyJumpFatigueCost	MobileActor_applyJumpFatigueCost			renamed
+/Morrowind.Original.exe	0x005567d0	GUESS_IsActorInDialogueOrScripted	MobileActor_isAttackingOrCasting			renamed
+/Morrowind.Original.exe	0x0052aa50	GUESS_ApplyMercantileToPrice	MobileActor_determineModifiedPrice			renamed
+/Morrowind.Original.exe	0x0052d1a0	FUN_0052d1a0	MobileActor_isAffectedByAlchemy			renamed
+/Morrowind.Original.exe	0x0052d140	FUN_0052d140	MobileActor_isAffectedByEnchantment			renamed
+/Morrowind.Original.exe	0x0052d0e0	GUESS_IsSpellInForceOnActor	MobileActor_isAffectedBySpell			renamed
+/Morrowind.Original.exe	0x0054db80	GUESS_DoesPlayerHaveDisease	MobileActor_isDiseased			renamed
+/Morrowind.Original.exe	0x0052b3d0	GUESS_GetActorSpellListForCaster	MobileActor_getSpellList			renamed
+/Morrowind.Original.exe	0x0052b3c0	GUESS_GetActorSpellList	MobileActor_getCombatSpellList			renamed
+/Morrowind.Original.exe	0x0052f790	GUESS_SetActorSpellTarget	MobileActor_forceSpellCast			renamed
+/Morrowind.Original.exe	0x0052c460	GUESS_ActorDropItem	MobileActor_dropItem			renamed
+/Morrowind.Original.exe	0x00529d10	GUESS_ComputeLuckModifiedChance	MobileActor_persuade			renamed
+/Morrowind.Original.exe	0x00557840	GUESS_ResolveKnockdownAndKillAftermath	MobileActor_hitStunTestAndReportCrime			renamed
+/Morrowind.Original.exe	0x00405450	FUN_00405450	MobileObject_Collision_clone			renamed
+/Morrowind.Original.exe	0x00561960	FUN_00561960	MobileObject_setFootPoint			renamed
+/Morrowind.Original.exe	0x0055ecb0	FUN_0055ecb0	MobileObject_resetCollisionGroup			renamed
+/Morrowind.Original.exe	0x0055ffc0	FUN_0055ffc0	MobileObject_enterLeaveSimulationByDistance			renamed
+/Morrowind.Original.exe	0x00521620	FUN_00521620	MobileObject_getInventory			renamed
+/Morrowind.Original.exe	0x00529540	GUESS_IsActorInWater	MobileObject_getBasePositionIsUnderwater			renamed
+/Morrowind.Original.exe	0x00562490	GUESS_SetLightAttenuation	MobileObject_setLightEffectFalloff			renamed
+/Morrowind.Original.exe	0x00562350	FUN_00562350	MobileObject_setLightEffectDiffuseCol			renamed
+/Morrowind.Original.exe	0x00562510	FUN_00562510	MobileObject_removeLight			renamed
+/Morrowind.Original.exe	0x0055d220	FUN_0055d220	BountyData_getValue			renamed
+/Morrowind.Original.exe	0x0055d300	FUN_0055d300	BountyData_setValue			renamed
+/Morrowind.Original.exe	0x0056a5d0	GUESS_PlayerSkillUse	MobilePlayer_exerciseSkill			renamed
+/Morrowind.Original.exe	0x0056a520	GUESS_GetSkillTypeBonus	MobilePlayer_getSkillProgressRequirement			renamed
+/Morrowind.Original.exe	0x0056bbe0	GUESS_OnPlayerSkillRaised	MobilePlayer_progressSkillLevelIfRequirementsMet			renamed
+/Morrowind.Original.exe	0x0052b450	FUN_0052b450	MobilePlayer_getGoldHeld			renamed
+/Morrowind.Original.exe	0x0052b480	FUN_0052b480	MobilePlayer_modGoldHeld			renamed
+/Morrowind.Original.exe	0x0056bbb0	FUN_0056bbb0	MobilePlayer_wakeUp			renamed
+/Morrowind.Original.exe	0x005688b0	GUESS_GetPlayerBountyValue	MobilePlayer_getBounty			renamed
+/Morrowind.Original.exe	0x005688d0	FUN_005688d0	MobilePlayer_setBounty			renamed
+/Morrowind.Original.exe	0x005688f0	FUN_005688f0	MobilePlayer_modBounty			renamed
+/Morrowind.Original.exe	0x00567990	FUN_00567990	MobilePlayer_getVanityState			renamed
+/Morrowind.Original.exe	0x00567960	FUN_00567960	MobilePlayer_setVanityState			renamed
+/Morrowind.Original.exe	0x0056a470	GUESS_TeachTopicToPlayer	MobilePlayer_addTopic			renamed
+/Morrowind.Original.exe	0x00573820	GUESS_MobileProjectile_OnContact1	MobileProjectile_onObjectCollision			renamed
+/Morrowind.Original.exe	0x005737f0	GUESS_MobileProjectile_OnContact2	MobileProjectile_onTerrainCollision			renamed
+/Morrowind.Original.exe	0x00573790	GUESS_MobileProjectile_OnContact3	MobileProjectile_onWaterCollision			renamed
+/Morrowind.Original.exe	0x00574c20	FUN_00574c20	SpellProjectile_onActorCollide			renamed
+/Morrowind.Original.exe	0x00574eb0	FUN_00574eb0	SpellProjectile_onStaticCollision			renamed
+/Morrowind.Original.exe	0x00574e40	FUN_00574e40	SpellProjectile_onTerrainCollision			renamed
+/Morrowind.Original.exe	0x00574da0	FUN_00574da0	SpellProjectile_onWaterCollision			renamed
+/Morrowind.Original.exe	0x004f0ca0	FUN_004f0ca0	BaseObject_dtor			renamed
+/Morrowind.Original.exe	0x004eee60	FUN_004eee60	BaseObject_writeFileHeader			renamed
+/Morrowind.Original.exe	0x004c1980	FUN_004c1980	isSourcelessObject			renamed
+/Morrowind.Original.exe	0x004efee0	FUN_004efee0	PhysicalObject_addStolenFlag			renamed
+/Morrowind.Original.exe	0x004eff10	FUN_004eff10	PhysicalObject_removeStolenFlag			renamed
+/Morrowind.Original.exe	0x004efeb0	FUN_004efeb0	PhysicalObject_getStolenFlag			renamed
+/Morrowind.Original.exe	0x00494e70	FUN_00494e70	PhysicalObject_getMobile			renamed
+/Morrowind.Original.exe	0x004ef1d0	FUN_004ef1d0	VanillaSetBBoxFromBoxBV			renamed
+/Morrowind.Original.exe	0x004ef410	FUN_004ef410	VanillaSetBBoxFromGeomRecursive			renamed
+/Morrowind.Original.exe	0x004a7790	FUN_004a7790	Race_getBodyPart			renamed
+/Morrowind.Original.exe	0x004a7a90	FUN_004a7a90	Race_loadDescription			renamed
+/Morrowind.Original.exe	0x004a7c90	FUN_004a7c90	Race_freeDescription			renamed
+/Morrowind.Original.exe	0x004e4510	GUESS_CreateReferenceForBase	Reference_ctor			renamed
+/Morrowind.Original.exe	0x004e45c0	GUESS_Reference_ctor	Reference_dtor			renamed
+/Morrowind.Original.exe	0x004e9610	FUN_004e9610	Reference_activate			renamed
+/Morrowind.Original.exe	0x004e5610	FUN_004e5610	Reference_setActionReference			renamed
+/Morrowind.Original.exe	0x004e5650	GUESS_GetReferenceLastActivator	Reference_getActionReference			renamed
+/Morrowind.Original.exe	0x004e5360	FUN_004e5360	Reference_addItemDataAttachment			renamed
+/Morrowind.Original.exe	0x004e7ee0	FUN_004e7ee0	Reference_getLeveledBaseReference			renamed
+/Morrowind.Original.exe	0x004e7020	GUESS_GetReferenceScriptVariableBlock	Reference_getScriptVariables			renamed
+/Morrowind.Original.exe	0x004e4c10	FUN_004e4c10	Reference_removeAttachment			renamed
+/Morrowind.Original.exe	0x004e7050	GUESS_CreateReferenceScriptInstance	Reference_ensureScriptDataIsInstanced			renamed
+/Morrowind.Original.exe	0x004eba00	GUESS_DetachReference3D	Reference_detachDynamicLightFromAffectedNodes			renamed
+/Morrowind.Original.exe	0x004e50f0	FUN_004e50f0	Reference_deleteDynamicLightAttachment			renamed
+/Morrowind.Original.exe	0x004e8b50	GUESS_RefreshActorEquipmentVisuals	Reference_updateBipedParts			renamed
+/Morrowind.Original.exe	0x00566500	FUN_00566500	MobilePlayer_setupCameras			renamed
+/Morrowind.Original.exe	0x005684e0	FUN_005684e0	MobilePlayer_update1stPersonTransform			renamed
+/Morrowind.Original.exe	0x00542e60	FUN_00542e60	PlayerAnimationController_updateCameraPosition			renamed
+/Morrowind.Original.exe	0x004e7b80	FUN_004e7b80	Reference_setTravelDestination			renamed
+/Morrowind.Original.exe	0x004f19f0	FUN_004f19f0	ReferenceList_insertAfter			renamed
+/Morrowind.Original.exe	0x004f19a0	FUN_004f19a0	ReferenceList_remove			renamed
+/Morrowind.Original.exe	0x00505770	GUESS_DispatchScriptFunctionOpcode	Script_executeScriptOpCode			renamed
+/Morrowind.Original.exe	0x0050e7b0	GUESS_FindActorFlagOrKeyword	Script_getLocalVarIndexAndType			renamed
+/Morrowind.Original.exe	0x004ffb90	GUESS_ReadLocalShortVariable	Script_getShortValue			renamed
+/Morrowind.Original.exe	0x004ffc00	GUESS_ReadLocalLongVariable	Script_getLongValue			renamed
+/Morrowind.Original.exe	0x004ffc70	GUESS_ReadLocalFloatVariable	Script_getFloatValue			renamed
+/Morrowind.Original.exe	0x005028a0	GUESS_ExecuteScriptStatements	Script_execute			renamed
+/Morrowind.Original.exe	0x004fda40	FUN_004fda40	Script_setToCompiledResult			renamed
+/Morrowind.Original.exe	0x004ff450	FUN_004ff450	Script_resetEventsAndVars			renamed
+/Morrowind.Original.exe	0x004f7260	FUN_004f7260	ScriptCompiler_ctor			renamed
+/Morrowind.Original.exe	0x004f72c0	FUN_004f72c0	ScriptCompiler_dtor			renamed
+/Morrowind.Original.exe	0x004f73e0	FUN_004f73e0	ScriptCompiler_compileFunction			renamed
+/Morrowind.Original.exe	0x004fcd10	FUN_004fcd10	ScriptCompiler_parseFunctionName			renamed
+/Morrowind.Original.exe	0x004a8990	FUN_004a8990	Skill_loadDescription			renamed
+/Morrowind.Original.exe	0x004a8c60	FUN_004a8c60	Skill_freeDescription			renamed
+/Morrowind.Original.exe	0x00510500	GUESS_Sound_dtor	Sound_dtor			renamed
+/Morrowind.Original.exe	0x00510a40	GUESS_PlaySoundRecordGlobal	Sound_play			renamed
+/Morrowind.Original.exe	0x00510bc0	FUN_00510bc0	Sound_stop			renamed
+/Morrowind.Original.exe	0x005107e0	FUN_005107e0	Sound_loadBuffer			renamed
+/Morrowind.Original.exe	0x005109f0	FUN_005109f0	Sound_release			renamed
+/Morrowind.Original.exe	0x00510c30	FUN_00510c30	Sound_setVolumeRaw			renamed
+/Morrowind.Original.exe	0x00510b80	FUN_00510b80	Sound_isPlaying			renamed
+/Morrowind.Original.exe	0x00510ba0	FUN_00510ba0	Sound_isLooping			renamed
+/Morrowind.Original.exe	0x004aa0e0	GUESS_Spell_dtor	Spell_dtor			renamed
+/Morrowind.Original.exe	0x004aa850	FUN_004aa850	Spell_getLeastProficientEffect			renamed
+/Morrowind.Original.exe	0x004aa910	FUN_004aa910	Spell_getLeastProficientSchool			renamed
+/Morrowind.Original.exe	0x004ac880	GUESS_SpellListAdd	SpellList_addByObject			renamed
+/Morrowind.Original.exe	0x004ac750	FUN_004ac750	SpellList_addById			renamed
+/Morrowind.Original.exe	0x004acbe0	FUN_004acbe0	SpellList_removeByObject			renamed
+/Morrowind.Original.exe	0x004acb90	FUN_004acb90	SpellList_getCheapest			renamed
+/Morrowind.Original.exe	0x004a7350	GUESS_Static_dtor	Static_dtor			renamed
+/Morrowind.Original.exe	0x00401240	FUN_00401240	Statistic_setBase			renamed
+/Morrowind.Original.exe	0x00401290	FUN_00401290	Statistic_setBaseAndCurrent			renamed
+/Morrowind.Original.exe	0x004012a0	FUN_004012a0	Statistic_setBaseToCurrent			renamed
+/Morrowind.Original.exe	0x00401060	GUESS_StatAddToBaseAndCurrent	SkillStatistic_modSkillCapped			renamed
+/Morrowind.Original.exe	0x0051ad20	FUN_0051ad20	Stream_ctor			renamed
+/Morrowind.Original.exe	0x0051ad60	FUN_0051ad60	Stream_dtor			renamed
+/Morrowind.Original.exe	0x00588980	FUN_00588980	ui_createBlock			renamed
+/Morrowind.Original.exe	0x00588630	FUN_00588630	ui_createImage			renamed
+/Morrowind.Original.exe	0x00588be0	FUN_00588be0	ui_createLabel			renamed
+/Morrowind.Original.exe	0x00588830	FUN_00588830	ui_createNif			renamed
+/Morrowind.Original.exe	0x00588340	FUN_00588340	ui_createRect			renamed
+/Morrowind.Original.exe	0x00588140	FUN_00588140	ui_createWidget			renamed
+/Morrowind.Original.exe	0x00578880	FUN_00578880	deleting_dtor_UIElement			renamed
+/Morrowind.Original.exe	0x00578820	FUN_00578820	ui_destroyChildren			renamed
+/Morrowind.Original.exe	0x00582de0	FUN_00582de0	ui_findChildElement			renamed
+/Morrowind.Original.exe	0x00582ef0	FUN_00582ef0	ui_getTopLevelParent			renamed
+/Morrowind.Original.exe	0x00583b70	FUN_00583b70	ui_performLayout			renamed
+/Morrowind.Original.exe	0x00581400	FUN_00581400	ui_setAutoHeight			renamed
+/Morrowind.Original.exe	0x005813c0	FUN_005813c0	ui_setAutoWidth			renamed
+/Morrowind.Original.exe	0x0057f2a0	FUN_0057f2a0	ui_setVisible			renamed
+/Morrowind.Original.exe	0x00583b60	FUN_00583b60	ui_timingUpdate			renamed
+/Morrowind.Original.exe	0x00584850	FUN_00584850	ui_updateLayout_propagateFlow			renamed
+/Morrowind.Original.exe	0x00583760	FUN_00583760	ui_updateLayoutContent			renamed
+/Morrowind.Original.exe	0x00582ad0	FUN_00582ad0	ui_getPropertyType			renamed
+/Morrowind.Original.exe	0x00582a70	FUN_00582a70	ui_removeProperty			renamed
+/Morrowind.Original.exe	0x00580bb0	FUN_00580bb0	ui_getText			renamed
+/Morrowind.Original.exe	0x00581f30	GUESS_MenuSendEvent	ui_setProperty			renamed
+/Morrowind.Original.exe	0x0058ad30	FUN_0058ad30	ui_setText			renamed
+/Morrowind.Original.exe	0x0058ae20	FUN_0058ae20	ui_setIcon			renamed
+/Morrowind.Original.exe	0x0058af10	FUN_0058af10	ui_setIconString			renamed
+/Morrowind.Original.exe	0x00587000	FUN_00587000	ui_updateSceneGraph			renamed
+/Morrowind.Original.exe	0x00583460	FUN_00583460	ui_dispatchInputEvent			renamed
+/Morrowind.Original.exe	0x00587730	FUN_00587730	ui_checkMouseEventInElement			renamed
+/Morrowind.Original.exe	0x0057b850	FUN_0057b850	ui_reattachToParent			renamed
+/Morrowind.Original.exe	0x00596fa0	FUN_00596fa0	ui_saveMenuPosition			renamed
+/Morrowind.Original.exe	0x005972c0	FUN_005972c0	ui_loadMenuPosition			renamed
+/Morrowind.Original.exe	0x0058df10	FUN_0058df10	ui_registerID			renamed
+/Morrowind.Original.exe	0x00582b50	FUN_00582b50	ui_createChildElement			renamed
+/Morrowind.Original.exe	0x00595400	FUN_00595400	ui_createMenu			renamed
+/Morrowind.Original.exe	0x00595a40	FUN_00595a40	ui_createTooltipMenu			renamed
+/Morrowind.Original.exe	0x00595370	GUESS_GetDialogueWindow	ui_findMenu			renamed
+/Morrowind.Original.exe	0x00595a10	FUN_00595a10	ui_findHelpLayerMenu			renamed
+/Morrowind.Original.exe	0x00595290	FUN_00595290	ui_getMenuOnTop			renamed
+/Morrowind.Original.exe	0x0057f610	FUN_0057f610	ui_getPaletteColour			renamed
+/Morrowind.Original.exe	0x00595230	FUN_00595230	ui_requestMenuModeOn			renamed
+/Morrowind.Original.exe	0x00595270	FUN_00595270	ui_requestMenuModeOff			renamed
+/Morrowind.Original.exe	0x005bfea0	FUN_005bfea0	ui_getServiceActor			renamed
+/Morrowind.Original.exe	0x005c0780	FUN_005c0780	ui_updateDialogDisposition			renamed
+/Morrowind.Original.exe	0x0057b060	FUN_0057b060	ui_clearPropertyMap			renamed
+/Morrowind.Original.exe	0x00587c20	FUN_00587c20	ui_bindMenuChildPropertyRecursive			renamed
+/Morrowind.Original.exe	0x006297f0	FUN_006297f0	buildSkillTooltip			renamed
+/Morrowind.Original.exe	0x00582b80	FUN_00582b80	ui_findPartRootOrComponent			renamed
+/Morrowind.Original.exe	0x005b2f00	FUN_005b2f00	ui_setConsoleReference			renamed
+/Morrowind.Original.exe	0x005c00a0	FUN_005c00a0	showDialogueMessage			renamed
+/Morrowind.Original.exe	0x005be6c0	GUESS_RefreshTopicPane	UI_updateTopicsList			renamed
+/Morrowind.Original.exe	0x005f90c0	GUESS_ShowGameMessage	showMessageBox			renamed
+/Morrowind.Original.exe	0x005966f0	FUN_005966f0	HideCursor			renamed
+/Morrowind.Original.exe	0x00595e30	FUN_00595e30	ui_clearAndHideHelpMenu			renamed
+/Morrowind.Original.exe	0x005be5b0	FUN_005be5b0	CloseDialogueMenu			renamed
+/Morrowind.Original.exe	0x005d62b0	FUN_005d62b0	UI_ShowJournal			renamed
+/Morrowind.Original.exe	0x005d6a10	FUN_005d6a10	ui_closeJournal			renamed
+/Morrowind.Original.exe	0x005ac2a0	FUN_005ac2a0	ShowBookMenu			renamed
+/Morrowind.Original.exe	0x006138a0	FUN_006138a0	ShowScrollMenu			renamed
+/Morrowind.Original.exe	0x00610170	FUN_00610170	ShowRestMenu			renamed
+/Morrowind.Original.exe	0x00621450	FUN_00621450	ShowSpellmakingMenu			renamed
+/Morrowind.Original.exe	0x006262d0	FUN_006262d0	UpdateFillBar			renamed
+/Morrowind.Original.exe	0x0050fbb0	GUESS_UpdateHudHealthBar	UpdateHealthFillBar			renamed
+/Morrowind.Original.exe	0x0050fbd0	GUESS_UpdateHudMagickaBar	UpdateMagickaFillBar			renamed
+/Morrowind.Original.exe	0x0050fbf0	FUN_0050fbf0	UpdateFatigueFillBar			renamed
+/Morrowind.Original.exe	0x005f5500	FUN_005f5500	UI_UpdateCurrentMagicFillBar			renamed
+/Morrowind.Original.exe	0x005f4e70	FUN_005f4e70	UI_UpdateCurrentMagicFromSpell			renamed
+/Morrowind.Original.exe	0x005f4db0	FUN_005f4db0	UI_UpdateCurrentMagicFromEquipmentStack			renamed
+/Morrowind.Original.exe	0x005cd1b0	FUN_005cd1b0	UpdateEncumbrance			renamed
+/Morrowind.Original.exe	0x00626410	FUN_00626410	UpdatePlayerAttribute			renamed
+/Morrowind.Original.exe	0x006266d0	FUN_006266d0	UpdateStatsPane			renamed
+/Morrowind.Original.exe	0x005e2e80	FUN_005e2e80	UI_MagicMenu_UpdateEnchantedItemSelection			renamed
+/Morrowind.Original.exe	0x005e1ab0	FUN_005e1ab0	UI_MagicMenu_UpdateSpellSelection			renamed
+/Morrowind.Original.exe	0x005e16a0	FUN_005e16a0	UI_MenuMagic_GetItemFromCurrentMagic			renamed
+/Morrowind.Original.exe	0x00622020	FUN_00622020	UI_UpdateSpellmakingMenu			renamed
+/Morrowind.Original.exe	0x005c3840	FUN_005c3840	UI_UpdateEnchantingMenu			renamed
+/Morrowind.Original.exe	0x00627320	FUN_00627320	UI_FlagSkillUpdated			renamed
+/Morrowind.Original.exe	0x005cc910	FUN_005cc910	UpdateInventoryTiles			renamed
+/Morrowind.Original.exe	0x005b67e0	FUN_005b67e0	UpdateContentsMenuTiles			renamed
+/Morrowind.Original.exe	0x005b7830	FUN_005b7830	UpdateContentsCompanionElements			renamed
+/Morrowind.Original.exe	0x005a5620	FUN_005a5620	UpdateBarterMenuTiles			renamed
+/Morrowind.Original.exe	0x005d3e70	FUN_005d3e70	UpdateInventorySelectTiles			renamed
+/Morrowind.Original.exe	0x005ce080	FUN_005ce080	UI_UpdateInventoryWindowTitle			renamed
+/Morrowind.Original.exe	0x005cd2a0	GUESS_DrawPaperDoll	updateInventoryCharacterImage			renamed
+/Morrowind.Original.exe	0x00595870	FUN_00595870	ui_moveMenuToFront			renamed
+/Morrowind.Original.exe	0x005d35b0	FUN_005d35b0	UI_showInventorySelectMenu			renamed
+/Morrowind.Original.exe	0x006084e0	FUN_006084e0	UI_MenuQuick_setSlot			renamed
+/Morrowind.Original.exe	0x005e7580	FUN_005e7580	UI_showMagicSelectMenu			renamed
+/Morrowind.Original.exe	0x005c00d0	GUESS_AddDialogueMenuButton	UI_createResponseText			renamed
+/Morrowind.Original.exe	0x0040b190	FUN_0040b190	UI_Font_getTextExtent			renamed
+/Morrowind.Original.exe	0x0040bbc0	FUN_0040bbc0	UI_Font_wrapTextInPlace			renamed
+/Morrowind.Original.exe	0x005ded20	FUN_005ded20	UI_showLoadingMenu			renamed
+/Morrowind.Original.exe	0x004c7d90	FUN_004c7d90	UI_updateLoadingMenu			renamed
+/Morrowind.Original.exe	0x005deea0	FUN_005deea0	UI_destroyLoadingMenu			renamed
+/Morrowind.Original.exe	0x0058e8a0	FUN_0058e8a0	UI_MenuInputController_keyboardInput			renamed
+/Morrowind.Original.exe	0x0058e9c0	FUN_0058e9c0	MenuInputController_flushBufferedTextEvents			renamed
+/Morrowind.Original.exe	0x0058ede0	FUN_0058ede0	MenuInputController_checkMouseEventInChildren			renamed
+/Morrowind.Original.exe	0x0058ee90	FUN_0058ee90	MenuInputController_invalidateElementReferences			renamed
+/Morrowind.Original.exe	0x00590d90	GUESS_BuildItemTooltip	UI_displayObjectTooltip			renamed
+/Morrowind.Original.exe	0x005968d0	FUN_005968d0	MenuController_setInventoryMenuEnabled			renamed
+/Morrowind.Original.exe	0x00596a90	FUN_00596a90	MenuController_setMagicMenuEnabled			renamed
+/Morrowind.Original.exe	0x00596b70	FUN_00596b70	MenuController_setMapMenuEnabled			renamed
+/Morrowind.Original.exe	0x005969b0	FUN_005969b0	MenuController_setStatsMenuEnabled			renamed
+/Morrowind.Original.exe	0x005eb340	FUN_005eb340	updateFogOfWarRenderState			renamed
+/Morrowind.Original.exe	0x00639e60	FUN_00639e60	WidgetButton_updateStateColor			renamed
+/Morrowind.Original.exe	0x00649ca0	FUN_00649ca0	WidgetScrollPane_getContentPane			renamed
+/Morrowind.Original.exe	0x0064cb60	FUN_0064cb60	ui_updateTextSelectColorForState			renamed
+/Morrowind.Original.exe	0x0047b410	FUN_0047b410	general_setStringSlot			renamed
+/Morrowind.Original.exe	0x005faea0	FUN_005faea0	newGame			renamed
+/Morrowind.Original.exe	0x005c08e0	FUN_005c08e0	ui_temporaryDispositionMod			renamed
+/Morrowind.Original.exe	0x005c0860	FUN_005c0860	ui_permanentDispositionMod			renamed
+/Morrowind.Original.exe	0x0045c9b0	FUN_0045c9b0	cellChangeWithCompanions			renamed
+/Morrowind.Original.exe	0x0045cef0	GUESS_CleanUpOnCellLeave	cellChange			renamed
+/Morrowind.Original.exe	0x005e3d10	FUN_005e3d10	UI_updatSpellsList			renamed
+/Morrowind.Original.exe	0x005e3070	FUN_005e3070	UI_updatEnchantmentsList			renamed
+/Morrowind.Original.exe	0x005e3bd0	FUN_005e3bd0	UI_removeSpellFromGUIList			renamed
+/Morrowind.Original.exe	0x005e4500	FUN_005e4500	UI_MenuMagic_deselectMagic			renamed
+/Morrowind.Original.exe	0x00599a30	FUN_00599a30	UI_showAlchemyMenu			renamed
+/Morrowind.Original.exe	0x00615160	FUN_00615160	UI_showRepairServiceMenu			renamed
+/Morrowind.Original.exe	0x005bf7c0	FUN_005bf7c0	UI_goodbye			renamed
+/Morrowind.Original.exe	0x005b4220	FUN_005b4220	UI_showContentsMenu			renamed
+/Morrowind.Original.exe	0x005b7330	FUN_005b7330	UI_closeContentsMenu			renamed
+/Morrowind.Original.exe	0x004696a0	FUN_004696a0	VFXManager_createForMagicEffect			renamed
+/Morrowind.Original.exe	0x00469570	FUN_00469570	VFXManager_createForSource			renamed
+/Morrowind.Original.exe	0x00468940	FUN_00468940	VFXManager_createForEffect			renamed
+/Morrowind.Original.exe	0x00468370	FUN_00468370	VFXManager_createForReference			renamed
+/Morrowind.Original.exe	0x00468470	FUN_00468470	VFXManager_createAtPosition			renamed
+/Morrowind.Original.exe	0x00468560	FUN_00468560	VFXManager_createForAVObject			renamed
+/Morrowind.Original.exe	0x00468d00	FUN_00468d00	VFXManager_remove			renamed
+/Morrowind.Original.exe	0x00468ea0	FUN_00468ea0	VFXManager_removeForReference			renamed
+/Morrowind.Original.exe	0x00469040	FUN_00469040	VFXManager_removeFromAVObject			renamed
+/Morrowind.Original.exe	0x004691e0	FUN_004691e0	VFXManager_removeForSerialForReference			renamed
+/Morrowind.Original.exe	0x00469390	FUN_00469390	VFXManager_resetOnNewScene			renamed
+/Morrowind.Original.exe	0x0051c1e0	FUN_0051c1e0	WaterController_createRipple			renamed
+/Morrowind.Original.exe	0x004f1fa0	GUESS_Weapon_dtor	Weapon_dtor			renamed
+/Morrowind.Original.exe	0x00440630	FUN_00440630	WeatherController_calcSunDamageScalar			renamed
+/Morrowind.Original.exe	0x00440820	FUN_00440820	WeatherController_enableSky			renamed
+/Morrowind.Original.exe	0x00440870	FUN_00440870	WeatherController_disableSky			renamed
+/Morrowind.Original.exe	0x0043eb20	FUN_0043eb20	WeatherController_setBackgroundToFog			renamed
+/Morrowind.Original.exe	0x0043eb80	FUN_0043eb80	WeatherController_setFogColour			renamed
+/Morrowind.Original.exe	0x0043ec20	GUESS_BlendWeatherSkyColors	WeatherController_updateClouds			renamed
+/Morrowind.Original.exe	0x0043ede0	GUESS_UpdateSkyLightDirections	WeatherController_updateCloudVertexCols			renamed
+/Morrowind.Original.exe	0x0050f8c0	FUN_0050f8c0	WorldControllerRenderCamera_CameraData_SetFOV			renamed
+/Morrowind.Original.exe	0x0042f3f0	FUN_0042f3f0	WorldControllerRenderTarget_lockRenderTarget			renamed
+/Morrowind.Original.exe	0x0042f620	FUN_0042f620	WorldControllerRenderTarget_unlockRenderTarget			renamed
+/Morrowind.Original.exe	0x0042fe20	FUN_0042fe20	WorldControllerRenderTarget_getFogOfWarPixel			renamed
+/Morrowind.Original.exe	0x0055d750	FUN_0055d750	KillCounter_ctor			renamed
+/Morrowind.Original.exe	0x0055d7d0	FUN_0055d7d0	KillCounter_dtor			renamed
+/Morrowind.Original.exe	0x0055dbd0	FUN_0055dbd0	KillCounter_clear			renamed
+/Morrowind.Original.exe	0x0055da90	FUN_0055da90	KillCounter_load			renamed
+/Morrowind.Original.exe	0x0055d950	FUN_0055d950	KillCounter_save			renamed
+/Morrowind.Original.exe	0x00632270	FUN_00632270	InventoryData_ClearIcons			renamed
+/Morrowind.Original.exe	0x00633510	FUN_00633510	InventoryData_AddInventoryItems			renamed
+/Morrowind.Original.exe	0x00633e80	FUN_00633e80	InventoryData_findTile			renamed
+/Morrowind.Original.exe	0x00633e40	FUN_00633e40	InventoryData_findTileExact			renamed
+/Morrowind.Original.exe	0x00632fc0	FUN_00632fc0	InventoryData_mergeTile			renamed
+/Morrowind.Original.exe	0x0040be50	GUESS_AppendMessageToHistory	Font_substituteTextMacros			renamed
+/Morrowind.Original.exe	0x00415150	FUN_00415150	JournalHTML_updateJournal			renamed
+/Morrowind.Original.exe	0x0040ff20	GUESS_GetPlayerFromWorld	WorldController_getMobilePlayer			renamed
+/Morrowind.Original.exe	0x00411050	GUESS_GetItemInventorySoundName	WorldController_playItemUpDownSound			renamed
+/Morrowind.Original.exe	0x00411000	GUESS_GetDaysBeforeMonth	WorldController_getSimulationTimestamp			renamed
+/Morrowind.Original.exe	0x0040fa80	GUESS_AppendGlobalScript	WorldController_addGlobalScript			renamed
+/Morrowind.Original.exe	0x0040fb00	GUESS_RemoveGlobalScript	WorldController_removeGlobalScript			renamed
+/Morrowind.Original.exe	0x00410b00	GUESS_FindAnimationNodeInList	WorldController_applyEnchantEffect			renamed
+/Morrowind.Original.exe	0x00453610	FUN_00453610	WorldController_updateTiming			renamed
+/Morrowind.Original.exe	0x00410790	FUN_00410790	WorldController_rechargerAddItem			renamed
+/Morrowind.Original.exe	0x00410ea0	FUN_00410ea0	WorldController_selectNextMusicTrack			renamed
+/Morrowind.Original.exe	0x004360f0	FUN_004360f0	ShadowManager_setUseRealtimeShadows			renamed
+/Morrowind.Original.exe	0x005cbcc0	FUN_005cbcc0	ui_inventory_addTile			renamed
+/Morrowind.Original.exe	0x005ce130	GUESS_RefreshInventoryMenu	ui_inventory_equipInventoryTileToPlayer			renamed
+/Morrowind.Original.exe	0x005d1190	FUN_005d1190	ui_inventory_equipInventoryItemToPlayer			renamed
+/Morrowind.Original.exe	0x00417280	FUN_00417280	Game_ctor			renamed
+/Morrowind.Original.exe	0x00467850	FUN_00467850	LoadLanguageFromINI			renamed
