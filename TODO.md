@@ -39,12 +39,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
 - **Initially disabled references** (`cs-ghidra/r41_cs.md` 4): read, written back and hidden in the Preview (Gardenfell
   patches 0035, 0036; a Scene switch). The Editor's own reference list does not mark them yet.
-- **Fights between actors** (`cs-ghidra/r42_fight.md`, ranked at its end): the game starts a proximity fight only against
-  the player's side (the player, followers, escorted); others fight by joining an ally's fight or after a hit. The
-  Preview's `startsFight` does not apply that gate. Also: the guards' rules and the bounty path, the 1 s scan with its
-  per-actor offset, flee against the weapon and spell scores (standing at reach x 128; ending past 3000 only out of
-  sight), the 3 s re-decision pulse (which makes the buffs Levitate, Sanctuary, Shield, Chameleon and Invisibility
-  reachable).
+- **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look, joining an ally's fight, flee against the weapon and
+  spell scores and the 3 s pulse are in. Left: the guards' exact rules and the bounty path (1.4), a bystander moving
+  away from a fight within 640 (mode 4), the werewolf-player flee rule, a hunted actor with no foe fleeing the player
+  (2.4 c), and the pulse's situational buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility: r40_combat.md 2.4).
 - **The CS's Object Window and Use Info** (`r42_cs.md`): drag from the Object Window, Use Info, file-drop-to-create and
   the report lists are not in the Editor; check its REGN writer against DELE first and the 33-byte SNAM; check that
   rename in place makes a copy.

@@ -171,8 +171,11 @@ module.exports = async (t) => {
   const keepGrid = W.grid; W.grid = null; R2._fleeTo = null;   // no grid: straight away from its foe
   S.actorsFrame(0.1);
   t.ok(R2._fleeAway && R2._fleeTo[0] > 3000, 'with no node, straight away from its foe ' + JSON.stringify(R2._fleeTo));
-  for (let i = 0; i < 2000 && R2.combat; i++) S.actorsFrame(0.1);
-  t.ok(!R2.combat && !R2._fleeing && S.log.some(l => /rat stops fleeing/.test(l.text)) && S.dist(rat, guard) >= W.FLEE - 1 && W.FLEE === 3000, 'and stops at fFleeDistance ' + S.dist(rat, guard));
+  // It stops fleeing only past fFleeDistance and out of sight (r42_fight.md 2.4 a), and decides again.
+  const losWas = S.los; S.los = () => false;
+  for (let i = 0; i < 2000 && !S.log.some(l => /rat stops fleeing/.test(l.text)); i++) S.actorsFrame(0.1);
+  t.ok(S.log.some(l => /rat stops fleeing/.test(l.text)) && S.dist(rat, guard) > W.FLEE && W.FLEE === 3000, 'and stops past fFleeDistance, out of sight ' + S.dist(rat, guard));
+  S.los = losWas;
   W.grid = keepGrid;
 
   // A greeting, as Morrowind.exe's (r8): Hello 30 within 30 x 10 of the player, then three

@@ -53,6 +53,7 @@ module.exports = async (t) => {
   cam.tz = 116 + 8000; S.actorsFrame(0.1);
   t.ok(!A.combat, 'not beyond 7168 units');
   cam.tz = 116;
+  A._scanT = 1;   // its once-a-second look (r42_fight.md 1)
   S.actorsFrame(0.1);
   t.ok(A.combat && A.combat.player === true, 'at 100 within range it starts combat against the player');
   t.ok(S.log.some(l => /starts a fight with the player/.test(l.text)), 'and says so');

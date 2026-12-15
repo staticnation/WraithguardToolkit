@@ -488,6 +488,16 @@ const WgAI={
     if(fs<100) return false;
     return fs>this.fightScore((A.rates && A.rates[1])||0, dist, A.disp, A.tag==='NPC_', x);
   },
+  /** Whether a fighter flees, decided with its mode (cs-ghidra/r42_fight.md 2.2): the flee score counts at 100 and wins
+   *  only above both its weapon's score and its best attack spell's (`C`: 92_wg_combat.js). */
+  fleeWins(A, dist, C){
+    const flee=(A.rates && A.rates[2])||0, max=(A.max && A.max[0])||100;
+    if(!flee || !(max>0)) return false;
+    const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist);
+    if(fs<100) return false;
+    const sp=C.spellPick(A);
+    return fs>C.weaponScore(A) && fs>(sp? sp.score : 0);
+  },
   /** Where a fleeing actor runs first: a random pathgrid node (the exe takes rand % count of
    *  its cell's; here the loaded grid's within a cell's reach of it), or null with none. */
   fleeNode(p, rnd){

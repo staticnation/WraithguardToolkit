@@ -43,6 +43,24 @@ const WgCombat={
   rng:Math.random,
   g(k){ const a=typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai; const v=a && a[k]; return v!=null && isFinite(+v)? +v : this.GS[k]; },
   r100(){ return Math.floor(this.rng()*100); },
+  /** The game's 3-second pulse (cs-ghidra/r42_fight.md 4: a timer that sets a byte for one frame every 3.0 s, and every
+   *  actor in a fight chooses its action again). Truthy at the actor's first step of a fight (`.first`) and when a new
+   *  3-second period has begun since its last. */
+  newPulse(A){
+    const i=Math.floor(this.clock()/3);
+    if(A._pulse===i) return false;
+    const first=A._pulse==null; A._pulse=i;
+    return {first};
+  },
+  /** How far a fleer runs from a foe before it stands (cs-ghidra/r42_fight.md 2.3): the foe's reach (a weapon's reach x
+   *  fCombatDistance, bare hands' share of it); a bow, a thrown weapon or a spell (1000 or more): it never stands. */
+  fleeClear(F){
+    if(!F) return Infinity;
+    const m=F._cb && F._cb.mode;
+    if(m==='ranged' || m==='spell') return Infinity;
+    const r=this.reach(F);
+    return r>=1000? Infinity : r;
+  },
   /** The scene's clock in seconds (the renderer's), for what stays in force. */
   clock(){ return (typeof App==='object' && App.R && +App.R._uvSecs)||0; },
 
@@ -478,13 +496,16 @@ const WgCombat={
     // A heal or a buff first (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its
     // magicka runs out.
     const u=this.utilityPick(S, A, fa);
-    if(u){ st.mode='util'; st.spell=u; st.drawn=true; S.say(A.id, 'do', A.id+' readies '+u); return; }
-    const sp=this.spellPick(A), ws=this.weaponScore(A);
+    if(u){ st.mode='util'; st._was='util'; st.spell=u; st.drawn=true; S.say(A.id, 'do', A.id+' readies '+u); return; }
+    const sp=this.spellPick(A), ws=this.weaponScore(A), was=st._was, drawnWas=st.drawn;
     if(sp && sp.score>ws){ st.mode='spell'; st.spell=sp.k; }
     else if(this.shoots(A)) st.mode='ranged';
     else st.mode='melee';
     st.drawn=this.creature(A) || (st.mode==='melee' && !this.weapon(A));   // a creature never draws; bare hands are drawn at once
     if(st.mode==='spell') st.drawn=true;
+    // Chosen again on the pulse: the same weapon stays in hand.
+    if(was===st.mode && drawnWas) st.drawn=true;
+    st._was=st.mode;
     S.say(A.id, 'do', A.id+' fights with '+(st.mode==='spell'? 'the spell '+st.spell : st.mode==='ranged'? 'its '+A.fight.gear.weapon : this.weapon(A)? 'its '+A.fight.gear.weapon : 'its fists'));
   },
 

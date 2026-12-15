@@ -183,6 +183,15 @@
 
 ### Changed (the Preview's fights)
 
+- **Looking for fights, joining, fleeing and the 3-second pulse, as the unpatched game** (`73_wg_scripts.js`
+  `actorStep`; `77_wg_ai.js` `fleeWins`; `92_wg_combat.js` `newPulse`, `fleeClear`; `fight_scan.test.js`;
+  `cs-ghidra/r42_fight.md`). An actor not fighting looks once a second, each at its own offset: it joins a fight its ally
+  (a follower, its leader) is in within 7168 units, and starts one only against the player (the game scores no one
+  outside the player's side). A fighter chooses its weapon, spell or heal at its first step and again every 3 seconds,
+  and flees only when its flee score (counted at 100) is above both its weapon's and its best attack spell's score; a
+  fleer stands once out of its foe's melee reach (never against a bow or a spell), stops fleeing past fFleeDistance only
+  out of sight, and stops at once with Flee 0. It no longer ends the fight at fFleeDistance.
+
 - **Absorb, and the AI's heal and buff choice** (`92_wg_combat.js` `utilityPick`, `gain`; `resist.test.js`;
   `cs-ghidra/r40_combat.md` 2, 5). Absorb Health, Magicka and Fatigue take from the target what the caster gains (up to
   its most), once or every frame for the duration. When an NPC decides how to fight, on a 33% roll and with magicka it

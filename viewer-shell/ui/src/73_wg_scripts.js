@@ -1012,7 +1012,7 @@ const WgScripts={
   combatEnd(A){
     // Its worn constant enchantments come off with the fight (r40_combat.md 1.2; the Code Patch's fix 190 keeps them).
     if(!this.patched(190)) A._enchOn=false;
-    A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null;
+    A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null; A._pulse=null;
     if(A._cb){ A._cb.swing=null; A._cb.cast=null; A._cb.draw=null; A._cb.strafe=0; }
     // A fight over: its weapon put away (r39.md 4), unless it died.
     if(!A.dead && typeof WgCombat==='object') WgCombat.sheathe(this, A);
@@ -1028,10 +1028,25 @@ const WgScripts={
         fa=this.actorOf(foe);
       }
       const d=this.dist(A.t, foe);
-      // Fleeing: its Flee and its lost health come to 100 - it runs, and stops once clear.
-      if(W && W.flees(A, d)){
-        if(!A._fleeing){ A._fleeing=true; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
-        if(d>=W.FLEE){ this.combatEnd(A); this.say(A.id, 'do', A.id+' stops fleeing'); return; }
+      const C=typeof WgCombat==='object'? WgCombat : null;
+      // How it fights is decided at its first step and again on the game's 3-second pulse (cs-ghidra/r42_fight.md 4):
+      // flee when the flee score (counted at 100) is above both its weapon's and its best attack spell's (2.2).
+      const pulse=C? C.newPulse(A) : {first:false};   // with no combat model: every step
+      if(pulse){
+        const was=!!A._fleeing;
+        A._fleeing=!!(W && (C? W.fleeWins(A, d, C) : W.flees(A, d)));
+        if(A._fleeing && !was){ A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
+        // The weapon, spell or heal is chosen again too (unless a swing or cast is under way).
+        if(C && A._cb && !A._cb.swing && !A._cb.cast && !pulse.first) A._cb.mode=null;
+      }
+      // A fleer with Flee 0 stops at once (2.4 b).
+      if(A._fleeing && !((A.rates && A.rates[2])||0)) A._fleeing=false;
+      if(A._fleeing && W){
+        // Far (past fFleeDistance) and out of sight: it stops fleeing and decides again (2.4 a).
+        if(d>W.FLEE && this.los && !this.los(A.t, foe)){ A._fleeing=false; if(A._cb) A._cb.mode=null; this.say(A.id, 'do', A.id+' stops fleeing'); return; }
+        // Out of the foe's reach it stands, still fleeing (2.3); from a bow or a spell it never stops.
+        const T=C? C.fleeClear(fa) : Infinity;
+        if(d>=T){ A._running=false; A._moved=false; this.face(A.t, this.posOf(foe)); return; }
         A._running=true;
         // A random pathgrid node, else straight away from the foe (planned again every two seconds).
         if(!A._fleeTo || (A._fleeAway && (A._fleeAge=(A._fleeAge||0)+dt)>2)){
@@ -1052,9 +1067,20 @@ const WgScripts={
       }
       return;
     }
-    // Fight start by proximity (off unless chosen, 77_wg_ai.js `startsFight`): the same combat state StartCombat sets.
-    if(W && W.fightNear && A.luaAI!==false && W.startsFight(A, this.dist(A.t, {player:true}))){
-      this.enemyAdd(A, {player:true}); this.say(A.id, 'do', A.id+' starts a fight with the player'); return;
+    // The game looks for targets once a second, each actor at its own offset (cs-ghidra/r42_fight.md 1).
+    A._scanT=(A._scanT==null? Math.random() : A._scanT)+dt;
+    if(A._scanT>=1){
+      A._scanT-=1;
+      // An ally already fighting someone within 7168: it joins (1.3: "an ally of mine fights the target").
+      for(const B of this.allies(A.t)){
+        if(B===A || !B.combat || B.dead) continue;
+        if(this.dist(A.t, B.combat)<=7168){ this.enemyAdd(A, B.combat); this.say(A.id, 'do', A.id+' joins '+B.id+'\'s fight'); return; }
+      }
+      // Fight start by proximity (off unless chosen, 77_wg_ai.js `startsFight`): only against the player's side, as the
+      // game (1: a target outside the player's ally group scores 0).
+      if(W && W.fightNear && A.luaAI!==false && W.startsFight(A, this.dist(A.t, {player:true}))){
+        this.enemyAdd(A, {player:true}); this.say(A.id, 'do', A.id+' starts a fight with the player'); return;
+      }
     }
     if(A.ai && A.ai.done) this.nextPackage(A);
     const ai=A.ai;
