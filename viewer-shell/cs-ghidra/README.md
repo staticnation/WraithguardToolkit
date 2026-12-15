@@ -74,6 +74,11 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   Preview.
 - `r42_cs.md` (R42): the CS's Object Window (tabs, columns, sort, drag, file drop), the Use Info dialog (three older
   names were wrong), the Region save order and what the Land loader reads eagerly.
+- `r43_sky.md` (R43): the weather (a region's chances, the re-roll every Hours Between Weather Changes, following the
+  player's region, the crossfade), colours by time of day, the sun, stars, the moons' shared 24-day clock, rain, thunder,
+  ash and blight storms, against the Preview's sky.
+- `r43_script.md` (R43): the interpreter's 445 opcodes mapped to their cases (the jump table read whole), the game's
+  behavior for every function the Preview runs and a line for each it does not, ranked.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

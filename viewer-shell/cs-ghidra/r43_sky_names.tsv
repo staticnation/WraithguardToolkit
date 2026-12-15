@@ -1,0 +1,43 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x004812a0	FUN_004812a0	RollRegionWeatherFromChances	H	picks region weather from ten chance bytes
+/Morrowind.Original.exe	0x004812f0	FUN_004812f0	SetRegionCurrentWeatherIndex	H	script ChangeWeather target
+/Morrowind.Original.exe	0x00481230	FUN_00481230	SetRegionWeatherChance	H	ModRegion chance byte setter
+/Morrowind.Original.exe	0x00441a10	FUN_00441a10	StartWeatherTransition	H	begins crossfade to next weather
+/Morrowind.Original.exe	0x00441c40	FUN_00441c40	SetWeatherImmediate	H	snap to weather
+/Morrowind.Original.exe	0x004424e0	FUN_004424e0	GetCurrentWeatherType	H	current type or -1
+/Morrowind.Original.exe	0x00441990	GUESS_WeatherTimeStep	WeatherChangeTimerTick	H	hours-between-changes timer
+/Morrowind.Original.exe	0x004415e0	GUESS_EnterCellSelectWeather	EnterCellSetCurrentWeather	M	selects weather on cell entry
+/Morrowind.Original.exe	0x00440c80	GUESS_UpdateWeatherFog	UpdateWeatherTransitionAndPrecip	H	blend step, weather updates, fog depth, particles
+/Morrowind.Original.exe	0x004e28d0	FUN_004e28d0	GetCellRegionIfExterior	H	region for exterior-like cells
+/Morrowind.Original.exe	0x00444e20	FUN_00444e20	UpdateMoon	H	per-moon frame update
+/Morrowind.Original.exe	0x00440920	FUN_00440920	UpdateBothMoons	H	Secunda then Masser
+/Morrowind.Original.exe	0x00446050	FUN_00446050	ComputeMoonArcProgress	M	moon arc angle
+/Morrowind.Original.exe	0x00445780	FUN_00445780	ComputeMoonAlpha	M	moon fade
+/Morrowind.Original.exe	0x00445a70	FUN_00445a70	ComputeMoonShadowAlpha	M	moon shadow fade
+/Morrowind.Original.exe	0x00445d40	FUN_00445d40	ComputeMoonDaylightFade	L	daytime moon term
+/Morrowind.Original.exe	0x0043ce50	FUN_0043ce50	LoadMoonsFromIni	H	reads [Moons]
+/Morrowind.Original.exe	0x004443b0	FUN_004443b0	ConstructMoon	H	moon constructor
+/Morrowind.Original.exe	0x0043c030	FUN_0043c030	BuildPrecipitationPools	H	rain/snow particle pools
+/Morrowind.Original.exe	0x0043d5f0	FUN_0043d5f0	SetStarVertexAlpha	M	star dome alpha
+/Morrowind.Original.exe	0x0043b8e0	FUN_0043b8e0	PositionSkyNodesAtCamera	M	sky root follows camera
+/Morrowind.Original.exe	0x00440250	FUN_00440250	UpdateSunGlareOcclusion	M	sun ray test and fader
+/Morrowind.Original.exe	0x0043ede0	FUN_0043ede0	UpdateSkyLightDirections	L	sets light directions
+/Morrowind.Original.exe	0x0044ab50	FUN_0044ab50	UpdateRainWeather	H	rain update
+/Morrowind.Original.exe	0x0044c760	FUN_0044c760	UpdateThunderWeather	H	thunder update
+/Morrowind.Original.exe	0x0044ddb0	FUN_0044ddb0	UpdateAshstormWeather	H	ash storm update
+/Morrowind.Original.exe	0x0044efb0	FUN_0044efb0	UpdateBlightstormWeather	H	blight storm update
+/Morrowind.Original.exe	0x00446de0	FUN_00446de0	UpdateClearWeather	M	clear update
+/Morrowind.Original.exe	0x00447b80	FUN_00447b80	UpdateCloudyWeather	M	cloudy update
+/Morrowind.Original.exe	0x00448990	FUN_00448990	UpdateFoggyWeather	M	foggy update
+/Morrowind.Original.exe	0x00449850	FUN_00449850	UpdateOvercastWeather	M	overcast update
+/Morrowind.Original.exe	0x0044a7f0	FUN_0044a7f0	StopRainWeather	M	rain stop hook
+/Morrowind.Original.exe	0x0044a840	FUN_0044a840	UpdateRainSoundVolumes	M	rain post hook
+/Morrowind.Original.exe	0x004470e0	FUN_004470e0	ConstructCloudyWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x00447f30	FUN_00447f30	ConstructFoggyWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x00448d40	FUN_00448d40	ConstructOvercastWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x00449be0	FUN_00449be0	ConstructRainWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x0044b4c0	FUN_0044b4c0	ConstructThunderWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x0044d2b0	FUN_0044d2b0	ConstructAshstormWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x0044e470	FUN_0044e470	ConstructBlightWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x0044f710	FUN_0044f710	ConstructSnowWeatherRecord	H	ctor
+/Morrowind.Original.exe	0x004508c0	FUN_004508c0	ConstructBlizzardWeatherRecord	H	ctor

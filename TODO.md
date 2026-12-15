@@ -119,6 +119,26 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 - Verify's game settings: time Verify again on the real order.
 
+## Scripts against the game (`cs-ghidra/r43_script.md` 5)
+
+- Left from the ranked list: PlaceAtMe in the player's cell with the placed ref's script started (and the page's cap of
+  20); GetDetected (the game: detected by any non-allied observer, a sneak roll each call); GetStartingPos/Angle following
+  Position and SetPos; ChangeWeather per region (index 0-9; ForceWeather and COW are not game functions); SayDone killing
+  the script on a ref with no animation; global scripts' 3D sounds silent, loop sounds only within 2048, the VP forms'
+  pitch; Drop on actors only, n items; StartCombat setting the target's attacked flag; SetDelete 0 undeleting;
+  GetCurrentAIPackage's numbering (the AI* constructors use Travel 1, Wander 2, Escort 3, Follow 4, Activate 5); GetLevel
+  (the engine does not send it yet); the attribute, skill and effect-slot families (177 opcodes, one formula each).
+
+## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
+
+- No weather simulation: a region's ten chances rolled every [Weather] Hours Between Weather Changes (12), following
+  the player's region, the crossfade by Transition Delta (from 0.01). ChangeWeather and ModRegion then act on it.
+- No moons: Masser and Secunda share one clock ((days + 16) % 24, 3 days a phase).
+- Rain from the weather record (drops scaled by the threshold, wind x 8 capped at 70), not OpenMW's constants; thunder
+  strikes and the flash; ash and blight storms' alpha ramp and wind (blight's disease is the player's).
+- The star dome's turn (about 90 degrees a day); the sun's glare occlusion.
+- Unread: Snow (0x4502a0) and Blizzard (0x451380) updates, Cloud Speed's consumer.
+
 ## Scripts in the scene (`73_wg_scripts.js`)
 
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,

@@ -40,7 +40,7 @@ const WgScripts={
   _liveWant:new Set(),   // keys of statics/activators to draw live (`liveWanted`)
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
-  disabled:new Set(), _seeded:new Set(), deleted:new Set(), moved:new Map(), placed:[], _placeN:0,
+  disabled:new Set(), _seeded:new Set(), deleted:new Set(), deadCount:new Map(), locks:new Map(), controlsOff:false, moved:new Map(), placed:[], _placeN:0,
   // The animation group a script plays on an object (PlayGroup, LoopGroup, openmw.animation),
   // by ref key: {group, loops, speed, at (the renderer's clock when it began), t0, ends}.
   anims:new Map(), _groups:new Map(),
@@ -105,14 +105,14 @@ const WgScripts={
     getcommondisease:0, getblightdisease:0, getwerewolfkills:0, ispcwerewolf:0, getpcfacrep:1, getfight:0, getflee:0,
     gethello:0, getalarm:0, getweapondrawn:0, getspellreadied:0, getforcesneak:0, getforcerun:0, hitonme:1,
     getresistmagicka:0, getattacked:0, getcollidingpc:0, getcollidingactor:0, getpcsleep:0, getpctraveling:0,
-    getmagicka:0, getfatigue:0, getstrength:0, getspeed:0, getpcjumping:0, saydone:0},
+    getmagicka:0, getfatigue:0, getstrength:0, getspeed:0, getpcjumping:0, saydone:0, getlineofsight:1},
   // As statements, the arguments each takes (the rest of the line is its own).
   STMT:{enable:0, disable:0, streammusic:1, playsound:1, playsound3d:1, playsoundvp:3, playsound3dvp:3, playloopsound3d:1,
     playloopsound3dvp:3, stopsound:1, say:2, setpos:2, setangle:2, move:2, rotate:2, moveworld:2, rotateworld:2, position:4,
     positioncell:5, placeatme:4, placeatpc:4, setscale:1, modscale:1, changeweather:2, forceweather:1, fadein:1, fadeout:1,
     fadeto:2, startscript:1, stopscript:1, setjournalindex:2, journal:2, messagebox:-1, lock:-1, unlock:0, activate:0,
     setdelete:1, additem:2, removeitem:2, playgroup:-1, loopgroup:-1, enableplayercontrols:0, disableplayercontrols:0,
-    togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
+    togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
     aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, playbink:-1,
     modpcfacrep:2, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
     payfine:0, gotojail:0, resurrect:0, sethealth:1, modhealth:1, setmagicka:1, setfatigue:1, modcurrenthealth:1,
@@ -120,10 +120,12 @@ const WgScripts={
 
   // The functions whose argument is a name (an id, an axis), not a value.
   WORDS:{getdistance:1, getpccell:1, getjournalindex:1, getitemcount:1, scriptrunning:1, getsoundplaying:1, getdeadcount:1,
-    geteffect:1, getspell:1, getspelleffects:1, getrace:1, getlos:1, getdetected:1, gettarget:1, getpcfacrep:1, hitonme:1,
+    geteffect:1, getspell:1, getspelleffects:1, getrace:1, getlos:1, getlineofsight:1, getdetected:1, gettarget:1, getpcfacrep:1, hitonme:1,
     getpos:1, getangle:1, getstartingpos:1, getstartingangle:1},
   // AI packages as GetCurrentAIPackage numbers them.
   AI:{wander:0, travel:1, escort:2, follow:3, activate:4},
+  // An actor's AI settings, in its `rates` (its record's AIDT order).
+  RATE:{gethello:0, getfight:1, getflee:2, getalarm:3, sethello:0, setfight:1, setflee:2, setalarm:3, modhello:0, modfight:1, modflee:2, modalarm:3},
 
   /* ---- the language: parsing ----------------------------------------------------------- */
 
@@ -573,7 +575,8 @@ const WgScripts={
       case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=!this.patched(143) && this.isActorRef(t) && this.refRot(t); return (own || this.rotOf(t))[i]*180/Math.PI; }
       case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.pos[i] : r.pos[i]); }
       case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.rot[i] : r.rot[i])*180/Math.PI; }
-      case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene; return (sc && sc.cells||[]).some(c=>String(c.name||'').toLowerCase().startsWith(want))? 1 : 0; }
+      // The player's own cell only, its name's start, case ignored (cs-ghidra/r43_script.md 2: not any loaded neighbor).
+      case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene, c=sc && (sc.centre || (sc.cells||[])[0]); return c && String(c.name||'').toLowerCase().startsWith(want)? 1 : 0; }
       case 'getcurrentweather': { const w=$('#p_weather'); return w? Math.max(0, w.selectedIndex) : 0; }
       case 'getinterior': { const sc=App._scene; return sc && sc.centre && sc.centre.kind==='int'? 1 : 0; }
       case 'getwaterlevel': { const R=App.R; return R && R.water? R.water.z : 0; }
@@ -581,7 +584,8 @@ const WgScripts={
       case 'scriptrunning': return this.globalRun.has(String(a[0]).toLowerCase())? 1 : 0;
       case 'getsoundplaying': return t && this.soundOn(t, String(a[0]))? 1 : 0;
       case 'saydone': return t && this.soundOn(t, '#say')? 0 : 1;   // the key `voice` keeps (it read '*say': always done)
-      case 'getlos': return this.los(t, this.target(String(a[0]).toLowerCase(), ctx))? 1 : 0;
+      // Both ends must be actors (r43_script.md 2).
+      case 'getlos': case 'getlineofsight': { const o=this.target(String(a[0]).toLowerCase(), ctx); return this.isActorRef(t) && o && (o.player || this.isActorRef(o)) && this.los(t, o)? 1 : 0; }
       case 'getdetected': { const o=this.target(String(a[0]).toLowerCase(), ctx); return this.los(o, t) && this.dist(o, t)<2000? 1 : 0; }
       case 'getitemcount': { const A=this.actorOf(t); return A? A.items.get(String(a[0]).toLowerCase())||0 : 0; }
       case 'gethealth': { const A=this.actorOf(t); return A? A.hp : 0; }
@@ -591,8 +595,22 @@ const WgScripts={
       case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now() || (A.fx && [...A.fx.keys()].some(f=>f.startsWith(k+'|'))))? 1 : 0; }
       case 'getmagicka': { const A=this.actorOf(t); return A? A.mp : 0; }
       case 'getfatigue': { const A=this.actorOf(t); return A? A.fp : 0; }
-      case 'ondeath': case 'onmurder': { const A=this.actorOf(t); if(A && A.dead && !A[name+'Seen']){ A[name+'Seen']=true; return 1; } return 0; }
-      case 'getdeadcount': { const id=String(a[0]).toLowerCase(); let n=0; for(const A of this.actors.values()) if(A.id===id && A.dead) n++; return n; }
+      // OnMurder only for a death the game counts as the player's murder (r43_script.md 2: its killer kind 3); the
+      // Preview's player kills no one, so it stays 0.
+      case 'ondeath': { const A=this.actorOf(t); if(A && A.dead && !A.ondeathSeen){ A.ondeathSeen=true; return 1; } return 0; }
+      case 'onmurder': return 0;
+      case 'onknockout': { const A=this.actorOf(t); if(A && A.out && !A._koSeen){ A._koSeen=true; return 1; } if(A && !A.out) A._koSeen=false; return 0; }
+      // The game's tally of deaths by id, kept since the game began (r43_script.md 2), not the corpses loaded now.
+      case 'getdeadcount': return this.deadCount.get(String(a[0]).toLowerCase())||0;
+      // An actor's AI settings (r43_script.md 3): Hello, Fight, Flee, Alarm, as SetFight and the rest leave them.
+      case 'gethello': case 'getfight': case 'getflee': case 'getalarm': { const A=this.actorOf(t); return A? (A.rates[this.RATE[name]]||0) : 0; }
+      case 'getweapondrawn': { const A=this.actorOf(t); return A && A._cb && A._cb.drawn && (A._cb.mode==='melee' || A._cb.mode==='ranged')? 1 : 0; }
+      case 'getspellreadied': { const A=this.actorOf(t); return A && A._cb && A._cb.drawn && (A._cb.mode==='spell' || A._cb.mode==='util')? 1 : 0; }
+      case 'getlocked': return t && (this.locks.get(t.key)||0)>0? 1 : 0;
+      // The Preview's player has no body or input: it never stands on, touches, runs, sneaks, jumps or sleeps.
+      case 'getstandingpc': case 'getstandingactor': case 'getcollidingpc': case 'getcollidingactor': case 'getpcrunning':
+      case 'getpcsneaking': case 'getpcjumping': case 'getpcsleep': case 'getpctraveling': case 'getpcinjail': return 0;
+      case 'getplayercontrolsdisabled': return this.controlsOff? 1 : 0;
       case 'getattacked': { const A=this.actorOf(t); return A && A.attacked? 1 : 0; }
       case 'gettarget': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); return A && A.combat && o && (A.combat.player? o.player : A.combat.key===o.key)? 1 : 0; }
       case 'getcurrentaipackage': { const A=this.actorOf(t); return A && A.ai && !A.ai.done? this.AI[A.ai.kind] : -1; }
@@ -647,8 +665,12 @@ const WgScripts={
       }
       case 'rotate': case 'rotateworld': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]+=this.num(a[1])*(this._dt||0)*Math.PI/180; this.place(t, {rot:r}); return; }
       case 'position': case 'positioncell': {
-        if(!t || t.player) return;
-        this.place(t, {pos:[this.num(a[0]), this.num(a[1]), this.num(a[2])], rot:[0, 0, this.num(a[3])*Math.PI/180]});
+        if(!t) return;
+        // The player: the game teleports it; the Preview has a free camera, so it says so (r43_script.md 2).
+        if(t.player){ did((fn==='positioncell'? 'PositionCell' : 'Position')+': the game moves the player to '+a.slice(0, 3).join(' ')+(a[4]? ' in '+a[4] : '')+' (the Preview\'s camera stays)'); return; }
+        // Its X and Y rotation kept; Z set (r43_script.md 2).
+        const r0=this.rotOf(t);
+        this.place(t, {pos:[this.num(a[0]), this.num(a[1]), this.num(a[2])], rot:[r0[0], r0[1], this.num(a[3])*Math.PI/180]});
         did(fn==='positioncell'? 'PositionCell '+a.slice(0,4).join(' ')+' '+(a[4]||'') : 'Position '+a.slice(0,4).join(' ')); return;
       }
       case 'setscale': if(t && !t.player){ this.place(t, {scale:this.num(a[0])}); did('SetScale '+a[0]); } return;
@@ -684,6 +706,8 @@ const WgScripts={
       case 'messagebox': {
         // The text's %s, %g, %.2f filled from the arguments after it; the rest are buttons.
         const raw=String(a[0]==null? '' : a[0]); let k=1;
+        // The game passes every number as a double, so %d prints garbage there (r43_script.md 2).
+        if(/%d/i.test(raw)){ const w='mb%d|'+ctx.run.script; if(!this._logged.has(w)){ this._logged.add(w); this.say(ctx.run.script, 'warn', 'MessageBox %d: the game passes numbers as doubles, so %d prints garbage there; use %g or %.0f'); } }
         const text=raw.replace(/%(\.\d+)?[sgfd]/gi, m=>{ const v=a[k++]; return typeof v==='number' && /f/i.test(m)? v.toFixed(+((m.match(/\.(\d+)/)||[])[1]||2)) : String(v==null? '' : v); });
         const buttons=a.slice(k).map(String);
         did('MessageBox '+text+(buttons.length? ' ['+buttons.join(' | ')+']' : ''));
@@ -788,7 +812,19 @@ const WgScripts={
         for(const B of who) if(B.combat || (B.enemies && B.enemies.length)){ this.combatEnd(B); any=true; }
         if(any) did('StopCombat'); return;
       }
-      case 'activate': if(t) t._activate=true; return;
+      // The game runs the object's own activation here (a door opens, an item is taken, an NPC talks) and leaves
+      // OnActivate at 0 (r43_script.md 2: so "if OnActivate ... Activate" does not loop).
+      case 'activate': if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
+      case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : (this.locks.get(t.key)||100); this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
+      case 'unlock': if(t && !t.player){ this.locks.set(t.key, 0); did('Unlock'); } return;
+      case 'setfight': case 'setflee': case 'sethello': case 'setalarm': case 'modfight': case 'modflee': case 'modhello': case 'modalarm': {
+        const A=this.actorOf(t); if(!A) return;
+        const i=this.RATE[fn], v=this.num(a[0])|0;
+        A.rates=A.rates.slice(); A.rates[i]=fn.startsWith('mod')? (A.rates[i]||0)+v : v;
+        did(fn+' '+a[0]); return;
+      }
+      case 'disableplayercontrols': this.controlsOff=true; did('DisablePlayerControls'); return;
+      case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
     }
     this.unknown(ctx.run.script, fn);
   },
@@ -1269,6 +1305,7 @@ const WgScripts={
     // Dead at health 1 or below (cs-ghidra/r39.md 1: the hit path's compare is <= 1.0, the actor tick's < 1.0).
     if(A.hp<=1 && (n || A.hp<1)){
       A.hp=0; A.dead=true; this.combatEnd(A); if(A.ai) A.ai.done=true;
+      this.deadCount.set(A.id, (this.deadCount.get(A.id)||0)+1);   // GetDeadCount's tally
       // Out of every list; each hunter takes its next enemy (or its fight ends) on its next step.
       for(const B of this.actors.values()) if(B.enemies && B.enemies.length) B.enemies=B.enemies.filter(e=>!this.sameRef(e, A.t));
       this.say(A.id, 'do', A.id+' dies');
@@ -2397,7 +2434,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

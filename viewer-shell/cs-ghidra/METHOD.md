@@ -39,7 +39,9 @@ no plate comment yet (the comment endpoint was not reachable in that pass; text 
 handlers at 0x4627f0-0x462cc0); a row that met a real name already in place kept it (`kept`). The r41 pass added 25 more
 (17 CS, 7 `/Morrowind.exe`, 1 `/Morrowind.Original.exe`). The r42 pass 333 (302 `/Morrowind.Original.exe`, 31 CS,
 four of them correcting older CS names: 0x435b80 and 0x4360a0 are the Use Info dialog, 0x43b6f0 the Bad Land list,
-0x451320 the Object Window). Where an address appears twice in `names.tsv`, the later row is its name now. Search and
+0x451320 the Object Window). Where an address appears twice in `names.tsv`, the later row is its name now. The r43
+pass 150 more in `/Morrowind.Original.exe` (sky and weather, the script interpreter's helpers; 0x50f590 is a generic
+getter, `GetFloatAt2C`, not GetSecondsPassed's). Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task

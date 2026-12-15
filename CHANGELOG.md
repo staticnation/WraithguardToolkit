@@ -181,6 +181,18 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Changed (the Preview's scripts)
+
+- **The script functions against the game's interpreter** (`73_wg_scripts.js`; `scripts_r43.test.js`;
+  `cs-ghidra/r43_script.md`, every one of the 445 opcodes mapped to its case). Activate no longer sets OnActivate (the
+  game runs the activation itself, so `if OnActivate ... Activate` does not loop); GetPCCell reads the player's own cell
+  only, not a loaded neighbor; GetDeadCount is a tally of deaths; OnMurder stays 0 (the Preview's player kills no one);
+  Position keeps the X and Y rotation, and on the player says the game would teleport it; GetLineOfSight is known by its
+  full name and needs actors at both ends; MessageBox warns on `%d` (the game prints garbage). New: Get, Set and Mod
+  Hello, Fight, Flee and Alarm; Lock, Unlock and GetLocked; GetWeaponDrawn, GetSpellReadied, OnKnockout; Disable and
+  EnablePlayerControls with GetPlayerControlsDisabled; the player-state functions (GetStandingPC, GetPCRunning and the
+  like) answer 0, as the Preview has no player body.
+
 ### Changed (the Preview's fights)
 
 - **Looking for fights, joining, fleeing and the 3-second pulse, as the unpatched game** (`73_wg_scripts.js`

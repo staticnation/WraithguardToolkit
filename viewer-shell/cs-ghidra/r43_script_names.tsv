@@ -1,0 +1,111 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x004e5460	FUN_004e5460	GetReferenceScriptAttachmentValue	medium	reads field +8 of the ref's type-6 attachment; prelude of the dispatcher keeps it at [esp+0x10]
+/Morrowind.Original.exe	0x004e5650	FUN_004e5650	GetReferenceLastActivator	medium	field +0xc of the type-9 (script event) attachment; Activate passes it to the activation routine
+/Morrowind.Original.exe	0x004e58f0	FUN_004e58f0	GetReferenceRotationVector	high	copies the type-10 attachment's rotation (+0x14..+0x1c) or the default 0x4e5850 into the caller's vec3; GetAngle
+/Morrowind.Original.exe	0x004e5970	FUN_004e5970	GetReferenceRotationVectorPtr	high	pointer to that rotation (creates the default); SetAngle/Rotate
+/Morrowind.Original.exe	0x004e5850	FUN_004e5850	GUESS_GetReferenceDefaultRotationBlock	low	fallback block when no type-10 attachment exists
+/Morrowind.Original.exe	0x004195e0	FUN_004195e0	GetNodeTranslationPtr	high	returns node+0x30 (translation of the 3D node); GetPos/SetPos/Move
+/Morrowind.Original.exe	0x004eb670	FUN_004eb670	GetReferenceCell	high	ref+0x14 -> +0xc: the cell holding the ref, or 0
+/Morrowind.Original.exe	0x004e22f0	FUN_004e22f0	IsCellInterior	high	cell+0x18 bit 0
+/Morrowind.Original.exe	0x0050edd0	FUN_0050edd0	MoveReferenceToCellAndPlace	high	Position/PositionCell core: writes stored position and Z rotation, rebuilds the node, moves between cells, re-attaches actor AI
+/Morrowind.Original.exe	0x0050e000	FUN_0050e000	SetNodeTranslation	high	writes node+0x30..0x38 from a vec3
+/Morrowind.Original.exe	0x0050e020	FUN_0050e020	SetNodeRotationMatrix	high	copies a 3x3 into node+0x2c (via 0x6e93d0)
+/Morrowind.Original.exe	0x0050e040	FUN_0050e040	GUESS_SetNodeAnimationOffset	low	writes/creates the 0x18-byte vector block at node+0x74
+/Morrowind.Original.exe	0x0055ea90	FUN_0055ea90	GUESS_AddActorInstantVelocity	high	adds a vec3 to the actor movement accumulators (+0x48..+0x50); log text 'UpdateInstantVelocity'
+/Morrowind.Original.exe	0x00563a20	FUN_00563a20	MobManagerAddProp	high	contains the string 'MobManager::AddProp'; registers a moved world object; Move/MoveWorld/Rotate tails
+/Morrowind.Original.exe	0x004f7210	FUN_004f7210	GUESS_IsPlainWorldObjectRef	medium	ref not flagged 0x10 and base DOOR/CNTC/ACTI/STAT
+/Morrowind.Original.exe	0x0050e390	FUN_0050e390	GUESS_IsReferenceFlag10Set	low	ref flag bit 4
+/Morrowind.Original.exe	0x0050e3a0	FUN_0050e3a0	GUESS_IsReferenceFlag2000Set	low	ref flag bit 13; GetItemCount returns 0 when set
+/Morrowind.Original.exe	0x0045e5c0	FUN_0045e5c0	GetReferenceBaseObjectSlot	high	returns ref+0x28 (address of the base-object slot; also the stored placement block)
+/Morrowind.Original.exe	0x0050f580	FUN_0050f580	GetReferenceBaseObject	high	returns the dword at +0x28
+/Morrowind.Original.exe	0x0050f590	GetSecondsPassedValue	GetFloatAt2C	high	the same getter serves the world (dt) and actors (eye height); existing name GetSecondsPassedValue is misleading for the actor uses
+/Morrowind.Original.exe	0x0050f560	FUN_0050f560	GetActorVoicePosition	medium	float at actor+0x2ec; SayDone compares it with -1.0
+/Morrowind.Original.exe	0x0050f570	FUN_0050f570	GetTimeObjectHour	high	float at +0x34 of the world time object; GetCurrentTime
+/Morrowind.Original.exe	0x0050f740	FUN_0050f740	GetActorHealthStat	high	actor+0x2b4
+/Morrowind.Original.exe	0x0050f750	FUN_0050f750	GetActorMagickaStat	medium	actor+0x2c8 (pattern of 0x50f740)
+/Morrowind.Original.exe	0x0050f760	FUN_0050f760	GetActorFatigueStat	medium	actor+0x2dc
+/Morrowind.Original.exe	0x0050f720	FUN_0050f720	GetActorAttributeStat	medium	attribute stat by index
+/Morrowind.Original.exe	0x0050f620	FUN_0050f620	GetBaseObjectInventory	medium	base+0x3c: the inventory list
+/Morrowind.Original.exe	0x0049a6c0	FUN_0049a6c0	FindInventoryStackById	high	stricmp on ids (or pointer compare) over the inventory list
+/Morrowind.Original.exe	0x0055d900	FUN_0055d900	GetKillCountForActorId	high	kill tracker lookup by id; GetDeadCount
+/Morrowind.Original.exe	0x0055d820	FUN_0055d820	GUESS_RecordActorKill	medium	called by FinishActorDeath with the dead actor
+/Morrowind.Original.exe	0x0052b3d0	FUN_0052b3d0	GUESS_GetActorSpellListForCaster	low	chooses the NPC/creature/race spell list
+/Morrowind.Original.exe	0x004acb50	FUN_004acb50	SpellListContains	high	list at +4, flag byte at +0
+/Morrowind.Original.exe	0x00570a60	FUN_00570a60	GUESS_IsActorDetectedByAnyObserver	medium	loops the AI list: not allied, line of sight, RollSneakDetection; GetDetected
+/Morrowind.Original.exe	0x0050f920	FUN_0050f920	GUESS_GetDetectionManager	low	returns this+0x24 of the AI manager
+/Morrowind.Original.exe	0x0050f8f0	FUN_0050f8f0	GUESS_IsSubtitleOptionOn	low	byte world+0x344; Say shows the subtitle only when set
+/Morrowind.Original.exe	0x005f2160	FUN_005f2160	GetLastMessageBoxButton	high	returns DAT_007b88c0
+/Morrowind.Original.exe	0x005f2170	FUN_005f2170	ResetLastMessageBoxButton	high	stores -1 into DAT_007b88c0
+/Morrowind.Original.exe	0x0040fb90	FUN_0040fb90	IsGlobalScriptRunning	high	searches the world's global-script list (world+0x338) by record
+/Morrowind.Original.exe	0x0050e4d0	FUN_0050e4d0	GetCellChangedFlag	medium	data handler cell-changed byte; CellChanged
+/Morrowind.Original.exe	0x0050e030	FUN_0050e030	GetTopicJournalIndex	high	reads the journal index stored in the topic; GetJournalIndex
+/Morrowind.Original.exe	0x004812f0	FUN_004812f0	SetRegionWeather	medium	ChangeWeather's setter on the region record
+/Morrowind.Original.exe	0x004424e0	FUN_004424e0	GetCurrentWeatherIndex	medium	weather controller; GetCurrentWeather
+/Morrowind.Original.exe	0x004420e0	FUN_004420e0	GUESS_GetWindSpeed	low	large function (397 bytes) behind GetWindSpeed
+/Morrowind.Original.exe	0x00442500	FUN_00442500	GetMoonPhase	medium	Masser/Secunda phase getter (arg selects the moon)
+/Morrowind.Original.exe	0x00409290	FUN_00409290	ScreenFaderFadeTo	medium	FadeTo's call
+/Morrowind.Original.exe	0x004092b0	FUN_004092b0	ScreenFaderFadeIn	medium	FadeIn's call
+/Morrowind.Original.exe	0x004092d0	FUN_004092d0	ScreenFaderFadeOut	medium	FadeOut's call
+/Morrowind.Original.exe	0x0045c930	FUN_0045c930	PlayStreamedMusic	medium	StreamMusic's call
+/Morrowind.Original.exe	0x00510a40	FUN_00510a40	PlaySoundRecordGlobal	medium	2D sound start used by PlaySound/PlaySoundVP
+/Morrowind.Original.exe	0x0048bd40	FUN_0048bd40	PlaySoundOnReference	medium	sound manager method: sound, ref, loop flag, volume, pitch; PlaySound3D and loops
+/Morrowind.Original.exe	0x0048bbd0	FUN_0048bbd0	IsSoundPlayingOnReference	high	scans the two playing lists; GetSoundPlaying
+/Morrowind.Original.exe	0x005f1aa0	FUN_005f1aa0	ShowMessageBoxWithButtons	high	text plus up to nine button labels
+/Morrowind.Original.exe	0x0040be50	FUN_0040be50	GUESS_AppendMessageToHistory	low	MessageBox calls it with the text
+/Morrowind.Original.exe	0x005637f0	FUN_005637f0	GUESS_DetachActorFromAiManager	medium	used by Disable and by actor death
+/Morrowind.Original.exe	0x004e5220	FUN_004e5220	GetReferenceLockAttachment	medium	lock data: +0 level, +0xc bit 0 locked; GetLocked/Unlock
+/Morrowind.Original.exe	0x004e7df0	FUN_004e7df0	GetOrCreateReferenceLockAttachment	medium	used by Lock
+/Morrowind.Original.exe	0x00529af0	FUN_00529af0	GUESS_ResurrectActor	medium	Resurrect's call
+/Morrowind.Original.exe	0x0046c850	FUN_0046c850	GUESS_AnimationControllerSkip	low	SkipAnim: called with 0xffff
+/Morrowind.Original.exe	0x0050f840	FUN_0050f840	GUESS_SetActorScriptedAnimationFlag	low	called from PlayGroup/LoopGroup for actors
+/Morrowind.Original.exe	0x004baa10	FUN_004baa10	FindExteriorCellByGrid	high	exterior cell from grid x,y
+/Morrowind.Original.exe	0x004db9d0	FUN_004db9d0	GetCellGridX	high	exterior cell X
+/Morrowind.Original.exe	0x004db9f0	FUN_004db9f0	GetCellGridY	high	exterior cell Y
+/Morrowind.Original.exe	0x004dc030	FUN_004dc030	AddReferenceToCell	medium	inserts a ref into a cell's list (PlaceAtMe, Position)
+/Morrowind.Original.exe	0x00431170	FUN_00431170	GUESS_LookupFormById	low	3-byte thunk used with ids in Cast/PlaceAtMe
+/Morrowind.Original.exe	0x0045d960	FUN_0045d960	GUESS_ComputePlacementOffset	low	PlaceAtMe offset by distance and direction
+/Morrowind.Original.exe	0x004e4510	FUN_004e4510	GUESS_CreateReferenceForBase	low	PlaceAtMe creates the new ref with it
+/Morrowind.Original.exe	0x0045c970	FUN_0045c970	GUESS_TeleportPlayerToCell	medium	PositionCell for the player
+/Morrowind.Original.exe	0x00401060	FUN_00401060	StatAddToBaseAndCurrent	medium	Mod* for attributes/skills/health: delta, floor-at-zero flag, cap flag
+/Morrowind.Original.exe	0x0050fbb0	FUN_0050fbb0	UpdateHudHealthBar	medium	SetHealth/ModHealth for the player
+/Morrowind.Original.exe	0x0050fbd0	FUN_0050fbd0	UpdateHudMagickaBar	medium	SetMagicka/ModCurrentMagicka for the player
+/Morrowind.Original.exe	0x0050f6a0	FUN_0050f6a0	GUESS_IsActorInBusyState	low	ForceGreeting and werewolf code test it
+/Morrowind.Original.exe	0x0050e7b0	FUN_0050e7b0	GUESS_FindActorFlagOrKeyword	low	ForceGreeting's second test with string 0x7b04c8
+/Morrowind.Original.exe	0x0050f6c0	FUN_0050f6c0	GetStandingRef	medium	the ref the actor/player stands on; GetStandingPC/Actor
+/Morrowind.Original.exe	0x0050f6d0	FUN_0050f6d0	GetCollidingRef	medium	GetCollidingPC/Actor
+/Morrowind.Original.exe	0x00521610	FUN_00521610	GetActorInventoryOwner	low	small getter before inventory calls (Equip, HasItemEquipped, GetWeaponType)
+/Morrowind.Original.exe	0x004997a0	FUN_004997a0	GUESS_GetEquippedItemList	low	used by Equip
+/Morrowind.Original.exe	0x0052c460	FUN_0052c460	GUESS_ActorDropItem	medium	Drop's call: item, count, flag
+/Morrowind.Original.exe	0x00496dd0	FUN_00496dd0	FindInventoryItemByRecord	medium	RemoveItem and HasItemEquipped
+/Morrowind.Original.exe	0x004965d0	FUN_004965d0	RemoveOneItemFromInventory	medium	RemoveItem calls it count times
+/Morrowind.Original.exe	0x0050f770	FUN_0050f770	GetActorFightValue	medium	Fight/Flee/Hello/Alarm getters 0x50f770 .. 0x50f7a0 in order
+/Morrowind.Original.exe	0x0050f780	FUN_0050f780	GetActorFleeValue	medium	
+/Morrowind.Original.exe	0x0050f790	FUN_0050f790	GetActorHelloValue	medium	
+/Morrowind.Original.exe	0x0050f7a0	FUN_0050f7a0	GetActorAlarmValue	medium	
+/Morrowind.Original.exe	0x00521b20	FUN_00521b20	ModActorResist	medium	Mod* effect slots
+/Morrowind.Original.exe	0x0049f090	FUN_0049f090	SetBaseObjectAiPackage	high	replaces the package slot at base+0x88 and re-points a loaded actor; AI* cases
+/Morrowind.Original.exe	0x004ac880	FUN_004ac880	SpellListAdd	medium	AddSpell's list insert
+/Morrowind.Original.exe	0x004e8450	FUN_004e8450	BuildReferenceNodeRotation	medium	node rotation matrix from the ref's rotation vector
+/Morrowind.Original.exe	0x004e8b50	FUN_004e8b50	GUESS_RefreshActorEquipmentVisuals	medium	AddItem/RemoveItem for NPCs
+/Morrowind.Original.exe	0x0050e450	FUN_0050e450	GUESS_BuildSayVoiceParams	low	Say passes its result to AddTmpSound
+/Morrowind.Original.exe	0x004fd6f0	FUN_004fd6f0	GUESS_FindHitAttemptRecord	low	HitAttemptOnMe
+/Morrowind.Original.exe	0x004fd7f0	FUN_004fd7f0	GUESS_FindHitRecord	low	HitOnMe
+/Morrowind.Original.exe	0x004e2890	FUN_004e2890	SetCellWaterHeight	medium	SetWaterLevel
+/Morrowind.Original.exe	0x004e28b0	FUN_004e28b0	GetCellWaterHeight	medium	GetWaterLevel
+/Morrowind.Original.exe	0x0048e350	FUN_0048e350	GetCurrentCell	high	the player's current cell (also compared by GetDistance)
+/Morrowind.Original.exe	0x004ee8b0	FUN_004ee8b0	GetRecordTypeTag	high	returns the 4-byte tag at +4 of a record: 'NPC_', 'CREA', 'SPEL', 'REFR'...
+/Morrowind.Original.exe	0x0050dff0	FUN_0050dff0	SqrtFloat	high	GetSquareRoot's math
+/Morrowind.Original.exe	0x0050f5a0	FUN_0050f5a0	GetPlayerSneakFlag	medium	GetPCSneaking
+/Morrowind.Original.exe	0x0050f800	FUN_0050f800	SetActorHelloValue	medium	SetHello
+/Morrowind.Original.exe	0x0050f810	FUN_0050f810	SetActorAlarmValue	medium	SetAlarm
+/Morrowind.Original.exe	0x0050f7e0	FUN_0050f7e0	SetActorFightValue	medium	SetFight
+/Morrowind.Original.exe	0x0050f7f0	FUN_0050f7f0	SetActorFleeValue	medium	SetFlee
+/Morrowind.Original.exe	0x0050fa00	FUN_0050fa00	GetPlayerSleepState	medium	GetPCSleep / WakeUpPC
+/Morrowind.Original.exe	0x004b90f0	FUN_004b90f0	GUESS_GetFirstReferenceOfBase	low	Cast target by id when no loaded ref found
+/Morrowind.Original.exe	0x0050e410	FUN_0050e410	GUESS_GetBinkParam	low	PlayBink helper
+/Morrowind.Original.exe	0x0050e100	FUN_0050e100	GUESS_GetNodeBoundsOrExtents	low	MoveWorld/Move tail helper
+/Morrowind.Original.exe	0x0050f940	FUN_0050f940	GetActorFactionData	low	RaiseRank/LowerRank/SetLevel
+/Morrowind.Original.exe	0x0050f950	FUN_0050f950	GetPlayerBaseObject	low	AddItem/RemoveItem compare the ref with it
+/Morrowind.Original.exe	0x004e59f0	FUN_004e59f0	GUESS_CopyReferenceStartingRotation	low	SetAtStart
+/Morrowind.Original.exe	0x004e59a0	FUN_004e59a0	GUESS_CopyReferenceStartingPosition	low	SetAtStart
+/Morrowind.Original.exe	0x0050f6b0	FUN_0050f6b0	GetActorGroundObjectFlag	low	HurtStandingActor
