@@ -163,6 +163,14 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - The player: walk, run, jump and fall formulas are read (section 5); the Preview's player has no body. The jump's
   gravity term G is unresolved.
 
+## Decomp coverage next (`cs-ghidra/r42_game.md`, `r45_classes.md`)
+
+- Classes: the record vtable's slots 11-81 (most unread); the actor magic list, AI planner, animation controller and
+  inventory manager past their constructors; the record loaders in slot 1 that Ghidra has no function for (Weapon's
+  0x4f2190 and the like) to be made functions and named.
+- Still thin: the script engine's helpers, sky and weather particles, the NetImmerse renderer (0x6c-0x6f), the UI
+  (0x58-0x63).
+
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
 - No weather simulation: a region's ten chances rolled every [Weather] Hours Between Weather Changes (12), following

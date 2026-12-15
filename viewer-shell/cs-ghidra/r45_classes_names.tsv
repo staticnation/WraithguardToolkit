@@ -1,0 +1,326 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x006c4460	GUESS_RegisterInGlobalHashSet	RegisterNifLoader	high	NiStream class registry insert: (class-name string, create function) into the hash set at DAT_007dde5c; 12983 call sites are per-translation-unit static initialisers pushing 87 distinct class names
+/Morrowind.Original.exe	0x006a3390	FUN_006a3390	AvoidNode_Create	high	stream create function registered as "AvoidNode": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74f370, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006cf790	FUN_006cf790	NiAlphaAccumulator_Create	high	stream create function registered as "NiAlphaAccumulator": allocates 0x4c bytes, runs the ctor chain, sets vtable 0x7468d0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007131a0	FUN_007131a0	NiAlphaController_Create	high	stream create function registered as "NiAlphaController": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x74aa8c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006cfcf0	FUN_006cfcf0	NiAlphaProperty_Create	high	stream create function registered as "NiAlphaProperty": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x7465a8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d05d0	FUN_006d05d0	NiAmbientLight_Create	high	stream create function registered as "NiAmbientLight": allocates 0xd0 bytes, runs the ctor chain, sets vtable 0x74fb90, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d36d0	FUN_006d36d0	NiAutoNormalParticles_Create	high	stream create function registered as "NiAutoNormalParticles": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74fde8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d30b0	FUN_006d30b0	NiAutoNormalParticlesData_Create	high	stream create function registered as "NiAutoNormalParticlesData": allocates 0x44 bytes, runs the ctor chain, sets vtable 0x74fd90, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006ee480	FUN_006ee480	NiBSAnimationManager_Create	high	stream create function registered as "NiBSAnimationManager": allocates 0xc8 bytes, runs the ctor chain, sets vtable 0x750bd8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006f1b90	FUN_006f1b90	NiBSAnimationNode_Create	high	stream create function registered as "NiBSAnimationNode": allocates 0xb4 bytes, runs the ctor chain, sets vtable 0x750d68, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007249f0	FUN_007249f0	NiBSPArrayController_Create	high	stream create function registered as "NiBSPArrayController": allocates 0xdc bytes, runs the ctor chain, sets vtable 0x751ad0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d6770	FUN_006d6770	NiBSPNode_Create	high	stream create function registered as "NiBSPNode": allocates 0xd0 bytes, runs the ctor chain, sets vtable 0x74ff30, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006fabd0	FUN_006fabd0	NiBSParticleNode_Create	high	stream create function registered as "NiBSParticleNode": allocates 0xb4 bytes, runs the ctor chain, sets vtable 0x751130, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d4180	FUN_006d4180	NiBillboardNode_Create	high	stream create function registered as "NiBillboardNode": allocates 0xb8 bytes, runs the ctor chain, sets vtable 0x746b00, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d5a40	FUN_006d5a40	NiBltSource_Create	high	stream create function registered as "NiBltSource": allocates 0x20 bytes, runs the ctor chain, sets vtable 0x74fef4, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006ce0b0	FUN_006ce0b0	NiCamera_Create	high	stream create function registered as "NiCamera": allocates 0x1e0 bytes, runs the ctor chain, sets vtable 0x74faa8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006cf360	FUN_006cf360	NiClusterAccumulator_Create	high	stream create function registered as "NiClusterAccumulator": allocates 0x48 bytes, runs the ctor chain, sets vtable 0x74fb4c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d6ee0	FUN_006d6ee0	NiCollisionSwitch_Create	high	stream create function registered as "NiCollisionSwitch": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74f418, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00714a50	FUN_00714a50	NiColorData_Create	high	stream create function registered as "NiColorData": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x7514f0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d7510	FUN_006d7510	NiDirectionalLight_Create	high	stream create function registered as "NiDirectionalLight": allocates 0xdc bytes, runs the ctor chain, sets vtable 0x74ffe0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d7ad0	FUN_006d7ad0	NiDitherProperty_Create	high	stream create function registered as "NiDitherProperty": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x746a24, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006c5a20	FUN_006c5a20	NiExtraData_Create	high	stream create function registered as "NiExtraData": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x74f954, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00715da0	FUN_00715da0	NiFlipController_Create	high	stream create function registered as "NiFlipController": allocates 0x60 bytes, runs the ctor chain, sets vtable 0x751520, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00712a30	FUN_00712a30	NiFloatData_Create	high	stream create function registered as "NiFloatData": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x74aad4, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d9160	FUN_006d9160	NiFltAnimationNode_Create	high	stream create function registered as "NiFltAnimationNode": allocates 0xdc bytes, runs the ctor chain, sets vtable 0x750130, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d9ac0	FUN_006d9ac0	NiFogProperty_Create	high	stream create function registered as "NiFogProperty": allocates 0x20 bytes, runs the ctor chain, sets vtable 0x7466f4, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00717540	FUN_00717540	NiGeomMorpherController_Create	high	stream create function registered as "NiGeomMorpherController": allocates 0x44 bytes, runs the ctor chain, sets vtable 0x7515a0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00717f50	FUN_00717f50	NiGravity_Create	high	stream create function registered as "NiGravity": allocates 0x34 bytes, runs the ctor chain, sets vtable 0x7515f4, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0070e530	FUN_0070e530	NiKeyframeController_Create	high	stream create function registered as "NiKeyframeController": allocates 0x44 bytes, runs the ctor chain, sets vtable 0x7513e0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0070d550	FUN_0070d550	NiKeyframeData_Create	high	stream create function registered as "NiKeyframeData": allocates 0x2c bytes, runs the ctor chain, sets vtable 0x7513ac, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007117a0	FUN_007117a0	NiKeyframeManager_Create	high	stream create function registered as "NiKeyframeManager": allocates 0x78 bytes, runs the ctor chain, sets vtable 0x751460, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00741730	FUN_00741730	NiLODNode_Create	high	stream create function registered as "NiLODNode": allocates 0xf8 bytes, runs the ctor chain, sets vtable 0x7502c0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00719180	FUN_00719180	NiLightColorController_Create	high	stream create function registered as "NiLightColorController": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x7516a8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006da930	FUN_006da930	NiLines_Create	high	stream create function registered as "NiLines": allocates 0xac bytes, runs the ctor chain, sets vtable 0x750220, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006da260	FUN_006da260	NiLinesData_Create	high	stream create function registered as "NiLinesData": allocates 0x38 bytes, runs the ctor chain, sets vtable 0x7501e0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00743b00	FUN_00743b00	NiLookAtController_Create	high	stream create function registered as "NiLookAtController": allocates 0x38 bytes, runs the ctor chain, sets vtable 0x751700, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071a910	FUN_0071a910	NiMaterialColorController_Create	high	stream create function registered as "NiMaterialColorController": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x751750, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006db270	FUN_006db270	NiMaterialProperty_Create	high	stream create function registered as "NiMaterialProperty": allocates 0x58 bytes, runs the ctor chain, sets vtable 0x75036c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007168f0	FUN_007168f0	NiMorphData_Create	high	stream create function registered as "NiMorphData": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x751570, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006ca450	FUN_006ca450	NiNode_Create	high	stream create function registered as "NiNode": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74f9c8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d4900	FUN_006d4900	NiPalette_Create	high	stream create function registered as "NiPalette": allocates 0x41c bytes, runs the ctor chain, sets vtable 0x74fe98, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071b320	FUN_0071b320	NiParticleBomb_Create	high	stream create function registered as "NiParticleBomb": allocates 0x40 bytes, runs the ctor chain, sets vtable 0x75179c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071bc30	FUN_0071bc30	NiParticleColorModifier_Create	high	stream create function registered as "NiParticleColorModifier": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x7517dc, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071c4b0	FUN_0071c4b0	NiParticleGrowFade_Create	high	stream create function registered as "NiParticleGrowFade": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x75181c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071cde0	FUN_0071cde0	NiParticleRotation_Create	high	stream create function registered as "NiParticleRotation": allocates 0x24 bytes, runs the ctor chain, sets vtable 0x75185c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0070b170	FUN_0070b170	NiParticleSystemController_Create	high	stream create function registered as "NiParticleSystemController": allocates 0xc4 bytes, runs the ctor chain, sets vtable 0x751348, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d2b40	FUN_006d2b40	NiParticles_Create	high	stream create function registered as "NiParticles": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74fce8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d2090	FUN_006d2090	NiParticlesData_Create	high	stream create function registered as "NiParticlesData": allocates 0x44 bytes, runs the ctor chain, sets vtable 0x74fc90, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007451c0	FUN_007451c0	NiPathController_Create	high	stream create function registered as "NiPathController": allocates 0x60 bytes, runs the ctor chain, sets vtable 0x7518a0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d52f0	FUN_006d52f0	NiPixelData_Create	high	stream create function registered as "NiPixelData": allocates 0x48 bytes, runs the ctor chain, sets vtable 0x74fec4, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071dd50	FUN_0071dd50	NiPlanarCollider_Create	high	stream create function registered as "NiPlanarCollider": allocates 0x64 bytes, runs the ctor chain, sets vtable 0x7518f0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dba50	FUN_006dba50	NiPointLight_Create	high	stream create function registered as "NiPointLight": allocates 0xdc bytes, runs the ctor chain, sets vtable 0x749d40, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00718710	FUN_00718710	NiPosData_Create	high	stream create function registered as "NiPosData": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x751674, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dc200	FUN_006dc200	NiRenderedTexture_Create	high	stream create function registered as "NiRenderedTexture": allocates 0x34 bytes, runs the ctor chain, sets vtable 0x7503a8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dc920	FUN_006dc920	NiRendererSpecificProperty_Create	high	stream create function registered as "NiRendererSpecificProperty": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x750410, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071e5b0	FUN_0071e5b0	NiRollController_Create	high	stream create function registered as "NiRollController": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x751938, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dd500	FUN_006dd500	NiRotatingParticles_Create	high	stream create function registered as "NiRotatingParticles": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x7504a0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dce50	FUN_006dce50	NiRotatingParticlesData_Create	high	stream create function registered as "NiRotatingParticlesData": allocates 0x48 bytes, runs the ctor chain, sets vtable 0x750448, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006cb670	FUN_006cb670	NiScreenPolygon_Create	high	stream create function registered as "NiScreenPolygon": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x74fa74, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071eac0	FUN_0071eac0	NiSequenceStreamHelper_Create	high	stream create function registered as "NiSequenceStreamHelper": allocates 0x14 bytes, runs the ctor chain, sets vtable 0x747774, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006ddbb0	FUN_006ddbb0	NiShadeProperty_Create	high	stream create function registered as "NiShadeProperty": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x750548, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d0ae0	FUN_006d0ae0	NiSkinData_Create	high	stream create function registered as "NiSkinData": allocates 0x48 bytes, runs the ctor chain, sets vtable 0x74fc30, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d17e0	FUN_006d17e0	NiSkinInstance_Create	high	stream create function registered as "NiSkinInstance": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x74fc60, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006c7bd0	FUN_006c7bd0	NiSkinPartition_Create	high	stream create function registered as "NiSkinPartition": allocates 0x10 bytes, runs the ctor chain, sets vtable 0x74f988, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006de260	FUN_006de260	NiSortAdjustNode_Create	high	stream create function registered as "NiSortAdjustNode": allocates 0xb8 bytes, runs the ctor chain, sets vtable 0x750580, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006debb0	FUN_006debb0	NiSourceTexture_Create	high	stream create function registered as "NiSourceTexture": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x75062c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006df780	FUN_006df780	NiSpecularProperty_Create	high	stream create function registered as "NiSpecularProperty": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x75066c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0071f2a0	FUN_0071f2a0	NiSphericalCollider_Create	high	stream create function registered as "NiSphericalCollider": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x751988, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006dfd00	FUN_006dfd00	NiSpotLight_Create	high	stream create function registered as "NiSpotLight": allocates 0xf0 bytes, runs the ctor chain, sets vtable 0x7506a8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e0540	FUN_006e0540	NiStencilProperty_Create	high	stream create function registered as "NiStencilProperty": allocates 0x38 bytes, runs the ctor chain, sets vtable 0x746a5c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e1010	FUN_006e1010	NiStringExtraData_Create	high	stream create function registered as "NiStringExtraData": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x750748, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006d89a0	FUN_006d89a0	NiSwitchNode_Create	high	stream create function registered as "NiSwitchNode": allocates 0xd8 bytes, runs the ctor chain, sets vtable 0x750080, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x0070ed20	FUN_0070ed20	NiTextKeyExtraData_Create	high	stream create function registered as "NiTextKeyExtraData": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x75142c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e3b40	FUN_006e3b40	NiTextureEffect_Create	high	stream create function registered as "NiTextureEffect": allocates 0x148 bytes, runs the ctor chain, sets vtable 0x7507c0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e2030	FUN_006e2030	NiTexturingProperty_Create	high	stream create function registered as "NiTexturingProperty": allocates 0x38 bytes, runs the ctor chain, sets vtable 0x750778, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e54e0	FUN_006e54e0	NiTriShape_Create	high	stream create function registered as "NiTriShape": allocates 0xac bytes, runs the ctor chain, sets vtable 0x7508b0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e47a0	FUN_006e47a0	NiTriShapeData_Create	high	stream create function registered as "NiTriShapeData": allocates 0x48 bytes, runs the ctor chain, sets vtable 0x750860, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e5a40	FUN_006e5a40	NiTriShapeDynamicData_Create	high	stream create function registered as "NiTriShapeDynamicData": allocates 0x4c bytes, runs the ctor chain, sets vtable 0x750960, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007427a0	FUN_007427a0	NiTriStrips_Create	high	stream create function registered as "NiTriStrips": allocates 0xac bytes, runs the ctor chain, sets vtable 0x750a00, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00741fa0	FUN_00741fa0	NiTriStripsData_Create	high	stream create function registered as "NiTriStripsData": allocates 0x44 bytes, runs the ctor chain, sets vtable 0x7509b0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007223c0	FUN_007223c0	NiUVController_Create	high	stream create function registered as "NiUVController": allocates 0x5c bytes, runs the ctor chain, sets vtable 0x751a00, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x007213c0	FUN_007213c0	NiUVData_Create	high	stream create function registered as "NiUVData": allocates 0x38 bytes, runs the ctor chain, sets vtable 0x7519cc, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e69f0	FUN_006e69f0	NiVertWeightsExtraData_Create	high	stream create function registered as "NiVertWeightsExtraData": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x750aac, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e6400	FUN_006e6400	NiVertexColorProperty_Create	high	stream create function registered as "NiVertexColorProperty": allocates 0x20 bytes, runs the ctor chain, sets vtable 0x7464f8, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00723280	FUN_00723280	NiVisController_Create	high	stream create function registered as "NiVisController": allocates 0x3c bytes, runs the ctor chain, sets vtable 0x751a80, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x00722a70	FUN_00722a70	NiVisData_Create	high	stream create function registered as "NiVisData": allocates 0x10 bytes, runs the ctor chain, sets vtable 0x751a4c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e70c0	FUN_006e70c0	NiWireframeProperty_Create	high	stream create function registered as "NiWireframeProperty": allocates 0x18 bytes, runs the ctor chain, sets vtable 0x7466c0, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e76c0	FUN_006e76c0	NiZBufferProperty_Create	high	stream create function registered as "NiZBufferProperty": allocates 0x1c bytes, runs the ctor chain, sets vtable 0x74652c, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006a2d30	FUN_006a2d30	RootCollisionNode_Create	high	stream create function registered as "RootCollisionNode": allocates 0xb0 bytes, runs the ctor chain, sets vtable 0x74a6cc, calls Load (+0xc) with the stream
+/Morrowind.Original.exe	0x006e98a0	FUN_006e98a0	NiObject_ctor	high	NiObject base ctor, vtable 0x750ae4 (11 slots), refcount at +4
+/Morrowind.Original.exe	0x006e9ed0	FUN_006e9ed0	NiObjectNET_ctor	medium	ctor of the name/extra-data/controller level, vtable 0x750b10 (11 slots); base of properties, textures and NiAVObject
+/Morrowind.Original.exe	0x006eaaa0	FUN_006eaaa0	NiAVObject_ctor	high	NiAVObject ctor, vtable 0x750b40 (37 slots)
+/Morrowind.Original.exe	0x006c81e0	FUN_006c81e0	NiNode_ctor	medium	NiNode ctor reused by all node subclasses; vtable 0x74f9c8 (43 slots)
+/Morrowind.Original.exe	0x006f3d60	FUN_006f3d60	NiGeometry_ctor	medium	vtable 0x750eb8 (39 slots); NiLines base
+/Morrowind.Original.exe	0x006efef0	FUN_006efef0	GUESS_NiTriBasedGeom_ctor	medium	shared by NiTriShape, NiTriStrips and NiParticles; vtable 0x750cc0
+/Morrowind.Original.exe	0x006ef2c0	FUN_006ef2c0	NiGeometryData_ctor	medium	vtable 0x750c84; NiLinesData uses it directly
+/Morrowind.Original.exe	0x006ff0e0	FUN_006ff0e0	GUESS_NiTriBasedGeomData_ctor	medium	shared by NiTriShapeData, NiTriStripsData, NiParticlesData; vtable 0x751268
+/Morrowind.Original.exe	0x006f34e0	FUN_006f34e0	NiDynamicEffect_ctor	medium	base of lights and NiTextureEffect; vtable 0x750e20
+/Morrowind.Original.exe	0x006f9940	FUN_006f9940	NiLight_ctor	medium	light base, vtable 0x751098
+/Morrowind.Original.exe	0x006fc540	FUN_006fc540	NiTimeController_ctor	high	controller base, vtable 0x751200 (25 slots)
+/Morrowind.Original.exe	0x006c5790	FUN_006c5790	NiExtraData_ctor	high	vtable 0x74f954; String/TextKey/VertWeights extra data derive
+/Morrowind.Original.exe	0x006e4710	FUN_006e4710	NiTriShapeData_ctor	high	vtable 0x750860
+/Morrowind.Original.exe	0x006d1f90	FUN_006d1f90	NiParticlesData_ctor	high	vtable 0x74fc90
+/Morrowind.Original.exe	0x006d2740	FUN_006d2740	NiParticles_ctor	high	vtable 0x74fce8
+/Morrowind.Original.exe	0x006d7f10	FUN_006d7f10	NiSwitchNode_ctor	high	vtable 0x750080; LOD and FltAnimation nodes derive
+/Morrowind.Original.exe	0x006f1ac0	FUN_006f1ac0	NiBSAnimationNode_ctor	high	vtable 0x750d68
+/Morrowind.Original.exe	0x006cef00	FUN_006cef00	NiClusterAccumulator_ctor	high	vtable 0x74fb4c; NiAlphaAccumulator derives
+/Morrowind.Original.exe	0x006f9150	FUN_006f9150	NiAccumulator_ctor	medium	vtable 0x74697c
+/Morrowind.Original.exe	0x00709290	FUN_00709290	NiParticleSystemController_ctor	high	vtable 0x751348
+/Morrowind.Original.exe	0x00725cc0	FUN_00725cc0	GUESS_NiInterpController_ctor	low	intermediate controller level, vtable 0x751b28
+/Morrowind.Original.exe	0x00726de0	FUN_00726de0	GUESS_NiParticleCollider_ctor	medium	vtable 0x751b78; planar and spherical colliders derive
+/Morrowind.Original.exe	0x006e3620	FUN_006e3620	NiTextureEffect_ctor	high	vtable 0x7507c0
+/Morrowind.Original.exe	0x006db0a0	FUN_006db0a0	NiMaterialProperty_ctor	high	vtable 0x75036c
+/Morrowind.Original.exe	0x006e16c0	FUN_006e16c0	NiTexturingProperty_ctor	high	vtable 0x750778
+/Morrowind.Original.exe	0x006cc200	FUN_006cc200	NiCamera_ctor	high	vtable 0x74faa8
+/Morrowind.Original.exe	0x0070e010	FUN_0070e010	NiKeyframeController_ctor	high	vtable 0x7513e0
+/Morrowind.Original.exe	0x007156e0	FUN_007156e0	NiFlipController_ctor	high	vtable 0x751520
+/Morrowind.Original.exe	0x00717290	FUN_00717290	NiGeomMorpherController_ctor	high	vtable 0x7515a0
+/Morrowind.Original.exe	0x00718da0	FUN_00718da0	NiLightColorController_ctor	high	vtable 0x7516a8
+/Morrowind.Original.exe	0x0071a600	FUN_0071a600	NiMaterialColorController_ctor	high	vtable 0x751750
+/Morrowind.Original.exe	0x00721e70	FUN_00721e70	NiUVController_ctor	high	vtable 0x751a00
+/Morrowind.Original.exe	0x00723070	FUN_00723070	NiVisController_ctor	high	vtable 0x751a80
+/Morrowind.Original.exe	0x00743ef0	FUN_00743ef0	NiPathController_ctor	high	vtable 0x7518a0
+/Morrowind.Original.exe	0x00723ab0	FUN_00723ab0	NiBSPArrayController_ctor	high	vtable 0x751ad0
+/Morrowind.Original.exe	0x007179d0	FUN_007179d0	NiGravity_ctor	high	vtable 0x7515f4 (base NiParticleModifier vtable 0x751630)
+/Morrowind.Original.exe	0x0071ae20	FUN_0071ae20	NiParticleBomb_ctor	high	vtable 0x75179c
+/Morrowind.Original.exe	0x0071b990	FUN_0071b990	NiParticleColorModifier_ctor	high	vtable 0x7517dc
+/Morrowind.Original.exe	0x0071c200	FUN_0071c200	NiParticleGrowFade_ctor	high	vtable 0x75181c
+/Morrowind.Original.exe	0x0071c9c0	FUN_0071c9c0	NiParticleRotation_ctor	high	vtable 0x75185c
+/Morrowind.Original.exe	0x0071d5a0	FUN_0071d5a0	NiPlanarCollider_ctor	high	vtable 0x7518f0
+/Morrowind.Original.exe	0x0071edc0	FUN_0071edc0	NiSphericalCollider_ctor	high	vtable 0x751988
+/Morrowind.Original.exe	0x0070d280	FUN_0070d280	NiKeyframeData_ctor	high	vtable 0x7513ac
+/Morrowind.Original.exe	0x00716840	FUN_00716840	NiMorphData_ctor	high	vtable 0x751570
+/Morrowind.Original.exe	0x00721110	FUN_00721110	NiUVData_ctor	high	vtable 0x7519cc
+/Morrowind.Original.exe	0x006ca670	FUN_006ca670	NiNode_Load	high	NiNode vtable +0x0c: reads child count and link ids (calls NiAVObject_Load first)
+/Morrowind.Original.exe	0x006ca7f0	FUN_006ca7f0	NiNode_Link	high	NiNode vtable +0x10: remaps stored link ids to objects via RemapNifLinkIds and a set-child virtual (+0xa0)
+/Morrowind.Original.exe	0x006ca8e0	FUN_006ca8e0	NiNode_RegisterStreamables	medium	NiNode vtable +0x14: registers self, then calls +0x14 on each child and effect
+/Morrowind.Original.exe	0x006ca950	FUN_006ca950	NiNode_Save	medium	NiNode vtable +0x18: writes child link ids through the stream writer
+/Morrowind.Original.exe	0x006ebd40	FUN_006ebd40	NiAVObject_Load	high	NiAVObject vtable +0x0c
+/Morrowind.Original.exe	0x006ebea0	FUN_006ebea0	NiAVObject_Link	high	NiAVObject vtable +0x10
+/Morrowind.Original.exe	0x006ebee0	FUN_006ebee0	NiAVObject_RegisterStreamables	high	NiAVObject vtable +0x14
+/Morrowind.Original.exe	0x006ebf50	FUN_006ebf50	NiAVObject_Save	high	NiAVObject vtable +0x18
+/Morrowind.Original.exe	0x006e9ba0	ChooseNifBlockLinkReader	NiObject_Load	medium	NiObject vtable +0x0c default: version-dependent link-id read (current name ChooseNifBlockLinkReader)
+/Morrowind.Original.exe	0x0049f990	FUN_0049f990	Activator_ctor	high	constructor: stores the class vtable 0x747fc4 and the record tag at +4 (class Activator)
+/Morrowind.Original.exe	0x0049fa50	FUN_0049fa50	Activator_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Activator)
+/Morrowind.Original.exe	0x0049fa30	FUN_0049fa30	Activator_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Activator)
+/Morrowind.Original.exe	0x0049fc70	FUN_0049fc70	Activator_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Activator)
+/Morrowind.Original.exe	0x0049fe70	FUN_0049fe70	Apparatus_ctor	high	constructor: stores the class vtable 0x748110 and the record tag at +4 (class Apparatus)
+/Morrowind.Original.exe	0x0049ff30	FUN_0049ff30	Apparatus_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Apparatus)
+/Morrowind.Original.exe	0x0049ff10	FUN_0049ff10	Apparatus_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Apparatus)
+/Morrowind.Original.exe	0x004a00f0	FUN_004a00f0	Apparatus_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Apparatus)
+/Morrowind.Original.exe	0x004a01e0	FUN_004a01e0	Apparatus_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Apparatus)
+/Morrowind.Original.exe	0x004a0360	FUN_004a0360	Armor_ctor	high	constructor: stores the class vtable 0x748258 and the record tag at +4 (class Armor)
+/Morrowind.Original.exe	0x004a0450	FUN_004a0450	Armor_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Armor)
+/Morrowind.Original.exe	0x004a0430	FUN_004a0430	Armor_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Armor)
+/Morrowind.Original.exe	0x004a1340	FUN_004a1340	BodyPart_ctor	high	constructor: stores the class vtable 0x7483a4 and the record tag at +4 (class BodyPart)
+/Morrowind.Original.exe	0x004a1410	FUN_004a1410	BodyPart_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class BodyPart)
+/Morrowind.Original.exe	0x004a13f0	FUN_004a13f0	BodyPart_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class BodyPart)
+/Morrowind.Original.exe	0x004a1670	FUN_004a1670	BodyPart_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class BodyPart)
+/Morrowind.Original.exe	0x004a1710	FUN_004a1710	BodyPart_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class BodyPart)
+/Morrowind.Original.exe	0x004a1e90	FUN_004a1e90	Book_ctor	high	constructor: stores the class vtable 0x7484ec and the record tag at +4 (class Book)
+/Morrowind.Original.exe	0x004a1f70	FUN_004a1f70	Book_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Book)
+/Morrowind.Original.exe	0x004a1f50	FUN_004a1f50	Book_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Book)
+/Morrowind.Original.exe	0x004a2390	FUN_004a2390	Book_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Book)
+/Morrowind.Original.exe	0x004a2c70	FUN_004a2c70	Clothing_ctor	high	constructor: stores the class vtable 0x748634 and the record tag at +4 (class Clothing)
+/Morrowind.Original.exe	0x004a2d60	FUN_004a2d60	Clothing_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Clothing)
+/Morrowind.Original.exe	0x004a2d40	FUN_004a2d40	Clothing_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Clothing)
+/Morrowind.Original.exe	0x004a3be0	FUN_004a3be0	Container_ctor	high	constructor: stores the class vtable 0x74877c and the record tag at +4 (class Container)
+/Morrowind.Original.exe	0x004a3ca0	FUN_004a3ca0	Container_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Container)
+/Morrowind.Original.exe	0x004a3c80	FUN_004a3c80	Container_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Container)
+/Morrowind.Original.exe	0x004a3f60	FUN_004a3f60	Container_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Container)
+/Morrowind.Original.exe	0x004a5300	FUN_004a5300	Door_ctor	high	constructor: stores the class vtable 0x748a7c and the record tag at +4 (class Door)
+/Morrowind.Original.exe	0x004a53a0	FUN_004a53a0	Door_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Door)
+/Morrowind.Original.exe	0x004a5380	FUN_004a5380	Door_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Door)
+/Morrowind.Original.exe	0x004a55b0	FUN_004a55b0	Door_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Door)
+/Morrowind.Original.exe	0x004a56b0	FUN_004a56b0	Door_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Door)
+/Morrowind.Original.exe	0x004a57f0	FUN_004a57f0	Ingredient_ctor	high	constructor: stores the class vtable 0x748bc8 and the record tag at +4 (class Ingredient)
+/Morrowind.Original.exe	0x004a5900	FUN_004a5900	Ingredient_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Ingredient)
+/Morrowind.Original.exe	0x004a58e0	FUN_004a58e0	Ingredient_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Ingredient)
+/Morrowind.Original.exe	0x004a5b70	FUN_004a5b70	Ingredient_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Ingredient)
+/Morrowind.Original.exe	0x004a5c70	FUN_004a5c70	Ingredient_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Ingredient)
+/Morrowind.Original.exe	0x004a5de0	FUN_004a5de0	Lockpick_ctor	high	constructor: stores the class vtable 0x748d10 and the record tag at +4 (class Lockpick)
+/Morrowind.Original.exe	0x004a5ea0	FUN_004a5ea0	Lockpick_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Lockpick)
+/Morrowind.Original.exe	0x004a5e80	FUN_004a5e80	Lockpick_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Lockpick)
+/Morrowind.Original.exe	0x004a60b0	GUESS_LoadLockpickRecordA	Lockpick_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Lockpick); replaces existing name GUESS_LoadLockpickRecordA
+/Morrowind.Original.exe	0x004a61b0	FUN_004a61b0	Lockpick_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Lockpick)
+/Morrowind.Original.exe	0x004a6320	FUN_004a6320	MiscItem_ctor	high	constructor: stores the class vtable 0x748e58 and the record tag at +4 (class MiscItem)
+/Morrowind.Original.exe	0x004a6400	FUN_004a6400	MiscItem_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class MiscItem)
+/Morrowind.Original.exe	0x004a63e0	FUN_004a63e0	MiscItem_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class MiscItem)
+/Morrowind.Original.exe	0x004a6680	FUN_004a6680	MiscItem_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class MiscItem)
+/Morrowind.Original.exe	0x004a67a0	FUN_004a67a0	MiscItem_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class MiscItem)
+/Morrowind.Original.exe	0x004a68f0	FUN_004a68f0	Probe_ctor	high	constructor: stores the class vtable 0x748fa0 and the record tag at +4 (class Probe)
+/Morrowind.Original.exe	0x004a69b0	FUN_004a69b0	Probe_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Probe)
+/Morrowind.Original.exe	0x004a6990	FUN_004a6990	Probe_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Probe)
+/Morrowind.Original.exe	0x004a6b70	GUESS_LoadProbeRecordB	Probe_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Probe); replaces existing name GUESS_LoadProbeRecordB
+/Morrowind.Original.exe	0x004a6c70	FUN_004a6c70	Probe_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Probe)
+/Morrowind.Original.exe	0x004a6de0	FUN_004a6de0	RepairItem_ctor	high	constructor: stores the class vtable 0x7490e8 and the record tag at +4 (class RepairItem)
+/Morrowind.Original.exe	0x004a6ea0	FUN_004a6ea0	RepairItem_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class RepairItem)
+/Morrowind.Original.exe	0x004a6e80	FUN_004a6e80	RepairItem_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class RepairItem)
+/Morrowind.Original.exe	0x004a7060	FUN_004a7060	RepairItem_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class RepairItem)
+/Morrowind.Original.exe	0x004a7160	FUN_004a7160	RepairItem_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class RepairItem)
+/Morrowind.Original.exe	0x004a72d0	FUN_004a72d0	Static_ctor	high	constructor: stores the class vtable 0x749230 and the record tag at +4 (class Static)
+/Morrowind.Original.exe	0x004a7350	FUN_004a7350	Static_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Static)
+/Morrowind.Original.exe	0x004a7330	FUN_004a7330	Static_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Static)
+/Morrowind.Original.exe	0x004a7460	FUN_004a7460	Static_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Static)
+/Morrowind.Original.exe	0x004a74d0	FUN_004a74d0	Static_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Static)
+/Morrowind.Original.exe	0x004a7530	FUN_004a7530	Race_ctor	high	constructor: stores the class vtable 0x749378 and the record tag at +4 (class Race)
+/Morrowind.Original.exe	0x004a7680	FUN_004a7680	Race_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Race)
+/Morrowind.Original.exe	0x004a7660	FUN_004a7660	Race_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Race)
+/Morrowind.Original.exe	0x004a7920	LoadRaceRecord	Race_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class Race); replaces existing name LoadRaceRecord
+/Morrowind.Original.exe	0x004a7ee0	FUN_004a7ee0	Class_ctor	high	constructor: stores the class vtable 0x74939c and the record tag at +4 (class Class)
+/Morrowind.Original.exe	0x004a7f90	FUN_004a7f90	Class_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Class)
+/Morrowind.Original.exe	0x004a7f50	FUN_004a7f50	Class_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Class)
+/Morrowind.Original.exe	0x004a7fc0	FUN_004a7fc0	Class_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Class)
+/Morrowind.Original.exe	0x004a8680	FUN_004a8680	Skill_ctor	high	constructor: stores the class vtable 0x7493c0 and the record tag at +4 (class Skill)
+/Morrowind.Original.exe	0x004a87a0	FUN_004a87a0	Skill_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Skill)
+/Morrowind.Original.exe	0x004a8710	FUN_004a8710	Skill_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Skill)
+/Morrowind.Original.exe	0x004a8c90	FUN_004a8c90	GUESS_MagicEffect_ctor	medium	constructor: stores the class vtable 0x7493e4 and the record tag at +4 (class MagicEffect)
+/Morrowind.Original.exe	0x004a8e70	FUN_004a8e70	GUESS_MagicEffect_dtor	low	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class MagicEffect)
+/Morrowind.Original.exe	0x004a8d00	FUN_004a8d00	GUESS_MagicEffect_DeletingDtor	medium	vtable slot 0 (+0x00) scalar-deleting destructor (class MagicEffect)
+/Morrowind.Original.exe	0x004a9520	FUN_004a9520	GUESS_MagicEffect_Load	medium	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class MagicEffect)
+/Morrowind.Original.exe	0x004a8ef0	FUN_004a8ef0	GUESS_MagicEffect_Save	medium	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class MagicEffect)
+/Morrowind.Original.exe	0x004a9fd0	FUN_004a9fd0	Spell_ctor	high	constructor: stores the class vtable 0x749408 and the record tag at +4 (class Spell)
+/Morrowind.Original.exe	0x004aa0e0	FUN_004aa0e0	Spell_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Spell)
+/Morrowind.Original.exe	0x004aa0c0	FUN_004aa0c0	Spell_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Spell)
+/Morrowind.Original.exe	0x004aa7b0	FUN_004aa7b0	Spell_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Spell)
+/Morrowind.Original.exe	0x004aada0	FUN_004aada0	Enchanting_ctor	high	constructor: stores the class vtable 0x749548 and the record tag at +4 (class Enchanting)
+/Morrowind.Original.exe	0x004aaea0	FUN_004aaea0	Enchanting_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Enchanting)
+/Morrowind.Original.exe	0x004aae80	FUN_004aae80	Enchanting_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Enchanting)
+/Morrowind.Original.exe	0x004aba40	FUN_004aba40	Alchemy_ctor	high	constructor: stores the class vtable 0x749684 and the record tag at +4 (class Alchemy)
+/Morrowind.Original.exe	0x004abb70	FUN_004abb70	Alchemy_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Alchemy)
+/Morrowind.Original.exe	0x004abb50	FUN_004abb50	Alchemy_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Alchemy)
+/Morrowind.Original.exe	0x004acc20	FUN_004acc20	Faction_ctor	high	constructor: stores the class vtable 0x7497cc and the record tag at +4 (class Faction)
+/Morrowind.Original.exe	0x004accf0	FUN_004accf0	Faction_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Faction)
+/Morrowind.Original.exe	0x004accd0	FUN_004accd0	Faction_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Faction)
+/Morrowind.Original.exe	0x004acda0	FUN_004acda0	Faction_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Faction)
+/Morrowind.Original.exe	0x004ad980	FUN_004ad980	GlobalVariable_ctor	high	constructor: stores the class vtable 0x7497f0 and the record tag at +4 (class GlobalVariable)
+/Morrowind.Original.exe	0x004ad9f0	FUN_004ad9f0	GlobalVariable_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class GlobalVariable)
+/Morrowind.Original.exe	0x004ad9d0	FUN_004ad9d0	GlobalVariable_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class GlobalVariable)
+/Morrowind.Original.exe	0x004ada00	FUN_004ada00	GlobalVariable_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class GlobalVariable)
+/Morrowind.Original.exe	0x004ae7a0	GUESS_ConstructInfoRecord	DialogueInfo_ctor	high	constructor: stores the class vtable 0x749818 and the record tag at +4 (class DialogueInfo); replaces existing name GUESS_ConstructInfoRecord
+/Morrowind.Original.exe	0x004ae8a0	FUN_004ae8a0	DialogueInfo_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class DialogueInfo)
+/Morrowind.Original.exe	0x004ae880	FUN_004ae880	DialogueInfo_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class DialogueInfo)
+/Morrowind.Original.exe	0x004af3f0	FUN_004af3f0	DialogueInfo_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class DialogueInfo)
+/Morrowind.Original.exe	0x004b2230	FUN_004b2230	DialogueTopic_ctor	high	constructor: stores the class vtable 0x74983c and the record tag at +4 (class DialogueTopic)
+/Morrowind.Original.exe	0x004b2aa0	FUN_004b2aa0	DialogueTopic_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class DialogueTopic)
+/Morrowind.Original.exe	0x004b22b0	FUN_004b22b0	DialogueTopic_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class DialogueTopic)
+/Morrowind.Original.exe	0x004b2380	FUN_004b2380	DialogueTopic_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class DialogueTopic)
+/Morrowind.Original.exe	0x004b6d80	FUN_004b6d80	GameSetting_ctor	high	constructor: stores the class vtable 0x749868 and the record tag at +4 (class GameSetting)
+/Morrowind.Original.exe	0x004b6e80	FUN_004b6e80	GameSetting_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class GameSetting)
+/Morrowind.Original.exe	0x004b6e60	FUN_004b6e60	GameSetting_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class GameSetting)
+/Morrowind.Original.exe	0x004b6fa0	FUN_004b6fa0	GameSetting_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class GameSetting)
+/Morrowind.Original.exe	0x004c9490	ConstructLtexRecord	LandTexture_ctor	high	constructor: stores the class vtable 0x7498b4 and the record tag at +4 (class LandTexture); replaces existing name ConstructLtexRecord
+/Morrowind.Original.exe	0x004c9590	FUN_004c9590	LandTexture_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class LandTexture)
+/Morrowind.Original.exe	0x004c9570	FUN_004c9570	LandTexture_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class LandTexture)
+/Morrowind.Original.exe	0x004c97c0	LoadLtexRecord	LandTexture_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class LandTexture); replaces existing name LoadLtexRecord
+/Morrowind.Original.exe	0x004c9860	SaveLtexRecord	LandTexture_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class LandTexture); replaces existing name SaveLtexRecord
+/Morrowind.Original.exe	0x004c9ff0	GUESS_ConstructLandRecord	Land_ctor	high	constructor: stores the class vtable 0x7498d8 and the record tag at +4 (class Land); replaces existing name GUESS_ConstructLandRecord
+/Morrowind.Original.exe	0x004ca1a0	FUN_004ca1a0	Land_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Land)
+/Morrowind.Original.exe	0x004ca180	FUN_004ca180	Land_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Land)
+/Morrowind.Original.exe	0x004cb5e0	FUN_004cb5e0	Land_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Land)
+/Morrowind.Original.exe	0x004cf1a0	FUN_004cf1a0	LeveledCreature_ctor	high	constructor: stores the class vtable 0x749958 and the record tag at +4 (class LeveledCreature)
+/Morrowind.Original.exe	0x004cf250	FUN_004cf250	LeveledCreature_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class LeveledCreature)
+/Morrowind.Original.exe	0x004cf230	FUN_004cf230	LeveledCreature_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class LeveledCreature)
+/Morrowind.Original.exe	0x004cf420	FUN_004cf420	LeveledCreature_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class LeveledCreature)
+/Morrowind.Original.exe	0x004d0500	FUN_004d0500	LeveledItem_ctor	high	constructor: stores the class vtable 0x749aa8 and the record tag at +4 (class LeveledItem)
+/Morrowind.Original.exe	0x004d05b0	FUN_004d05b0	LeveledItem_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class LeveledItem)
+/Morrowind.Original.exe	0x004d0590	FUN_004d0590	LeveledItem_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class LeveledItem)
+/Morrowind.Original.exe	0x004d0780	FUN_004d0780	LeveledItem_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class LeveledItem)
+/Morrowind.Original.exe	0x004d1ba0	FUN_004d1ba0	Light_ctor	high	constructor: stores the class vtable 0x749bf4 and the record tag at +4 (class Light)
+/Morrowind.Original.exe	0x004d1c90	FUN_004d1c90	Light_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Light)
+/Morrowind.Original.exe	0x004d1c70	FUN_004d1c70	Light_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Light)
+/Morrowind.Original.exe	0x004d1fc0	FUN_004d1fc0	Light_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Light)
+/Morrowind.Original.exe	0x004d2120	FUN_004d2120	Light_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Light)
+/Morrowind.Original.exe	0x004d5980	FUN_004d5980	Npc_ctor	high	constructor: stores the class vtable 0x749de8 and the record tag at +4 (class Npc)
+/Morrowind.Original.exe	0x004d5b20	FUN_004d5b20	Npc_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Npc)
+/Morrowind.Original.exe	0x004d5b00	FUN_004d5b00	Npc_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Npc)
+/Morrowind.Original.exe	0x004d6350	LoadNpcRecord	Npc_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class Npc); replaces existing name LoadNpcRecord
+/Morrowind.Original.exe	0x0049c0c0	FUN_0049c0c0	Creature_ctor	high	constructor: stores the class vtable 0x747a74 and the record tag at +4 (class Creature)
+/Morrowind.Original.exe	0x0049c280	FUN_0049c280	Creature_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Creature)
+/Morrowind.Original.exe	0x0049c260	FUN_0049c260	Creature_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Creature)
+/Morrowind.Original.exe	0x0049c680	FUN_0049c680	Creature_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class Creature)
+/Morrowind.Original.exe	0x0049d1b0	FUN_0049d1b0	Creature_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Creature)
+/Morrowind.Original.exe	0x004db500	FUN_004db500	Cell_ctor	high	constructor: stores the class vtable 0x74a0f8 and the record tag at +4 (class Cell)
+/Morrowind.Original.exe	0x004db660	FUN_004db660	Cell_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Cell)
+/Morrowind.Original.exe	0x004db640	FUN_004db640	Cell_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Cell)
+/Morrowind.Original.exe	0x004dcbb0	GUESS_LoadCellRecord	Cell_Load	high	vtable slot 1 (+0x04): loads the record body from plugin subrecords (class Cell); replaces existing name GUESS_LoadCellRecord
+/Morrowind.Original.exe	0x004e0e60	GUESS_SaveCellRecord	Cell_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Cell); replaces existing name GUESS_SaveCellRecord
+/Morrowind.Original.exe	0x004f1ee0	FUN_004f1ee0	Weapon_ctor	high	constructor: stores the class vtable 0x74a7a4 and the record tag at +4 (class Weapon)
+/Morrowind.Original.exe	0x004f1fa0	FUN_004f1fa0	Weapon_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Weapon)
+/Morrowind.Original.exe	0x004f1f80	FUN_004f1f80	Weapon_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Weapon)
+/Morrowind.Original.exe	0x004f2490	GUESS_LoadWeaponRecord	Weapon_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Weapon); replaces existing name GUESS_LoadWeaponRecord
+/Morrowind.Original.exe	0x004f2600	FUN_004f2600	Weapon_CopyFrom	medium	vtable slot 9 (+0x24): checks the source record tag, then copies fields (class Weapon)
+/Morrowind.Original.exe	0x004f3b50	FUN_004f3b50	Pathgrid_ctor	high	constructor: stores the class vtable 0x74a8f8 and the record tag at +4 (class Pathgrid)
+/Morrowind.Original.exe	0x004f3c10	FUN_004f3c10	Pathgrid_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Pathgrid)
+/Morrowind.Original.exe	0x004f3bf0	FUN_004f3bf0	Pathgrid_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Pathgrid)
+/Morrowind.Original.exe	0x004f3d10	FUN_004f3d10	Pathgrid_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Pathgrid)
+/Morrowind.Original.exe	0x004fd830	FUN_004fd830	Script_ctor	high	constructor: stores the class vtable 0x74a990 and the record tag at +4 (class Script)
+/Morrowind.Original.exe	0x004fd8e0	FUN_004fd8e0	Script_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Script)
+/Morrowind.Original.exe	0x004fd8c0	FUN_004fd8c0	Script_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Script)
+/Morrowind.Original.exe	0x004ffb10	FUN_004ffb10	Script_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Script)
+/Morrowind.Original.exe	0x00510490	FUN_00510490	Sound_ctor	high	constructor: stores the class vtable 0x74a9c0 and the record tag at +4 (class Sound)
+/Morrowind.Original.exe	0x00510500	FUN_00510500	Sound_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class Sound)
+/Morrowind.Original.exe	0x005104e0	FUN_005104e0	Sound_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class Sound)
+/Morrowind.Original.exe	0x00510610	FUN_00510610	Sound_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class Sound)
+/Morrowind.Original.exe	0x00511450	FUN_00511450	SoundGen_ctor	high	constructor: stores the class vtable 0x74a9ec and the record tag at +4 (class SoundGen)
+/Morrowind.Original.exe	0x005114a0	FUN_005114a0	SoundGen_dtor	medium	destructor body: resets the vtable and calls the base destructor (paired vtable store with the ctor) (class SoundGen)
+/Morrowind.Original.exe	0x00511480	FUN_00511480	SoundGen_DeletingDtor	high	vtable slot 0 (+0x00) scalar-deleting destructor (class SoundGen)
+/Morrowind.Original.exe	0x00511500	FUN_00511500	SoundGen_Save	high	vtable slot 2 (+0x08): writes the record subrecords (WriteChunk) (class SoundGen)
+/Morrowind.Original.exe	0x004ee8d0	FUN_004ee8d0	Record_ctor	high	root record class ctor: tag at +4, flags at +8, vtable 0x74a2d8 (9 slots: dtor, Load, Save, 6 shared slots)
+/Morrowind.Original.exe	0x004ee910	FUN_004ee910	Record_dtor	medium	root record class dtor body
+/Morrowind.Original.exe	0x004eee80	FUN_004eee80	GUESS_NamedRecord_ctor	medium	second-level base ctor, vtable 0x74a2fc (ref-counted NiObject slots at +0x10 and +0x24, owner list +0x14, prev/next +0x1c/+0x20, id string +0x2c)
+/Morrowind.Original.exe	0x004f0070	FUN_004f0070	ObjectRecord_ctor	high	base ctor of every object record (last vtable store 0x74a580); called first by Activator_ctor and siblings
+/Morrowind.Original.exe	0x004eecf0	FUN_004eecf0	Record_SetModified	high	vtable slot 5 (+0x14): sets/clears bit 1 of the flags dword at +8
+/Morrowind.Original.exe	0x004eedc0	FUN_004eedc0	GUESS_Record_SetFlag40	low	vtable slot 6 (+0x18): sets/clears bit 6 (0x40) of the flags dword at +8
+/Morrowind.Original.exe	0x004ef8c0	FUN_004ef8c0	Record_GetId	high	vtable slot 8 (+0x20): returns id string at +0x2c or an empty string
+/Morrowind.Original.exe	0x004ef880	FUN_004ef880	Record_SetId	high	vtable slot 10 (+0x28): assigns id string at +0x2c (case-insensitive compare first)
+/Morrowind.Original.exe	0x0051f600	FUN_0051f600	MobileActor_ctor	medium	stores tag MACT
+/Morrowind.Original.exe	0x0054c930	FUN_0054c930	MobileNpc_ctor	medium	stores tag MACH, vtable 0x74ae6c; builder is ConstructNpcActor 0x54ca50
+/Morrowind.Original.exe	0x0055a2e0	FUN_0055a2e0	MobileCreature_ctor	medium	stores tag MACR, vtable 0x74afa4
+/Morrowind.Original.exe	0x005662f0	FUN_005662f0	MobilePlayer_ctor	medium	tag MACP, vtable 0x74b174; builder is ConstructPlayerCharacter 0x565b80
+/Morrowind.Original.exe	0x0055e3e0	FUN_0055e3e0	GUESS_MobileObject_ctor	low	stores tag MMBL, vtable 0x74b0c0
+/Morrowind.Original.exe	0x00575710	FUN_00575710	MobileSpellProjectile_ctor	medium	tag MPSP, vtable 0x74b360, 0xb4-byte object
+/Morrowind.Original.exe	0x004e45c0	FUN_004e45c0	GUESS_Reference_ctor	medium	stores vtable 0x74a140 (reference class, tag REFR); called by GUESS_CreateReferenceForBase
+/Morrowind.Original.exe	0x004974a0	FUN_004974a0	GUESS_InventoryEntry_ctor	low	stores vtable 0x747a60 (inventory entry / item stack class used by InventoryAddItem)

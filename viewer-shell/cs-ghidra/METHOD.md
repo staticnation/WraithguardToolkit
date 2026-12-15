@@ -43,7 +43,10 @@ four of them correcting older CS names: 0x435b80 and 0x4360a0 are the Use Info d
 pass 150 more in `/Morrowind.Original.exe` (sky and weather, the script interpreter's helpers; 0x50f590 is a generic
 getter, `GetFloatAt2C`, not GetSecondsPassed's). The r44 pass 67 more (animation, NIF loading, cell and reference
 loading). The r45 pass 152 more (magic effect handlers and the player), 75 of them functions
-created at the effect handler table's entries (0x7884b0), which Ghidra had not made functions. Search and
+created at the effect handler table's entries (0x7884b0), which Ghidra had not made functions. The
+r45 classes pass 319 more: the 87 NetImmerse block types' create functions and constructors, about 50 record and
+Mobile classes' constructors, destructors and first slots (`r45_classes.md`); 0x4f2490, 0x4a60b0 and 0x4a6b70 are
+Weapon_Save, Lockpick_Save and Probe_Save, not loaders. Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task
