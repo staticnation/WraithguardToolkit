@@ -1,0 +1,19 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x00470320	FUN_00470320	GUESS_AccumulateRootMotionDelta	medium	samples the scene's movementroot position, adds (new - last) to anim+8..0x10 and stores it as last; NaN-guard warnings "Animation::UpdateDelta QNAN"
+/Morrowind.Original.exe	0x00470780	FUN_00470780	GUESS_UpdateEyeBlinkController	medium	end of every UpdateActorAnimation: advances the controller at anim+0x2e8 with a random 2.0-4.99 s pause between blinks
+/Morrowind.Original.exe	0x00470d40	FUN_00470d40	GUESS_SyncSlotClockAfterGroupRequest	low	after RequestAnimationGroup: for slot 0 copies the clock to the same-group slot and resamples the scene
+/Morrowind.Original.exe	0x0047d870	FUN_0047d870	GUESS_BuildExtractedAnimMeshPath	high	builds Meshes\X<name>.<ext> (ext given: NIF or KF) for the generated animation files
+/Morrowind.Original.exe	0x0046c570	FUN_0046c570	GUESS_FindKeyframeAnimatedRoot	medium	returns the node when a keyframe controller class exists in its tree (searches NiNode children); gate for KF extraction
+/Morrowind.Original.exe	0x0047ce20	FUN_0047ce20	GUESS_ExtractKeyframeControllersToLists	low	called by LoadMeshFile before writing the X NIF and KF files; collects controllers and their targets
+/Morrowind.Original.exe	0x006c3dd0	FUN_006c3dd0	GUESS_ReadNifBlockByClassName	high	reads a block's class name, handles "Top Level Object" and "End Of File", looks the name up in the factory hash (DAT_007dde5c) and runs the create function
+/Morrowind.Original.exe	0x006c3790	FUN_006c3790	CheckNifHeader	high	same function as the name in /Morrowind.exe
+/Morrowind.Original.exe	0x006c4000	FUN_006c4000	GUESS_LoadNifStreamBlocks	high	same function as the name in /Morrowind.exe: header, block loop, per-block load and link fixup passes
+/Morrowind.Original.exe	0x006c3be0	FUN_006c3be0	ReadNifRootLinks	high	same function as the name in /Morrowind.exe
+/Morrowind.Original.exe	0x006c41d0	FUN_006c41d0	GUESS_LoadNifStream	high	same function as the name in /Morrowind.exe
+/Morrowind.Original.exe	0x006c3640	FUN_006c3640	GUESS_RemapNifLinkIds	high	same function as the name in /Morrowind.exe
+/Morrowind.Original.exe	0x006e9ba0	FUN_006e9ba0	GUESS_ChooseNifBlockLinkReader	high	same function as the name in /Morrowind.exe
+/Morrowind.Original.exe	0x004ee200	FUN_004ee200	GUESS_LoadNifIntoMeshCache	medium	hash lookup by name in the mesh cache, creates and stores a cache entry on a miss, returns it with a ref count bump
+/Morrowind.Original.exe	0x005264b0	FUN_005264b0	GUESS_GetActorAnimStateController	medium	returns the per-actor animation-state object (fields +0x38 actor, +0x3c anim, +0x98 movement group, +0x99 idle group)
+/Morrowind.Original.exe	0x0053e020	FUN_0053e020	GUESS_ResetIdleToDefault	low	called when no wander idle is chosen: resets the idle group to the plain Idle
+/Morrowind.Original.exe	0x004c7e60	FUN_004c7e60	GUESS_GetCreatureSoundGenSound	medium	returns the creature's SNDG sound of a type (0 left foot ... 7 land) for an animation SoundGen key
+/Morrowind.Original.exe	0x00472b70	FUN_00472b70	GUESS_PrepareLoadedAnimationRoot	low	walks the nodes in the name list at 0x789498 (starting Bounding Box) of a loaded animation root and calls a virtual on each, then FUN_00472c00

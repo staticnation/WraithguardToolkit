@@ -29,7 +29,8 @@ const PrevSettings={
     ['underwater','#p_under','bool'],   // round 18dt
     ['pauseStill','#p_pause','bool'],   // round 18fh
     ['occlusion','#p_occl','bool'],     // Wraithguard: 29_wg_occlusion.js
-    ['hideStartsDisabled','#p_startdis','bool'],   // Wraithguard: initially disabled references left out (17_cell.js `live`)
+    ['hideStartsDisabled','#p_startdis','bool'],
+    ['animBlend','#p_animblend','bool'],   // Wraithguard: OpenMW's animation blending (78_wg_animblend.js)   // Wraithguard: initially disabled references left out (17_cell.js `live`)
     ['lightGpu','#p_lightgpu','bool'],  // Wraithguard: the Light GPU switch
     ['sounds','#p_sounds','bool'], ['soundVolume','#p_sndvol','num'],   // SOUND.md step 2
     ['soundEffects','#p_sndfx','num'], ['music','#p_music','bool'], ['musicVolume','#p_musvol','num'],   // step 3
@@ -134,7 +135,8 @@ const PrevSettings={
       ['underwater',!!+o.underwater],   // round 18dt
       ['pause_still',!!+o.pauseStill],  // round 18fh
       ['occlusion_culling',o.occlusion==null? true : !!+o.occlusion],   // Wraithguard: on unless switched off
-      ['hide_initially_disabled',o.hideStartsDisabled==null? true : !!+o.hideStartsDisabled],   // Wraithguard: on unless switched off
+      ['hide_initially_disabled',o.hideStartsDisabled==null? true : !!+o.hideStartsDisabled],
+      ['anim_blend',o.animBlend==null? true : !!+o.animBlend],   // Wraithguard: on unless switched off   // Wraithguard: on unless switched off
       ['light_gpu',!!+o.lightGpu],      // Wraithguard: off unless switched on
       ...(typeof WgCodePatch==='object'? WgCodePatch.FIXES : []).map(([n, key])=>[key, !!+o['mcp'+n]]),   // Wraithguard: the Code Patch switches, off unless switched on
       ['dof',!!+o.dof],                 // round 18dy
@@ -393,6 +395,7 @@ const PrevSettings={
                                ['pause_still','#p_pause','bool'],   // round 18fh
                                ['occlusion_culling','#p_occl','bool'],   // Wraithguard
                                ['hide_initially_disabled','#p_startdis','bool'],   // Wraithguard
+                               ['anim_blend','#p_animblend','bool'],   // Wraithguard
                                ['light_gpu','#p_lightgpu','bool'],       // Wraithguard
                                ['dof','#p_dof','bool'],
                                ['bloom','#p_bloom','bool'],

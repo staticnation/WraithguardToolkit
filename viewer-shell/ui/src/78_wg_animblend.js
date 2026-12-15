@@ -24,6 +24,12 @@
    ===================================================================================== */
 const WgAnimBlend={
   on:true,
+  /** Preview > Scene > "Smooth animation changes (OpenMW)": on unless switched off. The unpatched game has no blend: a
+   *  new group starts at its Start key at once (cs-ghidra/r44_anim.md 1). */
+  switchedOn(){
+    const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_animblend') : null;
+    return e? !!e.checked : true;
+  },
   /* OpenMW's files/data/animations/animation-config.yaml, as it ships. */
   DEFAULT:[
     ['*', '*', 'sineOut', 0.25], ['*', 'idlesneak*', 'springOutWeak', 0.4], ['*', 'sneakforward*', 'springOutWeak', 0.4],
@@ -135,7 +141,7 @@ const WgAnimBlend={
    *  `fromSpec` / `toSpec`: what each plays (null: the mesh's own idle). Nothing when no rule
    *  fits, the duration is nought, or the parts are not the same skeleton. */
   begin(oldBatches, newBatches, fromSpec, toSpec, model, secs){
-    if(!this.on || !oldBatches || !newBatches || oldBatches.length!==newBatches.length) return false;
+    if(!this.on || !this.switchedOn() || !oldBatches || !newBatches || oldBatches.length!==newBatches.length) return false;
     const r=this.find(this.groupOf(fromSpec), this.groupOf(toSpec), model);
     if(!r || !(r.duration>0)) return false;
     const ease=this.EASE[r.easing];

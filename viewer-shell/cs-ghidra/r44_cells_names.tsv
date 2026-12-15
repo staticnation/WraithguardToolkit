@@ -1,0 +1,52 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x483620	FUN_00483620	ConstructCellManager	H	builds manager, reads INI buffers/thread keys, creates loader thread
+/Morrowind.Original.exe	0x48fc90	FUN_0048fc90	CellLoaderThreadProc	H	background cell loader thread entry
+/Morrowind.Original.exe	0x4901f0	FUN_004901f0	FindGridSlotByState	M	first grid slot with given state
+/Morrowind.Original.exe	0x48fa00	FUN_0048fa00	EvictExteriorCellFromCache	M	evict cached exterior cell when buffer full
+/Morrowind.Original.exe	0x489ec0	FUN_00489ec0	CacheExteriorCell	M	insert loaded cell in exterior cache
+/Morrowind.Original.exe	0x486620	FUN_00486620	UpdateExteriorGridForPlayerPosition	H	recentre 3x3, ring mask, queue loads
+/Morrowind.Original.exe	0x4873d0	FUN_004873d0	LoadGridEdgeAfterShift	M	sync load of 3 new edge cells
+/Morrowind.Original.exe	0x4872a0	FUN_004872a0	ShiftGridSlots	M	shift 3x3 slot array
+/Morrowind.Original.exe	0x487210	FUN_00487210	DetachGridEdgeCells	M	unload trailing edge cells
+/Morrowind.Original.exe	0x484f60	FUN_00484f60	ReloadExteriorGrid	H	full 3x3 reload and ring queue
+/Morrowind.Original.exe	0x485880	FUN_00485880	LoadGridCellSync	H	synchronous load of one cell
+/Morrowind.Original.exe	0x485610	FUN_00485610	SetExteriorGridCenterAndReload	M	teleport grid reload
+/Morrowind.Original.exe	0x485680	FUN_00485680	UpdateGridIfPlayerMoved	M	reload on large jump
+/Morrowind.Original.exe	0x48eb70	FUN_0048eb70	CountCellRefsForProgress	M	load bar totals and priority table use
+/Morrowind.Original.exe	0x489050	FUN_00489050	ChangeActiveCell	H	enter interior/single cell
+/Morrowind.Original.exe	0x48f5f0	FUN_0048f5f0	WaitForCellThreadIdle	M	wait for loader thread
+/Morrowind.Original.exe	0x483c20	FUN_00483c20	DestroyCellManager	M	stop thread and free
+/Morrowind.Original.exe	0x486100	FUN_00486100	AttachCellReferences3D	H	attach 3D for cell ref lists
+/Morrowind.Original.exe	0x486330	FUN_00486330	AttachReference3D	M	per-reference 3D attach stage
+/Morrowind.Original.exe	0x4dd650	FUN_004dd650	LoadCellTemporaryReferences	H	iterate plugins at NAM0 offsets
+/Morrowind.Original.exe	0x4dd6a0	FUN_004dd6a0	LoadCellTemporaryReferencesFromFile	H	read FRMR blocks from one plugin
+/Morrowind.Original.exe	0x4e29b0	FUN_004e29b0	ProcessCellRespawnAndExpiry	M	respawn/delete pass on load
+/Morrowind.Original.exe	0x4e2330	FUN_004e2330	GetCellStaticsNode	M	cell scene node
+/Morrowind.Original.exe	0x4e2680	FUN_004e2680	GetCellDynamicsNode	M	cell scene node
+/Morrowind.Original.exe	0x4e2790	FUN_004e2790	GetOrCreateCellLand	H	land object of cell
+/Morrowind.Original.exe	0x4e2850	FUN_004e2850	GetCellPathGrid	H	path grid of cell
+/Morrowind.Original.exe	0x4f40e0	FUN_004f40e0	LoadPathGridFromFile	H	lazy PGRD read
+/Morrowind.Original.exe	0x4cec60	FUN_004cec60	PreloadLandTextures	M	preload land texture files
+/Morrowind.Original.exe	0x4133a0	FUN_004133a0	BuildLandForCell	M	build land layers and mesh
+/Morrowind.Original.exe	0x4cac10	(none)	LoadLandRecordHeader	H	LAND INTV/DATA/WNAM/VTEX reader (no Ghidra function)
+/Morrowind.Original.exe	0x4e21c0	FUN_004e21c0	GetCellFogColor	H	fog colour, 0 for exterior/0x80
+/Morrowind.Original.exe	0x4e20f0	FUN_004e20f0	GetCellSunlightColor	H	sun colour, 1 for exterior/0x80
+/Morrowind.Original.exe	0x4e2030	FUN_004e2030	GetCellAmbientColor	H	ambient, 0 for exterior/0x80
+/Morrowind.Original.exe	0x4e25e0	FUN_004e25e0	SetCellName	H	name rule vs region
+/Morrowind.Original.exe	0x4ba610	FUN_004ba610	FindRegionById	H	case-insensitive region lookup
+/Morrowind.Original.exe	0x4db9c0	FUN_004db9c0	SetCellDataFlags	M	cell flags setter
+/Morrowind.Original.exe	0x4db9e0	FUN_004db9e0	SetCellGridX	M	
+/Morrowind.Original.exe	0x4dba00	FUN_004dba00	SetCellGridY	M	
+/Morrowind.Original.exe	0x4dc0a0	FUN_004dc0a0	MoveReferenceToCell	H	add ref to destination lists
+/Morrowind.Original.exe	0x4dba10	FUN_004dba10	FindCellReferenceByLowId	M	lookup by low 24 bits
+/Morrowind.Original.exe	0x4dba60	FUN_004dba60	FindCellReferenceByFullId	M	lookup by full id
+/Morrowind.Original.exe	0x4bab00	FUN_004bab00	UnloadCell	H	drop 3D, path grid, nodes
+/Morrowind.Original.exe	0x4bb1d0	FUN_004bb1d0	LoadPluginFiles	H	plugin load driver
+/Morrowind.Original.exe	0x4bd3b0	FUN_004bd3b0	LoadPluginFileRecords	M	per-file record loop
+/Morrowind.Original.exe	0x51ba20	FUN_0051ba20	PositionWaterPlaneForCell	H	water plane placement
+/Morrowind.Original.exe	0x4c97c0	FUN_004c97c0	LoadLtexRecord	H	LTEX reader
+/Morrowind.Original.exe	0x4c9860	FUN_004c9860	SaveLtexRecord	H	
+/Morrowind.Original.exe	0x4c9490	FUN_004c9490	ConstructLtexRecord	H	
+/Morrowind.Original.exe	0x4c9ff0	FUN_004c9ff0	ConstructLandRecord	M	
+/Morrowind.Original.exe	0x48a2d0	GUESS_SetFogDepth	ApplyCellLightingAndFog	M	currently GUESS_SetFogDepth
+/Morrowind.Original.exe	0x4e2280	GUESS_ApplyUnderwaterFog	GetCellFogDensity	M	currently GUESS_ApplyUnderwaterFog

@@ -121,4 +121,12 @@ module.exports = async (t) => {
   B._global = [B.rule('*', '*', 'linear', 1)];
   const n3 = [{ part: { anim: { nodes: [node(0, 0, 1), node(0, 0, 1)] } } }];
   t.ok(B.begin(oldB, n3, 'idle', 'walkforward', null, 0) === false, 'another skeleton: none');
+  // Preview > Scene > "Smooth animation changes (OpenMW)" off: no blend, as the game (cs-ghidra/r44_anim.md 1).
+  {
+    const B = ctx.WgAnimBlend, was = ctx.document;
+    t.ok(B.switchedOn() === true, 'with no switch on the page: on');
+    ctx.document = { getElementById: id => (id === 'p_animblend' ? { checked: false } : null) };
+    t.ok(B.switchedOn() === false, 'the switch off: off');
+    ctx.document = was;
+  }
 };

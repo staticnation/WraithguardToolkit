@@ -79,6 +79,12 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   ash and blight storms, against the Preview's sky.
 - `r43_script.md` (R43): the interpreter's 445 opcodes mapped to their cases (the jump table read whole), the game's
   behavior for every function the Preview runs and a line for each it does not, ranked.
+- `r44_anim.md` (R44): the animation controller (three slots, the movement and idle choice, no blend, text keys by
+  group kind, the playback rate), wander idles and head tracking, and the NIF loader (classes by name, X files made at
+  first load, the base animation files by race and sex).
+- `r44_cells.md` (R44): cell streaming (a 3x3 grid and its half ring, the loader thread, the cell buffers), what a
+  plugin's CELL read keeps until the cell is activated, the reference loader's every tag (XSCL clamped 0.5-2.0, MNAM the
+  blocked flag, UNAM ignored), cells behaving like exteriors, water, and LAND's textures (same-plugin LTEX only).
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

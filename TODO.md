@@ -129,6 +129,30 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   GetCurrentAIPackage's numbering (the AI* constructors use Travel 1, Wander 2, Escort 3, Follow 4, Activate 5); GetLevel
   (the engine does not send it yet); the attribute, skill and effect-slot families (177 opcodes, one formula each).
 
+## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
+
+- Playback rate: the game's locomotion rate is speed / a per-direction reference speed x the actor's scale, clamped to
+  0..10, x 0.75 when strafing, with followers easing toward the leader's between 200 and 600 units; weapon groups have a
+  rate of their own. The Preview's `playRate` derives the rate from the clip's own speed instead (what writes the
+  game's reference speeds is not found yet).
+- Idles: the stance, sneak, swim, spell and crossbow idles (ChooseIdleGroup's order); the wander idle rolled once per
+  AI tick.
+- Head tracking: the game's candidates (dead, dying, unable to act and paralysed left out); the Preview's 0.2 s ease is
+  its own.
+- Text keys per group kind and where a slot is released; the eye blink (2-5 s); check npc.rs picks base_animKnA for
+  Argonian and Khajiit NPCs.
+
+## Cells against the game (`cs-ghidra/r44_cells.md`, ranked at its end)
+
+- Land textures: the game matches a LAND's VTEX only against LTEX from the same plugin and draws `_land_default.tga`
+  (with a warning) for one it cannot match; Gardenfell's `ltex_for` falls back down the load order (a vendored change:
+  Static to decide; also settle VTEX 0, which `ltex_for` draws as the default texture).
+- A replaced reference is found only within the cell being loaded (the Preview resolves by plugin id world-wide).
+- XSCL rounded to two decimals and clamped to 0.5-2.0 (the Preview's raw reader does neither).
+- Streaming: a fixed 3x3 recentred 1024 units into a neighbor, plus the outer ring's cells within 2048 of the centre
+  cell's edge (the Preview uses a radius setting).
+- Interior water: a cell behaving like an exterior gets no WHGT water height; INTV and WHGT, the last read wins.
+
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
 - No weather simulation: a region's ten chances rolled every [Weather] Hours Between Weather Changes (12), following

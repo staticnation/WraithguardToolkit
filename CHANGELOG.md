@@ -181,6 +181,12 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Added (the Preview's animation)
+
+- **A switch for OpenMW's animation blending** (Preview > Scene > **Smooth animation changes (OpenMW)**, on by default;
+  `78_wg_animblend.js` `switchedOn`; `cs-ghidra/r44_anim.md` 1). Morrowind.exe has no blend: a new group starts at its
+  Start key at once. Switched off, the Preview snaps as the game does.
+
 ### Changed (the Preview's scripts)
 
 - **The script functions against the game's interpreter** (`73_wg_scripts.js`; `scripts_r43.test.js`;
