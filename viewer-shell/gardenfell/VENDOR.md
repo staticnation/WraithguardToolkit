@@ -308,6 +308,9 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   before DATA or DELE; both the CS and Morrowind.exe disable the reference when they read it (Wraithguard
   `cs-ghidra/r41_cs.md` 4). It was refused as unexpected, so a cell holding one failed to load. Static approved it
   (2026-12-14). Test: `an_initially_disabled_reference_round_trips`.
+- `patches/0036-cellref-disabled.patch`: `CellRef::disabled`, from the reference's ZNAM (patch 0035), so the world's
+  reference says it starts disabled and a viewer can leave it undrawn as the game does. Static approved it
+  (2026-12-14).
 
 ## File hashes (SHA-256)
 
@@ -520,7 +523,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE
-bc925898405c1ecb288d5573e4780a5f386e3797a7924bc37cae5da6f0543d7a  ./crates/gardenfell-tes3/src/esp.rs
+653ed5ced2f3ec37c26a02d850e9c86b874dd281b03e58bced1fcb0702431723  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
 1f5feb98e04376458cc3f60e9928367d5bc0aba942ea945aeeb16cc5d3a6f66f  ./crates/gardenfell-tes3/src/land.rs

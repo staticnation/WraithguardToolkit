@@ -137,6 +137,12 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
                     c.deleted = true;
                 }
             }
+            // The Construction Set's "initially disabled" (cs-ghidra/r41_cs.md 4).
+            b"ZNAM" => {
+                if let Some(c) = cur.as_mut() {
+                    c.disabled = true;
+                }
+            }
             /* The door's teleport: 24 bytes like DATA, and once only kept apart from it.
                Round 17y keeps it - position and rotation at the far side - and the DNAM
                that follows names the interior it opens into; a door into the exterior has
@@ -267,5 +273,31 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
 fn settle_water(h: &mut CellHeader, intv: Option<f32>) {
     if h.water.is_none() && is_interior(h.flags) {
         h.water = intv;
+    }
+}
+
+#[cfg(test)]
+mod znam_tests {
+    use super::*;
+
+    /// The Construction Set's "initially disabled" (`ZNAM`, cs-ghidra/r41_cs.md 4) marks only its own reference.
+    #[test]
+    fn a_znam_marks_its_reference_disabled() {
+        let mut body = Vec::new();
+        let mut sub = |tag: &[u8; 4], data: &[u8]| {
+            body.extend_from_slice(tag);
+            body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            body.extend_from_slice(data);
+        };
+        sub(b"FRMR", &1u32.to_le_bytes());
+        sub(b"NAME", b"lamp\0");
+        sub(b"DATA", &[0; 24]);
+        sub(b"FRMR", &2u32.to_le_bytes());
+        sub(b"NAME", b"ghost\0");
+        sub(b"ZNAM", &[0]);
+        sub(b"DATA", &[0; 24]);
+        let mut out = Vec::new();
+        parse_refs(&body, 0, &[], &mut out);
+        assert_eq!(out.iter().map(|r| (r.id.as_str(), r.disabled)).collect::<Vec<_>>(), vec![("lamp", false), ("ghost", true)]);
     }
 }

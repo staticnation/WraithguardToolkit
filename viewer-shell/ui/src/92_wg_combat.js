@@ -43,6 +43,8 @@ const WgCombat={
   rng:Math.random,
   g(k){ const a=typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai; const v=a && a[k]; return v!=null && isFinite(+v)? +v : this.GS[k]; },
   r100(){ return Math.floor(this.rng()*100); },
+  /** The scene's clock in seconds (the renderer's), for what stays in force. */
+  clock(){ return (typeof App==='object' && App.R && +App.R._uvSecs)||0; },
 
   /* ---- what an actor fights with ---- */
   /** Its sheet: attributes (Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck), skills, its
@@ -307,7 +309,7 @@ const WgCombat={
     if(!force && A._reactUntil && now<A._reactUntil) return;
     const pick=(g)=>has(g+sfx)? g+sfx : g;
     const cb=A._cb||{}, side=cb.strafe;
-    const lower=A._moved? pick(side && !A._running? (side<0? 'WalkLeft' : 'WalkRight') : A._running? 'RunForward' : 'WalkForward') : (has('Idle'+sfx)? 'Idle'+sfx : cb.mode==='spell' && has('IdleSpell')? 'IdleSpell' : 'Idle');
+    const lower=A._moved? pick(side && !A._running? (side<0? 'WalkLeft' : 'WalkRight') : A._running? 'RunForward' : 'WalkForward') : (has('Idle'+sfx)? 'Idle'+sfx : (cb.mode==='spell' || cb.mode==='util') && has('IdleSpell')? 'IdleSpell' : 'Idle');
     const sw=cb.swing;
     let upper=null, label;
     // Drawing (Equip Start to Stop) or casting (SpellCast by its range's keys) on the torso and arms (r39.md 3, 4).
@@ -361,7 +363,7 @@ const WgCombat={
     if(!st.mode) this.decide(S, A, fa);
     const p=S.posOf(A.t), q=S.posOf(foe), dx=q[0]-p[0], dy=q[1]-p[1], dz=q[2]-p[2];
     const across=Math.hypot(dx, dy), d3=Math.hypot(across, dz), R=this.reachFor(A);
-    const ranged=st.mode==='ranged' || st.mode==='spell';
+    const ranged=st.mode==='ranged' || st.mode==='spell' || st.mode==='util';
     const inReach=ranged? d3<=R : Math.abs(dz)<R && d3-2*this.BODY<R;
     const sees=!S.los || S.los(A.t, foe);
     if(st.swing) return this.swingStep(S, A, fa, foe, dt, inReach);
@@ -388,7 +390,7 @@ const WgCombat={
       st.th=this.g(this.creature(A)? 'fCombatDelayCreature' : 'fCombatDelayNPC')+Math.min(this.r100()*0.01, 0.9);
       if(st.timer>=st.th){
         st.timer=0;
-        if(st.mode==='spell') this.castStart(S, A, fa, foe); else this.swingStart(S, A, fa);
+        if(st.mode==='spell' || st.mode==='util') this.castStart(S, A, fa, foe); else this.swingStart(S, A, fa);
       }
     }
     this.anim(S, A);
@@ -399,6 +401,7 @@ const WgCombat={
   reachFor(A){
     const st=A._cb||{};
     if(st.mode==='ranged'){ const am=this.ammo(A); return Math.max(this.g('fProjectileMaxSpeed'), 1000)*(am? +am.speed||1 : 1); }
+    if(st.mode==='util') return Infinity;   // a heal or buff: at any distance, once it sees the target
     if(st.mode==='spell' && st.spell){
       const r=this.spellRange(st.spell);
       if(r===2) return Math.max(this.g('fTargetSpellMaxSpeed'), 1000)*this.boltSpeed(st.spell);
@@ -442,10 +445,41 @@ const WgCombat={
     }
     return best? {k:best, score:bestS} : null;
   },
+  /** The AI's heal and buff choice (r40_combat.md 2.1-2.4, the unpatched ChooseCombatAction): with spells and any
+   *  magicka, on rand % 100 < 33, a spell (type 0 or power 5) holding, in this order, Absorb, Fortify or Restore Health
+   *  (86, 80, 75) when health is under half, the same for Fatigue (88, 82, 77) under half, and Silence, Reflect or Resist
+   *  Magicka (46, 68, 93) when the target has a spell ready. One best over them all: cost x cast chance, affordable, not
+   *  already in force on it, a tie to the later. Null: nothing. (Cures for effects on it, summons and bound items: not
+   *  modeled.) */
+  utilityPick(S, A, fa){
+    const list=(A.fight && A.fight.spells)||[];
+    if(!list.length || !((+A.mp||0)>0) || !(this.r100()<33)) return null;
+    const ratio=(v, i)=>{ const m=A.max && +A.max[i]; return m>0? (+v||0)/m : 1; };
+    const want=[];
+    if(ratio(A.hp, 0)<0.5) want.push(86, 80, 75);
+    if(ratio(A.fp, 2)<0.5) want.push(88, 82, 77);
+    const B=fa && fa.combat!==undefined? fa : null;
+    if(B && B._cb && B._cb.mode==='spell' && B._cb.drawn) want.push(46, 68, 93);
+    const now=this.clock();
+    let best=null, bestS=0;
+    for(const e of want) for(const k of list){
+      const sp=S.spellDefs.get(k); if(!sp || (sp.kind!==0 && sp.kind!==5) || !sp.effects.some(x=>x[0]===e)) continue;
+      if(A._inForce && A._inForce.get(k)>now) continue;
+      if(sp.cost>(+A.mp||0)) continue;
+      const sc=sp.cost*this.castChance(A, k);
+      if(bestS<=sc){ bestS=sc; best=k; }
+    }
+    return best && bestS>0? best : null;
+  },
   /** The mode, decided when it has none (r39.md 3): a spell when its score is above the weapon's; a bow when it shoots;
    *  else its weapon or bare hands. It keeps it until its magicka is 0 or its spell or weapon is gone. */
   decide(S, A, fa){
-    const st=A._cb, sp=this.spellPick(A), ws=this.weaponScore(A);
+    const st=A._cb;
+    // A heal or a buff first (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its
+    // magicka runs out.
+    const u=this.utilityPick(S, A, fa);
+    if(u){ st.mode='util'; st.spell=u; st.drawn=true; S.say(A.id, 'do', A.id+' readies '+u); return; }
+    const sp=this.spellPick(A), ws=this.weaponScore(A);
     if(sp && sp.score>ws){ st.mode='spell'; st.spell=sp.k; }
     else if(this.shoots(A)) st.mode='ranged';
     else st.mode='melee';
@@ -657,6 +691,9 @@ const WgCombat={
   castLands(S, A, fa, foe, k){
     const sp=S.spellDefs.get(k);
     S.say(A.id, 'do', A.id+' casts '+k);
+    // In force on it until its longest Self effect ends (the heal and buff choice passes it over meanwhile).
+    const dur=Math.max(0, ...sp.effects.filter(e=>e[2]===0).map(e=>+e[4]||0));
+    if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
     this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k);
     if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k);
     if(sp.effects.some(e=>e[2]===2)){
@@ -718,7 +755,10 @@ const WgCombat={
     if(!D || D.dead) return;
     for(const [e, , , , dur, lo, hi] of list){
       const res=this.resistOf(e);
-      const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp' : null;
+      const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp'
+        : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
+      // Absorb Health, Magicka, Fatigue (86-88, r40_combat.md 5): the target loses what the caster (an actor) gains.
+      const absorb=e>=86 && e<=88 && A && A!==D? A : null;
       if(!stat && !res) continue;
       const r=this.resistRoll(A, D, e, k);
       if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
@@ -730,9 +770,9 @@ const WgCombat={
         (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A});
         continue;
       }
-      const sign=e>=75? 1 : -1;
-      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001) this.statChange(S, A, D, stat, v); continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep});
+      const sign=e>=75 && e<=77? 1 : -1;
+      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb});
     }
   },
   roll(lo, hi){
@@ -747,6 +787,12 @@ const WgCombat={
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
   },
+  /** An Absorb's caster side: the amount the target lost, up to the stat's most (r40_combat.md 5). */
+  gain(C, stat, v){
+    if(!C || C.dead || !(v>0)) return;
+    const i=stat==='hp'? 0 : stat==='mp'? 1 : 2, key=stat==='hp'? 'hp' : stat==='mp'? 'mp' : 'fp';
+    C[key]=Math.min(C.max && C.max[i]!=null? +C.max[i] : Infinity, (+C[key]||0)+v);
+  },
   /** Each frame, each effect in force: rolled again and applied x the frame's seconds, the last frame cut to what is left. */
   dotsFrame(S, A, dt){
     if(!A.dots || !A.dots.length) return;
@@ -754,7 +800,10 @@ const WgCombat={
       const t=Math.min(dt, x.left); x.left-=t;
       // A Resist or Weakness: in the slot while it runs, taken back exactly at its end.
       if(x.slot!=null){ if(x.left<=0){ A._rs[x.slot]-=x.v; A.dots.splice(A.dots.indexOf(x), 1); } continue; }
-      if(t>0 && !A.dead){ const v=x.sign*this.roll(x.lo, x.hi)*(x.keep==null? 1 : x.keep)*t; if(Math.abs(v)>=0.001) this.statChange(S, x.by, A, x.stat, v); }
+      if(t>0 && !A.dead){
+        const v=x.sign*this.roll(x.lo, x.hi)*(x.keep==null? 1 : x.keep)*t;
+        if(Math.abs(v)>=0.001){ this.statChange(S, x.by, A, x.stat, v); if(x.absorb) this.gain(x.absorb, x.stat, -v); }
+      }
       if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);
     }
   },

@@ -1,0 +1,25 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x00558bc0	FUN_00558bc0	ScanForReactionTargets	high	Periodic (1.0 s + offset) per-actor scan: runs the reaction chooser against the player and every active actor not in my group; applies greet, fight, confront or avoid result
+/Morrowind.Original.exe	0x00530750	FUN_00530750	ChooseReactionToOtherActor	high	Range 7168 and same-cell gate, then greet/fight/crime-confront/avoid scores; returns 1 greet 2 fight 3 confront 4 avoid and sets target+best score
+/Morrowind.Original.exe	0x00530df0	FUN_00530df0	ComputeGreetingScore	high	Hello-distance greeting score for the player as target (already so named in /Morrowind.exe)
+/Morrowind.Original.exe	0x00531870	FUN_00531870	ComputeBountyConfrontScore	high	Alarm stat plus 0.1 x bounty, needs bounty >= iCrimeThreshold, player target only
+/Morrowind.Original.exe	0x00531980	FUN_00531980	ConfrontPlayerOverBounty	high	Bounty >= 1000 starts a fight (AddHostilityBetweenGroups) else puts self on the player's enemy list and sets mode 9 (arrest approach); non-player target sets idle flag
+/Morrowind.Original.exe	0x00531d70	GUESS_ComputeAvoidFightScore	ComputeAvoidFightersScore	high	100 when a non-allied actor in combat is within 640 and I am idle and not in combat
+/Morrowind.Original.exe	0x00538d60	FUN_00538d60	ComputeFleeScore	high	Flee stat/health/distance flee score (named so in /Morrowind.exe, still FUN_ here)
+/Morrowind.Original.exe	0x0053add0	FUN_0053add0	DistanceBetweenActorsMinusHalfHeights	high	Centre distance (vertical gap removed when param 3 is 0) minus half of each body height; FLT_MAX if cells differ
+/Morrowind.Original.exe	0x0053adb0	FUN_0053adb0	GetVerticalGapBetweenPoints	medium	Vertical separation subtracted from distance for flying/swimming actors in the fight score
+/Morrowind.Original.exe	0x00530040	FUN_00530040	StartPathTravelToPoint	medium	Builds the path object (+0x1bc) to a point and sets AI mode 6; falls back via ClearPathTravel on failure
+/Morrowind.Original.exe	0x00530390	FUN_00530390	ClearPathTravelAndRestoreMode	medium	Frees the path object, restores mode 3 (combat) or 9 or 0xff depending on enemy validity
+/Morrowind.Original.exe	0x00547e30	FUN_00547e30	StepTowardPointWithStuckRecovery	medium	Moves an actor toward a point with escalating stuck states (+0x226) driven by the 1.0 s timer; used by avoid, flee, state machine
+/Morrowind.Original.exe	0x0053a460	FUN_0053a460	PollPeriodicTimer	high	Adds frame time to the timer with the given interval in the set and returns 1 once per interval
+/Morrowind.Original.exe	0x0053a200	FUN_0053a200	ConstructPeriodicTimerSet	high	Static-init of the global timer set at 0x7cfb20: intervals 5.0 s, 3.0 s (combat re-decide), 1.0 s (stuck-step)
+/Morrowind.Original.exe	0x0056f250	FUN_0056f250	ActorRegistryBeginFrame	high	Per-frame head of the active-actor registry: writes the 3-second re-decide pulse byte (+0x19), reaps dead handles
+/Morrowind.Original.exe	0x00571190	FUN_00571190	ActorRegistryRebuildActiveSet	medium	Rebuilds the up-to-500 active actor set from the list by distance and package state
+/Morrowind.Original.exe	0x00571510	FUN_00571510	SetActorRegistryActiveDistance	medium	Stores fraction x 6000 + 1000 at +0x82c
+/Morrowind.Original.exe	0x005704b0	FUN_005704b0	CollectNpcsWithinAlarmRadius	high	Adds every active non-creature actor within fAlarmRadius (same cell) of an actor to a list (witnesses)
+/Morrowind.Original.exe	0x00570440	FUN_00570440	IsWithinDistanceSameCell	high	True when two actors are in the same cell and within the given distance
+/Morrowind.Original.exe	0x00570960	GUESS_DoesVictimNoticeAttacker	ActorNoticesOtherActor	medium	Same cell, line of sight, then sneak-detection roll; clears flag bits 29-30
+/Morrowind.Original.exe	0x00524e40	FUN_00524e40	ChooseNpcLightToEquip	high	NPC light equip step (named GUESS_ChooseNpcLightToEquip in /Morrowind.exe), run right after the scan
+/Morrowind.Original.exe	0x00561a20	FUN_00561a20	StopActorMovement	medium	Clears movement flags/velocity; used after every combat stop and flee stop
+/Morrowind.Original.exe	0x0052fa00	FUN_0052fa00	PathTowardTargetWithoutSight	low	RunCombatTick branch when the line-of-sight test fails in modes other than 6/7 (not read)
+/Morrowind.Original.exe	0x0054a120	FUN_0054a120	DrinkReadiedPotion	low	Mode 9/10 action in RunCombatTick (not read)

@@ -670,3 +670,8 @@ The Construction Set writes a one-byte ZNAM (value 0) in a reference it marks "i
 before DATA or DELE. Its own loader and Morrowind.exe's both disable the reference when they meet the tag (the byte
 is read and not used). The reader refused it as unexpected, so a cell the CS saved with such a reference failed to
 load. It is now `Reference::disabled`, read and written back in the CS's place.
+
+## 0036 tes3: a cell reference says it starts disabled
+
+`CellRef::disabled`, filled from the reference's ZNAM (0035) in `from_typed` and false by default, so the world's
+reference carries the state and a viewer can leave the reference undrawn until a script enables it, as the game does.

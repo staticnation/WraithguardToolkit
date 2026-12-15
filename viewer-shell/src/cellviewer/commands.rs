@@ -1263,7 +1263,8 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             .map(|k| viewcore::refkey::key_text(&k))
             .unwrap_or_default();
         let row = refs.len();
-        let mut flags = 0u64;
+        // 8: the reference starts disabled (its ZNAM; the page hides it unless that is switched off).
+        let mut flags = if r.disabled { 8u64 } else { 0 };
         let mut moved = 0.0;
         /* Wraithguard: for reviewing a cell's conflicts - how this reference relates to the
            plugin under review, every plugin that supplied a version of it, and how far the

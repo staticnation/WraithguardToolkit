@@ -37,7 +37,9 @@ none) and 16 `confirmed` rows (name already in place); `/Morrowind.Original.exe`
 no plate comment yet (the comment endpoint was not reachable in that pass; text is in r39_plates.tsv). The r40 naming pass (2026-12-14) added 402 rows
 (224 in the CS, 108 in `/Morrowind.exe`, 70 in `/Morrowind.Original.exe`, 5 of them created there: the Absorb
 handlers at 0x4627f0-0x462cc0); a row that met a real name already in place kept it (`kept`). The r41 pass added 25 more
-(17 CS, 7 `/Morrowind.exe`, 1 `/Morrowind.Original.exe`). Search and
+(17 CS, 7 `/Morrowind.exe`, 1 `/Morrowind.Original.exe`). The r42 pass 333 (302 `/Morrowind.Original.exe`, 31 CS,
+four of them correcting older CS names: 0x435b80 and 0x4360a0 are the Use Info dialog, 0x43b6f0 the Bad Land list,
+0x451320 the Object Window). Where an address appears twice in `names.tsv`, the later row is its name now. Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task

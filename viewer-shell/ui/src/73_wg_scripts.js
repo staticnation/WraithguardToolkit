@@ -40,7 +40,7 @@ const WgScripts={
   _liveWant:new Set(),   // keys of statics/activators to draw live (`liveWanted`)
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
-  disabled:new Set(), deleted:new Set(), moved:new Map(), placed:[], _placeN:0,
+  disabled:new Set(), _seeded:new Set(), deleted:new Set(), moved:new Map(), placed:[], _placeN:0,
   // The animation group a script plays on an object (PlayGroup, LoopGroup, openmw.animation),
   // by ref key: {group, loops, speed, at (the renderer's clock when it began), t0, ends}.
   anims:new Map(), _groups:new Map(),
@@ -621,7 +621,7 @@ const WgScripts={
     const did=(what)=>this.say(ctx.run.script, 'do', what+(t && t.id && t!==ctx.self? ' ('+t.id+')' : ''));
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
-      case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
+      case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
       case 'setdelete': if(t && t.key && this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete'); } return;
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
       // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume.
@@ -1469,6 +1469,17 @@ const WgScripts={
 
   /* ---- what the scene shows ------------------------------------------------------------ */
 
+  /** A cell's initially disabled references (their ZNAM) start disabled, once each: GetDisabled says 1 and Enable
+   *  shows them, as in the game. Not when Preview > Scene > "Hide initially disabled" is off. */
+  seedDisabled(rec){
+    if(!rec || !rec.refs || (typeof hideStartsDisabled==='function' && !hideStartsDisabled())) return;
+    for(const r of rec.refs) if(r.startsDisabled && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }
+  },
+  /** The switch turned off: what only started disabled is shown again (a script's Disable stays). */
+  unseedDisabled(){
+    for(const k of this._seeded) this.disabled.delete(k);
+    this._seeded.clear();
+  },
   /** A cell as the scripts leave it (17_cell.js `live`): disabled references out, moved
    *  ones where the scripts put them, placed ones in the cell they were placed in. */
   overlay(rec){
@@ -2360,7 +2371,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
-    this.disabled.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

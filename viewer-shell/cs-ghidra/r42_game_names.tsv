@@ -1,0 +1,280 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x00401250	FUN_00401250	StatSetCurrentValue	high	stat object setter: writes current value at +8, optionally clamped to 0..max(+4)
+/Morrowind.Original.exe	0x00401db0	FUN_00401db0	OpenSoundFile	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00404630	FUN_00404630	NiObjectDecRef	high	decrements the refcount at +4 and calls the virtual deleting dtor at zero (NetImmerse smart-pointer release, this form)
+/Morrowind.Original.exe	0x004046b0	FUN_004046b0	GUESS_ConstructCameraWrapper	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00404960	FUN_00404960	BuildCameraFrustum	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00404a30	FUN_00404a30	GUESS_BuildCameraFrustumVariant	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004057e0	FUN_004057e0	Vec3Set	high	sets three dwords at this (x,y,z); 690 callers
+/Morrowind.Original.exe	0x004083d0	FUN_004083d0	GUESS_LoadNifMeshRoot	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00408b30	FUN_00408b30	StubReturnZero	high	empty stub returning 0 (663 callers; used as default virtual slot)
+/Morrowind.Original.exe	0x0040a7e0	FUN_0040a7e0	Vec3Copy	high	copies three dwords from the argument to this; 507 callers
+/Morrowind.Original.exe	0x0040a880	FUN_0040a880	SmartPtrRelease	high	same as NiObjectDecRef but takes a pointer-to-pointer and tests for null first
+/Morrowind.Original.exe	0x0040b500	FUN_0040b500	GUESS_LayoutHyperlinkedText	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040cde0	FUN_0040cde0	StubNoOp	high	empty stub (218 callers; default virtual slot)
+/Morrowind.Original.exe	0x0040dac0	FUN_0040dac0	GUESS_ReadGeneralIniSettings	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040e920	FUN_0040e920	InitWorldGlobals	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (54 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0040f610	FUN_0040f610	RunGlobalScriptsAndAdvanceWorld	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (4 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0040f930	FUN_0040f930	GetGameSettingInt	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040f950	FUN_0040f950	GetGameSettingFloat	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040f970	FUN_0040f970	ShowFormattedGameMessage	medium	vsprintf into 260-byte buffer, newlines to spaces, forwards to the message display only when the menu object (0x595370) exists
+/Morrowind.Original.exe	0x0040fa30	FUN_0040fa30	GUESS_FindGlobalScriptEntry	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (10 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0040fa80	FUN_0040fa80	GUESS_AppendGlobalScript	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040fb00	FUN_0040fb00	GUESS_RemoveGlobalScript	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040fbe0	FUN_0040fbe0	RunGlobalScriptList	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0040ff20	FUN_0040ff20	GetPlayerFromWorld	medium	returns the player object via world+0x5c (null if none); 1739 callers, used as "the player" in AI target code
+/Morrowind.Original.exe	0x0040ff50	FUN_0040ff50	GUESS_AdvanceGameDate	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (29 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004100d0	FUN_004100d0	UpdateSkyAndWeatherPerFrame	high	calls ComputeSkyColor/AmbientColor/SunColor/UpdateSunPosition/ComputeStarAlpha/ComputeLandFogDepth/fog update in one frame step; caller RunMainFrame
+/Morrowind.Original.exe	0x00410b00	FUN_00410b00	GUESS_FindAnimationNodeInList	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (27 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00411000	FUN_00411000	GUESS_GetDaysBeforeMonth	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00411050	FUN_00411050	GUESS_GetItemInventorySoundName	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (134 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00417880	FUN_00417880	GUESS_SetupInventoryCamera	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (50 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0041a070	FUN_0041a070	GUESS_LoadStartingCell	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0041aaf0	FUN_0041aaf0	RunMainFrame	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (56 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00429f90	FUN_00429f90	GUESS_FilterDisplayModes	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (2 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00431fc0	FUN_00431fc0	BuildJournalQuestIndex	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00439f60	FUN_00439f60	ConstructWeatherManager	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0043d890	FUN_0043d890	BuildSunDiscGeometry	medium	builds the sun disc node during weather-manager construction (r23); sole caller ConstructWeatherManager
+/Morrowind.Original.exe	0x0043e000	FUN_0043e000	ComputeSkyColor	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0043ec20	FUN_0043ec20	BlendWeatherSkyColors	medium	blends two weather colour sets by transition progress (+0x170 over the transition-duration float) into the sky nodes
+/Morrowind.Original.exe	0x0043ef80	FUN_0043ef80	ComputeAmbientColor	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0043f5f0	FUN_0043f5f0	ComputeSunColor	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0043ff80	FUN_0043ff80	UpdateSunPosition	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00440940	FUN_00440940	ComputeStarAlpha	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00440af0	FUN_00440af0	UpdateCameraUnderwaterState	medium	toggles the camera-underwater flag (+0x199) by camera height vs water level; starts/stops underwater sound; called from sky update
+/Morrowind.Original.exe	0x00440c80	FUN_00440c80	UpdateWeatherFog	medium	per-frame fog depth into the fog property (r23); sole caller UpdateSkyAndWeatherPerFrame
+/Morrowind.Original.exe	0x004415e0	FUN_004415e0	EnterCellSelectWeather	medium	on cell entry builds weather state, loads moon texture (string "Weather %s texture not found" / mooncircle_full_M.tga), resets time-of-day accumulators
+/Morrowind.Original.exe	0x00441990	FUN_00441990	WeatherTimeStep	low	advances the weather clock accumulator (+0x174, step +0x16c) with 24-hour wrap and day counter; returns whether a step happened
+/Morrowind.Original.exe	0x00442570	FUN_00442570	ComputeSunGlareFaderStrength	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00442610	FUN_00442610	ComputeUnderwaterColor	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00443290	FUN_00443290	BlendWeatherSunDiscColor	medium	weather blend for the sun disc sunset colour (r23); caller ComputeSunColor
+/Morrowind.Original.exe	0x00443fb0	FUN_00443fb0	ComputeLandFogDepth	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00444250	FUN_00444250	ComputeUnderwaterFogAmount	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00446320	FUN_00446320	GUESS_ConstructWeatherRecord	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00453630	FUN_00453630	UpdateFrameTimer	high	stores timeGetTime and dt=(now-prev)*0.001 (clamped when above 0.2); called at top of RunGlobalScriptsAndAdvanceWorld (r22)
+/Morrowind.Original.exe	0x00454a60	FUN_00454a60	CreateActiveSpell	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (44 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00454df0	FUN_00454df0	RemoveItemConstantEnchantEffects	medium	removes the active effects a constant-enchant item gave; callers UnequipItem and RemoveConstantEnchantEffects (r37)
+/Morrowind.Original.exe	0x00455290	FUN_00455290	GUESS_UpdateActiveSpellList	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (5 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004553b0	FUN_004553b0	GUESS_GetActiveSpellByHandle	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004555b0	FUN_004555b0	FindMatchingActiveSpellOnTarget	medium	walks the target active spells for one with the same source/item/caster (r30); callers 0x454f90 and 0x516d90
+/Morrowind.Original.exe	0x00455610	FUN_00455610	ClearPackagesTargetingActor	medium	marks other AI packages that point at this actor when it falls (r39); callers include ResolveKnockdownAndKillAftermath
+/Morrowind.Original.exe	0x00455880	FUN_00455880	GUESS_RemoveActiveEffectById	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0045cef0	FUN_0045cef0	GUESS_CleanUpOnCellLeave	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (6 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00460e70	FUN_00460e70	ApplySanctuaryEffect	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (4 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00461800	FUN_00461800	GUESS_ApplyCalmEffectA	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004619e0	FUN_004619e0	GUESS_ApplyCalmEffectB	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00461cc0	FUN_00461cc0	GUESS_ApplyDispelEffect	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (16 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00461ec0	FUN_00461ec0	GUESS_ApplyRestoreAttributeEffectB	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (8 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00462180	FUN_00462180	GUESS_ApplyFortifyAttributeEffect	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00462530	FUN_00462530	GUESS_ApplyAbsorbEffects	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (127 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0046ba30	FUN_0046ba30	GUESS_ProcessAnimationRootMotion	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0046bb50	FUN_0046bb50	SplitSkeletonBodyParts	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (55 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0046bd50	FUN_0046bd50	ExtractRootMotionTrack	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0046c710	FUN_0046c710	ResolveFootstepSounds	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0046c860	FUN_0046c860	UpdateActorAnimation	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0046f4e0	FUN_0046f4e0	PlayAnimationSoundEvent	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (35 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0046f910	FUN_0046f910	UpdateHeadTracking	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (19 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00470a50	FUN_00470a50	ActorHasAnimGroup	medium	bool test whether the actor model has a given animation group (e.g. ThrowWeapon); 12 callers in anim and combat
+/Morrowind.Original.exe	0x00470a70	FUN_00470a70	GetActorAnimKeyTime	medium	float time of a text key within an animation group; draw/attack/cast key times (r39_wear)
+/Morrowind.Original.exe	0x00470df0	FUN_00470df0	GUESS_StartAnimationGroup	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00476e20	FUN_00476e20	GUESS_LogMeshLoadFailure	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (21 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00477400	FUN_00477400	GUESS_LogGameWarningMessage	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (21 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00478620	FUN_00478620	GUESS_ConvertInfixToPostfixRuntime	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (154 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004790e0	FUN_004790e0	GUESS_EvaluateScriptExpression	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0047a600	FUN_0047a600	RegisterGameArchives	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0047a960	FUN_0047a960	ResolveGameFilePath	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0047d0c0	FUN_0047d0c0	GUESS_LoadMeshFile	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0047d640	FUN_0047d640	DoesGameFileExist	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0048a2d0	FUN_0048a2d0	GUESS_SetFogDepth	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0048a560	FUN_0048a560	GUESS_UpdateNearWaterAmbientSound	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (91 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0048ac30	FUN_0048ac30	RunObjectScripts	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (23 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0048b000	FUN_0048b000	UpdateSoundManager	high	sound manager per-frame update; writes playback fraction for voice entries (r37); called from RunMainFrame
+/Morrowind.Original.exe	0x0048c0d0	FUN_0048c0d0	RemoveSoundsForReference	medium	drops sounds bound to a reference (trace string "TES RemoveSound"); StopSound script and unequip callers
+/Morrowind.Original.exe	0x0048c2b0	FUN_0048c2b0	AddTmpSound	high	files a one-shot sound on the TES temp list (also Say voice); callers SayActorVoiceLine and UpdateSoundManager
+/Morrowind.Original.exe	0x0048cfb0	FUN_0048cfb0	GUESS_RunConsoleCreateMapsCommand	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004927f0	FUN_004927f0	GUESS_ConstructAnimationGroupRecord	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00492c70	FUN_00492c70	SetAnimationGroupFrame	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004936a0	FUN_004936a0	GUESS_FindFileInArchives	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00493730	FUN_00493730	GUESS_RegisterArchiveFile	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00493dd0	FUN_00493dd0	DisableArchiveEntriesWithNewerLooseFiles	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004957f0	FUN_004957f0	ObjectAddItemToInventory	medium	base-object virtual (+0x150) used by AddItem script command; forwards to the inventory add (r22); no direct callers
+/Morrowind.Original.exe	0x00496e60	FUN_00496e60	FindEquippedArmorForSlot	medium	returns the worn armor piece for an armor slot; used by shield-slot sync and armor rating
+/Morrowind.Original.exe	0x00496eb0	FUN_00496eb0	GUESS_GetClassSkillCategory	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (13 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00497bc0	FUN_00497bc0	InventoryAddSingleItem	medium	adds one item entry to an inventory; callers include arrow-stuck-in-victim path
+/Morrowind.Original.exe	0x00497cd0	FUN_00497cd0	InventoryAddItem	high	core inventory add with signed-count stack marker (r22)
+/Morrowind.Original.exe	0x00499550	FUN_00499550	InventoryRemoveItem	high	core inventory remove; callers ConsumeAmmoAfterShot, barter, container menus
+/Morrowind.Original.exe	0x0049a080	FUN_0049a080	ComputeInventoryBurden	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0049a4c0	FUN_0049a4c0	GUESS_RunOwnedItemScripts	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004a0f30	FUN_004a0f30	GUESS_ClassifyArmorWeightClass	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004a0fd0	FUN_004a0fd0	GUESS_ComputeArmorPieceRatingAlt	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004a60b0	FUN_004a60b0	LoadLockpickRecordA	low	one of the two lockpick/probe record loaders (vtable only; weapon data at +0x54 layout differs, r39 settle)
+/Morrowind.Original.exe	0x004a6b70	FUN_004a6b70	LoadProbeRecordB	low	the other of the lockpick/probe record loaders (vtable only)
+/Morrowind.Original.exe	0x004a7920	FUN_004a7920	LoadRaceRecord	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004a7ea0	FUN_004a7ea0	GUESS_GetRaceHeightForSex	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004a7ec0	FUN_004a7ec0	GetRaceWeightForSex	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ad6c0	FUN_004ad6c0	GetFactionReactionValue	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ad720	FUN_004ad720	SetFactionReactionValue	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ad7c0	FUN_004ad7c0	ModFactionReactionValue	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ae7a0	FUN_004ae7a0	GUESS_ConstructInfoRecord	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004aebb0	FUN_004aebb0	ReadInfoConditionSlots	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004aff10	FUN_004aff10	UpdateExistingInfoInTopic	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b0190	FUN_004b0190	TestInfoConditions	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (25 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004b1b80	FUN_004b1b80	GetInfoResponseText	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b1e40	FUN_004b1e40	GUESS_RunInfoResultScript	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004b1fc0	FUN_004b1fc0	MarkResponseHyperlinks	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b2840	FUN_004b2840	InsertNewInfoInTopic	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b2920	FUN_004b2920	FindInfoInTopicById	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b29e0	FUN_004b29e0	PickDialogueResponse	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b2c00	FUN_004b2c00	GetVoiceTopicByIndex	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b2f00	FUN_004b2f00	GUESS_BuildKnownTopicList	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b2f80	FUN_004b2f80	GUESS_AddJournalEntryForTopic	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b6880	FUN_004b6880	ReadChunkData	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004b6ba0	FUN_004b6ba0	WriteChunk	high	writes an 8-byte subrecord header plus body, error string "Write Error in TES file"; add len+8 to running size
+/Morrowind.Original.exe	0x004b8f50	FUN_004b8f50	FindBaseObjectById	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ba570	FUN_004ba570	GetSkillById	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ba8d0	FUN_004ba8d0	GUESS_FindTopicByName	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ba9b0	FUN_004ba9b0	FindInteriorCellByName	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004bd670	FUN_004bd670	GUESS_LoadPluginRecordByTag	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004c2720	FUN_004c2720	GetBaseAnimFileName	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004c2760	FUN_004c2760	GUESS_GetBaseAnimSlot	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004c2790	FUN_004c2790	GUESS_ApplyBaseAnimSlot	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004c27c0	FUN_004c27c0	LoadBaseAnimFiles	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004c30f0	FUN_004c30f0	ParseAnimationTextKeys	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004c54c0	FUN_004c54c0	GUESS_InitLoadedWorldState	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ca3c0	FUN_004ca3c0	BuildLandIndexBuffer	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ca9e0	FUN_004ca9e0	QueryTerrainHeightAtPosition	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004caf40	FUN_004caf40	LoadLandCellLayers	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004cbdf0	FUN_004cbdf0	InitLandArraysFromTemplate	medium	fills LAND vertex arrays from templates before VHGT/VNML/VCLR (r23); caller 0x4133a0
+/Morrowind.Original.exe	0x004cc490	FUN_004cc490	BuildLandCellMesh	medium	builds terrain geometry for one cell from its own arrays; no neighbour access (r23)
+/Morrowind.Original.exe	0x004cead0	FUN_004cead0	GUESS_LoadLandWorldMapLayer	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004d0bd0	FUN_004d0bd0	PickLeveledListEntry	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004d51b0	FUN_004d51b0	AdjustForLoaderThread	medium	adds 0x1400 to the argument when called from the cell-loader thread (thread id at world+0xb4fc)
+/Morrowind.Original.exe	0x004d5df0	FUN_004d5df0	PickNpcAnimationFileName	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004d6350	FUN_004d6350	LoadNpcRecord	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004d9e10	FUN_004d9e10	GUESS_ChooseBodyPartModelForActor	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (26 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004da330	FUN_004da330	ComputeNpcDisposition	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004dc610	FUN_004dc610	ResolveMovedReferences	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004dcbb0	FUN_004dcbb0	LoadCellRecord	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (67 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004de0a0	FUN_004de0a0	GUESS_LoadCellRecordVariantA	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e0ab0	FUN_004e0ab0	GUESS_LoadCellRecordVariantB	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (14 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004e0e60	FUN_004e0e60	GUESS_SaveCellRecord	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e2280	FUN_004e2280	GUESS_ApplyUnderwaterFog	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e4a10	FUN_004e4a10	ClearReferenceExtraData	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e5a40	FUN_004e5a40	MarkReferenceModified	medium	reference virtual (+0x14): sets the modified bit and the owning cell modified bit (r22); vtable only
+/Morrowind.Original.exe	0x004e6220	FUN_004e6220	ApplyNpcBaseAnimation	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e7050	FUN_004e7050	GUESS_CreateReferenceScriptInstance	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004e7170	FUN_004e7170	GUESS_RunReferenceScript	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004eba00	FUN_004eba00	DetachReference3D	medium	detaches the 3D attachment of a reference (Disable path); callers include DispatchScriptFunctionOpcode
+/Morrowind.Original.exe	0x004eec70	FUN_004eec70	SetFormDeletedFlag	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004f0ea0	FUN_004f0ea0	SetReferenceScale	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004f0ff0	FUN_004f0ff0	GUESS_FindLoadedReferenceById	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004f2490	FUN_004f2490	LoadWeaponRecord	medium	weapon record loader (vtable only), data at +0x54 (r39 settle)
+/Morrowind.Original.exe	0x004f7350	FUN_004f7350	CompileDialogueResultScript	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004fc900	FUN_004fc900	GUESS_BindRemoteScriptVariable	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004fd9c0	FUN_004fd9c0	GUESS_DisableScriptAfterError	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004fdb00	FUN_004fdb00	GUESS_BindScriptOperands	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (15 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004ff9d0	FUN_004ff9d0	GUESS_ReloadScriptHeader	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (19 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x004ffb90	FUN_004ffb90	GUESS_ReadLocalShortVariable	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ffc00	FUN_004ffc00	GUESS_ReadLocalLongVariable	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ffc70	FUN_004ffc70	GUESS_ReadLocalFloatVariable	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x004ffcc0	FUN_004ffcc0	EvaluateScriptCondition	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (121 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00500510	FUN_00500510	ReadScriptStatementOperands	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (20 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005028a0	FUN_005028a0	ExecuteScriptStatements	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (165 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00505770	FUN_00505770	DispatchScriptFunctionOpcode	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (855 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0050e3b0	FUN_0050e3b0	GetReferenceDisabledFlag	medium	tiny getter used by GetDisabled for references; sole caller the opcode dispatcher
+/Morrowind.Original.exe	0x0050e5a0	FUN_0050e5a0	RunResultScript	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0050f630	FUN_0050f630	GetActorTargetReference	medium	tiny getter: current target object ref for GetTarget script command
+/Morrowind.Original.exe	0x0050f8b0	FUN_0050f8b0	SetJournalIndexForTopic	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0050fc20	FUN_0050fc20	GUESS_GetActiveSpellSourceId	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005122c0	FUN_005122c0	ConstructActiveSpell	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005165b0	FUN_005165b0	SpawnSpellProjectile	medium	spawns the bolt projectile for a Target-range spell; caller UpdateActiveSpell
+/Morrowind.Original.exe	0x00516d90	FUN_00516d90	ApplySpellEffectsToTarget	high	applies the effects of an active spell to one target (r30); callers UpdateActiveSpell, touch and projectile impact
+/Morrowind.Original.exe	0x005175c0	FUN_005175c0	ApplySpellOnProjectileImpact	medium	Target-range impact resolver; callers MobileProjectile contact functions
+/Morrowind.Original.exe	0x00517b40	FUN_00517b40	ResolveTouchSpell	medium	Touch-range resolver; caller UpdateActiveSpell
+/Morrowind.Original.exe	0x0051bb30	FUN_0051bb30	GUESS_ConstructWaterPlane	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (64 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0051d790	FUN_0051d790	BuildWaterPlaneNode	medium	water plane node build; caller ConstructWaterPlane (r23)
+/Morrowind.Original.exe	0x0051e240	FUN_0051e240	BuildWaterTiles	medium	water tile grid build; caller ConstructWaterPlane (r23)
+/Morrowind.Original.exe	0x0051f970	FUN_0051f970	ConstructActorBase	medium	base actor constructor; called by ConstructNpcActor
+/Morrowind.Original.exe	0x00524d00	FUN_00524d00	IsActorInDarkness	medium	light-level test used before choosing to equip a light (r30); caller ChooseNpcLightToEquip
+/Morrowind.Original.exe	0x00524e40	FUN_00524e40	ChooseNpcLightToEquip	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (14 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005266d0	FUN_005266d0	GUESS_TurnActorAwayFromPoint	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005268f0	FUN_005268f0	TurnActorTowardPoint	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00526f30	FUN_00526f30	GetSneakBootWeight	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (146 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00527050	FUN_00527050	ComputeRunSpeed	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005270b0	FUN_005270b0	ComputeSwimSpeed	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00527130	FUN_00527130	ComputeSwimRunSpeed	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005271f0	FUN_005271f0	ComputeFlySpeed	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005279e0	FUN_005279e0	ComputeBlockFatigueCost	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00527a60	FUN_00527a60	GUESS_ApplyJumpFatigueCost	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00527ac0	FUN_00527ac0	GetMovementGroupStanceOffset	medium	adds 0/15/30/45/60 to movement and jump groups by weapon stance (r38_anim); caller SelectMovementGroup
+/Morrowind.Original.exe	0x00527b40	FUN_00527b40	GetIdleGroupStanceOffset	medium	same idea for idle groups 0/9/10/11/12 (r38_anim); caller 0x53ded0
+/Morrowind.Original.exe	0x00527bc0	FUN_00527bc0	RecomputeActorCapacity	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (24 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00527dc0	FUN_00527dc0	AttachReadiedAmmoNode	low	uses Weapon Bone / ArrowBone nodes for readied projectile (r38_anim, mesh attach not read)
+/Morrowind.Original.exe	0x00528630	FUN_00528630	CanActorPathToTarget	medium	pathability test for non-flying targets used by IsValidEnemy (r38_ai)
+/Morrowind.Original.exe	0x00528f80	FUN_00528f80	SayActorVoiceLine	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00529260	FUN_00529260	PickGreetingResponse	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00529540	FUN_00529540	GUESS_IsActorInWater	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00529d10	FUN_00529d10	GUESS_ComputeLuckModifiedChance	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (3 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052aa50	FUN_0052aa50	GUESS_ApplyMercantileToPrice	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (31 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052afd0	FUN_0052afd0	GUESS_RollPickpocketSuccess	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (122 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052b220	FUN_0052b220	GUESS_StartActorSpellCast	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0052b3c0	FUN_0052b3c0	GetActorSpellList	medium	returns the actor spell list; 8 callers (r39_spells)
+/Morrowind.Original.exe	0x0052b970	FUN_0052b970	GUESS_ClampActorMagickaFatigueToMax	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (79 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052c010	FUN_0052c010	GUESS_TestActivateActorTarget	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (18 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052c770	FUN_0052c770	EquipNpcLight	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (2 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0052f790	FUN_0052f790	GUESS_SetActorSpellTarget	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0052fa00	FUN_0052fa00	ChaseOrPathTowardTarget	medium	search/path toward target step in combat tick (r38_ai)
+/Morrowind.Original.exe	0x00530750	FUN_00530750	CheckOtherActorAwareness	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00530a20	FUN_00530a20	ComputeFightScoreAgainstTarget	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (18 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00530df0	FUN_00530df0	ComputeGreetingScore	high	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (2 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00530fb0	FUN_00530fb0	ReactToWitnessedCrime	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00531870	FUN_00531870	ComputeGuardCrimeScore	medium	guard/crime score vs the player; called by CheckOtherActorAwareness (r38_start)
+/Morrowind.Original.exe	0x00531c30	FUN_00531c30	ResetActorMovementAndPackage	low	movement/package reset applied when allies merge (r40_combat, M-L)
+/Morrowind.Original.exe	0x005330a0	FUN_005330a0	SetAiGoalPoint	low	stores a goal position into the AI controller (r40_combat)
+/Morrowind.Original.exe	0x00533be0	FUN_00533be0	PickWanderIdle	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00533f10	FUN_00533f10	UpdateWanderTick	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005357e0	FUN_005357e0	GUESS_IsFollowPackageTargetUsable	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (14 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00535a20	FUN_00535a20	SetChaseGoalToTarget	low	stores the chase target position as goal (r40_combat); no direct callers
+/Morrowind.Original.exe	0x00538d60	FUN_00538d60	ComputeFleeScore	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0053add0	FUN_0053add0	ComputeDistanceMinusExtents	medium	2D/3D distance minus half body extents; used for reach and approach tests
+/Morrowind.Original.exe	0x0053ded0	FUN_0053ded0	ChooseIdleGroup	medium	picks the idle animation group (sneak, swim, spell, crossbow, Idle..Idle9) per r38_anim; callers include RunActorStateMachine and SelectMovementGroup
+/Morrowind.Original.exe	0x0053e1a0	FUN_0053e1a0	ComputeActorMoveSpeed	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0053ec70	FUN_0053ec70	ComputeApproachThrottle	low	throttle 0.7..1.0 for walking forward within reach (r38_ai); caller ApproachTarget
+/Morrowind.Original.exe	0x0053ef10	FUN_0053ef10	TurnTowardBearing	medium	turns actor toward a bearing each tick (r38_ai); caller FaceCombatTarget
+/Morrowind.Original.exe	0x00542570	FUN_00542570	GUESS_UpdatePlayerCameraFov	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (35 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005464e0	FUN_005464e0	SetAiGoalFromPath	low	another goal-point writer (r40_combat)
+/Morrowind.Original.exe	0x00548d20	FUN_00548d20	GUESS_ComputeActorMoveSpeedAlt	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0054a120	FUN_0054a120	IsWeaponAttackClass	low	weapon attack class test called by RunCombatTick (r39_ranged)
+/Morrowind.Original.exe	0x0054ccc0	FUN_0054ccc0	GUESS_InitNpcStatsFromRecord	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0054db80	FUN_0054db80	GUESS_DoesPlayerHaveDisease	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0054dc90	FUN_0054dc90	GUESS_ModifyNpcDispositionModifier	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00554f20	FUN_00554f20	GUESS_CheckAttackAngle	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00558bc0	FUN_00558bc0	ScanForTargets	high	AI scan: awareness/greet/fight/guard scores for each active actor, marks fight target (r38_start); sole caller RunActorStateMachine
+/Morrowind.Original.exe	0x0055ba50	FUN_0055ba50	GUESS_RaisePlayerBountyForCrime	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x00561a20	FUN_00561a20	ResetActorAiAction	medium	tiny reset helper called from 24 AI state functions (idle/avoid/flee/package begin)
+/Morrowind.Original.exe	0x005636a0	FUN_005636a0	ReattachActorAi	medium	re-attaches an actor/projectile reference to AI/placement (Enable path); 13 callers
+/Morrowind.Original.exe	0x00565090	FUN_00565090	RunPackageEvent	low	package event step called by RunActorStateMachine (r39_settle)
+/Morrowind.Original.exe	0x00567040	FUN_00567040	GUESS_LoadSaveGameData	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0056a470	FUN_0056a470	GUESS_TeachTopicToPlayer	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0056a520	FUN_0056a520	GUESS_GetSkillTypeBonus	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x0056b8a0	FUN_0056b8a0	GetPlayerLightBonus	low	returns a player float (+0x5c8) subtracted from ambient in the dark test (r30)
+/Morrowind.Original.exe	0x0056bbe0	FUN_0056bbe0	GUESS_OnPlayerSkillRaised	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (57 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0056f4d0	FUN_0056f4d0	GUESS_UpdateHeadTrackingForNearbyActors	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (4 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00581440	FUN_00581440	MenuGetElementProperty	high	menu element property lookup with error string "Menu Error: Memory pointer corrupt"; walks parent chain
+/Morrowind.Original.exe	0x00581f30	FUN_00581f30	MenuSendEvent	low	menu element event dispatch: updates the stored mode byte, then calls the property handler
+/Morrowind.Original.exe	0x00592db0	FUN_00592db0	GUESS_GetItemOwnershipTooltipState	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (84 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x00595370	FUN_00595370	GUESS_GetDialogueWindow	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005a73d0	FUN_005a73d0	GUESS_StepBarterHaggleAmount	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (128 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005be6c0	FUN_005be6c0	GUESS_RefreshTopicPane	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005beffa	FUN_005beffa	GUESS_ShowServiceRefusal	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005bfee0	FUN_005bfee0	GUESS_ParseChoiceButtonLabels	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005bff00	FUN_005bff00	GUESS_ParseChoiceButtonValues	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005c00d0	FUN_005c00d0	GUESS_AddDialogueMenuButton	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005c0960	FUN_005c0960	GUESS_HandleTopicClick	medium	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005c5490	FUN_005c5490	GUESS_UpdateEnchantingMenuCapacity	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (1 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005cb4b0	FUN_005cb4b0	LoadIconTexture	high	name carried from /Morrowind.exe (same function start and callers)
+/Morrowind.Original.exe	0x005def50	FUN_005def50	GUESS_BarterHaggleRepeatTick	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (70 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x005f90c0	FUN_005f90c0	GUESS_ShowGameMessage	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (64 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0064f5b0	FUN_0064f5b0	GUESS_CreateMovieSurfaces	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (10 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x0064f7c0	FUN_0064f7c0	GUESS_UploadMovieFrameToSurface	medium	name carried from /Morrowind.exe (same function start and callers); bytes differ in the patched build (34 bytes), role unchanged, so read the Original body before relying on details
+/Morrowind.Original.exe	0x006c4460	FUN_006c4460	RegisterInGlobalHashSet	low	inserts a pointer into a global hash set (singleton at DAT_007dde5c); 12969 callers, an RTTI registry

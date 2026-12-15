@@ -93,6 +93,7 @@ const CellWire={
       if(f&1) r.still=true;
       if(f&2) r.gc=1;
       if(f&4) r.door={pos:[x[13],x[14],x[15]], rot:[x[16],x[17],x[18]], cell:x[19]};
+      if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, the CS's "initially disabled" (cs-ghidra/r41_cs.md 4)
       return r;
     });
     d.models={};
@@ -303,7 +304,10 @@ const CellData={
   live(rec){
     const r=(typeof WgEditor==='object' && rec)? WgEditor.overlay(rec) : rec;
     // Wraithguard: and as the running scripts leave it (73_wg_scripts.js).
-    return (typeof WgScripts==='object' && WgScripts.on)? WgScripts.overlay(r) : r;
+    if(typeof WgScripts==='object' && WgScripts.on){ WgScripts.seedDisabled(r); return WgScripts.overlay(r); }
+    // Wraithguard: with no scripts running, an initially disabled reference is left out as the game leaves it, unless
+    // Preview > Scene > "Hide initially disabled" is off.
+    return (r && r.refs && hideStartsDisabled() && r.refs.some(x=>x.startsDisabled))? Object.assign({}, r, {refs:r.refs.filter(x=>!x.startsDisabled)}) : r;
   },
 
   /** Ground height at a cell-local point, on the triangle the game draws.
@@ -340,3 +344,10 @@ const CellData={
      caller left. `heightAt` stays because the camera has to aim at the ground before
      any of that has been asked for. */
 };
+
+/** Wraithguard: whether a reference the Construction Set marked initially disabled (its ZNAM) is left undrawn, as
+ *  the game leaves it until a script enables it: Preview > Scene > "Hide initially disabled", on unless switched off. */
+function hideStartsDisabled(){
+  const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_startdis') : null;
+  return e? !!e.checked : true;
+}

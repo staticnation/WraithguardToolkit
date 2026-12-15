@@ -68,6 +68,12 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r41_cs.md` (R41): the CS's cell writers (both, by a virtual on the cell), the initially disabled reference (ZNAM:
   read by both exes, which corrects r40_cs.md), the Creature, Birthsign, Region and path grid loaders, the dialogue
   export, the object window's search, and where the Editor differs.
+- `r42_fight.md` (R42): what starts a fight between actors (only against the player's side, or by joining an ally's
+  fight; guards' own rules), fleeing, OnPCHitMe, and the 3-second re-decision pulse.
+- `r42_game.md` (R42): how much of `/Morrowind.Original.exe` is named, its subsystem map, and the gaps ranked for the
+  Preview.
+- `r42_cs.md` (R42): the CS's Object Window (tabs, columns, sort, drag, file drop), the Use Info dialog (three older
+  names were wrong), the Region save order and what the Land loader reads eagerly.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

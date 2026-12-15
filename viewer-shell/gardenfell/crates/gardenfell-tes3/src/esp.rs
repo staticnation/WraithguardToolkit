@@ -159,6 +159,9 @@ pub struct CellRef {
     pub rot: [f32; 3],
     pub scale: f32,
     pub deleted: bool,
+    /// Patch 0036: the reference starts disabled (its `ZNAM`, patch 0035): the game does not draw it until a script
+    /// enables it.
+    pub disabled: bool,
     /// Set when the reference carries MVRF: it has been moved to `moved_to`.
     pub moved_to: Option<(i32, i32)>,
     /// Round 18gf: the MVRF that moved it named a different reference than the FRMR that
@@ -203,6 +206,7 @@ impl Default for CellRef {
             rot: [0.0; 3],
             scale: 1.0,
             deleted: false,
+            disabled: false,
             moved_to: None,
             moved_mismatch: false,
             temporary: false,
@@ -231,6 +235,7 @@ impl CellRef {
             rot: r.rotation,
             scale: r.scale.unwrap_or(1.0),
             deleted: r.deleted.unwrap_or(false),
+            disabled: r.disabled,
             moved_to: r.moved_cell,
             moved_mismatch: r.moved_index.is_some_and(|(_, refr)| refr != r.refr_index),
             temporary: r.temporary,

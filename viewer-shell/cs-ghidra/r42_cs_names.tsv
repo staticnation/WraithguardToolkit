@@ -1,0 +1,32 @@
+program	address	current_name	proposed_name	confidence	role
+/TES Construction Set.exe	0x00451320	GUESS_CreateObjectFromFile	HandleObjectWindowMessages	H	Object Window dialog proc (tabs 0x412, list 0x411, menus, drag, drop)
+/TES Construction Set.exe	0x0043b6f0	GUESS_HandleObjectWindowDialogMessages	HandleBadLandCellsDialogMessages	H	Cells with Bad Land list dialog proc
+/TES Construction Set.exe	0x004360a0	GUESS_HandleCellViewDialogMessages	FillUsageDialogLists	H	fills Use Info object and cell lists for a record
+/TES Construction Set.exe	0x00435b80	FUN_00435b80	HandleUsageDialogMessages	H	Use Info dialog proc (lists 0x665, 0x666)
+/TES Construction Set.exe	0x0043ed10	FUN_0043ed10	CompareObjectWindowRows	H	list sort compare; param = header index*2+ascending bit
+/TES Construction Set.exe	0x00441050	FUN_00441050	AddObjectWindowColumnsForType	H	creates the per-tab columns
+/TES Construction Set.exe	0x00442700	FUN_00442700	InsertObjectWindowColumn	M	inserts one header with saved width and format
+/TES Construction Set.exe	0x00442770	FUN_00442770	SaveObjectWindowColumnWidths	M	reads live widths into the saved table by header name
+/TES Construction Set.exe	0x0043c170	FUN_0043c170	RefillObjectWindowTabList	M	clears list, adds columns and every form of the tab
+/TES Construction Set.exe	0x0043c260	FUN_0043c260	AddObjectWindowRow	M	inserts one list item
+/TES Construction Set.exe	0x0043c100	FUN_0043c100	AddFormToObjectWindowTab	M	adds a new form to its tab
+/TES Construction Set.exe	0x0043bf60	FUN_0043bf60	ConstructObjectWindowTab	M	tab object: tag, sort, list
+/TES Construction Set.exe	0x0043bff0	FUN_0043bff0	ReloadObjectWindowTabForms	M	rebuilds the tab's form list from the data handler
+/TES Construction Set.exe	0x0043bf90	FUN_0043bf90	FreeObjectWindowTabList	M	frees the form list
+/TES Construction Set.exe	0x0043ff60	FUN_0043ff60	OpenObjectEditDialogFromRow	H	double-click: edit dialog by type
+/TES Construction Set.exe	0x004404a0	FUN_004404a0	OpenNewObjectDialogForTab	M	menu New: dialog of the tab type
+/TES Construction Set.exe	0x00440630	FUN_00440630	CommitObjectWindowLabelEdit	H	rename in place; offers to create a copy under the new id
+/TES Construction Set.exe	0x00453b70	FUN_00453b70	AddFormToObjectWindow	M	adds form to its tab list and re-sorts
+/TES Construction Set.exe	0x00453ab0	FUN_00453ab0	InsertObjectWindowTabs	H	inserts the 23 tab labels
+/TES Construction Set.exe	0x0043b650	FUN_0043b650	FormatBadLandCellColumn	H	Bad Land list: name and 'x, y' columns
+/TES Construction Set.exe	0x00436c70	FUN_00436c70	CompareUsageObjectRows	H	Use Info objects list sort
+/TES Construction Set.exe	0x0043b1c0	FUN_0043b1c0	HandleDialogueConflictsDialogMessages	M	Dialogue Conflicts list dialog proc
+/TES Construction Set.exe	0x0043a6f0	FUN_0043a6f0	HandleInteriorDoorsReportDialogMessages	M	Interior Doors report list proc
+/TES Construction Set.exe	0x0043ab80	FUN_0043ab80	HandleInteriorDoorsReportDialogMessagesB	L	variant of the Interior Doors report
+/TES Construction Set.exe	0x00495bd0	FUN_00495bd0	SaveRegionRecord	H	REGN save: DELE, NAME, FNAM, WEAT, BNAM, CNAM, SNAM*
+/TES Construction Set.exe	0x00495600	GUESS_SaveRegionRecord	CopyRegionFrom	H	copies another region's fields into this one
+/TES Construction Set.exe	0x005488c0	FUN_005488c0	GetFormId	H	returns form+0x44 id or empty string
+/TES Construction Set.exe	0x004b6980	FUN_004b6980	GetItemUseCount	M	returns form+0x40 (Count column)
+/TES Construction Set.exe	0x004a1370	FUN_004a1370	SetActiveCellAndCenterOnPosition	M	switches render cell and centres camera
+/TES Construction Set.exe	0x004a16c0	FUN_004a16c0	CenterRenderOnPositionInCurrentCell	L	unloads or recentres the active cell
+/TES Construction Set.exe	0x00469b40	FUN_00469b40	RefreshRenderViewAtPosition	L	redraws render window at a position

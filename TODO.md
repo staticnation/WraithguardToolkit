@@ -24,8 +24,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows, spells, wear,
   strafing, draw and sheathe are in; StopCombat ends the actor's and its target's ally groups and a hit makes the two
   groups hostile (followers and the one followed; the player's friendly-fire count and OnPCHitMe are not modeled); the
-  target pick gives the player the fCombatDistance bonus; resistances are in. Next (`r40_combat.md` 7, ranked): the AI's
-  heal and buff choice, Absorb, the arrow lead; NPC-vs-NPC fight
+  target pick gives the player the fCombatDistance bonus; resistances, Absorb (Health, Magicka, Fatigue) and the heal and
+  buff choice are in. Next: the arrow lead (`r40_combat.md` 3); the heal choice's cures, potions, summons and bound items
+  (2.1-2.6); Absorb Attribute and Skill; NPC-vs-NPC fight
   start; OnMurder/OnKnockout flags (r39_settle 7); the constant enchantments' other effects (only their resistances
   are modeled).
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 40, 73, 95, 132,
@@ -36,9 +37,17 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   connect log), never from the exe's bytes (every set of fixes makes a different exe). `r40_mcp_b.md` read about 88 of
   its 158 functions by inference only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66
   (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
-- **Initially disabled references** (`cs-ghidra/r41_cs.md` 4): read and written back (Gardenfell patch 0035). The
-  Preview still draws them: gardenfell-world's reference has no `disabled` (a vendored change, Static to approve), and
-  WgScripts' `disabled` set would start from it (GetDisabled 1, Enable shows it).
+- **Initially disabled references** (`cs-ghidra/r41_cs.md` 4): read, written back and hidden in the Preview (Gardenfell
+  patches 0035, 0036; a Scene switch). The Editor's own reference list does not mark them yet.
+- **Fights between actors** (`cs-ghidra/r42_fight.md`, ranked at its end): the game starts a proximity fight only against
+  the player's side (the player, followers, escorted); others fight by joining an ally's fight or after a hit. The
+  Preview's `startsFight` does not apply that gate. Also: the guards' rules and the bounty path, the 1 s scan with its
+  per-actor offset, flee against the weapon and spell scores (standing at reach x 128; ending past 3000 only out of
+  sight), the 3 s re-decision pulse (which makes the buffs Levitate, Sanctuary, Shield, Chameleon and Invisibility
+  reachable).
+- **The CS's Object Window and Use Info** (`r42_cs.md`): drag from the Object Window, Use Info, file-drop-to-create and
+  the report lists are not in the Editor; check its REGN writer against DELE first and the 33-byte SNAM; check that
+  rename in place makes a copy.
 - **The CS's cell writers** (`r41_cs.md` 3): a cell loaded from a file is written with header flags 0, a DELE after
   NAME when deleted, and only its modified references; check `plugin.rs`'s cell path against that.
 - **The CS's text tables** (`r40_cs.md` 3): Tools-menu import and export of record text tables has no counterpart in

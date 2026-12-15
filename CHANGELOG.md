@@ -150,8 +150,17 @@
   12.6% of the time in reach at 0.75 of the walk; the weapon drawn (Equip Start to Stop, in hand at Equip Attach) on
   first sight of the target while running at it, put away when the fight ends.
 - **The target each step** is the nearest enemy within 4000 units (r39_settle.md 1).
-- Not done from r39 and r40: the spells' heal and buff branch; Absorb; a weapon's lead on a moving target
-  (resistances, StopCombat by ally groups and the groups joining: below).
+- Not done from r39 and r40: a weapon's lead on a moving target (resistances, Absorb, the heal and buff choice,
+  StopCombat by ally groups and the groups joining: below).
+
+### Added (the Preview)
+
+- **Initially disabled references are left out, as the game leaves them** (Gardenfell patch 0036 `CellRef::disabled`;
+  `viewcore` `rawrec`; the cell's reference flag 8; `17_cell.js` `live`, `hideStartsDisabled`; `73_wg_scripts.js`
+  `seedDisabled`; `starts_disabled.test.js`). A reference the Construction Set marked initially disabled (its ZNAM) is
+  not drawn. With the scripts running it starts disabled once: GetDisabled says 1 and Enable shows it. Preview >
+  Scene > **Hide initially disabled** (on by default) draws them like any other when switched off; a script's own
+  Disable stays.
 
 ### Fixed (the Editor)
 
@@ -173,6 +182,14 @@
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
 ### Changed (the Preview's fights)
+
+- **Absorb, and the AI's heal and buff choice** (`92_wg_combat.js` `utilityPick`, `gain`; `resist.test.js`;
+  `cs-ghidra/r40_combat.md` 2, 5). Absorb Health, Magicka and Fatigue take from the target what the caster gains (up to
+  its most), once or every frame for the duration. When an NPC decides how to fight, on a 33% roll and with magicka it
+  first looks for a heal (health or fatigue under half: Absorb, Fortify or Restore) or a counter to a target that has a
+  spell ready (Silence, Reflect, Resist Magicka), the best cost x cast chance it can pay for and does not already have in
+  force; it casts it at any distance it can see, and again every cadence until its magicka runs out, as the unpatched
+  game does. Not modeled: cures for effects on it, potions, summons and bound items.
 
 - **Resistances** (`92_wg_combat.js` `resist`, `resistRoll`; `actor_resists`; `resist.test.js`;
   `cs-ghidra/r40_combat.md` 1). Each actor has the game's resistance slots: its abilities' Resist and Weakness
