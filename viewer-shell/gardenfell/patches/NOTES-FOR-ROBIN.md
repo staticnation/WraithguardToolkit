@@ -675,3 +675,13 @@ load. It is now `Reference::disabled`, read and written back in the CS's place.
 
 `CellRef::disabled`, filled from the reference's ZNAM (0035) in `from_typed` and false by default, so the world's
 reference carries the state and a viewer can leave the reference undrawn until a script enables it, as the game does.
+
+## 0037 world: land textures from the plugin that painted the land only
+
+`ltex_for` fell back down the load order when a plugin painted land with an index it had no LTEX for. Morrowind.exe
+does not: after reading each plugin it sets every LTEX's index back to -1 (its plugin loader, 0x4bb1d0), so a LAND can
+only match its own plugin's LTEX, and a miss draws the default land texture with an "unable to load texture idx"
+warning. OpenMW does the same (`Store<LandTexture>::search(index, plugin)`, no cross-plugin lookup). `ltex_for` now
+returns the default there; `ltex_for_with(v, plugin, true)` keeps the fall back for anyone who wants it, and
+`ltex_misses` lists the lands that hit the default this way. The CS copies the LTEX a plugin's land uses into that
+plugin when it saves, so well-made plugins are unaffected.

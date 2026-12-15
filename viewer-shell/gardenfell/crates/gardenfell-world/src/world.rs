@@ -1432,9 +1432,20 @@ impl World {
 
     /// Resolve a VTEX value against the plugin that wrote the LAND record.
     /// Indices are plugin-local, so the same number means different textures in
-    /// different files; fall back down the load order when a plugin edits land
-    /// without shipping its own LTEX.
+    /// different files. Patch 0037: as Morrowind.exe does, only that plugin's LTEX
+    /// count (the game clears every LTEX's index after each plugin it reads, so a
+    /// master's cannot match), and an index the plugin has no LTEX for draws the
+    /// engine's default land texture, as VTEX 0 does (the game logs "Land (x, y)
+    /// unable to load texture idx n"; OpenMW the same). Wraithguard's
+    /// cs-ghidra/r45_ltex.md has the evidence. `ltex_for_with(.., true)` keeps the
+    /// old fall back down the load order, for finding plugins that left their LTEX out.
     pub fn ltex_for(&self, vtex: u16, plugin: i32) -> Option<&str> {
+        self.ltex_for_with(vtex, plugin, false)
+    }
+
+    /// Patch 0037: `ltex_for`, and with `fallback` an index the plugin has no LTEX
+    /// for is looked up in the plugins before it, nearest first (not the game).
+    pub fn ltex_for_with(&self, vtex: u16, plugin: i32, fallback: bool) -> Option<&str> {
         if vtex == 0 {
             // Not "no texture": index 0 is the engine's built-in land texture, which
             // is what unpainted ground is drawn with. Whole stretches of vanilla
@@ -1444,12 +1455,35 @@ impl World {
         }
         let ix = (vtex - 1) as u32;
         let start = plugin.max(0) as usize;
-        for i in (0..=start.min(self.ltex_by_plugin.len().saturating_sub(1))).rev() {
-            if let Some(id) = self.ltex_by_plugin[i].get(&ix) {
-                return Some(id.as_str());
+        if let Some(id) = self.ltex_by_plugin.get(start).and_then(|m| m.get(&ix)) {
+            return Some(id.as_str());
+        }
+        if fallback {
+            for i in (0..start.min(self.ltex_by_plugin.len())).rev() {
+                if let Some(id) = self.ltex_by_plugin[i].get(&ix) {
+                    return Some(id.as_str());
+                }
             }
         }
-        None
+        Some(DEFAULT_LTEX)
+    }
+
+    /// Patch 0037: the lands whose plugin has no LTEX for an index they use, with how
+    /// many of their 256 tiles are drawn with the default texture because of it (the
+    /// game's "unable to load texture idx" warnings), grid order.
+    pub fn ltex_misses(&self) -> Vec<((i32, i32), String, usize)> {
+        let mut out: Vec<((i32, i32), String, usize)> = self
+            .lands
+            .iter()
+            .filter(|(g, _)| **g != PATCH_GRID)
+            .filter_map(|(g, l)| {
+                let local = self.ltex_by_plugin.get(l.plugin.max(0) as usize);
+                let n = l.vtex.iter().filter(|&&v| v != 0 && !local.map(|m| m.contains_key(&(v as u32 - 1))).unwrap_or(false)).count();
+                (n > 0).then(|| (*g, self.plugins.get(l.plugin.max(0) as usize).cloned().unwrap_or_default(), n))
+            })
+            .collect();
+        out.sort();
+        out
     }
 
     pub fn load(paths: &[PathBuf], vfs: &Vfs, want_land: bool) -> World {

@@ -181,6 +181,16 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Changed (the Preview's land)
+
+- **Land textures from the plugin that painted the land only, as the game** (Gardenfell patch 0037 `ltex_for`,
+  `ltex_for_with`, `ltex_misses`; `cell_data` `ltex_fallback`; `cs-ghidra/r45_ltex.md`). Morrowind.exe clears every
+  land texture's index after each plugin it reads, so a cell's land matches only its own plugin's LTEX, and a tile whose
+  index that plugin has no LTEX for is drawn with the default land texture (OpenMW the same). The Preview fell back to an
+  earlier plugin's LTEX; it now draws the default, and the connect report lists each plugin that paints land with
+  indices it has no LTEX for. Preview > Scene > **Land textures from earlier plugins** (off by default) brings the old
+  fall back back, to see what such a plugin meant.
+
 ### Added (the Preview's animation)
 
 - **A switch for OpenMW's animation blending** (Preview > Scene > **Smooth animation changes (OpenMW)**, on by default;

@@ -195,7 +195,7 @@ const CellData={
     else try{
       d = interior
         ? CellWire.read(await Engine.bytes('interior_data',{name:String(target.name||''), review:rv.review||'', without:!!rv.without}))
-        : CellWire.read(await Engine.bytes('cell_data',{gx:target.x|0, gy:target.y|0, review:rv.review||'', without:!!rv.without, land:rv.land||''}));
+        : CellWire.read(await Engine.bytes('cell_data',{gx:target.x|0, gy:target.y|0, review:rv.review||'', without:!!rv.without, land:rv.land||'', ltexFallback:ltexFallbackOn()}));
     }catch(err){
       /* An exterior square nothing in the load order has (opened from the Cell map to be
          built in): in the editor it is an empty square - placing an object makes its cell. */
@@ -350,4 +350,12 @@ const CellData={
 function hideStartsDisabled(){
   const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_startdis') : null;
   return e? !!e.checked : true;
+}
+
+/** Wraithguard: whether a cell's land textures fall back to an earlier plugin's LTEX when the plugin that painted it
+ *  has none for an index (Preview > Scene > "Land textures from earlier plugins", off by default). The game does not:
+ *  it draws its default land texture there (Gardenfell patch 0037, cs-ghidra/r45_ltex.md). */
+function ltexFallbackOn(){
+  const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_ltexfb') : null;
+  return !!(e && e.checked);
 }

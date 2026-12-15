@@ -85,6 +85,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r44_cells.md` (R44): cell streaming (a 3x3 grid and its half ring, the loader thread, the cell buffers), what a
   plugin's CELL read keeps until the cell is activated, the reference loader's every tag (XSCL clamped 0.5-2.0, MNAM the
   blocked flag, UNAM ignored), cells behaving like exteriors, water, and LAND's textures (same-plugin LTEX only).
+- `r45_ltex.md` (R45): how a LAND's VTEX finds its LTEX (its own plugin only; a miss and 0 draw the default), what
+  the CS writes, and what OpenMW does.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

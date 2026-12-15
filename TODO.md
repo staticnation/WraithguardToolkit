@@ -144,9 +144,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## Cells against the game (`cs-ghidra/r44_cells.md`, ranked at its end)
 
-- Land textures: the game matches a LAND's VTEX only against LTEX from the same plugin and draws `_land_default.tga`
-  (with a warning) for one it cannot match; Gardenfell's `ltex_for` falls back down the load order (a vendored change:
-  Static to decide; also settle VTEX 0, which `ltex_for` draws as the default texture).
+- Land textures: same plugin only, as the game (Gardenfell patch 0037, `r45_ltex.md`). Left: count on the real masters
+  how many Tribunal and Bloodmoon tiles change (the masters were not reachable from the session); the Editor's own
+  land saving should write the LTEX its land uses, before the LAND, numbered from 0, as the CS does.
 - A replaced reference is found only within the cell being loaded (the Preview resolves by plugin id world-wide).
 - XSCL rounded to two decimals and clamped to 0.5-2.0 (the Preview's raw reader does neither).
 - Streaming: a fixed 3x3 recentred 1024 units into a neighbor, plus the outer ring's cells within 2048 of the centre

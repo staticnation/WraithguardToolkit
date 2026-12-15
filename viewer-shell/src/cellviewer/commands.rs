@@ -488,6 +488,20 @@ fn open_install(
     for f in &world.plugin_failures {
         warnings.push(format!("plugin {f}"));
     }
+    /* Wraithguard (Gardenfell patch 0037; cs-ghidra/r45_ltex.md): a plugin whose land uses a texture index it has
+       no LTEX for. The game draws those tiles with its default land texture (and logs "unable to load texture
+       idx"), so the Preview does too; one line per plugin. */
+    {
+        let mut by_plugin: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
+        for (_, plugin, n) in world.ltex_misses() {
+            let e = by_plugin.entry(plugin).or_default();
+            e.0 += 1;
+            e.1 += n;
+        }
+        for (plugin, (cells, tiles)) in by_plugin {
+            warnings.push(format!("land textures: {plugin} paints {tiles} tiles in {cells} cells with texture indices it has no LTEX for (drawn with the default land texture, as the game does)"));
+        }
+    }
 
     let mut out = J::obj();
     out.int("plugins", s.plugins as u64)
@@ -963,6 +977,7 @@ fn cell_data(
     review: Option<String>,
     without: Option<bool>,
     land_mode: Option<String>,
+    ltex_fallback: Option<bool>,
     state: State,
 ) -> Result<tauri::ipc::Response, String> {
     // A cell load asks for one of these per cell; done under the lock they would queue
@@ -979,7 +994,9 @@ fn cell_data(
     let tex_id = |v: u16, plugin: i32| -> Option<String> {
         match &merged {
             Some(m) => Some(if v == 0 { viewcore::world::DEFAULT_LTEX.to_string() } else { m.textures.get(v as usize - 1)?.clone() }),
-            None => w.ltex_for(v, plugin).map(|s| s.to_string()),
+            // The game's rule, or (Preview > Scene > "Land textures from earlier plugins") the old fall back
+            // down the load order (Gardenfell patch 0037).
+            None => w.ltex_for_with(v, plugin, ltex_fallback.unwrap_or(false)).map(|s| s.to_string()),
         }
     };
     let cell = w.cells.get(&(gx, gy));

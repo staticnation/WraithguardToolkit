@@ -33,9 +33,14 @@ fn painted_indices_are_still_one_based_and_plugin_local() {
     assert_eq!(w.ltex_for(1, 0), Some("Tx_BC_grass"));
     assert_eq!(w.ltex_for(2, 0), Some("Tx_sand"));
     // Index 7 exists only in the second plugin, so land written by the first cannot
-    // see it, and land written by the second can.
-    assert_eq!(w.ltex_for(8, 0), None);
+    // see it (patch 0037: it draws the default, as the game does), and land written by
+    // the second can.
+    assert_eq!(w.ltex_for(8, 0), Some(DEFAULT_LTEX));
     assert_eq!(w.ltex_for(8, 1), Some("AI_Clover"));
-    // A plugin that edits land without shipping its own LTEX falls back down the order.
-    assert_eq!(w.ltex_for(1, 1), Some("Tx_BC_grass"));
+    // Patch 0037: a plugin that edits land without shipping its own LTEX gets the
+    // default (the game clears every LTEX's index after each plugin); with the
+    // fallback asked for, it is found down the order.
+    assert_eq!(w.ltex_for(1, 1), Some(DEFAULT_LTEX));
+    assert_eq!(w.ltex_for_with(1, 1, true), Some("Tx_BC_grass"));
+    assert_eq!(w.ltex_for_with(8, 1, true), Some("AI_Clover"), "its own LTEX first");
 }

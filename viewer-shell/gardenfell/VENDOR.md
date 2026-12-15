@@ -311,6 +311,11 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
 - `patches/0036-cellref-disabled.patch`: `CellRef::disabled`, from the reference's ZNAM (patch 0035), so the world's
   reference says it starts disabled and a viewer can leave it undrawn as the game does. Static approved it
   (2026-12-14).
+- `patches/0037-ltex-same-plugin-only.patch`: a LAND's VTEX matches only the LTEX of the plugin that wrote it, as
+  Morrowind.exe does (it clears every LTEX's index after each plugin; OpenMW the same), and an index the plugin has no
+  LTEX for draws the default land texture, as VTEX 0 does. `ltex_for_with(.., true)` keeps the old fall back down the
+  load order; `ltex_misses` lists the lands that use an index their plugin has no LTEX for. Evidence: Wraithguard's
+  `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-15). Test: `tests/ltex.rs`, updated.
 
 ## File hashes (SHA-256)
 
@@ -602,12 +607,12 @@ cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/garde
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-c7e87930e41e8e696c040354874a952c7f11948e54ab359857828e5736605e9e  ./crates/gardenfell-world/src/world.rs
+a60811301f020b3535b5fe4d6d2bd8b94ab7fb9021a0d55afdc9d3885ac84f2a  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs
 4e1201e7442d57c94895a217522a76a38087e2c84c7ed0253e186cdf8a0a9784  ./crates/gardenfell-world/tests/lights.rs
-8779a22148bbf63f1cc6d42a39f2be91fd92dda9b38e56739fc1ceb6b01995e5  ./crates/gardenfell-world/tests/ltex.rs
+c2b3ac260664f5e08dcd26466c5615b99a5ed6f068a549a315d2846037323e29  ./crates/gardenfell-world/tests/ltex.rs
 593cc610b1dc0c6263445efb2cd126a4b8918d5a28b4f753c24fb4321ab60d37  ./crates/gardenfell-world/tests/round18ab.rs
 ce452402f44654de81a8d15cf41a4ab1f301f2c8a49ba2f977ada99dea30218b  ./crates/gardenfell-world/tests/round18bl.rs
 a7fbe4eecdb2298060d17ac03539c673a438adb3cf3d7b28af8583c33473fb8e  ./crates/gardenfell-world/tests/round18cr.rs

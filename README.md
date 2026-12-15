@@ -148,7 +148,9 @@ see, never a plugin.
     by default: what stands wholly behind a building or a hill is not drawn, in the view and
     in the water's reflection, judged from the last frames' depth) and **Light GPU** (for a
     weak or built-in GPU: a smaller reflection without small objects, less multisampling,
-    distant objects half as far) **Smooth animation changes (OpenMW)** (on by default; off, an actor snaps to a new animation as
+    distant objects half as far) **Land textures from earlier plugins** (off by default; the game draws its default land
+    texture where a plugin painted land with no land texture record of its own),
+    **Smooth animation changes (OpenMW)** (on by default; off, an actor snaps to a new animation as
     Morrowind.exe does) and **Hide initially disabled** (on by default: a reference the
     Construction Set marked initially disabled is not drawn until a script enables it, as in
     the game).

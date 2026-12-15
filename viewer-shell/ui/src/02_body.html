@@ -235,6 +235,9 @@
               <!-- Wraithguard: occlusion culling (29_wg_occlusion.js). On by default. -->
               <div class="row"><label data-tx="preview.occlusion" data-txt="preview.occlusion_title" title="Objects hidden behind what was drawn in front of them - a building, a hill - are not drawn at all. Judged from the last frame's depth, reprojected to where the camera is now. Off draws everything in view.">Occlusion culling</label><div class="ctl">
                 <label class="sw"><input type="checkbox" id="p_occl" checked><span class="tr"></span></label></div></div>
+              <!-- Wraithguard: land textures from earlier plugins (Gardenfell patch 0037); the game does not. Off by default. -->
+              <div class="row"><label title="Land painted with a texture index its plugin has no land texture record for: the game draws its default land texture there. On: the texture an earlier plugin gives that index, to find plugins that left their land textures out.">Land textures from earlier plugins</label><div class="ctl">
+                <label class="sw"><input type="checkbox" id="p_ltexfb"><span class="tr"></span></label></div></div>
               <!-- Wraithguard: OpenMW's animation blending (78_wg_animblend.js); the game snaps. On by default. -->
               <div class="row"><label title="An actor's change of animation eased over a moment, as OpenMW does. Off: it snaps to the new group at once, as Morrowind.exe does.">Smooth animation changes (OpenMW)</label><div class="ctl">
                 <label class="sw"><input type="checkbox" id="p_animblend" checked><span class="tr"></span></label></div></div>
