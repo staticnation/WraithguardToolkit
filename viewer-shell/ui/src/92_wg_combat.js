@@ -780,6 +780,9 @@ const WgCombat={
         : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
       // Absorb Health, Magicka, Fatigue (86-88, r40_combat.md 5): the target loses what the caster (an actor) gains.
       const absorb=e>=86 && e<=88 && A && A!==D? A : null;
+      // Dispel (57) and Cure Poison (72) take running effects off (cs-ghidra/r45_magic.md 2: Dispel removes each
+      // effect of a cast spell with the rolled magnitude as its percent chance; Cure Poison ends every Poison).
+      if(e===57 || e===72){ this.cure(S, D, e, this.roll(lo, hi)); continue; }
       if(!stat && !res) continue;
       const r=this.resistRoll(A, D, e, k);
       if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
@@ -788,12 +791,12 @@ const WgCombat={
         if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
         const v=res[1]*this.roll(lo, hi)*keep;
         (D._rs=D._rs||new Array(13).fill(0))[res[0]]+=v;
-        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A});
+        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A, e, spell:!!k});
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
       if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb});
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb, e, spell:!!k});
     }
   },
   roll(lo, hi){
@@ -807,6 +810,19 @@ const WgCombat={
       else D.hp=Math.min(D.max[0], D.hp+v);
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
+  },
+  /** Dispel (57): each running effect from a cast spell goes with the magnitude as its percent chance; Cure Poison (72):
+   *  every Poison (27) goes. A Resist or Weakness taken off gives its slot back. */
+  cure(S, D, e, mag){
+    if(!D.dots || !D.dots.length) return;
+    const keep=[];
+    for(const x of D.dots){
+      const gone=e===72? x.e===27 : (x.spell && this.r100()<mag);
+      if(!gone){ keep.push(x); continue; }
+      if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v;
+    }
+    const n=D.dots.length-keep.length; D.dots=keep;
+    if(n) S.say(D.id, 'do', (e===72? 'Cure Poison' : 'Dispel')+': '+n+' effect'+(n>1? 's' : '')+' off '+D.id);
   },
   /** An Absorb's caster side: the amount the target lost, up to the stat's most (r40_combat.md 5). */
   gain(C, stat, v){

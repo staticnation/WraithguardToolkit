@@ -87,6 +87,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   blocked flag, UNAM ignored), cells behaving like exteriors, water, and LAND's textures (same-plugin LTEX only).
 - `r45_ltex.md` (R45): how a LAND's VTEX finds its LTEX (its own plugin only; a miss and 0 draw the default), what
   the CS writes, and what OpenMW does.
+- `r45_magic.md` (R45): every magic effect's handler (ids 0-142) and what it does, the cast flow, and the player
+  controller: input, walk, run, jump and fall formulas.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

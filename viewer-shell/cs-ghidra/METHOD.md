@@ -42,7 +42,8 @@ four of them correcting older CS names: 0x435b80 and 0x4360a0 are the Use Info d
 0x451320 the Object Window). Where an address appears twice in `names.tsv`, the later row is its name now. The r43
 pass 150 more in `/Morrowind.Original.exe` (sky and weather, the script interpreter's helpers; 0x50f590 is a generic
 getter, `GetFloatAt2C`, not GetSecondsPassed's). The r44 pass 67 more (animation, NIF loading, cell and reference
-loading). Search and
+loading). The r45 pass 152 more (magic effect handlers and the player), 75 of them functions
+created at the effect handler table's entries (0x7884b0), which Ghidra had not made functions. Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task

@@ -108,4 +108,14 @@ module.exports = async (t) => {
   A.mp = 4; A.hp = A.max[0] * 0.4; rolls = [0.1]; t.ok(C.utilityPick(S, A, B) === null, 'magicka 4: neither heal is affordable');
   A.mp = 50; A._cb = { timer: 0, th: 0, mode: null, drawn: false }; rolls = [0.1]; C.decide(S, A, B);
   t.ok(A._cb.mode === 'util' && C.reachFor(A) === Infinity, 'decided: a heal, cast at any distance');
+
+  // ---- Dispel and Cure Poison (r45_magic.md 2).
+  B.dots = []; B._rs = new Array(13).fill(0); B.fight.resist[3] = 0; B.fight.resist[9] = 0;
+  rolls = [0, 0.5]; C.effects(S, A, B, [[27, 0, 1, 0, 5, 2, 2]], 'venom');
+  rolls = [0, 0.5]; C.effects(S, A, B, [[28, 0, 1, 0, 5, 20, 20]], 'weak');
+  t.ok(B.dots.length === 2 && Math.abs(C.resist(B, 3) + 20) < 1e-9, 'a Poison and a Weakness to Fire running');
+  rolls = [0, 0.5]; C.effects(S, A, B, [[72, 0, 1, 0, 0, 1, 1]], null);
+  t.ok(B.dots.length === 1 && B.dots[0].e === 28, 'Cure Poison: the Poison off, the Weakness stays');
+  rolls = [0, 0.5, 0]; C.effects(S, A, B, [[57, 0, 1, 0, 0, 100, 100]], null);
+  t.ok(B.dots.length === 0 && Math.abs(C.resist(B, 3)) < 1e-9, 'Dispel 100: the Weakness off, its slot given back');
 };

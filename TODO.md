@@ -153,6 +153,16 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   cell's edge (the Preview uses a radius setting).
 - Interior water: a cell behaving like an exterior gets no WHGT water height; INTV and WHGT, the last read wins.
 
+## Magic and the player against the game (`cs-ghidra/r45_magic.md`, section 6)
+
+- Effects not modeled, by value: Cure Common Disease, Cure Blight and Remove Curse (list removals by spell type, as
+  Dispel); Chameleon, Invisibility and Sanctuary as effects (the Preview has only switches); Summons (GMST creature ids)
+  and Bound items (refused for a beast race's helm and boots); Command, Charm, Paralyze, Silence; Levitate, Water Walking,
+  Slow Fall and Jump. Unread in the game: Light's radius, Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead,
+  Soultrap, Corprus, Vampirism, Sun Damage.
+- The player: walk, run, jump and fall formulas are read (section 5); the Preview's player has no body. The jump's
+  gravity term G is unresolved.
+
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
 - No weather simulation: a region's ten chances rolled every [Weather] Hours Between Weather Changes (12), following

@@ -181,6 +181,12 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Changed (the Preview's fights, magic)
+
+- **Dispel and Cure Poison** (`92_wg_combat.js` `cure`; `resist.test.js`; `cs-ghidra/r45_magic.md` 2). Dispel takes
+  each running effect of a cast spell off with its rolled magnitude as the percent chance; Cure Poison ends every Poison.
+  A Resist or Weakness taken off gives its slot back.
+
 ### Changed (the Preview's land)
 
 - **Land textures from the plugin that painted the land only, as the game** (Gardenfell patch 0037 `ltex_for`,

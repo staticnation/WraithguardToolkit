@@ -1845,3 +1845,157 @@ program	address	old_name	new_name	plate	params_renamed	status
 /Morrowind.Original.exe	0x4c9ff0	FUN_004c9ff0	GUESS_ConstructLandRecord			renamed
 /Morrowind.Original.exe	0x48a2d0	GUESS_SetFogDepth	GUESS_ApplyCellLightingAndFog			renamed
 /Morrowind.Original.exe	0x4e2280	GUESS_ApplyUnderwaterFog	GUESS_GetCellFogDensity			renamed
+/Morrowind.Original.exe	0x45f170	FUN_0045f170	EffectHandlerWaterBreathing			renamed
+/Morrowind.Original.exe	0x45f1d0	FUN_0045f1d0	EffectHandlerSwiftSwim			renamed
+/Morrowind.Original.exe	0x45f230	FUN_0045f230	EffectHandlerWaterWalking			renamed
+/Morrowind.Original.exe	0x45f2b0	FUN_0045f2b0	EffectHandlerShield			renamed
+/Morrowind.Original.exe	0x45f310	(no function)	GUESS_EffectHandlerFireShield			created
+/Morrowind.Original.exe	0x45f390	(no function)	GUESS_EffectHandlerFrostShield			created
+/Morrowind.Original.exe	0x45f410	(no function)	GUESS_EffectHandlerLightningShield			created
+/Morrowind.Original.exe	0x45f490	(no function)	GUESS_EffectHandlerBurden			created
+/Morrowind.Original.exe	0x45f5c0	(no function)	GUESS_EffectHandlerFeather			created
+/Morrowind.Original.exe	0x45f6f0	FUN_0045f6f0	EffectHandlerJump			renamed
+/Morrowind.Original.exe	0x45f750	(no function)	GUESS_EffectHandlerLevitate			created
+/Morrowind.Original.exe	0x45f840	(no function)	GUESS_EffectHandlerSlowFall			created
+/Morrowind.Original.exe	0x45f9a0	(no function)	GUESS_EffectHandlerLock			created
+/Morrowind.Original.exe	0x45fb40	FUN_0045fb40	EffectHandlerOpen			renamed
+/Morrowind.Original.exe	0x460040	(no function)	GUESS_EffectHandlerDrainAttributeAndDamageAttribute			created
+/Morrowind.Original.exe	0x460240	(no function)	GUESS_EffectHandlerDrainSkillAndDamageSkill			created
+/Morrowind.Original.exe	0x460420	FUN_00460420	EffectHandlerWeaknessToFire			renamed
+/Morrowind.Original.exe	0x460480	FUN_00460480	EffectHandlerWeaknessToFrost			renamed
+/Morrowind.Original.exe	0x4604e0	FUN_004604e0	EffectHandlerWeaknessToShock			renamed
+/Morrowind.Original.exe	0x460540	FUN_00460540	EffectHandlerWeaknessToMagicka			renamed
+/Morrowind.Original.exe	0x4605a0	FUN_004605a0	EffectHandlerWeaknessToCommonDisease			renamed
+/Morrowind.Original.exe	0x460600	FUN_00460600	EffectHandlerWeaknessToBlightDisease			renamed
+/Morrowind.Original.exe	0x460660	FUN_00460660	EffectHandlerWeaknessToCorprusDisease			renamed
+/Morrowind.Original.exe	0x4606c0	FUN_004606c0	EffectHandlerWeaknessToPoison			renamed
+/Morrowind.Original.exe	0x460720	FUN_00460720	EffectHandlerWeaknessToNormalWeapons			renamed
+/Morrowind.Original.exe	0x460780	(no function)	GUESS_EffectHandlerDisintegrateArmor			created
+/Morrowind.Original.exe	0x4608c0	(no function)	GUESS_EffectHandlerDisintegrateWeapon			created
+/Morrowind.Original.exe	0x460be0	(no function)	GUESS_EffectHandlerChameleon			created
+/Morrowind.Original.exe	0x460d30	(no function)	GUESS_EffectHandlerInvisibility			created
+/Morrowind.Original.exe	0x460ed0	(no function)	GUESS_EffectHandlerLight			created
+/Morrowind.Original.exe	0x4610f0	(no function)	GUESS_EffectHandlerNightEye			created
+/Morrowind.Original.exe	0x4611f0	(no function)	GUESS_EffectHandlerCharm			created
+/Morrowind.Original.exe	0x461350	GUESS_ParalyzeEffectHandler	EffectHandlerParalyze			renamed
+/Morrowind.Original.exe	0x4614f0	(no function)	GUESS_EffectHandlerBlind			created
+/Morrowind.Original.exe	0x461690	GUESS_EffectHandlerSound	GUESS_EffectHandlerSound			kept
+/Morrowind.Original.exe	0x461800	GUESS_ApplyCalmEffectA	GUESS_EffectHandlerCalmHumanoid			renamed
+/Morrowind.Original.exe	0x461890	FUN_00461890	EffectHandlerFrenzyHumanoid			renamed
+/Morrowind.Original.exe	0x461900	FUN_00461900	EffectHandlerRallyHumanoid			renamed
+/Morrowind.Original.exe	0x461970	FUN_00461970	EffectHandlerDemoralizeHumanoid			renamed
+/Morrowind.Original.exe	0x4619e0	GUESS_ApplyCalmEffectB	GUESS_EffectHandlerCalmCreature			renamed
+/Morrowind.Original.exe	0x461a70	FUN_00461a70	EffectHandlerFrenzyCreature			renamed
+/Morrowind.Original.exe	0x461ae0	FUN_00461ae0	EffectHandlerRallyCreature			renamed
+/Morrowind.Original.exe	0x461b50	FUN_00461b50	EffectHandlerDemoralizeCreature			renamed
+/Morrowind.Original.exe	0x461bc0	FUN_00461bc0	EffectHandlerCureCommonDisease			renamed
+/Morrowind.Original.exe	0x461c40	FUN_00461c40	EffectHandlerCureBlightDisease			renamed
+/Morrowind.Original.exe	0x461cc0	GUESS_ApplyDispelEffect	EffectHandlerDispel			renamed
+/Morrowind.Original.exe	0x461d40	FUN_00461d40	EffectHandlerRemoveCurse			renamed
+/Morrowind.Original.exe	0x461dc0	FUN_00461dc0	EffectHandlerCureCorprusDisease			renamed
+/Morrowind.Original.exe	0x461e40	FUN_00461e40	EffectHandlerCureParalyzation			renamed
+/Morrowind.Original.exe	0x461ec0	GUESS_ApplyRestoreAttributeEffectB	EffectHandlerCurePoison			renamed
+/Morrowind.Original.exe	0x461f40	(no function)	GUESS_EffectHandlerRestoreAttribute			created
+/Morrowind.Original.exe	0x4620b0	FUN_004620b0	EffectHandlerRestoreMagicka			renamed
+/Morrowind.Original.exe	0x462180	GUESS_ApplyFortifyAttributeEffect	EffectHandlerRestoreFatigue			renamed
+/Morrowind.Original.exe	0x462250	(no function)	GUESS_EffectHandlerRestoreSkill			created
+/Morrowind.Original.exe	0x462330	(no function)	GUESS_EffectHandlerFortifyAttribute			created
+/Morrowind.Original.exe	0x462470	FUN_00462470	EffectHandlerFortifyMagicka			renamed
+/Morrowind.Original.exe	0x462530	GUESS_ApplyAbsorbEffects	EffectHandlerFortifyFatigue			renamed
+/Morrowind.Original.exe	0x4625f0	(no function)	GUESS_EffectHandlerFortifySkill			created
+/Morrowind.Original.exe	0x4626e0	(no function)	GUESS_EffectHandlerFortifyMaximumMagicka			created
+/Morrowind.Original.exe	0x462e00	FUN_00462e00	EffectHandlerResistFire			renamed
+/Morrowind.Original.exe	0x462e60	FUN_00462e60	EffectHandlerResistFrost			renamed
+/Morrowind.Original.exe	0x462ec0	FUN_00462ec0	EffectHandlerResistShock			renamed
+/Morrowind.Original.exe	0x462f20	FUN_00462f20	EffectHandlerResistMagicka			renamed
+/Morrowind.Original.exe	0x462f80	FUN_00462f80	EffectHandlerResistCommonDisease			renamed
+/Morrowind.Original.exe	0x462fe0	FUN_00462fe0	EffectHandlerResistBlightDisease			renamed
+/Morrowind.Original.exe	0x463040	FUN_00463040	EffectHandlerResistCorprusDisease			renamed
+/Morrowind.Original.exe	0x4630a0	FUN_004630a0	EffectHandlerResistPoison			renamed
+/Morrowind.Original.exe	0x463100	FUN_00463100	EffectHandlerResistNormalWeapons			renamed
+/Morrowind.Original.exe	0x463160	FUN_00463160	EffectHandlerResistParalysis			renamed
+/Morrowind.Original.exe	0x4631c0	(no function)	GUESS_EffectHandlerTurnUndead			created
+/Morrowind.Original.exe	0x463270	(no function)	GUESS_EffectHandlerSoultrap			created
+/Morrowind.Original.exe	0x463490	(no function)	GUESS_EffectHandlerCommandCreature			created
+/Morrowind.Original.exe	0x4634b0	(no function)	GUESS_EffectHandlerCommandHumanoid			created
+/Morrowind.Original.exe	0x4634d0	(no function)	GUESS_EffectHandlerTelekinesis			created
+/Morrowind.Original.exe	0x463580	(no function)	GUESS_EffectHandlerMark			created
+/Morrowind.Original.exe	0x463650	(no function)	GUESS_EffectHandlerRecall			created
+/Morrowind.Original.exe	0x463820	(no function)	GUESS_EffectHandlerDivineIntervention			created
+/Morrowind.Original.exe	0x463900	(no function)	GUESS_EffectHandlerAlmsiviIntervention			created
+/Morrowind.Original.exe	0x4639e0	(no function)	GUESS_EffectHandlerDetectAnimal			created
+/Morrowind.Original.exe	0x463a90	(no function)	GUESS_EffectHandlerDetectEnchantment			created
+/Morrowind.Original.exe	0x463b10	(no function)	GUESS_EffectHandlerDetectKey			created
+/Morrowind.Original.exe	0x463b90	FUN_00463b90	EffectHandlerSpellAbsorptionAndReflect			renamed
+/Morrowind.Original.exe	0x463be0	(no function)	GUESS_EffectHandlerBoundDagger			created
+/Morrowind.Original.exe	0x463c10	(no function)	GUESS_EffectHandlerBoundLongsword			created
+/Morrowind.Original.exe	0x463c40	(no function)	GUESS_EffectHandlerBoundMace			created
+/Morrowind.Original.exe	0x463c70	(no function)	GUESS_EffectHandlerBoundBattleAxe			created
+/Morrowind.Original.exe	0x463ca0	(no function)	GUESS_EffectHandlerBoundSpear			created
+/Morrowind.Original.exe	0x463cd0	(no function)	GUESS_EffectHandlerBoundLongbow			created
+/Morrowind.Original.exe	0x463d00	(no function)	GUESS_EffectHandlerBoundCuirass			created
+/Morrowind.Original.exe	0x463d30	(no function)	GUESS_EffectHandlerBoundHelm			created
+/Morrowind.Original.exe	0x463d60	(no function)	GUESS_EffectHandlerBoundBoots			created
+/Morrowind.Original.exe	0x463d90	(no function)	GUESS_EffectHandlerBoundShield			created
+/Morrowind.Original.exe	0x463dc0	(no function)	GUESS_EffectHandlerBoundGloves			created
+/Morrowind.Original.exe	0x463e00	(no function)	GUESS_EffectHandlerSummonScamp			created
+/Morrowind.Original.exe	0x463e30	(no function)	GUESS_EffectHandlerSummonClannfear			created
+/Morrowind.Original.exe	0x463e60	(no function)	GUESS_EffectHandlerSummonDaedroth			created
+/Morrowind.Original.exe	0x463e90	(no function)	GUESS_EffectHandlerSummonDremora			created
+/Morrowind.Original.exe	0x463ec0	(no function)	GUESS_EffectHandlerSummonAncestralGhost			created
+/Morrowind.Original.exe	0x463ef0	(no function)	GUESS_EffectHandlerSummonSkeletalMinion			created
+/Morrowind.Original.exe	0x463f20	(no function)	GUESS_EffectHandlerSummonLeastBonewalker			created
+/Morrowind.Original.exe	0x463f50	(no function)	GUESS_EffectHandlerSummonGreaterBonewalker			created
+/Morrowind.Original.exe	0x463f80	(no function)	GUESS_EffectHandlerSummonBonelord			created
+/Morrowind.Original.exe	0x463fb0	(no function)	GUESS_EffectHandlerSummonWingedTwilight			created
+/Morrowind.Original.exe	0x463fe0	(no function)	GUESS_EffectHandlerSummonHunger			created
+/Morrowind.Original.exe	0x464010	(no function)	GUESS_EffectHandlerSummonGoldenSaint			created
+/Morrowind.Original.exe	0x464040	(no function)	GUESS_EffectHandlerSummonFlameAtronach			created
+/Morrowind.Original.exe	0x464070	(no function)	GUESS_EffectHandlerSummonFrostAtronach			created
+/Morrowind.Original.exe	0x4640a0	(no function)	GUESS_EffectHandlerSummonStormAtronach			created
+/Morrowind.Original.exe	0x4640d0	(no function)	GUESS_EffectHandlerSummonCenturionSphere			created
+/Morrowind.Original.exe	0x464100	(no function)	GUESS_EffectHandlerSummonFabricant			created
+/Morrowind.Original.exe	0x464130	(no function)	GUESS_EffectHandlerSummonCreature01			created
+/Morrowind.Original.exe	0x464160	(no function)	GUESS_EffectHandlerSummonCreature02			created
+/Morrowind.Original.exe	0x464190	(no function)	GUESS_EffectHandlerSummonCreature03			created
+/Morrowind.Original.exe	0x4641c0	(no function)	GUESS_EffectHandlerSummonCreature04			created
+/Morrowind.Original.exe	0x4641f0	(no function)	GUESS_EffectHandlerSummonCreature05			created
+/Morrowind.Original.exe	0x464220	FUN_00464220	EffectHandlerFortifyAttack			renamed
+/Morrowind.Original.exe	0x464280	(no function)	GUESS_EffectHandlerVampirism			created
+/Morrowind.Original.exe	0x464490	(no function)	GUESS_EffectHandlerCorprus			created
+/Morrowind.Original.exe	0x464bb0	(no function)	GUESS_EffectHandlerSunDamage			created
+/Morrowind.Original.exe	0x464c90	(no function)	GUESS_EffectHandlerExtraSpell			created
+/Morrowind.Original.exe	0x464f20	(no function)	GUESS_EffectHandlerStuntedMagicka			created
+/Morrowind.Original.exe	0x466950	FUN_00466950	SummonEffectCommon			renamed
+/Morrowind.Original.exe	0x4664c0	FUN_004664c0	GUESS_SummonCreatureStart			renamed
+/Morrowind.Original.exe	0x466760	FUN_00466760	GUESS_SummonCreatureEnd			renamed
+/Morrowind.Original.exe	0x465b70	FUN_00465b70	BoundWeaponEffectCommon			renamed
+/Morrowind.Original.exe	0x466270	FUN_00466270	BoundArmorEffectCommon			renamed
+/Morrowind.Original.exe	0x4651c0	FUN_004651c0	CommandEffectCommon			renamed
+/Morrowind.Original.exe	0x463740	FUN_00463740	GUESS_TeleportPlayerToInterventionMarker			renamed
+/Morrowind.Original.exe	0x4652c0	FUN_004652c0	GUESS_UpdateDetectEffectOnPlayer			renamed
+/Morrowind.Original.exe	0x4556c0	FUN_004556c0	RemoveActiveSpellsOfType			renamed
+/Morrowind.Original.exe	0x56b710	FUN_0056b710	GUESS_PlayerSetMark			renamed
+/Morrowind.Original.exe	0x56b770	FUN_0056b770	GUESS_PlayerRecallToMark			renamed
+/Morrowind.Original.exe	0x56b820	FUN_0056b820	GUESS_GetPlayerTelekinesisReach			renamed
+/Morrowind.Original.exe	0x56b810	FUN_0056b810	GUESS_SetPlayerTelekinesisReach			renamed
+/Morrowind.Original.exe	0x56b8b0	FUN_0056b8b0	GUESS_SetPlayerDetectRange			renamed
+/Morrowind.Original.exe	0x5eca80	FUN_005eca80	GUESS_RefreshDetectMarkers			renamed
+/Morrowind.Original.exe	0x542530	FUN_00542530	GUESS_SetVanityMode			renamed
+/Morrowind.Original.exe	0x542030	FUN_00542030	GUESS_SetActorModelAlpha			renamed
+/Morrowind.Original.exe	0x568910	GUESS_UpdatePlayerControls	UpdatePlayerControls			renamed
+/Morrowind.Original.exe	0x406f40	FUN_00406f40	GetControlActionState			renamed
+/Morrowind.Original.exe	0x406780	FUN_00406780	GUESS_GetControlAxis			renamed
+/Morrowind.Original.exe	0x406a50	FUN_00406a50	GUESS_GetMouseDelta			renamed
+/Morrowind.Original.exe	0x406ce0	FUN_00406ce0	GUESS_InjectControlAction			renamed
+/Morrowind.Original.exe	0x56c090	FUN_0056c090	GUESS_PlayerNextWeapon			renamed
+/Morrowind.Original.exe	0x56c2a0	FUN_0056c2a0	GUESS_PlayerPrevWeapon			renamed
+/Morrowind.Original.exe	0x56c4e0	FUN_0056c4e0	GUESS_PlayerNextSpell			renamed
+/Morrowind.Original.exe	0x56c690	FUN_0056c690	GUESS_PlayerPrevSpell			renamed
+/Morrowind.Original.exe	0x6085c0	FUN_006085c0	GUESS_UseQuickKey			renamed
+/Morrowind.Original.exe	0x5295d0	(no function)	UpdateActorFallState			created
+/Morrowind.Original.exe	0x526f70	(no function)	ComputeWalkSpeed			created
+/Morrowind.Original.exe	0x5271f0	ComputeFlySpeed	ComputeFlySpeed			kept
+/Morrowind.Original.exe	0x56a5d0	FUN_0056a5d0	GUESS_PlayerSkillUse			renamed
+/Morrowind.Original.exe	0x561ee0	FUN_00561ee0	GUESS_SetActorFallingState			renamed
+/Morrowind.Original.exe	0x5567d0	FUN_005567d0	GUESS_IsActorInDialogueOrScripted			renamed
