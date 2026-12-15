@@ -79,4 +79,16 @@ module.exports = async (t) => {
   learn('los', 'short s\nset s to GetLineOfSight "chest_01"');
   const g6 = run('los', box);
   t.ok(L(g6, 's') === 0, 'GetLineOfSight from a chest: 0 (both ends must be actors)');
+
+  // SetDelete 0 undeletes.
+  learn('del', 'SetDelete 1');
+  run('del', box);
+  t.ok(S.deleted.has('c1'), 'SetDelete 1: deleted');
+  learn('undel', 'SetDelete 0');
+  run('undel', box);
+  t.ok(!S.deleted.has('c1') && !S.disabled.has('c1'), 'SetDelete 0: back');
+  // ChangeWeather out of 0-9 warns and does nothing.
+  learn('cw', 'ChangeWeather "Bitter Coast Region" 12');
+  run('cw');
+  t.ok(said('warn', /takes 0-9/), 'ChangeWeather 12: a warning');
 };

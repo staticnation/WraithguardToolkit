@@ -640,7 +640,11 @@ const WgScripts={
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
-      case 'setdelete': if(t && t.key && this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete'); } return;
+      // SetDelete 1 deletes; SetDelete 0 brings a deleted reference back (cs-ghidra/r43_script.md 2).
+      case 'setdelete': if(t && t.key){
+        if(this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete 1'); }
+        else if(this.deleted.has(t.key)){ this.deleted.delete(t.key); this.disabled.delete(t.key); this._dirtyScene=true; did('SetDelete 0'); }
+      } return;
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
       // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume.
       case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null); return;
@@ -690,6 +694,10 @@ const WgScripts={
       }
       case 'changeweather': case 'forceweather': {
         const n=this.num(a[fn==='changeweather'? 1 : 0])|0, w=$('#p_weather');
+        // The game's ChangeWeather sets one region's weather, 0-9 (cs-ghidra/r43_sky.md); ForceWeather is not a game
+        // function (the CS would not compile it). The Preview has one sky, so it shows the weather asked for.
+        if(fn==='forceweather'){ const k='fw|'+ctx.run.script; if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run.script, 'warn', 'ForceWeather is not a Morrowind function (the Preview runs it; the game does not)'); } }
+        if(fn==='changeweather' && (n<0 || n>9)){ this.say(ctx.run.script, 'warn', 'ChangeWeather '+n+': the game takes 0-9'); return; }
         if(w && w.options[n] && w.selectedIndex!==n){ w.selectedIndex=n; w.dispatchEvent(new Event('change')); did(fn==='changeweather'? 'ChangeWeather '+a[0]+' '+n : 'ForceWeather '+n); }
         return;
       }
@@ -723,7 +731,7 @@ const WgScripts={
         Promise.resolve(open).then(ok=>did('ForceGreeting: '+t.id+' greets the player'+(ok? ' (in the Dialogue window\'s In game tab)' : ' (open the Editor to see the dialogue)')));
       } return;
       case 'additem': case 'removeitem': case 'drop': {
-        const A=this.actorOf(t); if(!A) return;
+        const A=this.actorOf(t); if(!A){ if(fn==='drop' && t) this.say(ctx.run.script, 'warn', 'Drop: the game drops only from an actor'); return; }
         const id=String(a[0]).toLowerCase(), n=Math.trunc(this.num(a[1]));
         // As the game (r22 row 2): AddItem adds |n| (0 adds 1 and logs "Count of 0 not allowed on items"); RemoveItem
         // removes one at a time, n times, so 0 or less removes nothing. (The game keeps a negative sign on the stack
@@ -802,7 +810,8 @@ const WgScripts={
       case 'aiwander': case 'aitravel': case 'aifollow': case 'aiescort': case 'aiactivate': this.ai(t, fn.slice(2), a, ctx); did(s.raw); return;
       // StartCombat adds the foe to the actor's enemies (the first one is its target); the foe is not told: it fights
       // back once struck, or when its own fight score says so (cs-ghidra/r38.md 1).
-      case 'startcombat': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); if(A && o && !A.dead){ this.enemyAdd(A, o.player? {player:true} : o); did('StartCombat '+a[0]); } return; }
+      // StartCombat also marks the target attacked (GetAttacked 1: cs-ghidra/r39_settle.md, r43_script.md 2).
+      case 'startcombat': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); if(A && o && !A.dead){ this.enemyAdd(A, o.player? {player:true} : o); const B=!o.player && this.actorOf(o, true); if(B) B.attacked=true; did('StartCombat '+a[0]); } return; }
       // StopCombat (cs-ghidra/r39_settle.md 2, r40_combat.md Q4): the script's actor and its allies, and, when it had a
       // target, that target and its allies. No one else in the cell.
       case 'stopcombat': {

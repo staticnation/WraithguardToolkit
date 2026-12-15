@@ -181,6 +181,12 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Changed (the Preview's scripts, r43 follow-up)
+
+- **SetDelete 0 brings a deleted reference back; StartCombat marks its target attacked (GetAttacked 1); Drop on a
+  non-actor warns; ChangeWeather outside 0-9 warns and does nothing; ForceWeather warns that it is not a game function**
+  (`73_wg_scripts.js`; `scripts_r43.test.js`; `cs-ghidra/r43_script.md` 2).
+
 ### Changed (the Preview's fights, magic)
 
 - **Dispel and Cure Poison** (`92_wg_combat.js` `cure`; `resist.test.js`; `cs-ghidra/r45_magic.md` 2). Dispel takes
