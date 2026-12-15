@@ -1,0 +1,278 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x0049fb20	(none)	Activator_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x0049fd20	(none)	Activator_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x0049ffa0	(none)	Apparatus_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a06c0	(none)	Armor_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a09c0	(none)	Armor_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004a0bf0	(none)	Armor_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004a1500	(none)	BodyPart_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a2160	(none)	Book_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a24e0	(none)	Book_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004a2fd0	(none)	Clothing_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a3340	(none)	Clothing_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004a3590	(none)	Clothing_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004a3d20	(none)	Container_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a4070	(none)	Container_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004a5420	(none)	Door_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a59d0	(none)	Ingredient_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a5f60	(none)	Lockpick_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a64f0	(none)	MiscItem_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a6a20	(none)	Probe_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a6f10	(none)	RepairItem_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a73b0	(none)	Static_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a7810	(none)	Race_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004a8050	(none)	Class_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a8870	(none)	Skill_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004a87d0	(none)	Skill_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004aa360	(none)	Spell_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004aa280	(none)	Spell_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004aaff0	(none)	Enchanting_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004aaf40	(none)	Enchanting_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004ab530	(none)	Enchanting_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004abd90	(none)	Alchemy_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004abc10	(none)	Alchemy_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004ac450	(none)	Alchemy_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004aceb0	(none)	Faction_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004ada60	(none)	GlobalVariable_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004af490	(none)	DialogueInfo_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004b2460	(none)	DialogueTopic_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004b6ec0	(none)	GameSetting_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004cac10	(none)	Land_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004cf310	(none)	LeveledCreature_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004cf5c0	(none)	LeveledCreature_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004d0670	(none)	LeveledItem_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004d0920	(none)	LeveledItem_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x004d1dc0	(none)	Light_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004d5f00	(none)	Npc_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004d7340	(none)	Npc_CopyFrom	medium	(no function) slot 9 CopyFrom
+/Morrowind.Original.exe	0x0049c3f0	(none)	Creature_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x004f2190	(none)	Weapon_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004f3f80	(none)	Pathgrid_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x004ff700	(none)	Script_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x00510680	(none)	Sound_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x005115f0	(none)	SoundGen_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x00474720	(none)	Birthsign_Save	high	(no function) slot 2 Save
+/Morrowind.Original.exe	0x00480fc0	(none)	Region_Load	high	(no function) slot 1 Load
+/Morrowind.Original.exe	0x00402eb0	FUN_00402eb0	StubNoOpArg1_402eb0	high	stub: ret 4, slots 64/65 default
+/Morrowind.Original.exe	0x00432d80	(none)	StubReturnEmptyString	high	(no function) stub: returns ptr to "" (0x7c6180); default of string getters 14-18,21-23,38
+/Morrowind.Original.exe	0x00474d00	FUN_00474d00	Static_GetModel	high	slot 18 model path
+/Morrowind.Original.exe	0x00474d10	FUN_00474d10	Activator_GetModel	high	slot 18 model path
+/Morrowind.Original.exe	0x00496f90	(none)	Object_TestFlag0x200	low	(no function) slot 49 flag bit 9 of +0x34 (Npc, Creature, Container)
+/Morrowind.Original.exe	0x004979d0	(none)	StubReturnZeroArg1	medium	(no function) stub: 0, 1 arg (slot 32 default)
+/Morrowind.Original.exe	0x004979e0	(none)	StubReturnFloatZero	high	(no function) stub: float 0.0 (slots 39, 45 default)
+/Morrowind.Original.exe	0x0049c3e0	(none)	Creature_IsEssential	medium	(no function) slot 47 flag 0x80 of +0x34
+/Morrowind.Original.exe	0x0049cf70	(none)	Creature_CreateSceneNode	medium	(no function) slot 79 actor scene node creation
+/Morrowind.Original.exe	0x0049d030	FUN_0049d030	Creature_ResolveLinks	high	slot 56 post-load name->record
+/Morrowind.Original.exe	0x0049f8c0	(none)	Creature_GetLevel	medium	(no function) slot 29 dword +0x80
+/Morrowind.Original.exe	0x0049f8d0	(none)	Creature_GetHealth	medium	(no function) slot 42 dword +0xa4
+/Morrowind.Original.exe	0x0049f8e0	(none)	Object_GetDwordAtA8	medium	(no function) slots 37 (Armor type) / 43 (Creature magicka)
+/Morrowind.Original.exe	0x0049f910	(none)	Creature_GetSpellList	low	(no function) slot 54 dword +0xe4
+/Morrowind.Original.exe	0x0049f920	(none)	Creature_GetAiPackageList	medium	(no function) slot 55 dword +0xe0
+/Morrowind.Original.exe	0x0049fad0	FUN_0049fad0	Activator_ResolveLinks	high	slot 56
+/Morrowind.Original.exe	0x0049fe20	(none)	Activator_SetModel	high	(no function) slot 63 copy string to +0x34
+/Morrowind.Original.exe	0x0049fe40	(none)	Activator_SetName	high	(no function) slot 67 copy string to +0x38
+/Morrowind.Original.exe	0x0049fe60	(none)	Activator_GetName	high	(no function) slot 14 +0x38 or ""
+/Morrowind.Original.exe	0x004a0550	(none)	Armor_ResolveLinks	high	(no function) slot 56 (script +0xc0? enchantment)
+/Morrowind.Original.exe	0x004a1270	(none)	Armor_GetTypeName	medium	(no function) slot 38 table 0x7944f8
+/Morrowind.Original.exe	0x004a1310	(none)	Armor_IsLeftSide	medium	(no function) slot 46 types 2/6/9
+/Morrowind.Original.exe	0x004a1330	(none)	Object_GetStringAt48	low	(no function) slots 14/18 (Armor, Light)
+/Morrowind.Original.exe	0x004a2040	(none)	Book_ResolveLinks	high	(no function) slot 56
+/Morrowind.Original.exe	0x004a2e60	(none)	Clothing_ResolveLinks	high	(no function) slot 56
+/Morrowind.Original.exe	0x004a38e0	(none)	Clothing_GetTypeName	medium	(no function) slot 38 table 0x794524
+/Morrowind.Original.exe	0x004a3bd0	(none)	Clothing_IsLeftSide	medium	(no function) slot 46 type 6
+/Morrowind.Original.exe	0x004a41a0	(none)	Object_GetStringAt6c	low	(no function) slots 14/18 (Creature, Container)
+/Morrowind.Original.exe	0x004a53d0	FUN_004a53d0	Door_ResolveLinks	high	slot 56
+/Morrowind.Original.exe	0x004a5970	FUN_004a5970	Ingredient_ResolveLinks	high	slot 56
+/Morrowind.Original.exe	0x004a64a0	FUN_004a64a0	MiscItem_ResolveLinks	high	slot 56 resolves script name at +0x48
+/Morrowind.Original.exe	0x004a7510	(none)	Static_SetModel	high	(no function) slot 63 copy string to +0x30
+/Morrowind.Original.exe	0x004ac2e0	(none)	Alchemy_ResolveLinks	high	(no function) slot 56
+/Morrowind.Original.exe	0x004ac5d0	(none)	Object_SetStringAt44	high	(no function) slot 67 SetName (Weapon, Misc ...)
+/Morrowind.Original.exe	0x004ac5f0	(none)	Object_SetStringAt4c	high	(no function) slot 63 SetModel (Weapon, Misc ...)
+/Morrowind.Original.exe	0x004adec0	(none)	Container_GetCapacity	medium	(no function) slot 39 float +0x78
+/Morrowind.Original.exe	0x004adee0	(none)	Container_DoesRespawn	medium	(no function) slot 48 flag 0x2
+/Morrowind.Original.exe	0x004adf10	(none)	Ingredient_GetScript	high	(no function) slot 19 dword +0x84
+/Morrowind.Original.exe	0x004adf20	(none)	Object_GetWeightAtAC	high	(no function) slot 39 (Armor, Clothing)
+/Morrowind.Original.exe	0x004adf70	(none)	Armor_GetEnchantment	high	(no function) slot 52 dword +0xc0
+/Morrowind.Original.exe	0x004adf80	(none)	Armor_SetEnchantment	high	(no function) slot 53
+/Morrowind.Original.exe	0x004adf90	(none)	Book_GetEnchantment	high	(no function) slot 52 dword +0x68
+/Morrowind.Original.exe	0x004adfa0	(none)	Book_SetEnchantment	high	(no function) slot 53
+/Morrowind.Original.exe	0x004adfc0	(none)	Clothing_GetEnchantPoints	medium	(no function) slot 51 word +0xb2
+/Morrowind.Original.exe	0x004adfd0	(none)	Clothing_GetType	medium	(no function) slot 37 byte +0xa8
+/Morrowind.Original.exe	0x004adfe0	(none)	Clothing_SetEnchantment	high	(no function) slot 53
+/Morrowind.Original.exe	0x004adff0	(none)	Door_SetModel	high	(no function) slot 63 copy string to +0x54
+/Morrowind.Original.exe	0x004ae020	(none)	Ingredient_SetModel	high	(no function) slot 63 copy string to +0x64
+/Morrowind.Original.exe	0x004ae060	(none)	Ingredient_GetWeight	high	(no function) slot 39 float +0xa8
+/Morrowind.Original.exe	0x004ae070	(none)	Object_GetValueAt58	high	(no function) slot 40 (Weapon, Misc, Book)
+/Morrowind.Original.exe	0x004ae0c0	(none)	Book_GetEnchantPoints	medium	(no function) slot 51 dword +0x64
+/Morrowind.Original.exe	0x004ae0d0	(none)	Ingredient_GetName	high	(no function) slot 14 address +0x44
+/Morrowind.Original.exe	0x004ae0e0	(none)	Ingredient_GetIcon	medium	(no function) slot 15 address +0x88
+/Morrowind.Original.exe	0x004ae520	(none)	Object_GetWeightAt54	high	(no function) slot 39 (Weapon, Misc, Book, Alchemy)
+/Morrowind.Original.exe	0x004ae530	(none)	Alchemy_GetValue	high	(no function) slot 40 word +0x58
+/Morrowind.Original.exe	0x004ae540	(none)	Alchemy_GetAutoCalc	medium	(no function) slot 58 bit 0 of +0x11c
+/Morrowind.Original.exe	0x004ae550	(none)	Alchemy_SetAutoCalc	medium	(no function) slot 59
+/Morrowind.Original.exe	0x004ae570	(none)	Object_GetScriptAt48	high	(no function) slot 19 (Weapon, Misc, Book, Alchemy ...)
+/Morrowind.Original.exe	0x004d1d30	(none)	Light_ResolveLinks	high	(no function) slot 56
+/Morrowind.Original.exe	0x004d22d0	FUN_004d22d0	Light_CreateSceneNode	medium	slot 79
+/Morrowind.Original.exe	0x004d2440	FUN_004d2440	Light_LoadModel	high	slot 77
+/Morrowind.Original.exe	0x004d2600	FUN_004d2600	Light_ReleaseSceneNode	medium	slot 62
+/Morrowind.Original.exe	0x004d27d0	(none)	Light_ReplaceSceneNodeModel	medium	(no function) slot 80 returns true
+/Morrowind.Original.exe	0x004d3660	FUN_004d3660	Light_SetModel	high	slot 63 +0x48
+/Morrowind.Original.exe	0x004d3680	(none)	Object_SetStringAt48	low	(no function) slots 63/67 (Armor, Light)
+/Morrowind.Original.exe	0x004d36a0	(none)	Light_GetIcon	medium	(no function) slot 15 +0x54
+/Morrowind.Original.exe	0x004d37a0	(none)	StubReturnFalse	high	(no function) stub: false; defaults of slots 12,13,46-49,58 etc
+/Morrowind.Original.exe	0x004d3ee0	(none)	Light_GetDwordAt70	low	(no function) slot 20
+/Morrowind.Original.exe	0x004d3ef0	(none)	Light_GetWeight	high	(no function) slot 39 float +0x58
+/Morrowind.Original.exe	0x004d3f00	(none)	Light_GetValue	high	(no function) slot 40 dword +0x5c
+/Morrowind.Original.exe	0x004d3f10	(none)	Object_GetAddressAt34	low	(no function) slots 14 (Door), 81 (Light)
+/Morrowind.Original.exe	0x004d3f20	(none)	Object_GetScriptAt4c	high	(no function) slot 19 (Armor, Light)
+/Morrowind.Original.exe	0x004d5ca0	(none)	Npc_GetRaceId	medium	(no function) slot 21
+/Morrowind.Original.exe	0x004d5cc0	(none)	Npc_GetClassId	medium	(no function) slot 22
+/Morrowind.Original.exe	0x004d5cf0	(none)	Npc_GetFactionId	medium	(no function) slot 23
+/Morrowind.Original.exe	0x004d5d20	FUN_004d5d20	Npc_Slot32_Query	low	slot 32 override; unread
+/Morrowind.Original.exe	0x004d5ee0	(none)	Object_TestFlagBit1	medium	(no function) slots 47 (Npc essential) / 48 (Creature respawn)
+/Morrowind.Original.exe	0x004d5ef0	(none)	Npc_DoesRespawn	medium	(no function) slot 48 flag 0x4
+/Morrowind.Original.exe	0x004d7120	FUN_004d7120	Npc_ResolveLinks	high	slot 56
+/Morrowind.Original.exe	0x004d80c0	(none)	Npc_CreateSceneNode	medium	(no function) slot 79 actor scene node creation
+/Morrowind.Original.exe	0x004d82a0	(none)	Npc_IsFemale	medium	(no function) slot 27 flag 0x1
+/Morrowind.Original.exe	0x004da590	(none)	Object_SetStringAt6c	low	(no function) slots 63/67 (Npc, Creature, Container)
+/Morrowind.Original.exe	0x004da5b0	(none)	Object_SetStringAt70	low	(no function) slots 67/63
+/Morrowind.Original.exe	0x004da5d0	(none)	Object_GetStringAt70	low	(no function) slots 14/18
+/Morrowind.Original.exe	0x004dad70	(none)	Object_GetDwordAtB0	medium	(no function) Npc slot 24 (race record), Armor slot 40 (value)
+/Morrowind.Original.exe	0x004dad80	(none)	Object_GetDwordAtB4	medium	(no function) Npc slot 25 (class), Armor 42 (health), Clothing 52
+/Morrowind.Original.exe	0x004dad90	(none)	Object_GetDwordAtB8	medium	(no function) Npc slot 26 (faction), Armor 51 (enchant points)
+/Morrowind.Original.exe	0x004dada0	(none)	Npc_GetLevel	medium	(no function) slot 29 word +0x7c
+/Morrowind.Original.exe	0x004dadb0	(none)	Npc_SetHealthShort	low	(no function) slot 41 word +0xa2
+/Morrowind.Original.exe	0x004dadc0	(none)	Npc_GetHealth	medium	(no function) slot 42 word +0xa2
+/Morrowind.Original.exe	0x004dadd0	(none)	Npc_GetMagicka	low	(no function) slot 43 word +0xa4
+/Morrowind.Original.exe	0x004dade0	(none)	Npc_GetFatigue	low	(no function) slot 44 word +0xa6
+/Morrowind.Original.exe	0x004dadf0	(none)	Npc_GetReputation	low	(no function) slot 35 byte +0xa8
+/Morrowind.Original.exe	0x004dae00	(none)	Npc_SetReputation	low	(no function) slot 31 byte +0xa8
+/Morrowind.Original.exe	0x004dae10	(none)	Npc_GetDispositionBase	low	(no function) slot 33 byte +0xa9
+/Morrowind.Original.exe	0x004dae20	(none)	Npc_SetDispositionBase	low	(no function) slot 34 byte +0xa9
+/Morrowind.Original.exe	0x004dae30	(none)	Npc_ModDispositionBase	low	(no function) slot 36 add to byte +0xa9
+/Morrowind.Original.exe	0x004dae50	(none)	Npc_GetRank	low	(no function) slot 28 byte +0xaa
+/Morrowind.Original.exe	0x004dae60	FUN_004dae60	Object_Slot44_Stub7	low	slots 44/40 (Creature, Armor) 7-byte
+/Morrowind.Original.exe	0x004dae70	(none)	Npc_GetAutoCalc	medium	(no function) slot 58 flag 0x10
+/Morrowind.Original.exe	0x004dae80	(none)	Npc_SetAutoCalc	medium	(no function) slot 59
+/Morrowind.Original.exe	0x004daea0	(none)	Npc_GetSpellList	low	(no function) slot 54 address +0xe0
+/Morrowind.Original.exe	0x004daeb0	(none)	Npc_GetAiPackageList	medium	(no function) slot 55 dword +0xdc
+/Morrowind.Original.exe	0x004db0d0	(none)	Object_GetDwordAt74	medium	(no function) Npc/Creature slot 19 script, Weapon slot 52 enchantment
+/Morrowind.Original.exe	0x004e5a90	FUN_004e5a90	Reference_ResolveLinks	high	slot 56 (1933 bytes)
+/Morrowind.Original.exe	0x004e7e80	FUN_004e7e80	Reference_DoesRespawn	medium	slot 48 extra-data type 4 override else base
+/Morrowind.Original.exe	0x004e81a0	(none)	Reference_GetSceneNode	medium	(no function) slot 11 builds node via base slot 79
+/Morrowind.Original.exe	0x004e8390	FUN_004e8390	Reference_AttachToParentIfStatic	low	slot 78
+/Morrowind.Original.exe	0x004e8810	(none)	Reference_SetSceneNode	medium	(no function) slot 71
+/Morrowind.Original.exe	0x004e8ab0	FUN_004e8ab0	Reference_ReleaseSceneNode	medium	slot 62 also frees extra-data entry kind 1
+/Morrowind.Original.exe	0x004eb650	(none)	Reference_IsEditorMarker	high	(no function) slot 66 forwards to base (+0x28)
+/Morrowind.Original.exe	0x004ec7f0	(none)	Reference_GetSpellList	low	(no function) slot 54 tail-calls base slot 54
+/Morrowind.Original.exe	0x004ee920	(none)	StubReturnFalseArg1	medium	(no function) stub: false, 1 arg (slots 1,2,70 default)
+/Morrowind.Original.exe	0x004ee930	(none)	Record_LoadViaSlot1	high	(no function) slot 3 forwards stream to Load (slot 1)
+/Morrowind.Original.exe	0x004eeab0	(none)	Record_SaveWithHeader	medium	(no function) slot 4 writes tag/flags header (flags & 0x420) then body
+/Morrowind.Original.exe	0x004ef830	(none)	Object_CreateSceneNode	medium	(no function) slot 79 -> slot 61(ref,0)
+/Morrowind.Original.exe	0x004ef8d0	FUN_004ef8d0	Object_CreateSceneInstance	medium	slot 61 builds BASE/CLONE/COPY node
+/Morrowind.Original.exe	0x004efc80	FUN_004efc80	Object_ReleaseSceneNode	medium	slot 62
+/Morrowind.Original.exe	0x004efd70	FUN_004efd70	Object_ReplaceSceneNodeModel	medium	slot 80
+/Morrowind.Original.exe	0x004eff30	(none)	Object_SaveStolenList	medium	(no function) slot 76 writes STLN subrecord
+/Morrowind.Original.exe	0x004f0600	(none)	Actor_ReplaceSceneNodeModel	medium	(no function) slot 80 for NPC/Creature/Container
+/Morrowind.Original.exe	0x004f0890	(none)	Actor_ReleaseSceneNode	medium	(no function) slot 62 for actors
+/Morrowind.Original.exe	0x004f0a90	(none)	Actor_SetSceneNode	medium	(no function) slot 71 for actors
+/Morrowind.Original.exe	0x004f0e60	(none)	Object_GetScale	high	(no function) slot 72 (flags>>16)*0.001, else 1.0
+/Morrowind.Original.exe	0x004f0fd0	(none)	Object_GetSceneNode	medium	(no function) slot 11 node +0x10 (0 if deleted bit 5)
+/Morrowind.Original.exe	0x004f1030	(none)	Object_IsEditorMarker	high	(no function) slot 66 model == "EditorMarker.NIF"
+/Morrowind.Original.exe	0x004f1110	FUN_004f1110	Reference_CreateSceneInstanceStub	low	slot 61 returns 0
+/Morrowind.Original.exe	0x004f1230	FUN_004f1230	Object_SetSceneNode	medium	slot 71
+/Morrowind.Original.exe	0x004f1380	(none)	Object_LoadModel	high	(no function) slot 77 "Meshes\%s" NIF load
+/Morrowind.Original.exe	0x004f17f0	(none)	Object_AttachToParentIfStatic	low	(no function) slot 78
+/Morrowind.Original.exe	0x004f1850	FUN_004f1850	Object_ReloadModelNamed	medium	slot 69
+/Morrowind.Original.exe	0x004f1c50	FUN_004f1c50	StubNoOpArg1_4f1c50	high	stub: ret 4, default setter (slots 10,31,34,36,41,53,56,57,59,63,67,76)
+/Morrowind.Original.exe	0x004f2060	(none)	Weapon_ResolveLinks	high	(no function) slot 56 script (+0x48) and enchantment (+0x74)
+/Morrowind.Original.exe	0x004f2800	(none)	Weapon_GetTypeName	medium	(no function) slot 38 table 0x7a8cc8
+/Morrowind.Original.exe	0x004f2880	(none)	Object_GetName	high	(no function) slot 14 +0x44 or ""
+/Morrowind.Original.exe	0x004f2890	(none)	Object_GetStringAt50	medium	(no function) slots 15/18 icon +0x50
+/Morrowind.Original.exe	0x004f28a0	(none)	Object_GetModel	high	(no function) slot 18 +0x4c or ""
+/Morrowind.Original.exe	0x004f3060	(none)	Weapon_GetHealth	medium	(no function) slot 42 word +0x5e
+/Morrowind.Original.exe	0x004f3070	(none)	Weapon_GetEnchantPoints	medium	(no function) slot 51 word +0x68
+/Morrowind.Original.exe	0x004f3080	(none)	Weapon_GetType	medium	(no function) slot 37 sbyte +0x5c
+/Morrowind.Original.exe	0x004f3090	(none)	Weapon_SetEnchantment	high	(no function) slot 53 dword +0x74
+/Morrowind.Original.exe	0x0050fcc0	FUN_0050fcc0	Door_GetModel	high	slot 18
+/Morrowind.Original.exe	0x005199a0	FUN_005199a0	Ingredient_GetModel	high	slot 18
+/Morrowind.Original.exe	0x0069fc10	(none)	StubReturnMinusOne	high	(no function) stub: -1 (slots 27-29 default)
+/Morrowind.Original.exe	0x006d2ec0	(none)	StubReturnTrue	high	(no function) stub: true (slots 12,13 default)
+/Morrowind.Original.exe	0x006e4740	(none)	Activator_GetScript	high	(no function) slot 19 dword +0x3c
+/Morrowind.Original.exe	0x00564ab0	FUN_00564ab0	AIPlanner_ctor	high	planner object 0x98 bytes: package array +0xc..0x8c, count +0x8c, active index +0x90
+/Morrowind.Original.exe	0x00564af0	FUN_00564af0	AIPlanner_Release	medium	actor vfunc +0x78, clears actor+0xc8, clears packages
+/Morrowind.Original.exe	0x00564b30	FUN_00564b30	AIPlanner_ClearPackages	high	finish active package, delete all
+/Morrowind.Original.exe	0x00564bd0	FUN_00564bd0	AIPlanner_RemovePackageAt	high	remove package i, compact
+/Morrowind.Original.exe	0x00564c50	FUN_00564c50	AIPlanner_RemoveActivePackage	high	finish+delete active, compact
+/Morrowind.Original.exe	0x00564cb0	FUN_00564cb0	AIPlanner_CompactPackages	high	squeeze nulls out of the 32-slot array
+/Morrowind.Original.exe	0x00564d10	FUN_00564d10	AIPlanner_AddPackage	high	append (max 32), active=min(active,last)
+/Morrowind.Original.exe	0x00564d60	FUN_00564d60	AIPlanner_PushActivePackage	medium	finish current, clear actor word +0x36c, append, make it active
+/Morrowind.Original.exe	0x00564e10	FUN_00564e10	AIPlanner_IsActivePackageDone	medium	done byte +0x30 of the active package or (pending script package == 0)
+/Morrowind.Original.exe	0x00564e70	FUN_00564e70	AIPlanner_DetachActor	medium	drop from player enemy list; clear actor+0xc8 unless player
+/Morrowind.Original.exe	0x00564ef0	FUN_00564ef0	AIPlanner_StopActor	low	zero velocity, actor vfunc +0xa8, 0x521eb0
+/Morrowind.Original.exe	0x00564f20	FUN_00564f20	AIPlanner_UpdateActor	low	actor vfunc +0x10(dt + planner+0x94)
+/Morrowind.Original.exe	0x00564f70	FUN_00564f70	AIPlanner_ZeroActorVelocity	medium	SetActorInstantVelocity(0) unless flag bit 9
+/Morrowind.Original.exe	0x00564f90	FUN_00564f90	AIPlanner_EnterLeaveSimulationByDistance	medium	forwards to MobileObject_enterLeaveSimulationByDistance
+/Morrowind.Original.exe	0x00565090	GUESS_RunPackageEvent	AIPlanner_RunPackageEvent	medium	per tick: finish package whose done byte is set, delete unless repeat byte +0x32, cycle active index, swap in pending script package via factory
+/Morrowind.Original.exe	0x0056ebf0	FUN_0056ebf0	AIPlanner_BuildPackageFromScript	high	factory: script kind 1-5 -> runtime package class (jump table 0x56ee98)
+/Morrowind.Original.exe	0x0056eeb0	FUN_0056eeb0	AIPlanner_LoadPackagesFromBase	high	base record slot 55 list -> factory per node
+/Morrowind.Original.exe	0x0056ef60	FUN_0056ef60	ProcessManager_AddPlanner	medium	create planner 0x98 if missing, append to manager list +4 and active array (max 500)
+/Morrowind.Original.exe	0x0056e880	FUN_0056e880	ProcessManager_ctor	high	list +4, critical section +0x1c, active count +0x58, float +0x82c = [world+0x98]*6000+1000
+/Morrowind.Original.exe	0x0056e910	FUN_0056e910	ProcessManager_RemoveAllPlanners	high	string "ProcessManager::RemoveAllPlanner"
+/Morrowind.Original.exe	0x0056eae0	FUN_0056eae0	ProcessManager_CreatePlayerPlanner	medium	MobilePlayer (0x694) and its planner
+/Morrowind.Original.exe	0x0056f040	FUN_0056f040	ProcessManager_RemovePlannerForReference	medium	NPC/CREA only
+/Morrowind.Original.exe	0x00532ec0	FUN_00532ec0	AIPackage_DeletingDtor	high	base package, vtable 0x74ad58
+/Morrowind.Original.exe	0x005331b0	FUN_005331b0	AIPackage_SteerToDestination	medium	default slot 2: steer toward xyz at +0x24 (0x7f7fffff none)
+/Morrowind.Original.exe	0x00533270	FUN_00533270	AIWanderPackage_ctor	high	runtime kind 0, vtable 0x74ad6c
+/Morrowind.Original.exe	0x00533320	FUN_00533320	AIWanderPackage_DeletingDtor	high	dtor
+/Morrowind.Original.exe	0x005340f0	(none)	AIWanderPackage_Update	low	(no function) slot 1
+/Morrowind.Original.exe	0x005333b0	(none)	AIWanderPackage_Navigate	low	(no function) slot 2
+/Morrowind.Original.exe	0x00533750	(none)	AIWanderPackage_Process	low	(no function) slot 3
+/Morrowind.Original.exe	0x00534080	FUN_00534080	AIWanderPackage_Finish	high	slot 4: once (+0x33), free path object +0x50, reset idle, actor +0xdc=1, done +0x30=1
+/Morrowind.Original.exe	0x005341e0	FUN_005341e0	AITravelPackage_ctor	high	runtime kind 1, vtable 0x74ad80
+/Morrowind.Original.exe	0x005342a0	FUN_005342a0	AITravelPackage_DeletingDtor	high	dtor
+/Morrowind.Original.exe	0x005349b0	(none)	AITravelPackage_Update	low	(no function) slot 1
+/Morrowind.Original.exe	0x00534740	(none)	AITravelPackage_Navigate	low	(no function) slot 2
+/Morrowind.Original.exe	0x00534330	(none)	AITravelPackage_Process	low	(no function) slot 3
+/Morrowind.Original.exe	0x00534900	FUN_00534900	AITravelPackage_Finish	medium	slot 4
+/Morrowind.Original.exe	0x00534a40	FUN_00534a40	AIEscortPackage_ctor	high	runtime kind 2, vtable 0x74ad98
+/Morrowind.Original.exe	0x00534ab0	FUN_00534ab0	AIEscortPackage_DeletingDtor	high	dtor
+/Morrowind.Original.exe	0x00535330	(none)	AIEscortPackage_Update	low	(no function) slot 1
+/Morrowind.Original.exe	0x00534b40	(none)	AIEscortPackage_Navigate	low	(no function) slot 2
+/Morrowind.Original.exe	0x00534da0	(none)	AIEscortPackage_Process	low	(no function) slot 3
+/Morrowind.Original.exe	0x00535190	FUN_00535190	AIEscortPackage_Finish	medium	slot 4
+/Morrowind.Original.exe	0x00535420	FUN_00535420	AIFollowPackage_ctor	high	runtime kind 3, vtable 0x74adb0
+/Morrowind.Original.exe	0x00535520	FUN_00535520	AIFollowPackage_DeletingDtor	high	dtor
+/Morrowind.Original.exe	0x00536030	(none)	AIFollowPackage_Update	low	(no function) slot 1
+/Morrowind.Original.exe	0x00535b30	(none)	AIFollowPackage_Navigate	low	(no function) slot 2
+/Morrowind.Original.exe	0x005357f0	(none)	AIFollowPackage_Process	low	(no function) slot 3
+/Morrowind.Original.exe	0x00535610	FUN_00535610	AIFollowPackage_Finish	medium	slot 4
+/Morrowind.Original.exe	0x005361c0	FUN_005361c0	AIActivatePackage_ctor	high	runtime kind 4, vtable 0x74adc4
+/Morrowind.Original.exe	0x00536200	FUN_00536200	AIActivatePackage_DeletingDtor	high	dtor
+/Morrowind.Original.exe	0x00536480	GUESS_AiActivateUpdate	AIActivatePackage_Update	medium	slot 1: Process ok and not done -> activate within 128 units else walk
+/Morrowind.Original.exe	0x005362b0	FUN_005362b0	AIActivatePackage_Process	medium	slot 3: true when the package may run
+/Morrowind.Original.exe	0x005363f0	GUESS_AiActivateBegin	AIActivatePackage_Finish	medium	slot 4 (old name misleading): once-only, actor +0xdc=1, destination = target pos, done=1
+/Morrowind.Original.exe	0x004546c0	FUN_004546c0	MagicInstanceController_registerActiveSpell	medium	insert ActiveSpell into maps +8 serial, +0x18, +0x28 and per-effect into target actor lists
+/Morrowind.Original.exe	0x00519de0	FUN_00519de0	ActorEffectList_allocNode	low	std::list node for actor+0x1c4
+/Morrowind.Original.exe	0x0051a6a0	FUN_0051a6a0	ActiveEffect_copy	low	copy of the 0x38-byte effect entry (node +8)
+/Morrowind.Original.exe	0x0046b830	FUN_0046b830	AnimationData_releaseResources	medium	frees 150 group pointers at +0x584 and controller at +0x2c0
+/Morrowind.Original.exe	0x0046b950	FUN_0046b950	AnimationData_bindRootAndBones	medium	root NiNode at +0, bone lookups (Bip01 Spine2 ...)
+/Morrowind.Original.exe	0x004706a0	FUN_004706a0	AnimationData_setEyeBlinkAmount	medium	+0x2ec clamped [0,1], -1 = off
+/Morrowind.Original.exe	0x00470700	FUN_00470700	AnimationData_applyEyeBlink	medium	blink value from per-slot table +0x2f8
+/Morrowind.Original.exe	0x00497a20	FUN_00497a20	Inventory_ctor	high	string "container object List"; byte +0 flag, list +4, count +8
+/Morrowind.Original.exe	0x00497a50	FUN_00497a50	Inventory_dtor	high	removes every stack
+/Morrowind.Original.exe	0x00497ad0	FUN_00497ad0	Inventory_clear	medium	remove all stacks, free list
+/Morrowind.Original.exe	0x00497b10	FUN_00497b10	Inventory_indexOfRecord	high	stack position by item record (+4), -1
+/Morrowind.Original.exe	0x00497b60	FUN_00497b60	ItemStack_indexOfData	medium	index of data pointer in stack array
+/Morrowind.Original.exe	0x00497b90	FUN_00497b90	Inventory_removeAllStacks	medium	loop 0x499040
+/Morrowind.Original.exe	0x0049a000	FUN_0049a000	Inventory_copyFrom	medium	clear, copy flag bit 0, add each stack via 0x498900
+/Morrowind.Original.exe	0x0049a0f0	FUN_0049a0f0	Inventory_sortPass	medium	bubble passes using 0x49a880
+/Morrowind.Original.exe	0x0049a680	FUN_0049a680	Inventory_containsRecord	high	stack with that record exists
+/Morrowind.Original.exe	0x0049a880	FUN_0049a880	Inventory_compareStacks	medium	signed ordering by item type tag
+/Morrowind.Original.exe	0x00499040	FUN_00499040	Inventory_removeStack	high	unlink (param) and free a stack and its data array
+/Morrowind.Original.exe	0x00498900	FUN_00498900	Inventory_addStack	medium	merge/add an ItemStack (1853 bytes)
+/Morrowind.Original.exe	0x004974a0	GUESS_InventoryEntry_ctor	ItemStack_ctor	high	vtable 0x747a60, +4 data array
+/Morrowind.Original.exe	0x004975d0	FUN_004975d0	ItemStack_setDataAt	medium	set array element, live count +0x10, length +0xc
+/Morrowind.Original.exe	0x004997a0	GUESS_GetEquippedItemList	Inventory_getItemDataAt	medium	stack by record -> data entry at index
+/Morrowind.Original.exe	0x00499170	FUN_00499170	Inventory_removeItemWithUnequip	low	clears MobilePlayer apparatus slots +0x59c..+0x5ac when item is one, removes
+/Morrowind.Original.exe	0x00499370	FUN_00499370	Inventory_removeItemCounted	low	sibling of 0x499170 with a count

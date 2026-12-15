@@ -167,6 +167,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   0x4f2190 and the like) to be made functions and named.
 - MWSE's names (`cs-ghidra/r46_mwse.md`): review the 59 real names that differ from MWSE's and rename the ones that
   are wrong; create functions at the 33 MWSE addresses Ghidra has none for.
+- Check: r39_spells.md's "NPC_ record +0xdc list = spells" against r46_classes.md (vtable slot 55, +0xdc, is the AI
+  package list; the spell list is slot 54): r39 likely meant a field offset. Check 0x6e4740 (named Activator_GetScript,
+  created by the r46 pass, but it sits in the NetImmerse range). The 34 low-confidence vtable slots left uncreated.
 - Still thin: the script engine's helpers, sky and weather particles, the NetImmerse renderer (0x6c-0x6f), the UI
   (0x58-0x63).
 

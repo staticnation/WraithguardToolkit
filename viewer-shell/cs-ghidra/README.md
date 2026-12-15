@@ -96,6 +96,10 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   names that differ from MWSE's (to review), and MWSE addresses Ghidra has no function for.
 - `r46_todo.md` (R46): answers to TODO's open questions: GetCurrentAIPackage's numbers, PlaceAtMe and PlaceItem,
   GetDetected, the guards' confronted flag and arrest approach, the jump's gravity (-627.2), Light and Night Eye, SayDone.
+- `r46_classes.md` (R46): the record vtable's slots 11-81, the actor's magic list, the AI planner and its packages, the
+  inventory, and the record loaders Ghidra had no function for.
+- `r46_tables.md` (R46): the pointer-table search (the game and the CS keep no name-to-function tables; their pairings
+  are call sites): the game's 1228 UI element id stubs, the CS's dialog procs by template and its menu commands.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
