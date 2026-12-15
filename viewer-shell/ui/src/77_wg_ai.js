@@ -256,7 +256,8 @@ const WgAI={
     let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
               : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
     if(!cr && enc.known && enc.capacity>0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
-    if(!cr && +m.weight>0) walk*=+m.weight;
+    // The Code Patch's fix 73, when the Preview has it switched on: no race term.
+    if(!cr && +m.weight>0 && !(typeof WgCodePatch==='object' && WgCodePatch.on(73))) walk*=+m.weight;
     const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
     const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath;
     return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), stopped:false};

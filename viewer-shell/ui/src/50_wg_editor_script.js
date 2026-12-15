@@ -107,7 +107,7 @@ Object.assign(WgEditor, {
     const box=this.scr.querySelector('#edScriptFind');
     this._findings=list||[];
     wgSet(box, this._findings.length
-      ? this._findings.map((f,i)=>wgEl('div',{class:'it '+(f.level==='error'?'bad':''),'data-f':i},wgEl('span',{class:'k'},f.line),' '+f.message))
+      ? this._findings.map((f,i)=>wgEl('div',{class:'it '+(f.level==='error'?'bad':''),'data-f':i},wgEl('span',{class:'k'},f.line),' '+(typeof WgCodePatch==='object'? WgCodePatch.annotate(f.message) : f.message)))
       : wgEl('div',{class:'hint'},'No problems found.'));
     box.querySelectorAll('[data-f]').forEach(el=>el.onclick=()=>{
       const f=this._findings[+el.dataset.f], ta=this.scr.querySelector('#edScriptText');

@@ -303,6 +303,11 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   other value (Grouped, 64) leave the ordinary rule. `sort_rules`, with the test
   `the_nearest_off_or_subsort_node_rules_its_subtree`. The page sorts by them (Wraithguard's side). Static
   approved this vendored change on 2026-12-07.
+- `patches/0035-reference-znam-initially-disabled.patch`: a reference's ZNAM, the Construction Set's "initially
+  disabled" (one byte, 0), is read into `Reference::disabled` and written back where the CS puts it, after TNAM and
+  before DATA or DELE; both the CS and Morrowind.exe disable the reference when they read it (Wraithguard
+  `cs-ghidra/r41_cs.md` 4). It was refused as unexpected, so a cell holding one failed to load. Static approved it
+  (2026-12-14). Test: `an_initially_disabled_reference_round_trips`.
 
 ## File hashes (SHA-256)
 
@@ -564,7 +569,7 @@ aea4d6d4364e6ebb41a0862fab8d6f149eea75e7885c5f53155ccf72e9b1a29c  ./crates/garde
 7eb758e6d055491317481637242525c952eaca88e65c71fa5c159fb4aa50992c  ./crates/gardenfell-tes3/src/tes3/types/pathgrid.rs
 101862b10949ce7aac8777a7b6f1be6cc71b3d8505a81fb404881127f7b3212c  ./crates/gardenfell-tes3/src/tes3/types/probe.rs
 ee926edc7572d8139b6128e6921cc19002fe66e3ff0e5c1eab9be2cb6887dd4c  ./crates/gardenfell-tes3/src/tes3/types/race.rs
-2a7fa504f6124935f4d3f9732da1c3cac2752707fa06332170bffb18155dac12  ./crates/gardenfell-tes3/src/tes3/types/reference.rs
+5f308ff3e3f4ed79f31c3c40e5121606656489a64d016eccf3045fd162a863b2  ./crates/gardenfell-tes3/src/tes3/types/reference.rs
 3e4b386231f16bf17469e8483548438d37a3b3d572564016378e44f0fcd1574a  ./crates/gardenfell-tes3/src/tes3/types/region.rs
 ae648594a2ad5aef88275e81ebaed541b180595ae56939a7f6f7aa2cf2b08395  ./crates/gardenfell-tes3/src/tes3/types/repairitem.rs
 aac1d762a89d3dfa9c1949fc0ec0540372eddc6a430e424bd85588bf0683f77c  ./crates/gardenfell-tes3/src/tes3/types/script.rs

@@ -3829,8 +3829,8 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (none for an auto-calculated NPC);
 /// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
-/// - `weapons` `suuuuuuudddi`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
-///   reach, weight, condition at its best;
+/// - `weapons` `suuuuuuudddiu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
+///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: r40_combat.md 1.5);
 /// - `actor_armor` `uudi`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
 ///   condition, and its condition at its best (wear, r39.md 4);
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
@@ -3878,13 +3878,13 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     ids.sort();
     ids.dedup();
     let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
-    tb.table("weapons", "suuuuuuudddi", defs.len());
+    tb.table("weapons", "suuuuuuudddiu", defs.len());
     for (id, d) in &defs {
         tb.s(id).u(d.kind as u64);
         for v in d.attack {
             tb.u(v as u64);
         }
-        tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64);
+        tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64).u(u64::from(!d.enchant.is_empty()));
     }
     // Each worn armor piece: its rating at full condition and its best condition (wear and its rating by condition).
     let mut pieces: Vec<(usize, usize, f32, i32)> = Vec::new();
@@ -4209,6 +4209,61 @@ fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32, i32) {
     (burden, feather, strength, magicka)
 }
 
+/// The resistance slots (cs-ghidra/r40_combat.md 1.1) a Resist or Weakness effect adds to: 2 Magicka, 3 Fire, 4 Frost,
+/// 5 Shock, 6 Common Disease, 7 Blight, 8 Corprus, 9 Poison, 10 Paralysis, 12 Normal Weapons; `+` for Resist, `-` for
+/// Weakness. `None` for any other effect.
+fn resist_slot(effect: i32) -> Option<(usize, i32)> {
+    Some(match effect {
+        93 => (2, 1),
+        90 => (3, 1),
+        91 => (4, 1),
+        92 => (5, 1),
+        94 => (6, 1),
+        95 => (7, 1),
+        96 => (8, 1),
+        97 => (9, 1),
+        99 => (10, 1),
+        98 => (12, 1),
+        31 => (2, -1),
+        28 => (3, -1),
+        29 => (4, -1),
+        30 => (5, -1),
+        32 => (6, -1),
+        33 => (7, -1),
+        34 => (8, -1),
+        35 => (9, -1),
+        36 => (12, -1),
+        _ => return None,
+    })
+}
+
+/// An actor's resistances from its constant effects, by slot (`resist_slot`): `.0` its abilities' (an NPC's own and its
+/// race's, a creature's own: always in force, never resisted), `.1` the constant-effect enchantments of what it wears
+/// (in force while it fights: r40_combat.md 1.2). Magnitudes are the effects' low ends, as `constant_effects`.
+fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ([i32; 13], [i32; 13]) {
+    let (mut ab, mut en) = ([0; 13], [0; 13]);
+    let add = |to: &mut [i32; 13], fx: &[[i32; 4]]| {
+        for [id, _, low, _] in fx {
+            if let Some((slot, sign)) = resist_slot(*id) {
+                to[slot] += sign * low;
+            }
+        }
+    };
+    let mut seen = std::collections::HashSet::new();
+    for spell in spells {
+        let k = spell.to_ascii_lowercase();
+        if seen.insert(k.clone()) {
+            add(&mut ab, w.npc.abilities.get(&k).map(|v| v.as_slice()).unwrap_or(&[]));
+        }
+    }
+    for item in worn {
+        if let Some(d) = w.npc.wear.get(&item.to_ascii_lowercase()).filter(|d| !d.enchant.is_empty()) {
+            add(&mut en, w.npc.enchants.get(&d.enchant.to_ascii_lowercase()).map(|v| v.as_slice()).unwrap_or(&[]));
+        }
+    }
+    (ab, en)
+}
+
 /// An actor's constant effects: `(Burden, Feather, change to Strength, Resist Magicka less Weakness to Magicka)` summed, and the abilities
 /// (lowercased ids, each once, only those with an effect here) that made part of it.
 /// - Abilities: an NPC's own and its race's, or a creature's own (SPEL type 1; `spells`).
@@ -4259,7 +4314,8 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
 /// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
 /// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
-/// abilities (`constant_effects`), `actor_abils` `us` (row, ability id) the abilities among
+/// abilities (`constant_effects`), `actor_resists` `uuii` (row, slot, the abilities' part, the worn enchantments'
+/// part: `constant_resists`, one row per slot not 0), `actor_abils` `us` (row, ability id) the abilities among
 /// them and `ability_consts` `siiii` (ability id, Burden, Feather, change to Strength, Resist Magicka less
 /// Weakness to Magicka) every
 /// ability with such an effect (for AddSpell and RemoveSpell at run time). `spell_effects`
@@ -4348,21 +4404,25 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     }
     let mut consts: Vec<(usize, (i32, i32, i32, i32))> = Vec::new();
     let mut abils: Vec<(usize, String)> = Vec::new();
+    let mut resists: Vec<(usize, usize, i32, i32)> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
-        let (sum, ab) = match a.1.as_str() {
+        let ((sum, ab), res) = match a.1.as_str() {
             "NPC_" => match w.npc.npcs.get(&a.0) {
                 Some(n) => {
                     let race = w.npc.races.get(&n.race.to_ascii_lowercase());
-                    constant_effects(w, n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter())), &worn_items(w, &rules, n, a.3))
+                    let spells = || n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter()));
+                    let worn = worn_items(w, &rules, n, a.3);
+                    (constant_effects(w, spells(), &worn), constant_resists(w, spells(), &worn))
                 }
                 None => continue,
             },
             "CREA" => match w.npc.creature_spells.get(&a.0) {
-                Some(sp) => constant_effects(w, sp.iter(), &[]),
+                Some(sp) => (constant_effects(w, sp.iter(), &[]), constant_resists(w, sp.iter(), &[])),
                 None => continue,
             },
             _ => continue,
         };
+        resists.extend((0..13).filter(|&k| res.0[k] != 0 || res.1[k] != 0).map(|k| (row, k, res.0[k], res.1[k])));
         if sum != (0, 0, 0, 0) {
             consts.push((row, sum));
         }
@@ -4371,6 +4431,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_consts", "uiiii", consts.len());
     for (row, (b, f, st, rm)) in &consts {
         tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64).i(*rm as i64);
+    }
+    // Resistances by slot: the abilities' part and the worn enchantments' part (cs-ghidra/r40_combat.md 1).
+    tb.table("actor_resists", "uuii", resists.len());
+    for (row, slot, ab, en) in &resists {
+        tb.u(*row as u64).u(*slot as u64).i(*ab as i64).i(*en as i64);
     }
     // The abilities in each actor's constant effects, and every ability's own sums, for a script's
     // AddSpell / RemoveSpell at run time.
@@ -6134,6 +6199,9 @@ mod actor_body_tests {
         assert_eq!(rm, vec![30.0; 4]);
         let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().filter(|r| r[0].str() == "race_light").map(|r| (r[0].str(), r[4].num())).collect();
         assert_eq!(k, vec![("race_light", 30.0)], "and an ability's own row carries it");
+        // Resistances by slot (r40_combat.md 1): the race's Resist Magicka 50 less Weakness 20 in slot 2, the abilities' part.
+        let r: Vec<(f64, f64, f64, f64)> = table(&t, "actor_resists").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
+        assert_eq!(r, (0..4).map(|row| (row as f64, 2.0, 30.0, 0.0)).collect::<Vec<_>>());
     }
 
     /* A constant-effect enchantment on a worn item counts; one on an item the pass leaves in the
@@ -6266,7 +6334,7 @@ mod actor_body_tests {
         let mut tb = Tables::new();
         actor_body_tables(&w, &[], &mut tb);
         let t = read(&tb.done()).unwrap();
-        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_abils", "ability_consts", "spell_effects", "spell_bolts"].iter().all(|n| table(&t, n).rows.is_empty()));
+        assert!(["races", "actor_race", "item_weights", "actor_boots", "actor_flies", "actor_guard", "actor_consts", "actor_resists", "actor_abils", "ability_consts", "spell_effects", "spell_bolts"].iter().all(|n| table(&t, n).rows.is_empty()));
     }
 }
 

@@ -1,0 +1,55 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.Original.exe	0x517e40	FUN_00517e40	RollEffectResist	high	per-effect resist roll: base slot value plus Willpower/Luck saving throw, capped at 100
+/Morrowind.Original.exe	0x50f7b0	(unnamed)	GetActorResist	high	read actor float at +0x2f0+4*slot
+/Morrowind.Original.exe	0x50f7c0	(unnamed)	SetActorResist	high	write actor resist slot
+/Morrowind.Original.exe	0x518460	UpdateSpellEffectOnTarget	UpdateSpellEffectOnTarget	high	per-target effect state machine (unchanged)
+/Morrowind.Original.exe	0x519110	(unnamed)	ApplyEffectMagnitudeToStat	medium	applies magnitude x (1-r/100) x sign x dt to stat, float or pair types
+/Morrowind.Original.exe	0x519850	GUESS_ModifyStatForEffect	ModifyStatForEffect	medium	stat change with floor/cap flags (drop GUESS_)
+/Morrowind.Original.exe	0x401100	(unnamed)	StatAddModifier	high	change stat +4 modifier and rescale current
+/Morrowind.Original.exe	0x401150	(unnamed)	StatAddDelta	high	add delta to current with optional floor 0 / cap max
+/Morrowind.Original.exe	0x7884b0	(data)	EffectHandlerTable	high	effect id (0-129) to handler, 4 bytes each
+/Morrowind.Original.exe	0x747d88	(data)	EffectFlagTable	high	per-effect flags: 0x10 harmful, 0x8 NoMagnitude, 0x20, 0x1000 applied-once
+/Morrowind.Original.exe	0x787950	(data)	CounterEffectTable	high	counter effects per harmful effect id, stride 0x14
+/Morrowind.Original.exe	0x5568f0	(unnamed)	ApplyWeaponResistAndSilver	high	Resist Normal Weapons and werewolf silver multiplier on weapon damage
+/Morrowind.Original.exe	0x52c9b0	(unnamed)	ApplyAbilitiesAndConditions	high	start ability/disease/blight/curse active spells from spell lists
+/Morrowind.Original.exe	0x530470	(unnamed)	AddEnemy	high	add foe, set in-combat, create controller, apply constant enchants
+/Morrowind.Original.exe	0x52cf40	(unnamed)	ApplyConstantEnchantEffects	medium	start worn constant-effect enchantments on combat entry
+/Morrowind.Original.exe	0x538f00	ChooseCombatAction	ChooseCombatAction	high	AI decision (unchanged)
+/Morrowind.Original.exe	0x538540	(unnamed)	PickSummonPotion_Dead	high	dead: result wiped by later zeroing of +0x30
+/Morrowind.Original.exe	0x538330	(unnamed)	FindPotionWithEffect	high	best-valued ALCH item holding an effect, not in force
+/Morrowind.Original.exe	0x538620	(unnamed)	PickBoundItemPotion	high	potions with Bound effects
+/Morrowind.Original.exe	0x5386b0	(unnamed)	PickFatiguePotion	high	fatigue ratio below 0.5 potions
+/Morrowind.Original.exe	0x538700	(unnamed)	PickStatRestorePotion_Dead	high	dead (finder never yields an effect id)
+/Morrowind.Original.exe	0x538750	(unnamed)	PickCounterEffectPotion	medium	potion countering harmful active effects
+/Morrowind.Original.exe	0x538850	(unnamed)	PickSituationalBuffPotion	medium	Levitate/Sanctuary/Shield/Chameleon/Invisibility potions
+/Morrowind.Original.exe	0x5380f0	GUESS_	PickStatRestoreSpell_Dead	high	dead: never calls 0x537e50
+/Morrowind.Original.exe	0x537c50	existing	FindMostDamagedStat_Dead	high	finder; result effect word never written
+/Morrowind.Original.exe	0x538140	GUESS_	PickCounterEffectSpell	medium	cure/counter for harmful active effects on self
+/Morrowind.Original.exe	0x538240	GUESS_	PickSituationalBuffSpell	high	Levitate/Sanctuary/Shield/Chameleon/Invisibility/Silence/Reflect/Resist Magicka
+/Morrowind.Original.exe	0x5380a0	existing	PickFatigueSpell	high	fatigue ratio below 0.5 spells (88, 82, 77)
+/Morrowind.Original.exe	0x537d40	FindSpellWithEffect	FindSpellWithEffect	high	spell pick by effect id, cost x cast chance (unchanged)
+/Morrowind.Original.exe	0x537e50	existing	FindCounterSpell	medium	counter spell lookup via 0x787950
+/Morrowind.Original.exe	0x537fc0	existing	PickSummonSpell	high	summon effects 102-116
+/Morrowind.Original.exe	0x54a670	TryCastSelfSpell	TryCastSelfSpell	high	mode 8 cast, no range test (unchanged)
+/Morrowind.Original.exe	0x559120	RunCombatTick	RunCombatTick	high	(unchanged)
+/Morrowind.Original.exe	0x539410	existing	DropStaleCombatMode	high	resets modes 4/5/6/8 on magicka 0 or no spell
+/Morrowind.Original.exe	0x572970	MobileProjectile_Launch	MobileProjectile_Launch	high	aim and lead for non-player shooters (unchanged)
+/Morrowind.Original.exe	0x55fe60	(unnamed)	GetObjectPosition	medium	position of an object, used for the lead
+/Morrowind.Original.exe	0x56151e	(inside MobileObject_ResolveCollisions)	(none)	high	writes +0x64 per-frame displacement length
+/Morrowind.Original.exe	0x50f5f0	GUESS_IsActorActiveAndEnabled	IsActorActiveAndEnabled	high	flag bit 2 set and ref not disabled (drop GUESS_)
+/Morrowind.Original.exe	0x556320	AddHostilityBetweenGroups	AddHostilityBetweenGroups	high	(unchanged)
+/Morrowind.Original.exe	0x556f40	ApplyHitFrameDamage	ApplyHitFrameDamage	high	(unchanged) group hostility on hit
+/Morrowind.Original.exe	0x521b70	MergeAllyGroups	MergeAllyGroups	high	(unchanged)
+/Morrowind.Original.exe	0x521c80	ResetAllyGroupToSelf	ResetAllyGroupToSelf	high	(unchanged)
+/Morrowind.Original.exe	0x5564f0	EndCombatForActorGroupAndTargetGroup	EndCombatForActorGroupAndTargetGroup	high	StopCombat on groups (unchanged)
+/Morrowind.Original.exe	0x558720	EndActorCombat	EndActorCombat	high	(unchanged)
+/Morrowind.Original.exe	0x4627f0	(not a function)	AbsorbAttributeEffectHandler	high	create function; pair type 0x788790, slot 2, applied once
+/Morrowind.Original.exe	0x462940	(not a function)	AbsorbHealthEffectHandler	high	create function; actor +0x2b4, continuous
+/Morrowind.Original.exe	0x462a00	(not a function)	AbsorbMagickaEffectHandler	high	create function; actor +0x2c0, continuous
+/Morrowind.Original.exe	0x462b60	(not a function)	AbsorbFatigueEffectHandler	high	create function; actor +0x2d8, continuous
+/Morrowind.Original.exe	0x462cc0	(not a function)	AbsorbSkillEffectHandler	high	create function; skill via vfunc +0xd0, applied once
+/Morrowind.Original.exe	0x45ff20	(unnamed)	FireDamageEffectHandler	high	effect 14, slot 3
+/Morrowind.Original.exe	0x45ff80	(unnamed)	ShockDamageEffectHandler	high	effect 15, slot 5
+/Morrowind.Original.exe	0x45ffe0	(unnamed)	FrostDamageEffectHandler	high	effect 16, slot 4
+/Morrowind.Original.exe	0x4603c0	(unnamed)	PoisonEffectHandler	high	effect 27, slot 9
+/Morrowind.Original.exe	0x461350	(unnamed)	ParalyzeEffectHandler	medium	effect 45, slot 10

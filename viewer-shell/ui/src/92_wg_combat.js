@@ -138,6 +138,10 @@ const WgCombat={
     const w=this.weapon(A);
     let d=sw.lo+(sw.hi-sw.lo)*s;
     if(w) d*=(0.5+this.attr(A, 0)*0.01)*this.condOf(A);
+    // Resist Normal Weapons (slot 12, r40_combat.md 1.5): a weapon with no enchantment; not a fist or a creature's attack.
+    if(w && !w.enchant) d*=1-this.resist(D, 12)/100;
+    // The Code Patch's fix 40, when switched on: a fist's damage x Strength / 40 (the unpatched damage at 40, 2.5 x at 100).
+    if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.attr(A, 0)/40;
     const raw=d;
     const ko=D.down || D.out;
     if(ko) d*=this.g('fCombatKODamageMult');
@@ -653,12 +657,12 @@ const WgCombat={
   castLands(S, A, fa, foe, k){
     const sp=S.spellDefs.get(k);
     S.say(A.id, 'do', A.id+' casts '+k);
-    this.effects(S, A, A, sp.effects.filter(e=>e[2]===0));
-    if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1));
+    this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k);
+    if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k);
     if(sp.effects.some(e=>e[2]===2)){
       const cast=++this._cast; this.pending.set(cast, {k, A, fx:sp.effects.filter(e=>e[2]===2)});
       const spec=S.spellBolts.get(k);
-      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2));
+      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k);
     }
   },
   _cast:0,
@@ -667,23 +671,75 @@ const WgCombat={
   boltHit(S, b, hit){
     const p=this.pending.get(b.cast); if(!p) return;
     this.pending.delete(b.cast);
-    const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx);
+    const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx, p.k);
+  },
+  /** The resistance slot each effect consults (cs-ghidra/r40_combat.md 1.3): Fire, Frost, Shock, Poison and Paralyze
+   *  their own only; Burden, Drain, Damage, Weakness, Charm, Silence, Blind, Sound, Calm to Rally, Absorb and Turn Undead
+   *  Resist Magicka (2); every other effect none. */
+  resistSlot(e){
+    if(e===14) return 3; if(e===16) return 4; if(e===15) return 5; if(e===27) return 9; if(e===45) return 10;
+    if(e===7 || (e>=17 && e<=26) || (e>=28 && e<=36) || e===44 || (e>=46 && e<=56) || (e>=85 && e<=89) || e===101) return 2;
+    return -1;
+  },
+  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. */
+  resistOf(e){
+    const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
+    return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
+  },
+  /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
+   *  (from its first enemy to the fight's end), and the Resist and Weakness effects running on it. No clamp. */
+  resist(D, slot){
+    if(slot<0) return 0;
+    const f=D && D.fight, run=D && D._rs;
+    return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0);
+  },
+  /** The resistance an effect lands with (r40_combat.md 1.4), rolled once as it starts: the target's slot plus a saving
+   *  throw of (Willpower + Luck / 10) x fatigueTerm, over the caster's cast chance x 50 for a spell; under 1 point for an
+   *  effect with a magnitude, a chance for Paralyze and Silence. At most 100, no lower bound. */
+  resistRoll(A, D, e, k){
+    const slot=this.resistSlot(e); if(slot<0) return 0;
+    const base=this.resist(D, slot);
+    let save=(this.attr(D, 2)+0.1*this.attr(D, 7))*this.ft(D);
+    const cc=k && A && !A.dead? this.castChance(A, k) : 100;
+    if(cc) save=save/cc*50;
+    const noMag=e===45 || e===46;
+    let roll=Math.min(32767, Math.floor(this.rng()*32768))*100/32767;
+    if(noMag) roll-=base;
+    const extra=save<=roll? 0 : noMag? 100 : save<100? roll/save : roll*0.01;
+    return Math.min(base+extra, 100);
   },
   /** The health, magicka and fatigue effects (r39.md 3): Damage Health (23), Fire (14), Shock (15), Frost (16), Poison
-   *  (27), Damage Magicka (24) and Fatigue (25), and Restore Health, Magicka and Fatigue (75-77). One with no duration
-   *  rolls once (min + trunc(rand / 32767 x (max - min))); one with a duration is rolled again every frame and applied x
-   *  the frame's seconds for its duration (`dotsFrame`). Elemental resistances are not modeled. */
-  effects(S, A, D, list){
+   *  (27), Damage Magicka (24) and Fatigue (25), and Restore Health, Magicka and Fatigue (75-77); and Resist and Weakness
+   *  (r40_combat.md 1.2), which add to the target's slot for their duration. One with no duration rolls once
+   *  (min + trunc(rand / 32767 x (max - min))); one with a duration is rolled again every frame and applied x the frame's
+   *  seconds for its duration (`dotsFrame`). Each is resisted by the share it rolled as it started (`resistRoll`); one
+   *  resisted whole does not land. `k`: the spell, when it is one (its caster's cast chance enters the saving throw). */
+  effects(S, A, D, list, k){
     if(!D || D.dead) return;
     for(const [e, , , , dur, lo, hi] of list){
+      const res=this.resistOf(e);
       const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp' : null;
-      if(!stat) continue;
+      if(!stat && !res) continue;
+      const r=this.resistRoll(A, D, e, k);
+      if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
+      const keep=1-r/100;
+      if(res){
+        if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
+        const v=res[1]*this.roll(lo, hi)*keep;
+        (D._rs=D._rs||new Array(13).fill(0))[res[0]]+=v;
+        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A});
+        continue;
+      }
       const sign=e>=75? 1 : -1;
-      if(!(dur>=1)){ this.statChange(S, A, D, stat, sign*this.roll(lo, hi)); continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A});
+      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001) this.statChange(S, A, D, stat, v); continue; }
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep});
     }
   },
-  roll(lo, hi){ const draw=Math.min(32767, Math.floor(this.rng()*32768)); return lo+Math.trunc(draw/32767*(Math.max(lo, hi)-lo)); },
+  roll(lo, hi){
+    const draw=Math.min(32767, Math.floor(this.rng()*32768)), span=Math.max(lo, hi)-lo;
+    // The Code Patch's fix 20, when switched on: every value equally likely.
+    return (typeof WgCodePatch==='object' && WgCodePatch.on(20))? lo+Math.trunc(draw/32768*(span+1)) : lo+Math.trunc(draw/32767*span);
+  },
   statChange(S, A, D, stat, v){
     if(stat==='hp'){
       if(v<0){ if(D.hp+v<=1) D._deathGroup=this.deathGroup(D); S.hurt(D, Math.round(-v*100)/100, A, null); }
@@ -696,7 +752,9 @@ const WgCombat={
     if(!A.dots || !A.dots.length) return;
     for(const x of A.dots.slice()){
       const t=Math.min(dt, x.left); x.left-=t;
-      if(t>0 && !A.dead) this.statChange(S, x.by, A, x.stat, x.sign*this.roll(x.lo, x.hi)*t);
+      // A Resist or Weakness: in the slot while it runs, taken back exactly at its end.
+      if(x.slot!=null){ if(x.left<=0){ A._rs[x.slot]-=x.v; A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      if(t>0 && !A.dead){ const v=x.sign*this.roll(x.lo, x.hi)*(x.keep==null? 1 : x.keep)*t; if(Math.abs(v)>=0.001) this.statChange(S, x.by, A, x.stat, v); }
       if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);
     }
   },

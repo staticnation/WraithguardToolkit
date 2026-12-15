@@ -1,0 +1,69 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x00530470	FUN_00530470	AddEnemyAndStartCombat	medium	add an enemy to the actor, start combat state, Attack voice line (fix 119)
+/Morrowind.Original.exe	0x00530470	FUN_00530470	AddEnemyAndStartCombat	medium	add an enemy to the actor, start combat state, Attack voice line (fix 119)
+/Morrowind.exe	0x005363f0	FUN_005363f0	GUESS_AiActivateBegin	low	AIActivate package start (fix 134)
+/Morrowind.Original.exe	0x005363f0	FUN_005363f0	GUESS_AiActivateBegin	low	AIActivate package start (fix 134)
+/Morrowind.exe	0x00536480	FUN_00536480	GUESS_AiActivateUpdate	medium	AIActivate package update: activate within 128 units and end (fix 134)
+/Morrowind.Original.exe	0x00536480	FUN_00536480	GUESS_AiActivateUpdate	medium	AIActivate package update: activate within 128 units and end (fix 134)
+/Morrowind.exe	0x005386b0	FUN_005386b0	GUESS_NpcTryRestoreItemsLowStat	medium	NPC low-stat item use (fix 24 adds the second stat)
+/Morrowind.Original.exe	0x005386b0	FUN_005386b0	GUESS_NpcTryRestoreItemsLowStat	medium	NPC low-stat item use (fix 24 adds the second stat)
+/Morrowind.exe	0x005434f0	FUN_005434f0	GUESS_CameraBoomCollisionScale	medium	third-person camera boom shortening by rays (fix 133)
+/Morrowind.Original.exe	0x005434f0	FUN_005434f0	GUESS_CameraBoomCollisionScale	medium	third-person camera boom shortening by rays (fix 133)
+/Morrowind.exe	0x00549da0	UpdateFleeMovement	UpdateFleeMovement	high	flee movement (fix 134 flee distance); the Original build has no name yet
+/Morrowind.Original.exe	0x00549da0	FUN_00549da0	UpdateFleeMovement	high	flee movement (fix 134 flee distance); the Original build has no name yet
+/Morrowind.exe	0x0054a180	FUN_0054a180	SheatheOrReadySpell	high	NPC sheathe-or-ready-spell state (fix 71 NPC half)
+/Morrowind.Original.exe	0x0054a180	SheatheOrReadySpell	SheatheOrReadySpell	high	NPC sheathe-or-ready-spell state (fix 71 NPC half)
+/Morrowind.exe	0x0053f2d0	FUN_0053f2d0	SelectMovementGroup	high	movement animation group pick; Original already named
+/Morrowind.Original.exe	0x0053f2d0	SelectMovementGroup	SelectMovementGroup	high	movement animation group pick; Original already named
+/Morrowind.exe	0x005584c0	FUN_005584c0	GetAttackReach	high	weapon/fist/spell reach (fix 96); Original already named
+/Morrowind.Original.exe	0x005584c0	GetAttackReach	GetAttackReach	high	weapon/fist/spell reach (fix 96); Original already named
+/Morrowind.exe	0x00552a40	FUN_00552a40	GUESS_ClampActorToGround	low	ground clamp (fix 186 candidate)
+/Morrowind.Original.exe	0x00552a40	FUN_00552a40	GUESS_ClampActorToGround	low	ground clamp (fix 186 candidate)
+/Morrowind.exe	0x00562490	FUN_00562490	GUESS_SetLightAttenuation	medium	set a light object's radius falloff (fix 99)
+/Morrowind.Original.exe	0x00562490	FUN_00562490	GUESS_SetLightAttenuation	medium	set a light object's radius falloff (fix 99)
+/Morrowind.exe	0x005702b0	FUN_005702b0	GUESS_CollectActorsInRadius	medium	actors within a radius for an area effect (fix 192)
+/Morrowind.Original.exe	0x005702b0	FUN_005702b0	GUESS_CollectActorsInRadius	medium	actors within a radius for an area effect (fix 192)
+/Morrowind.exe	0x00590d90	FUN_00590d90	GUESS_BuildItemTooltip	medium	item tooltip (fix 135 ammo damage)
+/Morrowind.Original.exe	0x00590d90	FUN_00590d90	GUESS_BuildItemTooltip	medium	item tooltip (fix 135 ammo damage)
+/Morrowind.exe	0x005ce130	FUN_005ce130	GUESS_RefreshInventoryMenu	medium	inventory menu refresh incl. armor rating text (fix 85)
+/Morrowind.Original.exe	0x005ce130	FUN_005ce130	GUESS_RefreshInventoryMenu	medium	inventory menu refresh incl. armor rating text (fix 85)
+/Morrowind.exe	0x0060d580	FUN_0060d580	GUESS_FormatGameDate	low	date text/parse using month names (fix 4)
+/Morrowind.Original.exe	0x0060d580	FUN_0060d580	GUESS_FormatGameDate	low	date text/parse using month names (fix 4)
+/Morrowind.exe	0x00617b20	FUN_00617b20	GUESS_TrainingMenuUpdate	medium	training service menu (fix 33)
+/Morrowind.Original.exe	0x00617b20	FUN_00617b20	GUESS_TrainingMenuUpdate	medium	training service menu (fix 33)
+/Morrowind.exe	0x00619170	FUN_00619170	GUESS_TravelServicePrice	medium	travel fare with passenger count (fix 34; r39_settle)
+/Morrowind.Original.exe	0x00619170	FUN_00619170	GUESS_TravelServicePrice	medium	travel fare with passenger count (fix 34; r39_settle)
+/Morrowind.exe	0x0059e120	FUN_0059e120	GUESS_MenuCursorUpdate	low	menu cursor reposition (fix 153)
+/Morrowind.Original.exe	0x0059e120	FUN_0059e120	GUESS_MenuCursorUpdate	low	menu cursor reposition (fix 153)
+/Morrowind.exe	0x006c2680	FUN_006c2680	GUESS_SetMaterialAlphaRenderFlag	low	material alpha state set-up (fix 11)
+/Morrowind.Original.exe	0x006c2680	FUN_006c2680	GUESS_SetMaterialAlphaRenderFlag	low	material alpha state set-up (fix 11)
+/Morrowind.exe	0x005cd2a0	FUN_005cd2a0	GUESS_DrawPaperDoll	low	paper doll draw (fix 11)
+/Morrowind.Original.exe	0x005cd2a0	FUN_005cd2a0	GUESS_DrawPaperDoll	low	paper doll draw (fix 11)
+/Morrowind.exe	0x0068fd60	FUN_0068fd60	GUESS_RemoveEffectInstanceAndRetire	low	remove old effect instance then retire the active spell (fix 194)
+/Morrowind.Original.exe	0x0068fd60	FUN_0068fd60	GUESS_RemoveEffectInstanceAndRetire	low	remove old effect instance then retire the active spell (fix 194)
+/Morrowind.exe	0x00736ce0	FUN_00736ce0	McpScaleFistDamageByStrength	high	fix 40: fist damage x Strength x constants
+/Morrowind.exe	0x00736d60	FUN_00736d60	McpNpcPotionReady	medium	fix 24: 6-tick potion cooldown test
+/Morrowind.exe	0x00736d88	FUN_00736d88	McpNpcPotionStamp	medium	fix 24: stamp the potion use time
+/Morrowind.exe	0x00736da0	FUN_00736da0	McpNpcTryRestoreItemsSecondStat	medium	fix 24: magicka restore items under the limit
+/Morrowind.exe	0x007363c0	FUN_007363c0	McpNormalizeProjectileAim	medium	fix 30: normalize horizontal aim
+/Morrowind.exe	0x00736670	FUN_00736670	McpAmmoTagAsWeapon	high	fix 135: ammo tooltip shows damage range
+/Morrowind.exe	0x00736760	FUN_00736760	McpGetBaseSkillValue	medium	fix 33: base skill value for training
+/Morrowind.exe	0x00745e30	FUN_00745e30	McpIsMonthName	medium	fix 4: name equals one of 12 month names
+/Morrowind.exe	0x00745fc0	FUN_00745fc0	McpStartNpcEnchantRecharge	medium	fix 134: NPC cast-on-use recharge
+/Morrowind.exe	0x00736400	FUN_00736400	McpPaperDollRenderStates	medium	fix 11: alpha states for paper doll
+/Morrowind.exe	0x00736600	FUN_00736600	McpSetAlphaFlagFromMaterial	medium	fix 11
+/Morrowind.exe	0x00736628	FUN_00736628	McpPaperDollFlagWrap	medium	fix 11
+/Morrowind.exe	0x00736be0	FUN_00736be0	McpUpdateArmorRatingText	medium	fix 85
+/Morrowind.exe	0x00736ed4	FUN_00736ed4	McpForceArmorTextRefresh	medium	fix 85
+/Morrowind.exe	0x00745b00	FUN_00745b00	McpSkipCursorReposition	medium	fix 153
+/Morrowind.exe	0x00745980	FUN_00745980	McpStatMaxOrZero	medium	fix 124: null-safe stat max
+/Morrowind.exe	0x0073658c	FUN_0073658c	McpCubicValueCurve	low	fix 65 candidate
+/Morrowind.exe	0x00736f40	FUN_00736f40	McpNormalizeThreeAxes	low	fix 29 candidate
+/Morrowind.exe	0x00736f80	FUN_00736f80	McpRemapAnimState	low	fix 76/132 candidate
+/Morrowind.exe	0x00745b10	FUN_00745b10	McpRandomPercent60To100	low	sound/pitch pick
+/Morrowind.exe	0x007362e0	FUN_007362e0	McpFlagAroundHeadTrack	low	wraps 0x564f60 with a global flag
+/Morrowind.exe	0x00736d00	FUN_00736d00	McpBookLayoutScaleA	low	fix 94 candidate
+/Morrowind.exe	0x00736d14	FUN_00736d14	McpBookLayoutScaleB	low	fix 94 candidate
+/Morrowind.exe	0x00745aa0	FUN_00745aa0	McpKeyStateXorToggle	low	fix 89/45 candidate
+/Morrowind.exe	0x00745950	FUN_00745950	McpRoundAtLeastOne	low	barter float rounded, min 1
+/Morrowind.exe	0x00736200	FUN_00736200	McpTextureSizeLimitCheck	low	fix 127 candidate

@@ -1,0 +1,8 @@
+program	address	current_name	proposed_name	confidence	role
+/Morrowind.exe	0x5a73d0	FUN_005a73d0	StepBarterHaggleAmount	medium	barter +/- click step (1, or 100 with modifier); fix 277
+/Morrowind.exe	0x5def50	FUN_005def50	BarterHaggleRepeatTick	low	50 ms timeGetTime repeat limiter; fix 170
+/Morrowind.exe	0x5f90c0	FUN_005f90c0	ShowGameMessage	medium	message toast with duration from text length; skips empty text (fix 105)
+/Morrowind.exe	0x64f5b0	FUN_0064f5b0	CreateMovieSurfaces	low	allocates movie surfaces and 8 MB frame buffer (fix 54)
+/Morrowind.exe	0x64f7c0	FUN_0064f7c0	UploadMovieFrameToSurface	low	movie frame copy, 2048x1024 pitch (fix 54)
+/Morrowind.exe	0x592db0	FUN_00592db0	GetItemOwnershipTooltipState	medium	returns owner state, writes Permitted/Owned text (fix 273)
+/Morrowind.exe	0x56bbe0	FUN_0056bbe0	OnPlayerSkillRaised	low	plays skillraise sound and message

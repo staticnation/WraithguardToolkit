@@ -1,0 +1,113 @@
+/* The Preview's Code Patch switches (19_wg_codepatch.js): every one off by default (the unpatched game), and each,
+   switched on, changes only its own behavior - fix 20 (magnitude), 40 (a fist's Strength), 73 (race weight in the
+   walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z) -
+   and a Script Edit note names which game the Preview is showing. */
+'use strict';
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const src = f => fs.readFileSync(path.join(__dirname, '..', '..', 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+
+module.exports = async (t) => {
+  const boxes = new Map();
+  const document = { activeElement: null, getElementById: id => boxes.get(id) || null };
+  const scene = { origin: [0, 0], cells: [{ kind: 'ext', gx: 0, gy: 0, name: 'x', refs: [] }] };
+  const ctx = {
+    console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite,
+    Event: function (n) { this.type = n; },
+    performance: { now: () => Date.now() + 1e6 }, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    setTimeout: f => f(), clearTimeout() {}, localStorage: { getItem: () => null, setItem() {} },
+    document, $: () => null, escHtml: s => String(s), schedulePreview() {}, toast() {},
+    App: { _scene: scene, R: null }, WgSound: { place: { on: false } },
+    Engine: { async call() { return {}; }, async bytes() { return new Uint8Array(0); } },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(['19_wg_codepatch.js', '73_wg_scripts.js', '77_wg_ai.js', '92_wg_combat.js'].map(src).join('\n'), ctx);
+  const P = ctx.WgCodePatch, S = ctx.WgScripts, W = ctx.WgAI, C = ctx.WgCombat;
+  S.drawLog = S.drawState = S.drawMsg = () => {};
+
+  // ---- the switches: off with no page; a checkbox on turns one on; the settings carry one key each.
+  t.ok(P.FIXES.every(([n]) => !P.on(n)), 'every switch is off by default (the unpatched game)');
+  boxes.set('p_mcp175', { checked: true });
+  t.ok(P.on(175) && !P.on(73), 'a ticked box switches its own fix on, and no other');
+  boxes.clear();
+  t.ok(P.settingKeys().length === P.FIXES.length && P.nativeKeys().every(([k, sel, kind]) => /^mcp_/.test(k) && /^#p_mcp\d+$/.test(sel) && kind === 'bool'), 'one setting and one viewport key per switch');
+  t.ok(new Set(P.nativeKeys().map(r => r[0])).size === P.FIXES.length, 'the viewport keys are distinct');
+
+  // ---- Script Edit's note: which game the Preview shows; a fix with no switch is left as it is.
+  const note = 'MoveWorld Z: ... unless the player has the Morrowind Code Patch (fix 175)';
+  t.ok(/shows the unpatched game; switch fix 175 on/.test(P.annotate(note)), 'off: the note says the Preview is unpatched');
+  P.forced[175] = true;
+  t.ok(/shows the patched game \(fix 175 switched on\)/.test(P.annotate(note)), 'on: the note says the Preview is patched');
+  t.ok(P.annotate('Random 512: ... Code Patch (fix 141)') === 'Random 512: ... Code Patch (fix 141)', 'fix 141 has no switch: unchanged');
+  P.forced = {};
+
+  // ---- scripts: MoveWorld Z, GetAngle, StopSound, PlayGroup, a global script's local.
+  S.actorDefs.set('guard_mcp', { tag: 'NPC_' });
+  const guard = { id: 'guard_mcp', key: 'g1', ref: { id: 'guard_mcp', key: 'g1', pos: [0, 0, 0], rot: [0, 0, 0.5], scale: 1 } };
+  const box = { id: 'crate_mcp', key: 'c1', ref: { id: 'crate_mcp', key: 'c1', pos: [0, 0, 100], rot: [0, 0, 0], scale: 1 } };
+  const N = v => ({ k: 'num', v }), Wd = v => ({ k: 'word', v }), Q = v => ({ k: 'str', v });
+  const call = (self, fn, args) => S.call({ fn, args, ref: null }, { run: { script: 'mcp', locals: new Map() }, self });
+  const f = (self, name, args) => S.fn({ name, args: args || [] }, { run: { script: 'mcp', locals: new Map() }, self });
+  S._dt = 0.1;
+  call(box, 'moveworld', [Wd('z'), N(50)]);
+  t.ok(Math.abs(S.posOf(box)[2] - 150.1) < 1e-9, 'MoveWorld Z unpatched: speed + dt in one frame');
+  P.forced[175] = true; call(box, 'moveworld', [Wd('z'), N(50)]); P.forced = {};
+  t.ok(Math.abs(S.posOf(box)[2] - 155.1) < 1e-9, 'fix 175 on: speed x dt');
+
+  S.place(guard, { rot: [0, 0, 1.2] });
+  const deg = v => Math.round(v * 1000) / 1000;
+  t.ok(deg(f(guard, 'getangle', [Wd('z')])) === deg(0.5 * 180 / Math.PI), 'GetAngle unpatched: as placed');
+  P.forced[143] = true;
+  t.ok(deg(f(guard, 'getangle', [Wd('z')])) === deg(1.2 * 180 / Math.PI), 'fix 143 on: as it faces now');
+  P.forced = {};
+
+  call(guard, 'say', [Q('vo\\x.mp3'), Q('Hi')]); call(guard, 'playsound3d', [Q('Door Open')]);
+  P.forced[95] = true; call(guard, 'stopsound', [Q('Some Other Sound')]);
+  t.ok(f(guard, 'saydone') === 0 && f(guard, 'getsoundplaying', [Q('Door Open')]) === 1, 'fix 95 on: StopSound of another sound leaves the voice and the door');
+  call(guard, 'stopsound', [Q('Door Open')]); P.forced = {};
+  t.ok(f(guard, 'getsoundplaying', [Q('Door Open')]) === 0 && f(guard, 'saydone') === 0, 'fix 95 on: the sound named stops, the voice plays on');
+  call(guard, 'stopsound', [Q('Some Other Sound')]);
+  t.ok(f(guard, 'saydone') === 1, 'unpatched: StopSound stops the voice too');
+
+  const masks = []; S.playAnim = (key, group, loops, speed, by, o) => { masks.push(o && o.mask); return null; };
+  call(guard, 'playgroup', [Wd('idle3'), N(1)]);
+  P.forced[132] = true; call(guard, 'playgroup', [Wd('idle4'), N(1)]); P.forced = {};
+  t.ok(masks.join() === '1,15', 'PlayGroup: the lower body unpatched, the whole body with fix 132: ' + masks.join());
+
+  S.learn('mcpglob', { id: 'mcpglob', text: 'begin mcpglob\nshort g\nset g to 7\nend' });
+  S.learn('mcpread', { id: 'mcpread', text: 'begin mcpread\nshort mine\nshort got\nset got to mcpglob.g\nend' });
+  const run = id => { const g = { script: id, locals: null, key: 'global:' + id }; S.globalRun.set(id, g); S.runOne(g, null); return g; };
+  run('mcpglob');
+  const r1 = run('mcpread');
+  t.ok(r1.locals.get('got').v === 0, 'unpatched: mcpglob.g reads the reader\'s own short in its place (mine, 0)');
+  P.forced[164] = true; const r2 = run('mcpread'); P.forced = {};
+  t.ok(r2.locals.get('got').v === 7, 'fix 164 on: the global script\'s own local, 7');
+
+  // ---- the magnitude roll: the top draw alone reaches the top unpatched; with fix 20 every value is as likely.
+  const top = (on) => { P.forced[20] = on; const seen = new Set(); for (let i = 0; i < 32768; i += 1) { C.rng = () => i / 32768; seen.add(C.roll(5, 10)); } P.forced = {}; return seen; };
+  const off = []; for (let i = 0; i < 32768; i += 1) { C.rng = () => i / 32768; if (C.roll(5, 10) === 10) off.push(i); }
+  t.ok(off.length === 1 && off[0] === 32767, 'unpatched: 10 only on the top draw');
+  P.forced[20] = true; const counts = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 32768; i += 1) { C.rng = () => i / 32768; counts[C.roll(5, 10) - 5] += 1; } P.forced = {};
+  t.ok(Math.max(...counts) - Math.min(...counts) <= 1 && top(true).size === 6, 'fix 20 on: 5 to 10 equally likely ' + counts.join());
+
+  // ---- the walk: a Nord's race weight in it unpatched, none with fix 73.
+  const nord = { move: { speed: 50, athletics: 50, weight: 1.25 } }, plain = { move: { speed: 50, athletics: 50 } };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  t.ok(near(W.speeds(nord).walk, W.speeds(plain).walk * 1.25), 'unpatched: the race weight in the walk');
+  P.forced[73] = true;
+  t.ok(near(W.speeds(nord).walk, W.speeds(plain).walk), 'fix 73 on: no race term');
+  P.forced = {};
+
+  // ---- a fist: x Strength / 40 with fix 40 (the unpatched damage at 40 Strength).
+  const fighter = str => ({ fight: { sheet: { attrs: [str, 40, 40, 40, 40, 40, 40, 40] }, gear: {} } });
+  C.attr = (A, i) => A.fight.sheet.attrs[i];
+  const D = { fight: { sheet: { attrs: [40, 40, 40, 40, 40, 40, 40, 40] }, gear: {} } };
+  const sw = { lo: 10, hi: 10, fist: true };
+  const plainHit = C.damage(fighter(100), D, sw, 1).fatigue;
+  P.forced[40] = true;
+  const strong = C.damage(fighter(100), D, sw, 1).fatigue, even = C.damage(fighter(40), D, sw, 1).fatigue;
+  P.forced = {};
+  t.ok(plainHit === 10 && near(strong, 25) && near(even, 10), 'a fist: 10 unpatched; with fix 40, 25 at Strength 100 and 10 at 40 (' + [plainHit, strong, even] + ')');
+};

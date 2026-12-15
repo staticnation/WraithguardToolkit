@@ -1,0 +1,225 @@
+program	address	current_name	proposed_name	confidence	role
+/TES Construction Set.exe	0x004c0550	FUN_004c0550	ResolveActivatorLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004c05c0	FUN_004c05c0	LoadActivatorRecord	high	vtable slot +0x18 of the Activator form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c0770	FUN_004c0770	SaveActivatorRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c0850	FUN_004c0850	CopyActivatorFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c09b0	FUN_004c09b0	ImportActivatorTextTable	high	Tools-menu import of the Activator text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004c0e60	FUN_004c0e60	ExportActivatorTextTable	high	Tools-menu export of all Activator records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004c1040	FUN_004c1040	WriteActivatorExportRow	medium	only caller is ExportActivatorTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004c1160	FUN_004c1160	FillActivatorDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004c1290	FUN_004c1290	ReadActivatorDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004c1590	FUN_004c1590	ResolveApparatusLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004c1610	FUN_004c1610	LoadApparatusRecord	high	vtable slot +0x18 of the Apparatus form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c17c0	FUN_004c17c0	SaveApparatusRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c18f0	FUN_004c18f0	CopyApparatusFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c1af0	FUN_004c1af0	ImportApparatusTextTable	high	Tools-menu import of the Apparatus text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004c2240	FUN_004c2240	ExportApparatusTextTable	high	Tools-menu export of all Apparatus records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004c2420	FUN_004c2420	WriteApparatusExportRow	medium	only caller is ExportApparatusTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004c2650	FUN_004c2650	FillApparatusDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004c2850	FUN_004c2850	ReadApparatusDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004c2c80	FUN_004c2c80	ResolveArmorLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to locate Enchanting %s", cast-type check)
+/TES Construction Set.exe	0x004c2e50	FUN_004c2e50	LoadArmorRecord	high	vtable slot +0x18 of the Armor form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c3210	FUN_004c3210	SaveArmorRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c34d0	FUN_004c34d0	CopyArmorFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c3900	FUN_004c3900	ImportArmorTextTable	high	Tools-menu import of the Armor text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004c4070	FUN_004c4070	ExportArmorTextTable	high	Tools-menu export of all Armor records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004c4250	FUN_004c4250	WriteArmorExportRow	medium	only caller is ExportArmorTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004c4500	FUN_004c4500	FillArmorDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004c49e0	FUN_004c49e0	ReadArmorDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004c5310	FUN_004c5310	LoadBodyPartRecord	high	vtable slot +0x18 of the BodyPart form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c54d0	FUN_004c54d0	SaveBodyPartRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c55a0	FUN_004c55a0	CopyBodyPartFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c56c0	FUN_004c56c0	FillBodyPartDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004c58d0	FUN_004c58d0	ReadBodyPartDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004c66c0	FUN_004c66c0	ResolveBookLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to locate Enchanting %s", cast-type check)
+/TES Construction Set.exe	0x004c6830	FUN_004c6830	LoadBookRecord	high	vtable slot +0x18 of the Book form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c6b30	FUN_004c6b30	SaveBookRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c6d00	FUN_004c6d00	CopyBookFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c6fd0	FUN_004c6fd0	ImportBookTextTable	high	Tools-menu import of the Book text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004c76e0	FUN_004c76e0	ExportBookTextTable	high	Tools-menu export of all Book records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004c7ca0	FUN_004c7ca0	FillBookDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004c7f40	FUN_004c7f40	ReadBookDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004c85b0	FUN_004c85b0	ResolveClothingLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to locate Enchanting %s", cast-type check)
+/TES Construction Set.exe	0x004c8780	FUN_004c8780	LoadClothingRecord	high	vtable slot +0x18 of the Clothing form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004c8bc0	FUN_004c8bc0	SaveClothingRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004c8eb0	FUN_004c8eb0	CopyClothingFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004c92e0	FUN_004c92e0	ImportClothingTextTable	high	Tools-menu import of the Clothing text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004c9a10	FUN_004c9a10	ExportClothingTextTable	high	Tools-menu export of all Clothing records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004c9bf0	FUN_004c9bf0	WriteClothingExportRow	medium	only caller is ExportClothingTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004c9e40	FUN_004c9e40	FillClothingDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004ca200	FUN_004ca200	ReadClothingDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004caba0	FUN_004caba0	ResolveContainerLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004cac20	FUN_004cac20	LoadContainerRecord	high	vtable slot +0x18 of the Container form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004caed0	FUN_004caed0	SaveContainerRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004cb010	FUN_004cb010	CopyContainerFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004cb1c0	FUN_004cb1c0	ImportContainerTextTable	high	Tools-menu import of the Container text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004cb730	FUN_004cb730	ExportContainerTextTable	high	Tools-menu export of all Container records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004cb910	FUN_004cb910	WriteContainerExportRow	medium	only caller is ExportContainerTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004cbaf0	FUN_004cbaf0	FillContainerDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004cbd40	FUN_004cbd40	ReadContainerDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004cc4a0	FUN_004cc4a0	ResolveDoorLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004cc520	FUN_004cc520	LoadDoorRecord	high	vtable slot +0x18 of the Door form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004cc730	FUN_004cc730	SaveDoorRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004cc8c0	FUN_004cc8c0	CopyDoorFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004cca80	FUN_004cca80	ImportDoorTextTable	high	Tools-menu import of the Door text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004ccfa0	FUN_004ccfa0	ExportDoorTextTable	high	Tools-menu export of all Door records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004cd180	FUN_004cd180	WriteDoorExportRow	medium	only caller is ExportDoorTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004cd2f0	FUN_004cd2f0	FillDoorDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004cd450	FUN_004cd450	ReadDoorDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004cd7f0	FUN_004cd7f0	LoadIngredientRecord	high	vtable slot +0x18 of the Ingredient form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004cdaf0	FUN_004cdaf0	SaveIngredientRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004cdc30	FUN_004cdc30	CopyIngredientFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004cde10	FUN_004cde10	ImportIngredientTextTable	high	Tools-menu import of the Ingredient text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004ce3a0	FUN_004ce3a0	ExportIngredientTextTable	high	Tools-menu export of all Ingredient records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004ce580	FUN_004ce580	WriteIngredientExportRow	medium	only caller is ExportIngredientTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004ce710	FUN_004ce710	FillIngredientDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004ceb10	FUN_004ceb10	ReadIngredientDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004ceef0	FUN_004ceef0	ResolveLockpickLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004cef60	FUN_004cef60	LoadLockpickRecord	high	vtable slot +0x18 of the Lockpick form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004cf110	FUN_004cf110	SaveLockpickRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004cf250	FUN_004cf250	CopyLockpickFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004cf430	FUN_004cf430	ImportLockpickTextTable	high	Tools-menu import of the Lockpick text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004cfa70	FUN_004cfa70	ExportLockpickTextTable	high	Tools-menu export of all Lockpick records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004cfd40	FUN_004cfd40	WriteLockpickExportRow	medium	only caller is ExportLockpickTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004cff90	FUN_004cff90	FillLockpickDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004d0170	FUN_004d0170	ReadLockpickDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004d04d0	FUN_004d04d0	ResolveMiscItemLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004d0540	FUN_004d0540	LoadMiscItemRecord	high	vtable slot +0x18 of the MiscItem form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d0740	FUN_004d0740	SaveMiscItemRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d08b0	FUN_004d08b0	CopyMiscItemFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004d0ad0	FUN_004d0ad0	ImportMiscItemTextTable	high	Tools-menu import of the MiscItem text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004d1040	FUN_004d1040	ExportMiscItemTextTable	high	Tools-menu export of all MiscItem records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004d1220	FUN_004d1220	WriteMiscItemExportRow	medium	only caller is ExportMiscItemTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004d13a0	FUN_004d13a0	FillMiscItemDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004d15a0	FUN_004d15a0	ReadMiscItemDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004d19e0	FUN_004d19e0	ResolveProbeLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004d1a50	FUN_004d1a50	LoadProbeRecord	high	vtable slot +0x18 of the Probe form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d1ca0	FUN_004d1ca0	SaveProbeRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d1de0	FUN_004d1de0	CopyProbeFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004d2010	FUN_004d2010	ImportProbeTextTable	high	Tools-menu import of the Probe text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004d2650	FUN_004d2650	ExportProbeTextTable	high	Tools-menu export of all Probe records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004d28d0	FUN_004d28d0	WriteProbeExportRow	medium	only caller is ExportProbeTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004d2b70	FUN_004d2b70	FillProbeDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004d2d50	FUN_004d2d50	ReadProbeDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004d3050	FUN_004d3050	ResolveRepairItemLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x004d30c0	FUN_004d30c0	LoadRepairItemRecord	high	vtable slot +0x18 of the RepairItem form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d3270	FUN_004d3270	SaveRepairItemRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d33b0	FUN_004d33b0	CopyRepairItemFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004d3590	FUN_004d3590	ImportRepairItemTextTable	high	Tools-menu import of the RepairItem text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004d3b30	FUN_004d3b30	ExportRepairItemTextTable	high	Tools-menu export of all RepairItem records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004d3d10	FUN_004d3d10	WriteRepairItemExportRow	medium	only caller is ExportRepairItemTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004d3f60	FUN_004d3f60	FillRepairItemDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004d4190	FUN_004d4190	ReadRepairItemDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004d4530	FUN_004d4530	LoadStaticRecord	high	vtable slot +0x18 of the Static form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d46b0	FUN_004d46b0	SaveStaticRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d4740	FUN_004d4740	CopyStaticFrom	high	vtable slot +0x38: type-checks the other form and copies its fields
+/TES Construction Set.exe	0x004d4810	FUN_004d4810	FillStaticDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004d4940	FUN_004d4940	ReadStaticDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x004d4e40	FUN_004d4e40	SaveRaceRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d4f10	FUN_004d4f10	LoadRaceRecord	high	vtable slot +0x18 of the Race form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d6470	FUN_004d6470	SaveClassRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d7310	FUN_004d7310	SaveSkillRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d73e0	FUN_004d73e0	LoadSkillRecord	high	vtable slot +0x18 of the Skill form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004d7c40	FUN_004d7c40	ImportSkillTextTable	high	Tools-menu import of the Skill text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004d8280	FUN_004d8280	ExportSkillTextTable	high	Tools-menu export of all Skill records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004d8460	FUN_004d8460	WriteSkillExportRow	medium	only caller is ExportSkillTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004d8b80	FUN_004d8b80	SaveMagicEffectRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004d9350	FUN_004d9350	LoadMagicEffectRecord	high	vtable slot +0x18 of the MagicEffect form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004da7f0	FUN_004da7f0	ImportMagicEffectTextTable	high	Tools-menu import of the MagicEffect text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004dad30	FUN_004dad30	ExportMagicEffectTextTable	high	Tools-menu export of all MagicEffect records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004daf10	FUN_004daf10	WriteMagicEffectExportRow	medium	only caller is ExportMagicEffectTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004dbef0	FUN_004dbef0	SaveSpellRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004dc110	FUN_004dc110	LoadSpellRecord	high	vtable slot +0x18 of the Spell form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004dcc90	FUN_004dcc90	ImportSpellTextTable	high	Tools-menu import of the Spell text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004dd580	FUN_004dd580	ExportSpellTextTable	high	Tools-menu export of all Spell records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004dd840	FUN_004dd840	WriteSpellExportRow	medium	only caller is ExportSpellTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004dda10	FUN_004dda10	FillSpellDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004df280	FUN_004df280	SaveEnchantingRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004df360	FUN_004df360	LoadEnchantingRecord	high	vtable slot +0x18 of the Enchanting form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004dfcb0	FUN_004dfcb0	ImportEnchantingTextTable	high	Tools-menu import of the Enchanting text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004e02a0	FUN_004e02a0	ExportEnchantingTextTable	high	Tools-menu export of all Enchanting records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004e04d0	FUN_004e04d0	WriteEnchantingExportRow	medium	only caller is ExportEnchantingTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004e0630	FUN_004e0630	FillEnchantingDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004e1b20	FUN_004e1b20	SaveAlchemyRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004e1d00	FUN_004e1d00	LoadAlchemyRecord	high	vtable slot +0x18 of the Alchemy form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004e28c0	FUN_004e28c0	ImportAlchemyTextTable	high	Tools-menu import of the Alchemy text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004e2eb0	FUN_004e2eb0	ExportAlchemyTextTable	high	Tools-menu export of all Alchemy records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004e3090	FUN_004e3090	WriteAlchemyExportRow	medium	only caller is ExportAlchemyTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004e32b0	FUN_004e32b0	FillAlchemyDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x004e4750	FUN_004e4750	SaveFactionRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004e48b0	FUN_004e48b0	LoadFactionRecord	high	vtable slot +0x18 of the Faction form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004e58b0	FUN_004e58b0	ImportFactionTextTable	high	Tools-menu import of the Faction text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004e60e0	FUN_004e60e0	ExportFactionTextTable	high	Tools-menu export of all Faction records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004e62b0	FUN_004e62b0	WriteFactionExportRow	medium	only caller is ExportFactionTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x004e69e0	FUN_004e69e0	SaveGlobalVariableRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004e6a60	FUN_004e6a60	LoadGlobalVariableRecord	high	vtable slot +0x18 of the GlobalVariable form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x004ee370	FUN_004ee370	ConstructInfoRecord	medium	allocates and zero-initializes an INFO object
+/TES Construction Set.exe	0x004f2dc0	FUN_004f2dc0	LoadDialogueTopicRecord	high	reads DIAL: NAME, DATA (1 or 4 byte), DELE; maps "Inital" to "Initial"; partner of SaveDialogueTopicRecord
+/TES Construction Set.exe	0x004f30c0	FUN_004f30c0	CheckInfoNeighborStrings	medium	"Previous/Following string is different for topic ... info"
+/TES Construction Set.exe	0x004f3360	FUN_004f3360	ChangeDialogueTopicType	medium	message "Dialogue \"%s\" type \"%s\" tried to become type \"%s\""
+/TES Construction Set.exe	0x004f53c0	FUN_004f53c0	TES3File_OpenForLoad	medium	"File %s is not a valid TES file", "Could not close file"; opens and validates a plugin
+/TES Construction Set.exe	0x004f5790	FUN_004f5790	TES3File_CreateTES	high	string "CreateFile %s in CreateTES failed"; UseExistingTempFile ini key; creates the save-target file
+/TES Construction Set.exe	0x004f5d50	FUN_004f5d50	TES3File_FinishSave	medium	"Unable to complete operation due ..." with DeleteFile/rename: swaps the temp file into place
+/TES Construction Set.exe	0x004f6040	FUN_004f6040	TES3File_ReadHeader	high	reads the TES3 record: HEDR, MAST/DATA master list
+/TES Construction Set.exe	0x004f6620	FUN_004f6620	TES3File_ResolveMasters	medium	"Missing Masterfile: %s": matches the file's masters against the loaded list
+/TES Construction Set.exe	0x004f6a30	FUN_004f6a30	TES3File_AddMaster	medium	appends a master entry with its file size (FindFirstFile on Data Files\%s)
+/TES Construction Set.exe	0x004f6b10	FUN_004f6b10	TES3File_VerifyMastersUnchanged	medium	"Required file %s has been altered since this file was saved": master size check
+/TES Construction Set.exe	0x004f70c0	FUN_004f70c0	TES3File_NextForm	high	string "Trying to load a bad form in TES3File::NextForm" / SetFilePointer failure: advance to the next record
+/TES Construction Set.exe	0x004f7280	FUN_004f7280	TES3File_SetOffset	high	string "SetFilePointer ... in SetOffset failed": seek the plugin file
+/TES Construction Set.exe	0x004f74e0	FUN_004f74e0	TES3File_GetFormTag	high	returns the current record tag, reading the header (4f7890) when none cached
+/TES Construction Set.exe	0x004f7580	FUN_004f7580	TES3File_GetChunkTag	high	returns the current subrecord tag, reading the header (4f78d0) when none cached
+/TES Construction Set.exe	0x004f75c0	FUN_004f75c0	TES3File_NextChunk	high	advances to the next subrecord inside the record; false at record end
+/TES Construction Set.exe	0x004f7660	FUN_004f7660	TES3File_GetChunkData	high	strings "First/Second ReadFile in GetChunkData", "Chunk size %d too big": read the current subrecord body
+/TES Construction Set.exe	0x004f7890	FUN_004f7890	TES3File_ReadFormHeader	medium	called only when the cached record tag is 0
+/TES Construction Set.exe	0x004f78d0	FUN_004f78d0	TES3File_ReadChunkHeader	medium	called only when the cached subrecord tag is 0
+/TES Construction Set.exe	0x004f7910	FUN_004f7910	TES3File_OpenFormDefaultFlags	medium	wrapper over OpenForm(tag) used by WriteCellRecord with CELL
+/TES Construction Set.exe	0x004f7930	FUN_004f7930	TES3File_OpenForm	high	sets record tag+flags, remembers the file offset and writes the 16-byte record header (partner of CloseForm)
+/TES Construction Set.exe	0x004f79c0	FUN_004f79c0	TES3File_WriteChunk	high	writes an 8-byte subrecord header (tag,len) then the body and adds len+8 to the record length; used for NAME/DATA/... everywhere
+/TES Construction Set.exe	0x004f7a40	FUN_004f7a40	TES3File_CloseForm	high	strings "Seek failed in CloseForm", "Invalid SaveFormOffset", "Form saved out with length 0": back-patches the record length
+/TES Construction Set.exe	0x004f7d10	FUN_004f7d10	TES3File_WriteBytes	high	string "Write Error in TES file": raw write used by every record/subrecord writer
+/TES Construction Set.exe	0x004f7d80	FUN_004f7d80	RegisterObjectRename	medium	"Object %s already renamed to %s": rename table
+/TES Construction Set.exe	0x004f7f50	FUN_004f7f50	TES3File_MakeBackup	high	CopyFile to the .bak name (string "pukcab_bak" is ".bak" reversed)
+/TES Construction Set.exe	0x004f9be0	FUN_004f9be0	SaveGameSettingRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x004fa230	FUN_004fa230	ExportGameSettingTextTable	high	Tools-menu export of all GameSetting records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x004fa570	FUN_004fa570	ImportGameSettingTextTable	high	Tools-menu import of the GameSetting text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x004fc020	FUN_004fc020	DataHandler_Construct	medium	creates the per-type lists ("dh cell List", "dh race List", ..."DataHandlerList")
+/TES Construction Set.exe	0x004fd540	FUN_004fd540	DataHandler_AddNewObject	high	string "AddNewObject can not add object %s ... ID is not unique"
+/TES Construction Set.exe	0x004ff2b0	FUN_004ff2b0	WriteObjectCountReport	medium	"Object Data" per-type counts and TOTAL
+/TES Construction Set.exe	0x004ff4d0	FUN_004ff4d0	WriteReferenceCountReport	medium	"Reference Data": counts with extra data / locks / teleports
+/TES Construction Set.exe	0x00500cb0	FUN_00500cb0	BuildPluginFileList	high	"buildFileList TES3FileList"; scans *.esm, *.esp, *.es?.map
+/TES Construction Set.exe	0x00501390	FUN_00501390	ReportMissingMasterFile	medium	"Unable to find masterfile: %s"
+/TES Construction Set.exe	0x00502de0	FUN_00502de0	ExportActiveDataToNewPlugin	medium	"BEGIN EXPORT", "Creating new plugin", overwrite prompt, "Export restarted before previous export was finished"
+/TES Construction Set.exe	0x00503d50	FUN_00503d50	ShowLoadProgress	medium	"Loading Files %d%% (%s)"
+/TES Construction Set.exe	0x00507830	FUN_00507830	ReportUnrecognizedFormInDataHandler	medium	"DataHandler: unrecognized form / internal error"
+/TES Construction Set.exe	0x0050cf10	FUN_0050cf10	LoadLandTextureRecord	high	vtable slot +0x18 of the LandTexture form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x0051cb40	FUN_0051cb40	SaveLeveledCreatureRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0051cca0	FUN_0051cca0	LoadLeveledCreatureRecord	high	vtable slot +0x18 of the LeveledCreature form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x0051f970	FUN_0051f970	SaveLeveledItemRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0051fad0	FUN_0051fad0	LoadLeveledItemRecord	high	vtable slot +0x18 of the LeveledItem form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x00522c60	FUN_00522c60	ResolveLightLinks	high	vtable slot +0xdc: post-load link resolver ("Unable to find script %s on object", sound/enchanting lookups)
+/TES Construction Set.exe	0x00522d20	FUN_00522d20	LoadLightRecord	high	vtable slot +0x18 of the Light form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x00522fd0	FUN_00522fd0	SaveLightRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x00524210	FUN_00524210	ImportLightTextTable	high	Tools-menu import of the Light text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x00524840	FUN_00524840	ExportLightTextTable	high	Tools-menu export of all Light records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x00524a20	FUN_00524a20	WriteLightExportRow	medium	only caller is ExportLightTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x005251e0	FUN_005251e0	FillLightDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x00525720	FUN_00525720	ReadLightDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x0052cb20	FUN_0052cb20	SaveNpcRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0052cfd0	FUN_0052cfd0	LoadNpcRecord	high	vtable slot +0x18 of the Npc form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x0052f490	FUN_0052f490	ImportNpcTextTable	high	Tools-menu import of the Npc text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x0052ff80	FUN_0052ff80	ExportNpcTextTable	high	Tools-menu export of all Npc records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x00530160	FUN_00530160	WriteNpcExportRow	medium	only caller is ExportNpcTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x00530a20	FUN_00530a20	FillNpcDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x00531100	FUN_00531100	ReadNpcDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x00537e40	FUN_00537e40	SaveCellRecordVirtual	medium	second CELL writer: header flags, NAME/DATA/RGNN, reads NoPermanentTeleportDoors; the named WriteCellRecord 538f00 is the other (see md)
+/TES Construction Set.exe	0x0054cbc0	FUN_0054cbc0	SaveWeaponRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0054d010	FUN_0054d010	ImportWeaponTextTable	high	Tools-menu import of the Weapon text table (called from HandleToolsMenuCommand 0x444590; "No ID found on line %d, Skipping")
+/TES Construction Set.exe	0x0054d900	FUN_0054d900	ExportWeaponTextTable	high	Tools-menu export of all Weapon records to a text table ("Exporting %s"; called from HandleToolsMenuCommand)
+/TES Construction Set.exe	0x0054dae0	FUN_0054dae0	WriteWeaponExportRow	medium	only caller is ExportWeaponTextTable; formats one record as a delimited line ("%s|...")
+/TES Construction Set.exe	0x0054df30	FUN_0054df30	FillWeaponDialog	high	vtable slot +0xfc: record -> dialog controls (SetDlgItemText/SendDlgItemMessage)
+/TES Construction Set.exe	0x0054e280	FUN_0054e280	ReadWeaponDialog	high	vtable slot +0x100: dialog controls -> record (GetDlgItemText/IsDlgButtonChecked)
+/TES Construction Set.exe	0x00564060	FUN_00564060	LoadScriptRecord	high	vtable slot +0x18 of the Script form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x0056bac0	FUN_0056bac0	SaveSoundRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0056bb50	FUN_0056bb50	LoadSoundRecord	high	vtable slot +0x18 of the Sound form class: reads the record body (subrecords by tag, DELE handling)
+/TES Construction Set.exe	0x0056d5d0	FUN_0056d5d0	SaveSoundGenRecord	high	vtable slot +0x1c: writes the record (ComputeRecordHeaderFlags header, then NAME/DATA... subrecords)
+/TES Construction Set.exe	0x0056d700	FUN_0056d700	LoadSoundGenRecord	high	vtable slot +0x18 of the SoundGen form class: reads the record body (subrecords by tag, DELE handling)

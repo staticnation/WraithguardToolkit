@@ -150,8 +150,43 @@
   12.6% of the time in reach at 0.75 of the walk; the weapon drawn (Equip Start to Stop, in hand at Equip Attach) on
   first sight of the target while running at it, put away when the fight ends.
 - **The target each step** is the nearest enemy within 4000 units (r39_settle.md 1).
-- Not done from r39: StopCombat ends the actor's and its target's ally groups, not everyone's (r39_settle.md 2); ally
-  groups joining; elemental resistances; the spells' heal and buff branch; a weapon's lead on a moving target.
+- Not done from r39 and r40: the spells' heal and buff branch; Absorb; a weapon's lead on a moving target
+  (resistances, StopCombat by ally groups and the groups joining: below).
+
+### Fixed (the Editor)
+
+- **A cell the Construction Set saved with an "initially disabled" reference loads, and keeps it** (Gardenfell patch
+  0035, `gardenfell-tes3` `reference.rs` `disabled`; `gardenfell-g7` `type_record`; `cs-ghidra/r41_cs.md` 4). The CS
+  writes a one-byte ZNAM in such a reference, and both the CS and the game disable the reference when they read it.
+  Both readers refused the tag, so the whole cell failed to load in the Preview. Robin's reader now keeps it as
+  `Reference::disabled` and writes it back after TNAM, before DATA or DELE; G7's reader still refuses it, so a cell that
+  has one goes to Robin's. (r40_cs.md had read ZNAM as write-only; r41 found the loaders' switch.)
+
+### Added (the Preview)
+
+- **Code Patch switches** (Preview > Code Patch; `19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`;
+  `codepatch.test.js`). The Preview shows the unpatched game; each Morrowind Code Patch fix it models now has a switch,
+  all off by default and saved with the Preview's settings: 190 (an NPC's constant enchantments stay on after a fight), 20 (every magnitude equally likely), 40 (a fist's damage
+  x Strength / 40), 73 (no race weight in the walk), 95 (StopSound stops the named sound alone), 132 (PlayGroup on the
+  whole body), 143 (GetAngle reads the way an actor faces), 164 (`id.var` reads a global script's own local), 175
+  (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
+  Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
+
+### Changed (the Preview's fights)
+
+- **Resistances** (`92_wg_combat.js` `resist`, `resistRoll`; `actor_resists`; `resist.test.js`;
+  `cs-ghidra/r40_combat.md` 1). Each actor has the game's resistance slots: its abilities' Resist and Weakness
+  effects always, its worn constant enchantments' from its first enemy to the fight's end (the Code Patch's fix 190,
+  a new switch, keeps them on), and Resist and Weakness effects for their duration, taken back exactly at the end.
+  An effect lands x (1 - r / 100), r rolled once as it starts: the slot it consults (Fire, Frost, Shock, Poison and
+  Paralyze their own; Drain, Damage, Weakness, Absorb and the like Resist Magicka) plus a saving throw from Willpower,
+  Luck, fatigue and the caster's cast chance (under a point for a magnitude, a chance for Paralyze and Silence); at
+  100 it does not land. Resist Normal Weapons cuts an unenchanted weapon's damage, not a fist's.
+
+- **StopCombat ends the actor's side and its target's, not every fight in the scene** (`73_wg_scripts.js` `allies`,
+  `hostile`; `cs-ghidra/r39_settle.md` 2, `r40_combat.md` Q4). A hit makes the two ally groups hostile, so a follower
+  joins its leader's fight; the target pick counts the player fCombatDistance nearer (it was the current target) and a
+  tie goes to the later enemy.
 
 ### Fixed (the Preview's actors)
 

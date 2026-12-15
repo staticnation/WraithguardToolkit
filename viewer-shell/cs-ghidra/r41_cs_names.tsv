@@ -1,0 +1,19 @@
+program	address	current_name	proposed_name	confidence	role
+/TES Construction Set.exe	0x004bb650	FUN_004bb650	LoadCreatureRecord	high	CREA loader (vtable 0x6738a8 slot +4); holds the "name exceeds 23 characters" warning
+/TES Construction Set.exe	0x004bb310	FUN_004bb310	SaveCreatureRecord	high	CREA save (vtable 0x6738a8 slot +8); uses ComputeRecordHeaderFlags
+/TES Construction Set.exe	0x0047f9d0	FUN_0047f9d0	LoadBirthsignRecord	high	BSGN loader: NAME, FNAM, TNAM, DESC, NPCS, DELE
+/TES Construction Set.exe	0x0047f6c0	FUN_0047f6c0	ConstructBirthsign	medium	BSGN constructor (neighbour of Save 0x47f890 and Load 0x47f9d0)
+/TES Construction Set.exe	0x004957d0	FUN_004957d0	LoadRegionRecord	high	REGN loader: NAME, FNAM, WEAT, BNAM, CNAM, SNAM, DELE; warns when weather chances do not total 100
+/TES Construction Set.exe	0x00495600	FUN_00495600	SaveRegionRecord	medium	REGN save (thiscall this+TES3File, 368 bytes, next to the loader); not decompiled
+/TES Construction Set.exe	0x004953e0	FUN_004953e0	ConstructRegion	medium	REGN constructor (fastcall, first method of the class block)
+/TES Construction Set.exe	0x005517b0	FUN_005517b0	LoadPathGridRecord	high	PGRD loader: DATA (44 or 12 bytes), PGRP points (16 bytes each), PGRC links; full load only for the active plugin or merge mode
+/TES Construction Set.exe	0x00503a40	FUN_00503a40	RegisterLandFileOffsets	medium	Pass over a file's LAND forms: reads INTV, finds the cell, stores the form's file offset and the file position pair in the cell's land object (lazy load)
+/TES Construction Set.exe	0x00503b50	FUN_00503b50	RegisterPathGridFileOffsets	medium	Same pass for PGRD forms: DATA (44 or 12 bytes) and NAME, finds the cell by interior name or grid, stores offsets in the cell's path grid
+/TES Construction Set.exe	0x004e84b0	FUN_004e84b0	ExportDialogueTopicInfos	medium	Text-table export of one topic: INFO id, previous id, next id, type, topic, speaker, text, filters, "Q%d%d%d" for journals; param 3 = only modified
+/TES Construction Set.exe	0x004e90c0	FUN_004e90c0	ExportDialogueTextTable	high	Opens the export file, honours [General] ExportDialogueWithHyperlinks, walks journal topics, the 3 fixed special-topic arrays, then plain topics
+/TES Construction Set.exe	0x004370c0	FUN_004370c0	FindRecordsContainingText	medium	Case-insensitive substring search over GMST strings, classes, races, factions (names, ranks), birthsigns, spells, objects (books: text)
+/TES Construction Set.exe	0x004378d0	FUN_004378d0	SearchAllRecordText	medium	Search driver: scripts by source text, dialogue by topic/response/speaker/filter text, then the rest through 0x4370c0; true when any list is non-empty
+/TES Construction Set.exe	0x00436af0	FUN_00436af0	FormatUsageListItem	medium	LVN_GETDISPINFO text for the two usage lists (controls 0x665 object list, 0x666 cell list)
+/TES Construction Set.exe	0x00436d80	FUN_00436d80	CompareUsageCellRows	medium	List-sort callback for the 0x666 cell list; column = key>>1 (name, grid text, count), low bit = descending
+/TES Construction Set.exe	0x00537e40	GUESS_SaveCellRecordVirtual	SaveCellRecordVirtual	high	CELL vtable 0x676084 slot +8: the writer for cells created in this session (confirmed through the vtable)
+/Morrowind.Original.exe	0x004de380	FUN_004de380	LoadCellReferenceSubrecords	high	Game's reference subrecord reader; ZNAM case sets the disabled flag (0x800) and discards the byte

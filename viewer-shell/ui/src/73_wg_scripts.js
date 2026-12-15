@@ -410,16 +410,20 @@ const WgScripts={
    *  operand; the Morrowind Code Patch's fix 164 turns it off): the READING script's own local of the same type at the
    *  same place (the target's n-th float gives the reader's n-th float), 0 when the reader has no such local. Writing
    *  works (`assign`). Logged once per name. */
+  /** Whether the Preview's switch for the Code Patch's fix `n` is on (19_wg_codepatch.js; off: the unpatched game). */
+  patched(n){ return typeof WgCodePatch==='object' && WgCodePatch.on(n); },
   readRemote(ref, name, ctx){
     const it=this.firstOf(ref);
     if(it && it.locals && it.locals.has(name)) return it.locals.get(name).v;
     const run=!it && this.globalRun.get(ref);
+    // Fix 164 switched on: the global script's own local.
+    if(run && run.locals && run.locals.has(name) && this.patched(164)) return run.locals.get(name).v;
     if(run && run.locals && run.locals.has(name)){
       const want=run.locals.get(name), same=k=>(this.isF(k)? 'f' : k)===(this.isF(want.kind)? 'f' : want.kind);
       const at=[...run.locals.values()].filter(l=>same(l.kind)).indexOf(want);
       const mine=ctx && ctx.run && ctx.run.locals? [...ctx.run.locals.entries()].filter(([, l])=>same(l.kind))[at] : null;
       const k='remote:'+ref+'.'+name;
-      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx && ctx.run && ctx.run.script, 'warn', ref+'.'+name+' reads '+(mine? 'this script\'s own '+mine[0] : '0 (this script has no local in its place)')+': the unpatched game reads a global script\'s local through its id from the reading script (the Morrowind Code Patch fixes it)'); }
+      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx && ctx.run && ctx.run.script, 'warn', ref+'.'+name+' reads '+(mine? 'this script\'s own '+mine[0] : '0 (this script has no local in its place)')+': the unpatched game reads a global script\'s local through its id from the reading script'+(typeof WgCodePatch==='object'? WgCodePatch.note(164) : '')); }
       return mine? mine[1].v : 0;
     }
     return 0;
@@ -566,7 +570,7 @@ const WgScripts={
       // An NPC's or creature's GetAngle reads the reference's own rotation (as placed, or as a script last set it), not
       // the way the actor has since turned: the unpatched game (r34.md; the Morrowind Code Patch's fix 143 reads the
       // actor's live facing).
-      case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=this.isActorRef(t) && this.refRot(t); return (own || this.rotOf(t))[i]*180/Math.PI; }
+      case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=!this.patched(143) && this.isActorRef(t) && this.refRot(t); return (own || this.rotOf(t))[i]*180/Math.PI; }
       case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.pos[i] : r.pos[i]); }
       case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.rot[i] : r.rot[i])*180/Math.PI; }
       case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene; return (sc && sc.cells||[]).some(c=>String(c.name||'').toLowerCase().startsWith(want))? 1 : 0; }
@@ -626,7 +630,8 @@ const WgScripts={
       case 'playloopsound3d': case 'playloopsound3dvp': this.loop(t, String(a[0]), fn==='playloopsound3dvp'? this.num(a[1]) : 1, ctx); return;
       // The unpatched game (cs-ghidra/r37.md 1): the named sound on it, and every voice and one-shot sound the reference has
       // playing, whatever its name (the game's list of those matches on the reference alone; the Code Patch's fix 95).
-      case 'stopsound': if(t){ this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t); } return;
+      // Fix 95 switched on: the named sound alone.
+      case 'stopsound': if(t){ this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t, this.patched(95)? String(a[0]).toLowerCase() : null); } return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;
       case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); return; }
       case 'setangle': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]=this.num(a[1])*Math.PI/180; this.place(t, {rot:r});
@@ -636,7 +641,7 @@ const WgScripts={
         const d=this.num(a[1])*(this._dt||0), p=this.posOf(t);
         // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling by it, so Z moves
         // speed + dt units every frame (r34.md; the Morrowind Code Patch's fix 175). X and Y are per second.
-        if(fn==='moveworld') p[i]+=i===2? this.num(a[1])+(this._dt||0) : d;
+        if(fn==='moveworld') p[i]+=i===2 && !this.patched(175)? this.num(a[1])+(this._dt||0) : d;
         else{ const v=[0,0,0]; v[i]=d; const w=this.local(this.rotOf(t), v); p[0]+=w[0]; p[1]+=w[1]; p[2]+=w[2]; }
         this.place(t, {pos:p}); return;
       }
@@ -746,13 +751,13 @@ const WgScripts={
         // The unpatched game asks for a script's group on its first slot alone, the lower body (Bip01, the pelvis, spine
         // and legs): an NPC's upper body and arms stay in what they played (cs-ghidra/r37.md 1, against r29: the
         // all-three-slots request it read is the Morrowind Code Patch's own code). A creature whose bones are not Biped
-        // is all lower body, so it plays whole. Mask 1, the LowerBody bone group.
+        // is all lower body, so it plays whole. Mask 1, the LowerBody bone group; with fix 132 switched on, the whole body.
         if(!t || t.player) return;
         const lg=fn==='loopgroup', flag=this.num(a[lg? 2 : 1])|0;
         // Asked again while it plays (every frame, in some scripts): nothing to do or to say.
         if(flag!==0 && this.animPlaying(t.key, String(a[0])) && !lg) return;
         const loops=flag===2? Infinity : lg? Math.max(0, this.num(a[1])|0) : 0;
-        this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:1});
+        this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:this.patched(132)? 15 : 1});
         did((fn==='playgroup'? 'PlayGroup ' : 'LoopGroup ')+a.join(' ')); this.drawLive(); return;
       }
       case 'skipanim': return;
@@ -774,8 +779,15 @@ const WgScripts={
       // StartCombat adds the foe to the actor's enemies (the first one is its target); the foe is not told: it fights
       // back once struck, or when its own fight score says so (cs-ghidra/r38.md 1).
       case 'startcombat': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); if(A && o && !A.dead){ this.enemyAdd(A, o.player? {player:true} : o); did('StartCombat '+a[0]); } return; }
-      // StopCombat ends the fights of every actor in one (r38.md 1: the unpatched game's, medium).
-      case 'stopcombat': { let any=false; for(const B of this.actors.values()) if(B.combat || (B.enemies && B.enemies.length)){ this.combatEnd(B); any=true; } if(any) did('StopCombat'); return; }
+      // StopCombat (cs-ghidra/r39_settle.md 2, r40_combat.md Q4): the script's actor and its allies, and, when it had a
+      // target, that target and its allies. No one else in the cell.
+      case 'stopcombat': {
+        const A=this.actorOf(t); if(!A) return;
+        const tg=A.combat, who=this.allies(A.t).concat(tg? this.allies(tg) : []);
+        let any=false;
+        for(const B of who) if(B.combat || (B.enemies && B.enemies.length)){ this.combatEnd(B); any=true; }
+        if(any) did('StopCombat'); return;
+      }
       case 'activate': if(t) t._activate=true; return;
     }
     this.unknown(ctx.run.script, fn);
@@ -817,7 +829,9 @@ const WgScripts={
         // Its fight sheet, skills and gear (92_wg_combat.js; `readScene`): null for an auto-calculated NPC and the player.
         sheet:(def && def.fighter)||null, skills:(def && def.skills)||null, gear:(def && def.gear)? Object.assign({}, def.gear) : null,
         // Its own copies of what wears (r39.md 4): each armor piece's condition, its weapon's, its ammunition left; its spells.
-        armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[]},
+        armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[],
+        // Its resistances by slot from abilities (always) and worn constant enchantments (while it fights), r40_combat.md 1.
+        resist:(def && def.resist)||null, resistEn:(def && def.resistEn)||null},
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
       // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
       // at a middling Speed.
@@ -943,6 +957,28 @@ const WgScripts={
     A._moved=true; A._running=!!c.run;
   },
   /** Whether two references are the same (the player, or one key). */
+  /** An actor's ally group (cs-ghidra/r40_combat.md Q4): itself, the actors following or escorting it, and the one it
+   *  follows or escorts, those not disabled. The game keeps the group as a list on each actor that a follow package
+   *  joins; this is that list for the packages the Preview runs. `t` is an object (the player too: its followers). */
+  allies(t){
+    const out=[], seen=new Set(), add=B=>{ if(B && !seen.has(B) && !(B.t && B.t.key && this.disabled.has(B.t.key))){ seen.add(B); out.push(B); } };
+    const A=t && !t.player? this.actorOf(t, true) : null;
+    if(A) add(A);
+    const follows=B=>B.ai && !B.ai.done && (B.ai.kind==='follow' || B.ai.kind==='escort') && B.ai.who;
+    for(const B of this.actors.values()) if(B!==A && follows(B) && this.sameRef(B.ai.who, t)) add(B);
+    if(A && follows(A)){ const L=A.ai.who.player? null : this.actorOf(A.ai.who, true); add(L); }
+    return out;
+  },
+  /** Two sides made hostile (cs-ghidra/r40_combat.md Q4, the game's 0x556320): every living member of each side's group
+   *  takes the other side and its whole group as enemies. The player has no AI here: its side is its followers. */
+  hostile(a, b){
+    if(!a || !b) return;
+    const ga=this.allies(a), gb=this.allies(b);
+    const foesOf=(t, g)=>[t].concat(g.map(B=>B.t)).filter((x, i, l)=>x && l.findIndex(y=>this.sameRef(y, x))===i);
+    const fa=foesOf(a, ga), fb=foesOf(b, gb);
+    for(const M of ga) if(!M.dead) for(const f of fb) this.enemyAdd(M, f);
+    for(const M of gb) if(!M.dead) for(const f of fa) this.enemyAdd(M, f);
+  },
   sameRef(a, b){ return !!a && !!b && (a.player? !!b.player : !b.player && a.key===b.key); },
   /** `foe` in A's enemies (cs-ghidra/r38.md 1): an actor has a list, and one target - the first of them that can be
    *  fought; a new enemy does not change a target it has. */
@@ -950,6 +986,7 @@ const WgScripts={
     if(!A || !foe || A.dead || this.sameRef(A.t, foe)) return;
     A.enemies=A.enemies||[];
     if(!A.enemies.some(e=>this.sameRef(e, foe))) A.enemies.push(foe);
+    A._enchOn=true;   // its worn constant enchantments go on as it enters the fight (AddEnemy, r40_combat.md 1.2)
     if(!A.combat) this.retarget(A);
   },
   /** A's target again: the first of its enemies alive and not disabled (the game's list order, no scoring, r38.md 2);
@@ -957,12 +994,14 @@ const WgScripts={
   retarget(A){
     const ok=e=>{ const B=this.actorOf(e, true); return B && !B.dead && !(e.key && this.disabled.has(e.key)); };
     A.enemies=(A.enemies||[]).filter(ok);
-    // Each step the nearest of them within 4000 units, the current target counted 128 nearer (0x549fb0, the combat loop's;
-    // the list's first is what a fight that ended takes up again: cs-ghidra/r39.md 5).
+    // Each step the nearest of them within 4000 units, the player counted fCombatDistance (128) nearer, and of two at
+    // the same distance the later in the list (0x549fb0, the combat loop's: cs-ghidra/r39_settle.md 1; the list's first
+    // is what a fight that ended takes up again: r39.md 5).
     let next=null, best=Infinity;
+    const near=(typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai && +WgAI.gs.ai.fCombatDistance) || 128;
     for(const e of A.enemies){
-      const d=this.dist(A.t, e)-(this.sameRef(e, A.combat)? 128 : 0);
-      if(d<=4000 && d<best){ best=d; next=e; }
+      const d=this.dist(A.t, e)-(e.player? near : 0);
+      if(d<=4000 && d<=best){ best=d; next=e; }
     }
     if(!next) next=A.enemies[0]||null;
     if(!next){ if(A.combat) this.combatEnd(A); return null; }
@@ -971,6 +1010,8 @@ const WgScripts={
   },
   /** A fight over (r38.md 3): the enemies and the target gone, and its AI package goes on (the fight was only a mode). */
   combatEnd(A){
+    // Its worn constant enchantments come off with the fight (r40_combat.md 1.2; the Code Patch's fix 190 keeps them).
+    if(!this.patched(190)) A._enchOn=false;
     A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null;
     if(A._cb){ A._cb.swing=null; A._cb.cast=null; A._cb.draw=null; A._cb.strafe=0; }
     // A fight over: its weapon put away (r39.md 4), unless it died.
@@ -1197,7 +1238,8 @@ const WgScripts={
     if(n){ A.hp-=n; A.attacked=true; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
     // Struck: the striker joins the victim's enemies (it keeps a target it has), and the victim the striker's
     // (cs-ghidra/r38.md 1: when either was not fighting; one already fighting adds the striker to its list).
-    if(by && by.t && !A.dead && A.key!=='player'){ this.enemyAdd(A, by.t); if(by.key!=='player') this.enemyAdd(by, A.t); }
+    // Each side's allies join (r40_combat.md Q4: the hit's hostility goes group to group).
+    if(by && by.t && !A.dead && A.key!=='player') this.hostile(A.t, by.t);
     // Dead at health 1 or below (cs-ghidra/r39.md 1: the hit path's compare is <= 1.0, the actor tick's < 1.0).
     if(A.hp<=1 && (n || A.hp<1)){
       A.hp=0; A.dead=true; this.combatEnd(A); if(A.ai) A.ai.done=true;
@@ -1511,11 +1553,11 @@ const WgScripts={
   },
   /** StopSound's other half: every one-shot sound and voice playing on `t` (`playAt`'s), stopped, so GetSoundPlaying
    *  and SayDone see them ended. Its loops are `loopStop`'s. */
-  oneShotsStop(t){
-    const pre=(t.player? 'player' : t.key)+'|';
-    for(const k of [...this.playing.keys()]) if(k.startsWith(pre)) this.playing.delete(k);
+  oneShotsStop(t, only){
+    const pre=(t.player? 'player' : t.key)+'|', hit=k=> only? k===pre+only : k.startsWith(pre);
+    for(const k of [...this.playing.keys()]) if(hit(k)) this.playing.delete(k);
     const src=this._oneShots;
-    if(src) for(const [k, list] of src) if(k.startsWith(pre)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
+    if(src) for(const [k, list] of src) if(hit(k)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
   },
   async playAt(d, gain, at, k){
     const S=WgSound;
@@ -1716,7 +1758,9 @@ const WgScripts={
       if(!pt && (!A || !A.move)){ lost=true; continue; }
       // The unpatched game's roll (r33.md): rand() in 0..32767, min + trunc(rand / 32767 x (max - min)), so the top
       // value needs the one top draw in 32768 (the Morrowind Code Patch's fix 20 adds 1 to the span).
-      const draw=Math.min(32767, Math.floor(this.rng()*32768)), m=low+Math.trunc(draw/32767*(Math.max(low, high)-low));
+      // With fix 20 switched on, every value from low to high is equally likely.
+      const draw=Math.min(32767, Math.floor(this.rng()*32768)), span=Math.max(low, high)-low;
+      const m=this.patched(20)? low+Math.trunc(draw/32768*(span+1)) : low+Math.trunc(draw/32767*span);
       const onto=(pt? [] : [A]).concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
       for(const B of onto){
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
@@ -2031,6 +2075,10 @@ const WgScripts={
     // Burden, Feather and the change to Strength (Fortify less Drain; r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
     for(const [row,b,f,st,rm] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st,rm|0];
+    // Resistances by slot (cs-ghidra/r40_combat.md 1): the abilities' part and the worn enchantments' part.
+    for(const [row, slot, ab, en] of tb.actor_resists||[]) if(rows[row] && slot<13){
+      const r=rows[row]; (r.resist=r.resist||new Array(13).fill(0))[slot]=ab|0; (r.resistEn=r.resistEn||new Array(13).fill(0))[slot]=en|0;
+    }
     // The abilities among them (by row) and every ability's own sums, for AddSpell / RemoveSpell (`abilityChange`).
     for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
     const abilityConsts={};
@@ -2056,7 +2104,7 @@ const WgScripts={
     for(const r of tb.actor_skills||[]) if(rows[r[0]]) rows[r[0]].skills=r.slice(1, 28);
     for(const [row, weapon, ar, shield, ammo, count] of tb.actor_gear||[]) if(rows[row]) rows[row].gear={weapon:String(weapon||''), ar:+ar||0, shield:!!shield, ammo:String(ammo||''), ammoCount:count|0};
     const weapons={};
-    for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0};
+    for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]};
     // Each worn armor piece {slot, rating at full condition, health}; what each casts; the spells and their effects.
     for(const [row, slot, rating, health] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push({slot, rating:+rating||0, health:health|0});
     for(const [row, k] of tb.actor_spells||[]) if(rows[row]) (rows[row].spells=rows[row].spells||[]).push(k);

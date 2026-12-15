@@ -151,6 +151,10 @@ see, never a plugin.
     distant objects half as far).
   - **Water**, and **Effects**: MGE XE's water, ambient occlusion, bloom, depth of field,
     shadows and rain ripples.
+  - **Code Patch**: the Preview shows the game without the Morrowind Code Patch. Each fix it
+    models (spell magnitude, Strength in hand to hand damage, race weight in the walk,
+    StopSound, PlayGroup on the whole body, GetAngle, reading a global script's variable,
+    MoveWorld Z) has a switch to show the patched behavior instead. All start off.
   - **Review a mod**: the loaded cells with one mod's part marked, or with that mod left
     out so you see what it changed, deleted or moved. Also checks for floating or buried
     objects, duplicates and missing files.

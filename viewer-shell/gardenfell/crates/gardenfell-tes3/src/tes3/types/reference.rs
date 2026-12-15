@@ -44,6 +44,10 @@ pub struct Reference {
     pub trap: Option<String>,
     pub soul: Option<String>,
     pub blocked: Option<u8>,
+    /// Patch 0035: `ZNAM`, the reference starts disabled. The Construction Set writes it (one byte, 0) for a reference
+    /// it marks "initially disabled", and both the CS and Morrowind.exe disable the reference when they read it; its
+    /// byte is not used.
+    pub disabled: bool,
     pub deleted: Option<bool>,
 }
 
@@ -90,6 +94,7 @@ impl Reference {
                     this.deleted = Some(true);
                     break;
                 }
+                b"ZNAM" => this.disabled = true,
                 _ => return Err(unexpected(rec, s)),
             }
         }
@@ -151,6 +156,10 @@ impl Reference {
         }
         if let Some(v) = &self.trap {
             out.text(b"TNAM", v)?;
+        }
+        if self.disabled {
+            // Patch 0035: where the Construction Set writes it, after TNAM and before DATA or DELE.
+            out.u8(b"ZNAM", 0);
         }
         if self.deleted.is_some() {
             out.bytes(b"DELE", vec![0, 0, 0, 0]);
@@ -241,6 +250,22 @@ mod tests {
         let mut out = Out::new(b"CELL", 0);
         r.write(&mut out).unwrap();
         assert_eq!(out.finish().subs, del.subs);
+    }
+
+    #[test]
+    fn an_initially_disabled_reference_round_trips() {
+        // Patch 0035: ZNAM after TNAM, before DATA.
+        let mut rec = Record::new(b"CELL");
+        rec.push(b"NAME", b"crate_01\0".to_vec());
+        rec.push(b"TNAM", b"trap_fire\0".to_vec());
+        rec.push(b"ZNAM", vec![0]);
+        rec.push(b"DATA", f32s(&[1.0, 2.0, 3.0, 0.0, 0.0, 0.0]));
+        let r = Reference::read(&rec, &mut Subs::new(&rec)).unwrap();
+        assert!(r.disabled);
+        assert_eq!(r.translation, [1.0, 2.0, 3.0]);
+        let mut out = Out::new(b"CELL", 0);
+        r.write(&mut out).unwrap();
+        assert_eq!(out.finish().subs, rec.subs);
     }
 
     #[test]

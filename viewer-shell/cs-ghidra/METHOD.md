@@ -29,10 +29,16 @@ Endpoints (GET unless noted; always add `&program=` + encodeURIComponent('/TES C
   `{instruction, context_before (nearest first), context_after}` (read-only; works where Ghidra made no function)
 - `/mcp/schema` lists every endpoint and its params.
 
-Names: since 2026-12-07 the project carries the names from these notes (`names.tsv`: 397 functions, 29 table
+Names: since 2026-12-07 the project carries the names from these notes (`names.tsv`: 802 function rows, 29 table
 labels, 86 parameters; a `GUESS_` prefix marks a role a note read with medium or low confidence, and each function
-has a one-line plate comment naming its note). Search and decompile by those names; the old `FUN_` name is in
-`names.tsv` beside each, so older notes still resolve.
+has a one-line plate comment naming its note). The r39 naming pass (2026-12-14) added 405 function rows (210 in
+`/Morrowind.Original.exe`, 186 in `/Morrowind.exe`, 9 in the CS; 22 of them are functions created at an address that had
+none) and 16 `confirmed` rows (name already in place); `/Morrowind.Original.exe` now carries names too. The r39 rows have
+no plate comment yet (the comment endpoint was not reachable in that pass; text is in r39_plates.tsv). The r40 naming pass (2026-12-14) added 402 rows
+(224 in the CS, 108 in `/Morrowind.exe`, 70 in `/Morrowind.Original.exe`, 5 of them created there: the Absorb
+handlers at 0x4627f0-0x462cc0); a row that met a real name already in place kept it (`kept`). The r41 pass added 25 more
+(17 CS, 7 `/Morrowind.exe`, 1 `/Morrowind.Original.exe`). Search and
+decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
 Rules: read only (never call endpoints that change the program: no rename, create, set_*, save), unless your task
 is a naming pass Static approved. Facts only: the

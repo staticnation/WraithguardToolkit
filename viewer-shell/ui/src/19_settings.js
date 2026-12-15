@@ -41,6 +41,7 @@ const PrevSettings={
     ['viewFar','#p_viewfar','num'],   // Gardenfell 18hi: a room's view distance in cells; the top is no limit
     ['brushFeather','#paintFeather','num'],
     ['brushOpacity','#paintOpacity','num'],
+    ...(typeof WgCodePatch==='object'? WgCodePatch.settingKeys() : []),   // Wraithguard: the Code Patch switches, mcp20 and on
   ],
   collect(){
     const o={};
@@ -133,6 +134,7 @@ const PrevSettings={
       ['pause_still',!!+o.pauseStill],  // round 18fh
       ['occlusion_culling',o.occlusion==null? true : !!+o.occlusion],   // Wraithguard: on unless switched off
       ['light_gpu',!!+o.lightGpu],      // Wraithguard: off unless switched on
+      ...(typeof WgCodePatch==='object'? WgCodePatch.FIXES : []).map(([n, key])=>[key, !!+o['mcp'+n]]),   // Wraithguard: the Code Patch switches, off unless switched on
       ['dof',!!+o.dof],                 // round 18dy
       ['bloom',!!+o.bloom],             // Wraithguard: 42_wg_bloom.js
       ['shadows',!!+o.shadows],         // round 18ee
@@ -396,7 +398,8 @@ const PrevSettings={
                                ['unlit','#p_unlit','bool'],
                                ['view_distance','#p_viewfar','num'],   // Gardenfell 18hi
                                ['brush_feather','#paintFeather','num'],
-                               ['brush_opacity','#paintOpacity','num']])
+                               ['brush_opacity','#paintOpacity','num'],
+                               ...(typeof WgCodePatch==='object'? WgCodePatch.nativeKeys() : [])])   // Wraithguard
       if(V[k]!=null) setEl(sel,V[k],kind);
     /* Round 18i: a profile that never stored the two post-shader switches takes them from
        the install's own chain - SSAO on when the chain names an SSAO, sunshafts likewise

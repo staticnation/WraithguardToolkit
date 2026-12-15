@@ -1,7 +1,7 @@
 /* A melee fight (92_wg_combat.js; cs-ghidra/r10.md, r38.md) and the enemies behind it (73_wg_scripts.js `enemyAdd`,
    `retarget`, `combatEnd`, `hurt`): the reach, the stance, the swing's type and strength, the hit and block chances, the
    damage through armor, a fist on fatigue, the knockdown, the death group; StartCombat, a blow drawing the victim in,
-   StopCombat for all, a death taking the body out of every list; and two NPCs fighting until one falls. */
+   StopCombat by ally groups, a death taking the body out of every list; and two NPCs fighting until one falls. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -112,9 +112,17 @@ module.exports = async (t) => {
   t.ok(A.combat.key === 'b1' && A.enemies.length === 2, 'a second enemy: the target stays');
   S.hurt(M, 999, A, null);
   t.ok(M.dead && A.enemies.every(e => e.key !== 'c1'), 'the crab dies: out of A\'s list');
-  // StopCombat: every actor's fight ends.
+  // StopCombat (r39_settle.md 2): the actor's side and its target's.
   S.call({ fn: 'stopcombat', args: [], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
-  t.ok(!A.combat && !B.combat && !A.enemies.length && !B.enemies.length, 'StopCombat ends them all');
+  t.ok(!A.combat && !B.combat && !A.enemies.length && !B.enemies.length, 'StopCombat ends A and its target');
+  // Ally groups (r40_combat.md Q4): the crab follows B; A strikes B and the crab joins; StopCombat from A ends all three.
+  const crabHp = M.hp; M.dead = false; M.hp = 30; M.ai = { kind: 'follow', who: tb, done: false };
+  S.hurt(B, 1, A, null);
+  t.ok(B.combat && B.combat.key === 'a1' && M.combat && M.combat.key === 'a1' && A.enemies.some(e => e.key === 'c1'), 'a hit on B: its follower joins, and A takes both as enemies');
+  t.ok(S.allies(tb).length === 2 && S.allies(ta).length === 1, 'B\'s group is B and its follower; A is alone');
+  S.call({ fn: 'stopcombat', args: [], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
+  t.ok(!A.combat && !B.combat && !M.combat, 'StopCombat from A: A, its target B and B\'s follower stop');
+  M.ai = null; M.hp = crabHp; M.dead = true;
 
   // ---- animation on an adopted actor (r38.md 2): the legs the stance's idle, the torso and arms the swing's stretch by its
   // keys, held at Max Attack while it winds up; a hit plays through; a death is held and nothing plays over it.

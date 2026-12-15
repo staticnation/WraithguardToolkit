@@ -96,3 +96,36 @@ fn g7_and_the_conversion_type_every_record_as_robins_reader_does() {
     println!("{report}");
     assert_eq!(bad, 0, "\n{report}");
 }
+
+/// A cell with an initially disabled reference (`ZNAM`, Gardenfell patch 0035): G7's reader refuses the tag, so the
+/// conversion hands the cell to Robin's reader, which keeps the state.
+#[test]
+fn a_cell_with_an_initially_disabled_reference_is_typed_and_keeps_it() {
+    let sub = |out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]| {
+        out.extend_from_slice(tag);
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(data);
+    };
+    let mut body = Vec::new();
+    sub(&mut body, b"NAME", b"Test Room\0");
+    sub(&mut body, b"DATA", &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    sub(&mut body, b"FRMR", &1u32.to_le_bytes());
+    sub(&mut body, b"NAME", b"crate_01\0");
+    sub(&mut body, b"ZNAM", &[0]);
+    let mut data = Vec::new();
+    for v in [1.0f32, 2.0, 3.0, 0.0, 0.0, 0.0] {
+        data.extend_from_slice(&v.to_le_bytes());
+    }
+    sub(&mut body, b"DATA", &data);
+    let mut rec = Vec::new();
+    rec.extend_from_slice(b"CELL");
+    rec.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    rec.extend_from_slice(&[0; 8]);
+    rec.extend_from_slice(&body);
+    let recs = raw::parse_plugin(&rec).expect("the record parses");
+    let ours = gardenfell_g7::records::type_record(&recs[0]).expect("typed").expect("a cell");
+    let Object::Cell(c) = ours else { panic!("not a cell") };
+    let r = c.references.iter().find(|r| r.id == "crate_01").expect("the reference");
+    assert!(r.disabled, "ZNAM: initially disabled");
+    assert_eq!(r.translation, [1.0, 2.0, 3.0]);
+}

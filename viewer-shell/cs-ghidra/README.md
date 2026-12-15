@@ -30,3 +30,45 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r9.md` (R9): actor movement speed, how the Hello voice line is picked, and head tracking.
 - `r10.md` (R10): the female base animation, `GetEffect` and `Cast`, the combat core (hit chance, block, damage,
   fatigue), a Choice in a dialogue result, and Set/Mod on another reference.
+- `r11.md`, `r15.md`, `r22.md` (R11, R15, R22): the Construction Set's script compiler quirks and the MWScript
+  run time's, with what r11 and r12 left open.
+- `r12.md` (R12): the game's script interpreter beside Wraithguard's runner.
+- `r13.md` (R13): loading a plugin and a cell, reference and land records.
+- `r14.md` (R14): dialogue and the journal in the game.
+- `r16.md` (R16): NPC and actor behavior (race weight, encumbrance, the fight score).
+- `r17.md`, `r18.md` (R17, R18): the record dialogs and Verify's checks (class, race, birthsign, levelled lists,
+  enchantment capacity, armor weight class, required ids, the NPC, weapon, armor and spell forms).
+- `r19.md`, `r24.md` (R19, R24): assets, animation and NIF; the CS's dialog layouts and asset resolver.
+- `r20.md`, `r23.md`, `r26.md` (R20, R23, R26): sky, stars, fog, water, land and the render's leftovers.
+- `r21.md` (R21): ground height, effect records with no effect, the NPC dialog's clamps.
+- `r25.md` (R25): an audit of PLAN's claims against r11 to r21 and the code.
+- `r27.md` (R27): the last open items of that series.
+- `r28.md`, `r29.md` (R28, R29): the Special animation slot (the left arm), NiSortAdjustNode, the per-frame fall.
+- `r30.md`, `r31.md` (R30, R31): script Cast and ExplodeSpell, stacking, area, magnitude, NPC torches; how a spell
+  effect is resisted.
+- `r32.md` (R32): the Morrowind Code Patch's fixes and a GMST index, beside Wraithguard.
+- `r33.md` (R33): the program in the project was the Code Patch build; `/Morrowind.Original.exe` is the unpatched game.
+- `r34.md`, `r35.md` (R34, R35): r33's recheck list, read again in the unpatched game.
+- `r36.md` (R36): game settings the Preview had as fixed numbers, and GMST names in Verify.
+- `r37.md` (R37): the Code Patch's other commands, the game's script compiler, sounds, equipment, the bolt, the sort.
+- `r38.md` (R38): a melee fight in the unpatched game.
+- `r39_*.md` (R39): knockdown and knockout (`r39_down`), ranged weapons (`r39_ranged`), spells in a fight
+  (`r39_spells`), wear, strafing and drawing (`r39_wear`), r37 and r38's open items (`r39_settle`) and the older
+  medium and low findings (`r39_backlog`). Each has a `_names.tsv`; `r39_plates.tsv` holds the plate comments not
+  yet written into Ghidra.
+- `r40_mcp_a.md` (R40): what each Code Patch fix changes, function by function, in the first half of the changed
+  code; which fixes the Preview models (and so has a switch for, under Preview > Code Patch).
+- `r40_mcp_b.md` (R40): the same for the second half and the Code Patch's added code (its stubs); about 88 of
+  its 158 functions were inferred, not read, and are marked so.
+- `r40_combat.md` (R40): resistances, the AI's heal and buff choice, the arrow's lead, ally groups and StopCombat,
+  Absorb.
+- `r40_cs.md` (R40): how much of the Construction Set is named, its record classes' shared layout and its file
+  class, and where the Editor still differs (ZNAM, two cell writers, text table import and export).
+- `r40_mcp_c.md` (R40): r40_mcp_b's inferred rows read byte by byte where it paid (22 of 88; the rest still inferred).
+- `r41_cs.md` (R41): the CS's cell writers (both, by a virtual on the cell), the initially disabled reference (ZNAM:
+  read by both exes, which corrects r40_cs.md), the Creature, Birthsign, Region and path grid loaders, the dialogue
+  export, the object window's search, and where the Editor differs.
+- `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
+  pass's proposals.
+- `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
+- `PLAN.md`: where Ghidra checks Wraithguard next.

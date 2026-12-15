@@ -21,11 +21,31 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   with the off hand free (`r29.md`, once the Preview's NPCs draw weapons); an "off" sort group keeps tree order only
   within a texture batch (`r37.md` 4 gives the change), and NoSorter shapes draw after the solids, not among them in
   tree order (`r28.md`).
-- **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`): melee, bows, spells, wear, strafing, draw and
-  sheathe are in. Next: StopCombat by ally groups and the +0x94 groups joining (r39_settle 2-3), NPC-vs-NPC fight start,
-  resistances, the heal/buff branch, the arrow lead, OnMurder/OnKnockout flags (r39_settle 7). The naming pass: apply
-  `cs-ghidra/r39_*_names.tsv` in Ghidra (about 220 names; Static to approve, after discarding the two stray
-  `disassemble_bytes` edits).
+- **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows, spells, wear,
+  strafing, draw and sheathe are in; StopCombat ends the actor's and its target's ally groups and a hit makes the two
+  groups hostile (followers and the one followed; the player's friendly-fire count and OnPCHitMe are not modeled); the
+  target pick gives the player the fCombatDistance bonus; resistances are in. Next (`r40_combat.md` 7, ranked): the AI's
+  heal and buff choice, Absorb, the arrow lead; NPC-vs-NPC fight
+  start; OnMurder/OnKnockout flags (r39_settle 7); the constant enchantments' other effects (only their resistances
+  are modeled).
+- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 40, 73, 95, 132,
+  143, 164, 175 and 190 have a switch, off by default. Candidates once the Preview models them: 134 (flee distance, AIActivate
+  ends), 119 (creatures' attack voice), 96 (reach clamp), 24 (NPC potion cooldown), 192 (area spells hit the knocked
+  down). Later, as an option the user switches on, not a default: set the
+  switches from the Code Patch's own record of what it applied (`viewcore::mge::mcp_features`, already read for the
+  connect log), never from the exe's bytes (every set of fixes makes a different exe). `r40_mcp_b.md` read about 88 of
+  its 158 functions by inference only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66
+  (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
+- **Initially disabled references** (`cs-ghidra/r41_cs.md` 4): read and written back (Gardenfell patch 0035). The
+  Preview still draws them: gardenfell-world's reference has no `disabled` (a vendored change, Static to approve), and
+  WgScripts' `disabled` set would start from it (GetDisabled 1, Enable shows it).
+- **The CS's cell writers** (`r41_cs.md` 3): a cell loaded from a file is written with header flags 0, a DELE after
+  NAME when deleted, and only its modified references; check `plugin.rs`'s cell path against that.
+- **The CS's text tables** (`r40_cs.md` 3): Tools-menu import and export of record text tables has no counterpart in
+  the Editor.
+- **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
+  (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
+  Creature, Region and Birthsign loaders (`r40_cs.md` 2).
 
 ## Security
 
@@ -101,8 +121,7 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
   (`cs-ghidra/r8.md`, `r9.md`): no disposition unless the NPC record has one (else the Hello filter skips it),
   no player invisibility/Chameleon, crime or werewolves, actors keep room by a
-  fixed radius, not collision. Pace: the race-weight divisor of the NPC walk (`r9.md` 1, medium-low
-  confidence), sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
+  fixed radius, not collision. Pace: sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
   no item weights, so there is no encumbrance factor. Hello voice: the INFO's six condition slots and the
   player's factions are not evaluated (no dialogue state), and it needs the Editor open on an OpenMW setup.
 - MWScript not run: a spell's effects (GetEffect: 1 when any active effect of that id is on the actor, from any

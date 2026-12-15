@@ -619,7 +619,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     // Random's maximum a multiple of 256: the game crashes (patch 141).
     for c in re(&RANDOM, r"(?i)\brandom\s*,?\s*(\d+)").captures_iter(&u) {
         if c[1].parse::<u64>().is_ok_and(|v| v > 0 && v % 256 == 0) {
-            out.push(("warning", format!("Random {}: a multiple of 256, which crashes the game unless the player has the Morrowind Code Patch", &c[1])));
+            out.push(("warning", format!("Random {}: a multiple of 256, which crashes the game unless the player has the Morrowind Code Patch (fix 141)", &c[1])));
             break;
         }
     }
@@ -634,7 +634,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             !t.is_empty() && !place.contains_key(&t) && (globals.contains(&t) || kinds(&t).is_some())
         });
         if names_global {
-            out.push(("info", format!("{} is local number {at} of its type, set to an expression with a global or an object id in it: the game evaluates that wrongly (locals 65 to 84) unless the player has the Morrowind Code Patch; set a lower-numbered local first and copy it", &c[1])));
+            out.push(("info", format!("{} is local number {at} of its type, set to an expression with a global or an object id in it: the game evaluates that wrongly (locals 65 to 84) unless the player has the Morrowind Code Patch; set a lower-numbered local first and copy it (Code Patch fix 141)", &c[1])));
         }
     }
     // `script.var` read through a global script's id (no reference): the unpatched game reads the reading script's own local of
@@ -645,7 +645,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     let read_part = if first == "set" { re(&SET_ANY, r"(?i)^\s*set\s+\S+\s+to\s+(.+)$").captures(&u).map_or(String::new(), |c| c[1].to_string()) } else { u.clone() };
     for c in re(&REMOTE_READ, r"(?:^|[^\w.\-])([A-Za-z_]\w*)\.([A-Za-z_]\w*)").captures_iter(&read_part) {
         if kinds(&c[1]) == Some(*b"SCPT") {
-            out.push(("info", format!("{}.{} reads a global script's local through its id: the unpatched game reads this script's own local of the same type and number instead (writing works); it needs the Morrowind Code Patch, or a reference with the script", &c[1], &c[2])));
+            out.push(("info", format!("{}.{} reads a global script's local through its id: the unpatched game reads this script's own local of the same type and number instead (writing works); it needs the Morrowind Code Patch, or a reference with the script (fix 164)", &c[1], &c[2])));
             break;
         }
     }
@@ -654,27 +654,27 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         && let Some(id) = statement_words(code).first().map(|w| w.text.trim_matches('"').to_string())
         && kinds(&id) == Some(*b"LEVI")
     {
-        out.push(("info", format!("AddItem {id}: a levelled list; the unpatched game adds the list itself (not an item from it) unless the player has the Morrowind Code Patch")));
+        out.push(("info", format!("AddItem {id}: a levelled list; the unpatched game adds the list itself (not an item from it) unless the player has the Morrowind Code Patch (fix 174)")));
     }
     // PlaySoundVP and PlaySound3DVP: the game ignores the volume (patch 103).
     if matches!(name, "playsoundvp" | "playsound3dvp") && literal(args_after(code, name).get(1)).is_none_or(|v| v != 1.0) {
-        out.push(("info", format!("{name}: the game plays at full volume whatever the volume given (only the pitch is used) unless the player has the Morrowind Code Patch")));
+        out.push(("info", format!("{name}: the game plays at full volume whatever the volume given (only the pitch is used) unless the player has the Morrowind Code Patch (fix 103)")));
     }
     // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling (patch 175; r34.md).
     if name == "moveworld" && statement_words(code).first().is_some_and(|w| w.text.eq_ignore_ascii_case("z")) {
-        out.push(("info", "MoveWorld Z: the unpatched game moves the speed plus the frame time every frame (so faster at a higher frame rate), not the speed per second, unless the player has the Morrowind Code Patch".to_string()));
+        out.push(("info", "MoveWorld Z: the unpatched game moves the speed plus the frame time every frame (so faster at a higher frame rate), not the speed per second, unless the player has the Morrowind Code Patch (fix 175)".to_string()));
     }
     // PlayGroup and LoopGroup: the unpatched game plays the group on the lower body alone (its first animation slot; the
     // Code Patch's improved animations ask for all three; r37.md 1). Only where it can show: on an NPC's Biped skeleton.
     if matches!(name, "playgroup" | "loopgroup") {
-        out.push(("info", format!("{name}: on an NPC the unpatched game plays the group on the lower body only (the legs and hips; the upper body and arms keep what they were doing) unless the player has the Morrowind Code Patch; a creature or an object plays it whole")));
+        out.push(("info", format!("{name}: on an NPC the unpatched game plays the group on the lower body only (the legs and hips; the upper body and arms keep what they were doing) unless the player has the Morrowind Code Patch (fix 132); a creature or an object plays it whole")));
     }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
         && let Some(axis) = statement_words(code).first().map(|w| w.text.to_lowercase())
         && matches!(axis.chars().next(), Some('u' | 'v' | 'w'))
     {
-        out.push(("info", format!("SetAngle {}: the U, V and W axes come from the Morrowind Code Patch; the unpatched game does not turn the object", axis.to_uppercase())));
+        out.push(("info", format!("SetAngle {}: the U, V and W axes come from the Morrowind Code Patch (fix 143); the unpatched game does not turn the object", axis.to_uppercase())));
     }
     out
 }

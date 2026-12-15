@@ -664,3 +664,9 @@ themselves with the node's own sorter. Each DrawPart now carries the nearest suc
 index as a group, and the shape's depth-first order; mode 0 and any other value (Grouped, 64, is from a later
 Gamebryo) keep the ordinary rule. The page does the sorting.
 
+## 0035 tes3: a reference's ZNAM, initially disabled
+
+The Construction Set writes a one-byte ZNAM (value 0) in a reference it marks "initially disabled", after TNAM and
+before DATA or DELE. Its own loader and Morrowind.exe's both disable the reference when they meet the tag (the byte
+is read and not used). The reader refused it as unexpected, so a cell the CS saved with such a reference failed to
+load. It is now `Reference::disabled`, read and written back in the CS's place.
