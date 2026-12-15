@@ -91,4 +91,9 @@ module.exports = async (t) => {
   learn('cw', 'ChangeWeather "Bitter Coast Region" 12');
   run('cw');
   t.ok(said('warn', /takes 0-9/), 'ChangeWeather 12: a warning');
+
+  // SayDone on a reference with no animation: the game kills the script.
+  learn('sd', 'short n\nif ( SayDone )\nset n to 1\nendif');
+  run('sd', box);
+  t.ok(S.dead.has('sd') && /SayDone needs to have animation/.test(S.dead.get('sd')), 'SayDone on a chest: the script is dead');
 };

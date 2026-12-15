@@ -583,10 +583,23 @@ const WgScripts={
       case 'getscale': { const m=t && this.moved.get(t.key); const r=this.refOf(t); return m && m.scale!=null? m.scale : (r && r.scale) || 1; }
       case 'scriptrunning': return this.globalRun.has(String(a[0]).toLowerCase())? 1 : 0;
       case 'getsoundplaying': return t && this.soundOn(t, String(a[0]))? 1 : 0;
-      case 'saydone': return t && this.soundOn(t, '#say')? 0 : 1;   // the key `voice` keeps (it read '*say': always done)
+      // On a reference with no animation (not an actor) the game kills the script with "SayDone needs to have animation
+      // on <id>" (cs-ghidra/r46_todo.md 7).
+      case 'saydone': if(t && !t.player && !this.isActorRef(t)) throw new Error('SayDone needs to have animation on "'+(t.id||'?')+'"'); return t && this.soundOn(t, '#say')? 0 : 1;   // the key `voice` keeps (it read '*say': always done)
       // Both ends must be actors (r43_script.md 2).
       case 'getlos': case 'getlineofsight': { const o=this.target(String(a[0]).toLowerCase(), ctx); return this.isActorRef(t) && o && (o.player || this.isActorRef(o)) && this.los(t, o)? 1 : 0; }
-      case 'getdetected': { const o=this.target(String(a[0]).toLowerCase(), ctx); return this.los(o, t) && this.dist(o, t)<2000? 1 : 0; }
+      // Whether anyone notices the subject named (r46_todo.md 3): any non-allied living NPC (never a creature) within
+      // sight. A non-player subject is noticed at once; the player too, as the Preview's player does not sneak.
+      case 'getdetected': {
+        const o=this.target(String(a[0]).toLowerCase(), ctx) || t; if(!o) return 0;
+        const mine=new Set(this.allies(o).map(B=>B.t && B.t.key));
+        for(const B of this.actors.values()){
+          if(B.dead || !B.t || this.sameRef(B.t, o) || mine.has(B.t.key)) continue;
+          const d=this.actorDefs.get(String(B.id||'').toLowerCase()); if(!d || d.tag!=='NPC_') continue;
+          if(this.dist(B.t, o)<2000 && this.los(B.t, o)) return 1;
+        }
+        return 0;
+      }
       case 'getitemcount': { const A=this.actorOf(t); return A? A.items.get(String(a[0]).toLowerCase())||0 : 0; }
       case 'gethealth': { const A=this.actorOf(t); return A? A.hp : 0; }
       // Spells: those the actor has (AddSpell), and those cast on it still running (ten
@@ -681,14 +694,18 @@ const WgScripts={
       case 'modscale': if(t && !t.player){ const m=this.moved.get(t.key); const r=this.refOf(t); const sc=(m && m.scale!=null? m.scale : (r && r.scale) || 1)+this.num(a[0]); this.place(t, {scale:sc}); } return;
       case 'placeatme': case 'placeatpc': {
         const at=fn==='placeatpc'? {player:true} : t; if(!at) return;
-        // A count of 0 or less places nothing (r12 row 34). The cap of 20 is the page's own, not the game's.
+        // A count of 0 or less places nothing (r12 row 34). The game has no cap (r46_todo.md 2); the page stops at 200 a
+        // call so a runaway script cannot fill the scene. The copies go into the player's cell, not the anchor's.
         const want=Math.trunc(this.num(a[1])); if(want<=0) return;
-        const id=String(a[0]), n=Math.min(20, want), dist=this.num(a[2]), dir=this.num(a[3])|0;
-        const p=this.posOf(at), r=this.rotOf(at.player? null : at), cell=this.cellOf(at);
+        const id=String(a[0]), n=Math.min(200, want), dist=this.num(a[2]), dir=this.num(a[3])|0;
+        if(want>200) this.say(ctx.run.script, 'warn', 'PlaceAtMe '+want+': the Preview places 200 (the game places them all)');
+        const sc=App._scene, pc=sc && sc.centre? this.cellOf({player:true}) : null;
+        const p=this.posOf(at), r=this.rotOf(at.player? null : at), cell=pc!=null && (pc || !(sc.centre && sc.centre.kind==='int'))? pc : this.cellOf(at);
         const off=[[0,1],[0,-1],[-1,0],[1,0]][dir]||[0,1];
         for(let k=0;k<n;k++){
           const w=this.local(r, [off[0]*dist, off[1]*dist, 0]);
-          this.placed.push({id, pos:[p[0]+w[0], p[1]+w[1], p[2]], rot:[0,0,r[2]], scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+          // The anchor's rotation, all three axes (r46_todo.md 2).
+          this.placed.push({id, pos:[p[0]+w[0], p[1]+w[1], p[2]], rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
         }
         this._dirtyScene=true; did(fn==='placeatpc'? 'PlaceAtPC '+id : 'PlaceAtMe '+id); return;
       }

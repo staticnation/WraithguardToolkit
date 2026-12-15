@@ -121,11 +121,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## Scripts against the game (`cs-ghidra/r43_script.md` 5)
 
-- Left from the ranked list: PlaceAtMe in the player's cell with the placed ref's script started (and the page's cap of
-  20); GetDetected (the game: detected by any non-allied observer, a sneak roll each call); GetStartingPos/Angle following
-  Position and SetPos; ChangeWeather per region (the 0-9 range and ForceWeather's warning are in); SayDone killing
-  the script on a ref with no animation; global scripts' 3D sounds silent, loop sounds only within 2048, the VP forms'
-  pitch; GetCurrentAIPackage's numbering (the AI* constructors use Travel 1, Wander 2, Escort 3, Follow 4, Activate 5); GetLevel
+- Left from the ranked list: GetStartingPos/Angle following
+  Position and SetPos; ChangeWeather per region (the 0-9 range and ForceWeather's warning are in); global scripts' 3D sounds silent, loop sounds only within 2048, the VP forms'
+  pitch; GetLevel
   (the engine does not send it yet); the attribute, skill and effect-slot families (177 opcodes, one formula each).
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)

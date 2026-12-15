@@ -181,6 +181,14 @@
   (MoveWorld Z per second). Nothing is guessed from the game's exe: every set of fixes makes a different one. Script
   Edit's Code Patch notes now give the fix number and say which game the Preview is showing.
 
+### Changed (the Preview's scripts, r46 answers)
+
+- **PlaceAtMe, GetDetected and SayDone as the game** (`73_wg_scripts.js`; `scripts_r43.test.js`;
+  `cs-ghidra/r46_todo.md`). PlaceAtMe and PlaceAtPC put their copies in the player's cell with the anchor's whole
+  rotation and no cap of 20 (the page stops at 200 a call, with a warning); GetDetected asks whether any non-allied NPC
+  in sight notices the subject named (it had the direction reversed); SayDone on a reference with no animation kills
+  the script with the game's message. GetCurrentAIPackage's numbering was already the game's for a loaded actor.
+
 ### Changed (the Preview's scripts, r43 follow-up)
 
 - **SetDelete 0 brings a deleted reference back; StartCombat marks its target attacked (GetAttacked 1); Drop on a

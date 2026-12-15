@@ -94,6 +94,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   CopyFrom, SetId, GetName, GetModelPath) in its two families, and the Mobile classes; r44's NIF slot order corrected.
 - `r46_mwse.md` (R46): MWSE's function names by address (taken as facts), the earlier guesses they replaced, the real
   names that differ from MWSE's (to review), and MWSE addresses Ghidra has no function for.
+- `r46_todo.md` (R46): answers to TODO's open questions: GetCurrentAIPackage's numbers, PlaceAtMe and PlaceItem,
+  GetDetected, the guards' confronted flag and arrest approach, the jump's gravity (-627.2), Light and Night Eye, SayDone.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
