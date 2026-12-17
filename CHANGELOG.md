@@ -138,6 +138,8 @@
   - The Tools page's tes3cmd: `tes3cmd` runs a built-in tes3cmd command on the plugins named, listing every record
     it would change on copies first, and `tes3cmd_undo` puts back what it changed, record by record. Flags that
     name a file or run a program are refused, and each plugin is backed up and keeps its date.
+  - The Tools page's Merge to master: `merge_to_master` folds a plugin into its master, or a list of plugins into
+    one master, as a task, writing the merged master as a new file beside the master after its dry run.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
     CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
     speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on

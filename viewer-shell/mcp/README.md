@@ -71,7 +71,7 @@ Claude Code's subagents already share their session's stdio server.
 
 ## Tools
 
-Twenty-four read; twenty-four write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
+Twenty-four read; twenty-five write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
 `limit` defaults to 100 and is capped at 500.
 
 | Tool | What it answers |
@@ -112,6 +112,7 @@ Twenty-four read; twenty-four write and one stops a task. Each is annotated as o
 | `append_user_rule` | An `[Order]`, `[NearStart]` or `[NearEnd]` rule (`keyword`, `names`, an optional `comment`) appended to `--user-rules` by the rule maker's writer; the file is made with its header when it is not there, and copied first when it is |
 | `append_warning_rule` | A warning rule, as the Load order page's rule maker writes it: `kind` (`note`, `requires`, `conflict` or `patch`), its expressions as rule text one a line (`lines`: plugin names, `[DESC]`, `[SIZE]`, `[VER]`, `[ALL]`/`[ANY]`/`[NOT]` groups), the `message`, its source (`reference`) and optionally `priority`, `section` and `comment`. A rule the rule-base guidelines refuse is refused with every reason; their warnings come with the dry run. Written to `--user-rules` as `append_user_rule` writes |
 | `merge_lands` | Starts Merge Lands as a task: the load order's land into `Merged Lands.esp` in the data folder holding most of it (`model`: `load_order` or `masters`). Returns the task's number at once |
+| `merge_to_master` | Starts Merge to master as a task (the Tools page's, greatness7's merge_to_master): a `plugin` folded into its `master`, or `plugins` (masters first, in load order) into one master, as the game would resolve them; `remove_deleted`, `apply_moved` and `keep_duplicates` as the page's boxes. The merged master is a new file, `out` (a file name; default `<master> (merged).esm`), beside the master or the first of `plugins`; a file of that name there is backed up first, and a file being merged is never the one written. It is not added to the load order: load it in place of what it holds |
 | `merge_objects` | Starts Merge objects as a task: the records two plugins change into `Merged Objects.esp` (`lists_only`: the leveled lists into `multipatch.esp`; `types`: other record types) |
 | `queue_edit` | One field (`field`, its path as `record_view` lists it) of one record set to `value`, or of several records of one type (`tag`) set to one `value` or changed by `add`/`multiply`. **Into the Editor's queue only**: no plugin is written, and the program's Editor shows the change too. It answers how many records changed (0 when the value is already theirs) and their queued changes now |
 | `revert_edit` | A record's queued changes taken back: one field's (`field`) or all of them; a record the patch makes is taken out of it. No plugin is written |

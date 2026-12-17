@@ -214,6 +214,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - **The server's tes3cmd undo lasts while it runs:** `tes3cmd_undo` keeps what each call changed in memory, so a
   restarted server can only `restore_backup` the whole plugin. Keeping it beside the backup would let the undo outlast
   the server, as the program's does within its session.
+- **Delete Backups does not list `.premerge.bak`:** the program's Merge to master keeps the file it replaces as
+  `name.premerge.bak`, which `toolscore::backups::SUFFIXES` leaves out, so neither the Backups window nor the
+  server's `list_backups` shows it. The server's `merge_to_master` uses a timestamped `.bak` instead.
 - **HTTP in the release packages:** they carry the stdio build; the `http` feature is tested on every platform
   but not shipped. Ship it (or a second binary) once a client needs it outside a source build.
 - **The Editor's links Phase 5 left out:** placing a new reference and changing many at once (`editRefsSet`),

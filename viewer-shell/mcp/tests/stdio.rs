@@ -129,6 +129,7 @@ const WRITES: &[&str] =
         "delete_backups",
         "delete_record",
         "merge_objects",
+        "merge_to_master",
         "mesh_check",
         "mesh_optimize",
         "new_record",
@@ -180,6 +181,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "list_saves",
             "merge_lands",
             "merge_objects",
+            "merge_to_master",
             "mesh_check",
             "mesh_optimize",
             "new_record",
@@ -848,6 +850,7 @@ fn a_read_only_server_writes_nothing() {
         ("append_warning_rule", json!({"kind": "note", "lines": ["A.esp"], "message": "x"})),
         ("tes3cmd", json!({"command": "dump", "plugins": ["A.esp"]})),
         ("tes3cmd_undo", json!({"plugin": "A.esp"})),
+        ("merge_to_master", json!({"plugin": "A.esp", "master": "M.esm"})),
     ] {
         assert!(refused(&srv.call(tool, args)).contains("--read-only"), "{tool}");
     }
@@ -1558,6 +1561,64 @@ fn tes3cmd_writes_after_its_dry_run_and_its_changes_are_undone() {
     let args = json!({"command": "multipatch", "plugins": ["WG_Base.esm", "WG_Tweaks.esp", "WG_Tweaks2.esp"], "confirm_token": dry["confirm_token"]});
     assert_eq!(structured(&srv.call("tes3cmd", args))["applied"], true);
     assert!(fs::read(&made).unwrap().starts_with(b"TES3"), "the multipatch is written");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_plugin_is_merged_into_its_master_as_a_new_file_after_its_dry_run() {
+    let d = fixture("m2m");
+    let data = d.join("Data Files");
+    let before = tree(&d);
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
+    let run = |srv: &mut Server, args: Value| {
+        let started = structured(&srv.call("merge_to_master", args)).clone();
+        wait(srv, &started["task"])
+    };
+    for (args, says) in [
+        (json!({"plugin": "WG_Tweaks.esp", "master": "WG_Base.esm", "out": "WG_Base.esm"}), "one of the files being merged"),
+        (json!({"plugin": "WG_Tweaks.esp", "master": "WG_Base.esm", "out": "../up.esm"}), "not a path"),
+        (json!({"plugin": "WG_Tweaks.esp", "master": "WG_Base.esm", "out": "merged.txt"}), ".esm"),
+        (json!({"plugin": "WG_Tweaks.esp"}), "not both"),
+        (json!({"plugins": ["WG_Base.esm"]}), "at least two"),
+        (json!({"plugins": ["WG_Base.esm", "wg_base.esm"]}), "named twice"),
+    ] {
+        assert!(refused(&srv.call("merge_to_master", args.clone())).contains(says), "{args}");
+    }
+    let args = json!({"plugin": "wg_tweaks.esp", "master": "WG_Base.esm"});
+    let started = structured(&srv.call("merge_to_master", args.clone())).clone();
+    assert_eq!(started["dry_run"], true, "{started}");
+    let dry = wait(&mut srv, &started["task"]);
+    assert_eq!(dry["state"], "done", "{dry}");
+    assert!(dry["summary"][0].as_str().unwrap().starts_with("WG_Base (merged).esm: "), "{dry}");
+    assert_eq!(tree(&d), before, "a dry run wrote");
+    let mut with = args.clone();
+    with["confirm_token"] = dry["confirm_token"].clone();
+    let done = run(&mut srv, with);
+    assert_eq!(done["state"], "done", "{done}");
+    let merged = fs::read(data.join("WG_Base (merged).esm")).unwrap();
+    // A master (HEDR's file type 1) holding the plugin's records too.
+    assert!(merged.starts_with(b"TES3") && u32::from_le_bytes(merged[28..32].try_into().unwrap()) == 1, "a master");
+    assert!(merged.windows(6).any(|w| w == b"wg_cup"), "the plugin's cup is in it");
+    // The files merged are as they were; the token is spent.
+    let new: Vec<PathBuf> = tree(&d).into_iter().map(|(p, _)| p).filter(|p| !before.iter().any(|(q, _)| q == p)).collect();
+    assert_eq!(new, [data.join("WG_Base (merged).esm")], "only the merged master is new");
+    for (p, bytes) in &before {
+        assert_eq!(&fs::read(p).unwrap(), bytes, "{} changed", p.display());
+    }
+    // Again: the merged master there is backed up first.
+    let dry = run(&mut srv, args.clone());
+    assert!(dry["summary"].to_string().contains("backed up first"), "{dry}");
+    let mut with = args;
+    with["confirm_token"] = dry["confirm_token"].clone();
+    assert_eq!(run(&mut srv, with)["state"], "done");
+    assert!(fs::read_dir(&data).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("WG_Base (merged).esm.bak-")), "backed up");
+    // A list of plugins, in load order, into one master.
+    let args = json!({"plugins": ["WG_Base.esm", "WG_Tweaks.esp", "WG_Tweaks2.esp"], "out": "All.esm", "remove_deleted": true});
+    let dry = run(&mut srv, args.clone());
+    let mut with = args;
+    with["confirm_token"] = dry["confirm_token"].clone();
+    assert_eq!(run(&mut srv, with)["state"], "done");
+    assert!(fs::read(data.join("All.esm")).unwrap().starts_with(b"TES3"));
     let _ = fs::remove_dir_all(d);
 }
 

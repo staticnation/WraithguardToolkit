@@ -52,7 +52,7 @@ enum End {
 pub struct TaskStarted {
     /// The task's number: pass it to `task_status` and `cancel_task`.
     pub task: u64,
-    /// `merge_lands`, `merge_objects`, `build_patch`, `mesh_optimize` or `mesh_check`.
+    /// `merge_lands`, `merge_objects`, `merge_to_master`, `build_patch`, `mesh_optimize` or `mesh_check`.
     pub kind: String,
     /// True: nothing will be written; the task ends with a `confirm_token`.
     pub dry_run: bool,
@@ -192,6 +192,8 @@ impl Tasks {
             format!("task {id} will stop at its next step and write nothing")
         } else if t.kind.starts_with("mesh_") {
             format!("task {id} will stop at its next mesh: the meshes written by then stay (a measuring pass runs to its end, then writes nothing)")
+        } else if t.kind == "merge_to_master" {
+            format!("task {id} (Merge to master) cannot stop part way: it runs to its end. A dry run writes nothing; a run that writes will write")
         } else {
             format!("task {id} (Merge objects) cannot stop part way: it runs to its end. A dry run writes nothing; a run that writes will write")
         })
@@ -336,6 +338,132 @@ pub fn merge_objects(config: &Config, tasks: &Tasks, lists_only: bool, types: &[
         })
     })?;
     Ok(TaskStarted { task: id, kind: "merge_objects".into(), dry_run, output: output.to_string_lossy().into_owned() })
+}
+
+/// The record count a plugin's header gives (TES3's HEDR), if it reads as one.
+fn header_records(bytes: &[u8]) -> Option<u32> {
+    // TES3 (16 bytes), HEDR's name and size (8), then version, type, author (32) and
+    // description (256) before the count.
+    let at = 16 + 8 + 4 + 4 + 32 + 256;
+    (bytes.get(..4)? == b"TES3" && bytes.get(16..20)? == b"HEDR").then_some(())?;
+    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+
+/// What `merge_to_master` merges, and how.
+pub struct MergeToMaster<'a> {
+    /// A plugin folded into `master` (with `master`).
+    pub plugin: Option<&'a str>,
+    pub master: Option<&'a str>,
+    /// Or these plugins, in this order, folded into one master.
+    pub plugins: &'a [String],
+    /// The merged master's file name (no path).
+    pub out: Option<&'a str>,
+    pub remove_deleted: bool,
+    pub apply_moved: bool,
+    pub keep_duplicates: bool,
+}
+
+/// Merge to master (`toolscore::mergemaster`, the Tools page's, greatness7's merge_to_master): a
+/// plugin folded into its master, or a list of plugins (in the order given) into one master. The
+/// merged master is written beside the master (or the list's first plugin) under the file name
+/// `out`, never over a file being merged; a file of that name there is backed up first
+/// (`name.bak-<stamp>`). The files merged are never written, and the merged master is not added
+/// to the load order.
+pub fn merge_to_master(config: &Config, tasks: &Tasks, m: &MergeToMaster, token: Option<&str>) -> Result<TaskStarted, String> {
+    use toolscore::mergemaster::{MergeOptions, merge_into_master, merge_order};
+    write::may_write(config)?;
+    let l = engine::load(config)?;
+    let pick = |n: &str| write::plugin_file(&l, n);
+    let has = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let named: Vec<String> = m.plugins.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    let (plugin, master) = (has(m.plugin), has(m.master));
+    let sources: Vec<(String, PathBuf)> = match (&plugin, &master, named.is_empty()) {
+        (Some(p), Some(mm), true) => vec![pick(p)?, pick(mm)?],
+        (None, None, false) => {
+            if named.len() < 2 {
+                return Err("`plugins`: at least two, masters first, in load order".into());
+            }
+            if named.len() > 1024 {
+                return Err(format!("{} plugins: at most 1024 in one merge", named.len()));
+            }
+            named.iter().map(|n| pick(n)).collect::<Result<_, _>>()?
+        }
+        _ => return Err("name a `plugin` and its `master`, or a list of `plugins` (not both)".into()),
+    };
+    let one = plugin.is_some();
+    for (i, (n, p)) in sources.iter().enumerate() {
+        if sources[..i].iter().any(|(_, q)| q == p) {
+            return Err(format!("{n} is named twice"));
+        }
+    }
+    // The merged master goes beside the master (or the list's first plugin), as the program's
+    // file picker starts there.
+    let (base_name, base_path) = if one { sources[1].clone() } else { sources[0].clone() };
+    let stem = std::path::Path::new(&base_name).file_stem().map_or_else(|| base_name.clone(), |s| s.to_string_lossy().into_owned());
+    let out_name = has(m.out).unwrap_or_else(|| format!("{stem} (merged).esm"));
+    if out_name.contains(['/', '\\']) || out_name.contains("..") || out_name.starts_with('.') {
+        return Err(format!("{out_name:?}: `out` is a file name, not a path (the merged master goes beside {base_name})"));
+    }
+    let ext = std::path::Path::new(&out_name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !matches!(ext.as_str(), "esm" | "esp") {
+        return Err(format!("{out_name:?}: the merged master's name ends in .esm (or .esp)"));
+    }
+    let folder = base_path.parent().ok_or("the master has no folder")?.to_path_buf();
+    let output = folder.join(&out_name);
+    if let Some((n, _)) = sources.iter().find(|(n, p)| n.eq_ignore_ascii_case(&out_name) || *p == output) {
+        return Err(format!("{n} is one of the files being merged: name the merged master something else"));
+    }
+    let opts = MergeOptions { remove_deleted: m.remove_deleted, apply_moved_references: m.apply_moved, preserve_duplicate_references: m.keep_duplicates };
+    let options = serde_json::json!({
+        "sources": sources.iter().map(|(n, _)| n.to_lowercase()).collect::<Vec<_>>(), "one": one, "out": out_name.to_lowercase(),
+        "remove_deleted": m.remove_deleted, "apply_moved": m.apply_moved, "keep_duplicates": m.keep_duplicates,
+    })
+    .to_string();
+    let mut touched: Vec<PathBuf> = l.cfg.files.clone();
+    touched.extend(sources.iter().map(|(_, p)| p.clone()));
+    let dry_run = token.is_none_or(|t| t.trim().is_empty());
+    let sealed = token_for("merge_to_master", &options, &touched, &output, token)?;
+    let writer = write::writer(config)?;
+    let mut notes = Vec::new();
+    if !one {
+        let pos = |n: &str| l.cfg.content.iter().position(|c| c.eq_ignore_ascii_case(n));
+        let at: Vec<Option<usize>> = sources.iter().map(|(n, _)| pos(n)).collect();
+        if at.iter().all(Option::is_some) && at.windows(2).any(|w| w[0] > w[1]) {
+            notes.push("The plugins are merged in the order given, which is not the load order's.".to_string());
+        }
+    }
+    if let Some(other) = l.index.find(&out_name).filter(|p| *p != output.as_path()) {
+        notes.push(format!("Another {out_name} is at {}: which one loads depends on the data folders' order.", other.display()));
+    }
+    let shown = output.to_string_lossy().into_owned();
+    let id = tasks.spawn("merge_to_master", dry_run, writer, move |task| {
+        let what = if one { format!("{} into {}", sources[0].0, sources[1].0) } else { format!("{} plugin(s), {} first", sources.len(), sources[0].0) };
+        say(task, &format!("merging {what}, into {}", output.display()));
+        let bytes = if one { merge_into_master(&sources[0].1, &sources[1].1, opts)? } else { merge_order(&sources.iter().map(|(_, p)| p.clone()).collect::<Vec<_>>(), opts)? };
+        let records = header_records(&bytes).map_or_else(String::new, |n| format!(", {n} record(s)"));
+        let mut summary = vec![format!("{out_name}: {} bytes{records}", bytes.len())];
+        summary.extend(notes);
+        let there = output.is_file();
+        if dry_run {
+            summary.push(if there { format!("{} is there: it would be backed up first and replaced", output.display()) } else { format!("{} would be made", output.display()) });
+        } else {
+            if there {
+                let bak = write::backup(&output, &write::stamp())?;
+                say(task, &format!("{}: as it was: {}", output.display(), bak.display()));
+            }
+            let tmp = folder.join(format!("{out_name}.tmp"));
+            std::fs::write(&tmp, &bytes).and_then(|()| std::fs::rename(&tmp, &output)).map_err(|e| format!("{} could not be written: {e}", output.display()))?;
+        }
+        summary.push(format!(
+            "The files merged are unchanged. Load {out_name} in place of what it holds, not beside it: it is not added to the load order."
+        ));
+        Ok(End::Done {
+            summary,
+            written: (!dry_run).then(|| output.to_string_lossy().into_owned()),
+            confirm_token: dry_run.then_some(sealed),
+        })
+    })?;
+    Ok(TaskStarted { task: id, kind: "merge_to_master".into(), dry_run, output: shown })
 }
 
 // ------------------------------------------------------------------ build_patch (Phase 5)

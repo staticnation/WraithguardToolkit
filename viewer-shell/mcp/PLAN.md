@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -261,6 +261,13 @@ snapshot, scans and tasks.
   so tes3cmd reads and writes only the plugins in `plugins`. The undo is kept in memory while the
   server runs, by plugin: the backup, a digest of what was written and the record changes, and
   `recdiff::undo` puts records back only while the plugin is still what tes3cmd wrote.
+- G-12: `merge_to_master` is the Tools page's Merge to master (`tools_merge_master`,
+  `toolscore::mergemaster`), as a task like the other merges, since a whole list of plugins can take
+  a while. The program asks where to write with a file picker; here `out` is only a file name, put
+  beside the master (or the list's first plugin), where that picker starts, and never the name of a
+  file being merged. A file already there is backed up as the server's other writes are
+  (`name.bak-<stamp>`, which `list_backups` lists) rather than the program's one-time
+  `.premerge.bak`. The token covers the arguments, the cfgs, the files merged and the output.
 
 ## The merge-back decision (Static's)
 
@@ -302,7 +309,7 @@ next phases from (Static: Claude should drive the program and read all its data)
   `queue_reference_edit`, `undo_edit`, `record_uses` and `verify_edits`.)
 - **Land:** land metadata (`land_meta_*`), OpenMWMergedLands' settings
   (`land_merge_fork_config`), and the merge's cell-ignore, seam and world-map options.
-- **Tools:** merging a master into its plugin (tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
-  removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`), and Merge objects' filters and patch switches.
+- **Tools:** Merge objects' filters and patch switches (Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
+  removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`).
 - **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
   only once the GUI hosts a server (TODO, "Reachable from the GUI").

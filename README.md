@@ -673,7 +673,7 @@ it, where a record is used, what Verify finds in the Editor's queue, and what a 
 (or how two saves differ) against your load order, from a saves folder you name when it starts (`--saves`).
 
 It can also make changes: write the sorted order (or the customizations TOML), restore or
-delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, run tes3cmd's commands on the plugins you name (and undo what they changed), add an ordering or warning rule to your own rule file, remove or rename a plugin's master, run Merge Lands and Merge objects, build the Editor's
+delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, run tes3cmd's commands on the plugins you name (and undo what they changed), add an ordering or warning rule to your own rule file, remove or rename a plugin's master, run Merge Lands, Merge objects and Merge to master, build the Editor's
 patch, and run the Mesh optimizer and Check meshes into a folder you name when it starts
 (`--optimize-out`, `--repair-out`). Record changes (new, copied and deleted records too), and a conflicting record's version or fields picked for the patch, go into the Editor's queue first, the same queue the program's Editor page
 shows, so you can look them over (or undo them) there before the patch is built. Each write is a dry

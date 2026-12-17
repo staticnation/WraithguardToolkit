@@ -576,7 +576,7 @@ fn apply_sort_momw(config: &Config, target: &str, token: Option<&str>) -> Result
 
 /// A copy of `path` beside it, `name.bak-<stamp>`, as the cores name theirs. A copy of that
 /// name already there (a second write within the second) is not overwritten.
-fn backup(path: &Path, stamp: &str) -> Result<PathBuf, String> {
+pub(crate) fn backup(path: &Path, stamp: &str) -> Result<PathBuf, String> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let to = path.with_file_name(format!("{name}.bak-{stamp}"));
     if to.exists() {
@@ -813,7 +813,7 @@ const CELLS_CAP: usize = 50;
 
 /// A plugin the setup's data folders hold, by its name (never a path): its name as the folders
 /// spell it, and its file.
-fn plugin_file(l: &engine::Loaded, name: &str) -> Result<(String, PathBuf), String> {
+pub(crate) fn plugin_file(l: &engine::Loaded, name: &str) -> Result<(String, PathBuf), String> {
     let name = name.trim();
     if name.is_empty() || name.contains(['/', '\\']) {
         return Err(format!("{name:?}: name a plugin by its file name (as list_load_order lists it), not a path"));
