@@ -30,6 +30,117 @@
   as its own copy, a splice step included, the Pause left alone, the Lua carrying them, a second load moving nothing
   and a root with no steps unchanged (six of the checks fail without it).
 
+### Added
+
+- **wraithguard-mcp, an MCP server for Claude and other assistants** (`viewer-shell/mcp`, its `README.md` and
+  `PLAN.md`): a binary of its own beside `wraithguard`, spoken to over stdio, that reads one setup named when it
+  starts (`--setup` an `openmw.cfg`, a `Morrowind.ini` or an MO2 folder, with `--rules`, `--exclude` and the MOMW
+  planner's inputs). No tool takes a path, every list is paged (`offset`, `limit`, `next_offset`), stdout carries
+  the protocol only, and plugin names, rule notes, record values and journal text are reported as data, never
+  followed. It names itself to the client as `wraithguard-mcp` and its version. A tool that writes does so in two
+  calls: a dry run that shows what would change and returns a confirm token, then the write with that token.
+  - Load order and sort (phases 1 and 2a): `list_load_order` (content, groundcover, data folders, missing folders,
+    archives, the cfg's warnings), `sort_plan` (the plain mlox sort, or the MOMW planner's when its inputs are
+    given, computed and not written: who moves, biggest jumps first), `check_masters` (missing masters, masters
+    loading late, header sizes, `.esm`/`.esp` flags), `explain_position` (one plugin's place now and in the plan,
+    its masters and every rule that names it) and `lint_order` (the tes3lint-style checks).
+  - Conflicts (phases 1 and 2b): `conflict_summary` (record conflicts, the busiest plugins, filtered by plugin or
+    by type name or tag), `record_diff` (one conflicting record field by field across its plugins, with the
+    conflict viewer's verdicts), `file_conflicts` (loose files two or more data folders provide, which copy loads
+    and whether the copies differ) and `cell_coverage` (which plugins touch each cell, its ground and its path
+    grid, most contested first).
+  - Quests and backups (phase 2b): `journal_chains` (each quest's stages, their text, and the script and dialogue
+    calls that set them, with the conditions around each) and `list_backups` (the backups beside the data folders,
+    cfgs and rule files, listed and left alone).
+  - Resources and prompts (phase 2b): the cfgs, the rule files and the last record and loose-file scan reports as
+    MCP resources, and four starting prompts (`review_load_order`, `investigate_conflict`, `explain_plugin`,
+    `trace_quest`).
+  - The scans' cache is shared with the program: the server opens `wraithguard_scan_cache.sqlite3`, which the
+    program keeps beside itself (`--cache` names another, `--no-cache` keeps the scans in memory). A plugin either
+    one has read is a lookup for the other, a record's diff is a seek into its plugin, and each one's last scan
+    report is the other's to read: a scan on the Conflicts page shows in the server's report resources for the same
+    load order (`conflictcore::keycache::put_last` and `last`). The record scan reads the plugins and groundcover
+    the Conflicts page reads, so the two scan the same load order.
+  - Writing (phase 3): `apply_sort` writes the sorted order into the setup (an openmw.cfg's `content=` lines, a
+    Morrowind.ini's `[Game Files]` and plugin dates, an MO2 profile's lists, or with `target: toml` the
+    customizations TOML named by `--toml`), `restore_backup` copies one listed backup back (the original as it is
+    copied first) and `append_user_rule` adds an `[Order]`, `[NearStart]` or `[NearEnd]` rule to the user's rule
+    file (`--user-rules`). Without `confirm_token` each writes nothing and answers with every file's diff and a
+    token; the token covers the arguments, what each file will hold and the size and modified time of every file
+    touched, so a file changed since the dry run, other arguments or a token from an earlier run fail the write.
+    The cores' own writers do the writing, so each file keeps its `.bak-YYYYMMDD-HHMMSS` copy, stamped in local
+    time (the offset is read before the server starts its threads). `--read-only` refuses every write, its dry run and a merge's included.
+  - Merges as tasks (phase 3): `merge_lands` (Merged Lands.esp) and `merge_objects` (Merged Objects.esp, or the
+    leveled lists into multipatch.esp) run on a thread of their own and answer at once with a task number;
+    `task_status` pages through what the merge says and gives its summary and, after a dry run, its token;
+    `cancel_task` stops Merge Lands. One merge or write at a time. The CLI's counting allocator is installed, so
+    Merge Lands says its peak memory.
+  - Over HTTP (phase 4): a build with the `http` feature serves one warm process to several clients at once with
+    `--http ADDR` (`http://ADDR/mcp`, streamable HTTP), so two Claude Code sessions share the load order, the scans
+    and the merge tasks. A loopback address only; every request needs `Authorization: Bearer` with
+    `WRAITHGUARD_MCP_TOKEN` (32 characters or more) or the fresh token printed on stderr at start; a browser's
+    request (any `Origin`) and a foreign `Host` are refused. Read-only unless `--allow-write`. Claude Code's
+    subagents already share their session's stdio server, so one session does not need it.
+  - One writer per setup across servers: a write or merge also takes a lock file in the temp folder named for the
+    setup, so a stdio and an HTTP server on one cfg never write it at once. The load order is read once into a
+    snapshot every call and client shares, read again only when a cfg, data folder or plugin it came from changes.
+  - The Editor (phase 5): `find_records` (records by id or field value, of one type or across every type),
+    `record_view` (one record as the Editor shows it: the winner, every plugin that has it, each field's value,
+    kind, choices and any queued change), `queue_edit` (one field of a record, or of several of one type, set or
+    changed by an amount) and `revert_edit` (changes taken back) in the Editor's queue, `pending_edits` (the queue)
+    and `build_patch` (the queue written as a patch plugin, as the Editor's Build patch writes it, where the
+    program's Editor would put it, after a dry run and its token, as a task). The queue is the program's own
+    journal (`wraithguard_patch_journal.json`, `--journal` or `--no-journal`), so a change queued on the program's
+    Editor page shows in the server and one queued in the server shows there. Queuing writes no plugin; it still
+    refuses in a read-only server.
+  - Meshes (phase 5): `mesh_optimize` (the Tools page's Mesh optimizer: the load order's meshes, loose or in its
+    archives, reordered for the graphics card where the gain reaches a threshold) and `mesh_check` (Check meshes:
+    the faults exporters write, and which can be mended), each a task whose dry run lists what it found. With the
+    token they write optimized or repaired copies into the folder named at start (`--optimize-out`,
+    `--repair-out`), never into a mod, with the program's record of the run beside them. Measurements are kept in
+    the shared scan cache, so a run in the program and one in the server measure a mesh once.
+  - The Editor's undo and the master tools: `undo_edit` (the Editor's Undo, or Redo, over the shared queue,
+    whichever side made the change; `pending_edits` now counts the steps), `remove_master` and `rename_master`
+    (the Tools page's Remove Master and Rename Master, after a dry run that says what the plugin's header and
+    placed objects become and a token). The plugin is copied once to `name.premaster.bak` and keeps its date, which
+    is its place in a Morrowind.ini load order.
+  - The Use Report and Verify: `record_uses` (every record that names one, each plugin's version apart) and
+    `verify_edits` (the Editor's checks over the queue before a build, the files records name looked for in the
+    data folders and archives). The server's Editor keeps the Use Report's index and its record cache beside the
+    journal, as the program does, so the two share them.
+  - The conflict patch: `take_version` (the Conflicts page's Use this record and Use this field) and
+    `take_plugin_fields` (the plugin view's Merge fields: what a plugin could bring over, then the fields picked,
+    queued wherever the winner differs). Both go into the Editor's shared queue, one undo step each, and no plugin
+    is written until `build_patch`.
+  - New and deleted records: `new_record` (the Editor's New and Copy) and `delete_record` (Delete record, and
+    Undelete), into the shared queue. `record_view` now shows the value the queue gives a field beside the
+    winner's, which it had left out.
+  - A cell's placed objects: `cell_references` (each as the load order resolves it: who placed it, whose version
+    stands, where, deleted or moved), `reference_view` and `queue_reference_edit` (the reference dialog: move,
+    turn, scale, delete, own or lock one, into the shared queue). The Editor's session gives the cell's versions
+    through `Session::cell_versions`, taken out of `find_ref`. The test fixture's hall has placed objects now.
+  - The Tools page's file tools: `delete_backups` (Delete Backups, over what `list_backups` lists),
+    `restore_plugin_dates` (a Morrowind.ini install's plugin dates put back as they were before the last sort set
+    them) and `sync_master_sizes` (a plugin's master sizes set to the masters on disk, the plugin copied once to
+    `name.masterfix.bak` and kept at its date), each a dry run first and then a token.
+  - Warning rules: `append_warning_rule` writes a `[Note]`, `[Requires]`, `[Conflict]` or `[Patch]` rule to the
+    user's rule file as the Load order page's rule maker does (refused with every reason when the guidelines
+    refuse it), and the plain `sort_plan` lists the warning rules that fire, as the MOMW plan already did.
+  - The Conflicts page's plugin view: `plugin_conflicts` judges one plugin's conflicting records (what each record
+    is across the load order, and whether the plugin wins, loses or only repeats its master), and Export CSV is two
+    resources, `wraithguard://report/records.csv` and `wraithguard://report/files.csv`.
+  - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
+    CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
+    speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on
+    one shared cache, each write with its dry run and refused tokens, both merges as tasks, and a check that stdout
+    holds only protocol lines, and the Editor on the fixture (a queued field, the journal a second server reads, the
+    patch built with its token and read back by the load order), and the mesh tools (copies written only into the
+    folder named at start, a mesh with a UV flag left off repaired, no mod touched). `tests/fixture` is a small made-up install the tests copy and serve (a quest, two
+    plugins in conflict over four records, land two plugins raise, differing and identical loose files), written
+    by Wraithguard's own writers (`examples/make_fixture.rs`); Merge Lands writes on it. `tests/http.rs` does
+    the same over HTTP with the `http` feature (the token, the refused `Origin` and `Host`, two clients on one
+    read-only server, a merge with `--allow-write`), which CI and the release builds test and lint too.
+
 ## 5.0.9
 
 ### Fixed

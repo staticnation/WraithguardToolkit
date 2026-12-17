@@ -1,0 +1,4 @@
+; The fixture's rules: Tweaks 2 before Tweaks.
+[Order]
+WG_Tweaks2.esp
+WG_Tweaks.esp

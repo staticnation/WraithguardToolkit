@@ -207,6 +207,28 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   (`cs-ghidra/r15.md`); the checker needs the cell and region lists to warn. (`mycompanion.` and `RemoteLocalVar`
   are modder conventions, not engine rules; the CS recompiles a script only when it is edited, as Wraithguard does.)
 
+## MCP server (`viewer-shell/mcp`, `PLAN.md`)
+
+- **Toward driving the whole program (Static, 2026-12-17):** `PLAN.md`, "Not reachable through the server yet",
+  lists by page what the program shows or does that the server does not reach yet; plan the next phases from it.
+- **HTTP in the release packages:** they carry the stdio build; the `http` feature is tested on every platform
+  but not shipped. Ship it (or a second binary) once a client needs it outside a source build.
+- **The Editor's links Phase 5 left out:** placing a new reference and changing many at once (`editRefsSet`),
+  Test in OpenMW, building in place (`inplace`), and in the server's Verify the sound decoding and the original engine's
+  archive-date notes (they need `viewcore`).
+- **The options Phase 3 left out:** data= sorting, disabled plugins and data, Merge
+  Lands' fork config and cell-ignore and seam options, Merge objects' filters and patch switches.
+- **The program's master tools change the plugin's date:** Remove and Rename Master write the plugin whole, so its
+  modified time becomes now and, in a Morrowind.ini setup, it moves to the end of the load order. The MCP server's
+  `remove_master` and `rename_master` keep the date (a microsecond later, so the caches see the change); the
+  program's commands could do the same.
+- **Reachable from the GUI:** the same server in the program. The scans' cache is already shared (`--cache`), and
+  the HTTP transport (phase 4) is what the program would serve; what is left is serving it from the program's own
+  process, so the server can read the setup and page the GUI has open.
+- **The cache's folder when the program's is read-only:** the program then keeps it in the per-user Gardenfell folder
+  (`viewcore::profiles::app_dir_for`), which the server does not look in by itself (`--cache` names it). Moving that
+  choice into a crate both use would let it.
+
 ## Release and CI
 
 - The MOMW Tools Pack (`C:\tools\build\momw-tools-pack`): move it to the current release (its four archives' and

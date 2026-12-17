@@ -1038,12 +1038,7 @@ impl Session {
     /// where its record is and where it is changed. `None` when no version has it.
     pub fn find_ref(&self, cell: &str, origin_name: &str, refr_index: i64, plugins: Option<&[String]>) -> Option<FoundRef> {
         let want = Session::cell_want(cell);
-        let mut cells: Vec<(String, Value)> = Vec::new();
-        for name in self.known(plugins) {
-            if let Some(rec) = self.records(&name, "CELL").get(&want).filter(|r| type_name(r) == "Cell") {
-                cells.push((self.spelled(&name).to_string(), rec.clone()));
-            }
-        }
+        let cells = self.cell_versions(cell, plugins);
         let won = if cells.is_empty() { None } else { self.winning_reference(&cells, origin_name, refr_index) };
         let Some((winner_plugin, reference)) = won else {
             CellKey::parse(cell)?.grid()?;
@@ -1061,6 +1056,20 @@ impl Session {
             winner: winner_plugin,
             reference,
         })
+    }
+
+    /// A cell's CELL record in every plugin that has one (`plugins`, when the caller knows
+    /// them), in load order, each with the plugin's own spelling: what `find_ref` resolves a
+    /// placed object over. `cell` is an interior's name or an exterior in any spelling.
+    pub fn cell_versions(&self, cell: &str, plugins: Option<&[String]>) -> Vec<(String, Value)> {
+        let want = Session::cell_want(cell);
+        let mut cells: Vec<(String, Value)> = Vec::new();
+        for name in self.known(plugins) {
+            if let Some(rec) = self.records(&name, "CELL").get(&want).filter(|r| type_name(r) == "Cell") {
+                cells.push((self.spelled(&name).to_string(), rec.clone()));
+            }
+        }
+        cells
     }
 
     /// The reference `(origin, refr_index)` as the load order resolves it over a cell's

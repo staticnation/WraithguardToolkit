@@ -4,16 +4,43 @@
 //! stderr. The setup, the rule files and the exclusions are named here, once, and no tool takes a
 //! path (see `engine`).
 
+mod editor;
 mod engine;
+#[cfg(feature = "http")]
+mod http;
+mod prompts;
 mod server;
+mod tasks;
+mod write;
+
+/// The CLI's counting allocator: Merge Lands says the merge's peak memory from it.
+#[global_allocator]
+static GLOBAL: &landcore::memory::Counting = &landcore::memory::COUNTING;
 
 use rmcp::{ServiceExt, transport::stdio};
 
-const HELP: &str = "wraithguard-mcp: MCP server (stdio) for Wraithguard\n\n\
+const HELP: &str = "wraithguard-mcp: MCP server (stdio, or streamable HTTP) for Wraithguard\n\n\
 USAGE:\n  wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROFILE]> [--rules <FILE|FOLDER>]... [--exclude <PATTERN>]...\n\n\
   --setup    the one setup this server reads (required)\n\
   --rules    mlox rule files, or folders of *.txt, lowest priority first (needed for sort_plan)\n\
-  --exclude  plugin-name pattern the conflict scan and lint leave out (repeatable)\n\n\
+  --exclude  plugin-name pattern the conflict scan and lint leave out (repeatable)\n\
+  --cache    the scans' cache Wraithguard Toolkit keeps (wraithguard_scan_cache.sqlite3), shared with it;\n\
+             default: that file beside this program\n\
+  --no-cache keep the scans in memory only\n\
+  --toml       the customizations TOML apply_sort writes with target toml (default: --customizations)\n\
+  --user-rules the user's own mlox rule file append_user_rule appends to (keep it last among --rules)\n\
+  --read-only  every tool that writes refuses\n\
+  --journal    the Editor's queue (wraithguard_patch_journal.json), shared with the program's Editor;\n\
+               default: that file beside this program\n\
+  --no-journal keep the Editor's queue in memory only\n\
+  --optimize-out FOLDER  where mesh_optimize writes its optimized copies (a new, empty folder; add it last\n\
+                         among the data folders); without it mesh_optimize only measures\n\
+  --repair-out FOLDER    where mesh_check writes its repaired copies; without it mesh_check only checks\n\n\
+Streamable HTTP (a build with the `http` feature), one server for several clients:\n\
+  --http ADDR    serve http://ADDR/mcp instead of stdio; a loopback address only (127.0.0.1:8765, [::1]:8765,\n\
+                 or a port); clients send `Authorization: Bearer <token>`: WRAITHGUARD_MCP_TOKEN (32+ characters)\n\
+                 or, unset, a fresh one printed here at start\n\
+  --allow-write  let the tools that write run over HTTP (read-only otherwise)\n\n\
 MOMW planner (any of these makes sort_plan sort the user's plugins into the curated order, as the CLI's default does):\n\
   --customizations FILE   a momw-customizations.toml the subset is derived from\n\
   --subset NAME           one of the user's own plugins (repeatable)\n\
@@ -22,8 +49,28 @@ MOMW planner (any of these makes sort_plan sort the user's plugins into the cura
   --plugin-order-yml FILE MOMW's curated list\n\
   --list-name NAME        the list's name\n";
 
-fn parse(args: impl Iterator<Item = String>) -> Result<Option<engine::Config>, String> {
+/// The scans' cache beside this program, where the packages put Wraithguard Toolkit too (it keeps
+/// the file in its own folder).
+fn default_cache() -> Option<std::path::PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.join(conflictcore::keycache::FILE))
+}
+
+/// The Editor's journal beside this program, where Wraithguard Toolkit keeps its own.
+fn default_journal() -> Option<std::path::PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.join(editor::JOURNAL_FILE))
+}
+
+/// What the arguments ask for: the setup, and where to serve it.
+struct Start {
+    config: engine::Config,
+    /// `--http`'s address; `None`: stdio.
+    http: Option<String>,
+}
+
+fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
     let mut config = engine::Config::default();
+    let (mut http, mut allow_write) = (None, false);
+    let (mut cache, mut journal) = (Some(None), Some(None));
     let mut args = args.peekable();
     while let Some(a) = args.next() {
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
@@ -36,6 +83,17 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<engine::Config>, S
             "--setup" => config.setup = value("--setup")?,
             "--rules" => config.rules.push(value("--rules")?),
             "--exclude" => config.exclude.push(value("--exclude")?),
+            "--cache" => cache = Some(Some(std::path::PathBuf::from(value("--cache")?))),
+            "--no-cache" => cache = None,
+            "--journal" => journal = Some(Some(std::path::PathBuf::from(value("--journal")?))),
+            "--no-journal" => journal = None,
+            "--toml" => config.toml = Some(value("--toml")?),
+            "--user-rules" => config.user_rules = Some(value("--user-rules")?),
+            "--optimize-out" => config.optimize_out = Some(std::path::PathBuf::from(value("--optimize-out")?)),
+            "--repair-out" => config.repair_out = Some(std::path::PathBuf::from(value("--repair-out")?)),
+            "--read-only" => config.read_only = true,
+            "--http" => http = Some(value("--http")?),
+            "--allow-write" => allow_write = true,
             "--customizations" => config.momw.customizations = Some(value("--customizations")?),
             "--subset" => config.momw.subset.push(value("--subset")?),
             "--subset-file" => config.momw.subset_file = Some(value("--subset-file")?),
@@ -48,12 +106,38 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<engine::Config>, S
     if config.setup.trim().is_empty() {
         return Err("--setup is required (--help)".into());
     }
-    Ok(Some(config))
+    // Some(None): neither named, so the file beside this program
+    config.cache = cache.and_then(|c| c.or_else(default_cache));
+    config.journal = journal.and_then(|j| j.or_else(default_journal));
+    if allow_write && http.is_none() {
+        return Err("--allow-write is for --http (over stdio the tools that write run unless --read-only)".into());
+    }
+    if allow_write && config.read_only {
+        return Err("--allow-write and --read-only together: pick one".into());
+    }
+    if http.is_some() && !allow_write {
+        // Over HTTP every client that has the token could write: only when asked.
+        config.read_only = true;
+    }
+    Ok(Some(Start { config, http }))
 }
 
-#[tokio::main]
-async fn main() -> std::process::ExitCode {
-    let config = match parse(std::env::args().skip(1)) {
+fn main() -> std::process::ExitCode {
+    // Before any other thread: `time` will not read the local offset once a second one exists,
+    // and the backups' stamps would come out in UTC.
+    write::read_local_offset();
+    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("wraithguard-mcp: could not start: {e}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    runtime.block_on(serve())
+}
+
+async fn serve() -> std::process::ExitCode {
+    let Start { config, http } = match parse(std::env::args().skip(1)) {
         Ok(Some(c)) => c,
         Ok(None) => {
             eprint!("{HELP}");
@@ -65,6 +149,13 @@ async fn main() -> std::process::ExitCode {
         }
     };
     eprintln!("wraithguard-mcp {}: serving {} ({} rule file(s))", env!("CARGO_PKG_VERSION"), config.setup, config.rules.len());
+    match &config.cache {
+        Some(c) => eprintln!("wraithguard-mcp: scans' cache {}", c.display()),
+        None => eprintln!("wraithguard-mcp: scans kept in memory only"),
+    }
+    if let Some(addr) = http {
+        return serve_http(config, &addr).await;
+    }
     let service = match server::Wraithguard::new(config).serve(stdio()).await {
         Ok(s) => s,
         Err(e) => {
@@ -79,4 +170,27 @@ async fn main() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+#[cfg(feature = "http")]
+async fn serve_http(config: engine::Config, addr: &str) -> std::process::ExitCode {
+    let (addr, (token, fresh)) = match http::loopback(addr).and_then(|a| Ok((a, http::token()?))) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("wraithguard-mcp: {e}");
+            return std::process::ExitCode::from(2);
+        }
+    };
+    eprintln!("wraithguard-mcp: {}", if config.read_only { "read-only (--allow-write lets the tools that write run)" } else { "the tools that write may run" });
+    if fresh {
+        eprintln!("wraithguard-mcp: bearer token for this run: {token}");
+        eprintln!("wraithguard-mcp: (set WRAITHGUARD_MCP_TOKEN to keep one across runs)");
+    }
+    http::serve(server::Wraithguard::new(config), addr, token).await
+}
+
+#[cfg(not(feature = "http"))]
+async fn serve_http(_config: engine::Config, _addr: &str) -> std::process::ExitCode {
+    eprintln!("wraithguard-mcp: this build has no HTTP: build it with `--features http`");
+    std::process::ExitCode::from(2)
 }

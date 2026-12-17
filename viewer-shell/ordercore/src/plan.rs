@@ -313,8 +313,11 @@ pub(crate) struct RuleBlocks {
     pub(crate) nearend: Vec<String>,
 }
 
-/// Every rule file's text joined by newlines (`load_rules_raw_text`).
-fn load_rules_raw_text(rules: &[String]) -> Result<String, PlanError> {
+/// Every rule file's text joined by newlines (`load_rules_raw_text`), as `check_predicates` reads it.
+///
+/// # Errors
+/// [`PlanError`] for a rule file that cannot be read.
+pub fn load_rules_raw_text(rules: &[String]) -> Result<String, PlanError> {
     let mut chunks = Vec::new();
     for entry in rules {
         for file in rule_files(entry) {

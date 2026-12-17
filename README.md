@@ -3,7 +3,8 @@
 One program for keeping a modded Morrowind in order: sort it, see it, find what fights, fix
 it. It reads an OpenMW install (`openmw.cfg`), a Mod Organizer 2 install, or the game's own
 (`Data Files` and `Morrowind.ini`), and runs on Windows, macOS and Linux, with a command line
-beside it for scripts and headless machines.
+beside it for scripts and headless machines, and an MCP server so Claude and other assistants can
+read your load order and, with your say-so, change it.
 
 - **Load order.** Sorts by the mlox rules. On a curated
   [Modding-OpenMW.com](https://modding-openmw.com/) (MOMW) list it places only the mods you
@@ -43,6 +44,7 @@ program.
   - [Tools](#tools)
   - [Help, Report and Settings](#help-report-and-settings)
 - [The command line](#the-command-line)
+- [Claude and other assistants (MCP)](#claude-and-other-assistants-mcp)
 - [Where files live](#where-files-live)
 - [Safety](#safety)
 - [Building and developing](#building-and-developing)
@@ -55,8 +57,8 @@ program.
 
 Download a package from the
 [Releases page](https://github.com/staticnation/WraithguardToolkit/releases). Each holds
-`wraithguard-toolkit` (the program), `wraithguard` (the command line) and the documents the
-Help page shows. Unpack it anywhere and run the program; there is nothing to install.
+`wraithguard-toolkit` (the program), `wraithguard` (the command line), `wraithguard-mcp` (the MCP
+server for Claude; not in the AppImage) and the documents the Help page shows. Unpack it anywhere and run the program; there is nothing to install.
 
 | Platform | Package | Notes |
 |---|---|---|
@@ -659,6 +661,47 @@ It reads `Morrowind.ini` and `Data Files` from the folder it runs in, as tes3cmd
 
 ---
 
+## Claude and other assistants (MCP)
+
+`wraithguard-mcp` is an [MCP](https://modelcontextprotocol.io) server: an assistant that speaks
+MCP, such as Claude Code or Claude Desktop, starts it and asks it about your setup. It reads the
+same install the program does and answers with the program's own findings: the load order and the
+sort the rules would make, why a plugin sits where it does, missing masters, lint, record and
+loose-file conflicts (also as CSV), what one plugin wins and loses, one conflicting record field by field, which plugins touch which cells,
+quest stages and what sets them, the backups beside your files, any record as the Editor shows
+it, where a record is used, and what Verify finds in the Editor's queue.
+
+It can also make changes: write the sorted order (or the customizations TOML), restore or
+delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, add an ordering or warning rule to your own rule file, remove or rename a plugin's master, run Merge Lands and Merge objects, build the Editor's
+patch, and run the Mesh optimizer and Check meshes into a folder you name when it starts
+(`--optimize-out`, `--repair-out`). Record changes (new, copied and deleted records too), and a conflicting record's version or fields picked for the patch, go into the Editor's queue first, the same queue the program's Editor page
+shows, so you can look them over (or undo them) there before the patch is built. Each write is a dry
+run first that shows exactly what would change and gives the assistant a token; only a second
+call with that token writes, and it refuses if any file changed in between. The files keep the
+same `.bak` copies the program makes. `--read-only` turns every write off.
+
+The setup is named once, when the server starts; no request can point it at another file. With
+Claude Code:
+
+```
+claude mcp add wraithguard -- "C:\Wraithguard\wraithguard-mcp.exe" --setup "C:\OpenMW\openmw.cfg" --rules "C:\OpenMW\rules"
+```
+
+`--rules` takes files or a folder of them, as Setup's rule files do, lowest priority first;
+`--setup` takes what Setup's install field takes (an `openmw.cfg`, `mo2:FOLDER|Profile`, or a
+`Morrowind.ini`). Name your own rule file with `--user-rules` (and last among `--rules`) to let it
+add rules, and `--toml` for the customizations TOML it may write. The MOMW planner's inputs
+(`--customizations`, `--plugin-order-yml`, `--list-name` ...) make it sort as the Load order
+page does with a curated list. Kept beside the program, it shares the program's scan cache, so a
+scan on the Conflicts page is already there for it, and the Editor's patch journal.
+A build with the `http` feature can also serve it over HTTP on this machine only (`--http 8765`),
+with a token, so several sessions share one warm server; it is read-only there unless
+`--allow-write`.
+[`viewer-shell/mcp/README.md`](viewer-shell/mcp/README.md) lists every tool, the Claude Desktop
+and HTTP setup and the rest of the options; `wraithguard-mcp --help` lists the options too.
+
+---
+
 ## Where files live
 
 - **Settings** (`wraithguard_toolkit_settings.json`), the scan cache and the Editor's
@@ -694,6 +737,8 @@ It reads `Morrowind.ini` and `Data Files` from the folder it runs in, as tes3cmd
   back only if the command succeeded and changed it (`header` runs in the plugin's folder and
   keeps tes3cmd's own backup). Any record a run changed can be put back from the Tools page. The built-in tes3cmd never writes a master: one it changes
   (`fixit`'s header sync, `resetdates`) is changed on a private copy.
+- **The MCP server asks twice.** Each of its writes is a dry run first; it writes only when the
+  assistant passes back that dry run's token, and a file changed since then refuses the write.
 - The MOMW team doesn't support customizations. This program helps you see and place
   them; it can't promise they're conflict-free.
 
@@ -710,10 +755,11 @@ and [tes3cmd-rs](https://github.com/staticnation/tes3cmd-rs).
 cp wraithguard_toolkit_icon.ico viewer-shell/icons/
 cargo build --release --manifest-path viewer-shell/Cargo.toml       # the program
 cargo build --release --manifest-path viewer-shell/cli/Cargo.toml   # the command line
+cargo build --release --manifest-path viewer-shell/mcp/Cargo.toml   # the MCP server
 ```
 
-The program is `viewer-shell/target/release/wraithguard-toolkit`, and the command line is
-`viewer-shell/target/release/wraithguard` beside it (the crates are one Cargo workspace, with
+The program is `viewer-shell/target/release/wraithguard-toolkit`, and the command line and the
+MCP server are `wraithguard` and `wraithguard-mcp` beside it (the crates are one Cargo workspace, with
 one `target` folder).
 
 **Before pushing, see [PREFLIGHT.md](PREFLIGHT.md).** One script builds the program and
@@ -766,6 +812,7 @@ WraithguardToolkit/
 │   ├── ui/                  Its page (GPL-2.0, kept apart): ui/src assembled in
 │   │                        ui/ORDER's order at build time; ui/tests the page tests.
 │   ├── cli/                 wraithguard, the command line.
+│   ├── mcp/                 wraithguard-mcp, the MCP server (its README and PLAN).
 │   ├── viewcore/            The engine: the install, the merged world, meshes, textures,
 │   │                        sound, OpenMW Lua.
 │   ├── ordercore/           openmw.cfg, the rules, the sort and export.

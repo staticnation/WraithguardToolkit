@@ -190,6 +190,83 @@ pub fn warm(cache: &Cache, plugins: &[PathBuf], threads: usize) -> usize {
     stale.len()
 }
 
+/// The scans' cache file, in the program's folder (`wraithguard-toolkit`'s `scan_cache`): the
+/// program and the MCP server (`wraithguard-mcp --cache`) open the same file, so a plugin one of
+/// them has read is a lookup for the other, and so is its last scan's report ([`put_last`]).
+pub const FILE: &str = "wraithguard_scan_cache.sqlite3";
+
+/// The scans' cache at `path`, warnings to `warn`.
+pub fn open(path: PathBuf, warn: Box<editcore::cache::Warn>) -> Cache {
+    Cache::with_warn(path, PARSER, editcore::cache::MAX_BYTES, warn)
+}
+
+/// How many conflicts a kept report lists (the rest are counted): the same report whoever keeps it.
+pub const LAST_LISTED: usize = 500;
+
+/// The kind the last scans' reports are kept under ([`Cache::put_fact`]): one row for each
+/// scan kind, replaced by the next scan of that kind.
+const LAST: &str = "~WGLAST";
+
+/// Which scan a kept report is of: the record-conflict scan or the loose-file one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Last {
+    Records,
+    Files,
+}
+
+impl Last {
+    fn key(self) -> &'static str {
+        match self {
+            Last::Records => "records",
+            Last::Files => "files",
+        }
+    }
+}
+
+/// A scan's last report as it was kept: who made it and its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LastReport {
+    pub by: String,
+    pub text: String,
+}
+
+/// Which load order a record scan was of: its plugins' files in order, each as it now is (path,
+/// size, time). Both scanners name the plugins the scan read, in load order, so the same order
+/// on disk gives the same text; `None` when one cannot be looked at.
+pub fn records_signature(order: &[String], paths: &std::collections::HashMap<String, PathBuf>) -> Option<String> {
+    let files: Vec<PathBuf> = order.iter().filter_map(|n| paths.get(n).cloned()).collect();
+    Cache::load_order_signature(&files)
+}
+
+/// As [`records_signature`] for the loose-file scan: its data folders in order, each as it now
+/// is. A folder's time changes when an entry of its own does, not a file deeper down, so a file
+/// replaced inside `textures/` leaves it as it was.
+pub fn folders_signature(dirs: &[PathBuf]) -> Option<String> {
+    Cache::load_order_signature(dirs)
+}
+
+/// Keeps a scan's report (`text`) for the load order `sig` names, saying who made it (`by`):
+/// the program after a scan, the MCP server after its own. The cache is a shortcut, so a failed
+/// write is only a report not kept.
+pub fn put_last(cache: &Cache, kind: Last, sig: &str, by: &str, text: &str) {
+    let stamp = editcore::cache::Stamp { key: kind.key().into(), size: 0, mtime_ns: 0 };
+    let data = format!("{sig}\n{by}\n{text}");
+    cache.put_fact(LAST, kind.key(), &stamp, data.as_bytes());
+}
+
+/// The last report kept of a scan kind, when it is of the load order `sig` names (any other is
+/// of another order, or of this one before it changed).
+pub fn last(cache: &Cache, kind: Last, sig: &str) -> Option<LastReport> {
+    let stamp = editcore::cache::Stamp { key: kind.key().into(), size: 0, mtime_ns: 0 };
+    let data = String::from_utf8(cache.get_fact(LAST, kind.key(), &stamp)?).ok()?;
+    let (kept, rest) = data.split_once('\n')?;
+    if kept != sig {
+        return None;
+    }
+    let (by, text) = rest.split_once('\n')?;
+    Some(LastReport { by: by.to_string(), text: text.to_string() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +329,26 @@ mod tests {
         assert_eq!(record_at(None, &path, t, i), want(t, i));
         // indexed, and not there
         assert_eq!(record_at(Some(&cache), &path, "Static", "no such record ~"), None);
+        cache.close();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_last_report_is_kept_for_its_load_order_only() {
+        let dir = std::env::temp_dir().join(format!("wg_lastreport_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = open(dir.join(FILE), Box::new(|_| {}));
+        assert_eq!(last(&cache, Last::Records, "sig-a"), None);
+        put_last(&cache, Last::Records, "sig-a", "Wraithguard Toolkit", "line one\nline two");
+        put_last(&cache, Last::Files, "sig-f", "wraithguard-mcp", "files");
+        let got = last(&cache, Last::Records, "sig-a").unwrap();
+        assert_eq!((got.by.as_str(), got.text.as_str()), ("Wraithguard Toolkit", "line one\nline two"));
+        assert_eq!(last(&cache, Last::Records, "sig-b"), None, "another load order's report is not this one's");
+        assert_eq!(last(&cache, Last::Files, "sig-f").unwrap().text, "files", "each kind keeps its own");
+        put_last(&cache, Last::Records, "sig-b", "wraithguard-mcp", "newer");
+        assert_eq!(last(&cache, Last::Records, "sig-a"), None, "the next scan replaces it");
+        assert_eq!(last(&cache, Last::Records, "sig-b").unwrap().text, "newer");
         cache.close();
         let _ = std::fs::remove_dir_all(&dir);
     }

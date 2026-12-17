@@ -50,14 +50,20 @@ pub(super) fn scan_cache() -> Option<&'static editcore::cache::Cache> {
     CACHE
         .get_or_init(|| {
             let dir = app_dir().ok()?;
-            Some(editcore::cache::Cache::with_warn(
-                dir.join("wraithguard_scan_cache.sqlite3"),
-                conflictcore::keycache::PARSER,
-                editcore::cache::MAX_BYTES,
-                Box::new(|m| eprintln!("{m}")),
-            ))
+            // the MCP server opens the same file (`wraithguard-mcp --cache`): what one has read
+            // is a lookup for the other, and so is the last scan's report (`keep_last`)
+            Some(conflictcore::keycache::open(dir.join(conflictcore::keycache::FILE), Box::new(|m| eprintln!("{m}"))))
         })
         .as_ref()
+}
+
+/// Keeps a scan's report in the scans' cache for the load order `sig` names, on a thread of its
+/// own (the scan has answered by then), where the MCP server's report resources find it.
+fn keep_last(kind: conflictcore::keycache::Last, sig: Option<String>, by: String, text: String) {
+    let (Some(c), Some(sig)) = (scan_cache(), sig) else { return };
+    let _ = std::thread::Builder::new()
+        .name("scan-report-keep".into())
+        .spawn(move || conflictcore::keycache::put_last(c, kind, &sig, &by, &text));
 }
 
 /// Wraithguard: fills the scans' cache for the cfg's load order in the background, on two
@@ -355,6 +361,10 @@ pub(super) fn conflicts_scan(
     };
     let cells = if mode == "conflicts" { conflictcore::map::group_by_cell(&list) } else { Default::default() };
     let out = cf_scan_tables(&list, &stats, &excluded, &cells);
+    if mode == "conflicts" {
+        let text = records::report(&list, &stats, false, conflictcore::keycache::LAST_LISTED);
+        keep_last(conflictcore::keycache::Last::Records, conflictcore::keycache::records_signature(&order, &paths), "Wraithguard Toolkit".into(), text);
+    }
     *CONFLICTS.lock().unwrap_or_else(|p| p.into_inner()) = Some(ConflictScan { paths, list, stats, mode, id: SCAN_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) });
     Ok(tauri::ipc::Response::new(out))
 }
@@ -601,6 +611,21 @@ pub(super) fn conflicts_resources(cfg: String, subset_dirs: Vec<String>, exclude
     let (list, stats) = conflictcore::resources::detect(&dirs, &subset_dirs, &exclude_exts, compare);
     let (mesh, mstats) = if meshes { conflictcore::mesh::analyse(&list, mesh_limit) } else { (vec![None; list.len()], conflictcore::mesh::MeshStats::default()) };
     let out = cf_files_tables(&list, &stats, &mesh, &mstats);
+    {
+        let cols: Vec<Option<conflictcore::resources::MeshColumns>> = mesh
+            .iter()
+            .map(|m| m.as_ref().map(|f| conflictcore::resources::MeshColumns { report_note: f.describe(), ..Default::default() }))
+            .collect();
+        let text = conflictcore::resources::report(&list, &stats, &cols, false, conflictcore::keycache::LAST_LISTED);
+        let mut by = String::from("Wraithguard Toolkit");
+        if !exclude_exts.is_empty() {
+            by.push_str(&format!(", leaving out {}", exclude_exts.join(", ")));
+        }
+        if !compare {
+            by.push_str(", copies not compared");
+        }
+        keep_last(conflictcore::keycache::Last::Files, conflictcore::keycache::folders_signature(&setup.data), by, text);
+    }
     *RESOURCES.lock().unwrap_or_else(|p| p.into_inner()) = Some(ResourceScan { list, stats, mesh });
     Ok(tauri::ipc::Response::new(out))
 }

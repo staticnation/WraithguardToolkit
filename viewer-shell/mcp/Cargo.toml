@@ -5,7 +5,12 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 publish = false
-description = "wraithguard-mcp: an MCP server (stdio) over the Wraithguard core crates, so Claude can read a load order, plan a sort, lint and scan conflicts."
+description = "wraithguard-mcp: an MCP server (stdio, or streamable HTTP with the http feature) over the Wraithguard core crates, so Claude can read a load order, plan and apply a sort, lint, scan record and loose-file conflicts, diff a record, map cell coverage, trace journal chains, restore backups, add rules and run Merge Lands and Merge objects."
+
+[features]
+# `--http 127.0.0.1:PORT`: one warm server for several clients over streamable HTTP (Phase 4).
+# Off by default: the stdio server needs none of it.
+http = ["rmcp/transport-streamable-http-server", "tokio/net", "tokio/signal", "dep:hyper", "dep:hyper-util", "dep:http-body-util"]
 
 [[bin]]
 name = "wraithguard-mcp"
@@ -15,8 +20,30 @@ path = "src/main.rs"
 ordercore = { path = "../ordercore" }
 conflictcore = { path = "../conflictcore" }
 toolscore = { path = "../toolscore" }
+# The Journal chains (editcore::journal) and record types by tag (editcore::key); already in the
+# build through conflictcore.
+editcore = { path = "../editcore" }
+# Merge Lands (landcore::service) and the counting allocator (landcore::memory); already in the
+# build through editcore.
+landcore = { path = "../landcore" }
+# The archives' file lists (Verify looks for the files records name in them); already in the
+# build through conflictcore.
+gardenfell-bsa = { path = "../gardenfell/crates/gardenfell-bsa" }
+# The confirm tokens; already in the build through editcore and landcore.
+sha2 = "0.11"
+# The .bak stamps in local time, as the CLI writes them.
+time = { version = "0.3", default-features = false, features = ["std", "formatting", "parsing", "macros", "local-offset"] }
 rmcp = { version = "3.15", features = ["server", "transport-io", "macros"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+# Streamable HTTP (the `http` feature): rmcp's server side, served by hyper on 127.0.0.1. hyper,
+# hyper-util and http-body-util are already in the build (through the program's HTTP clients).
+hyper = { version = "1", features = ["server", "http1"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+http-body-util = { version = "0.1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
+
+[dev-dependencies]
+# examples/make_fixture.rs writes the fixture's land with it; already in the build.
+tes3 = { git = "https://github.com/Greatness7/tes3", default-features = false, features = ["esp"] }

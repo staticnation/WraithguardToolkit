@@ -57,9 +57,12 @@ jobs:
       # retired Python CLI answered (tests/fixtures/cli_cases.json).
       - name: command line tests
         run: cargo test --manifest-path viewer-shell/cli/Cargo.toml
-      # The MCP server (viewer-shell/mcp): the wraithguard-mcp binary spoken to over stdio.
+      # The MCP server (viewer-shell/mcp): the wraithguard-mcp binary spoken to over stdio, and
+      # with the http feature over streamable HTTP on a loopback port (tests/http.rs).
       - name: mcp server tests
-        run: cargo test --manifest-path viewer-shell/mcp/Cargo.toml
+        run: |
+          cargo test --manifest-path viewer-shell/mcp/Cargo.toml
+          cargo test --manifest-path viewer-shell/mcp/Cargo.toml --features http
       # Greatness7's tes3 crate against Gardenfell's readers, record for record and mesh
       # for mesh (tests/differential*.rs), and our tests inside the vendored crates
       # (patches 0004, 0007, 0008). Robin's own suite is not run here: 32 of its tests
@@ -95,6 +98,7 @@ jobs:
             cargo clippy --all-targets --manifest-path "$m" -- -D warnings
             echo "::endgroup::"
           done
+          cargo clippy --all-targets --features http --manifest-path viewer-shell/mcp/Cargo.toml -- -D warnings
       - name: command layer compiles
         run: cargo build --manifest-path viewer-shell/check-commands/Cargo.toml
       # Its own tests: every #[tauri::command] is registered in generate_handler! (one that is
