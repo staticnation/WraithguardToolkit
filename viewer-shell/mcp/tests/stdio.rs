@@ -142,6 +142,8 @@ const WRITES: &[&str] =
         "sync_master_sizes",
         "take_plugin_fields",
         "take_version",
+        "tes3cmd",
+        "tes3cmd_undo",
         "undo_edit",
     ];
 
@@ -171,9 +173,11 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "file_conflicts",
             "find_records",
             "journal_chains",
+            "land_surfaces",
             "lint_order",
             "list_backups",
             "list_load_order",
+            "list_saves",
             "merge_lands",
             "merge_objects",
             "mesh_check",
@@ -192,11 +196,15 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "restore_backup",
             "restore_plugin_dates",
             "revert_edit",
+            "save_check",
             "sort_plan",
             "sync_master_sizes",
             "take_plugin_fields",
             "take_version",
             "task_status",
+            "tes3cmd",
+            "tes3cmd_undo",
+            "texture_compare",
             "undo_edit",
             "verify_edits"
         ]
@@ -838,6 +846,8 @@ fn a_read_only_server_writes_nothing() {
         ("restore_plugin_dates", json!({})),
         ("sync_master_sizes", json!({"plugin": "A.esp"})),
         ("append_warning_rule", json!({"kind": "note", "lines": ["A.esp"], "message": "x"})),
+        ("tes3cmd", json!({"command": "dump", "plugins": ["A.esp"]})),
+        ("tes3cmd_undo", json!({"plugin": "A.esp"})),
     ] {
         assert!(refused(&srv.call(tool, args)).contains("--read-only"), "{tool}");
     }
@@ -1062,9 +1072,125 @@ fn the_fixture_install_answers_every_kind_of_question() {
     // Both land plugins edit cell (0, 0).
     let v = structured(&srv.call("cell_coverage", json!({"cell": "0,0"}))).clone();
     assert_eq!(v["shared_land"], 2, "{v}");
-    // One mesh differs, one texture is the same.
+    // The mesh and the rug's texture differ, the cup's texture is the same.
     let v = structured(&srv.call("file_conflicts", json!({}))).clone();
-    assert_eq!((v["differing"].as_u64(), v["identical"].as_u64()), (Some(1), Some(1)), "{v}");
+    assert_eq!((v["differing"].as_u64(), v["identical"].as_u64()), (Some(2), Some(1)), "{v}");
+    let _ = fs::remove_dir_all(d);
+}
+
+/// A tool's pictures: each image's MIME type and its PNG's width and height.
+fn pictures(r: &Value) -> Vec<(String, u32, u32)> {
+    r["result"]["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["type"] == "image")
+        .map(|c| {
+            let png = unbase64(c["data"].as_str().unwrap());
+            assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+            let be = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+            (c["mimeType"].as_str().unwrap().to_string(), be(16), be(20))
+        })
+        .collect()
+}
+
+fn unbase64(text: &str) -> Vec<u8> {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
+    for c in text.bytes().filter(|&c| c != b'=') {
+        acc = (acc << 6) | A.iter().position(|&a| a == c).unwrap() as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_texture_conflict_and_a_cells_contested_ground_are_shown_as_pictures() {
+    let d = fixture("pictures");
+    let cfg = d.join("openmw.cfg");
+    let mut srv = Server::start(&["--setup", s(&cfg), "--no-cache", "--read-only"]);
+
+    // The rug: Tweaks 2's copy has a red stripe across four of its sixteen rows.
+    let r = srv.call("texture_compare", json!({"path": "Textures\\WG\\Rug.dds"}));
+    let v = structured(&r).clone();
+    assert_eq!(v["verdict"], "different", "{v}");
+    assert!((v["changed_share"].as_f64().unwrap() - 0.25).abs() < 1e-9, "{v}");
+    assert_eq!((v["left"]["width"].as_u64(), v["right"]["height"].as_u64()), (Some(16), Some(16)), "{v}");
+    assert!(v["left"]["folder"].as_str().unwrap().ends_with("Data Files") && v["right"]["folder"].as_str().unwrap().ends_with("30 Tweaks 2"), "{v}");
+    assert_eq!(v["pictures"].as_array().unwrap().len(), 3, "{v}");
+    assert_eq!(pictures(&r), vec![("image/png".to_string(), 16, 16); 3]);
+    // Without pictures, the numbers only; the cup's two copies are the same bytes.
+    let r = srv.call("texture_compare", json!({"path": "textures/wg/rug.dds", "pictures": false}));
+    assert!(pictures(&r).is_empty());
+    let v = structured(&srv.call("texture_compare", json!({"path": "textures/wg/cup.dds"}))).clone();
+    assert_eq!(v["verdict"], "identical", "{v}");
+    for (path, says) in [("meshes/wg/cup.nif", "not a texture"), ("textures/wg/none.dds", "file_conflicts"), ("../openmw.cfg", "not a texture")] {
+        assert!(refused(&srv.call("texture_compare", json!({"path": path}))).contains(says), "{path}");
+    }
+    assert!(refused(&srv.call("texture_compare", json!({"path": "textures/wg/rug.dds", "against": "Tweaks"}))).contains("no folder"));
+
+    // Cell (0, 0): Base's flat ground, Land A's one corner raised 48 units, Land B's opposite one 32.
+    let r = srv.call("land_surfaces", json!({"x": 0, "y": 0, "step": 32}));
+    let v = structured(&r).clone();
+    let names = |k: &str| v[k].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(names("plugins"), ["WG_Base.esm", "WG_Land_A.esp", "WG_Land_B.esp"], "{v}");
+    assert_eq!(names("strategies"), ["Overwrite", "Resolve", "Ignore", "Curvature"], "{v}");
+    let maxes: Vec<i64> = v["plugins"].as_array().unwrap().iter().map(|p| p["max"].as_i64().unwrap()).collect();
+    assert_eq!(maxes, [0, 48, 32], "{v}");
+    assert_eq!(v["scale"], json!([0, 48]), "{v}");
+    assert_eq!(v["plugins"][1]["mean_gap_to_plugins"][1], 0.0, "{v}");
+    assert_eq!(v["plugins"][0]["grid"].as_array().unwrap().len(), 3, "every 32nd of 65 vertices: {v}");
+    // The raises do not overlap, so every strategy keeps both: its ground is as far from Land A's
+    // as Land B's raise and as far from B's as A's.
+    let a_gap = v["plugins"][0]["mean_gap_to_plugins"][1].as_f64().unwrap();
+    let b_gap = v["plugins"][0]["mean_gap_to_plugins"][2].as_f64().unwrap();
+    for st in v["strategies"].as_array().unwrap() {
+        assert_eq!(st["max"], 48, "{v}");
+        let gaps: Vec<f64> = st["mean_gap_to_plugins"].as_array().unwrap().iter().map(|g| g.as_f64().unwrap()).collect();
+        assert!((gaps[1] - b_gap).abs() < 1e-9 && (gaps[2] - a_gap).abs() < 1e-9, "{v}");
+    }
+    assert_eq!(pictures(&r), vec![("image/png".to_string(), 195, 195); 7]);
+    // Cell (1, 0): Base's and Land B's.
+    let v = structured(&srv.call("land_surfaces", json!({"x": 1, "y": 0, "pictures": false}))).clone();
+    assert_eq!(v["plugins"].as_array().unwrap().len(), 2, "{v}");
+    assert!(refused(&srv.call("land_surfaces", json!({"x": 9, "y": 9}))).contains("no plugin"));
+    assert!(refused(&srv.call("land_surfaces", json!({"x": 0, "y": 0, "step": 3}))).contains("step"));
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_saves_are_listed_and_checked_against_the_load_order() {
+    let d = fixture("saves");
+    let cfg = d.join("openmw.cfg");
+    let mut srv = Server::start(&["--setup", s(&cfg), "--no-cache"]);
+    assert!(refused(&srv.call("list_saves", json!({}))).contains("--saves"));
+    let saves = d.join("saves");
+    let mut srv = Server::start(&["--setup", s(&cfg), "--no-cache", "--saves", s(&saves), "--read-only"]);
+    let v = structured(&srv.call("list_saves", json!({}))).clone();
+    let mut names: Vec<&str> = v["saves"]["items"].as_array().unwrap().iter().map(|r| r["save"].as_str().unwrap()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["Nerevar/1 - WG Test Hall.omwsave", "Nerevar/2 - WG Test Hall.omwsave"], "{v}");
+    assert_eq!(v["saves"]["items"][0]["character"], "Nerevar", "{v}");
+
+    // The second save was made with a plugin the load order lacks.
+    let v = structured(&srv.call("save_check", json!({"save": "nerevar/2 - wg test hall.omwsave"}))).clone();
+    assert_eq!(v["saves"][0]["files"], json!(["WG_Base.esm", "WG_Tweaks.esp", "WG_Gone.esp"]), "{v}");
+    assert_eq!(v["saves"][0]["missing"], json!(["WG_Gone.esp"]), "{v}");
+    let report = v["report"].as_str().unwrap();
+    assert!(report.starts_with("# Nerevar/2 - WG Test Hall.omwsave") && report.contains("Player: Nerevar - cell: WG Test Hall"), "{report}");
+    // Two compared: what grew.
+    let v = structured(&srv.call("save_check", json!({"save": "Nerevar/1 - WG Test Hall.omwsave", "compare_with": "Nerevar/2 - WG Test Hall.omwsave"}))).clone();
+    assert_eq!(v["saves"].as_array().unwrap().len(), 2, "{v}");
+    assert!(v["saves"][0]["missing"].as_array().unwrap().is_empty(), "{v}");
+    assert!(!v["report"].as_str().unwrap().is_empty(), "{v}");
+    // Never a path.
+    for bad in [s(&saves.join("Nerevar/1 - WG Test Hall.omwsave")), "../openmw.cfg", "Nerevar/../../openmw.cfg"] {
+        assert!(refused(&srv.call("save_check", json!({"save": bad}))).contains("list_saves"), "{bad}");
+    }
     let _ = fs::remove_dir_all(d);
 }
 
@@ -1373,6 +1499,68 @@ fn a_vanilla_installs_plugin_dates_are_put_back_as_the_last_sort_kept_them() {
 /// The fixture with real meshes in a mod: five of the program's test meshes, and one with a fault
 /// an exporter writes (a UV flag left off where there are UV sets). The cup the fixture already
 /// has is not a NIF (unreadable). Answers the folder and the mended mesh's bytes as they should be.
+#[test]
+fn tes3cmd_writes_after_its_dry_run_and_its_changes_are_undone() {
+    let d = fixture("tes3cmd");
+    let mods = d.join("mods/20 Tweaks");
+    let plugin = mods.join("WG_Tweaks.esp");
+    let before = fs::read(&plugin).unwrap();
+    let files = |dir: &Path| { let mut v: Vec<String> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect(); v.sort(); v };
+    let listed = files(&mods);
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
+    // Nothing that names a file or runs a program: the server says where it writes.
+    for (args, says) in [
+        (json!({"command": "header", "args": ["--output", "x.esp"], "plugins": ["WG_Tweaks.esp"]}), "--output"),
+        (json!({"command": "dump", "args": ["/etc/passwd"], "plugins": ["WG_Tweaks.esp"]}), "no path"),
+        (json!({"command": "dump", "args": ["WG_Base.esm"], "plugins": ["WG_Tweaks.esp"]}), "plugin"),
+        (json!({"command": "resetdates", "plugins": ["WG_Tweaks.esp"]}), "resetdates"),
+        (json!({"command": "dump", "plugins": [s(&plugin)]}), "not a path"),
+    ] {
+        assert!(refused(&srv.call("tes3cmd", args.clone())).contains(says), "{args}");
+    }
+    // A command that changes nothing hands out no token.
+    let dump = structured(&srv.call("tes3cmd", json!({"command": "dump", "args": ["--type", "MISC"], "plugins": ["WG_Tweaks.esp"]}))).clone();
+    assert!(dump["confirm_token"].is_null() && dump.to_string().contains("wg_cup"), "{dump}");
+    assert!(refused(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp"}))).contains("no tes3cmd call"));
+    let dry = structured(&srv.call("tes3cmd", json!({"command": "delete", "args": ["--type", "MISC", "--id", "wg_cup"], "plugins": ["wg_tweaks.esp"]}))).clone();
+    assert_eq!(dry["applied"], false, "{dry}");
+    assert!(dry.to_string().contains("removed MISC wg_cup"), "{dry}");
+    assert_eq!(fs::read(&plugin).unwrap(), before, "a dry run wrote");
+    let date = fs::metadata(&plugin).unwrap().modified().unwrap();
+    let args = json!({"command": "delete", "args": ["--type", "MISC", "--id", "wg_cup"], "plugins": ["WG_Tweaks.esp"], "confirm_token": dry["confirm_token"]});
+    let done = structured(&srv.call("tes3cmd", args)).clone();
+    assert_eq!(done["applied"], true, "{done}");
+    let after = fs::read(&plugin).unwrap();
+    let cups = |b: &[u8]| b.windows(6).filter(|w| *w == b"wg_cup").count();
+    assert!(after.len() < before.len() && cups(&after) + 1 == cups(&before), "the cup's record is gone");
+    let now = fs::metadata(&plugin).unwrap().modified().unwrap();
+    assert!(now.duration_since(date).unwrap() < std::time::Duration::from_secs(1), "its date is kept");
+    // Only the backup is new beside it: tes3cmd's own copies stay in the scratch folder.
+    let new: Vec<String> = files(&mods).into_iter().filter(|f| !listed.contains(f)).collect();
+    assert!(new.len() == 1 && new[0].starts_with("WG_Tweaks.esp.bak-"), "{new:?}");
+    // Undo, by record, after its own dry run.
+    assert!(refused(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp", "records": ["NPC_ wg_guard"]}))).contains("not among"));
+    let dry = structured(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp", "records": ["MISC wg_cup"]}))).clone();
+    assert!(dry["confirm_token"].is_string() && dry.to_string().contains("put back"), "{dry}");
+    assert_eq!(fs::read(&plugin).unwrap(), after, "a dry run wrote");
+    // Backups are stamped by the second, and a second one in the same second is refused.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let done = structured(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp", "records": ["MISC wg_cup"], "confirm_token": dry["confirm_token"]}))).clone();
+    assert_eq!(done["applied"], true, "{done}");
+    assert_eq!(cups(&fs::read(&plugin).unwrap()), cups(&before), "the cup is back");
+    let v = structured(&srv.call("record_view", json!({"id": "wg_cup"}))).to_string();
+    assert!(v.contains("WG_Tweaks.esp"), "{v}");
+    assert!(refused(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp"}))).contains("nothing to put back"));
+    // A command that makes a plugin puts it beside the last plugin it read, as the program does.
+    let dry = structured(&srv.call("tes3cmd", json!({"command": "multipatch", "plugins": ["WG_Base.esm", "WG_Tweaks.esp", "WG_Tweaks2.esp"]}))).clone();
+    let made = d.join("mods/30 Tweaks 2/multipatch.esp");
+    assert!(dry.to_string().contains("multipatch.esp") && !made.exists(), "{dry}");
+    let args = json!({"command": "multipatch", "plugins": ["WG_Base.esm", "WG_Tweaks.esp", "WG_Tweaks2.esp"], "confirm_token": dry["confirm_token"]});
+    assert_eq!(structured(&srv.call("tes3cmd", args))["applied"], true);
+    assert!(fs::read(&made).unwrap().starts_with(b"TES3"), "the multipatch is written");
+    let _ = fs::remove_dir_all(d);
+}
+
 fn mesh_fixture(name: &str) -> (PathBuf, Vec<u8>) {
     let d = fixture(name);
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/gardenfell_anim");

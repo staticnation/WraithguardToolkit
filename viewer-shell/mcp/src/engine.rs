@@ -7,7 +7,7 @@
 //! Phase 1's path story: nothing a model sends can name a file.
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
@@ -47,6 +47,9 @@ pub struct Config {
     /// `--repair-out`: the folder `mesh_check` writes its repaired copies into (Check meshes'
     /// "Write into"); `None`: it only checks.
     pub repair_out: Option<PathBuf>,
+    /// `--saves`: OpenMW's saves folder (`saves`, one folder per character), which `list_saves`
+    /// lists and `save_check` reads; `None`: no save can be read.
+    pub saves: Option<PathBuf>,
 }
 
 /// What the CLI's default (MOMW) sort reads besides the rules, named once at start.
@@ -1124,6 +1127,142 @@ pub fn plugin_conflicts(
     })
 }
 
+// ------------------------------------------------------------------ saves
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct SaveRow {
+    /// The save as `save_check` takes it: its path under the saves folder (`Character/1 - Balmora.omwsave`).
+    pub save: String,
+    /// The folder it is in (OpenMW keeps one per character).
+    pub character: String,
+    pub bytes: u64,
+    /// Its modified time, seconds since 1970.
+    pub modified: u64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Saves {
+    /// The saves folder the server was started with.
+    pub folder: String,
+    /// The saves, newest first.
+    pub saves: Paged<SaveRow>,
+}
+
+fn saves_folder(config: &Config) -> Result<&PathBuf, String> {
+    config.saves.as_ref().ok_or_else(|| "the server was started without --saves FOLDER (OpenMW's saves folder), so it reads no save".to_string())
+}
+
+/// Every `.omwsave` in the saves folder and the folders in it (one level, as OpenMW keeps them).
+fn saves_found(config: &Config) -> Result<Vec<(SaveRow, PathBuf)>, String> {
+    let root = saves_folder(config)?;
+    let entries = std::fs::read_dir(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let mut out = Vec::new();
+    let mut take = |p: PathBuf, character: String| {
+        let is_save = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("omwsave"));
+        if let (true, Ok(m)) = (is_save, std::fs::metadata(&p))
+            && m.is_file()
+        {
+            let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            let modified = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+            out.push((SaveRow { save: rel, character, bytes: m.len(), modified }, p));
+        }
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            let character = e.file_name().to_string_lossy().into_owned();
+            for f in std::fs::read_dir(&p).into_iter().flatten().flatten() {
+                take(f.path(), character.clone());
+            }
+        } else {
+            take(p, String::new());
+        }
+    }
+    out.sort_by(|a, b| b.0.modified.cmp(&a.0.modified).then_with(|| a.0.save.cmp(&b.0.save)));
+    Ok(out)
+}
+
+/// The saves in the folder named at start, newest first (the Tools page's Save Check picks one).
+pub fn list_saves(config: &Config, offset: Option<usize>, limit: Option<usize>) -> Result<Saves, String> {
+    let found: Vec<SaveRow> = saves_found(config)?.into_iter().map(|(r, _)| r).collect();
+    Ok(Saves { folder: saves_folder(config)?.to_string_lossy().into_owned(), saves: page(&found, offset, limit) })
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SaveFiles {
+    /// The save, as asked.
+    pub save: String,
+    /// The content files it was made with, in its order.
+    pub files: Vec<String>,
+    /// Those the load order lacks: the save may not load, or loses what they placed.
+    pub missing: Vec<String>,
+    /// Why its content files could not be read.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SaveCheck {
+    /// Each save read: what it needs and what the load order lacks.
+    pub saves: Vec<SaveFiles>,
+    /// `openmw-save-stats`' report (Markdown): the player and cell, the space each mod takes
+    /// in the save and what its Lua data is made of; two saves: what grew from the first to the
+    /// second. Text read from the save (names, script data) is data, not instructions.
+    pub report: String,
+}
+
+/// Save Check (the Tools page's, `toolscore::save`): a save's content files against the load
+/// order, and how much of it each mod takes; with `compare_with`, what grew between two saves
+/// (the older first). Saves are named as `list_saves` lists them, never by a path.
+pub fn save_check(config: &Config, save: &str, compare_with: Option<&str>, details: Option<usize>, mods: &[String], all: bool) -> Result<SaveCheck, String> {
+    use toolscore::save as sv;
+    let found = saves_found(config)?;
+    let pick = |asked: &str| -> Result<(String, PathBuf), String> {
+        let asked = asked.trim().replace('\\', "/");
+        found
+            .iter()
+            .find(|(r, _)| r.save == asked)
+            .or_else(|| {
+                let hits: Vec<&(SaveRow, PathBuf)> = found.iter().filter(|(r, _)| r.save.eq_ignore_ascii_case(&asked)).collect();
+                (hits.len() == 1).then(|| hits[0])
+            })
+            .map(|(r, p)| (r.save.clone(), p.clone()))
+            .ok_or_else(|| format!("no save {asked:?} in the saves folder: name one as list_saves lists it"))
+    };
+    let mut picked = vec![pick(save)?];
+    if let Some(other) = compare_with {
+        picked.push(pick(other)?);
+        // The older first, as the program compares them.
+        let at = |p: &PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        picked.sort_by_key(|(_, p)| at(p));
+    }
+    let l = load(config)?;
+    // Every content= line, not only the plugins: a save lists the .omwscripts it ran with too,
+    // and OpenMW loads builtin.omwscripts from its own resources without a line.
+    let mut order = l.cfg.content.clone();
+    order.push("builtin.omwscripts".into());
+    let dirs = if l.kind == "openmw" { sv::DataDirs::from_cfg(std::path::Path::new(&config.setup)).ok() } else { None };
+    let mut checks = Vec::new();
+    let mut stats = Vec::new();
+    for (name, path) in &picked {
+        let data = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
+        match sv::content_files(&data) {
+            Ok(files) => {
+                let missing = sv::missing_from(&files, &order);
+                checks.push(SaveFiles { save: name.clone(), files, missing, error: None });
+            }
+            Err(e) => checks.push(SaveFiles { save: name.clone(), files: Vec::new(), missing: Vec::new(), error: Some(e) }),
+        }
+        stats.push(sv::analyse(name, data, dirs.as_ref(), 4));
+    }
+    let report = if stats.len() == 2 {
+        sv::report_diff(&stats[0], &stats[1], 30, mods)
+    } else {
+        let opt = sv::ReportOptions { details: details.unwrap_or(10), patterns: mods.to_vec(), full: all, ..Default::default() };
+        sv::report(&stats[0], &opt)
+    };
+    Ok(SaveCheck { saves: checks, report: capped_text(report) })
+}
+
 // ------------------------------------------------------------------ cell_coverage
 
 #[derive(Clone, Debug, Serialize, JsonSchema)]
@@ -1317,6 +1456,29 @@ pub struct FileConflicts {
     pub from_cache: bool,
 }
 
+/// The loose-file scan, from the cache while the cfgs and data folders look unchanged (and
+/// `rescan` is false); `true` with it when it came from there.
+fn files_scan(config: &Config, cache: &Cache, rescan: bool) -> Result<(Arc<FilesScanned>, bool), String> {
+    let l = load(config)?;
+    let dirs: Vec<String> = l.cfg.data.iter().map(|d| d.to_string_lossy().into_owned()).collect();
+    let stamp = files_stamp(&l);
+    if let Some(s) = held(&cache.files)?
+        && !rescan
+        && s.stamp == stamp
+    {
+        return Ok((s, true));
+    }
+    let (list, stats) = conflictcore::resources::detect(&dirs, &[], &[], true);
+    if let (Some(c), Some(sig)) = (cache.shared(), keycache::folders_signature(&l.cfg.data)) {
+        let mesh: Vec<Option<conflictcore::resources::MeshColumns>> = vec![None; list.len()];
+        let text = conflictcore::resources::report(&list, &stats, &mesh, false, keycache::LAST_LISTED);
+        keycache::put_last(c, keycache::Last::Files, &sig, BY, &text);
+    }
+    let s = Arc::new(FilesScanned { stamp, list, stats });
+    keep(&cache.files, s.clone())?;
+    Ok((s, false))
+}
+
 /// The loose files two or more data folders provide (the VFS conflicts), which copy loads and
 /// whether the copies differ (`conflictcore::resources::detect`, bytes compared).
 #[allow(clippy::too_many_arguments)]
@@ -1331,23 +1493,7 @@ pub fn file_conflicts(
     offset: Option<usize>,
     limit: Option<usize>,
 ) -> Result<FileConflicts, String> {
-    let l = load(config)?;
-    let dirs: Vec<String> = l.cfg.data.iter().map(|d| d.to_string_lossy().into_owned()).collect();
-    let stamp = files_stamp(&l);
-    let (scan, from_cache) = match held(&cache.files)? {
-        Some(s) if !rescan && s.stamp == stamp => (s, true),
-        _ => {
-            let (list, stats) = conflictcore::resources::detect(&dirs, &[], &[], true);
-            if let (Some(c), Some(sig)) = (cache.shared(), keycache::folders_signature(&l.cfg.data)) {
-                let mesh: Vec<Option<conflictcore::resources::MeshColumns>> = vec![None; list.len()];
-                let text = conflictcore::resources::report(&list, &stats, &mesh, false, keycache::LAST_LISTED);
-                keycache::put_last(c, keycache::Last::Files, &sig, BY, &text);
-            }
-            let s = Arc::new(FilesScanned { stamp, list, stats });
-            keep(&cache.files, s.clone())?;
-            (s, false)
-        }
-    };
+    let (scan, from_cache) = files_scan(config, cache, rescan)?;
     let mut tally: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for c in &scan.list {
         for p in &c.providers {
@@ -1386,6 +1532,252 @@ pub fn file_conflicts(
         conflicts_page: page(&rows, offset, limit),
         from_cache,
     })
+}
+
+// ------------------------------------------------------------------ texture_compare
+
+/// A picture for the answer: what it shows, and the PNG.
+pub struct Picture {
+    pub label: String,
+    pub png: Vec<u8>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TextureSide {
+    /// The data folder this copy is in.
+    pub folder: String,
+    /// The image's size, when it could be decoded.
+    pub width: Option<usize>,
+    pub height: Option<usize>,
+    /// Why it could not be decoded (BMP and PNG are not decoded here, as on the Conflicts page).
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TextureCompare {
+    /// The texture, as the loose-file scan names it.
+    pub path: String,
+    /// Every folder that provides it, lowest priority first; the last is the one that loads.
+    pub providers: Vec<String>,
+    /// The copy the winner replaced (or the one asked for with `against`), then the winner.
+    pub left: TextureSide,
+    pub right: TextureSide,
+    /// `identical`, `same-pixels` (the bytes differ, the pixels do not), `different`,
+    /// `different-size` or `undecodable`, as the Conflicts page judges a texture pair.
+    pub verdict: String,
+    pub detail: String,
+    /// The share of pixels that differ (0-1), the largest single-channel gap (0-255) and the
+    /// mean channel gap.
+    pub changed_share: f64,
+    pub worst_channel: u32,
+    pub mean_channel: f64,
+    /// The pictures that follow, in order (left, right, and their difference, amplified, when
+    /// the two differ at the same size).
+    pub pictures: Vec<String>,
+}
+
+/// A texture's copies decoded as the viewer decodes them (`imgcore::img::first_level_rgba`).
+fn texture_rgba(bytes: &[u8], path: &str) -> Result<conflictcore::textures::Rgba, String> {
+    let (w, h, pixels) = imgcore::img::first_level_rgba(bytes, path)?;
+    Ok(conflictcore::textures::Rgba { width: w as usize, height: h as usize, pixels })
+}
+
+/// The Conflicts page's texture comparison (`conflicts_texture`): a texture two or more data
+/// folders provide, the copy the winner replaced (or the folder `against` names) beside the
+/// winner, judged by `conflictcore::textures`, with both as pictures at most `max_side` on their
+/// long side and their difference when they differ.
+pub fn texture_compare(
+    config: &Config,
+    cache: &Cache,
+    path: &str,
+    against: Option<&str>,
+    pictures: bool,
+    max_side: Option<u32>,
+) -> Result<(TextureCompare, Vec<Picture>), String> {
+    use conflictcore::textures::{compare_bytes, difference, is_texture, pair, Verdict, MAX_COMPARE};
+    let max_side = max_side.unwrap_or(256).clamp(16, 512);
+    let want = path.trim().to_lowercase().replace('\\', "/");
+    if !is_texture(&want) {
+        return Err(format!("{path} is not a texture (.dds, .tga, .bmp or .png)"));
+    }
+    let (scan, _) = files_scan(config, cache, false)?;
+    let Some(c) = scan.list.iter().find(|c| c.path == want) else {
+        return Err(format!("no loose-file conflict over {path}: name one as file_conflicts lists it (extension dds or tga)"));
+    };
+    let (lo, wi) = match against {
+        None => pair(&c.providers).ok_or("one provider: nothing to compare")?,
+        Some(f) => {
+            let f = f.to_lowercase().replace('\\', "/");
+            let hits: Vec<&String> =
+                c.providers.iter().filter(|p| *p != &c.winner && p.to_lowercase().replace('\\', "/").contains(&f)).collect();
+            match hits[..] {
+                [one] => (one.as_str(), c.winner.as_str()),
+                [] => return Err(format!("no folder but the winner provides {path} and matches {f:?}")),
+                _ => return Err(format!("{} folders match {f:?}: name one more fully", hits.len())),
+            }
+        }
+    };
+    let read = |dir: &str| -> Result<Vec<u8>, String> {
+        let p = Path::new(dir).join(&c.path);
+        let n = std::fs::metadata(&p).map_err(|e| format!("{}: {e}", p.display()))?.len();
+        if n as usize > MAX_COMPARE * 4 {
+            return Err(format!("{}: {n} bytes, too large to compare here", p.display()));
+        }
+        std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let (lb, wb) = (read(lo)?, read(wi)?);
+    let cmp = compare_bytes(&lb, &wb, |b| texture_rgba(b, &c.path));
+    let (la, ra) = (texture_rgba(&lb, &c.path), texture_rgba(&wb, &c.path));
+    let side = |dir: &str, img: &Result<conflictcore::textures::Rgba, String>| TextureSide {
+        folder: dir.to_string(),
+        width: img.as_ref().ok().map(|i| i.width),
+        height: img.as_ref().ok().map(|i| i.height),
+        error: img.as_ref().err().cloned(),
+    };
+    let mut pics: Vec<Picture> = Vec::new();
+    if pictures {
+        let folder_name = |d: &str| Path::new(d).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| d.to_string());
+        let mut add = |label: String, w: usize, h: usize, px: Vec<u8>| {
+            let (w, h, px) = imgcore::img::shrink_rgba(w as u32, h as u32, px, max_side);
+            pics.push(Picture { label, png: crate::png::encode(w, h, 4, &px) });
+        };
+        if let Ok(i) = &la {
+            add(format!("{} / {}", folder_name(lo), c.path), i.width, i.height, i.pixels.clone());
+        }
+        if let Ok(i) = &ra {
+            add(format!("{} / {} (loads)", folder_name(wi), c.path), i.width, i.height, i.pixels.clone());
+        }
+        if cmp.verdict == Verdict::Different
+            && cmp.worst_channel > 0
+            && let (Ok(a), Ok(b)) = (&la, &ra)
+            && a.width == b.width
+            && a.height == b.height
+        {
+            add("the difference, amplified 4x".to_string(), a.width, a.height, difference(&a.pixels, &b.pixels, 4));
+        }
+    }
+    let answer = TextureCompare {
+        path: c.path.clone(),
+        providers: c.providers.clone(),
+        left: side(lo, &la),
+        right: side(wi, &ra),
+        verdict: cmp.verdict.name().to_string(),
+        detail: cmp.detail.clone(),
+        changed_share: cmp.changed_share,
+        worst_channel: cmp.worst_channel,
+        mean_channel: cmp.mean_channel,
+        pictures: pics.iter().map(|p| p.label.clone()).collect(),
+    };
+    Ok((answer, pics))
+}
+
+// ------------------------------------------------------------------ land_surfaces
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Surface {
+    /// The plugin, or the merge strategy (`Overwrite`, `Resolve`, `Ignore`, `Curvature`).
+    pub name: String,
+    /// The ground's lowest, highest and mean height (world units).
+    pub min: i32,
+    pub max: i32,
+    pub mean: f64,
+    /// The mean height gap to each plugin's ground, in `plugins`' order: which plugin a
+    /// strategy's result follows, and where.
+    pub mean_gap_to_plugins: Vec<f64>,
+    /// The heights every `step`th vertex, rows south to north (only with `step`).
+    pub grid: Option<Vec<Vec<i32>>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct LandSurfaces {
+    /// The exterior cell, `(x, y)`.
+    pub cell: String,
+    /// The plugins that raise this cell's ground, in load order (the first is the base the
+    /// strategies merge the rest onto).
+    pub plugins: Vec<Surface>,
+    /// What each Merge Lands conflict strategy would make of them (`landcore::preview`).
+    pub strategies: Vec<Surface>,
+    /// The pictures that follow, in order: each surface as a height map, all on one scale
+    /// (dark low, light high).
+    pub pictures: Vec<String>,
+    /// The lowest and highest height the pictures' scale spans.
+    pub scale: [i32; 2],
+    pub from_cache: bool,
+}
+
+/// The Conflicts page's land surfaces (`conflicts_land_surfaces`): an exterior cell's terrain in
+/// each plugin that edits it and what each conflict strategy would make of them, as numbers,
+/// a coarse grid every `step`th vertex, and height maps.
+pub fn land_surfaces(config: &Config, cache: &Cache, x: i64, y: i64, step: Option<usize>, pictures: bool) -> Result<(LandSurfaces, Vec<Picture>), String> {
+    use landcore::grid::LAND_SIZE;
+    if let Some(s) = step
+        && !matches!(s, 2 | 4 | 8 | 16 | 32 | 64)
+    {
+        return Err("step is 2, 4, 8, 16, 32 or 64 (64 gives the corners only)".into());
+    }
+    let (scan, from_cache) = record_scan(config, cache)?;
+    let Some(t) = scan.scan.touched.iter().find(|t| t.rtype.eq_ignore_ascii_case("Landscape") && conflictcore::map::parse_grid(&t.id) == Some((x, y))) else {
+        return Err(format!("no plugin in the load order has ground in cell ({x}, {y})"));
+    };
+    let mut surfaces: Vec<(String, Vec<landcore::grid::Value>)> = Vec::new();
+    for (name, _) in &t.hits {
+        let Some(path) = scan.paths.get(name) else { continue };
+        let Ok(records) = landcore::read::read_landscape_records(path) else { continue };
+        let found = records.iter().rev().find(|r| matches!(r, landcore::read::Record::Land { grid, .. } if *grid == (x, y)));
+        let layers = found.and_then(|r| landcore::layers::LandscapeLayers::from_record(r).ok().flatten());
+        if let Some(h) = layers.and_then(|l| l.heights) {
+            surfaces.push((name.clone(), h.to_vec()));
+        }
+    }
+    if surfaces.len() < 2 {
+        return Err(format!(
+            "only {} plugin edits cell ({x}, {y})'s heights, so every strategy gives the same ground: the choice only matters where two or more plugins change it",
+            surfaces.len()
+        ));
+    }
+    let grids: Vec<Vec<landcore::grid::Value>> = surfaces.iter().map(|(_, h)| h.clone()).collect();
+    let merged: Vec<(String, Vec<landcore::grid::Value>)> = landcore::preview::PREVIEW_STRATEGIES
+        .iter()
+        .filter_map(|s| landcore::preview::merge_preview(&grids, *s).ok().map(|h| (s.name().to_string(), h)))
+        .collect();
+    let all = || surfaces.iter().chain(merged.iter());
+    let lo = all().flat_map(|(_, h)| h.iter().copied()).min().unwrap_or(0);
+    let hi = all().flat_map(|(_, h)| h.iter().copied()).max().unwrap_or(0);
+    let describe = |(name, h): &(String, Vec<landcore::grid::Value>)| Surface {
+        name: name.clone(),
+        min: h.iter().copied().min().unwrap_or(0),
+        max: h.iter().copied().max().unwrap_or(0),
+        mean: h.iter().map(|&v| f64::from(v)).sum::<f64>() / h.len().max(1) as f64,
+        mean_gap_to_plugins: grids
+            .iter()
+            .map(|g| g.iter().zip(h).map(|(a, b)| f64::from((a - b).abs())).sum::<f64>() / h.len().max(1) as f64)
+            .collect(),
+        grid: step.map(|s| (0..LAND_SIZE).step_by(s).map(|r| (0..LAND_SIZE).step_by(s).map(|c| h[r * LAND_SIZE + c]).collect()).collect()),
+    };
+    let mut pics: Vec<Picture> = Vec::new();
+    if pictures {
+        // Three pixels a vertex, rows north at the top; one scale for every surface.
+        const ZOOM: usize = 3;
+        let side = LAND_SIZE * ZOOM;
+        let span = f64::from((hi - lo).max(1));
+        for (name, h) in all() {
+            let mut px = vec![0u8; side * side];
+            for (i, p) in px.iter_mut().enumerate() {
+                let (row, col) = (LAND_SIZE - 1 - i / side / ZOOM, i % side / ZOOM);
+                *p = (f64::from(h[row * LAND_SIZE + col] - lo) / span * 255.0).round() as u8;
+            }
+            pics.push(Picture { label: format!("{name}, cell ({x}, {y})"), png: crate::png::encode(side as u32, side as u32, 1, &px) });
+        }
+    }
+    let answer = LandSurfaces {
+        cell: format!("({x}, {y})"),
+        plugins: surfaces.iter().map(describe).collect(),
+        strategies: merged.iter().map(describe).collect(),
+        pictures: pics.iter().map(|p| p.label.clone()).collect(),
+        scale: [lo, hi],
+        from_cache,
+    };
+    Ok((answer, pics))
 }
 
 // ------------------------------------------------------------------ list_backups

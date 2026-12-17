@@ -36,8 +36,11 @@ jobs:
         with:
           toolchain: stable
           components: clippy
-      - name: viewcore tests
-        run: cargo test --manifest-path viewer-shell/viewcore/Cargo.toml
+      - name: imgcore and viewcore tests
+        run: |
+          set -e
+          cargo test --manifest-path viewer-shell/imgcore/Cargo.toml
+          cargo test --manifest-path viewer-shell/viewcore/Cargo.toml
       - name: luacore tests
         run: cargo test --features teal --manifest-path viewer-shell/luacore/Cargo.toml
       # The openmw.cfg reader, against the shared cases
@@ -93,7 +96,7 @@ jobs:
       - name: clippy
         run: |
           set -e
-          for m in viewer-shell/luacore/Cargo.toml viewer-shell/ordercore/Cargo.toml viewer-shell/editcore/Cargo.toml viewer-shell/conflictcore/Cargo.toml viewer-shell/toolscore/Cargo.toml viewer-shell/landcore/Cargo.toml viewer-shell/cli/Cargo.toml viewer-shell/mcp/Cargo.toml viewer-shell/gardenfell-g7/Cargo.toml viewer-shell/meshopt-port/Cargo.toml viewer-shell/physcore/Cargo.toml viewer-shell/viewcore/Cargo.toml viewer-shell/check-commands/Cargo.toml; do
+          for m in viewer-shell/luacore/Cargo.toml viewer-shell/ordercore/Cargo.toml viewer-shell/editcore/Cargo.toml viewer-shell/conflictcore/Cargo.toml viewer-shell/toolscore/Cargo.toml viewer-shell/landcore/Cargo.toml viewer-shell/cli/Cargo.toml viewer-shell/mcp/Cargo.toml viewer-shell/gardenfell-g7/Cargo.toml viewer-shell/meshopt-port/Cargo.toml viewer-shell/physcore/Cargo.toml viewer-shell/imgcore/Cargo.toml viewer-shell/viewcore/Cargo.toml viewer-shell/check-commands/Cargo.toml; do
             echo "::group::clippy $m"
             cargo clippy --all-targets --manifest-path "$m" -- -D warnings
             echo "::endgroup::"

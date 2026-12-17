@@ -1,0 +1,11 @@
+[package]
+name = "imgcore"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+description = "Reading a texture (DDS with BC1-BC7 blocks, TGA), out of viewcore so a program with no viewer (the MCP server) decodes textures as the viewer does."
+
+# No dependencies: the DDS, TGA and block decoding is all here.
+[dependencies]

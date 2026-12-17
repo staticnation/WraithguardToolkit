@@ -25,7 +25,7 @@ wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROFILE]>
                 [--cache <FILE> | --no-cache]
                 [--toml <FILE>] [--user-rules <FILE>] [--read-only]
                 [--journal <FILE> | --no-journal]
-                [--optimize-out <FOLDER>] [--repair-out <FOLDER>]
+                [--optimize-out <FOLDER>] [--repair-out <FOLDER>] [--saves <FOLDER>]
                 [--http <ADDR> [--allow-write]]          (a build with --features http)
 ```
 
@@ -46,6 +46,9 @@ wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROFILE]>
   Mesh optimizer's and Check meshes' "Write into"): a new, empty folder, added last among the data folders to use the
   copies. Without one the tool only measures or checks. A data folder that holds more than these tools write is
   refused, so no mod's own mesh is written over, and the folder is left out of the meshes read.
+- `--saves` is the folder of the game's saves that `list_saves` and `save_check` read: OpenMW's `saves` folder, with
+  a folder per character. Without it the two tools refuse. A save is named by the path `list_saves` gives, never by
+  a path of the model's own.
 
 stdout carries the protocol only; the server's own messages go to stderr.
 
@@ -68,7 +71,7 @@ Claude Code's subagents already share their session's stdio server.
 
 ## Tools
 
-Twenty read; twenty-two write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`.
+Twenty-four read; twenty-four write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
 `limit` defaults to 100 and is capped at 500.
 
 | Tool | What it answers |
@@ -80,8 +83,12 @@ Twenty read; twenty-two write and one stops a task. Each is annotated as one or 
 | `lint_order` | The tes3lint-style findings over the load order, with scan counts |
 | `conflict_summary` | Record conflicts: totals, the 25 busiest plugins, a page of conflicts, filterable by `plugin` and `record_type` (a type name such as `Npc` or its tag such as `NPC_`, any case). The scan is kept while the plugin files and cfgs are unchanged, so paging and filtering again does not re-read them (`from_cache`) |
 | `plugin_conflicts` | One plugin's conflicting records judged as the Conflicts page's plugin view judges them: each record's `verdict` across the load order (`only one`, `no conflict`, `override`, `conflict`) and the plugin's `status` (`master`, `identical to master`, `override, wins`, `conflict, wins`, `conflict, loses`, `deleted`), its records by type, a tally of its statuses and the worst. Filter by `record_type` or `status`; the losing conflicts come first |
+| `list_saves` | The saves in `--saves`, newest first: each save's path (one level deep, `character/name.omwsave`), its character, size and when it was written |
+| `save_check` | The Tools page's save checker for one save from `list_saves`: the content files it was made with, those the load order lacks, and the report the program writes. With `compare_with`, two saves of one character compared, older first: the files added and dropped between them and how the game's state moved. `details` (how many of the largest mods to detail), `mods` (which ones) and `all` (the whole save's tables) widen the report as the program's switches do |
 | `record_diff` | One conflicting record (`record_type`, `id`) field by field across the plugins that define it: each plugin's value (JSON text, long values cut), which fields differ, and what each plugin does to the record and each field (the conflict viewer's verdicts). `all_fields` adds the fields every plugin agrees on |
 | `file_conflicts` | Loose-file (VFS) conflicts: files two or more data folders provide, which folder's copy loads and whether the copies differ. Filter by `extension`, `path_contains`, `folder` or `differing_only`. Cached like the record scan; `rescan` re-reads after a change inside a folder |
+| `texture_compare` | A texture two or more data folders provide, as the Conflicts page compares it: the copy the winner replaced (or the folder `against` names) beside the winner, judged `identical`, `same-pixels`, `different`, `different-size` or `undecodable`, with the share of pixels that differ and the channel gaps. Both images and their difference follow as pictures (PNG, at most `max_side` on the long side). DDS (BC1-BC7) and TGA are decoded |
+| `land_surfaces` | An exterior cell's ground in each plugin with heights there, and what each Merge Lands strategy (Overwrite, Resolve, Ignore, Curvature) makes of them: lowest, highest and mean height, the mean gap to each plugin's ground, a coarse grid with `step`, and each as a height map on one scale |
 | `cell_coverage` | Which plugins touch which cells: every cell with its plugins (winner last), who deletes it, and for exteriors who edits the ground (LAND) and the path grid. Filter by `cell`, `plugin`, `kind` or `min_plugins`; most-contested first. Comes from the record scan's cache |
 | `journal_chains` | Every quest's stages and what sets each. Without `quest`: one row per quest; with it: that quest's stages, text, conditions and the script or dialogue calls that set them |
 | `list_backups` | The backups beside the data folders, cfgs and rule files (`.bak`, tes3cmd's `name~1.esp`, the Configurator's `.backup.*`), with each one's original and whether it still exists. `restore_backup` restores one |
@@ -117,6 +124,8 @@ Twenty read; twenty-two write and one stops a task. Each is annotated as one or 
 | `remove_master` | A master (`master`) taken out of a plugin's header (`plugin`, by file name), as the Tools page's Remove Master does: the placed objects from that master are dropped and those of later masters renumbered. The dry run says how many, by cell, and the masters after. The plugin is copied once to `name.premaster.bak` (which `list_backups` and `restore_backup` reach) and keeps its date |
 | `rename_master` | A plugin's master `old` pointed at `new`, another plugin the data folders hold (Rename Master): the header's name and size change, every placed object stays. Backed up and dated as `remove_master` |
 | `sync_master_sizes` | The master sizes in a plugin's header set to the masters' sizes on disk (tes3cmd's header sync, the Tools page's master-size fix). The dry run lists each size that changes and any master no data folder has. The plugin is copied once to `name.masterfix.bak` and keeps its date |
+| `tes3cmd` | The Tools page's tes3cmd, built in (tes3cmd-rs, no Perl): `command` (`clean`, `delete`, `dump`, `header`, `modify`, `multipatch`, `fixit` and the rest tes3cmd knows) with its own flags in `args`, run on the `plugins` named (file names, as `list_load_order` gives them; at most 64). The dry run runs it on copies and lists, plugin by plugin, every record it removes, adds or changes, and its log; a command that changes nothing (`dump`, an already clean plugin) answers with no token. With the token it runs again and the changed plugins are written, each backed up first (`name.bak-<stamp>`) and kept at its date; a plugin it makes (`multipatch.esp`) goes beside the last plugin it read and is not added to the load order. Flags that name a file or folder (`--output`, `--backup-dir`, `--program-file`, `--run`), any other path, a plugin name among the flags, `resetdates` and `active` are refused |
+| `tes3cmd_undo` | What a `tes3cmd` call of this server changed in a `plugin`, put back record by record as the Tools page's undo does: all of it, or only the `records` named as `TAG id` (as the dry run lists them). Refused once the plugin has changed since tes3cmd wrote it; `restore_backup` then puts back the whole plugin. Backed up and dated as `tes3cmd` |
 | `build_patch` | The Editor's queue written as a patch plugin, as the Editor's Build patch writes it, as a task. It goes where the program's Editor would put it: the patch last written, or `Wraithguard Patch.esp` in the highest-priority data folder. `mode`: `new`, `append` (to the patch there) or `replace` (default: append when it is there, new when not); `fill_masters`. The written queue is spent. The patch is not added to the load order: the dry run says so when it is not there |
 | `mesh_optimize` | Starts the Mesh optimizer as a task: the winning copy of every mesh (loose or in the load order's archives) measured, and those where reordering for the graphics card gains `min_gain_percent` (default 3) with `min_triangles` (default 64) listed, best first; `folder` limits it to meshes from folders whose path holds that text, `paths` to some meshes. With the token, the copies are written into `--optimize-out`, each checked to be the same mesh, with the program's `wraithguard-mesh-optimiser.json` beside them. Measurements are kept in the shared scan cache |
 | `mesh_check` | Starts Check meshes as a task: every mesh checked for the faults exporters write, those not sound listed worst first (mendable, mendable by a guess, unreadable) with each fault. With the token, the mendable ones (and with `guesses` those mended by a guess) are repaired into `--repair-out`, with `wraithguard-check-meshes.json` beside them |

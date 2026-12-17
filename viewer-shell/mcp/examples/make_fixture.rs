@@ -20,7 +20,9 @@
 //! - `mods/40 Land A/WG_Land_A.esp` and `mods/50 Land B/WG_Land_B.esp`: each raises its own corner
 //!   of cell (0, 0); B raises (1, 0) too (`merge_lands` writes, `cell_coverage`).
 //! - Loose files: `meshes/wg/cup.nif` in Data Files and Tweaks (different bytes),
-//!   `textures/wg/cup.dds` in Data Files and Tweaks 2 (the same bytes) (`file_conflicts`).
+//!   `textures/wg/cup.dds` in Data Files and Tweaks 2 (the same bytes) (`file_conflicts`), and
+//!   `textures/wg/rug.dds`, a real 16 x 16 DDS in both, Tweaks 2's with a red stripe across it
+//!   (`texture_compare`).
 //!
 //! The data paths in `openmw.cfg` are relative, so the install works wherever it is copied.
 
@@ -135,6 +137,77 @@ fn write(path: PathBuf, bytes: &[u8]) -> u64 {
     bytes.len() as u64
 }
 
+/// A subrecord, as an OpenMW save holds it.
+fn sub(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut out = tag.to_vec();
+    out.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
+    out.extend(data);
+    out
+}
+
+/// A record of subrecords (4-byte tag, size, 8 bytes of flags).
+fn rec(tag: &[u8; 4], subs: &[Vec<u8>]) -> Vec<u8> {
+    let body = subs.concat();
+    let mut out = tag.to_vec();
+    out.extend(u32::try_from(body.len()).unwrap().to_le_bytes());
+    out.extend([0u8; 8]);
+    out.extend(body);
+    out
+}
+
+/// A small OpenMW save made with `content`, in the hall, with `globals` of the quest plugin's.
+fn save(content: &[&str], globals: usize) -> Vec<u8> {
+    let mut header = vec![sub(b"FORM", &40u32.to_le_bytes())];
+    let mut state = vec![sub(b"PLNA", b"Nerevar\0"), sub(b"PLCE", b"WG Test Hall\0")];
+    for c in content {
+        header.push(sub(b"MAST", format!("{c}\0").as_bytes()));
+        header.push(sub(b"DATA", &[0; 8]));
+        state.push(sub(b"DEPE", format!("{c}\0").as_bytes()));
+    }
+    let mut records = vec![rec(b"TES3", &header), rec(b"SAVE", &state)];
+    for i in 0..globals {
+        records.push(rec(b"GLOB", &[sub(b"NAME", format!("\x02wg_var_{i}").as_bytes()), sub(b"FLTV", &[0; 4])]));
+    }
+    records.concat()
+}
+
+/// A 16 x 16 uncompressed DDS (A8R8G8B8, one level): a brown and tan rug, with a red stripe
+/// across rows 6-9 when `stripe`.
+fn rug(stripe: bool) -> Vec<u8> {
+    let (w, h) = (16u32, 16u32);
+    let mut d = b"DDS ".to_vec();
+    let mut head = [0u32; 31];
+    head[0] = 124; // the header's size
+    head[1] = 0x1 | 0x2 | 0x4 | 0x1000 | 0x8; // caps, height, width, pixel format, pitch
+    head[2] = h;
+    head[3] = w;
+    head[4] = w * 4;
+    head[18] = 32; // the pixel format's size
+    head[19] = 0x40 | 0x1; // RGB with alpha
+    head[21] = 32;
+    head[22] = 0x00FF_0000;
+    head[23] = 0x0000_FF00;
+    head[24] = 0x0000_00FF;
+    head[25] = 0xFF00_0000;
+    head[26] = 0x1000; // a texture
+    for v in head {
+        d.extend_from_slice(&v.to_le_bytes());
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let (r, g, b) = if stripe && (6..10).contains(&y) {
+                (200, 30, 30)
+            } else if (x / 4 + y / 4) % 2 == 0 {
+                (120, 72, 40)
+            } else {
+                (210, 180, 140)
+            };
+            d.extend_from_slice(&[b, g, r, 255]);
+        }
+    }
+    d
+}
+
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixture");
     let _ = fs::remove_dir_all(&root);
@@ -213,6 +286,13 @@ fn main() {
     write(mods.join("20 Tweaks/meshes/wg/cup.nif"), b"not a real NIF: the cup's mesh, as Tweaks changes it\n");
     write(data.join("textures/wg/cup.dds"), b"not a real DDS: the cup's texture\n");
     write(mods.join("30 Tweaks 2/textures/wg/cup.dds"), b"not a real DDS: the cup's texture\n");
+    write(data.join("textures/wg/rug.dds"), &rug(false));
+    write(mods.join("30 Tweaks 2/textures/wg/rug.dds"), &rug(true));
+
+    // Two saves of one character: the second made after Quest was taken out and a plugin
+    // added that the load order does not have.
+    write(root.join("saves/Nerevar/1 - WG Test Hall.omwsave"), &save(&["WG_Base.esm", "WG_Quest.esp", "WG_Tweaks.esp"], 2));
+    write(root.join("saves/Nerevar/2 - WG Test Hall.omwsave"), &save(&["WG_Base.esm", "WG_Tweaks.esp", "WG_Gone.esp"], 6));
 
     fs::write(
         root.join("openmw.cfg"),

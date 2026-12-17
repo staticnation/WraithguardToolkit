@@ -6,6 +6,7 @@
 
 mod editor;
 mod engine;
+mod png;
 #[cfg(feature = "http")]
 mod http;
 mod prompts;
@@ -35,7 +36,8 @@ USAGE:\n  wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROF
   --no-journal keep the Editor's queue in memory only\n\
   --optimize-out FOLDER  where mesh_optimize writes its optimized copies (a new, empty folder; add it last\n\
                          among the data folders); without it mesh_optimize only measures\n\
-  --repair-out FOLDER    where mesh_check writes its repaired copies; without it mesh_check only checks\n\n\
+  --repair-out FOLDER    where mesh_check writes its repaired copies; without it mesh_check only checks\n\
+  --saves FOLDER         OpenMW's saves folder, which list_saves and save_check read (never written)\n\n\
 Streamable HTTP (a build with the `http` feature), one server for several clients:\n\
   --http ADDR    serve http://ADDR/mcp instead of stdio; a loopback address only (127.0.0.1:8765, [::1]:8765,\n\
                  or a port); clients send `Authorization: Bearer <token>`: WRAITHGUARD_MCP_TOKEN (32+ characters)\n\
@@ -91,6 +93,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
             "--user-rules" => config.user_rules = Some(value("--user-rules")?),
             "--optimize-out" => config.optimize_out = Some(std::path::PathBuf::from(value("--optimize-out")?)),
             "--repair-out" => config.repair_out = Some(std::path::PathBuf::from(value("--repair-out")?)),
+            "--saves" => config.saves = Some(std::path::PathBuf::from(value("--saves")?)),
             "--read-only" => config.read_only = true,
             "--http" => http = Some(value("--http")?),
             "--allow-write" => allow_write = true,

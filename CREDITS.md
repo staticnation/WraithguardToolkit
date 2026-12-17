@@ -310,7 +310,7 @@ implementation sees what a corpus cannot.
 
 ### Textures
 
-The texture decoders are ours (`viewer-shell/viewcore/src/bcx.rs` for BC4, BC5 and BC7;
+The texture decoders are ours (`viewer-shell/imgcore/src/bcx.rs` for BC4, BC5 and BC7;
 `img.rs` hands BC1-BC3 to the GPU still compressed). The BC7 tables come from the
 **published format specification** - Khronos's OpenGL BPTC specification and
 Microsoft's Direct3D 11 documentation - not from any implementation. When they were

@@ -26,6 +26,9 @@ editcore = { path = "../editcore" }
 # Merge Lands (landcore::service) and the counting allocator (landcore::memory); already in the
 # build through editcore.
 landcore = { path = "../landcore" }
+# The texture reader the viewer uses (DDS with its BC blocks, TGA), for `texture_compare`; a
+# crate of its own with no dependencies, so the viewer's engine stays out of the server.
+imgcore = { path = "../imgcore" }
 # The archives' file lists (Verify looks for the files records name in them); already in the
 # build through conflictcore.
 gardenfell-bsa = { path = "../gardenfell/crates/gardenfell-bsa" }

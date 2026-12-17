@@ -7,14 +7,14 @@
 
 pub mod anim;
 pub mod audio;
-pub mod bcx;
+pub use imgcore::bcx;
 pub mod bsa;
 pub mod coverage;
 pub mod distant;
 pub mod esp;
 pub mod rawrec;
 pub mod htn;
-pub mod img;
+pub use imgcore::img;
 pub mod inspect;
 pub mod json;
 pub mod land;

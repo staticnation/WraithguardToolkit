@@ -2228,6 +2228,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "imgcore"
+version = "0.1.0"
+
+[[package]]
 name = "indexmap"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5837,6 +5841,7 @@ dependencies = [
  "gardenfell-tes3",
  "gardenfell-text",
  "gardenfell-world",
+ "imgcore",
  "landcore",
  "libc",
  "libloading 0.9.1",
@@ -6504,6 +6509,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "imgcore",
  "landcore",
  "ordercore",
  "rmcp",

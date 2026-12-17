@@ -318,6 +318,9 @@ pub(crate) struct Proposal {
     pub files: Vec<(PathBuf, Option<Vec<u8>>, Vec<u8>)>,
     pub touched: Vec<(PathBuf, String)>,
     pub notes: Vec<String>,
+    /// Bytes a `touched` file will hold, sealed into the token (a plugin's new bytes, which have
+    /// no text diff to show), so the write is exactly what the dry run worked out.
+    pub sealed: Vec<Vec<u8>>,
 }
 
 impl Proposal {
@@ -339,6 +342,9 @@ impl Proposal {
         }
         for (p, _) in &self.touched {
             s.file(p);
+        }
+        for b in &self.sealed {
+            s.bytes(b);
         }
         s.token()
     }
@@ -1066,6 +1072,314 @@ pub fn sync_master_sizes(config: &Config, plugin: &str, token: Option<&str>) -> 
         Ok(said)
     };
     two_step(config, "sync_master_sizes", &name.to_lowercase(), token, work, apply)
+}
+
+// ------------------------------------------------------------------ tes3cmd
+
+/// A plugin tes3cmd changed: where, its new bytes and what changed in it.
+type T3Write = (PathBuf, Vec<u8>, Vec<toolscore::recdiff::Change>);
+
+/// A plugin a tes3cmd call wrote, kept for `tes3cmd_undo` while the server runs: the plugin, its
+/// backup (the plugin as it was), a digest of what was written, and what changed record by record.
+struct T3Done {
+    path: PathBuf,
+    before: PathBuf,
+    after: Vec<u8>,
+    changes: Vec<toolscore::recdiff::Change>,
+}
+
+static T3_DONE: std::sync::Mutex<Vec<T3Done>> = std::sync::Mutex::new(Vec::new());
+
+fn digest(b: &[u8]) -> Vec<u8> {
+    use sha2::Digest;
+    sha2::Sha256::digest(b).to_vec()
+}
+
+/// The commands `tes3cmd` refuses: those that run Perl, change only dates or the game's ini, or
+/// are tes3cmd's own hidden ones.
+fn t3_refused(verb: &str) -> Option<&'static str> {
+    match verb {
+        "" => Some("name a tes3cmd command: clean, header, delete, modify, fixit, multipatch, dump, diff, common, lint, stats and the rest"),
+        "resetdates" => Some("resetdates only changes the plugins' dates: restore_plugin_dates and apply_sort set them"),
+        "active" => Some("active changes the game's ini: the load order tools change the setup"),
+        "run" => Some("run runs Perl code, which the built-in tes3cmd cannot"),
+        v if v.starts_with('-') => Some("tes3cmd's commands that start with - are its own and not run here"),
+        _ => None,
+    }
+}
+
+/// Whether one of a command's own options is refused: those that name a file or folder to write
+/// to or read code from (`--output`, `--backup-dir`, `--output-dir`, `--program-file`, `--run`).
+fn t3_option_refused(token: &str) -> bool {
+    let name = token.trim_start_matches('-').split('=').next().unwrap_or("").to_lowercase();
+    token.starts_with('-') && matches!(name.as_str(), "output" | "backup-dir" | "output-dir" | "program-file" | "run")
+}
+
+/// The ending of a file tes3cmd would read as a plugin.
+fn plugin_like(t: &str) -> bool {
+    let low = t.to_lowercase();
+    [".esp", ".esm", ".omwaddon", ".omwgame", ".ess", ".omwsave"].iter().any(|e| low.ends_with(e))
+}
+
+/// A command's options checked: no file named, no plugin named (`plugins` names those), no
+/// path. A value starting `/` is allowed only after `--replace`, where it is a substitution.
+fn t3_check_args(args: &[String]) -> Result<(), String> {
+    let mut after_replace = false;
+    for a in args {
+        let t = a.trim();
+        if t_is_option(t) {
+            if t3_option_refused(t) {
+                return Err(format!("{t}: tes3cmd's options that name a file or folder are not taken here (the server writes where its tools say)"));
+            }
+            after_replace = t.trim_start_matches('-').eq_ignore_ascii_case("replace");
+            continue;
+        }
+        let pathlike = t.starts_with('\\') || t.split(['/', '\\']).any(|c| c == "..") || t.as_bytes().get(1) == Some(&b':');
+        if plugin_like(t) {
+            return Err(format!("{t}: name the plugins in `plugins`, by their names in the load order"));
+        }
+        if pathlike || (t.starts_with('/') && !after_replace) {
+            return Err(format!("{t}: tes3cmd's options take no path here"));
+        }
+        after_replace = false;
+    }
+    Ok(())
+}
+
+fn t_is_option(t: &str) -> bool {
+    t.starts_with('-') && t.len() > 1 && !t[1..].starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// One record change as said: `WG_Tweaks.esp: removed MISC wg_cup`.
+fn said_change(plugin: &str, c: &toolscore::recdiff::Change) -> String {
+    let nth = if c.key.nth > 0 { format!(" (#{})", c.key.nth + 1) } else { String::new() };
+    let detail = if c.detail.is_empty() { String::new() } else { format!(": {}", c.detail) };
+    format!("{plugin}: {} {} {}{nth}{detail}", c.kind, c.key.tag, c.key.id)
+}
+
+/// The folder a new file a run made goes to: the one holding most of the plugins chosen, the
+/// later one on a tie (as tes3cmd's own run puts multipatch.esp).
+fn home_of(paths: &[PathBuf]) -> Option<PathBuf> {
+    let mut count: Vec<(PathBuf, usize, usize)> = Vec::new();
+    for (i, f) in paths.iter().enumerate() {
+        let d = f.parent()?.to_path_buf();
+        match count.iter_mut().find(|c| c.0 == d) {
+            Some(c) => {
+                c.1 += 1;
+                c.2 = i;
+            }
+            None => count.push((d, 1, i)),
+        }
+    }
+    count.into_iter().max_by_key(|c| (c.1, c.2)).map(|c| c.0)
+}
+
+/// The Tools page's tes3cmd, the one built in (tes3cmd-rs), over `plugins` of the load order:
+/// `clean` (with `--replace --hide-backups`, as the page runs it) or any other command with
+/// `args` its options. Worked out on copies (each plugin's masters read where they are), so the
+/// dry run shows every record it would remove, add or change and the files it would make
+/// (multipatch.esp); the token writes exactly that, each plugin backed up first
+/// (`name.bak-<stamp>`) and its date kept. A command that changes nothing (dump, diff, lint)
+/// answers its output with no token. An external tes3cmd and Perl code are never run.
+pub fn tes3cmd(config: &Config, command: &str, args: &[String], plugins: &[String], token: Option<&str>) -> Result<WriteAnswer, String> {
+    may_write(config)?;
+    let verb = command.trim().to_lowercase();
+    if let Some(why) = t3_refused(&verb) {
+        return Err(why.into());
+    }
+    let tokens: Vec<String> = std::iter::once(verb.clone()).chain(args.iter().map(|a| a.trim().to_string()).filter(|a| !a.is_empty())).collect();
+    if toolscore::tes3cmd::needs_perl(&tokens) {
+        return Err("this command runs Perl code (modify --run, --program-file or a /e substitution), which the built-in tes3cmd cannot".into());
+    }
+    t3_check_args(&tokens[1..])?;
+    let l = engine::load(config)?;
+    let mut chosen: Vec<(String, PathBuf)> = Vec::new();
+    for p in plugins {
+        let (name, path) = plugin_file(&l, p)?;
+        if !chosen.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+            chosen.push((name, path));
+        }
+    }
+    if chosen.is_empty() {
+        return Err("name the plugins to run it on in `plugins`, as list_load_order lists them".into());
+    }
+    if chosen.len() > 64 {
+        return Err(format!("{} plugins: at most 64 in one call", chosen.len()));
+    }
+    let order: Vec<String> = l.cfg.content.clone();
+    let args_key = serde_json::json!({"command": tokens, "plugins": chosen.iter().map(|(n, _)| n.to_lowercase()).collect::<Vec<_>>()}).to_string();
+    let writes: std::cell::RefCell<Vec<T3Write>> = std::cell::RefCell::new(Vec::new());
+    let made: std::cell::RefCell<Vec<(PathBuf, Vec<u8>)>> = std::cell::RefCell::new(Vec::new());
+    let work = || -> Result<Proposal, String> {
+        writes.borrow_mut().clear();
+        made.borrow_mut().clear();
+        let scratch = Scratch::new()?;
+        let copies = scratch.0.join("plugins");
+        std::fs::create_dir_all(&copies).map_err(|e| format!("{}: {e}", copies.display()))?;
+        let mut files = Vec::new();
+        for (name, path) in &chosen {
+            let c = copies.join(name);
+            std::fs::copy(path, &c).map_err(|e| format!("{} could not be read: {e}", path.display()))?;
+            files.push(c);
+        }
+        // The chosen plugins as copied (a master among them read as the run leaves it), the rest
+        // where the data folders have them.
+        let find = |n: &str| -> Option<PathBuf> {
+            chosen.iter().position(|(c, _)| c.eq_ignore_ascii_case(n)).map(|i| files[i].clone()).or_else(|| l.index.find(n).map(Path::to_path_buf))
+        };
+        let (cmd, extra) = if verb == "clean" { ("clean", tokens[1..].to_vec()) } else { ("custom", tokens.clone()) };
+        let r = toolscore::tes3cmd::run(&toolscore::tes3cmd::Engine::Builtin, cmd, &extra, &files, &find, &scratch.0.join("staging"), &order);
+        let mut p = Proposal::default();
+        p.notes.push(r.status.clone());
+        let mut said: Vec<String> = Vec::new();
+        for ((name, path), copy) in chosen.iter().zip(&files) {
+            let (old, new) = (read(path)?, read(copy)?);
+            if old == new {
+                continue;
+            }
+            let changes = toolscore::recdiff::diff(&old, &new);
+            let count = |k: &str| changes.iter().filter(|c| c.kind == k).count();
+            p.touched.push((
+                path.clone(),
+                format!("tes3cmd {verb}: {} record(s) removed, {} added, {} changed (backed up first, its date kept)", count("removed"), count("added"), count("changed")),
+            ));
+            said.extend(changes.iter().map(|c| said_change(name, c)));
+            p.sealed.push(new.clone());
+            writes.borrow_mut().push((path.clone(), new, changes));
+        }
+        // A plugin the run made (multipatch.esp), beside most of the chosen plugins.
+        let real: Vec<PathBuf> = chosen.iter().map(|(_, p)| p.clone()).collect();
+        let home = home_of(&real);
+        let mut new_files: Vec<PathBuf> = std::fs::read_dir(&copies)
+            .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
+            .unwrap_or_default();
+        new_files.sort();
+        for f in new_files {
+            let n = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let tilde = n.rsplit_once('.').and_then(|(stem, _)| stem.rsplit_once('~')).is_some_and(|(_, d)| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
+            if chosen.iter().any(|(c, _)| c.eq_ignore_ascii_case(&n)) || !plugin_like(&n) || n.to_lowercase().ends_with(".ess") || tilde {
+                continue;
+            }
+            let Some(dir) = home.as_ref() else { continue };
+            let dest = dir.join(&n);
+            let bytes = read(&f)?;
+            p.touched.push((
+                dest.clone(),
+                if dest.exists() { format!("made by tes3cmd {verb} ({} bytes), over the one there (backed up first)", bytes.len()) } else { format!("made by tes3cmd {verb} ({} bytes): add it to the load order to use it", bytes.len()) },
+            ));
+            p.sealed.push(bytes.clone());
+            made.borrow_mut().push((dest, bytes));
+        }
+        p.notes.extend(said);
+        // The run's own log, last (file text is data).
+        p.notes.extend(r.lines.iter().flat_map(|l| l.lines().map(str::to_string).collect::<Vec<_>>()).filter(|l| !l.trim().is_empty() && !l.contains(&*scratch.0.to_string_lossy())));
+        Ok(p)
+    };
+    let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
+        let mut said = Vec::new();
+        for (path, new, changes) in writes.borrow().iter() {
+            let bak = backup(path, stamp)?;
+            said.extend(write_keeping_date(path, new)?);
+            said.push(format!("{}: as it was: {} (tes3cmd_undo puts its records back)", path.display(), bak.display()));
+            let mut done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
+            done.retain(|d| d.path != *path);
+            done.push(T3Done { path: path.clone(), before: bak, after: digest(new), changes: changes.clone() });
+        }
+        for (dest, bytes) in made.borrow().iter() {
+            if dest.exists() {
+                said.push(format!("{}: as it was: {}", dest.display(), backup(dest, stamp)?.display()));
+            }
+            editcore::plugin_io::write_whole(dest, bytes).map_err(|e| format!("{} could not be written: {e}", dest.display()))?;
+            said.push(format!("{}: written", dest.display()));
+        }
+        Ok(said)
+    };
+    two_step(config, "tes3cmd", &args_key, token, work, apply)
+}
+
+/// `bytes` written over `path` (editcore's whole-file write), its modified time kept but for one
+/// microsecond more (a Morrowind.ini setup's dates are its load order; the caches see a change).
+fn write_keeping_date(path: &Path, bytes: &[u8]) -> Result<Vec<String>, String> {
+    let when = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    editcore::plugin_io::write_whole(path, bytes).map_err(|e| format!("{} could not be written: {e}", path.display()))?;
+    let mut said = vec![format!("{}: written", path.display())];
+    if let Some(t) = when
+        && std::fs::File::options().write(true).open(path).and_then(|f| f.set_modified(t + std::time::Duration::from_micros(1))).is_err()
+    {
+        said.push(format!("{}: its date could not be kept (it is now's)", path.display()));
+    }
+    Ok(said)
+}
+
+/// Records a `tes3cmd` call changed put back (the tes3cmd list's Undo selected,
+/// `toolscore::recdiff::undo`): of `plugin`, those `records` names (`TAG id`, as the call's notes
+/// list them), or every one. A removed record comes back where it was, a changed one as it was,
+/// an added one is taken out. Refused when the plugin changed since. For the calls of this
+/// server's run only. A dry run without `token`.
+pub fn tes3cmd_undo(config: &Config, plugin: &str, records: Option<&[String]>, token: Option<&str>) -> Result<WriteAnswer, String> {
+    may_write(config)?;
+    let l = engine::load(config)?;
+    let (name, path) = plugin_file(&l, plugin)?;
+    let (before_path, after, changes) = {
+        let done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
+        let d = done.iter().find(|d| d.path == path).ok_or_else(|| format!("no tes3cmd call of this server changed {name}: undo is for those"))?;
+        (d.before.clone(), d.after.clone(), d.changes.clone())
+    };
+    let keys: Vec<toolscore::recdiff::Key> = match records {
+        None => changes.iter().map(|c| c.key.clone()).collect(),
+        Some(want) => {
+            let mut keys = Vec::new();
+            for w in want {
+                let (tag, id) = w.trim().split_once(' ').ok_or_else(|| format!("{w:?}: name a record as `TAG id`, as tes3cmd's notes list it"))?;
+                let hits: Vec<&toolscore::recdiff::Change> =
+                    changes.iter().filter(|c| c.key.tag.eq_ignore_ascii_case(tag.trim()) && c.key.id.eq_ignore_ascii_case(id.trim())).collect();
+                if hits.is_empty() {
+                    return Err(format!("{w:?} is not among the {} change(s) tes3cmd made to {name}", changes.len()));
+                }
+                keys.extend(hits.into_iter().map(|c| c.key.clone()));
+            }
+            keys
+        }
+    };
+    let keys: Vec<toolscore::recdiff::Key> = keys.into_iter().filter(|k| k.tag != "TES3").collect();
+    if keys.is_empty() {
+        return Err(format!("nothing to put back in {name}: tes3cmd's changes to it are undone"));
+    }
+    let args = serde_json::json!({"plugin": name.to_lowercase(), "records": keys.iter().map(|k| format!("{} {} {}", k.tag, k.id, k.nth)).collect::<Vec<_>>()}).to_string();
+    let new = std::cell::RefCell::new(Vec::new());
+    let work = || -> Result<Proposal, String> {
+        let current = read(&path)?;
+        if digest(&current) != after {
+            return Err(format!("{name} has changed since tes3cmd wrote it: undo would lose that, so it is left as it is (restore_backup can put back the whole plugin)"));
+        }
+        let before = std::fs::read(&before_path).map_err(|e| format!("{name}'s copy from before tes3cmd ({}): {e}", before_path.display()))?;
+        let out = toolscore::recdiff::undo(&before, &current, &keys);
+        let mut p = Proposal::default();
+        p.touched.push((path.clone(), format!("{} record(s) put back as they were before tes3cmd (backed up first, its date kept)", keys.len())));
+        p.touched.push((before_path.clone(), "read (the plugin as it was)".into()));
+        let back: std::collections::HashSet<(String, String, u32)> = keys.iter().map(|k| (k.tag.to_lowercase(), k.id.to_lowercase(), k.nth)).collect();
+        p.notes.extend(changes.iter().filter(|c| back.contains(&(c.key.tag.to_lowercase(), c.key.id.to_lowercase(), c.key.nth))).map(|c| format!("put back: {}", said_change(&name, c))));
+        p.sealed.push(out.clone());
+        *new.borrow_mut() = out;
+        Ok(p)
+    };
+    let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
+        let bytes = new.borrow();
+        let bak = backup(&path, stamp)?;
+        let mut said = write_keeping_date(&path, &bytes)?;
+        said.push(format!("{}: as it was: {}", path.display(), bak.display()));
+        let before = std::fs::read(&before_path).unwrap_or_default();
+        let mut done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
+        if let Some(d) = done.iter_mut().find(|d| d.path == path) {
+            d.after = digest(&bytes);
+            d.changes = toolscore::recdiff::diff(&before, &bytes);
+            if d.changes.iter().all(|c| c.key.tag == "TES3") {
+                said.push(format!("{name} is as it was before tes3cmd"));
+            }
+        }
+        Ok(said)
+    };
+    two_step(config, "tes3cmd_undo", &args, token, work, apply)
 }
 
 fn list_or_none(v: &[String]) -> String {

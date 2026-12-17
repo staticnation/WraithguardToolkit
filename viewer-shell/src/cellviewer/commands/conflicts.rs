@@ -706,16 +706,9 @@ pub(super) fn cf_b64(bytes: &[u8]) -> String {
 }
 
 /// RGBA decoded for comparing: what the viewer's texture reader gives as straight RGBA or
-/// blocks (the first level), else the reason.
+/// blocks (the first level, `img::first_level_rgba`), else the reason.
 pub(super) fn cf_rgba(bytes: &[u8], path: &str) -> Result<conflictcore::textures::Rgba, String> {
-    use viewcore::img::Kind;
-    let t = viewcore::img::read(bytes, path, false)?;
-    let (w, h, px) = t.levels.into_iter().next().ok_or("no image in the file")?;
-    let pixels = match t.kind {
-        Kind::Rgba => px,
-        Kind::File | Kind::Volume => return Err("this format is not decoded here".into()),
-        k => viewcore::img::decode_blocks(&px, w, h, k),
-    };
+    let (w, h, pixels) = viewcore::img::first_level_rgba(bytes, path)?;
     Ok(conflictcore::textures::Rgba { width: w as usize, height: h as usize, pixels })
 }
 

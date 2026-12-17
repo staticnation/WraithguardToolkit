@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -236,6 +236,31 @@ snapshot, scans and tasks.
   Export CSV is two resources, `wraithguard://report/records.csv` and `files.csv`, from the scans this
   server holds (`conflict_csv`, `resources::csv`), not files written to a path a model names. The loose
   files' mesh columns stay empty, as the server does not measure meshes in a file scan.
+- G-09: `list_saves` and `save_check` are the Tools page's save checker (`save_check`, `save_compare`):
+  the saves folder is fixed at start (`--saves`), as the setup is, and a save is picked by the path
+  `list_saves` gives. The report is the program's own, `save::report` or `save::report_diff` with the
+  load order's content files and data folders, two saves of one character compared older first. The
+  fixture's two saves are minimal made-up ones: a real save's references and scripts are not covered.
+- G-10: `texture_compare` and `land_surfaces` are the Conflicts page's texture comparison and land
+  surfaces (`conflicts_texture`, `conflicts_land_surfaces`), and the first tools to answer with
+  pictures: PNG images after the JSON (written by `png.rs` with deflate's stored blocks, so no
+  compressor joins the build). To decode a texture as the viewer does without the viewer's engine
+  (its Lua and physics), viewcore's `img` and `bcx` moved, unchanged, into a crate of their own,
+  `imgcore`, which viewcore re-exports; `img::first_level_rgba` is the GUI's `cf_rgba` taken out
+  of the Conflicts commands. A texture is named by its path in the loose-file scan, never a path
+  of the model's own, and read only from the folders that scan lists. The land surfaces include
+  every plugin with heights in the cell, its master's flat ground too, as the page does; the
+  fixture's two land plugins raise corners that do not overlap, so its strategies agree.
+- G-11: `tes3cmd` and `tes3cmd_undo` are the Tools page's tes3cmd (`tools_tes3cmd`,
+  `tools_tes3cmd_undo`), always the built-in engine (`toolscore::tes3cmd::run` with
+  `Engine::Builtin`): the external tes3cmd runs a program, and a command that needs Perl is refused.
+  The plugins named are copied into a scratch folder and tes3cmd runs on the copies, the dry run and
+  again with the token, whose seal holds the bytes it would write; the masters are read where they
+  are. Each changed plugin is diffed with `toolscore::recdiff`, backed up and written with its date
+  kept. No flag may name a file or folder or run a program, and no plugin is named among the flags,
+  so tes3cmd reads and writes only the plugins in `plugins`. The undo is kept in memory while the
+  server runs, by plugin: the backup, a digest of what was written and the record changes, and
+  `recdiff::undo` puts records back only while the plugin is still what tes3cmd wrote.
 
 ## The merge-back decision (Static's)
 
@@ -265,8 +290,8 @@ next phases from (Static: Claude should drive the program and read all its data)
 - **Load order:** MOMW's online list and rule updates (`loadorder_update_rules`/`_yml`,
   `fetch_data_paths`), the export's options (disabled plugins and data, a hand-adjusted order,
   data= sorting). (The rule maker's warning rules are `append_warning_rule`.)
-- **Conflicts:** land surfaces and texture comparisons (`conflicts_land_surfaces`,
-  `conflicts_texture`). (The plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
+- **Conflicts:** nothing left. (Texture comparisons and land surfaces are `texture_compare` and
+  `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
 - **Editor:** placing new objects (`editPlace`), Test in OpenMW,
@@ -277,7 +302,7 @@ next phases from (Static: Claude should drive the program and read all its data)
   `queue_reference_edit`, `undo_edit`, `record_uses` and `verify_edits`.)
 - **Land:** land metadata (`land_meta_*`), OpenMWMergedLands' settings
   (`land_merge_fork_config`), and the merge's cell-ignore, seam and world-map options.
-- **Tools:** tes3cmd and its undo, merging a master into its plugin (removing and renaming one are
-  `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`), the save checker, and Merge objects' filters and patch switches.
+- **Tools:** merging a master into its plugin (tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
+  removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`), and Merge objects' filters and patch switches.
 - **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
   only once the GUI hosts a server (TODO, "Reachable from the GUI").

@@ -667,12 +667,13 @@ It reads `Morrowind.ini` and `Data Files` from the folder it runs in, as tes3cmd
 MCP, such as Claude Code or Claude Desktop, starts it and asks it about your setup. It reads the
 same install the program does and answers with the program's own findings: the load order and the
 sort the rules would make, why a plugin sits where it does, missing masters, lint, record and
-loose-file conflicts (also as CSV), what one plugin wins and loses, one conflicting record field by field, which plugins touch which cells,
+loose-file conflicts (also as CSV), two copies of a texture side by side, a cell's ground under each Merge Lands strategy, what one plugin wins and loses, one conflicting record field by field, which plugins touch which cells,
 quest stages and what sets them, the backups beside your files, any record as the Editor shows
-it, where a record is used, and what Verify finds in the Editor's queue.
+it, where a record is used, what Verify finds in the Editor's queue, and what a save was made with
+(or how two saves differ) against your load order, from a saves folder you name when it starts (`--saves`).
 
 It can also make changes: write the sorted order (or the customizations TOML), restore or
-delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, add an ordering or warning rule to your own rule file, remove or rename a plugin's master, run Merge Lands and Merge objects, build the Editor's
+delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, run tes3cmd's commands on the plugins you name (and undo what they changed), add an ordering or warning rule to your own rule file, remove or rename a plugin's master, run Merge Lands and Merge objects, build the Editor's
 patch, and run the Mesh optimizer and Check meshes into a folder you name when it starts
 (`--optimize-out`, `--repair-out`). Record changes (new, copied and deleted records too), and a conflicting record's version or fields picked for the patch, go into the Editor's queue first, the same queue the program's Editor page
 shows, so you can look them over (or undo them) there before the patch is built. Each write is a dry

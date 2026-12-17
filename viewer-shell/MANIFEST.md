@@ -12,6 +12,7 @@ viewer (`GARDENFELL.md`). Sizes and counts are as of the last regeneration of th
 | `src/main.rs` | Shell entry: the program on its own, URL mode, `--cell-viewer`, the mesh viewer; the Tauri context generated once | MIT |
 | `src/cellviewer/` | The window, its launch arguments, and `commands.rs` with `commands/` (the Conflicts, Tools, Load order, Merge Lands and Help pages' commands, a file each): every command the page calls (below); `pick.rs`, the file dialogs and the write-permission box, opened from Rust | MIT |
 | `viewcore/` | The viewer engine: the install, the merged world, meshes, textures, sound | MIT |
+| `imgcore/` | Reading a texture (DDS with its BC blocks, TGA): viewcore's `img` and `bcx`, a crate of their own so the MCP server decodes textures without the viewer's engine | MIT |
 | `editcore/` | The Editor: plugins as records, the queue and journal, edits, search, the Use Report, dialogue, MWScript, Verify, the patch build, Test in OpenMW; Merge objects (TES3Merge's merge) | MIT |
 | `ordercore/` | The load order: openmw.cfg, mlox rules, the sort and export, MOMW lists, rule authoring, cells and references resolved as the game does, why a plugin sits where it does (`why`) | MIT |
 | `conflictcore/` | Conflicts: records, fields, resources, meshes, textures, the map; the mesh editor and draw order; the Mesh optimizer and Check meshes over a load order | MIT |
@@ -278,11 +279,11 @@ The page asks the engine for these through `editor_link`; each takes and answers
 |---|---|---|
 | `anim.rs` | 637 | Named animation groups for the scripts: the `__grp/` request, OpenMW's bone groups, a `.kf` laid out in a band per bone group and the parts timed to it, the groups a `.kf` marks; a Biped creature's base animation under its own `.kf` (`windows_over`, `layout_over`, `layered_over`, `groups_over`, `layout_filled`), and a walk's root motion taken from `bip01`, else `root bone` (`accum_root`). |
 | `audio.rs` | 276 | Sounds decoded (Symphonia) for the page to play; the checks Verify uses (silent, clipped). |
-| `bcx.rs` | 488 | BC4, BC5 and BC7 decoding, for a webview that cannot take the blocks. |
+| `bcx.rs` | 488 | BC4, BC5 and BC7 decoding, for a webview that cannot take the blocks (in `imgcore/src`, re-exported as `viewcore::bcx`). |
 | `coverage.rs` | 168 | Land-texture coverage per cell, and which plugins touch each cell. |
 | `distant.rs` | 205 | Distant land: the exteriors past the loaded rings, coarse. |
 | `htn.rs` | 469 | Tools → HTN AI's file side: whether the setup has FluadHTN's OpenMW and MWSE builds (in the file list, on disk, in a chosen folder, in the customizations TOML) and Rubic0n's LuaJIT, why not when not; a domain read; the exported mod written only inside the folder picked. |
-| `img.rs` | 1054 | DDS/TGA/BMP decoding and size caps, off the UI thread. |
+| `img.rs` | 1068 | DDS/TGA/BMP decoding and size caps, off the UI thread (in `imgcore/src`, re-exported as `viewcore::img`). |
 | `inspect.rs` | 552 | The object inspector's full help, read on demand from the plugin files. |
 | `lang.rs` | 582 | Language packs. |
 | `lib.rs` | 71 | Crate root; `init()` installs the G7 readers. |

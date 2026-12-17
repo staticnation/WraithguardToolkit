@@ -129,6 +129,15 @@
   - The Conflicts page's plugin view: `plugin_conflicts` judges one plugin's conflicting records (what each record
     is across the load order, and whether the plugin wins, loses or only repeats its master), and Export CSV is two
     resources, `wraithguard://report/records.csv` and `wraithguard://report/files.csv`.
+  - The Tools page's save checker: `list_saves` lists the saves in the folder named at start (`--saves`), and
+    `save_check` reports what one save was made with against the load order, or compares two saves of one character.
+  - The Conflicts page's texture comparison and land surfaces: `texture_compare` judges a texture two folders provide
+    and shows both copies and their difference as pictures, and `land_surfaces` gives a cell's ground in each plugin
+    and under each Merge Lands strategy, with height maps. The texture reader moved out of viewcore into `imgcore`, a
+    crate with no dependencies, so the server decodes textures as the viewer does.
+  - The Tools page's tes3cmd: `tes3cmd` runs a built-in tes3cmd command on the plugins named, listing every record
+    it would change on copies first, and `tes3cmd_undo` puts back what it changed, record by record. Flags that
+    name a file or run a program are refused, and each plugin is backed up and keeps its date.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
     CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
     speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on

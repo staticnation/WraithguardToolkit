@@ -75,8 +75,8 @@ function Step([string]$Label, [string]$Dir, [string]$Exe, [string[]]$Arguments) 
 
 if (-not $NoChecks) {
     $ui = $files | Where-Object { $_ -like 'viewer-shell/ui/*' }
-    $core = $files | Where-Object { $_ -like 'viewer-shell/viewcore/*' -or $_ -like 'viewer-shell/Cargo.lock' }
-    $cmds = $files | Where-Object { $_ -like 'viewer-shell/src/*' -or $_ -like 'viewer-shell/check-commands/*' -or $_ -like 'viewer-shell/viewcore/*' }
+    $core = $files | Where-Object { $_ -like 'viewer-shell/viewcore/*' -or $_ -like 'viewer-shell/imgcore/*' -or $_ -like 'viewer-shell/Cargo.lock' }
+    $cmds = $files | Where-Object { $_ -like 'viewer-shell/src/*' -or $_ -like 'viewer-shell/check-commands/*' -or $_ -like 'viewer-shell/viewcore/*' -or $_ -like 'viewer-shell/imgcore/*' }
     if ($ui) {
         if (Get-Command node -ErrorAction SilentlyContinue) {
             Step 'the Editor windows (editor/run.js)' 'viewer-shell/ui/tests' 'node' @('editor/run.js')
@@ -84,7 +84,10 @@ if (-not $NoChecks) {
             Step 'no new innerHTML sinks' 'viewer-shell/ui/tests' 'node' @('html_sinks.js')
         } else { Write-Host "Node is not installed: the page checks were skipped." -ForegroundColor Red }
     }
-    if ($core) { Step 'viewcore tests' 'viewer-shell' 'cargo' @('test', '-p', 'viewcore', '--lib') }
+    if ($core) {
+        Step 'imgcore tests' 'viewer-shell' 'cargo' @('test', '-p', 'imgcore')
+        Step 'viewcore tests' 'viewer-shell' 'cargo' @('test', '-p', 'viewcore', '--lib')
+    }
     if ($cmds) { Step 'the commands compile' 'viewer-shell' 'cargo' @('test', '-p', 'wraithguard-viewer-check-commands', '--no-run') }
 }
 
