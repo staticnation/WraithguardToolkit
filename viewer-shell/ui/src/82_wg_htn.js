@@ -225,6 +225,18 @@ const WgHtn={
     fix(d.root);
     d.subs=Array.isArray(d.subs)? d.subs.filter(x=>x && x.type==='select') : [];
     d.subs.forEach(fix);
+    // The conditions on the domain's or a part's own root (the editor cannot set them; a
+    // hand-edited file can) were never written to the Lua. A Select is done only when its
+    // conditions hold and one of its steps can be, so each step takes a copy of them and the
+    // root keeps none: the same plan, written out. A Pause is not a step a Select tries.
+    const moved=[];
+    for(const r of [d.root, ...d.subs]){
+      const kids=(r.children||[]).filter(c=>c.type!=='pause');
+      if(!r.conds.length || !kids.length) continue;
+      for(const c of kids) c.conds=JSON.parse(JSON.stringify(r.conds)).concat(c.conds);
+      r.conds=[]; moved.push('\u201c'+(r.name||'Domain')+'\u201d');
+    }
+    if(moved.length && typeof toast==='function') toast('Moved the conditions on '+moved.join(', ')+' onto the steps inside '+(moved.length===1? 'it' : 'them'), 'warn', 5000);
     return d;
   },
 
@@ -290,8 +302,8 @@ const WgHtn={
   /** Whether a node can always be done: no conditions anywhere that it needs. */
   always(n, depth){
     if((depth|0)>20) return false;
-    if(n.type==='splice'){ const x=this.sub(n.sub); return !!x && this.always(x, (depth|0)+1); }
     if((n.conds||[]).length) return false;
+    if(n.type==='splice'){ const x=this.sub(n.sub); return !!x && this.always(x, (depth|0)+1); }
     if(n.type==='action') return true;
     if(n.type==='pause') return true;
     if(n.type==='sequence') return n.children.length>0 && n.children.every(c=>this.always(c));
@@ -382,7 +394,18 @@ const WgHtn={
     const conds=(cs, how)=>{ for(const c of cs||[]) L.push('  :'+how+'('+this.lstr(this.checkText(c))+', function(ctx) local a = ctx.actor return '+this.luaCheck(c, eng)+' end)'); };
     const emit=n=>{
       if(n.type==='pause'){ L.push('  :PausePlan()'); return; }
-      if(n.type==='splice'){ L.push('  :Splice(PART['+this.lstr(n.sub)+'])'); return; }
+      if(n.type==='splice'){
+        const sp='  :Splice(PART['+this.lstr(n.sub)+'])';
+        // A :Condition prefaces what comes after it in the parent, so one written after the
+        // splice would guard the steps after it, not the splice. In a Select of its own,
+        // above the splice, it guards the splice alone (what the planner does with n.conds).
+        if((n.conds||[]).length){
+          L.push('  :Select('+this.lstr(n.name||this.NODE_TYPES.splice)+')');
+          conds(n.conds, 'Condition');
+          L.push(sp, '  :End()');
+        } else L.push(sp);
+        return;
+      }
       if(n.type==='select' || n.type==='sequence'){
         L.push('  :'+(n.type==='select'? 'Select' : 'Sequence')+'('+this.lstr(n.name||this.NODE_TYPES[n.type])+')');
         conds(n.conds, 'Condition');

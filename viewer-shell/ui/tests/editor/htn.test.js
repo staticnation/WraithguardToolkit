@@ -203,6 +203,59 @@ module.exports = async (t) => {
   pd.subs.push(loop);
   t.ok(H.validate().some(x => /in a circle/.test(x.text)), 'parts that use each other in a circle are refused');
 
+  // A condition on a "Use part" step guards the part alone (Static 2026-12-16; Safeicus Boxius: a
+  // :Condition prefaces what comes after it, so after a :Splice it would guard the steps after
+  // the splice, not the splice). It is written in a Select of its own, above the splice.
+  const pt2 = H.node('select', 'Chat', { children: [H.node('action', 'Talk', { do: H.act('say', { text: 'part ran' }) })] });
+  const cd = H.template('guard');
+  cd.subs = [pt2];
+  const night = { var: 'Greeted', op: '==', value: 1 };
+  const sp2 = H.node('splice', 'Chat', { sub: pt2.id, conds: [H.check('state', night)] });
+  cd.root.children = [sp2, H.node('action', 'Fallback', { do: H.act('say', { text: 'fallback ran' }) })];
+  H.doc = cd;
+  t.ok(H.validate().filter(x => x.level === 'error').length === 0, 'a part used with a condition is clean ' + JSON.stringify(H.validate()));
+  t.ok(!H.validate().some(x => /can always be done/.test(x.text)), 'a part behind a condition is not "always done": the branch after it is not warned about');
+  const cl = H.files().find(f => f[0] === 'scripts/wg_htn_guard/actor.lua')[1];
+  const wrapped = new RegExp(':Select\\("Chat"\\)\\n\\s+:Condition\\("Greeted is true"[^\\n]*\\)\\n\\s+:Splice\\(PART\\["' + pt2.id + '"\\]\\)\\n\\s+:End\\(\\)\\n\\s+:Action\\("Fallback"\\)');
+  t.ok(wrapped.test(cl), 'the condition is in a Select of its own above the splice, closed right after it, before the next step: ' + cl.slice(cl.indexOf('local domain')).slice(0, 500));
+  t.ok(!/:Splice\(PART\["[^"]+"\]\)\n\s+:Condition/.test(cl), 'no condition follows a splice');
+  const bare = H.template('guard'); bare.subs = [pt2]; bare.root.children = [H.node('splice', 'Chat', { sub: pt2.id })];
+  const bl = H.files(bare).find(f => f[0] === 'scripts/wg_htn_guard/actor.lua')[1];
+  t.ok(/\n\s+:Splice\(PART\["/.test(bl) && !bl.includes(':Select("Chat")'), 'a splice with no condition is written as before, with no wrapper');
+  // The Preview run does what the Lua does: the part when the condition holds, the next branch when it does not.
+  cd.state = cd.state.map(v => v.name === 'Greeted' ? Object.assign({}, v, { init: 0 }) : v);
+  said.length = 0; H.startRun('k2'); step(2); H.stopRun();
+  t.ok(said.includes('fallback ran') && !said.includes('part ran'), 'condition false: the part is passed over ' + JSON.stringify(said));
+  cd.state = cd.state.map(v => v.name === 'Greeted' ? Object.assign({}, v, { init: 1 }) : v);
+  said.length = 0; H.startRun('k2'); step(2); H.stopRun();
+  t.ok(said.includes('part ran') && !said.includes('fallback ran'), 'condition true: the part is done ' + JSON.stringify(said));
+
+  // Conditions on a part's own root, or the domain's (only a hand-edited file has them): moved onto
+  // the steps when the file is loaded, so the Lua carries them (it never wrote a root's).
+  const rf = H.template('guard');
+  const greeted = () => H.check('state', { var: 'Greeted', op: '==', value: 1 });
+  const rp = H.node('select', 'Chatter', { conds: [greeted()], children: [H.node('action', 'Hum', { do: H.act('say', { text: 'hum' }) }), H.node('action', 'Whistle', { conds: [H.check('state', { var: 'Yielded', op: '==', value: 1 })], do: H.act('say', { text: 'whistle' }) })] });
+  rf.subs = [rp];
+  rf.root.conds = [H.check('state', { var: 'Yielded', op: '==', value: 0 })];
+  rf.root.children = [H.node('splice', 'Chatter', { sub: rp.id }), H.node('action', 'Stand', { do: H.act('say', { text: 'stand' }) })];
+  const rl = H.normalize(JSON.parse(JSON.stringify(rf)));
+  const [lp, ld] = [rl.subs[0], rl.root];
+  t.ok(lp.conds.length === 0 && ld.conds.length === 0, 'the roots keep no conditions');
+  t.ok(lp.children[0].conds.length === 1 && lp.children[0].conds[0].args.var === 'Greeted' && lp.children[1].conds.length === 2 && lp.children[1].conds[0].args.var === 'Greeted' && lp.children[1].conds[1].args.var === 'Yielded', 'each step has the root\'s conditions first, then its own');
+  t.ok(ld.children.every(c => c.conds.length === 1 && c.conds[0].args.var === 'Yielded'), 'the domain root\'s go onto its steps, a splice step included');
+  t.ok(lp.children[0].conds[0] !== lp.children[1].conds[0], 'each step has a copy of its own');
+  H.doc = rl;
+  t.ok(H.validate().filter(x => x.level === 'error').length === 0, 'the loaded domain is clean ' + JSON.stringify(H.validate().filter(x => x.level === 'error')));
+  const rlua = H.files().find(f => f[0] === 'scripts/wg_htn_guard/actor.lua')[1];
+  t.ok(/:Action\("Hum"\)\n\s+:Condition\("Greeted is true"/.test(rlua) && /:Select\("Chatter"\)\n\s+:Condition\("Yielded is false"/.test(rlua), 'and the Lua has them');
+  const again = H.normalize(JSON.parse(JSON.stringify(rl)));
+  t.ok(again.subs[0].children[0].conds.length === 1 && again.root.children[1].conds.length === 1, 'loading it again moves nothing');
+  const pzd = H.empty(); pzd.root.conds = [greeted()]; pzd.root.children = [H.node('pause'), H.node('action', 'Go')];
+  const pn = H.normalize(JSON.parse(JSON.stringify(pzd)));
+  t.ok(pn.root.children[0].conds.length === 0 && pn.root.children[1].conds.length === 1, 'a Pause is not given any: a Select does not try it');
+  const lone = H.empty(); lone.root.conds = [greeted()];
+  t.ok(H.normalize(JSON.parse(JSON.stringify(lone))).root.conds.length === 1, 'a root with no steps keeps them: nothing is lost');
+
   // Moving by dragging (`moveTo`), and undo / redo.
   H.doc = H.template('guard'); H.fresh();
   const [hu, gr, pa] = H.doc.root.children;

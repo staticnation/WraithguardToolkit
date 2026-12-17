@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.0.10
+
+### Fixed
+
+- **A condition on a "Use part" step was planned in the Preview but left out of the Lua** (`82_wg_htn.js` `luaDomain`,
+  `always`). The planner checks a splice node's own conditions before it plans the part (`decompose`), but the export
+  wrote `:Splice(PART[...])` with none of them, so a document that had one (the editor does not offer it on the step,
+  but a hand-edited or imported `.wghtn.json` can) was planned one way in the Preview and ran another in the game.
+  Writing the `:Condition` after the splice is not the fix: in OdaiHTN a `:Condition` prefaces what comes after it
+  (Safeicus Boxius, 2026-12-16), so it would guard the steps after the splice, not the splice. The conditions are now
+  written in a Select of their own above it, `:Select(name) :Condition(...) :Splice(PART[...]) :End()`; the Select is
+  tested hierarchically (its own conditions first, then its children), which is what the planner does with the node.
+  A splice with no conditions is written as before. The same step also stopped the editor's check "X can always be
+  done, so the N after it never are" from firing for a part behind a condition (`always` looked at the part and
+  skipped the step's own conditions). `htn.test.js` has the wrapper in the generated Lua,
+  none after a splice, the plain splice unchanged, the Preview taking the part when the value holds and the next
+  branch when it does not, and the warning gone; the first two and the last fail on the old code.
+
+- **Conditions on a domain's or a reusable part's own root were dropped from the Lua** (`82_wg_htn.js` `normalize`).
+  The editor cannot set them (the inspector for a part shows only its name), but a hand-edited or imported
+  `.wghtn.json` can carry them, and `luaDomain` has never written a root's `:Condition`; the Preview's planner clears a
+  root's as well, so the two agreed, and the condition did nothing in either. The root is always a Select, and
+  a Select is done only when its conditions hold and one of its steps can be, so loading now gives each step a copy
+  of the root's conditions (in front of its own) and leaves the root with none: the plan is the same, and the Lua
+  has them. A Pause is not given any (a Select does not try it), a root with no steps keeps its conditions (nothing
+  can be done there anyway, and the empty-domain and empty-part errors say so), and a toast names what was moved.
+  Loading the result again moves nothing. `htn.test.js`: the roots left empty, each step's conditions in order and
+  as its own copy, a splice step included, the Pause left alone, the Lua carrying them, a second load moving nothing
+  and a root with no steps unchanged (six of the checks fail without it).
+
 ## 5.0.9
 
 ### Fixed
