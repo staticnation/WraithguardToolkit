@@ -22,6 +22,7 @@ members = [
     "gardenfell-g7",
     "landcore",
     "luacore",
+    "mcp",
     "meshopt-port",
     "ordercore",
     "physcore",
