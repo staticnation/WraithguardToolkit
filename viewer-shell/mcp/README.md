@@ -1,7 +1,7 @@
 # wraithguard-mcp
 
 An [MCP](https://modelcontextprotocol.io) server (stdio, or streamable HTTP in a build with the `http`
-feature) over the Wraithguard core crates, so an
+feature, which the release packages carry) over the Wraithguard core crates, so an
 assistant such as Claude can read a Morrowind/OpenMW load order, plan a sort, lint it and scan its
 record and loose-file conflicts, diff one conflicting record, map which plugins touch which cells,
 trace journal chains, list backups, check masters and explain why a plugin sits where it does.
@@ -26,22 +26,24 @@ wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROFILE]>
                 [--toml <FILE>] [--user-rules <FILE>] [--read-only]
                 [--journal <FILE> | --no-journal]
                 [--optimize-out <FOLDER>] [--repair-out <FOLDER>] [--saves <FOLDER>]
-                [--http <ADDR> [--allow-write]]          (a build with --features http)
+                [--http <ADDR> [--allow-write]]          (a build with --features http: the release packages')
 ```
 
 - `--setup` is the one setup the server reads. It is fixed at start: **no tool takes a path.**
 - `--rules` are mlox rule files (or folders of `*.txt`), lowest priority first. `sort_plan` needs them.
 - `--exclude` leaves plugins out of the conflict scan and the lint (same patterns as the CLI's).
 - `--cache` is the scans' cache to share with Wraithguard Toolkit: `wraithguard_scan_cache.sqlite3`, which the program
-  keeps in its own folder. Without it the server looks beside itself, where the release packages put both programs.
-  When the program's folder is read-only it keeps the file in the per-user Gardenfell folder instead; name that one.
+  keeps in its own folder. Without it the server looks in that folder as the program chooses it (`ordercore::appdir`):
+  beside itself, where the release packages put both programs, or, when that folder is read-only, the per-user
+  Gardenfell folder the program then uses (`%APPDATA%\Gardenfell`, `~/Library/Application Support/Gardenfell`,
+  `~/.local/share/gardenfell`).
   `--no-cache` keeps the scans in memory only.
 - `--toml` is the customizations TOML `apply_sort` writes with `target: toml` (default: the `--customizations` file).
 - `--user-rules` is the user's own mlox rule file `append_user_rule` and `append_warning_rule` append to. List it last among `--rules` too, so
   the sort reads it and its rules win.
 - `--read-only` makes every tool that writes refuse, its dry run included (a merge starts no task).
 - `--journal` is the Editor's queue, `wraithguard_patch_journal.json`, which the program keeps in its own folder.
-  Without it the server looks beside itself, as for `--cache`. `--no-journal` keeps the queue in memory only.
+  Without it the server looks in the program's folder, as for `--cache`. `--no-journal` keeps the queue in memory only.
 - `--optimize-out` and `--repair-out` are the folders `mesh_optimize` and `mesh_check` write their copies into (the
   Mesh optimizer's and Check meshes' "Write into"): a new, empty folder, added last among the data folders to use the
   copies. Without one the tool only measures or checks. A data folder that holds more than these tools write is
@@ -54,7 +56,7 @@ stdout carries the protocol only; the server's own messages go to stderr.
 
 ### Over HTTP
 
-A build with the `http` feature (`cargo build -p wraithguard-mcp --features http`) can serve one
+A build with the `http` feature (the release packages' server, or `cargo build -p wraithguard-mcp --features http`) can serve one
 warm process to several clients at once, such as two Claude Code sessions, so the load order, the
 scans and the merge tasks are read or run once for all of them. A single session does not need it:
 Claude Code's subagents already share their session's stdio server.
@@ -113,7 +115,7 @@ Twenty-four read; twenty-five write and one stops a task. Each is annotated as o
 | `append_warning_rule` | A warning rule, as the Load order page's rule maker writes it: `kind` (`note`, `requires`, `conflict` or `patch`), its expressions as rule text one a line (`lines`: plugin names, `[DESC]`, `[SIZE]`, `[VER]`, `[ALL]`/`[ANY]`/`[NOT]` groups), the `message`, its source (`reference`) and optionally `priority`, `section` and `comment`. A rule the rule-base guidelines refuse is refused with every reason; their warnings come with the dry run. Written to `--user-rules` as `append_user_rule` writes |
 | `merge_lands` | Starts Merge Lands as a task: the load order's land into `Merged Lands.esp` in the data folder holding most of it (`model`: `load_order` or `masters`). Returns the task's number at once |
 | `merge_to_master` | Starts Merge to master as a task (the Tools page's, greatness7's merge_to_master): a `plugin` folded into its `master`, or `plugins` (masters first, in load order) into one master, as the game would resolve them; `remove_deleted`, `apply_moved` and `keep_duplicates` as the page's boxes. The merged master is a new file, `out` (a file name; default `<master> (merged).esm`), beside the master or the first of `plugins`; a file of that name there is backed up first, and a file being merged is never the one written. It is not added to the load order: load it in place of what it holds |
-| `merge_objects` | Starts Merge objects as a task: the records two plugins change into `Merged Objects.esp` (`lists_only`: the leveled lists into `multipatch.esp`; `types`: other record types), with the Tools page's options: `fixes` (`summons`, `fogbug`, `cellnames`; all three unless named, `[]` for none), `inclusive` inventories, `ignore` (plugins left out by name), `filters` (`regex = true` or `regex = false` lines over ids, the last match deciding) and `out` (another file name, never one of a plugin Merge objects did not write) |
+| `merge_objects` | Starts Merge objects as a task: the records two plugins change into `Merged Objects.esp` (`lists_only`: the leveled lists into `multipatch.esp`; `types`: other record types) |
 | `queue_edit` | One field (`field`, its path as `record_view` lists it) of one record set to `value`, or of several records of one type (`tag`) set to one `value` or changed by `add`/`multiply`. **Into the Editor's queue only**: no plugin is written, and the program's Editor shows the change too. It answers how many records changed (0 when the value is already theirs) and their queued changes now |
 | `revert_edit` | A record's queued changes taken back: one field's (`field`) or all of them; a record the patch makes is taken out of it. No plugin is written |
 | `queue_reference_edit` | One field of a placed object (`translation`, `rotation`, `scale`, `deleted`, `owner`, `lock_level` ...) set to `value`, as the reference dialog does; without `value` the queued change taken back. Into the queue only |
@@ -126,7 +128,7 @@ Twenty-four read; twenty-five write and one stops a task. Each is annotated as o
 | `rename_master` | A plugin's master `old` pointed at `new`, another plugin the data folders hold (Rename Master): the header's name and size change, every placed object stays. Backed up and dated as `remove_master` |
 | `sync_master_sizes` | The master sizes in a plugin's header set to the masters' sizes on disk (tes3cmd's header sync, the Tools page's master-size fix). The dry run lists each size that changes and any master no data folder has. The plugin is copied once to `name.masterfix.bak` and keeps its date |
 | `tes3cmd` | The Tools page's tes3cmd, built in (tes3cmd-rs, no Perl): `command` (`clean`, `delete`, `dump`, `header`, `modify`, `multipatch`, `fixit` and the rest tes3cmd knows) with its own flags in `args`, run on the `plugins` named (file names, as `list_load_order` gives them; at most 64). The dry run runs it on copies and lists, plugin by plugin, every record it removes, adds or changes, and its log; a command that changes nothing (`dump`, an already clean plugin) answers with no token. With the token it runs again and the changed plugins are written, each backed up first (`name.bak-<stamp>`) and kept at its date; a plugin it makes (`multipatch.esp`) goes beside the last plugin it read and is not added to the load order. Flags that name a file or folder (`--output`, `--backup-dir`, `--program-file`, `--run`), any other path, a plugin name among the flags, `resetdates` and `active` are refused |
-| `tes3cmd_undo` | What a `tes3cmd` call of this server changed in a `plugin`, put back record by record as the Tools page's undo does: all of it, or only the `records` named as `TAG id` (as the dry run lists them). Refused once the plugin has changed since tes3cmd wrote it; `restore_backup` then puts back the whole plugin. Backed up and dated as `tes3cmd` |
+| `tes3cmd_undo` | What a `tes3cmd` call changed in a `plugin` (this server's, or an earlier run's through the note beside its backup, `name.bak-<stamp>.tes3cmd.json`, while the backup is there), put back record by record as the Tools page's undo does: all of it, or only the `records` named as `TAG id` (as the dry run lists them). Refused once the plugin has changed since tes3cmd wrote it; `restore_backup` then puts back the whole plugin. Backed up and dated as `tes3cmd` |
 | `build_patch` | The Editor's queue written as a patch plugin, as the Editor's Build patch writes it, as a task. It goes where the program's Editor would put it: the patch last written, or `Wraithguard Patch.esp` in the highest-priority data folder. `mode`: `new`, `append` (to the patch there) or `replace` (default: append when it is there, new when not); `fill_masters`. The written queue is spent. The patch is not added to the load order: the dry run says so when it is not there |
 | `mesh_optimize` | Starts the Mesh optimizer as a task: the winning copy of every mesh (loose or in the load order's archives) measured, and those where reordering for the graphics card gains `min_gain_percent` (default 3) with `min_triangles` (default 64) listed, best first; `folder` limits it to meshes from folders whose path holds that text, `paths` to some meshes. With the token, the copies are written into `--optimize-out`, each checked to be the same mesh, with the program's `wraithguard-mesh-optimiser.json` beside them. Measurements are kept in the shared scan cache |
 | `mesh_check` | Starts Check meshes as a task: every mesh checked for the faults exporters write, those not sound listed worst first (mendable, mendable by a guess, unreadable) with each fault. With the token, the mendable ones (and with `guesses` those mended by a guess) are repaired into `--repair-out`, with `wraithguard-check-meshes.json` beside them |

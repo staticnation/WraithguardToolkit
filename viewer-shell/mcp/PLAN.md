@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects' options |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -68,8 +68,8 @@ snapshot, scans and tasks.
 - Three caches, each with its own freshness stamp: records (cfgs and plugins), loose files (cfgs
   and each data folder's own entry, plus `rescan`, since a file changed deep in a folder does not
   touch the folder's time) and journal (cfgs and plugins).
-- The scans' SQLite cache is shared with the program (`--cache`, default the file beside the
-  binary): plugin keys and record spans (so `record_diff` is a seek each), and each one's last
+- The scans' SQLite cache is shared with the program (`--cache`, default the file in the
+  program's folder as `ordercore::appdir` chooses it, beside the binary or the per-user one): plugin keys and record spans (so `record_diff` is a seek each), and each one's last
   record and loose-file report, kept by load-order signature (`keycache::put_last`, `last`). The
   program writes its report after a Conflicts-page scan; the record scan reads the same plugins
   (`OpenmwCfg::plugins`, groundcover included). A GUI-hosted server can open the same file.
@@ -101,8 +101,8 @@ snapshot, scans and tasks.
 - `main` reads the local offset, then builds the tokio runtime by hand (no `#[tokio::main]`).
   `WRAITHGUARD_MCP_NOW` fixes the clock for the tests, as `WRAITHGUARD_CLI_NOW` does for the CLI's.
 - Left out on purpose: `--sort-data-paths` (data= ordering), a Morrowind.ini's "restore dates",
-  disabled plugins/data, Merge Lands' fork config, cell-ignore lists and seam repair. Each is an
-  argument away; see below. (Merge objects' filters and patch switches came in G-13.)
+  disabled plugins/data, Merge Lands' fork config, cell-ignore lists and seam repair, and Merge
+  objects' filters and patch switches. Each is an argument away; see below.
 - Checked for real on 2026-12-17, on a cloud machine with the program's Linux libraries: the whole
   workspace builds, program side included. The server ran as a stdio server against the fixtures
   (`ui/tests/fixture`, `tests/ingame`, `tests/fixtures/mwedit`, two data folders sharing a mesh,
@@ -122,7 +122,8 @@ snapshot, scans and tasks.
 
 - `cargo build -p wraithguard-mcp --features http` adds `--http ADDR`: rmcp's streamable HTTP
   server (`transport-streamable-http-server`), served by hyper's HTTP/1 directly (no axum), at
-  `http://ADDR/mcp`. Without the feature the flag says how to get it; stdio is unchanged.
+  `http://ADDR/mcp`. Without the feature the flag says how to get it; stdio is unchanged. The
+  release packages' server is the http build (`build-app.yml` builds it last, after the tests).
 - Only this machine's clients: `ADDR` must be a loopback address (`127.0.0.1:PORT`, `[::1]:PORT`,
   or a bare port); a name is refused, so nothing resolves it elsewhere. rmcp refuses a `Host` that
   is not a loopback name (DNS rebinding), and the server refuses any request with an `Origin`
@@ -260,7 +261,9 @@ snapshot, scans and tasks.
   kept. No flag may name a file or folder or run a program, and no plugin is named among the flags,
   so tes3cmd reads and writes only the plugins in `plugins`. The undo is kept in memory while the
   server runs, by plugin: the backup, a digest of what was written and the record changes, and
-  `recdiff::undo` puts records back only while the plugin is still what tes3cmd wrote.
+  `recdiff::undo` puts records back only while the plugin is still what tes3cmd wrote. A note beside
+  the backup (`name.bak-<stamp>.tes3cmd.json`: the plugin's name and that digest) lets a later server
+  undo it too, the changes diffed again from the backup; Delete Backups takes the note with its backup.
 - G-12: `merge_to_master` is the Tools page's Merge to master (`tools_merge_master`,
   `toolscore::mergemaster`), as a task like the other merges, since a whole list of plugins can take
   a while. The program asks where to write with a file picker; here `out` is only a file name, put
@@ -268,14 +271,6 @@ snapshot, scans and tasks.
   file being merged. A file already there is backed up as the server's other writes are
   (`name.bak-<stamp>`, which `list_backups` lists) rather than the program's one-time
   `.premerge.bak`. The token covers the arguments, the cfgs, the files merged and the output.
-- G-13: `merge_objects` takes the Tools page's options (`tools_merge_objects`): the fixes, inclusive
-  inventories, plugins left out and id filters go to `editcore::mergeobjects::Options` as the page
-  passes them. A filter line not of the form `regex = true|false` is refused before the task
-  starts (the core would skip it with a warning); a regex that does not compile is still the
-  core's warning in the task's lines. `out` is a file name in the folder the merge writes into.
-  The merge leaves its own output out, so a name of another plugin would be overwritten by a merge
-  that never read it: only the default names, or a plugin whose header says Merge objects made it,
-  are written over. The token covers every option.
 
 ## The merge-back decision (Static's)
 
@@ -317,7 +312,7 @@ next phases from (Static: Claude should drive the program and read all its data)
   `queue_reference_edit`, `undo_edit`, `record_uses` and `verify_edits`.)
 - **Land:** land metadata (`land_meta_*`), OpenMWMergedLands' settings
   (`land_merge_fork_config`), and the merge's cell-ignore, seam and world-map options.
-- **Tools:** nothing left (Merge objects' options are `merge_objects`' arguments; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
+- **Tools:** Merge objects' filters and patch switches (Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
   removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`).
 - **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
   only once the GUI hosts a server (TODO, "Reachable from the GUI").

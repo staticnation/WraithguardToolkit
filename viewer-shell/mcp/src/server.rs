@@ -477,23 +477,6 @@ pub struct MergeObjectsArgs {
     pub lists_only: Option<bool>,
     /// The record types to merge, four-letter tags (NPC_, ARMO), instead of the default ones.
     pub types: Option<Vec<String>>,
-    /// NPC and creature inventories merged inclusively: every item any plugin gives them (default:
-    /// the last plugin to change an inventory wins it whole).
-    pub inclusive: Option<bool>,
-    /// The fixes to make: any of `summons` (the known summoned creatures flagged persistent),
-    /// `fogbug` (interiors with fog density 0 given a small one), `cellnames` (an exterior's new
-    /// name kept when a later plugin reverts it), or `all`. Leave it out for all three, as the
-    /// Tools page starts; `[]` for none.
-    pub fixes: Option<Vec<String>>,
-    /// Plugins left out of the merge, by file name (TES3Merge.ini's `[FileFilters]`).
-    pub ignore: Option<Vec<String>>,
-    /// Id filters, each a line `regex = true` (merge the ids it matches) or `regex = false` (leave
-    /// them out), over ids in lower case, the last match deciding (TES3Merge.ini's
-    /// `[ObjectFilters]`).
-    pub filters: Option<Vec<String>>,
-    /// The merged plugin's file name (no path) instead of `Merged Objects.esp` (or
-    /// `multipatch.esp`). It is never the name of a plugin Merge objects did not write.
-    pub out: Option<String>,
     /// Leave it out for the dry run; to write, the token the finished dry run's `task_status`
     /// returned, with the same options.
     pub confirm_token: Option<String>,
@@ -858,20 +841,7 @@ impl Wraithguard {
     )]
     async fn merge_objects(&self, Parameters(a): Parameters<MergeObjectsArgs>) -> Result<Json<tasks::TaskStarted>, McpError> {
         let t = self.tasks.clone();
-        self.blocking(move |c, _| {
-            let (types, ignore, filters) = (a.types.unwrap_or_default(), a.ignore.unwrap_or_default(), a.filters.unwrap_or_default());
-            let m = tasks::MergeObjects {
-                lists_only: a.lists_only.unwrap_or(false),
-                types: &types,
-                inclusive: a.inclusive.unwrap_or(false),
-                patches: a.fixes.as_deref(),
-                ignore: &ignore,
-                filters: &filters,
-                out: a.out.as_deref(),
-            };
-            tasks::merge_objects(c, &t, &m, a.confirm_token.as_deref())
-        })
-        .await
+        self.blocking(move |c, _| tasks::merge_objects(c, &t, a.lists_only.unwrap_or(false), &a.types.unwrap_or_default(), a.confirm_token.as_deref())).await
     }
 
     #[tool(
@@ -1009,7 +979,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "Put back records a tes3cmd call of this server changed in a plugin (the tes3cmd list's Undo selected), in two calls: without confirm_token it lists what it would put back and gives a confirm_token. `records` names them as `TAG id` (every one when left out): a removed record comes back where it was, a changed one as it was, an added one is taken out. Refused when the plugin changed since tes3cmd wrote it. Only once the user agrees call again with the token; the plugin is backed up first and keeps its date.",
+        description = "Put back records a tes3cmd call changed in a plugin (the tes3cmd list's Undo selected; this server's calls, or an earlier server's while that call's backup is there), in two calls: without confirm_token it lists what it would put back and gives a confirm_token. `records` names them as `TAG id` (every one when left out): a removed record comes back where it was, a changed one as it was, an added one is taken out. Refused when the plugin changed since tes3cmd wrote it. Only once the user agrees call again with the token; the plugin is backed up first and keeps its date.",
         annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     async fn tes3cmd_undo(&self, Parameters(a): Parameters<Tes3cmdUndoArgs>) -> Result<Json<write::WriteAnswer>, McpError> {

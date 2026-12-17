@@ -1010,57 +1010,6 @@ fn merge_objects_runs_as_a_task_and_writes_only_with_the_token() {
 }
 
 #[test]
-fn merge_objects_takes_the_pages_fixes_filters_plugins_left_out_and_file_name() {
-    let d = std::env::temp_dir().join(format!("wg_mcp_mergeopts_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&d);
-    let data = d.join("Data Files");
-    fs::create_dir_all(&data).unwrap();
-    fs::write(data.join("Morrowind.esm"), misc_plugin(&[], "Esm", &[cup(1.0, 5)])).unwrap();
-    fs::write(data.join("A.esp"), misc_plugin(&["Morrowind.esm"], "Esp", &[cup(2.0, 5)])).unwrap();
-    fs::write(data.join("B.esp"), misc_plugin(&["Morrowind.esm"], "Esp", &[cup(1.0, 9)])).unwrap();
-    let cfg = d.join("openmw.cfg");
-    fs::write(&cfg, format!("data=\"{}\"\ncontent=Morrowind.esm\ncontent=A.esp\ncontent=B.esp\n", data.display())).unwrap();
-    let mut srv = Server::start(&["--setup", s(&cfg)]);
-    let run = |srv: &mut Server, args: Value| {
-        let started = structured(&srv.call("merge_objects", args)).clone();
-        wait(srv, &started["task"])
-    };
-    for (args, says) in [
-        (json!({"filters": ["wg_.*"]}), "regex = true"),
-        (json!({"filters": ["= true"]}), "regex = true"),
-        (json!({"fixes": ["fog"]}), "fogbug"),
-        (json!({"ignore": ["../A.esp"]}), "not a path"),
-        (json!({"out": "sub/Merged.esp"}), "not a path"),
-        (json!({"out": "Merged.txt"}), ".omwaddon"),
-        (json!({"out": "A.esp"}), "did not write"),
-    ] {
-        assert!(refused(&srv.call("merge_objects", args.clone())).contains(says), "{args}");
-    }
-    // The cup left out by a filter, or B.esp left out: nothing to merge, no token.
-    for args in [json!({"filters": ["^wg_cup$ = false"]}), json!({"ignore": ["b.esp"]})] {
-        let v = run(&mut srv, args.clone());
-        assert!(v["summary"][0].as_str().unwrap().starts_with("No merges"), "{args}: {v}");
-        assert!(v["confirm_token"].is_null(), "{v}");
-    }
-    // A later filter decides; no fixes; a name of its own, written only with its token.
-    let args = json!({"filters": ["^wg_cup$ = false", "^wg_c.p$ = true"], "fixes": [], "inclusive": true, "out": "My Merge.esp"});
-    let v = run(&mut srv, args.clone());
-    assert!(v["summary"][0].as_str().unwrap().starts_with("Dry run: 1 records"), "{v}");
-    let mut with = args.clone();
-    with["fixes"] = json!(["all"]);
-    with["confirm_token"] = v["confirm_token"].clone();
-    assert!(refused(&srv.call("merge_objects", with.clone())).contains("does not match"), "another fix, another token");
-    with["fixes"] = json!([]);
-    let v = run(&mut srv, with);
-    assert_eq!(v["written"], json!(s(&data.join("My Merge.esp"))), "{v}");
-    // Its own plugin may be written over again.
-    let v = run(&mut srv, args);
-    assert_eq!(v["state"], "done", "{v}");
-    assert!(v["confirm_token"].is_string(), "{v}");
-    let _ = fs::remove_dir_all(d);
-}
-
-#[test]
 fn merge_lands_runs_as_a_task_and_a_dry_run_writes_nothing() {
     let (d, cfg) = records_setup("mergelands");
     let mut srv = Server::start(&["--setup", s(&cfg)]);
@@ -1589,10 +1538,13 @@ fn tes3cmd_writes_after_its_dry_run_and_its_changes_are_undone() {
     assert!(after.len() < before.len() && cups(&after) + 1 == cups(&before), "the cup's record is gone");
     let now = fs::metadata(&plugin).unwrap().modified().unwrap();
     assert!(now.duration_since(date).unwrap() < std::time::Duration::from_secs(1), "its date is kept");
-    // Only the backup is new beside it: tes3cmd's own copies stay in the scratch folder.
+    // Only the backup and its undo note are new beside it: tes3cmd's own copies stay in the scratch folder.
     let new: Vec<String> = files(&mods).into_iter().filter(|f| !listed.contains(f)).collect();
-    assert!(new.len() == 1 && new[0].starts_with("WG_Tweaks.esp.bak-"), "{new:?}");
-    // Undo, by record, after its own dry run.
+    assert!(new.len() == 2 && new[0].starts_with("WG_Tweaks.esp.bak-") && new[1] == format!("{}.tes3cmd.json", new[0]), "{new:?}");
+    // Undo, by record, after its own dry run, from a server started after the call: the note beside
+    // the backup is what it knows the call by.
+    drop(srv);
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
     assert!(refused(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp", "records": ["NPC_ wg_guard"]}))).contains("not among"));
     let dry = structured(&srv.call("tes3cmd_undo", json!({"plugin": "WG_Tweaks.esp", "records": ["MISC wg_cup"]}))).clone();
     assert!(dry["confirm_token"].is_string() && dry.to_string().contains("put back"), "{dry}");

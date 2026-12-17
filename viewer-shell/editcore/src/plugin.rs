@@ -132,7 +132,10 @@ pub const CS_FLAGS: u32 = 0x0020 | 0x0400 | 0x2000;
 
 /// One record's bytes as the Construction Set lays them out, where the layout is the
 /// Construction Set's to choose and the reader (tag-driven) does not mind:
-/// - the flags masked to [`CS_FLAGS`] (the TES3 header's own are kept);
+/// - the flags masked to [`CS_FLAGS`] (the TES3 header's own are kept), and none at all
+///   on a cell (its deletion is its `DELE`);
+/// - a region with no display name given its id as one (`FNAM`), as the Construction Set's
+///   loader does before it writes the region back (`cs-ghidra/r41_cs.md` 3);
 /// - a cell's own `DELE` right after its `NAME` (the crate writes it after `AMBI`);
 /// - a dialogue response's `QSTN`/`QSTF`/`QSTR` after its conditions and `BNAM` (the crate
 ///   writes them before), ahead of its `DELE`;
@@ -148,13 +151,23 @@ pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
     let mut deleted = false;
     if tag != *b"TES3" {
         let flags = u32::from_le_bytes(record[12..16].try_into().unwrap()) & CS_FLAGS;
-        record[12..16].copy_from_slice(&flags.to_le_bytes());
         deleted = flags & 0x20 != 0;
+        // A cell is written with no header flags at all (`cs-ghidra/r41_cs.md` 1: the
+        // writer for a cell loaded from a file, which is every cell a patch overrides): a
+        // deleted one says so with its `DELE` after `NAME` alone. A cell new to the patch
+        // goes through the other writer (the 0x2420 mask), but a deleted new cell is not
+        // written at all (`Plan::only_own`) and no cell carries persistent or blocked, so 0
+        // is right for both.
+        let flags = if tag == *b"CELL" { 0 } else { flags };
+        record[12..16].copy_from_slice(&flags.to_le_bytes());
     }
     // Cell, response, dialogue, start script, landscape and path grid keep the crate's body
     // (laid out below, or as it is): see `cs_stub`.
     if deleted && known(tag) && !matches!(&tag, b"CELL" | b"INFO" | b"DIAL" | b"SSCR" | b"LAND" | b"PGRD") {
         return cs_stub(record);
+    }
+    if tag == *b"REGN" {
+        return region_name(record);
     }
     if tag != *b"CELL" && tag != *b"INFO" {
         return record;
@@ -195,6 +208,36 @@ pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
         out.extend_from_slice(&(subs[i].1.len() as u32).to_le_bytes());
         out.extend_from_slice(subs[i].1);
     }
+    out
+}
+
+/// A region's bytes with an `FNAM` after its `NAME` when it has none: the Construction
+/// Set's loader falls back to the id for an empty display name (`cs-ghidra/r41_cs.md` 3),
+/// so a region it re-saves always has one. The rest stays as the crate writes it, which is
+/// the Construction Set's order (`r42_cs.md` 4: `NAME`, `FNAM`, `WEAT` of 10 bytes, `BNAM`
+/// when set, `CNAM`, then one `SNAM` of 33 bytes per sound). A deleted region does not come
+/// here: it is the stub (`NAME`, `DELE`), the save `SavePluginFile` reaches for a form
+/// loaded from a file (`r41_cs.md` 1); the `DELE`-first branch of the region's own writer
+/// only runs for a live form, which is never deleted.
+fn region_name(record: Vec<u8>) -> Vec<u8> {
+    let Some(subs) = subrecords(&record) else { return record };
+    if subs.iter().any(|(t, _)| t == b"FNAM") {
+        return record;
+    }
+    let Some(name) = subs.iter().position(|(t, _)| t == b"NAME") else { return record };
+    let mut out = record[..16].to_vec();
+    for (i, (t, d)) in subs.iter().enumerate() {
+        out.extend_from_slice(t);
+        out.extend_from_slice(&(d.len() as u32).to_le_bytes());
+        out.extend_from_slice(d);
+        if i == name {
+            out.extend_from_slice(b"FNAM");
+            out.extend_from_slice(&(d.len() as u32).to_le_bytes());
+            out.extend_from_slice(d);
+        }
+    }
+    let size = (out.len() - 16) as u32;
+    out[4..8].copy_from_slice(&size.to_le_bytes());
     out
 }
 
@@ -1117,6 +1160,44 @@ mod tests {
         door["id"] = "d".into();
         door["mesh"] = "d.nif".into();
         assert_eq!(tags_of(&written(door)), ["NAME", "MODL"]);
+    }
+
+    #[test]
+    fn a_cell_is_written_with_no_header_flags() {
+        // cs-ghidra/r41_cs.md 1: a cell loaded from a file gets header flags 0; a deleted one
+        // says so with DELE after NAME alone, and still reads back deleted.
+        let flags_at = |b: &[u8]| u32::from_le_bytes(b[12..16].try_into().unwrap());
+        let mut cell = blank(tes3::esp::TES3Object::Cell(Default::default()));
+        cell["name"] = "Bar".into();
+        cell["flags"] = "MODIFIED | PERSISTENT | BLOCKED".into();
+        assert_eq!(flags_at(&written(cell.clone())), 0);
+        cell["flags"] = "DELETED".into();
+        let bytes = written(cell);
+        assert_eq!(flags_at(&bytes), 0);
+        assert_eq!(&tags_of(&bytes)[..2], ["NAME", "DELE"]);
+        assert!(records_json(&bytes, None).unwrap().contains("DELETED"));
+    }
+
+    #[test]
+    fn a_region_with_no_display_name_gets_its_id_as_one() {
+        // cs-ghidra/r41_cs.md 3: the CS's loader falls back to the id; r42_cs.md 4: its order.
+        let mut region = blank(tes3::esp::TES3Object::Region(Default::default()));
+        region["id"] = "Ash Region".into();
+        region["sounds"] = serde_json::json!([["ash wind", 40]]);
+        let bytes = written(region.clone());
+        assert_eq!(tags_of(&bytes), ["NAME", "FNAM", "WEAT", "CNAM", "SNAM"]);
+        let v: serde_json::Value = serde_json::from_str(&records_json(&bytes, None).unwrap()).unwrap();
+        assert_eq!(v[0]["name"], "Ash Region");
+        // The sound is 33 bytes: a 32-byte id, then its chance.
+        let snam = subrecords(&bytes).unwrap().into_iter().find(|(t, _)| t == b"SNAM").unwrap().1.len();
+        assert_eq!(snam, 33);
+        // A display name of its own is kept as it is.
+        region["name"] = "The Ashlands".into();
+        let v: serde_json::Value = serde_json::from_str(&records_json(&written(region.clone()), None).unwrap()).unwrap();
+        assert_eq!(v[0]["name"], "The Ashlands");
+        // Deleted: the stub, NAME and DELE.
+        region["flags"] = "DELETED".into();
+        assert_eq!(tags_of(&written(region)), ["NAME", "DELE"]);
     }
 
     #[test]
