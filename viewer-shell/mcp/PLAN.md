@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects' options |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -101,8 +101,8 @@ snapshot, scans and tasks.
 - `main` reads the local offset, then builds the tokio runtime by hand (no `#[tokio::main]`).
   `WRAITHGUARD_MCP_NOW` fixes the clock for the tests, as `WRAITHGUARD_CLI_NOW` does for the CLI's.
 - Left out on purpose: `--sort-data-paths` (data= ordering), a Morrowind.ini's "restore dates",
-  disabled plugins/data, Merge Lands' fork config, cell-ignore lists and seam repair, and Merge
-  objects' filters and patch switches. Each is an argument away; see below.
+  disabled plugins/data, Merge Lands' fork config, cell-ignore lists and seam repair. Each is an
+  argument away; see below. (Merge objects' filters and patch switches came in G-13.)
 - Checked for real on 2026-12-17, on a cloud machine with the program's Linux libraries: the whole
   workspace builds, program side included. The server ran as a stdio server against the fixtures
   (`ui/tests/fixture`, `tests/ingame`, `tests/fixtures/mwedit`, two data folders sharing a mesh,
@@ -268,6 +268,14 @@ snapshot, scans and tasks.
   file being merged. A file already there is backed up as the server's other writes are
   (`name.bak-<stamp>`, which `list_backups` lists) rather than the program's one-time
   `.premerge.bak`. The token covers the arguments, the cfgs, the files merged and the output.
+- G-13: `merge_objects` takes the Tools page's options (`tools_merge_objects`): the fixes, inclusive
+  inventories, plugins left out and id filters go to `editcore::mergeobjects::Options` as the page
+  passes them. A filter line not of the form `regex = true|false` is refused before the task
+  starts (the core would skip it with a warning); a regex that does not compile is still the
+  core's warning in the task's lines. `out` is a file name in the folder the merge writes into.
+  The merge leaves its own output out, so a name of another plugin would be overwritten by a merge
+  that never read it: only the default names, or a plugin whose header says Merge objects made it,
+  are written over. The token covers every option.
 
 ## The merge-back decision (Static's)
 
@@ -309,7 +317,7 @@ next phases from (Static: Claude should drive the program and read all its data)
   `queue_reference_edit`, `undo_edit`, `record_uses` and `verify_edits`.)
 - **Land:** land metadata (`land_meta_*`), OpenMWMergedLands' settings
   (`land_merge_fork_config`), and the merge's cell-ignore, seam and world-map options.
-- **Tools:** Merge objects' filters and patch switches (Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
+- **Tools:** nothing left (Merge objects' options are `merge_objects`' arguments; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
   removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`).
 - **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
   only once the GUI hosts a server (TODO, "Reachable from the GUI").

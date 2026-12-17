@@ -1081,6 +1081,7 @@ type T3Write = (PathBuf, Vec<u8>, Vec<toolscore::recdiff::Change>);
 
 /// A plugin a tes3cmd call wrote, kept for `tes3cmd_undo` while the server runs: the plugin, its
 /// backup (the plugin as it was), a digest of what was written, and what changed record by record.
+/// A note beside the backup (`toolscore::backups::UNDO_NOTE`) keeps the first three for a later run.
 struct T3Done {
     path: PathBuf,
     before: PathBuf,
@@ -1093,6 +1094,45 @@ static T3_DONE: std::sync::Mutex<Vec<T3Done>> = std::sync::Mutex::new(Vec::new()
 fn digest(b: &[u8]) -> Vec<u8> {
     use sha2::Digest;
     sha2::Sha256::digest(b).to_vec()
+}
+
+/// The undo note beside a tes3cmd call's backup `before`.
+fn t3_note(before: &Path) -> PathBuf {
+    PathBuf::from(format!("{}{}", before.display(), toolscore::backups::UNDO_NOTE))
+}
+
+/// `plugin`'s undo note written beside `before` (its backup): its name and a digest of `after`, what
+/// it now holds. What was said when the note could not be written (the undo then lasts this run).
+fn t3_remember(plugin: &Path, before: &Path, after: &[u8]) -> Option<String> {
+    let name = plugin.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let hex: String = digest(after).iter().map(|b| format!("{b:02x}")).collect();
+    let note = serde_json::json!({"plugin": name, "after_sha256": hex}).to_string();
+    std::fs::write(t3_note(before), note)
+        .err()
+        .map(|e| format!("{}: the note that lets tes3cmd_undo outlast this server could not be written ({e}); restore_backup still puts back the whole plugin", t3_note(before).display()))
+}
+
+/// The newest undo note beside `plugin` whose backup is still there, from this run or an earlier one:
+/// the backup and the digest of what tes3cmd (or the last undo) wrote. The notes' stamps sort by time.
+fn t3_recall(plugin: &Path) -> Option<(PathBuf, Vec<u8>)> {
+    let dir = plugin.parent()?;
+    let name = plugin.file_name()?.to_string_lossy().into_owned();
+    let (head, tail) = (format!("{name}.bak-").to_lowercase(), toolscore::backups::UNDO_NOTE);
+    let mut notes: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()).is_some_and(|n| n.starts_with(&head) && n.ends_with(tail)))
+        .collect();
+    notes.sort_by_key(|p| p.to_string_lossy().to_lowercase());
+    notes.into_iter().rev().find_map(|note| {
+        let s = note.to_string_lossy();
+        let before = PathBuf::from(&s[..s.len() - tail.len()]);
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&note).ok()?).ok()?;
+        let hex = v["after_sha256"].as_str().filter(|h| h.len() == 64)?;
+        let after = (0..32).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect::<Option<Vec<u8>>>()?;
+        (v["plugin"].as_str()?.eq_ignore_ascii_case(&name) && before.is_file()).then_some((before, after))
+    })
 }
 
 /// The commands `tes3cmd` refuses: those that run Perl, change only dates or the game's ini, or
@@ -1283,6 +1323,7 @@ pub fn tes3cmd(config: &Config, command: &str, args: &[String], plugins: &[Strin
             said.push(format!("{}: as it was: {} (tes3cmd_undo puts its records back)", path.display(), bak.display()));
             let mut done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
             done.retain(|d| d.path != *path);
+            said.extend(t3_remember(path, &bak, new));
             done.push(T3Done { path: path.clone(), before: bak, after: digest(new), changes: changes.clone() });
         }
         for (dest, bytes) in made.borrow().iter() {
@@ -1314,16 +1355,31 @@ fn write_keeping_date(path: &Path, bytes: &[u8]) -> Result<Vec<String>, String> 
 /// Records a `tes3cmd` call changed put back (the tes3cmd list's Undo selected,
 /// `toolscore::recdiff::undo`): of `plugin`, those `records` names (`TAG id`, as the call's notes
 /// list them), or every one. A removed record comes back where it was, a changed one as it was,
-/// an added one is taken out. Refused when the plugin changed since. For the calls of this
-/// server's run only. A dry run without `token`.
+/// an added one is taken out. Refused when the plugin changed since. For this server's calls, and an
+/// earlier run's through the note beside the backup (`t3_recall`), while that backup is there. A dry
+/// run without `token`.
 pub fn tes3cmd_undo(config: &Config, plugin: &str, records: Option<&[String]>, token: Option<&str>) -> Result<WriteAnswer, String> {
     may_write(config)?;
     let l = engine::load(config)?;
     let (name, path) = plugin_file(&l, plugin)?;
-    let (before_path, after, changes) = {
+    let kept = {
         let done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
-        let d = done.iter().find(|d| d.path == path).ok_or_else(|| format!("no tes3cmd call of this server changed {name}: undo is for those"))?;
-        (d.before.clone(), d.after.clone(), d.changes.clone())
+        done.iter().find(|d| d.path == path).map(|d| (d.before.clone(), d.after.clone(), d.changes.clone()))
+    };
+    let (before_path, after, changes) = match kept {
+        Some(k) => k,
+        // An earlier run's call: what changed is what lies between its backup and the plugin, as
+        // long as the plugin is still what that call (or the last undo) wrote.
+        None => {
+            let (before, after) = t3_recall(&path).ok_or_else(|| format!("no tes3cmd call changed {name} (none of this server's, and no note beside a backup of it from an earlier run): undo is for those"))?;
+            let current = read(&path)?;
+            if digest(&current) != after {
+                return Err(format!("{name} has changed since tes3cmd wrote it: undo would lose that, so it is left as it is (restore_backup can put back the whole plugin)"));
+            }
+            let old = std::fs::read(&before).map_err(|e| format!("{name}'s copy from before tes3cmd ({}): {e}", before.display()))?;
+            let changes = toolscore::recdiff::diff(&old, &current);
+            (before, after, changes)
+        }
     };
     let keys: Vec<toolscore::recdiff::Key> = match records {
         None => changes.iter().map(|c| c.key.clone()).collect(),
@@ -1369,17 +1425,47 @@ pub fn tes3cmd_undo(config: &Config, plugin: &str, records: Option<&[String]>, t
         let mut said = write_keeping_date(&path, &bytes)?;
         said.push(format!("{}: as it was: {}", path.display(), bak.display()));
         let before = std::fs::read(&before_path).unwrap_or_default();
+        said.extend(t3_remember(&path, &before_path, &bytes));
         let mut done = T3_DONE.lock().map_err(|_| "the tes3cmd runs are poisoned")?;
-        if let Some(d) = done.iter_mut().find(|d| d.path == path) {
-            d.after = digest(&bytes);
-            d.changes = toolscore::recdiff::diff(&before, &bytes);
-            if d.changes.iter().all(|c| c.key.tag == "TES3") {
-                said.push(format!("{name} is as it was before tes3cmd"));
-            }
+        done.retain(|d| d.path != path);
+        let changes = toolscore::recdiff::diff(&before, &bytes);
+        if changes.iter().all(|c| c.key.tag == "TES3") {
+            said.push(format!("{name} is as it was before tes3cmd"));
         }
+        done.push(T3Done { path: path.clone(), before: before_path.clone(), after: digest(&bytes), changes });
         Ok(said)
     };
     two_step(config, "tes3cmd_undo", &args, token, work, apply)
+}
+
+#[cfg(test)]
+mod t3_note_tests {
+    use super::*;
+
+    #[test]
+    fn the_undo_note_outlasts_the_run_and_follows_its_backup() {
+        let dir = std::env::temp_dir().join(format!("wg-mcp-t3note-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let plugin = dir.join("Mod.esp");
+        std::fs::write(&plugin, b"after").unwrap();
+        assert!(t3_recall(&plugin).is_none(), "no note, nothing to undo");
+        let old = dir.join("Mod.esp.bak-20260101-120000");
+        std::fs::write(&old, b"before").unwrap();
+        assert!(t3_remember(&plugin, &old, b"after").is_none());
+        assert_eq!(t3_recall(&plugin), Some((old.clone(), digest(b"after"))));
+        // The newest note wins; one whose backup is gone is passed over, as is another plugin's.
+        let new = dir.join("Mod.esp.bak-20260102-120000");
+        std::fs::write(&new, b"before2").unwrap();
+        assert!(t3_remember(&plugin, &new, b"after2").is_none());
+        assert_eq!(t3_recall(&plugin).map(|r| r.0), Some(new.clone()));
+        assert_eq!(toolscore::backups::delete(std::slice::from_ref(&new)), 1);
+        assert_eq!(t3_recall(&plugin).map(|r| r.0), Some(old.clone()));
+        std::fs::write(dir.join("Mod.esp.bak-20260103-120000"), b"x").unwrap();
+        std::fs::write(dir.join("Mod.esp.bak-20260103-120000.tes3cmd.json"), r#"{"plugin":"Other.esp","after_sha256":"00"}"#).unwrap();
+        assert_eq!(t3_recall(&plugin).map(|r| r.0), Some(old));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 fn list_or_none(v: &[String]) -> String {

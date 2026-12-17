@@ -485,9 +485,20 @@ pub fn blocks_json(blocks: &[Block]) -> serde_json::Value {
         .collect()
 }
 
-/// Where a document is (`doc_path`): the first of `dirs` holding it.
+/// The name the MOMW Tools Pack gives a document, inside the folder beside the binaries: `README.md` is
+/// `Readmes/README-Wraithguard.md` (its build script copies each of ours there under the program's name, so one
+/// `Readmes` folder holds every tool's). `None` for a name that is not a `.md` file.
+pub fn pack_name(name: &str) -> Option<PathBuf> {
+    let stem = name.len().checked_sub(3).filter(|&i| name.is_char_boundary(i) && name[i..].eq_ignore_ascii_case(".md")).map(|i| &name[..i])?;
+    (!stem.is_empty()).then(|| Path::new("Readmes").join(format!("{stem}-Wraithguard.md")))
+}
+
+/// Where a document is (`doc_path`): the first of `dirs` holding it, as `name` or under the MOMW Tools Pack's
+/// name (`pack_name`). Each folder is looked in for both before the next one, so the nearest copy wins: in the
+/// pack the binaries' own `Readmes/` comes before any `README.md` in the folders above it.
 pub fn locate(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
-    dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())
+    let pack = pack_name(name);
+    dirs.iter().flat_map(|d| std::iter::once(d.join(name)).chain(pack.as_ref().map(|p| d.join(p)))).find(|p| p.is_file())
 }
 
 /// The folders the documents may be in, for the viewer: `given` first (what Wraithguard
@@ -506,6 +517,28 @@ pub fn search_dirs(given: &[String], exe: Option<&Path>) -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn the_tools_packs_names_are_found() {
+        assert_eq!(pack_name("README.md"), Some(Path::new("Readmes").join("README-Wraithguard.md")));
+        assert_eq!(pack_name("MLOX_RULES.MD"), Some(Path::new("Readmes").join("MLOX_RULES-Wraithguard.md")));
+        assert_eq!(pack_name(".md"), None);
+        assert_eq!(pack_name("notes.txt"), None);
+        let root = std::env::temp_dir().join(format!("wg-docs-pack-{}", std::process::id()));
+        let (near, far) = (root.join("bin"), root.clone());
+        std::fs::create_dir_all(near.join("Readmes")).unwrap();
+        std::fs::write(near.join("Readmes").join("README-Wraithguard.md"), "pack").unwrap();
+        std::fs::write(far.join("README.md"), "another tool's").unwrap();
+        std::fs::write(near.join("FAQ.md"), "plain").unwrap();
+        std::fs::write(near.join("Readmes").join("FAQ-Wraithguard.md"), "pack").unwrap();
+        let dirs = [near.clone(), far.clone()];
+        // The binaries' own Readmes/ beats a README.md in the folder above them.
+        assert_eq!(locate("README.md", &dirs), Some(near.join("Readmes").join("README-Wraithguard.md")));
+        // In one folder the plain name comes first.
+        assert_eq!(locate("FAQ.md", &dirs), Some(near.join("FAQ.md")));
+        assert_eq!(locate("CREDITS.md", &dirs), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     fn json_of(md: &str) -> Value {
         blocks_json(&render(md).blocks)

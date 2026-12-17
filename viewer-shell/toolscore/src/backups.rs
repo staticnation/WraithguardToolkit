@@ -3,7 +3,8 @@
 //! (`wraithguard_toolkit.scan_backups`, the Backups window).
 //!
 //! What counts as one, by its name: Wraithguard's own suffixes (`.preclean.bak`,
-//! `.masterfix.bak`, `.precustom.bak`, `.pretes3cmd.bak`, `.premaster.bak`), tes3cmd's
+//! `.masterfix.bak`, `.precustom.bak`, `.pretes3cmd.bak`, `.premaster.bak`, `.preedit.bak`,
+//! `.premerge.bak`), tes3cmd's
 //! `name~1.ext`, a timestamped `name.bak-YYYYMMDD-HHMMSS` (the export and the patch writers)
 //! and the Configurator's `name.backup.*`.
 
@@ -11,7 +12,13 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Wraithguard's own backup suffixes (`BACKUP_PATTERNS`), in the order they are tried.
-pub const SUFFIXES: [&str; 6] = [".preclean.bak", ".masterfix.bak", ".precustom.bak", ".pretes3cmd.bak", ".premaster.bak", ".preedit.bak"];
+/// `.premerge.bak` is Merge to master's copy of the file a merge replaced (`mergemaster::write_merged`).
+pub const SUFFIXES: [&str; 7] = [".preclean.bak", ".masterfix.bak", ".precustom.bak", ".pretes3cmd.bak", ".premaster.bak", ".preedit.bak", ".premerge.bak"];
+
+/// The note the MCP server keeps beside a tes3cmd call's backup (`name.bak-<stamp>` and this), so
+/// its `tes3cmd_undo` outlasts the server: which plugin, and a digest of what tes3cmd wrote. Not a
+/// backup itself (`classify` passes it over); [`delete`] takes it with its backup.
+pub const UNDO_NOTE: &str = ".tes3cmd.json";
 
 /// One backup: where it is, the file it was taken of (which may be gone: restoring it is then
 /// a recovery), and what made it.
@@ -116,9 +123,19 @@ pub fn restore(backups: &[(PathBuf, PathBuf)]) -> (usize, Vec<(PathBuf, String)>
     (ok, failed)
 }
 
-/// Each backup deleted. How many were.
+/// Each backup deleted, with its [`UNDO_NOTE`] when it has one (an undo needs the backup). How
+/// many were.
 pub fn delete(paths: &[PathBuf]) -> usize {
-    paths.iter().filter(|p| std::fs::remove_file(p).is_ok()).count()
+    paths
+        .iter()
+        .filter(|p| {
+            let gone = std::fs::remove_file(p).is_ok();
+            if gone {
+                let _ = std::fs::remove_file(format!("{}{UNDO_NOTE}", p.display()));
+            }
+            gone
+        })
+        .count()
 }
 
 #[cfg(test)]
@@ -130,6 +147,7 @@ mod tests {
         let c = |n: &str| classify(n).map(|(o, k)| format!("{o} | {k}"));
         assert_eq!(c("Mod.esp.preclean.bak").as_deref(), Some("Mod.esp | preclean.bak"));
         assert_eq!(c("Mod.ESP.PREMASTER.BAK").as_deref(), Some("Mod.ESP | premaster.bak"));
+        assert_eq!(c("Merged.esm.premerge.bak").as_deref(), Some("Merged.esm | premerge.bak"));
         assert_eq!(c("Mod~1.esp").as_deref(), Some("Mod.esp | tes3cmd ~N"));
         assert_eq!(c("My~Mod~12.esp").as_deref(), Some("My~Mod.esp | tes3cmd ~N"));
         assert_eq!(c("openmw.cfg.bak-20260101-120000").as_deref(), Some("openmw.cfg | timestamped .bak"));
@@ -140,6 +158,7 @@ mod tests {
         assert_eq!(c("~1.esp"), None);
         assert_eq!(c("Mod~.esp"), None);
         assert_eq!(c(".bak-20260101-120000"), None);
+        assert_eq!(c("Mod.esp.bak-20260101-120000.tes3cmd.json"), None);
     }
 
     #[test]
@@ -158,6 +177,11 @@ mod tests {
         assert_eq!((ok, failed.len()), (1, 0));
         assert_eq!(std::fs::read_to_string(root.join("Mod.esp")).unwrap(), "old");
         assert_eq!(delete(&[found[0].path.clone()]), 1);
+        // A backup's undo note goes with it.
+        std::fs::write(root.join("Mod.esp.bak-20260101-120000"), "old").unwrap();
+        std::fs::write(root.join("Mod.esp.bak-20260101-120000.tes3cmd.json"), "{}").unwrap();
+        assert_eq!(delete(&[root.join("Mod.esp.bak-20260101-120000")]), 1);
+        assert!(!root.join("Mod.esp.bak-20260101-120000.tes3cmd.json").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

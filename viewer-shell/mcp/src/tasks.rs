@@ -299,34 +299,124 @@ pub fn merge_lands(config: &Config, tasks: &Tasks, model: Option<&str>, token: O
     Ok(TaskStarted { task: id, kind: "merge_lands".into(), dry_run, output: shown })
 }
 
+/// Merge objects' options, as the Tools page has them.
+#[derive(Default)]
+pub struct MergeObjects<'a> {
+    /// Only the leveled lists, into `multipatch.esp`.
+    pub lists_only: bool,
+    /// Record types (four-letter tags) instead of the default ones.
+    pub types: &'a [String],
+    /// Inventories merged inclusively.
+    pub inclusive: bool,
+    /// The fixes (`fogbug`, `summons`, `cellnames`, or `all`); none given: all three, as the page
+    /// starts.
+    pub patches: Option<&'a [String]>,
+    /// Plugins left out, by name.
+    pub ignore: &'a [String],
+    /// `regex = true|false` lines over ids in lower case, the last match deciding.
+    pub filters: &'a [String],
+    /// The merged plugin's file name instead of the default.
+    pub out: Option<&'a str>,
+}
+
+const MERGED_BY_US: &[u8] = b"Merged objects made by Wraithguard Toolkit";
+
+/// Whether a plugin on disk is one Merge objects wrote (its header's description says so).
+fn merged_by_us(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = vec![0u8; 400];
+    let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    head[..n].windows(MERGED_BY_US.len()).any(|w| w == MERGED_BY_US)
+}
+
 /// Merge objects (`editcore::mergeobjects::run`, the Tools page's and the CLI's, TES3Merge's
 /// way): the records two plugins change merged into `Merged Objects.esp` (`lists_only`: the
-/// leveled lists, into `multipatch.esp`), in the data folder holding most of the load order.
-/// `types`: the record types (four-letter tags) instead of the default ones.
-pub fn merge_objects(config: &Config, tasks: &Tasks, lists_only: bool, types: &[String], token: Option<&str>) -> Result<TaskStarted, String> {
+/// leveled lists, into `multipatch.esp`), in the data folder holding most of the load order, with
+/// the page's fixes, inventories, plugins left out, id filters and file name.
+pub fn merge_objects(config: &Config, tasks: &Tasks, m: &MergeObjects, token: Option<&str>) -> Result<TaskStarted, String> {
     use editcore::mergeobjects::{Options, lists_only as lists, run};
     write::may_write(config)?;
     let mut opts = Options::default();
-    let types: Vec<String> = types.iter().map(|t| t.trim().to_uppercase()).filter(|t| !t.is_empty()).collect();
+    let types: Vec<String> = m.types.iter().map(|t| t.trim().to_uppercase()).filter(|t| !t.is_empty()).collect();
     if let Some(bad) = types.iter().find(|t| t.len() != 4) {
         return Err(format!("record type {bad:?}: a four-letter tag (NPC_, LEVI, CREA)"));
     }
     if !types.is_empty() {
         opts.types = types;
     }
-    if lists_only {
+    if m.lists_only {
         opts = lists(opts);
+    }
+    opts.inclusive = m.inclusive;
+    if let Some(patches) = m.patches {
+        let mut on = [false; 3];
+        for p in patches.iter().map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty()) {
+            match p.as_str() {
+                "fogbug" => on[0] = true,
+                "summons" => on[1] = true,
+                "cellnames" => on[2] = true,
+                "all" => on = [true; 3],
+                other => return Err(format!("fix {other:?}: `fogbug`, `summons`, `cellnames` or `all`")),
+            }
+        }
+        (opts.fogbug, opts.summons, opts.cellnames) = (on[0], on[1], on[2]);
+    }
+    if m.ignore.len() > 1024 {
+        return Err(format!("{} plugins left out: at most 1024", m.ignore.len()));
+    }
+    opts.ignore = m.ignore.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    if let Some(bad) = opts.ignore.iter().find(|n| n.contains(['/', '\\'])) {
+        return Err(format!("{bad:?}: leave a plugin out by its file name, not a path"));
+    }
+    if m.filters.len() > 200 {
+        return Err(format!("{} filters: at most 200", m.filters.len()));
+    }
+    let mut filters = String::new();
+    for f in m.filters.iter().map(|f| f.trim()).filter(|f| !f.is_empty()) {
+        let good = f.len() <= 500
+            && !f.contains(['\n', '\r'])
+            && f.rsplit_once('=').is_some_and(|(re, allow)| !re.trim().is_empty() && matches!(allow.trim().to_lowercase().as_str(), "true" | "false"));
+        if !good {
+            return Err(format!("filter {f:?}: one line, `regex = true` (merge the ids it matches) or `regex = false` (leave them out)"));
+        }
+        filters.push_str(f);
+        filters.push('\n');
+    }
+    let l = engine::load(config)?;
+    if let Some(name) = m.out.map(str::trim).filter(|n| !n.is_empty()) {
+        let low = name.to_ascii_lowercase();
+        if name.contains(['/', '\\', ':']) || name.contains("..") || ![".esp", ".esm", ".omwaddon"].iter().any(|e| low.ends_with(e) && low.len() > e.len()) {
+            return Err(format!("{name:?}: `out` is a file name ending .esp, .esm or .omwaddon, not a path"));
+        }
+        opts.file_name = name.to_string();
     }
     let Inputs { home, touched, .. } = inputs(config)?;
     let output = home.join(&opts.file_name);
-    let options = format!("{} {}", opts.lists_only, opts.types.join(","));
+    // The merge leaves its own output out, so a name that is another plugin would be overwritten
+    // by a merge that did not read it: only a plugin Merge objects wrote (or its own default
+    // names) is written over.
+    let defaults = ["merged objects.esp", "multipatch.esp"];
+    if !defaults.contains(&opts.file_name.to_lowercase().as_str()) {
+        let there = l.index.find(&opts.file_name).map(std::path::Path::to_path_buf).into_iter().chain(output.is_file().then(|| output.clone()));
+        for p in there {
+            if !merged_by_us(&p) {
+                return Err(format!("{} is a plugin Merge objects did not write: name the merged plugin something else", p.display()));
+            }
+        }
+    }
+    let options = serde_json::json!({
+        "lists_only": opts.lists_only, "types": opts.types, "inclusive": opts.inclusive,
+        "fixes": [opts.fogbug, opts.summons, opts.cellnames], "ignore": opts.ignore.iter().map(|s| s.to_lowercase()).collect::<Vec<_>>(),
+        "filters": filters, "out": opts.file_name.to_lowercase(),
+    })
+    .to_string();
     let dry_run = token.is_none_or(|t| t.trim().is_empty());
     let sealed = token_for("merge_objects", &options, &touched, &output, token)?;
     let writer = write::writer(config)?;
     let setup = config.setup.clone();
     let id = tasks.spawn("merge_objects", dry_run, writer, move |task| {
         say(task, &format!("merging into {}", home.display()));
-        let r = run(&setup, Some(&home), opts, "", dry_run)?;
+        let r = run(&setup, Some(&home), opts, &filters, dry_run)?;
         for l in &r.lines {
             say(task, l);
         }

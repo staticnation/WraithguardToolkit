@@ -189,7 +189,8 @@ ported). Both write a new plugin loaded last. See [Tools](README.md#tools).
 
 **OpenMW says a master is missing.**
 **Tools, Remove / rename master** removes it (references renumbered, with a dry run first) or
-points it at the file that replaced it. The original is kept once as `.premaster.bak`.
+points it at the file that replaced it. The original is kept once as `.premaster.bak`, and the
+plugin keeps its date, so in a Morrowind.ini setup it keeps its place in the load order.
 
 **Will my save load with this order?**
 **Tools, Save Check** lists the content files a save needs that the order lacks, and shows

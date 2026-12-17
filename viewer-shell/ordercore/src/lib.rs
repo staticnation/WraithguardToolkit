@@ -24,6 +24,8 @@
 //! - [`inputs`]: what the sort is given - the subset, the customizations TOML, the mods-folder
 //!   scan, grass, the cfg's orphans, a list's data paths, `data=` anchors and the master check.
 //! - [`plan`]: a whole sort as `compute_plan` runs it, its report as items a page can list.
+//! - [`appdir`]: the program's own folder (beside it, or the per-user one), the same for the
+//!   program and the MCP server.
 //! - [`apply`]: momw-configurator's apply step dry-run, the export's preview.
 //! - [`export`]: writing `openmw.cfg` and `customizations.toml`.
 //! - [`authoring`]: writing mlox rules to the rule-base's standards, and the user's rule file.
@@ -32,6 +34,7 @@
 //! Written from OpenMW's documentation ("Paths", openmw.readthedocs.io) and its observed
 //! behaviour, not its code: OpenMW is GPL-3 and this crate is MIT.
 
+pub mod appdir;
 pub mod apply;
 pub mod authoring;
 pub mod cells;

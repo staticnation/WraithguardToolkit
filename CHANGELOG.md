@@ -30,6 +30,14 @@
   as its own copy, a splice step included, the Pause left alone, the Lua carrying them, a second load moving nothing
   and a root with no steps unchanged (six of the checks fail without it).
 
+- **Help found none of its documents in the MOMW Tools Pack** (`toolscore::docs::locate`). The pack copies them
+  into a `Readmes` folder beside the binaries under its own names (`Readmes/README-Wraithguard.md`,
+  `QUICKSTART-Wraithguard.md`, `FAQ-Wraithguard.md`, `MLOX_RULES-Wraithguard.md`, and the `CHANGELOG` and `CREDITS`
+  the Read me links to), so its binaries' Help said "not found" for each (the AppImage carries its own copies). Each folder Help looks in (the one Wraithguard passes, the
+  program's own and the three above it, the AppImage's) is now searched for the plain name and then the pack's,
+  before the next folder, so the pack's own `Readmes` wins over a `README.md` in a folder above it and a checkout or
+  a release archive reads as before. A unit test in `docs.rs` holds the names and the order.
+
 ### Added
 
 - **wraithguard-mcp, an MCP server for Claude and other assistants** (`viewer-shell/mcp`, its `README.md` and

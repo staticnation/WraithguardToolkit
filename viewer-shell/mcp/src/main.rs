@@ -26,13 +26,14 @@ USAGE:\n  wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROF
   --rules    mlox rule files, or folders of *.txt, lowest priority first (needed for sort_plan)\n\
   --exclude  plugin-name pattern the conflict scan and lint leave out (repeatable)\n\
   --cache    the scans' cache Wraithguard Toolkit keeps (wraithguard_scan_cache.sqlite3), shared with it;\n\
-             default: that file beside this program\n\
+             default: that file in the program's folder (beside this one, or the per-user Gardenfell\n\
+             folder when that is read-only)\n\
   --no-cache keep the scans in memory only\n\
   --toml       the customizations TOML apply_sort writes with target toml (default: --customizations)\n\
   --user-rules the user's own mlox rule file append_user_rule appends to (keep it last among --rules)\n\
   --read-only  every tool that writes refuses\n\
   --journal    the Editor's queue (wraithguard_patch_journal.json), shared with the program's Editor;\n\
-               default: that file beside this program\n\
+               default: that file in the program's folder, as for --cache\n\
   --no-journal keep the Editor's queue in memory only\n\
   --optimize-out FOLDER  where mesh_optimize writes its optimized copies (a new, empty folder; add it last\n\
                          among the data folders); without it mesh_optimize only measures\n\
@@ -51,15 +52,16 @@ MOMW planner (any of these makes sort_plan sort the user's plugins into the cura
   --plugin-order-yml FILE MOMW's curated list\n\
   --list-name NAME        the list's name\n";
 
-/// The scans' cache beside this program, where the packages put Wraithguard Toolkit too (it keeps
-/// the file in its own folder).
+/// The scans' cache in the program's own folder as Wraithguard Toolkit chooses it
+/// (`ordercore::appdir`): beside this program, where the packages put Wraithguard Toolkit too,
+/// or the per-user Gardenfell folder when that one is read-only.
 fn default_cache() -> Option<std::path::PathBuf> {
-    Some(std::env::current_exe().ok()?.parent()?.join(conflictcore::keycache::FILE))
+    Some(ordercore::appdir::program_dir().ok()?.join(conflictcore::keycache::FILE))
 }
 
-/// The Editor's journal beside this program, where Wraithguard Toolkit keeps its own.
+/// The Editor's journal in the same folder, where Wraithguard Toolkit keeps its own.
 fn default_journal() -> Option<std::path::PathBuf> {
-    Some(std::env::current_exe().ok()?.parent()?.join(editor::JOURNAL_FILE))
+    Some(ordercore::appdir::program_dir().ok()?.join(editor::JOURNAL_FILE))
 }
 
 /// What the arguments ask for: the setup, and where to serve it.
@@ -109,7 +111,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
     if config.setup.trim().is_empty() {
         return Err("--setup is required (--help)".into());
     }
-    // Some(None): neither named, so the file beside this program
+    // Some(None): neither named, so the file in the program's folder (`ordercore::appdir`)
     config.cache = cache.and_then(|c| c.or_else(default_cache));
     config.journal = journal.and_then(|j| j.or_else(default_journal));
     if allow_write && http.is_none() {

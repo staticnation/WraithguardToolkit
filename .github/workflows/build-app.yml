@@ -4,7 +4,8 @@
 #   wraithguard-toolkit   the program: started on its own it opens on the settings file's
 #                        openmw.cfg, or on its Setup page (no Python, no Tk)
 #   wraithguard          the command line (viewer-shell/cli): the sort, export and scans
-#   wraithguard-mcp      the MCP server (viewer-shell/mcp): Claude reads the load order over stdio
+#   wraithguard-mcp      the MCP server (viewer-shell/mcp): Claude reads the load order over stdio,
+#                        or over HTTP on this machine with --http (built with its http feature)
 #   QUICKSTART.md ...    the documents its Help page shows
 #
 # The only release build since 5.0 (the PyInstaller builds went with the Python app).
@@ -98,9 +99,12 @@ jobs:
           cargo build --release --locked --manifest-path viewer-shell/Cargo.toml
           cargo build --release --locked --manifest-path viewer-shell/cli/Cargo.toml
           cargo test --release --locked --manifest-path viewer-shell/cli/Cargo.toml
-          cargo build --release --locked --manifest-path viewer-shell/mcp/Cargo.toml
           cargo test --release --locked --manifest-path viewer-shell/mcp/Cargo.toml
           cargo test --release --locked --manifest-path viewer-shell/mcp/Cargo.toml --features http
+          # The server shipped is the http build, built last: `cargo test` leaves the binary its
+          # features made in target/release, so the order of these lines used to decide which
+          # build a package carried.
+          cargo build --release --locked --manifest-path viewer-shell/mcp/Cargo.toml --features http
 
       - name: Package
         shell: bash
@@ -274,7 +278,7 @@ jobs:
           cp wraithguard_toolkit_icon.ico viewer-shell/icons/wraithguard_toolkit_icon.ico
           cargo build --release --locked --manifest-path viewer-shell/Cargo.toml
           cargo build --release --locked --manifest-path viewer-shell/cli/Cargo.toml
-          cargo build --release --locked --manifest-path viewer-shell/mcp/Cargo.toml
+          cargo build --release --locked --manifest-path viewer-shell/mcp/Cargo.toml --features http
 
       - name: Package with the WebView2 runtime
         # The .cab holds one folder, Microsoft.WebView2.FixedVersionRuntime.<ver>.x64, which

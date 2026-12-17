@@ -239,6 +239,9 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 - The MOMW Tools Pack (`C:\tools\build\momw-tools-pack`): move it to the current release (its four archives' and
   the AppImage's sha256s), then open the merge request.
+- The MOMW Tools Pack's `get_wraithguard` copies README, QUICKSTART, FAQ, MLOX_RULES, CHANGELOG and CREDITS into
+  `Readmes/` (Help finds them there now) but not `MERGED_LANDS.md`, which the Read me links to: add it in that merge
+  request as `Readmes/MERGED_LANDS-Wraithguard.md`.
 - AppImage catalog PR (`appimage.github.io#11424`): the PR's data file, if it names the asset.
 - Each Tauri release: drop `gtk-0.18-patches` when `webkit2gtk` leaves `Cargo.lock`; recheck the string_cache 0.9
   and jsonptr 0.7 pins (last: Tauri 2.12.7).

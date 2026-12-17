@@ -9,7 +9,8 @@ use super::*;
    The program's documents (`help_docs`), one rendered (`help_doc`, `toolscore::docs`), and a
    web link in one opened in the browser (`help_open_link`). `dirs` is where Wraithguard
    says the documents are (`extra.docsDir`); the program's own folder and those above it
-   follow. */
+   follow. In each folder a document is also found under the MOMW Tools Pack's name,
+   `Readmes/<name>-Wraithguard.md` (`toolscore::docs::locate`). */
 
 pub(super) fn help_dirs(dirs: &[String]) -> Vec<PathBuf> {
     let mut out = toolscore::docs::search_dirs(dirs, std::env::current_exe().ok().as_deref());
@@ -54,7 +55,7 @@ pub(super) fn help_doc(name: String, dirs: Vec<String>) -> Result<String, String
         return Err(format!("{name} is not one of the program's documents"));
     }
     let path = toolscore::docs::locate(&name, &help_dirs(&dirs))
-        .ok_or_else(|| format!("{name} was not found next to the program. It ships alongside the app; in a checkout it is in the project folder."))?;
+        .ok_or_else(|| format!("{name} was not found next to the program. It ships alongside the app (in the MOMW Tools Pack, in Readmes/ beside it); in a checkout it is in the project folder."))?;
     let bytes = std::fs::read(&path).map_err(|e| format!("{name} could not be read: {e}"))?;
     let r = toolscore::docs::render(&String::from_utf8_lossy(&bytes));
     let title = toolscore::docs::DOCUMENTS.iter().find(|(n, _)| *n == name).map(|(_, t)| t.to_string()).unwrap_or_else(|| name.clone());

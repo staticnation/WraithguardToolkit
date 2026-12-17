@@ -1010,6 +1010,57 @@ fn merge_objects_runs_as_a_task_and_writes_only_with_the_token() {
 }
 
 #[test]
+fn merge_objects_takes_the_pages_fixes_filters_plugins_left_out_and_file_name() {
+    let d = std::env::temp_dir().join(format!("wg_mcp_mergeopts_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    let data = d.join("Data Files");
+    fs::create_dir_all(&data).unwrap();
+    fs::write(data.join("Morrowind.esm"), misc_plugin(&[], "Esm", &[cup(1.0, 5)])).unwrap();
+    fs::write(data.join("A.esp"), misc_plugin(&["Morrowind.esm"], "Esp", &[cup(2.0, 5)])).unwrap();
+    fs::write(data.join("B.esp"), misc_plugin(&["Morrowind.esm"], "Esp", &[cup(1.0, 9)])).unwrap();
+    let cfg = d.join("openmw.cfg");
+    fs::write(&cfg, format!("data=\"{}\"\ncontent=Morrowind.esm\ncontent=A.esp\ncontent=B.esp\n", data.display())).unwrap();
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    let run = |srv: &mut Server, args: Value| {
+        let started = structured(&srv.call("merge_objects", args)).clone();
+        wait(srv, &started["task"])
+    };
+    for (args, says) in [
+        (json!({"filters": ["wg_.*"]}), "regex = true"),
+        (json!({"filters": ["= true"]}), "regex = true"),
+        (json!({"fixes": ["fog"]}), "fogbug"),
+        (json!({"ignore": ["../A.esp"]}), "not a path"),
+        (json!({"out": "sub/Merged.esp"}), "not a path"),
+        (json!({"out": "Merged.txt"}), ".omwaddon"),
+        (json!({"out": "A.esp"}), "did not write"),
+    ] {
+        assert!(refused(&srv.call("merge_objects", args.clone())).contains(says), "{args}");
+    }
+    // The cup left out by a filter, or B.esp left out: nothing to merge, no token.
+    for args in [json!({"filters": ["^wg_cup$ = false"]}), json!({"ignore": ["b.esp"]})] {
+        let v = run(&mut srv, args.clone());
+        assert!(v["summary"][0].as_str().unwrap().starts_with("No merges"), "{args}: {v}");
+        assert!(v["confirm_token"].is_null(), "{v}");
+    }
+    // A later filter decides; no fixes; a name of its own, written only with its token.
+    let args = json!({"filters": ["^wg_cup$ = false", "^wg_c.p$ = true"], "fixes": [], "inclusive": true, "out": "My Merge.esp"});
+    let v = run(&mut srv, args.clone());
+    assert!(v["summary"][0].as_str().unwrap().starts_with("Dry run: 1 records"), "{v}");
+    let mut with = args.clone();
+    with["fixes"] = json!(["all"]);
+    with["confirm_token"] = v["confirm_token"].clone();
+    assert!(refused(&srv.call("merge_objects", with.clone())).contains("does not match"), "another fix, another token");
+    with["fixes"] = json!([]);
+    let v = run(&mut srv, with);
+    assert_eq!(v["written"], json!(s(&data.join("My Merge.esp"))), "{v}");
+    // Its own plugin may be written over again.
+    let v = run(&mut srv, args);
+    assert_eq!(v["state"], "done", "{v}");
+    assert!(v["confirm_token"].is_string(), "{v}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn merge_lands_runs_as_a_task_and_a_dry_run_writes_nothing() {
     let (d, cfg) = records_setup("mergelands");
     let mut srv = Server::start(&["--setup", s(&cfg)]);

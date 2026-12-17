@@ -184,14 +184,27 @@ pub fn backup_path(plugin: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// Writes `bytes` over `plugin`, after copying the original to its one-time backup when there is
-/// none yet. Answers the backup's path.
+/// none yet, and keeps the plugin's modified time but for one microsecond more: in a
+/// Morrowind.ini setup the plugins' dates are the load order, so a plugin written whole would
+/// otherwise move to its end, and the scans' caches (keyed on size and time) still see that it
+/// changed. The MCP server's `remove_master` and `rename_master` do the same. A date that cannot
+/// be set is not an error: the plugin was written. Answers the backup's path.
 fn write_with_backup(plugin: &std::path::Path, bytes: &[u8]) -> io::Result<std::path::PathBuf> {
     let backup = backup_path(plugin);
     if !backup.exists() {
         std::fs::copy(plugin, &backup)?;
     }
+    let when = std::fs::metadata(plugin).and_then(|m| m.modified()).ok();
     editcore::plugin_io::write_whole(plugin, bytes)?;
+    if let Some(t) = when {
+        let _ = keep_date(plugin, t);
+    }
     Ok(backup)
+}
+
+/// `plugin`'s modified time set to `was` plus one microsecond (see [`write_with_backup`]).
+pub fn keep_date(plugin: &std::path::Path, was: std::time::SystemTime) -> io::Result<()> {
+    std::fs::File::options().write(true).open(plugin)?.set_modified(was + std::time::Duration::from_micros(1))
 }
 
 /// [`remove_master`] on a plugin file: written (with its backup) unless `dry_run` or nothing
@@ -257,5 +270,32 @@ mod tests {
         assert!(r.renamed);
         assert_eq!(masters(&out).unwrap()[2], ("D.esp".to_string(), 9));
         assert!(rename_master(&plugin(), "C.esp", "a.esm", 9).is_err());
+    }
+
+    #[test]
+    fn the_file_tools_keep_the_plugins_date() {
+        let dir = std::env::temp_dir().join(format!("wg_mdate_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("Mod.esp");
+        std::fs::write(&p, plugin()).unwrap();
+        let was = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        std::fs::File::options().write(true).open(&p).unwrap().set_modified(was).unwrap();
+        let date = || std::fs::metadata(&p).unwrap().modified().unwrap();
+        // A dry run writes nothing and leaves the date alone.
+        let (_, backup) = remove_master_file(&p, "B.esm", true).unwrap();
+        assert!(backup.is_none());
+        assert_eq!(date(), was);
+        let (r, backup) = remove_master_file(&p, "B.esm", false).unwrap();
+        assert!(r.removed);
+        assert_eq!(backup.as_deref(), Some(dir.join("Mod.esp.premaster.bak").as_path()));
+        let after = date();
+        assert!(after > was && after <= was + std::time::Duration::from_millis(1), "{after:?}");
+        std::fs::write(dir.join("D.esp"), b"x").unwrap();
+        let (r, _) = rename_master_file(&p, "C.esp", &dir.join("D.esp")).unwrap();
+        assert!(r.renamed);
+        let again = date();
+        assert!(again > after && again <= was + std::time::Duration::from_millis(1), "{again:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
