@@ -58,6 +58,9 @@ module.exports = async (t) => {
   golden('tfh_container_faction', G.sigOf(await show(R({ id: 'chest' }, { tag: 'CONT', name: '', items: [tile()] }, { faction: 'Mages Guild' }), null), L));
   golden('tfh_ref_only', G.sigOf(await show(R({}, { tag: 'STAT', name: '' }, { lock: 0, count: 1, soul: '' }), null), L));
   golden('tfh_lock_level', G.sigOf(await show(R({}, { tag: 'DOOR', name: '' }, { lock: 40, charge: 0, uses: 0 }), null), L));
+  const negativeLock = await show(R({}, { tag: 'DOOR', name: '' }, { lock: -12 }), null);
+  t.ok(negativeLock.textContent.includes('unlocked (level 12)'), 'a negative FLTV keeps its level but clears the locked state');
+  golden('tfh_lock_negative', G.sigOf(negativeLock, L));
   Tfh.show({ id: 'x', refData: {}, base: { tag: 'STAT' } }, null);
   t.ok(d.getElementById('tfhPanel').hidden === true, 'nothing to say hides the panel');
 
