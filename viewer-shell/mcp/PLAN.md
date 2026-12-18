@@ -271,6 +271,14 @@ snapshot, scans and tasks.
   file being merged. A file already there is backed up as the server's other writes are
   (`name.bak-<stamp>`, which `list_backups` lists) rather than the program's one-time
   `.premerge.bak`. The token covers the arguments, the cfgs, the files merged and the output.
+- G-13: `merge_objects` takes the Tools page's options (`tools_merge_objects`): the fixes, inclusive
+  inventories, plugins left out and id filters go to `editcore::mergeobjects::Options` as the page
+  passes them. A filter line not of the form `regex = true|false` is refused before the task
+  starts (the core would skip it with a warning); a regex that does not compile is still the
+  core's warning in the task's lines. `out` is a file name in the folder the merge writes into.
+  The merge leaves its own output out, so a name of another plugin would be overwritten by a merge
+  that never read it: only the default names, or a plugin whose header says Merge objects made it,
+  are written over. The token covers every option.
 
 ## The merge-back decision (Static's)
 
