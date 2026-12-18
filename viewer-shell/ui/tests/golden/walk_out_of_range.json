@@ -617,6 +617,132 @@
    {
     "t": "label",
     "a": {
+     "title": "The effect's magnitude: gravity less half of it in percent (200 floats)"
+    },
+    "c": [
+     "Slow Fall"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "slowFall",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "slowFall",
+         "max": "255",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
+     "title": "The effect (1 on, 0 off): the body stands on the water"
+    },
+    "c": [
+     "Water Walking"
+    ]
+   },
+   {
+    "t": "div",
+    "a": {
+     "class": "ctl"
+    },
+    "c": [
+     {
+      "t": "div",
+      "a": {
+       "class": "rng"
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-k": "waterWalking",
+         "max": "1",
+         "min": "0",
+         "step": "1",
+         "type": "range"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       },
+       {
+        "t": "input",
+        "a": {
+         "class": "fld val",
+         "data-n": "waterWalking",
+         "max": "1",
+         "min": "0",
+         "step": "1",
+         "style": "width: 62px;",
+         "type": "number"
+        },
+        "p": {
+         "value": "0",
+         "checked": false
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "row"
+  },
+  "c": [
+   {
+    "t": "label",
+    "a": {
      "title": "What the steps sound like: the boots' armor weight"
     },
     "c": [

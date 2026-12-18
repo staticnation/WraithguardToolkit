@@ -341,7 +341,7 @@
      {
       "t": "label",
       "a": {
-       "title": "Test switch: the player has Invisibility. Models the game's greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. The Preview has no player effects."
+       "title": "Test switch: the player has Invisibility. Models the game's greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player's own effects count too."
       },
       "c": [
        {
@@ -392,7 +392,7 @@
        "min": "0",
        "step": "1",
        "style": "width: 60px;",
-       "title": "Test switch: the player's Chameleon magnitude, 0 to 100. Models the game's greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. The Preview has no player effects.",
+       "title": "Test switch: the player's Chameleon magnitude, 0 to 100. Models the game's greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player's own effects count too.",
        "type": "number"
       },
       "p": {

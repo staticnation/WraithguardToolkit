@@ -19,7 +19,7 @@ module.exports = async (t) => {
   const show = (st, world) => { W.st = Object.assign({ speed: 50, athletics: 30, acrobatics: 30, encumbrance: 0, fatigue: 100, levitate: 0, jump: 0, swiftSwim: 0, levOn: false, feet: 'bare', footVol: 20, collide: true }, st); W._world = world || null; W.draw(); return box(); };
 
   golden('walk_default', G.sigOf(show({}), L));
-  t.ok(box().querySelectorAll('input[data-k]').length === 8 && box().querySelectorAll('input[data-n]').length === 8, 'a slider and a number box for each of the eight stats');
+  t.ok(box().querySelectorAll('input[data-k]').length === 10 && box().querySelectorAll('input[data-n]').length === 10, 'a slider and a number box for each of the ten stats');
   t.ok(box().querySelector('#wgWalkFeet').value === 'bare' && box().querySelector('#wgWalkPre').value === '', 'feet as kept, no preset chosen');
   golden('walk_levitating', G.sigOf(show({ levOn: true, levitate: 40, collide: false, feet: 'heavy', footVol: 75, speed: 255, encumbrance: 90, fatigue: 12 }, { count: 1234567 }), L));
   t.ok(box().querySelector('#wgWalkFeet').value === 'heavy' && box().querySelector('input[data-k="speed"]').value === '255', 'feet and a full slider kept');
