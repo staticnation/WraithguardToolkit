@@ -111,6 +111,12 @@ fn s(p: &Path) -> &str {
     p.to_str().unwrap()
 }
 
+/// A path as text with one separator, for comparing what the server prints with what a test built:
+/// on Windows a `/` in a joined name and the `\` the folder walk adds both mean the same place.
+fn slashes(t: &str) -> String {
+    t.replace('\\', "/")
+}
+
 /// A tool call's structured answer, or its error text.
 fn structured(r: &Value) -> &Value {
     assert!(r["error"].is_null() && r["result"]["isError"] != json!(true), "{r}");
@@ -895,7 +901,8 @@ fn a_user_rule_is_appended_after_its_dry_run() {
     let mut with = args.clone();
     with["confirm_token"] = v["confirm_token"].clone();
     assert_eq!(structured(&srv.call("append_user_rule", with))["applied"], true);
-    let text = fs::read_to_string(&mine).unwrap();
+    // The rule writer ends lines as the platform does (CRLF on Windows).
+    let text = fs::read_to_string(&mine).unwrap().replace("\r\n", "\n");
     assert!(text.contains("; A's fixes first") && text.contains("[Order]\nA.esp\nB.esp"), "{text}");
     // The later rule file wins: the sort keeps A before B now.
     let r = srv.call("sort_plan", json!({}));
@@ -1318,7 +1325,7 @@ fn the_editor_queues_edits_that_the_programs_editor_shares_and_writes_them_as_a_
 
     let dry = structured(&srv.call("build_patch", json!({}))).clone();
     let target = d.join("mods/50 Land B/Wraithguard Patch.esp");
-    assert_eq!(dry["target"], s(&target), "{dry}");
+    assert_eq!(slashes(dry["target"].as_str().unwrap()), slashes(s(&target)), "{dry}");
     assert_eq!(dry["mode"], "new", "{dry}");
     assert_eq!(dry["records"], 1, "{dry}");
     assert!(dry["notes"].to_string().contains("content=Wraithguard Patch.esp"), "{dry}");
@@ -1329,7 +1336,7 @@ fn the_editor_queues_edits_that_the_programs_editor_shares_and_writes_them_as_a_
     let wrote = structured(&srv.call("build_patch", json!({"confirm_token": token}))).clone();
     let done = wait(&mut srv, &wrote["task"]);
     assert_eq!(done["state"], "done", "{done}");
-    assert_eq!(done["written"], s(&target), "{done}");
+    assert_eq!(slashes(done["written"].as_str().unwrap()), slashes(s(&target)), "{done}");
     assert!(target.is_file());
     let p = structured(&srv.call("pending_edits", json!({}))).clone();
     assert_eq!(p["records"], 0, "the queue is spent once written: {p}");

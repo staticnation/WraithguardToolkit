@@ -597,7 +597,10 @@ fn pick_backup<'a>(found: &'a [toolscore::backups::Backup], asked: &str) -> Resu
     if let [one] = exact.as_slice() {
         return Ok(one);
     }
-    let folded: Vec<&toolscore::backups::Backup> = found.iter().filter(|b| b.path.to_string_lossy().to_lowercase() == asked.to_lowercase()).collect();
+    // `/` and `\` are the same separator on Windows, and a path is often passed with the other one.
+    let flat = |t: &str| t.replace('\\', "/").to_lowercase();
+    let want = flat(asked);
+    let folded: Vec<&toolscore::backups::Backup> = found.iter().filter(|b| flat(&b.path.to_string_lossy()) == want).collect();
     match folded.as_slice() {
         [one] => Ok(one),
         [] => Err(format!("no backup {asked:?} in the setup's folders: pass a `path` exactly as list_backups lists it")),
