@@ -63,6 +63,13 @@ pub fn classify(name: &str) -> Option<(String, String)> {
     None
 }
 
+/// A path as one key for "the same file": without case, and on Windows with `/` and `\` alike (a
+/// folder named `mods/20 Tweaks` by a cfg and reached as `mods\20 Tweaks` by a walk is one folder).
+pub fn same_file_key(p: &Path) -> String {
+    let s = p.to_string_lossy().to_lowercase();
+    if cfg!(windows) { s.replace('\\', "/") } else { s }
+}
+
 /// The backups under `roots`, each looked into `max_depth` folders deep (a folder at that depth
 /// has its files listed but is not descended), by path without case (`scan_backups`). A root
 /// that is not a folder is passed over, and a file reached twice is listed once.
@@ -78,7 +85,7 @@ pub fn scan(roots: &[PathBuf], max_depth: usize) -> Vec<Backup> {
                 continue;
             }
             let name = e.file_name().to_string_lossy().into_owned();
-            let key = path.to_string_lossy().to_lowercase();
+            let key = same_file_key(&path);
             if seen.contains(&key) {
                 continue;
             }

@@ -1826,7 +1826,7 @@ pub(crate) fn backups_found(config: &Config) -> Result<(Vec<toolscore::backups::
         roots.push(if p.is_dir() { p } else { p.parent().map(std::path::Path::to_path_buf).unwrap_or(p) });
     }
     let mut seen = std::collections::HashSet::new();
-    roots.retain(|r| seen.insert(r.to_string_lossy().to_lowercase()));
+    roots.retain(|r| seen.insert(toolscore::backups::same_file_key(r)));
     Ok((toolscore::backups::scan(&roots, 4), roots.len()))
 }
 

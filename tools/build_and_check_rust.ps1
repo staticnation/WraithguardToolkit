@@ -18,9 +18,11 @@
                     (G7's tes3 crate against Gardenfell's readers; patches 0004, 0007, 0008)
         meshopt     cargo test  viewer-shell/meshopt-port/        (meshoptimizer's ports, against the C++'s values)
         physics     cargo test  viewer-shell/physcore/            (the Editor's Physics drop, Rapier)
+        mcp         cargo test  viewer-shell/mcp/ (plain, then --features http), then cargo build --release --features http
+                    (the MCP server, viewer-shell/target/release/wraithguard-mcp.exe)
         commands    cargo build + test viewer-shell/check-commands/  (the viewer's commands, without Tauri; every command registered)
         check       cargo build viewer-shell/check/
-        clippy      cargo clippy on luacore, ordercore, conflictcore, toolscore, landcore, cli, editcore, gardenfell-g7, meshopt-port, physcore, viewcore, check-commands and the viewer
+        clippy      cargo clippy on luacore, ordercore, conflictcore, toolscore, landcore, cli, editcore, gardenfell-g7, meshopt-port, physcore, imgcore, mcp (plain and with --features http), viewcore, check-commands and the viewer
                     (a warning fails it, as in CI; -ClippyReport only lists them)
         pages       wg-view-serve + node boot.js, cell and mesh   (only with -Pages; needs Node 22)
 
@@ -60,7 +62,7 @@ param(
     [switch]$Pages,
     [switch]$SkipViewer,
     [switch]$ClippyReport,
-    [ValidateSet('viewer', 'viewcore', 'luacore', 'ordercore', 'conflicts', 'tools', 'land', 'cli', 'editcore', 'gardenfell', 'meshopt', 'physics', 'commands', 'check', 'clippy', 'pages', 'clean')]
+    [ValidateSet('viewer', 'viewcore', 'luacore', 'ordercore', 'conflicts', 'tools', 'land', 'cli', 'editcore', 'gardenfell', 'meshopt', 'physics', 'mcp', 'commands', 'check', 'clippy', 'pages', 'clean')]
     [string[]]$Only,
     [switch]$Clean
 )
@@ -150,11 +152,14 @@ function Invoke-Clippy {
     # passes. The lints this code base allows are in each crate's [lints.clippy].
     $lint = $(if ($ClippyReport) { @('--cap-lints', 'warn') } else { @('-D', 'warnings') })
     $ok = $true
-    foreach ($m in @('viewer-shell/luacore/Cargo.toml', 'viewer-shell/ordercore/Cargo.toml', 'viewer-shell/conflictcore/Cargo.toml', 'viewer-shell/toolscore/Cargo.toml', 'viewer-shell/landcore/Cargo.toml', 'viewer-shell/cli/Cargo.toml', 'viewer-shell/editcore/Cargo.toml', 'viewer-shell/gardenfell-g7/Cargo.toml', 'viewer-shell/meshopt-port/Cargo.toml', 'viewer-shell/physcore/Cargo.toml', 'viewer-shell/viewcore/Cargo.toml',
+    foreach ($m in @('viewer-shell/luacore/Cargo.toml', 'viewer-shell/ordercore/Cargo.toml', 'viewer-shell/conflictcore/Cargo.toml', 'viewer-shell/toolscore/Cargo.toml', 'viewer-shell/landcore/Cargo.toml', 'viewer-shell/cli/Cargo.toml', 'viewer-shell/editcore/Cargo.toml', 'viewer-shell/gardenfell-g7/Cargo.toml', 'viewer-shell/meshopt-port/Cargo.toml', 'viewer-shell/physcore/Cargo.toml', 'viewer-shell/imgcore/Cargo.toml', 'viewer-shell/mcp/Cargo.toml', 'viewer-shell/viewcore/Cargo.toml',
                      'viewer-shell/check-commands/Cargo.toml', 'viewer-shell/Cargo.toml')) {
         Write-Host "  - clippy $m" -ForegroundColor Cyan
         if (-not (Invoke-Native cargo (@('clippy', '--all-targets', '--manifest-path', $m, '--') + $lint))) { $ok = $false }
     }
+    # The MCP server again with its HTTP transport, as CI does.
+    Write-Host "  - clippy viewer-shell/mcp/Cargo.toml (--features http)" -ForegroundColor Cyan
+    if (-not (Invoke-Native cargo (@('clippy', '--all-targets', '--features', 'http', '--manifest-path', 'viewer-shell/mcp/Cargo.toml', '--') + $lint))) { $ok = $false }
     return $ok
 }
 
@@ -177,6 +182,10 @@ $steps = [ordered]@{
         (Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/gardenfell/Cargo.toml', '-p', 'gardenfell-nif', '--lib')) } }
     meshopt  = @{ Label = 'meshopt-port tests';          Run = { Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/meshopt-port/Cargo.toml') } }
     physics  = @{ Label = 'physcore tests';              Run = { Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/physcore/Cargo.toml') } }
+    mcp      = @{ Label = 'mcp tests and release build'; Run = {
+        (Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/mcp/Cargo.toml')) -and
+        (Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/mcp/Cargo.toml', '--features', 'http')) -and
+        (Invoke-Native cargo @('build', '--release', '--manifest-path', 'viewer-shell/mcp/Cargo.toml', '--features', 'http')) } }
     commands = @{ Label = 'check-commands build and tests'; Run = {
         (Invoke-Native cargo @('build', '--manifest-path', 'viewer-shell/check-commands/Cargo.toml')) -and
         (Invoke-Native cargo @('test', '--manifest-path', 'viewer-shell/check-commands/Cargo.toml')) } }
@@ -189,7 +198,7 @@ $steps = [ordered]@{
 if ($Only) {
     $wanted = $Only
 } else {
-    $wanted = @('viewer', 'viewcore', 'luacore', 'ordercore', 'conflicts', 'tools', 'land', 'cli', 'editcore', 'gardenfell', 'meshopt', 'physics', 'commands', 'check', 'clippy')
+    $wanted = @('viewer', 'viewcore', 'luacore', 'ordercore', 'conflicts', 'tools', 'land', 'cli', 'editcore', 'gardenfell', 'meshopt', 'physics', 'mcp', 'commands', 'check', 'clippy')
     if ($SkipViewer) { $wanted = $wanted | Where-Object { $_ -ne 'viewer' } }
     if ($Pages) { $wanted += 'pages' }
 }
