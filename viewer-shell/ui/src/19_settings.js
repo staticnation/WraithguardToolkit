@@ -23,7 +23,7 @@ const PrevSettings={
        number, so it travels as `val`; an older profile has none and `lightsLit` falls
        back to the hour rule. */
     ['lights','#p_lights','val'], ['timeFlow','#p_flow','bool'], ['timeScale','#p_flowk','num'],
-    ['wind','#p_wind','num'], ['grassFar','#p_grassfar','num'], ['mge','#p_mge','bool'], ['mgew','#p_mgew','bool'], ['waterHue','#p_whue','num'], ['waterTint','#p_wtint','num'], ['sewers','#p_sewers','bool'], ['waves','#p_waves','bool'], ['waveHeight','#p_wheight','num'], ['caustics','#p_caust','num'], ['reflBlur','#p_wblur','bool'], ['waterDepth','#p_wdepth','bool'], ['weather','#p_weather','val'], ['fogd','#p_fogd','num'], ['shafts','#p_shafts','bool'], ['particles','#p_particles','bool'], ['actors','#p_actors','bool'], ['npcDrawn','#p_npcdrawn','bool'],
+    ['wind','#p_wind','num'], ['grassFar','#p_grassfar','num'], ['mge','#p_mge','bool'], ['mgew','#p_mgew','bool'], ['waterHue','#p_whue','num'], ['waterTint','#p_wtint','num'], ['sewers','#p_sewers','bool'], ['waves','#p_waves','bool'], ['waveHeight','#p_wheight','num'], ['caustics','#p_caust','num'], ['reflBlur','#p_wblur','bool'], ['waterDepth','#p_wdepth','bool'], ['weather','#p_weather','val'], ['weatherSim','#p_wsim','bool'], ['fogd','#p_fogd','num'], ['shafts','#p_shafts','bool'], ['particles','#p_particles','bool'], ['actors','#p_actors','bool'], ['npcDrawn','#p_npcdrawn','bool'],
     ['ssao','#p_ssao','bool'],   // round 18a
     ['fxaa','#p_fxaa','bool'],   // round 18do
     ['underwater','#p_under','bool'],   // round 18dt
@@ -64,7 +64,7 @@ const PrevSettings={
        placed object — before anyone had asked for one. Simplified is where a session
        starts and Real cell starts empty. */
     o.showCorpses=App.showCorpses?1:0;
-    o.showAdjacent=adjacentRings();
+    o.showAdjacent=adjacentSetting();
     o.avoidStatics=App.avoidStatics?1:0;
     o.avoidPad=App.avoidPad;
     o.avoidMinSize=App.avoidMinSize;
@@ -129,7 +129,7 @@ const PrevSettings={
       ['mge_grass',!!+o.mge],    // round 14
       ['mge_water',!!+o.mgew],   // round 15
       ['water_hue',n(o.waterHue)], ['water_tint',n(o.waterTint)], ['sewer_waves',!!+o.sewers],   // Wraithguard: 26_water.js
-      ['waves',!!+o.waves], ['wave_height',n(o.waveHeight)], ['caustics',n(o.caustics)], ['blur_reflections',!!+o.reflBlur], ['water_depth',!!+o.waterDepth], ['weather',String(o.weather||'Clear')],   // Wraithguard: MGE XE's water settings
+      ['waves',!!+o.waves], ['wave_height',n(o.waveHeight)], ['caustics',n(o.caustics)], ['blur_reflections',!!+o.reflBlur], ['water_depth',!!+o.waterDepth], ['weather',String(o.weather||'Clear')], ['weather_changes',!!+o.weatherSim],   // Wraithguard: MGE XE's water settings; the weather simulation (25_sky.js)
       ['sunshafts',!!+o.shafts], // round 16
       ['ssao',!!+o.ssao],        // round 18a
       ['fxaa',!!+o.fxaa],        // round 18do
@@ -186,7 +186,7 @@ const PrevSettings={
          button does something other than what it usually does. */
       ['brush_size',n(o.brushSize)], ['brush_feather',n(o.brushFeather)],
       ['brush_opacity',n(o.brushOpacity)],
-      ['show_adjacent',+o.showAdjacent||0], ['show_empty',!!+o.showEmpty],   // rings, 0..3 (round 15)
+      ['show_adjacent',adjacentSetting(o.showAdjacent)], ['show_empty',!!+o.showEmpty],   // rings, 0..3 (round 15), or 'game'
       ['texture_detail', (App.textureDetail==null)? 2048 : (+App.textureDetail||0)],   // longest side, 0 = full (round 16)
       ['navigation', (App.R && (App.R.navScheme? App.R.navScheme() : App.R.nav))||'orbit'],                    // round 17: orbit | wasd
       ['fly_speed', App.R? Math.round(App.R.fly.speed) : 1500],
@@ -390,7 +390,7 @@ const PrevSettings={
                                ['ground_tint','#p_tint','num'],
                                ['wind','#p_wind','num'],
                                ['grass_distance','#p_grassfar','num'],
-                               ['mge_grass','#p_mge','bool'],['mge_water','#p_mgew','bool'],['water_hue','#p_whue','num'],['water_tint','#p_wtint','num'],['sewer_waves','#p_sewers','bool'],['waves','#p_waves','bool'],['wave_height','#p_wheight','num'],['caustics','#p_caust','num'],['blur_reflections','#p_wblur','bool'],['water_depth','#p_wdepth','bool'],['weather','#p_weather','val'],['fog_density','#p_fogd','num'],['sunshafts','#p_shafts','bool'],['particles','#p_particles','bool'],['npcs_and_creatures','#p_actors','bool'],['weapons_drawn','#p_npcdrawn','bool'],
+                               ['mge_grass','#p_mge','bool'],['mge_water','#p_mgew','bool'],['water_hue','#p_whue','num'],['water_tint','#p_wtint','num'],['sewer_waves','#p_sewers','bool'],['waves','#p_waves','bool'],['wave_height','#p_wheight','num'],['caustics','#p_caust','num'],['blur_reflections','#p_wblur','bool'],['water_depth','#p_wdepth','bool'],['weather','#p_weather','val'],['weather_changes','#p_wsim','bool'],['fog_density','#p_fogd','num'],['sunshafts','#p_shafts','bool'],['particles','#p_particles','bool'],['npcs_and_creatures','#p_actors','bool'],['weapons_drawn','#p_npcdrawn','bool'],
                                ['ssao','#p_ssao','bool'],
                                ['fxaa','#p_fxaa','bool'],
                                ['underwater','#p_under','bool'],
@@ -434,8 +434,8 @@ const PrevSettings={
     // Units in the file, a position on the slider — see `collect`.
     if(V.brush_size!=null) setEl('#paintSize',BrushSize.pos(V.brush_size),'num');
     if(V.show_adjacent!=null){
-      // A bool from before round 15 is one ring; a number is the ring count.
-      App.showAdjacent = V.show_adjacent===true? 1 : (V.show_adjacent===false? 0 : Math.max(0,Math.min(3,+V.show_adjacent||0)));
+      // A bool from before round 15 is one ring; a number is the ring count; 'game' the game's streaming (GameStream).
+      App.showAdjacent = adjacentSetting(V.show_adjacent);
       const e=$('#pvAdjacent'); if(e) e.value=String(App.showAdjacent);
       const r=$('#pvAdjacentRow'); if(r) r.value=String(App.showAdjacent); }
     if(V.show_interiors!=null) App.showInteriors=!!V.show_interiors;

@@ -685,3 +685,22 @@ warning. OpenMW does the same (`Store<LandTexture>::search(index, plugin)`, no c
 returns the default there; `ltex_for_with(v, plugin, true)` keeps the fall back for anyone who wants it, and
 `ltex_misses` lists the lands that hit the default this way. The CS copies the LTEX a plugin's land uses into that
 plugin when it saves, so well-made plugins are unaffected.
+
+## 0038 world: a later plugin's reference record finds its reference in the cell being loaded
+
+A record for a cell's reference was matched by its full id (plugin and number) against every reference the world
+holds. Morrowind.exe looks only in the cell being loaded (0x4dcbb0, 0x4dd6a0): first by the full id, then by the low
+24 bits of the number alone, so a plugin's own new reference whose number equals a master reference's in the same cell
+edits that reference instead of adding one, and a record for a master's reference that is not in this cell edits the
+one here with the same number. A reference that a move put in the cell is not found (the game carries out moves only
+after every plugin is read). `LoadOpts::ref_low_index` turns it on (the default, and for a Morrowind.ini install) and
+off (an `openmw.cfg` install, as OpenMW keys by the full id); `LoadStats::refs_low_index` counts the records it
+matched. Test: `tests/wraithguard_cells.rs`.
+
+## 0039 tes3 and world: an interior's water as the game reads it
+
+`CellHeader::of` read `WHGT` wherever a record had both `WHGT` and `INTV`. Morrowind.exe's reader treats them as one
+field, so the last of them in the record wins, and reads it only for a plain interior: a cell that behaves like an
+exterior (flag 0x80) has no level of its own. The merge gives such a room the sea's water at 0 (the game's loader
+forces its water bit on), and a record that makes a room behave like an exterior drops the level an earlier record
+gave it (0x4bd670). Test: `tests/wraithguard_cells.rs`.

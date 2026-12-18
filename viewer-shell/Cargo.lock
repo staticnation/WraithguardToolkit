@@ -321,7 +321,7 @@ dependencies = [
 [[package]]
 name = "bsa"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "bstr",
  "memmap2",
@@ -381,7 +381,7 @@ dependencies = [
 [[package]]
 name = "bytes_io"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "bstr",
  "bytemuck",
@@ -398,7 +398,7 @@ dependencies = [
 [[package]]
 name = "bytes_io_macros"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -1195,7 +1195,7 @@ dependencies = [
 [[package]]
 name = "esp"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "base64-simd",
  "bitflags 2.13.2",
@@ -1217,7 +1217,7 @@ dependencies = [
 [[package]]
 name = "esp_macros"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -2935,7 +2935,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 [[package]]
 name = "nif"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "bstr",
  "bytemuck",
@@ -2952,7 +2952,7 @@ dependencies = [
 [[package]]
 name = "nif_macros"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -5224,7 +5224,7 @@ dependencies = [
 [[package]]
 name = "tes3"
 version = "0.0.1"
-source = "git+https://github.com/staticnation/tes3#710b0e214f16400bc4f7a5f8e769a37dab52b3e1"
+source = "git+https://github.com/staticnation/tes3#64f507aca4ebaff7ca574e59f38401d6a6cce48f"
 dependencies = [
  "bsa",
  "esp",

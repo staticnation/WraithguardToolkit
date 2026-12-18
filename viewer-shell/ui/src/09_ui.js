@@ -68,7 +68,7 @@ const App={
   avoidExclude:[],      // glob patterns for objects grass may sit inside anyway
   exportScope:'world', exportPrefix:'', exportAuthor:'Gardenfell', exportDesc:'',
   cellSel:null,         // nothing loaded until a cell is chosen
-  showAdjacent:0,           // rings of neighbours loaded with the cell: 0..3 (round 15; was a bool). Wraithguard keeps 0; Gardenfell 18hj defaults to 1
+  showAdjacent:'game',      // rings of neighbours loaded with the cell: 0..3 (round 15; was a bool), or Wraithguard's 'game' (GameStream: the game's 3x3 and ring, the default; was 0). Gardenfell 18hj defaults to 1
   texOn:{},             // per-land-texture grass switches in cell mode
   /* Per-rule switches, keyed by `selKey` — the texture and the scope, which is what
      tells one rule from another to a person. Several rules can govern one texture, and

@@ -1076,6 +1076,9 @@ async function _rebuildCellPreview(){
      is framed on its marker. Taken once, for the target it was set for. */
   const focusAim=(App._focusAim && App._focusAim.key===tkey)? App._focusAim : null;
   App._focusAim=null;
+  /* Wraithguard: a recentre of the game's 3x3 (`GameStream`) - the player walked on, so the camera stays where it is. */
+  const streamed=!!(App._streamStep && App._streamStep.key===tkey);
+  App._streamStep=null;
   /* Round 18cy: the visit history (32_cellhistory.js). A step through it arrives with a
      plan for the camera, taken here; any other Real cell load is a person asking for a
      cell, and is recorded - now, while the camera still stands where the cell being left
@@ -1170,6 +1173,17 @@ async function _rebuildCellPreview(){
        there is no scene yet — the terrain and the statics are built further down. */
     App._refocusOrbit = R.nav==='orbit';
     Object.assign(R.cam, App._restoreCam.cam); App._restoreCam=null; App._framedKey=fkey; R.dirty=true;
+  }
+  else if(streamed){
+    /* The camera is about the scene's origin; a pan keeps the origin, and a step past PAN_REACH moves it, so the camera
+       is carried by the difference and stands where it stood. */
+    if(prev && prev.origin && (origin[0]!==prev.origin[0] || origin[1]!==prev.origin[1])){
+      const dx=prev.origin[0]-origin[0], dy=prev.origin[1]-origin[1];
+      R.cam.tx+=dx; R.cam.ty+=dy;
+      if(R.fly && R.fly.pos){ R.fly.pos[0]+=dx; R.fly.pos[1]+=dy; }
+      R._orbitG=null; R.dirty=true;
+    }
+    App._framedKey=fkey; App._restoreCam=null;
   }
   else if(pan && pan.aim && App._framedKey!==fkey && arrivedVia==='arrow'){
     /* Round 17y: a step to the next cell carries the camera with it - the same view over
@@ -2588,11 +2602,99 @@ function paintStatsStar(){
  *  declared further down this file, and being the later declaration it *was* the one
  *  every caller got — so the failure line naming which neighbour would not load named
  *  the cell you were looking at instead, whichever neighbour it was. */
-/** The rings of neighbours to load: 0..3. `true` (older profiles, tests) is one ring. */
+/** The rings of neighbours to load: 0..3. `true` (older profiles, tests) is one ring.
+ *  Wraithguard: 'game' (`GameStream`) draws the game's 3x3, one ring. */
 function adjacentRings(){
   const v=App.showAdjacent;
+  if(v==='game') return 1;
   return v===true? 1 : Math.max(0, Math.min(3, (+v)||0));
 }
+/** Wraithguard: the cells pill's value as kept and saved: 'game', or a ring count 0..3. */
+function adjacentSetting(v){
+  if(v===undefined) v=App.showAdjacent;
+  if(v==='game') return 'game';
+  return v===true? 1 : (v===false? 0 : Math.max(0, Math.min(3, (+v)||0)));
+}
+
+/** Wraithguard: the game's exterior streaming (cs-ghidra/r44_cells.md 1 and 5; 0x486620, run every frame).
+ *  The game keeps a fixed 3x3 about a centre cell, loaded and drawn. The centre moves only once the player is 1024 units
+ *  into a neighbour (|pos - centre*8192 - 4096| >= 5120 on either axis), to floor(pos/8192). Within 2048 units of the
+ *  centre cell's border (|local| > 2048) the ring mask asks for the 5x5's outer cells on that side: south, north, west,
+ *  east (the side's three middle cells) and, near two borders, the corner between them; those are loaded, not drawn,
+ *  ready for the next shift. The Preview's player is the camera: the eye walking or flying, the pivot when orbiting.
+ *  `tick` watches it while the cells pill says 'game' (the default), and the ring counts 0..3 load a fixed square about
+ *  the chosen cell as before. */
+const GameStream={
+  CELL:8192, HOLD:5120, NEAR:2048,
+  /** The player's offset from the middle of centre cell (cx, cy), world units. */
+  local(cx,cy,wx,wy){ return [wx-cx*this.CELL-this.CELL/2, wy-cy*this.CELL-this.CELL/2]; },
+  /** The new centre {x, y} once (wx, wy) is 1024 units into a neighbour of (cx, cy), else null. */
+  recentre(cx,cy,wx,wy){
+    const [lx,ly]=this.local(cx,cy,wx,wy);
+    if(Math.abs(lx)<this.HOLD && Math.abs(ly)<this.HOLD) return null;
+    return {x:Math.floor(wx/this.CELL), y:Math.floor(wy/this.CELL)};
+  },
+  /** The ring mask: 1 south, 2 north, 4 west, 8 east, then the corners south-west 0x10, south-east 0x20, north-west
+   *  0x40, north-east 0x80 (which corner bit is which is not in the note; the cells they ask for are). */
+  mask(cx,cy,wx,wy){
+    const [lx,ly]=this.local(cx,cy,wx,wy), N=this.NEAR;
+    const s=ly<-N, n=ly>N, w=lx<-N, e=lx>N;
+    return (s?1:0)|(n?2:0)|(w?4:0)|(e?8:0)|(s&&w?0x10:0)|(s&&e?0x20:0)|(n&&w?0x40:0)|(n&&e?0x80:0);
+  },
+  /** The outer-ring cells of the 5x5 about (cx, cy) that `mask` asks for, as load targets. */
+  ring(cx,cy,mask){
+    const out=[], add=(dx,dy)=>out.push({kind:'ext', x:cx+dx, y:cy+dy});
+    for(let d=-1; d<=1; d++){
+      if(mask&1) add(d,-2);
+      if(mask&2) add(d,2);
+      if(mask&4) add(-2,d);
+      if(mask&8) add(2,d);
+    }
+    if(mask&0x10) add(-2,-2);
+    if(mask&0x20) add(2,-2);
+    if(mask&0x40) add(-2,2);
+    if(mask&0x80) add(2,2);
+    return out;
+  },
+  /** Where the Preview's player stands, in world units: the eye when walking or flying, the pivot when orbiting. */
+  player(R, origin){
+    if(!R || !R.cam || !origin) return null;
+    const p=(R.nav==='wasd' && R.fly && R.fly.pos)? R.fly.pos : [R.cam.tx, R.cam.ty];
+    const wx=+p[0]+origin[0], wy=+p[1]+origin[1];
+    return (isFinite(wx) && isFinite(wy))? [wx,wy] : null;
+  },
+  /** The ring cells asked for last, for the stats and the tests: {key, mask, cells}. */
+  last:null,
+  /** One look at the player: a recentre loads the new 3x3 (the camera stays where it is), and a changed ring mask
+   *  loads the ring's cells into the cell cache. Only for an exterior scene built for the chosen cell. */
+  tick(){
+    if(App.mode!=='cell' || App.showAdjacent!=='game' || !App.R || App.inspect) return null;   // the mesh editor's camera is about a mesh
+    const sc=App._scene, sel=App.cellSel;
+    if(!sc || !sc.centre || sc.centre.kind==='int' || !sel || sel.kind!=='ext') return null;
+    const cx=sc.centre.gx, cy=sc.centre.gy;
+    if(cx!==sel.x || cy!==sel.y) return null;            // a load is on its way
+    const at=this.player(App.R, sc.origin); if(!at) return null;
+    const to=this.recentre(cx,cy,at[0],at[1]);
+    if(to){
+      const named=GameData.grid? GameData.grid.get(to.x+','+to.y) : null;
+      App.cellSel={kind:'ext', x:to.x, y:to.y, name:named? named.name : '',
+                   label:(named&&named.name? named.name+'  ' : '')+'('+to.x+', '+to.y+')'};
+      App._streamStep={key:to.x+','+to.y};
+      App._histVia={via:'arrow'};
+      if(typeof syncCellButton==='function') syncCellButton();
+      schedulePreview();
+      return {recentre:to};
+    }
+    const mask=this.mask(cx,cy,at[0],at[1]), key=cx+','+cy+'|'+mask;
+    if(this.last && this.last.key===key) return null;
+    const cells=this.ring(cx,cy,mask);
+    this.last={key, mask, cells};
+    for(const t of cells) CellData.loadCell(t).catch(()=>{});
+    return {mask, cells};
+  },
+  _timer:0,
+  start(){ if(!this._timer && typeof setInterval==='function') this._timer=setInterval(()=>{ try{ this.tick(); }catch(e){} }, 400); },
+};
 
 function cellLabel(t){
   t = t || App.cellSel;
@@ -2846,6 +2948,35 @@ function previewDrawWeapon(key, on){
   return WgAnimPool.adopt(key, spec && WgAnimPool.covers(base, spec)? spec : null);
 }
 
+/** Wraithguard: an NPC's eye blink (Morrowind.exe FUN_00470780, run at the end of every actor's animation update;
+ *  cs-ghidra/r44_anim.md 1g). The game drives the face's blink morph by a clock of its own: the open eye is held for
+ *  a random pause, rand % 300 x 0.01 + 2.0 seconds (2.0 to 4.99), then the blink plays through, and the clock goes
+ *  back to the open eye for the next pause. The note reads it at medium to low confidence, and the three times it
+ *  holds (+0x2f8, +0x300, +0x304) were not tied to the controller's keys: here the open eye is the morph
+ *  controller's start, the blink runs to its stop at the controller's frequency, then the start again. (A mode above
+ *  0, +0x2ec, sits at a fraction for expressions: nothing in the Preview sets one.) Only an adopted live NPC's own
+ *  parts take it (`WgAnimPool.ownPart`); any other morph loops as its file has it (10_preview.js `ctrlTime`). */
+const WgBlink={
+  on:true,
+  /** The open eye's pause in seconds: the game's rand() % 300 x 0.01 + 2.0 (`rand`: [0, 1), else Math.random). */
+  pause(rand){ return (Math.floor((rand||Math.random)()*32768)%300)*0.01+2.0; },
+  /** A copy of a morph controller with a blink clock of its own. */
+  attach(mo, rand){ return Object.assign({}, mo, {blink:{until:null, from:null, rand:rand||null}}); },
+  /** The controller's time at `secs` (10_preview.js `ctrlTime` asks it for a controller with `blink`). */
+  time(c, secs){
+    const b=c.blink, start=+c.start||0, stop=+c.stop||0, f=c.freq==null? 1 : +c.freq;
+    if(b.until==null) b.until=secs+this.pause(b.rand);
+    if(b.from==null){
+      if(secs<b.until) return start;
+      b.from=b.until;
+    }
+    const t=start+Math.max(0, secs-b.from)*f;
+    if(t<stop && stop>start) return t;
+    b.from=null; b.until=secs+this.pause(b.rand);
+    return start;
+  },
+};
+
 /** Wraithguard: an actor's animation groups switched in place (cs-ghidra/r37.md 5). Every group used
  *  to be a mesh of its own built by the engine - a walk, a run, a script's group, each rate of each -
  *  seconds each, so a town's actors waited for theirs, or glided in their idle. The renderer needs
@@ -2925,9 +3056,11 @@ const WgAnimPool={
     return out;
   },
   /** A part with links of its own over the shared geometry (as `phasedPart` gives a herd's bin its clock). */
-  ownPart(part){
+  ownPart(part, npc){
     const q=Object.create(part);
     if(part.morph) q._gpu=null;
+    // An NPC's face morph on the game's blink clock (`WgBlink`), its own for each actor.
+    if(part.morph && npc && WgBlink.on) q.morph=WgBlink.attach(part.morph);
     q._skinAt=undefined; q._skinPos=null; q._skinNrm=null; q._skinTex=null; q._skinGpu=false; q._phased=null; q._blend=null;
     q._animShift=0; q._animSpeed=1;
     const copy=x=>Object.assign({}, x);
@@ -2956,7 +3089,7 @@ const WgAnimPool={
       // A group the pool does not have plays on from its built mesh; the actor is adopted at its next change.
       if(spec && !this.covers(L.base, spec)) return false;
       ++L.ask;   // a build still on its way for this actor is not wanted any more
-      const old=L.batches, add=liveBatches(L, info.parts.map(p=>this.ownPart(p)));
+      const old=L.batches, npc=String(L.base).startsWith(NPC_MESH_PREFIX), add=liveBatches(L, info.parts.map(p=>this.ownPart(p, npc)));
       if((spec||null)!==(was||null) && typeof WgAnimBlend==='object'){
         WgAnimBlend.begin(old, add, was, spec||null, L.base, (App.R && App.R._uvSecs)||0);
         WgAnimBlend.load([L.base]);
@@ -3574,9 +3707,11 @@ function bindCellMode(){
     syncCellButton();
     schedulePreview();
   };
+  GameStream.start();
   /* Wraithguard: the rings in their pill and in Preview, Cell - either sets them, both show it. */
   { const a=$('#pvAdjacent'), b=$('#pvAdjacentRow');
-    const set=v=>{ App.showAdjacent=+v||0; for(const s of [a,b]) if(s) s.value=String(App.showAdjacent); schedulePreview(); };
+    const set=v=>{ App.showAdjacent=adjacentSetting(v==='game'? v : +v||0); GameStream.last=null;
+                   for(const s of [a,b]) if(s) s.value=String(App.showAdjacent); schedulePreview(); };
     if(a) a.onchange=e=>set(e.target.value);
     if(b) b.onchange=e=>set(e.target.value); }
   /* Round 16b: a new cap means the textures on the GPU are the wrong size, so they and

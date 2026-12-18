@@ -305,34 +305,14 @@ impl CellHeader {
     pub fn of(cell: &types::Cell, rec: &raw::Record) -> CellHeader {
         let block = cell_block(rec);
         let flags = cell.data.flags;
-        /* The water, as it was always read: `WHGT` wins where a file somehow has both,
-        being the newer spelling and the one exports write, and `INTV` counts only for
-        an interior, because an exterior carrying one must not be read as a room with
-        water. The typed `water_height` is whichever spelling came last, so it is the
-        answer whenever `WHGT` is that one; the `WHGT` a later `INTV` overwrote is read
-        back from its own four bytes, which the model has already checked. */
-        let mut last_whgt: Option<&raw::Sub> = None;
-        let mut whgt_last = false;
-        let mut intv = false;
-        for s in block {
-            match &s.tag {
-                b"WHGT" => {
-                    last_whgt = Some(s);
-                    whgt_last = true;
-                }
-                b"INTV" => {
-                    intv = true;
-                    whgt_last = false;
-                }
-                _ => {}
-            }
-        }
-        let water = match last_whgt {
-            Some(_) if whgt_last => cell.water_height,
-            Some(s) => Reader::new(&s.data).f32().ok(),
-            None if intv && is_interior(flags) => cell.water_height,
-            None => None,
-        };
+        /* Wraithguard (0039): the water level as Morrowind.exe reads it (0x4dcbb0,
+        `cs-ghidra/r44_cells.md` 1.2 and 3): `WHGT` (a float) and the older `INTV` (an
+        integer) are one field, and the last of them read wins; and only a plain interior
+        has one. For an exterior or a cell that behaves like one (0x80) the game keeps its
+        region in that slot and its water is at 0. The typed `water_height` is whichever
+        spelling came last. */
+        let stated = block.iter().any(|s| matches!(&s.tag, b"WHGT" | b"INTV"));
+        let water = if stated && is_interior(flags) && !is_quasi_exterior(flags) { cell.water_height } else { None };
         CellHeader {
             name: cell.name.clone(),
             flags,

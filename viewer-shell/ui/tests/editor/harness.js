@@ -217,7 +217,7 @@ function page(opts = {}) {
           editor_cell_refs_bytes:['editor_cell_refs', r=>r && Array.isArray(r.rows) && [
             ['meta','ss',[[r.name||'', r.refCell||'']]],
             ['plugins','s',(r.plugins||[]).map(p=>[p])],
-            ['rows','sssdddss',r.rows.map(x=>{ const p=x[3]||[0,0,0]; return [x[0]||'', x[1]||'', x[2]||'', +p[0]||0, +p[1]||0, +p[2]||0, x[4]||'', x[5]||'']; })]]],
+            ['rows','sssdddssu',r.rows.map(x=>{ const p=x[3]||[0,0,0]; return [x[0]||'', x[1]||'', x[2]||'', +p[0]||0, +p[1]||0, +p[2]||0, x[4]||'', x[5]||'', x[6]? 1 : 0]; })]]],
         };
         if(lists[c]){
           const tables=lists[c][1](await __engine(lists[c][0],a||{}));

@@ -9,7 +9,12 @@
      levitate fMinFlySpeed + (Speed + Levitate)% of (fMaxFlySpeed - fMinFlySpeed); the jump
      fJumpAcrobaticsBase + (Acrobatics up to 50 / 15) ^ fJumpAcroMultiplier, 3 x
      fJumpAcroMultiplier a point past 50, 64 a point of Jump, by the encumbrance, the run and
-     fatigue terms, then (x + gravity) / 3; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
+     fatigue terms, then (x - G) / 3 with G the world's gravity, -627.2 (the exe's G at
+     [[world+0x5c]+0xc] is unresolved, cs-ghidra/r45_magic.md 5.2: taking it as the gravity is the
+     inference OpenMW's (x + 627.2) / 3 agrees with); in the air the move is fJumpMoveBase +
+     Acrobatics% of fJumpMoveMult of it, at most all (5.1); a fall past fFallDamageDistanceMin
+     costs health by the exe's fall rule (`fall`, 5.3); Slow Fall takes 0.5 x its magnitude% off
+     gravity; Water Walking stands on the water; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
      it scales is an inference: medium confidence, r16.md 5c). The
      stats are sliders (whole numbers, 0-255), a preset, or a save's player (`walk_player_from_save`).
    - It collides with the objects' collision shapes (`collision_bundle`): a mesh's
@@ -30,9 +35,9 @@
    GPL-2.0 as part of this page.
    ===================================================================================== */
 const WgWalk={
-  st:{speed:50, athletics:30, acrobatics:30, encumbrance:0, fatigue:100, levitate:0, jump:0, swiftSwim:0,
-      levOn:false, feet:'bare', footVol:20, collide:true},
-  KEEP:['speed','athletics','acrobatics','encumbrance','fatigue','levitate','jump','swiftSwim','levOn','feet','footVol','collide'],
+  st:{speed:50, athletics:30, acrobatics:30, encumbrance:0, fatigue:100, levitate:0, jump:0, swiftSwim:0, slowFall:0,
+      waterWalking:0, levOn:false, feet:'bare', footVol:20, collide:true},
+  KEEP:['speed','athletics','acrobatics','encumbrance','fatigue','levitate','jump','swiftSwim','slowFall','waterWalking','levOn','feet','footVol','collide'],
   STATS:[['speed','Speed','The attribute: walking, running and levitating speed'],
     ['athletics','Athletics','The skill: running and swimming speed'],
     ['acrobatics','Acrobatics','The skill: how high the body jumps'],
@@ -40,7 +45,9 @@ const WgWalk={
     ['fatigue','Fatigue %','How rested the body is: a tired body jumps lower'],
     ['levitate','Levitate','The effect\'s magnitude (L turns levitation on and off)'],
     ['jump','Jump','The effect\'s magnitude: 64 units of jump a point'],
-    ['swiftSwim','Swift Swim','The effect\'s magnitude: a percent faster in water']],
+    ['swiftSwim','Swift Swim','The effect\'s magnitude: a percent faster in water'],
+    ['slowFall','Slow Fall','The effect\'s magnitude: gravity less half of it in percent (200 floats)'],
+    ['waterWalking','Water Walking','The effect (1 on, 0 off): the body stands on the water']],
   PRESETS:{
     fresh:{label:'A new character', speed:40, athletics:5, acrobatics:5},
     trained:{label:'Athletics and Acrobatics as majors', speed:50, athletics:30, acrobatics:30},
@@ -54,7 +61,10 @@ const WgWalk={
   GM:{fMinWalkSpeed:150, fMaxWalkSpeed:300, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5, fEncumberedMoveEffect:0.75,
       fSneakSpeedMultiplier:0.5, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
       fMaxFlySpeed:300, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
-      fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5},
+      fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5,
+      // The air and the fall (cs-ghidra/r45_magic.md 5.1, 5.3), the exe's own defaults.
+      fJumpMoveBase:0.5, fJumpMoveMult:0.5, fFallDamageDistanceMin:300, fFallDistanceBase:0, fFallDistanceMult:0.1,
+      fFallAcroBase:0.25, fFallAcroMult:0.01},
   GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/r26.md 8); 64 units to the meter
   TERMINAL_FALL:4005.5,   // units/s: the game clamps fall velocity z here (physics settings +0x18; cs-ghidra/r28.md 3), reached after 6.39 s
   BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
@@ -101,7 +111,11 @@ const WgWalk={
   },
   g(k){ const m=this.gm||this.GM; return +(m[k]!=null? m[k] : this.GM[k]); },
 
-  levitating(){ return !!(this.st.levOn && this.st.levitate>0); },
+  /** A magnitude of the body: its slider, plus what the player's running effects add (93_wg_magic.js: a Levitate,
+   *  Jump, Swift Swim, Slow Fall or Water Walking cast on the player in a fight). */
+  eff(k){ return (+this.st[k]||0)+(typeof WgMagic==='object' && typeof WgScripts==='object' && WgScripts.actors? WgMagic.mag(WgScripts.actors.get('player'), k) : 0); },
+  levitating(){ return !!(this.st.levOn && this.st.levitate>0) || (typeof WgMagic==='object' && this.eff('levitate')>(+this.st.levitate||0)); },
+  waterWalking(){ return this.eff('waterWalking')>0; },
   setLevitate(on){
     this.st.levOn=!!on;
     if(on && !(this.st.levitate>0)) this.st.levitate=10;
@@ -122,25 +136,47 @@ const WgWalk={
     const s=this.st, g=k=>this.g(k);
     const enc=Math.max(0, +s.encumbrance||0)/100, fat=Math.max(0, Math.min(100, +s.fatigue))/100;
     const speed=+s.speed||0, ath=+s.athletics||0, acro=+s.acrobatics||0;
-    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity:this.GRAVITY, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
+    // Slow Fall (r45_magic.md 2, row 11): each frame's fall speed gain x (1 - 0.5 x magnitude / 100); past 200 the
+    // Preview holds it at 0 (the game's sign past that was not traced).
+    const gravity=this.GRAVITY*Math.max(0, 1-0.005*this.eff('slowFall'));
+    // In the air the move is scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100) (r45_magic.md 5.1).
+    const air=Math.min(1, g('fJumpMoveBase')+g('fJumpMoveMult')*acro/100);
+    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
     let walk=g('fMinWalkSpeed')+0.01*speed*(g('fMaxWalkSpeed')-g('fMinWalkSpeed'));
     walk=Math.max(0, walk*(1-g('fEncumberedMoveEffect')*enc));
     const run=walk*(0.01*ath*g('fAthleticsRunBonus')+g('fBaseRunMultiplier'));
     const sneak=walk*g('fSneakSpeedMultiplier');
-    const swimMult=(1+0.01*(+s.swiftSwim||0))*(g('fSwimRunBase')+0.01*ath*g('fSwimRunAthleticsMult'));
-    let fly=g('fMinFlySpeed')+0.01*(speed+(+s.levitate||0))*(g('fMaxFlySpeed')-g('fMinFlySpeed'));
+    const swimMult=(1+0.01*this.eff('swiftSwim'))*(g('fSwimRunBase')+0.01*ath*g('fSwimRunAthleticsMult'));
+    let fly=g('fMinFlySpeed')+0.01*(speed+this.eff('levitate'))*(g('fMaxFlySpeed')-g('fMinFlySpeed'));
     fly=Math.max(0, fly*(1-g('fEncumberedMoveEffect')*enc));
     const a=Math.min(acro, 50), b=Math.max(0, acro-50);
     let x=g('fJumpAcrobaticsBase')+Math.pow(Math.max(0, a)/15, g('fJumpAcroMultiplier'));
     x+=3*b*g('fJumpAcroMultiplier');
-    x+=(+s.jump||0)*64;
+    x+=this.eff('jump')*64;
     x*=g('fJumpEncumbranceBase')+g('fJumpEncumbranceMultiplier')*(1-enc);
-    x*=g('fFatigueBase')-g('fFatigueMult')*(1-fat);
+    x*=this.fatigueTerm();
+    // (v - G) / 3, G = -627.2 (see the head of this file): the world's own gravity, not Slow Fall's.
     const jumpWalk=(x+this.GRAVITY)/3;
     x=(x*g('fJumpRunMultiplier')+this.GRAVITY)/3;   // running (the game's default stance)
-    return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity:this.GRAVITY, terminal:this.TERMINAL_FALL,
+    return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity, air, terminal:this.TERMINAL_FALL,
       swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
   },
+
+  /** fatigueTerm: max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
+  fatigueTerm(){ return Math.max(0, this.g('fFatigueBase')-this.g('fFatigueMult')*(1-Math.max(0, Math.min(100, +this.st.fatigue))/100)); },
+  /** A landing after a fall of `fall` units (the exe's 0x5295d0, cs-ghidra/r45_magic.md 5.3): from the height where the
+   *  body left the ground, not the top of a jump; none into water. Past fFallDamageDistanceMin (300): d = fall - 300 -
+   *  1.5 x Acrobatics - Jump, at least 0; damage = (fFallDistanceBase + fFallDistanceMult x d) x (fFallAcroBase +
+   *  fFallAcroMult x (100 - Acrobatics)); health lost = damage x (1 - 0.25 x fatigueTerm) when damage is above 0; knocked
+   *  down when Acrobatics x fatigueTerm is under the damage. Null for a fall that does nothing. */
+  fall(fall, wet){
+    if(wet || !(fall>this.g('fFallDamageDistanceMin'))) return null;
+    const A=+this.st.acrobatics||0, ft=this.fatigueTerm();
+    const d=Math.max(0, fall-this.g('fFallDamageDistanceMin')-1.5*A-this.eff('jump'));
+    const dmg=(this.g('fFallDistanceBase')+this.g('fFallDistanceMult')*d)*(this.g('fFallAcroBase')+this.g('fFallAcroMult')*(100-A));
+    return {fall, d, damage:dmg, health:dmg>0? dmg*(1-0.25*ft) : 0, down:A*ft<dmg};
+  },
+  lastFall:null,
 
   /* ---- collision --------------------------------------------------------------------- */
 
@@ -340,9 +376,13 @@ const WgWalk={
       : (this.FEET[this.st.feet]||this.FEET.bare)[side];
     this.play(id, o.sneak? 0.5 : 1);
   },
-  /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water. */
-  land(speed, wet){
+  /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water; `fall`, how far below where it left the
+   *  ground it landed: the fall's cost (`fall`) said and kept for the panel. */
+  land(speed, wet, fall){
     if(speed>150) this.play(wet? 'DefaultLandWater' : 'DefaultLand', Math.min(1, speed/600));
+    const f=this.fall(fall, wet); if(!f) return;
+    this.lastFall=f;
+    if(f.health>0 || f.down){ if(typeof toast==='function') toast('Fell '+Math.round(f.fall)+' units: '+(Math.round(f.health*10)/10)+' health'+(f.down? ', knocked down' : ''), 'warn', 2500); this.hint(); }
   },
   async play(id, gain){
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
@@ -387,7 +427,7 @@ const WgWalk={
       ' ', wgEl('button', {class:'btn sm', id:'wgWalkSave', title:'The player\'s Speed, Athletics, Acrobatics and fatigue from an OpenMW save'}, 'From a save…')))];
     for(const [k, label, tip] of this.STATS){
       const pct=k==='encumbrance' || k==='fatigue';
-      const max=k==='encumbrance'? 110 : k==='fatigue'? 100 : 255;
+      const max=k==='encumbrance'? 110 : k==='fatigue'? 100 : k==='waterWalking'? 1 : 255;
       const v=pct? Math.round(+s[k]||0) : whole(s[k]);
       s[k]=v;
       rows.push(wgEl('div', {class:'row'}, wgEl('label', {title:tip}, label), wgEl('div', {class:'ctl'}, wgEl('div', {class:'rng'},
@@ -404,7 +444,8 @@ const WgWalk={
       wgEl('button', {class:'btn sm'+(s.collide? ' pri' : ''), id:'wgWalkCol', title:'Collide with the objects\' collision shapes, as the game does; off, with what is drawn'}, 'Collision shapes')));
     const n=v=>Math.round(v);
     rows.push(wgEl('div', {class:'hint'}, 'Walk '+n(sp.walk)+' · run '+n(sp.run)+' · sneak '+n(sp.sneak)+' · swim '+n(sp.swimWalk)+'/'+n(sp.swimRun)+
-      ' · levitate '+n(sp.fly)+' units a second · jump '+n(sp.jump*sp.jump/(2*sp.gravity))+' units high. '+
+      ' · levitate '+n(sp.fly)+' units a second · jump '+n(sp.jump*sp.jump/(2*Math.max(1, sp.gravity)))+' units high. '+
+      (this.lastFall? 'Last fall '+n(this.lastFall.fall)+' units: '+(Math.round(this.lastFall.health*10)/10)+' health'+(this.lastFall.down? ', knocked down' : '')+'. ' : '')+
       'Shift walks, Ctrl sneaks, Space jumps, L levitates; in water or levitating, W goes where you look, E up, Q down.'+
       (this._world? ' Colliding with '+this._world.count.toLocaleString()+' triangles nearby.' : '')));
     wgSet(box, rows);

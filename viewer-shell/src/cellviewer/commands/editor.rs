@@ -413,8 +413,8 @@ pub(super) fn editor_ref_names(keys: Vec<String>, state: State) -> Result<tauri:
 
 /// The Cell View's object list for one cell (`x,y`, or `int:<name>`) - every reference not
 /// deleted, sorted by id - as bytes (`WGTB`): `meta` (`ss`: name, refCell, one row),
-/// `plugins` (`s`) and `rows` (`sssdddss`: key, id, tag, x, y, z, plugin, owner; the position
-/// to a tenth). `key` is the viewport's reference key, `plugin` the file whose version of it
+/// `plugins` (`s`) and `rows` (`sssdddssu`: key, id, tag, x, y, z, plugin, owner, flags; the
+/// position to a tenth; flags bit 0: the reference starts disabled, its `ZNAM`). `key` is the viewport's reference key, `plugin` the file whose version of it
 /// wins.
 /// The JSON command of the same list was retired 2026-11-17 (Static): the bytes are the one way.
 #[tauri::command(async)]
@@ -438,6 +438,8 @@ pub(super) struct RefRow {
     pub(super) pos: [f32; 3],
     pub(super) plugin: String,
     pub(super) owner: String,
+    /// The Construction Set's "initially disabled" (its `ZNAM`, `cs-ghidra/r41_cs.md` 2).
+    pub(super) disabled: bool,
 }
 
 pub(super) fn pack_cell_refs(c: &CellRefs) -> Vec<u8> {
@@ -449,9 +451,9 @@ pub(super) fn pack_cell_refs(c: &CellRefs) -> Vec<u8> {
     for p in &c.plugins {
         t.s(p);
     }
-    t.table("rows", "sssdddss", c.rows.len());
+    t.table("rows", "sssdddssu", c.rows.len());
     for r in &c.rows {
-        t.s(&r.key).s(&r.id).s(&r.tag).d(tenth(r.pos[0])).d(tenth(r.pos[1])).d(tenth(r.pos[2])).s(&r.plugin).s(&r.owner);
+        t.s(&r.key).s(&r.id).s(&r.tag).d(tenth(r.pos[0])).d(tenth(r.pos[1])).d(tenth(r.pos[2])).s(&r.plugin).s(&r.owner).u(r.disabled as u64);
     }
     t.done()
 }
@@ -527,6 +529,7 @@ pub(super) fn cell_refs_of(w: &viewcore::world::World, cell: &str) -> Result<Cel
             pos: [r.pos[0], r.pos[1], r.pos[2]],
             plugin: plugin_name(w, usize::try_from(r.plugin).ok()).to_string(),
             owner: owner_of(r),
+            disabled: r.disabled,
         })
         .collect();
     let plugins: Vec<String> = by.iter().map(|&i| plugin_name(w, Some(i as usize)).to_string()).collect();

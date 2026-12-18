@@ -167,7 +167,7 @@ Object.assign(WgEditor, {
       const key=this.pendingKey(fresh);
       r={refCell:key, plugins:null, name:fresh.label, rows:(this.liveNew.get(key.toLowerCase())||[])
         .filter(a=>a.fields && !a.fields.deleted)
-        .map(a=>['new:'+a.uid, a.fields.id||'', a.tag||'', (a.fields.translation||[0,0,0]).slice(), '(this patch)', ''])};
+        .map(a=>['new:'+a.uid, a.fields.id||'', a.tag||'', (a.fields.translation||[0,0,0]).slice(), '(this patch)', '', !!a.fields.disabled])};
     }
     else try{ r=await listCellRefs(cell); }
     catch(e){ if(mine===this._refsN) wgHint(box, String(e.message||e)); return; }
@@ -176,10 +176,14 @@ Object.assign(WgEditor, {
     const refCell=r.refCell||'', cellPlugins=r.plugins||null;
     const nm=this.part('edCellName'); if(nm) nm.textContent=(r.name||cell)+' - '+this.refs.length+' references';
     // The Construction Set's columns, Ownership among them (an NPC, or a faction and rank).
+    // An initially disabled reference (its ZNAM, cs-ghidra/r41_cs.md 2) is greyed and says so:
+    // the game does not draw it until a script enables it.
     const refRows=this.refs.map((x,i)=>{
       const ic=this.ICONS[x[2]]||'';
-      return wgEl('tr', {'data-i':i},
-        wgEl('td', null, ic? wgEl('span', {class:'edIco'}, ic) : null, x[1]), wgEl('td', null, this.NAMES[x[2]]||x[2]),
+      return wgEl('tr', {'data-i':i, class:x[6]? 'edRefOff' : null},
+        wgEl('td', null, ic? wgEl('span', {class:'edIco'}, ic) : null, x[1],
+          x[6]? wgEl('span', {class:'from', title:'Initially disabled: the game does not draw it until a script enables it'}, ' (disabled)') : null),
+        wgEl('td', null, this.NAMES[x[2]]||x[2]),
         wgEl('td', {title:x[5]||''}, x[5]||''), wgEl('td', {class:'from'}, x[4]));
     });
     wgSet(box, wgEl('table', {class:'edT'},
@@ -188,7 +192,7 @@ Object.assign(WgEditor, {
     WgUI.sizeColumns(box.querySelector('table'), 'refs4');
     box.querySelectorAll('tr[data-i]').forEach(tr=>{
       const x=this.refs[+tr.dataset.i];
-      tr.title='Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)';
+      tr.title=(x[6]? 'Initially disabled. ' : '')+'Double-click: go to it in the render window. Right-click: edit this reference (Shift: its base record)';
       tr.ondblclick=()=>this.goToRef(cell, x);
       tr.oncontextmenu=e=>{
         e.preventDefault();

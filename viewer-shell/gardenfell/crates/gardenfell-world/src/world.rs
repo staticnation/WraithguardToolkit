@@ -158,6 +158,12 @@ pub struct LoadOpts {
     /// Wraithguard (0026): the `.kf` a mesh's hull is posed from, chosen by the embedder
     /// (`None`, the default: [`kf_beside`], the mesh's own, as before). See [`PoseKf`].
     pub pose_kf: Option<PoseKf>,
+    /// Wraithguard (0038): how a later plugin's record finds the reference it edits. True
+    /// (the game's reader, Morrowind.exe 0x4dcbb0): only among the references of the cell
+    /// being loaded, by its full id and then by the low 24 bits of its number alone, so a
+    /// plugin's own new reference whose number equals a master reference's in the same cell
+    /// takes that reference over ([`in_cell`]). False (OpenMW): by the full id only.
+    pub ref_low_index: bool,
 }
 
 /// Wraithguard (0026): `(vfs, mesh, biped) -> the .kf to pose the mesh's hull with`. `biped` is
@@ -176,7 +182,7 @@ impl std::fmt::Debug for PoseKf {
 
 impl Default for LoadOpts {
     fn default() -> Self {
-        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None }
+        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None, ref_low_index: true }
     }
 }
 
@@ -185,7 +191,8 @@ impl LoadOpts {
     /// which reads a mismatched MVRF positionally; anything else is the game's own reader
     /// (round 18gf, backend-plan D2). The front ends start from this and set the rest.
     pub fn for_order_file(order_file: &Path) -> LoadOpts {
-        LoadOpts { mvrf_strict: !crate::paths::is_openmw_cfg(order_file), ..Default::default() }
+        let game = !crate::paths::is_openmw_cfg(order_file);
+        LoadOpts { mvrf_strict: game, ref_low_index: game, ..Default::default() }
     }
 }
 
@@ -350,6 +357,41 @@ fn apply_edits(cells: &mut HashMap<(i32, i32), Cell>, stats: &mut LoadStats, edi
                 stats.refs_merged += 1;
             }
         }
+    }
+}
+
+/// Wraithguard (0038): the references of a cell by the low 24 bits of their number, before a
+/// plugin's record for the cell is merged: the first plugin's where two share them, and none
+/// that a move put here (the game carries moves out only after every plugin is read, so they
+/// are not in the cell's lists yet, `cs-ghidra/r44_cells.md` 2.2). Empty unless `on`.
+fn by_low_index(refs: &HashMap<RefNum, CellRef>, where_is: &HashMap<RefNum, Where>, here: &Where, on: bool) -> HashMap<u32, RefNum> {
+    let mut low: HashMap<u32, RefNum> = HashMap::new();
+    if !on {
+        return low;
+    }
+    for k in refs.keys().filter(|k| where_is.get(k) != Some(here)) {
+        let e = low.entry(k.index & 0x00ff_ffff).or_insert(*k);
+        if k.content_file < e.content_file {
+            *e = *k;
+        }
+    }
+    low
+}
+
+/// Wraithguard (0038): the reference a plugin's record edits, as Morrowind.exe finds it
+/// (0x4dcbb0 and 0x4dd6a0, `cs-ghidra/r44_cells.md` 2.2): in the cell being loaded only,
+/// by its full id, and failing that by the low 24 bits of its number alone (`low`, from
+/// [`by_low_index`]). So a plugin's own new reference (master byte 0) whose number equals a
+/// master's reference in the same cell edits that reference rather than adding one, and a
+/// record for a master's reference that is not in this cell edits the one here with the
+/// same number. Unchanged when nothing matches, or when `low` is empty (OpenMW).
+fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, num: RefNum) -> RefNum {
+    if low.is_empty() || refs.contains_key(&num) {
+        return num;
+    }
+    match low.get(&(num.index & 0x00ff_ffff)) {
+        Some(k) if refs.contains_key(k) => *k,
+        _ => num,
     }
 }
 
@@ -1308,6 +1350,9 @@ pub struct LoadStats {
     /// Round 18gf: moves dropped because the MVRF named another reference than the FRMR
     /// that followed, under `LoadOpts::mvrf_strict`. The reference stays where it was.
     pub refs_move_dropped: usize,
+    /// Wraithguard (0038): records that found the reference they edit by the low 24 bits of
+    /// its number, another plugin's reference in the same cell ([`in_cell`]).
+    pub refs_low_index: usize,
     /// Round 18gf: references taken out of the cell a *previous* move had put them in,
     /// because a later plugin moved them again or placed them somewhere else.
     pub refs_relocated: usize,
@@ -1961,8 +2006,18 @@ impl World {
                     if let Some(level) = rc.water {
                         room_levels.insert(key.clone(), (level, pi));
                     }
+                    /* Wraithguard (0039): a room that behaves like an exterior (0x80) has the
+                       sea's water, as Morrowind.exe gives it: the loader forces its water bit
+                       on, its level is 0 whatever WHGT or INTV say (the reader reads them for a
+                       plain interior only, patch 0039 in `CellHeader::of`), and a record that
+                       makes a room behave like an exterior resets the level it had to 0
+                       (0x4bd670, `cs-ghidra/r44_cells.md` 1.2 and 3). */
+                    let quasi = crate::esp::is_quasi_exterior(rc.flags);
+                    if quasi {
+                        room_levels.remove(&key);
+                    }
                     let stated = room_levels.get(&key).copied();
-                    room.water = if rc.flags & 0x02 != 0 {
+                    room.water = if rc.flags & 0x02 != 0 || quasi {
                         Some(stated.map(|(z, _)| z).unwrap_or(0.0))
                     } else {
                         None
@@ -1984,8 +2039,15 @@ impl World {
                     let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
                     let here = Where::Int(key.clone());
                     let mut evict: Vec<(RefNum, Where)> = Vec::new();
+                    // Wraithguard (0038): the room's references, for a record that names one by its number alone.
+                    let low = by_low_index(&room.refs, &where_is, &here, opts.ref_low_index && !room.refs.is_empty());
                     for mut r in rc.refs {
                         r.plugin = pi as i32;
+                        let num = in_cell(&room.refs, &low, r.num);
+                        if num != r.num {
+                            w.stats.refs_low_index += 1;
+                            r.num = num;
+                        }
                         // Every version of the reference, and its placement in each.
                         RefHistory::supplied(&mut w.history.refs, &r, pi);
                         if drop_mismatched_move(&mut r, opts) {
@@ -2113,11 +2175,18 @@ impl World {
                 let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
                 let here = Where::Ext(rc.grid);
                 let mut evict: Vec<(RefNum, Where)> = Vec::new();
+                // Wraithguard (0038): the cell's references, for a record that names one by its number alone.
+                let low = by_low_index(&cell.refs, &where_is, &here, opts.ref_low_index && !cell.refs.is_empty());
                 for mut r in rc.refs {
                     // Which plugin the surviving reference came from. Recorded here
                     // because this is the only place that knows both the reference and
                     // where its plugin sits in the order.
                     r.plugin = pi as i32;
+                    let num = in_cell(&cell.refs, &low, r.num);
+                    if num != r.num {
+                        w.stats.refs_low_index += 1;
+                        r.num = num;
+                    }
                     // Every version of the reference, and its placement in each.
                     n_refs += 1;
                     let sample = n_refs & 63 == 0;

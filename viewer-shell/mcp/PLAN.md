@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects', Merge Lands' and the export's options, land metadata, many placed objects at once; what is left is the list at the end |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -102,7 +102,8 @@ snapshot, scans and tasks.
   `WRAITHGUARD_MCP_NOW` fixes the clock for the tests, as `WRAITHGUARD_CLI_NOW` does for the CLI's.
 - Left out on purpose: `--sort-data-paths` (data= ordering), a Morrowind.ini's "restore dates",
   disabled plugins/data, Merge Lands' fork config, cell-ignore lists and seam repair, and Merge
-  objects' filters and patch switches. Each is an argument away; see below.
+  objects' filters and patch switches. Each is an argument away; see below. (Since then: restore
+  dates is `restore_plugin_dates`, G-06, and Merge objects' filters and switches are G-13.)
 - Checked for real on 2026-12-17, on a cloud machine with the program's Linux libraries: the whole
   workspace builds, program side included. The server ran as a stdio server against the fixtures
   (`ui/tests/fixture`, `tests/ingame`, `tests/fixtures/mwedit`, two data folders sharing a mesh,
@@ -280,6 +281,132 @@ snapshot, scans and tasks.
   that never read it: only the default names, or a plugin whose header says Merge objects made it,
   are written over. The token covers every option.
 
+- G-14: `merge_lands` takes what the Land page and the CLI's `--merge-*` flags have: `ignore_plugins`
+  (file names, instead of the fork's default list), `cell_ignore` and `cell_ignore_by_plugin`
+  (`X,Y;X,Y`, and `PLUGIN=X,Y;X,Y`, read by `pipeline::parse_cell_list`), `repair_seams` with
+  `seam_except` (`ExistingSeams`), `keep_world_map`, `strict_steps` (no clamping) and `fork_config`
+  (`landcore::forkconfig`: `merged_lands.toml` found beside the cfg or in OpenMW's config folder, as
+  the CLI finds it). Layered as the CLI layers them: the fork's file first, what is given here over
+  it. No path comes from the model: plugins are file names (a folder to leave out is the fork file's
+  to name), and the fork's `output_file_dir` is not used, so the merge still writes into the data
+  folder holding most of the load order; the task says so when the file names one. The token is the
+  SHA-256 over the options as resolved (`MergeOptions`'s debug text, the fork file's content
+  included), so another set of options, or a changed `merged_lands.toml`, is another merge.
+
+- G-15: `apply_sort` takes the Load order page's export options. `order` replaces the sort's order
+  (it has to name every plugin of the sorted order once; rules are not re-checked, as in the page),
+  `disabled_plugins` opts plugins out (`#content=` in an openmw.cfg, left out of a Morrowind.ini's
+  `[Game Files]`, off in an MO2 profile's `plugins.txt`, a `removeContent` in the customizations
+  TOML), `sort_data_paths` puts an openmw.cfg's `data=` lines in the order their plugins load
+  (`plain::data_order`, the same call the CLI's `--sort-data-paths` makes) and `disabled_data`
+  writes `#data=` for folders the setup lists (a choice among `list_load_order`'s data section,
+  never a path of its own; a folder whose line is in another cfg of the chain is refused). The dry
+  run's diff is made by the same pure functions the writer uses (`cfg_with_data` is now public), and
+  the token covers the options. For a MOMW plan `order` replaces `plan.final_order` in both the cfg
+  and the TOML, `disabled_plugins` is for `target` `toml` (the cfg has no `removeContent`), and the
+  two data options are refused: a plan's data= lines come from the planner and its `data_order` and
+  `disabled_data` are lines of that plan, so naming them needs a listing the server does not give yet.
+
+- G-16: land metadata. `land_meta` and `land_meta_write` read and write a plugin's
+  `.mergedlands.toml` through `landcore::meta`, as the Land page's Merge Settings editor does
+  (`meta::write_settings`: the header and every layer spelled out); the plugin comes by name, never
+  a path, layers not named keep what the file says, the dry run shows the whole file as a diff, and
+  a file already there is backed up. `land_merge_settings` is the page's `land_merge_home` and
+  `land_merge_fork_config`: where the merge writes, the default list left out and the fork's file
+  that `merge_lands`' `fork_config` reads, found in the same folders (`engine::fork_folders`, now
+  shared by both).
+- G-17: many placed objects in one step. `queue_reference_edits` is the Editor's `editRefsSet`, the
+  call the Cell View makes when a group is moved, turned or scaled together: a list of changes, each
+  a placed object (cell, origin, refr) or a new one (cell, uid), a field and its value. Each field
+  is checked against `editcore::places::REF_FIELDS` before anything is queued (so the list grows with
+  the Editor's, `disabled` included once the tes3 fork has it), the links call is all or none, and
+  the queue's batch makes it one undo step. At most 5000 changes a call (the Editor's own test moves
+  about 600).
+
+## Static's test (2026-12-18)
+
+Static ran the 5.0.7 server against a copy of `tests/fixture` with a small stdio client
+(`MCP-TEST-PLAN.md`, `mcp_smoke_client.py`, outside the repo). What came of it:
+
+- **Refusals are the tool's own answer.** Every tool's refusal was a JSON-RPC error (-32600), and
+  his client showed nothing for one, so `queue_reference_edit` with `field: position` looked like an
+  empty answer. A tool now answers a refusal as a result with `isError: true` and the message as its
+  text (MCP's tool execution error, which the model is shown); `run` and `blocking` in `server.rs`
+  return a `Refusal` (the message). Resources and prompts still answer a JSON-RPC error.
+- **No argument is dropped.** Every tool's arguments are `deny_unknown_fields`: a name the tool does
+  not take is refused with the ones it does (rmcp answers it as a tool error too). Before,
+  `queue_reference_edit` with `position: [...]` and no `field` took back every queued change to the
+  object.
+- **Field names:** `queue_reference_edit` checks the field when it takes a change back too, and takes
+  `position` for `translation` (`cell_references` calls the object's place `position`). `queue_edit`
+  on several records refuses when every one was refused (`nothing was queued: id: why`), and lists a
+  refused record as `id: why`, not as JSON in a string.
+- **Two writes in one second:** the second was refused, its backup's name taken. Each write of the
+  server now takes a stamp no earlier write had (the next second when the clock has not moved; the
+  writes are one at a time), and a backup whose name is there already (another process's) takes the
+  next free second, so every backup keeps the name the Backups list reads.
+- **A dry run's task holds the writer's place** (a merge's or mesh tool's, until it ends). That stays
+  (the merges share the counting allocator's peak); the refusal now names the task, and the tools'
+  descriptions say so.
+- **`build_patch` answered before the file existed.** The confirmed call now waits up to 20 seconds
+  for its task (Static) and answers `state: done` with `written` and the summary, or `state: running`
+  with the task to poll. The merges and mesh tools still answer at once: they run for minutes, and
+  their dry runs are what the user reads first.
+- **Where the patch goes:** as the program's Editor suggests it (`editcore::buildjob::build_info`):
+  the patch last written, else `Wraithguard Patch.esp` in the first data folder of the highest
+  priority, which in a mod-per-folder setup is the last mod's folder. The program offers every data
+  folder and a file picker beside that; the server offers only the suggestion. Adding the patch to
+  the cfg stays the user's (the dry run says how).
+- **Still not run against a confirmed write:** `merge_to_master`, `merge_objects`, `merge_lands`,
+  `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task` on a live task,
+  `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
+  tools on real data (the fixture's DDS and NIF files are placeholders). `tests/stdio.rs` covers
+  most of these on its own fixtures; Static's run did not. Also unchecked: what the patch writes for
+  a `take_version` entry (`pending_edits` shows `data.value: null`).
+
+- **Edit a plugin and in-place builds (Static: add it).** `edit_plugin` sets the queue's `active` plugin
+  (`editActive`, the program's own link); `editor::links` opens the Editor with it read last
+  (`with_active_last`, the program's `withActiveLast`) and opens it again when the choice changes,
+  here or in the program. The journal keeps the choice only while the queue holds something (an
+  empty queue removes the file), so the server keeps it too, as the program's page does, and gives
+  it to an Editor opened again unless the journal's queue is another plugin's. `build_patch` then
+  defaults to `inplace` into that plugin (`editcore::build::prepare_in_place` refuses another
+  file), and keeps its date a microsecond later as `write_plugin_keeping_date` does; the
+  program's own Build patch leaves the date at now (TODO, "The program's master tools change the
+  plugin's date", applies to it too).
+- **`build_patch`'s `folder` (Static: add it):** one of the setup's data folders, matched as
+  `apply_sort`'s `disabled_data` matches them (`write::listed_data`), never a path of the model's
+  own; the patch's default name in it. The token's options carry the target.
+
+- **New objects in a cell (Static: add it).** `place_object` is the Cell View's placing through
+  `editPlaceMany` with one item (one undo step; an exterior object goes in the square it stands
+  in, the scale set in the same step), its tag found as `queue_edit` finds one; `edit_new_object`
+  is `editNew`, `editNewSet` and `editNewRemove` on the cell and uid it answers, which
+  `pending_edits` now lists for each new object (`new_object`). The fields are the placed objects'
+  (`ref_field`, `position` taken for `translation`); persistence is the Editor's, by the record's
+  type, as the Construction Set sets it.
+
+## Windows and CI notes (2026-12-18)
+
+The release workflow runs the server's tests on Windows (`build-app.yml`), where the first run found
+what Linux could not. All of it was in the paths and line endings, and each is now a rule:
+
+- **A path may carry both separators.** A cfg's `data=` line is `dir/mods/20 Tweaks`; a folder walk
+  adds `\`. Text built one way and compared with text built the other is a different string on
+  Windows. `toolscore::backups::same_file_key` (lowercase, and on Windows `/` and `\` alike) is
+  the key for "the same file": `backups::scan` and the server's folder list de-duplicate by it, or
+  a backup reached through two spellings of its folder was listed twice. `pick_backup` takes a
+  path in either spelling. The tests compare printed paths through `slashes()`.
+- **Rule files end their lines as the platform does** (`LineEnding::platform()`: CRLF on Windows,
+  as Python's text mode did), so a test reads one back with `\r\n` turned into `\n`.
+- **The clippy in CI is the newest stable** (1.100 in December 2026) and takes `-D warnings`, so a
+  new lint fails the build with no change of ours. The first was `chunks_exact_to_as_chunks`
+  (`imgcore`: `as_chunks::<4>().0`). `tools/build_and_check_rust.ps1` now runs the `mcp` tests
+  (plain and `--features http`), its release build, and clippy on `imgcore` and `mcp` (also with
+  the feature), the same list CI has, so these show before a push.
+- The fixtures' two saves get explicit modified times in the save checker's test: a fresh checkout
+  gives every file one time, and `save_check` orders two saves older first (ties by name).
+
 ## The merge-back decision (Static's)
 
 The server has proved itself on its own; where it lives from here is Static's call. The options:
@@ -306,21 +433,24 @@ next phases from (Static: Claude should drive the program and read all its data)
 - **Cell Preview:** the 3D cell itself (no render or screenshot), the map's reference-heat modes (viewcore's `World`), sounds, music and
   regions (`sound_*`, `region_sounds`).
 - **Load order:** MOMW's online list and rule updates (`loadorder_update_rules`/`_yml`,
-  `fetch_data_paths`), the export's options (disabled plugins and data, a hand-adjusted order,
-  data= sorting). (The rule maker's warning rules are `append_warning_rule`.)
+  `fetch_data_paths`), and the export's data= options for a MOMW plan (`sort_data_paths` and
+  `disabled_data` are refused there). (The rule maker's warning rules are `append_warning_rule`; the
+  export's other options are `apply_sort`'s, G-15.)
 - **Conflicts:** nothing left. (Texture comparisons and land surfaces are `texture_compare` and
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
-- **Editor:** placing new objects (`editPlace`), Test in OpenMW,
+- **Editor:** Test in OpenMW,
   scripts' flowcharts and the Lua scan; Verify's sound decoding and archive-date notes. (Finding and
   reading records, queuing field changes, new, copied and deleted records, a cell's placed objects and
-  changes to them, undo/redo, the Use Report, Verify and building the patch are `find_records` ..
-  `build_patch`, `new_record`, `delete_record`, `cell_references`, `reference_view`,
-  `queue_reference_edit`, `undo_edit`, `record_uses` and `verify_edits`.)
-- **Land:** land metadata (`land_meta_*`), OpenMWMergedLands' settings
-  (`land_merge_fork_config`), and the merge's cell-ignore, seam and world-map options.
-- **Tools:** Merge objects' filters and patch switches (Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
-  removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`).
+  changes to them, new objects placed in a cell, the plugin being edited, undo/redo, the Use Report, Verify
+  and building the patch (in place too) are `find_records` .. `build_patch`, `place_object`, `edit_new_object`, `edit_plugin`, `new_record`, `delete_record`, `cell_references`, `reference_view`,
+  `queue_reference_edit`, `queue_reference_edits` (many at once), `undo_edit`, `record_uses` and
+  `verify_edits`.)
+- **Land:** nothing left. (Land metadata is `land_meta` and `land_meta_write`, and the page's
+  Merge Lands settings `land_merge_settings`, G-16; Merge Lands' plugin and cell ignore lists, seam
+  repair, world maps, strict steps and OpenMWMergedLands' settings are `merge_lands`' options, G-14.)
+- **Tools:** nothing left. (Merge objects with its filters and patch switches is `merge_objects`; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
+  removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`.)
 - **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
   only once the GUI hosts a server (TODO, "Reachable from the GUI").

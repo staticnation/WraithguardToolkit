@@ -34,9 +34,9 @@ pub const DESCRIPTION: &str = "Record patch built by Wraithguard Toolkit. Load l
 /// Fields that say which record this is (a merge may not take or type them).
 pub const IDENTITY: [&str; 4] = ["type", "id", "grid", "data.grid"];
 /// A reference's fields (what a change or a new reference may set), `id` aside.
-pub const REF_FIELDS: [&str; 19] = [
+pub const REF_FIELDS: [&str; 20] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction", "owner_faction_rank", "lock_level", "key", "trap",
-    "soul", "charge_left", "health_left", "object_count", "blocked", "temporary", "destination",
+    "soul", "charge_left", "health_left", "object_count", "blocked", "temporary", "destination", "disabled",
 ];
 const LUAL: &str = "ScriptConfigList";
 
@@ -972,62 +972,121 @@ pub struct Kept<'a> {
     pub masters: &'a [String],
     /// One above the highest reference index of its own, over every cell it has.
     pub next_ref: i64,
-    /// Its own land textures, `(id, index)`: a landscape taken from another plugin is
-    /// numbered for these ([`renumber_land_textures`]).
+    /// Its own land textures, `(id, index)`: they keep their numbers, and every landscape
+    /// the build writes is numbered for them ([`number_land_textures`]).
     pub land_textures: &'a [(String, i64)],
 }
 
-/// A landscape's texture numbers mean something only inside the plugin that wrote them (a
-/// `VTEX` value is one above the `index` of one of that plugin's own `LTEX` records). Each
-/// landscape of `records` named in `from` (its key, lower case, to the plugin its textures
-/// are that plugin's) is renumbered for the plugin being written: a texture it wears that
-/// the plugin has (by id: `have`, and the `LTEX` among `records`) takes that one's number;
-/// one it has not gets a copy of the source's `LTEX` record, numbered next, added to
-/// `records`. As merge_to_master's `remap_textures`. A number the source has no `LTEX` for
-/// is left as it is. How many landscapes were renumbered, and textures added.
-pub fn renumber_land_textures(records: &mut Vec<Value>, from: &HashMap<String, String>, sources: &Sources, have: &[(String, i64)]) -> Res<(usize, usize)> {
+/// Whose numbering a landscape's `VTEX` values are in ([`number_land_textures`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LandSpace {
+    /// A plugin of the load order's: taken from it whole, or its textures merged in.
+    Plugin(String),
+    /// The pool's own: the land textures it made (New land, the Land view's brush).
+    Queue,
+    /// The plugin being written's own: the file edited in place, or the existing patch.
+    Own,
+}
+
+/// A landscape's texture numbers mean something only inside the plugin that wrote them:
+/// a `VTEX` value is one above the `index` (INTV) of one of that plugin's own `LTEX`
+/// records, and Morrowind.exe matches it against no other plugin's (it clears every
+/// LTEX's index after each plugin it reads; `cs-ghidra/r45_ltex.md`). So every landscape
+/// of `records` is read as the textures it wears in its own numbering (`spaces`, by its
+/// key in lower case; one not named is [`LandSpace::Own`]) and written again in this
+/// plugin's: each texture worn gets a land texture record in the file, a copy of its
+/// source's `LTEX` when the file has none of that id, and a number:
+/// - a new file is numbered as the Construction Set saves one: every `LTEX` it writes
+///   0, 1, 2, ... in the order written (`cs-ghidra/r45_ltex.md` section 2), so `have` is
+///   empty;
+/// - a file edited in place keeps its own numbers (`have`, its `(id, index)`: its
+///   landscapes the build does not touch are copied as they lie), and an id it has not
+///   gets the next free number.
+///
+/// A number the source has no `LTEX` for is written as 0, the default land texture, which
+/// is what the game draws for it in the source plugin too. `queue` is the pool's own
+/// `LTEX` records (index, record) and `own` the plugin being written's, for
+/// [`LandSpace::Queue`] and [`LandSpace::Own`]. How many landscapes were renumbered, and
+/// land textures added.
+pub fn number_land_textures(
+    records: &mut Vec<Value>,
+    spaces: &HashMap<String, LandSpace>,
+    sources: &Sources,
+    queue: &[Value],
+    own: &[Value],
+    have: &[(String, i64)],
+) -> Res<(usize, usize)> {
     use tes3::esp::TES3Object;
-    let mut numbered: HashMap<String, i64> = have.iter().map(|(id, i)| (id.to_lowercase(), *i)).collect();
-    for r in records.iter().filter(|r| rtype(r) == "LandscapeTexture") {
-        numbered.insert(text(r.get("id")).to_lowercase(), r.get("index").and_then(Value::as_i64).unwrap_or(0));
-    }
-    let mut next = numbered.values().copied().max().map_or(0, |m| m + 1);
-    let (mut lands, mut added) = (0usize, Vec::new());
-    for record in records.iter_mut().filter(|r| rtype(r) == "Landscape") {
-        let Some(plugin) = from.get(&record_key(record).to_lowercase()) else { continue };
-        // The source's own textures, by number.
-        let theirs: HashMap<i64, &Value> = sources
-            .get(plugin)
-            .map(|rs| rs.iter().filter(|r| rtype(r) == "LandscapeTexture").map(|r| (r.get("index").and_then(Value::as_i64).unwrap_or(0), r)).collect())
-            .unwrap_or_default();
-        let Ok(TES3Object::Landscape(mut land)) = serde_json::from_value::<TES3Object>(record.clone()) else {
+    let index_of = |r: &Value| r.get("index").and_then(Value::as_i64).unwrap_or(0);
+    let by_index = |rs: &[Value]| -> HashMap<i64, Value> {
+        let mut m = HashMap::new();
+        for r in rs.iter().filter(|r| rtype(r) == "LandscapeTexture") {
+            // The first of a number, as the game's lookup finds it (list order).
+            m.entry(index_of(r)).or_insert_with(|| r.clone());
+        }
+        m
+    };
+    let queue_space = by_index(queue);
+    let own_space = by_index(own);
+    let mut plugin_spaces: HashMap<String, HashMap<i64, Value>> = HashMap::new();
+    // The textures each landscape wears, by id (`None`: the default texture), in its own numbering.
+    let mut worn: Vec<(usize, tes3::esp::Landscape, Vec<Option<Value>>)> = Vec::new();
+    for (at, record) in records.iter().enumerate().filter(|(_, r)| rtype(r) == "Landscape") {
+        let space = spaces.get(&record_key(record).to_lowercase()).cloned().unwrap_or(LandSpace::Own);
+        let Ok(TES3Object::Landscape(land)) = serde_json::from_value::<TES3Object>(record.clone()) else {
             return fail(format!("the landscape {} does not read", record_key(record)));
         };
+        let map = match &space {
+            LandSpace::Queue => &queue_space,
+            LandSpace::Own => &own_space,
+            LandSpace::Plugin(p) => plugin_spaces.entry(p.to_lowercase()).or_insert_with(|| sources.get(p).map(|rs| by_index(rs)).unwrap_or_default()),
+        };
+        let tiles: Vec<Option<Value>> =
+            land.texture_indices.data.iter().flatten().map(|&v| if v == 0 { None } else { map.get(&(i64::from(v) - 1)).cloned() }).collect();
+        worn.push((at, land, tiles));
+    }
+    // This file's numbers: its own kept, then the land textures the build writes in their
+    // order, then the copies the landscapes need.
+    let mut numbered: HashMap<String, i64> = have.iter().map(|(id, i)| (id.to_lowercase(), *i)).collect();
+    let mut next = numbered.values().copied().max().map_or(0, |m| m + 1);
+    for r in records.iter_mut().filter(|r| rtype(r) == "LandscapeTexture") {
+        let id = text(r.get("id")).to_lowercase();
+        let n = *numbered.entry(id).or_insert_with(|| {
+            next += 1;
+            next - 1
+        });
+        r["index"] = json!(n);
+    }
+    let mut added: Vec<Value> = Vec::new();
+    let mut lands = 0usize;
+    for (at, mut land, tiles) in worn {
         let mut changed = false;
-        for v in land.texture_indices.data.iter_mut().flatten() {
-            if *v == 0 {
-                continue;
-            }
-            let Some(ltex) = theirs.get(&(i64::from(*v) - 1)) else { continue };
-            let id = text(ltex.get("id")).to_lowercase();
-            let at = match numbered.get(&id) {
-                Some(&i) => i,
-                None => {
-                    let mut copy = (*ltex).clone();
-                    copy["index"] = json!(next);
-                    added.push(copy);
-                    numbered.insert(id, next);
-                    next += 1;
-                    next - 1
+        for (v, tile) in land.texture_indices.data.iter_mut().flatten().zip(tiles) {
+            let now = match tile {
+                None => 0,
+                Some(ltex) => {
+                    let id = text(ltex.get("id")).to_lowercase();
+                    let n = match numbered.get(&id) {
+                        Some(&n) => n,
+                        None => {
+                            let mut copy = ltex.clone();
+                            copy["index"] = json!(next);
+                            added.push(copy);
+                            numbered.insert(id, next);
+                            next += 1;
+                            next - 1
+                        }
+                    };
+                    let Ok(now) = u16::try_from(n + 1) else { return fail("more land textures than a landscape can number") };
+                    now
                 }
             };
-            let Ok(now) = u16::try_from(at + 1) else { return fail("more land textures than a landscape can number") };
             changed |= *v != now;
             *v = now;
         }
         if changed {
             let as_json = serde_json::to_value(TES3Object::Landscape(land)).map_err(|e| BuildError(e.to_string()))?;
-            record["texture_indices"] = as_json["texture_indices"].clone();
+            records[at]["texture_indices"] = as_json["texture_indices"].clone();
             lands += 1;
         }
     }
@@ -1139,25 +1198,34 @@ pub fn build_records(
             _ => records.push(m.record.clone()),
         }
     }
-    // A landscape taken from a plugin wears that plugin's texture numbers: renumbered for
-    // this one, the textures it has not brought along. One whose textures the pool typed
-    // (the Land view's brush) is numbered for the patch already.
-    let mut land_from: HashMap<String, String> = HashMap::new();
+    // Every landscape is written in this plugin's texture numbers, the land textures it wears
+    // with it (`number_land_textures`): one taken from a plugin is in that plugin's numbers,
+    // one the pool made or painted in the pool's, the rest in the plugin being written's.
+    let mut spaces: HashMap<String, LandSpace> = HashMap::new();
+    let space_of = |plugin: &str| if !own.is_empty() && plugin.eq_ignore_ascii_case(own) { LandSpace::Own } else { LandSpace::Plugin(plugin.to_string()) };
     for sel in selections.iter().filter(|s| s.record_type == "Landscape") {
-        land_from.insert(sel.key.to_lowercase(), sel.plugin.clone());
+        spaces.insert(sel.key.to_lowercase(), space_of(&sel.plugin));
     }
     for m in merges.iter().filter(|m| m.record_type == "Landscape") {
-        let source = m.choices.iter().rev().find(|c| c.path() == "texture_indices").map(|c| match c {
-            Choice::Plugin { plugin, .. } => Some(plugin.clone()),
-            Choice::Value { .. } => None,
-        });
-        if let Some(plugin) = source.unwrap_or_else(|| Some(m.base_plugin.clone())) {
-            land_from.insert(m.key.to_lowercase(), plugin);
-        }
+        let space = match m.choices.iter().rev().find(|c| c.path() == "texture_indices") {
+            Some(Choice::Plugin { plugin, .. }) => space_of(plugin),
+            Some(Choice::Value { .. }) => LandSpace::Queue,
+            None => space_of(&m.base_plugin),
+        };
+        spaces.insert(m.key.to_lowercase(), space);
     }
-    land_from.retain(|_, plugin| own.is_empty() || !plugin.eq_ignore_ascii_case(own));
-    if !land_from.is_empty() {
-        let (lands, textures) = renumber_land_textures(&mut records, &land_from, sources, kept.map_or(&[][..], |k| k.land_textures))?;
+    for m in new_records.iter().filter(|m| m.record_type == "Landscape") {
+        spaces.insert(m.key.to_lowercase(), LandSpace::Queue);
+    }
+    let queue_textures: Vec<Value> = new_records.iter().filter(|m| m.record_type == "LandscapeTexture").map(|m| m.record.clone()).collect();
+    // The plugin being written's own numbers: an earlier build carried forward, or the file
+    // as the load order has it.
+    let mut own_textures: Vec<Value> = carried.iter().filter(|r| rtype(r) == "LandscapeTexture").cloned().collect();
+    if let Some(rs) = sources.iter().find(|(n, _)| !own.is_empty() && n.eq_ignore_ascii_case(own)).map(|(_, rs)| rs) {
+        own_textures.extend(rs.iter().filter(|r| rtype(r) == "LandscapeTexture").cloned());
+    }
+    if records.iter().any(|r| matches!(rtype(r), "Landscape" | "LandscapeTexture")) {
+        let (lands, textures) = number_land_textures(&mut records, &spaces, sources, &queue_textures, &own_textures, kept.map_or(&[][..], |k| k.land_textures))?;
         if lands > 0 || textures > 0 {
             say(format!("{lands} landscape(s) had their textures renumbered for this plugin, {textures} land texture(s) brought with them"), &mut lines);
         }

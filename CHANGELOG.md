@@ -4,6 +4,21 @@
 
 ### Fixed
 
+- **The Read me's Merge Lands row linked `MERGED_LANDS.md`, the port's technical audit, as if it were help**
+  (Static). The link is gone; the file stays in the project for whoever works on the port.
+
+- **An MCP tool's refusal could look like an empty answer** (`wraithguard-mcp`, Static's test, 2026-12-18). Every
+  refusal went out as a JSON-RPC error, which a client may not show the model: `queue_reference_edit` with the field
+  `position` seemed to do nothing. A tool now answers a refusal as its own result, marked `isError: true` with the
+  reason as text. An argument a tool does not take is refused by name instead of dropped (`position: [...]` with no
+  `field` had taken back every queued change to the object); `queue_reference_edit` checks the field when it takes a
+  change back too and takes `position` for `translation`, as `cell_references` names it; and `queue_edit` on several
+  records refuses, with each record's reason, when none was changed. A second write within the same second (two rules
+  appended back to back) is no longer refused for its backup's name: each write gets a stamp of its own. A write
+  refused because a merge's dry run holds the writer's place names that task. The confirmed `build_patch` call waits
+  up to 20 seconds for its build and says `done` with the file written, or `running` with the task to poll; before,
+  it answered before the file existed. `tests/stdio.rs` has the refusals, the two writes and the finished build.
+
 - **A condition on a "Use part" step was planned in the Preview but left out of the Lua** (`82_wg_htn.js` `luaDomain`,
   `always`). The planner checks a splice node's own conditions before it plans the part (`decompose`), but the export
   wrote `:Splice(PART[...])` with none of them, so a document that had one (the editor does not offer it on the step,
@@ -39,6 +54,21 @@
   a release archive reads as before. A unit test in `docs.rs` holds the names and the order.
 
 ### Added
+
+- **The MCP server places new objects in a cell** (`wraithguard-mcp`, Static, 2026-12-18). `place_object` puts a
+  reference to a record in a cell, as the Editor's Cell View does (position, turn in radians, scale; an exterior object
+  goes in the square it stands in; persistent or not by its type), into the queue as one undo step; `edit_new_object`
+  shows, changes or takes out a new object by the cell and uid it answers, which `pending_edits` now lists.
+  `build_patch` writes them as the program's Build patch does, with the cell's plugins as masters.
+
+- **The MCP server edits a plugin in place, and picks the patch's folder** (`wraithguard-mcp`, Static, 2026-12-18).
+  `edit_plugin` chooses the plugin the Editor edits, as the Editor's *Edit a plugin* does (the Construction Set's
+  active file): the Editor reads it last, and `build_patch` then writes the queue into it in place (`mode: inplace`,
+  the default while one is chosen), as the program's Build patch does for one of the load order's own plugins: its
+  other records stay byte for byte, `name.preedit.bak` keeps it as it was the first time, and its date is kept (a
+  microsecond later), as the server's master tools keep theirs. A queue made editing another plugin moves only with
+  `force`. `build_patch` also takes `folder`, one of the setup's data folders as `list_load_order` lists them (never a
+  path of its own), for `Wraithguard Patch.esp`, as the Build patch panel offers each folder; the token covers it.
 
 - **wraithguard-mcp, an MCP server for Claude and other assistants** (`viewer-shell/mcp`, its `README.md` and
   `PLAN.md`): a binary of its own beside `wraithguard`, spoken to over stdio, that reads one setup named when it
@@ -148,6 +178,16 @@
     name a file or run a program are refused, and each plugin is backed up and keeps its date.
   - The Tools page's Merge to master: `merge_to_master` folds a plugin into its master, or a list of plugins into
     one master, as a task, writing the merged master as a new file beside the master after its dry run.
+  - `merge_objects` takes the Tools page's options: the summons, fogbug and cellnames fixes, inclusive inventories,
+    plugins left out, id filters and the merged plugin's file name.
+  - `merge_lands` takes the Land page's options: plugins and cells left out, seam repair, the world maps, strict
+    height steps and OpenMWMergedLands' own settings. `apply_sort` takes the Load order page's export options: a
+    hand-adjusted order, disabled plugins and data folders, and `data=` lines sorted by load order.
+  - The Land page's Merge Settings: `land_meta` and `land_meta_write` read and write a plugin's `.mergedlands.toml`
+    (after a dry run, with a backup), and `land_merge_settings` shows where Merge Lands writes, what it leaves out
+    by default and OpenMWMergedLands' own settings.
+  - The Editor's group edits: `queue_reference_edits` queues changes to many placed objects (and new ones) as one
+    step, as the Cell View does when a group is moved, turned or scaled together, and `undo_edit` takes it back whole.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
     CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
     speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on
@@ -159,6 +199,317 @@
     by Wraithguard's own writers (`examples/make_fixture.rs`); Merge Lands writes on it. `tests/http.rs` does
     the same over HTTP with the `http` feature (the token, the refused `Origin` and `Host`, two clients on one
     read-only server, a merge with `--allow-write`), which CI and the release builds test and lint too.
+
+### Changed (the Editor beside the Construction Set)
+
+- **A cell is written with no header flags, as the Construction Set writes it** (`editcore` `plugin::cs_layout`,
+  `cs-ghidra/r41_cs.md` 1). The CS writes every cell it loaded from a file (every cell a patch overrides) with a
+  header flags word of 0, and says a cell is deleted only with the `DELE` after its `NAME`; the Editor kept the
+  deleted bit (0x20) in the header as well. The bit is dropped; the cell still reads back deleted from its `DELE`
+  (the game, `tes3` and Gardenfell all read it there). A cell new to the patch goes through the CS's other writer
+  (the 0x2420 mask), but a deleted new cell is not written at all (`Plan::only_own`) and no cell carries
+  persistent or blocked, so 0 holds for both. Checked against the rest of r41's cell writer: `DELE` right after
+  `NAME` was already so, and a patch's cell already carries only the references it changes (`cell_patch_record`),
+  which is what the CS writes for a loaded cell. Left as it is: the CS's two special base objects it never writes
+  (`DAT_006d5664/68`, not named in the notes). `plugin.rs` test `a_cell_is_written_with_no_header_flags`.
+- **A region with no display name is written with its id as one** (`plugin::cs_layout`, `region_name`;
+  `r41_cs.md` 3, `r42_cs.md` 4). The CS's region loader falls back to the id for an empty `FNAM`, so a region it
+  re-saves always has one; the crate left `FNAM` out. The region writer was checked against r42 at the same time:
+  `NAME`, `FNAM`, `WEAT` (10 bytes), `BNAM` when set, `CNAM`, then a 33-byte `SNAM` per sound (32-byte id, then the
+  chance) is the crate's order already. A deleted region stays the stub (`NAME`, `DELE`): `SavePluginFile` reaches
+  the stub for a form loaded from a file (r41 1), and the `DELE`-first branch of the region's own writer only runs
+  for a live form, which is never deleted. Test `a_region_with_no_display_name_gets_its_id_as_one`.
+- **Checked: renaming a record makes a copy** (`r42_cs.md` 1, rename in place). The CS's rename in the Object Window
+  asks "Create a new object?" and makes a copy under the new id, the old one staying. The Editor's Rename (the
+  record dialog's) does the same through `editDuplicate`, and then also moves the uses to the copy (Search &
+  Replace), which the CS does not; the old record stays in both. Nothing changed.
+
+- **Fixed: a plugin with an initially disabled reference could not be opened in the Editor, and now shows and keeps
+  the mark** (`cs-ghidra/r41_cs.md` 2, 4). The Construction Set writes a reference it marks "initially disabled" with
+  a one-byte `ZNAM` (0) after its `TNAM` and before its `DATA` or `DELE`; the CS and the game take the subrecord's
+  presence as the whole signal. greatness7's `tes3`, which `editcore` reads with, did not know the tag, so a strict
+  read refused the cell (`Unexpected Tag: REFR::ZNAM`) and with it the plugin, and a lenient one dropped the mark.
+  The Preview never had the problem: `gardenfell-g7` hands such a cell to Gardenfell's own reader (patches 0035,
+  0036). The fix is in our `tes3` fork (`Reference::disabled`, read from `ZNAM` and written back in the CS's place;
+  `tes3-znam.patch`, to offer upstream), so every crate that reads through the fork keeps the mark, merges included.
+  The Editor's Cell View greys an initially disabled reference and says "(disabled)" by its id (`editor_cell_refs`
+  carries it as a flags column: rows `sssdddssu`), and the reference dialog has an "Initially disabled" checkbox
+  (`places::REF_FIELDS` and `REF_KINDS`, and `build::REF_FIELDS`, gain `disabled` after `temporary`: 20 fields). An
+  edit that writes only some of a cell's references keeps the mark on each. Test `editcore/tests/disabled_refs.rs`
+  (byte-identical write-back, a partial edit, clearing the mark, a deleted reference), `cells_dom.test.js`;
+  `tests/fixtures/place_cases.json` and `link_cases.json` list the new field.
+
+- **A record dragged from the Object Window can be dropped on an edit dialog's list, as in the Construction Set**
+  (`r42_cs.md` 1, drag; `50_wg_editor_record.js` `dropList`, `dropOnList`; `51_wg_editor_ui.js` `fieldAt`). The CS
+  adds dragged forms to the list of a Leveled, Container, NPC, Creature or Birthsign dialog, by kind: a leveled
+  creature list takes NPCs, creatures and leveled creature lists; a leveled item list items; a container's, an NPC's or
+  a creature's inventory items and leveled item lists; a birthsign's spells spells. The Editor took a drop only on a
+  one-id field. Each of those lists now takes a drop: the record becomes a new entry at the end (a level or a count of
+  1), sent as the list's Add sends it. A record of the wrong kind shows the not-allowed sign over the list, and is
+  refused with a note of what the list takes. Test `record_drop.test.js`; the record dialog's golden files gain the
+  list's `data-ldrop`. Checked at the same time: Use Info is the Editor's Use Report (`50_wg_editor_uses.js`).
+
+- **A file dropped on the Object Window makes a record of the tab's type named after it, as in the Construction Set**
+  (`r42_cs.md` 1, WM_DROPFILES; `50_wg_editor_objects.js` `dropFiles`, `fileDropArm`). The CS's shortcut for
+  dropping a mesh to make a static or an item: each file's base name (without folders or extension) becomes the id
+  of a new record of the tab's type, on the tabs the CS takes files on (activators through creatures, and potions;
+  not leveled lists, spells or enchantments). An id past 31 characters is refused ("Filename too long"), and so is
+  one already taken; the last record made opens in its dialog. The record is blank, as the CS's default constructor
+  leaves it: the notes do not say that the CS sets a dropped mesh as the model, so the Editor does not. The program
+  reads the drop from the shell's file-drag events, as the Load order page does; a browser has no paths, so there it
+  does nothing. Test `file_drop.test.js`.
+
+
+### Added (the Preview against the game: TODO's script sections, 2026-12-18)
+
+- **The magic effects the game keeps on an actor are worked out in the Preview's fights** (`93_wg_magic.js`
+  `WgMagic.land`, `frame`, `end`; `92_wg_combat.js` `effects`, `castChance`; `73_wg_scripts.js` `readScene`,
+  `actorStep`; `commands.rs` `actor_magic_tables`). The game (`cs-ghidra/r45_magic.md` 2 and 3): Swift Swim, Water
+  Walking, Jump, Levitate, Slow Fall, Invisibility, Chameleon, Sanctuary, Paralyze and Silence are counters on the
+  actor, each rolled once and taken back at expiry (a NoMagnitude one counts 1). Paralyze is resisted by Resist
+  Paralysis and Silence by Resist Magicka, both as a chance; Silence makes the cast chance 0 and Paralyze stops the
+  actor's actions. Charm raises an NPC's disposition, capped at 100. Command (118 creature, 119 NPC, never the player)
+  needs a level at most the magnitude, and the target follows the caster until expiry. A Summon places the creature its
+  GMST names (`sMagic<X>ID`) beside the caster, which it follows; it goes at expiry or at the caster's death. A Bound
+  effect gives the GMST's item (Bound Gloves gives both gauntlets), cannot be recast while it runs, and Bound Helm and
+  Bound Boots are refused a beast race. Dispel, Cure Common Disease, Cure Blight Disease and Remove Curse (0x4556c0)
+  remove running spells of SPEL type 0, 3, 2 and 4, each spell on its own roll with all its effects (Dispel's chance
+  is its magnitude, the cures' 100); the cures also take the affliction off the actor's spell list, and a blight with
+  Corprus is spared. Cure Poison and Cure Paralyzation end every Poison or Paralyze, and a recast of the same spell by
+  the same caster replaces the old one. Before, these were test switches (`setPlayerInvisible`, `setPlayerChameleon`)
+  or ignored, and Dispel removed each effect of any cast spell, powers included, on a roll per effect. `scene_scripts`
+  now sends `magic_ids` (effect id and GMST), `actor_beast` and `actor_afflictions`, and the bound weapons ride in
+  `weapons`. `WgMagic.chameleon`, `invisible`, `unseen`, `sanctuary`, `paralyzed`, `silenced` and `has` are the
+  queries the AI and the scripts read. `ui/tests/editor/magic.test.js`, and the Rust test
+  `magic_tables_send_the_gmst_ids_the_beasts_and_the_afflictions`.
+- **The Preview's walking body takes the game's fall rule, air control, Slow Fall, Water Walking and the player's own
+  effects** (`71_wg_walk.js` `fall`, `land`, `speeds`, `eff`, `fatigueTerm`; `06_gl.js` `_walkStep`; `commands.rs`
+  `MOVEMENT_GMSTS`). The game (`r45_magic.md` 5.1-5.3): the fall is measured from where the body left the ground, not
+  from the top of a jump, and a landing in water is not one; past fFallDamageDistanceMin, d = fall - 300 - 1.5 x
+  Acrobatics - Jump, the damage is (fFallDistanceBase + fFallDistanceMult x d) x (fFallAcroBase + fFallAcroMult x
+  (100 - Acrobatics)), the health lost is damage x (1 - 0.25 x the fatigue term), and the body is knocked down when
+  Acrobatics x the fatigue term is under the damage. In the air the move is scaled by min(1, fJumpMoveBase +
+  fJumpMoveMult x Acrobatics / 100), and Slow Fall scales the fall speed's gain by 1 - 0.5 x magnitude / 100. Before,
+  the body had no fall cost, full air control and only its own Levitate, Jump and Swift Swim sliders. Now a fall shows
+  a toast and a "Last fall" line in the panel, Slow Fall and Water Walking have sliders (Water Walking stands the body
+  on the water), and a Levitate, Jump, Swift Swim, Slow Fall or Water Walking effect running on the player adds to
+  them. `game_settings.move` sends the nine GMSTs. The walk part of `magic.test.js`.
+- **GetStartingPos and GetStartingAngle follow Position, PositionCell and SetPos** (`73_wg_scripts.js` `startSet`,
+  `_startAt`). In the game these three write the reference's stored placement, the block GetStartingPos/Angle read
+  (`cs-ghidra/r43_script.md` 2); Position also writes the Z rotation, wrapped into 0..2π, and keeps X and Y. The
+  Preview always answered the record's placement; it now answers what was last written there, per reference. `SetPos x
+  …` in a script with a local named `x` now moves along X: the parser read the local's value and moved nothing
+  (`AXIS`: the first argument of SetPos, SetAngle, Move, MoveWorld, Rotate and RotateWorld stays an axis word, as the
+  game's compiler keeps it). `scripts_stats.test.js`.
+- **3D sounds in a global script are silent, loop sounds start only within 2048 units, and the VP forms play at their
+  pitch** (`73_wg_scripts.js` `sound`, `playAt`, `loop`, `pitch`). In the game (r43_script.md 2.3) PlaySound3D,
+  PlaySound3DVP, PlayLoopSound3D and PlayLoopSound3DVP play nothing in a global script, which has no reference to play
+  at; PlayLoopSound3D starts only while the player is closer than 2048 units, checked again on every call; the VP forms
+  play at the pitch asked for, and PlaySound(3D)VP ignores the volume (the unpatched game; Code Patch fix 103) while
+  PlayLoopSound3DVP honors it. The Preview played the first, started loops at any distance and ignored pitch. Now a
+  global script's 3D sound is logged once and skipped, a loop out of range is logged and tried again on later calls,
+  and the pitch sets the source's `playbackRate` (GetSoundPlaying's time is scaled by it). `scripts_stats.test.js`.
+- **GetLevel and SetLevel** (`73_wg_scripts.js` `levelOf`; `commands.rs` `actor_effect_tables`, `actor_level`). The game
+  reads the base record's level (vfunc +0x74, r43_script.md 3), so SetLevel changes every reference of that NPC. The
+  engine now sends each actor's level from NPDT (an NPC's, an auto-calculated NPC's and a creature's); the player's
+  comes from Scripts → From a save, and is 1 without one. `scripts_stats.test.js`, and the check-commands test
+  `levels_spells_in_force_and_every_effect_slot_are_sent`.
+- **The attribute, skill and effect-slot families: 177 Get, Set and Mod functions** (`73_wg_scripts.js` `FAMILY`,
+  `famGet`, `famSet`, `statsOf`, `effectSlot`; `92_wg_combat.js` `resist`; `commands.rs` `resist_slot`,
+  `constant_resists`). In the game (r43_script.md 3 and 5, r40_combat.md 1.1) Get answers an attribute's or skill's
+  current value, Set gives base and current the value, Mod adds to both with the base no lower than 0, and the effect
+  slots are the actor's 24 floats, read and written directly (a value set is rounded to an integer). The Preview now
+  keeps attributes and skills per actor from the record, and the fight and the walk read the same values; an
+  auto-calculated NPC or the player gets the Preview's stand-in attributes and 0 skills, and a creature's 27 skills are
+  0 (each logged once). The engine sends all 24 effect slots, not only the 13 resistances, from every ability, blight,
+  disease and curse the actor and its race have; what a script sets adds to the fight's `resist`, and
+  SetResistMagicka also counts against Burden and Drain Strength. None of the 177 ran before. `scripts_stats.test.js`.
+- **GetEffect and GetSpellEffects answer for effects in force** (`73_wg_scripts.js` `effectOn`, `spellOn`,
+  `inForceAdd`, `standIn`, `effectId`, `EFFECTS`; `92_wg_combat.js` the cast; `commands.rs` `actor_cspells`,
+  `spell_fx`). In the game (`cs-ghidra/r10.md` 2) GetEffect answers 1 for any entry of that effect in the actor's
+  active-effect list, from any source, and GetSpellEffects when an entry's source is that spell; both answer 0 on
+  anything but an NPC or creature. The engine now sends the spells of types 1-4 on each actor (its own and its race's)
+  and every spell's effects with range and duration; a spell cast by a script (Cast, ExplodeSpell, a bolt that lands)
+  or in a fight puts its Self, Touch and Target effects on the right actor for their duration, RemoveSpell ends them,
+  and a fight's damage over time counts too. `WgMagic.has` (`93_wg_magic.js`) is asked first. GetEffect takes an
+  `sEffect…` name or an index. Before, GetEffect was not run, and GetSpellEffects answered 1 for any spell the actor
+  knew, or one cast on it in the last ten seconds. `scripts_stats.test.js`.
+- **The hit roll takes the effect slots, the armor rating takes Shield, and a paralyzed target takes the knockdown
+  damage** (`92_wg_combat.js` `hitChance`, `armorRating`, `damage`, the arrow hit). In the game (r10.md 3) the
+  attacker's term is Attack Bonus (slot 0) + the fatigue term × (skill + 0.2 Agility + 0.1 Luck) less its Blind (slot
+  21); the defender's evasion is min(100, Sanctuary (slot 1)) + its fatigue term × (0.2 Agility + 0.1 Luck), and 0
+  when it is down, has fatigue under 0 or has Paralysis (slot 22); Chameleon (11) and Invisibility (23) each take
+  min(100, magnitude × fCombatInvisoMult); Shield (18) adds to the armor rating; and the blow is × fCombatKODamageMult
+  on a target knocked down or paralyzed. The Preview's fight lacked these terms and doubled the damage only on a
+  target that was down. `scripts_stats.test.js`.
+- **Walks and runs play at the game's rate** (`77_wg_ai.js` `gameRate`, `rateKind`, `followRate`, `leadOf`,
+  `playRate`; `92_wg_combat.js` `anim`; `commands.rs` `AI_GMSTS` gains `fWereWolfRunMult`). In the game (0x540a90,
+  `cs-ghidra/r44_anim.md` 1e, `r9.md` 1) a locomotion group's rate is speed / its reference speed x the AI's speed
+  scale, clamped 0..10; the speed is x 0.75 sideways and x fWereWolfRunMult for a werewolf's run; a follower's rate
+  eases toward its leader's between 200 and 600 units; turns take the scale only in one mode, and the weapon groups have
+  a rate of their own. The Preview's `playRate` was pace / the clip's speed, clamped 0.25..4, with no sidestep factor
+  or follower ease, and a fighter's legs always at 1. Now the game's rules, with the clip's speed standing in for the
+  reference (what writes the reference speeds is not found). `ai_walk_rates.test.js`; `ai_routes.test.js` now
+  expects the clamp at 10.
+- **An idle is chosen in the game's order, and a wanderer rolls once per AI tick** (`77_wg_ai.js` `chooseIdle`,
+  `idleState`, `wanderTick`, `still`, `idle`; `73_wg_scripts.js` the wander case; `92_wg_combat.js` `anim`). The game
+  (ChooseIdleGroup 0x53ded0, UpdateWanderTick 0x533f10, PickWanderIdle 0x533be0; `r44_anim.md` 1b and 2): IdleCrossbow,
+  then IdleSneak, IdleSwim and IdleSpell, then the wander idle's number or the drawn weapon's stance idle; a group the
+  model lacks falls back to the plain number, then Idle; the wander roll is made every AI tick while no chosen idle
+  plays, with no timer. The Preview waited 2-8 s at random and knew only Idle, Idle plus a stance and IdleSpell. Now
+  the game's order, a wanderer in water plays IdleSwim, and the roll comes on the tick after an idle ends.
+  `ai_rules.test.js`.
+- **Head tracking takes the game's candidates** (`77_wg_ai.js` `headCan`, `hiddenFrom`, `headFrame`). In the game
+  (0x56f4d0, `r9.md` 3) actors that are dead or dying, cannot act (fatigue below 0, knocked down or out) or are
+  paralysed take no part, and a target with Invisibility, or Chameleon of 75 or more, is not looked at, either way round.
+  The Preview left out only the dead and always looked at the player. Now those rules, plus disabled actors.
+  `ai_headframe.test.js`.
+- **Group kinds, their text keys and release points, and the eye blink** (`viewcore/src/anim.rs` `GroupKind`,
+  `group_kind`, `keys`, `releases`, `released_at`, `window`, `play_window`, `bad_notes`; `npc.rs` `is_beast`;
+  `18_cellpreview.js` `WgBlink`; `10_preview.js` `ctrlTime`). The game (kind table 0x78b0a8, ParseAnimationTextKeys
+  0x4c30f0, UpdateActorAnimation 0x46c860, the blink at 0x470780; `r44_anim.md` 1d, 1g and 3b) has eight group kinds,
+  each with its own key names and the keys where it gives its slot back; the eye stays open rand%300 x 0.01 + 2.0
+  seconds, then the blink plays; beast races stand on base_animKnA. Before, a weapon, shield, pick or spell group
+  without plain Start/Stop keys had no window, and the blink looped as its file had it. Now those groups are read by
+  their kind's keys and an adopted NPC's face blinks on the game's clock. `npc.rs` already picked base_animKnA for a
+  race with RADT flag 2; it is now tested. `anim.rs` `group_kinds_and_their_keys_are_the_game_s`,
+  `a_weapon_group_without_start_and_stop_is_read_by_its_kind_s_keys`; `npc.rs` `a_beast_race_stands_on_base_anim_kna`;
+  `anim_pool.test.js`.
+- **The AI's pace takes sneaking, Swift Swim and flying, and it reads the player's Invisibility and Chameleon and an
+  NPC's own disposition** (`77_wg_ai.js` `speeds`, `effect`, `flying`, `magic`, `playerStatus`, `playerUnseen`,
+  `hiddenFrom`, `fightExtras`, `dispOf`, `askDisp`, `helloLine`; `73_wg_scripts.js` `actorsFrame`; `commands.rs`
+  `AI_GMSTS` gains `fSneakSpeedMultiplier`, `fMinFlySpeed`, `fMaxFlySpeed`). The game (`r9.md` 1): a sneaking NPC
+  walks at x fSneakSpeedMultiplier and its run and swim follow from that walk; the swim is x (1 + Swift Swim / 100);
+  the fly pace (0x5271f0) is (fMaxFlySpeed - fMinFlySpeed) x (Speed + Levitate) / 100 + fMinFlySpeed, x the
+  encumbrance factor, and is tried before the swim. Every NPC record stores a disposition byte (`r16.md` 1a), and
+  Invisibility or Chameleon above 74 stops the greeting, the fight test and head tracking (1b). The Preview had none of
+  these paces, took the player's status only from two test switches, and had no disposition term in the fight score.
+  Now the three paces are in (a Flies creature or a levitating actor moves at its fly pace), the player's and actors'
+  Invisibility, Chameleon, Levitate and Swift Swim come from `93_wg_magic.js` (joined with the switches), and an NPC's
+  record disposition (through `lua_record`'s `baseDisposition`) feeds the fight and flee scores and the Hello filter
+  when the Editor's view gives none. `ai_pace_disp.test.js`.
+- **The Editor's land saving writes each landscape's land textures in its own plugin's numbers, the LTEX before the
+  LAND, numbered from 0 as the Construction Set does** (`editcore/src/build.rs` `number_land_textures`, `LandSpace`;
+  `places.rs` `own_land_textures`, `own_land_texture`, `new_land`, `set_land_textures`; `inplace.rs`). Morrowind.exe
+  matches a VTEX value only against the LTEX records of the plugin that wrote it (`cs-ghidra/r45_ltex.md`), and the CS
+  numbers a saved file's LTEX records 0, 1, 2, ... in the order it writes them. Before, new land with a texture wore
+  the master's number with no LTEX in the patch, painting a plugin edited in place renumbered from 0 over the plugin's
+  own numbers, and a new LTEX went after the LAND that uses it. Now each texture a landscape wears is copied into the
+  file as an LTEX ahead of its LAND; a new file numbers them from 0, and a file edited in place keeps its own numbers
+  and adds new ones after them. `editcore/tests/inplace.rs`
+  `new_land_brings_its_land_texture_numbered_from_zero_before_it`,
+  `painting_in_place_keeps_the_plugins_numbers_and_writes_the_new_ltex_before_its_land`; the shared case "new cells and
+  land" (`tests/fixtures/place_cases.json`) now expects the copied `grass` LTEX at index 0 before LAND (4, 4).
+- **A later plugin's record for a cell reference finds its reference only in the cell being loaded, by its full id and
+  then by the low 24 bits of its number** (Gardenfell patch 0038: `gardenfell-world` `world.rs` `in_cell`,
+  `by_low_index`, `LoadOpts::ref_low_index`, `LoadStats::refs_low_index`). Morrowind.exe (0x4dcbb0, 0x4dd6a0;
+  `cs-ghidra/r44_cells.md` 2.2) searches only the cell's own lists, so a plugin's new reference whose number matches a
+  master reference in that cell takes it over, and a reference a move put in the cell is not found. The Preview
+  resolved by full id world-wide. The rule is on for a Morrowind.ini setup and off for an `openmw.cfg` one, since
+  OpenMW keys by full id. `gardenfell-world/tests/wraithguard_cells.rs`, now run by CI with `ltex`.
+- **A reference's XSCL is rounded to two decimals and clamped to 0.5-2.0, as the game keeps it**
+  (`viewcore/src/rawrec.rs` `game_scale`, `world.rs` `game_scales`). The game's scale setter 0x4f0ea0 prints the scale
+  with `%.2f`, reads it back and clamps it to 0.5-2.0, and the CS uses the same code (`r44_cells.md` 2.1, `r13.md` 1).
+  The Preview drew 2.567 or 0.25 as written. `rawrec.rs` `a_reference_scale_is_two_decimals_within_half_and_double`;
+  `viewcore/tests/ref_moves.rs`.
+- **An interior's water is read as the game reads it: of WHGT and INTV the last one read wins, and a cell behaving like
+  an exterior has the sea at 0** (Gardenfell patch 0039: `gardenfell-tes3` `esp.rs` `CellHeader::of`,
+  `settle_water`; the merge in `gardenfell-world` `world.rs`; `viewcore/src/rawrec.rs`). Morrowind.exe reads the
+  level only for a plain interior (0x4dcbb0), and for a 0x80 cell its loader forces the water bit on with the level at
+  0 (0x4bd670; `r44_cells.md` 1.2 and 3). Before, WHGT won whenever a record had both, a canton took its WHGT, and a
+  quasi-exterior with its water bit clear had no water. `wraithguard_cells.rs`
+  `of_whgt_and_intv_the_last_read_wins`, `a_room_behaving_like_an_exterior_has_water_at_zero`; `rawrec.rs`.
+- **The Preview streams exterior cells as the game does, and that is the cells pill's new default** (`18_cellpreview.js`
+  `GameStream`, `adjacentRings`, `adjacentSetting`, the camera in `_rebuildCellPreview`; `09_ui.js`, `19_settings.js`,
+  `31_cellmap.js`, `11_events.js`, `02_body.html`; the key `preview.adjacent_game`). The game (0x486620, every frame;
+  `r44_cells.md` 1 and 5) keeps a fixed 3x3 about a centre cell, moves the centre only once the player is 1024 units
+  into a neighbor, and within 2048 units of the centre cell's border loads, without drawing, the 5x5's outer cells on
+  that side. The Preview loaded 0 to 3 rings about the chosen cell, "this cell only" by default. Now "as the game · 3x3,
+  ring ahead" draws the 3x3, watches the eye (walking or flying) or the orbit pivot every 400 ms, loads the ring cells
+  into the cell cache, and past the 1024-unit band picks the new centre and rebuilds through the pan path with the
+  camera kept where it is; it does nothing in the mesh editor, in interiors or while a load is under way. The 0 to 3
+  rings stay as manual choices; a profile that saved a number keeps it, and the pill's icon now resets to the game's
+  rule. A first load draws 9 cells instead of 1. `ui/tests/editor/cell_stream.test.js`.
+- **The Preview's weather changes as the game's does** (`25_sky.js` `step`, `roll`, `timerFires`, `regionState`,
+  `startTransition`, `mix`, `at`; `06_gl.js`; "Weather changes" in `02_body.html`, `11_events.js`, `19_settings.js`;
+  `viewcore/src/world.rs` `RegionDef.weather`, `weather.rs` `records_json`; `commands/sound.rs`). The game
+  (`cs-ghidra/r43_sky.md` 1): RollRegionWeatherFromChances 0x4812a0 checks `rand() % 100` against the running sum of a
+  region's ten chance bytes, and a region whose chances total under 100 keeps its weather when the roll lands past the
+  total; every region is rolled at start and again each time the timer passes the next change, [Weather] Hours Between
+  Weather Changes (12) later; the weather follows the player's region, set at once with no current weather, otherwise
+  faded in by StartWeatherTransition 0x441a10 from 0.01 by dt x the incoming weather's Transition Delta; colors, fog
+  and Glare View blend linearly by the weights. The Preview showed the one weather picked. With "Weather changes" on
+  (saved as `weatherSim`) all of that runs, following the camera's exterior cell: the colors, the land fog, MGE's and
+  OpenMW's fog and the clouds (a second layer faded in) blend across the change, the picker shows the weather now, and
+  picking one sets the region's weather as ChangeWeather would. Off, the picked weather stands as before. The day count
+  follows the hour slider across midnight from 0. `regions_list` sends each region's chances, and `atmosphere` sends
+  the per-weather Transition Delta, wind and rain, thunder and storm keys, the moons' keys, Hours Between Weather
+  Changes and Precip Gravity from Morrowind.ini or openmw.cfg. `ui/tests/editor/sky_weather_r43.test.js`; viewcore
+  `weather_records_and_moons_come_from_the_ini_or_openmw_cfg`.
+- **Masser and Secunda are in the sky** (`25_sky.js` `moons`, `moon`, `moonPhase`; `06_gl.js` the sky shader's
+  `moonUV`). The game (r43_sky.md 3, 0x43ce50): both moons run on one clock, stage = (days passed + 16) % 24, three days
+  a phase; each rises at fmod(stage x Daily Increment, 24) and crosses 180 degrees in (Sunset - Sunrise) / Speed hours;
+  its alpha is the hour fade times the horizon fade, at most Glare View, and its shadow disc is set by Early Fade Angle.
+  The Preview had no moons. Now each is drawn as its phase's texture, its shadow hiding the stars behind it, from the
+  ini's [Moons] values. The phase order (0 full, 4 new) is UESP's and OpenMW's; the notes do not give it.
+  `sky_weather_r43.test.js`.
+- **Rain comes from the weather record, with the game's thunder and the storms' alpha** (`25_sky.js` `rainParams`,
+  `rainWanted`, `rainNow`, `thunder`, `strike`, `stormAlpha`; `44_wg_precip.js` `precipNow`, `_rainStep`;
+  `43_wg_rain.js` `rainRate`; `28_particles.js`; `63_wg_sound.js`). The game: UpdateRainWeather 0x44ab50 wants
+  floor((w - Rain Threshold) x Max Raindrops / (1 - Threshold)) drops and spawns (wanted - active) x dt / Rain
+  Entrance Speed a second, with wind Speed x 8, capped at 70, tilting it by atan(wind x 0.02); while w is at least
+  Thunder Threshold a strike comes when rand01 <= w x Frequency x dt x 0.2 (0x44c760), setting the flash to 1, decaying
+  by Flash Decrement, with one of four sounds; ash and blight show from Storm Threshold with alpha (w - T) / (1 - T)
+  (0x44ddb0, 0x44efb0). The Preview used OpenMW's constants (650 or 1350 drops, gravity 575), added flashes of
+  1, 0.75, 0.5 and 0.25 together, and had no storm ramp. Now the game's rules, with rain and ripples weighted across a
+  change. `sky_weather_r43.test.js`.
+- **The star dome turns as the game's does, and the sun's glare is occluded** (`25_sky.js` `starRot`,
+  `glareOcclusion`; `06_gl.js`). The game turns the dome by hour / 24 x π/2 plus fmod(days, 4) x 0.25 x 2π (0x440c80),
+  and every third frame casts a ray 8000 units toward the sun, the fader moving about 4 a second, skipped underwater
+  (0x440250). The Preview's stars drifted a quarter turn a day against the slider, and the glare was never hidden. Now
+  the turn is absolute (no snap at midnight) and the glare is hidden by the scene's pickable objects (not the land).
+  `sky_weather_r43.test.js`.
+- **ChangeWeather sets that region's weather, and ModRegion, GetMasserPhase and GetSecundaPhase run**
+  (`73_wg_scripts.js`; `25_sky.js` `changeWeather`, `modRegion`). The game's ChangeWeather (0x50c354, 0x4812f0) sets
+  only that region's weather and changes the view only when the player is in it (`r43_script.md` 2.2); ModRegion
+  writes the ten chance bytes and rolls again at once. The Preview changed its one picker for any region and did not
+  run ModRegion. Now ChangeWeather on another region is logged as not seen, and on the player's region fades in (with
+  "Weather changes" on) or moves the picker (off); ModRegion writes the chances as bytes (300 becomes 44); the phase
+  functions return 0-7. `sky_weather_r43.test.js`.
+- **OpenMW's camera, input and console built-ins run in the Preview's Lua** (`viewcore/src/luarun.rs` `BUILTINS`;
+  `luarun.lua` `openmw.camera`, `openmw.input`, `openmw.ui`, `__wg_step`; `74_wg_lua.js`, `75_wg_luaui.js` `setHud`).
+  Before, `openmw.camera` answered fixed values with its modes misnumbered, input actions and triggers were empty
+  stand-ins (`isActionPressed` always false, `bindAction` did nothing), `printToConsole` only logged, and the camera,
+  input and console scripts were not run. Now the built-ins run (camera settings, input settings, playercontrols,
+  camera.lua, actionbindings, smoothmovement, gamepadcontrols, playercontroller, and the console's player, global and
+  local scripts). Input actions and triggers follow OpenMW's inputactions.cpp: each action is registered once with a
+  type and default, bindings are worked out each frame in dependency order before the player scripts' onFrame (a cycle
+  is refused), handlers are called on a change, a value read as the wrong type is refused, and triggers go through
+  `activateTrigger`. Keys use OpenMW's default bindings (bindingsmanager.cpp) and SDL's key names; the mouse and game
+  controllers read as untouched. `openmw.camera` uses OpenMW's mode numbers, keeps what a script sets (mode, angles,
+  offsets, field of view, view distance) for scripts to read back, says once that the Preview's own view stays as it
+  is, reads its pitch from the view, and works out `viewportToWorldVector` and `worldToViewportVector`. The console's
+  lines (in OpenMW's colors), `setConsoleMode` and `setConsoleSelectedObject` go to a Lua console in the Scripts
+  panel, and what is typed there reaches the player scripts' `onConsoleCommand`. `I.UI.setHudVisibility` hides or
+  shows the scripts' HUD-layer elements. Player scripts get `onActive`. luarun.rs
+  `input_actions_bind_and_trigger_as_openmw_does`, `camera_console_and_hud_reach_the_page`, and (with
+  `WG_RESOURCES`) `openmw_camera_input_and_console_built_ins_run`; `ui/tests/editor/scripts_lua_console_vfx.test.js`.
+- **openmw.animation's play options are read as OpenMW reads them, and the stretch, start point and crossfade are
+  drawn** (`luarun.lua` `openmw.animation`; `73_wg_scripts.js` `playAnim`, `windowOf`, `setWindow`, `redraw`;
+  `74_wg_lua.js`; `78_wg_animblend.js` `groupOf`). OpenMW (animationbindings.cpp): `playQueued` loops forever by
+  default, and a negative speed or loop count is refused. Before, queued groups played once and `startKey`, `stopKey`
+  and `startPoint` were ignored. Now `startPoint` starts the first loop that far in, `startKey` and `stopKey` play the
+  stretch between those text keys on the actor's animation-pool links, and the crossfade on a live actor follows
+  OpenMW's rule for `group:startKey`. An actor not drawn from its pool plays the whole group (said once per model and
+  group); objects that are not live still change group at once. luarun.rs `animation_options_and_vfx_reach_the_page`;
+  `scripts_lua_console_vfx.test.js`.
+- **addVfx and world.vfx are drawn** (`luarun.lua` `addVfx`, `removeVfx`, `removeAllVfx`, `world.vfx.spawn` and
+  `remove`; `74_wg_lua.js` `vfxAdd`, `vfxRemove`, `vfxFrame`). OpenMW (Animation::addEffect) does not add a looping
+  effect twice with the same vfxId on the same bone, and removeVfx removes every effect with that id. Before, addVfx
+  only said it is not drawn and world.vfx.spawn only logged. Now the model is placed like a script's PlaceAtMe under a
+  model id of its own and drawn live by the scene's mesh, particle and controller code; one on an object moves with it,
+  and none is sent back to the Lua as a scene object. A one-shot effect is taken down after 2 seconds, since the page
+  cannot read how long its controllers run. `scripts_lua_console_vfx.test.js`.
 
 ## 5.0.9
 

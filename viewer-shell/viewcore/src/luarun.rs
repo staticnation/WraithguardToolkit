@@ -34,14 +34,17 @@ const MWSE_API: &str = include_str!("lua_api/mwse.json");
 /// OpenMW's built-in scripts the Preview runs: the ones that act on a scene (AI,
 /// activation, use, crimes, music, weather, the world's events, settings storage), the
 /// interfaces mods lean on (`I.Combat`, `I.UI`, `I.SkillProgression`,
-/// `I.AnimationController`, `I.Settings`), and the UI templates mods draw their windows
-/// with (`I.MWUI`). The camera, input, console and HUD ones need the game itself.
+/// `I.AnimationController`, `I.Settings`), the UI templates mods draw their windows
+/// with (`I.MWUI`), and the player's camera, input bindings and console (`I.Camera`,
+/// `I.Controls`, `I.GamepadControls`, the input actions; `luarun.lua` keeps what the camera is
+/// asked for and the Scripts panel types into the console). OpenMW's menu console
+/// (`console/menu.lua`) is left out: the Preview has no main menu.
 ///
 /// OpenMW's own scripts the preview runs. Both spellings of the combat interface: before 0.52
 /// one `combat/interface.lua`; from it `interface_local.lua` and `interface_global.lua`, which
 /// is where `I.Combat` comes from (Static's 0.52: ten mods and OpenMW's own music and combat
 /// scripts stopped at a nil `Combat`). The spellcasting interfaces likewise (`I.SpellCasting`).
-pub const BUILTINS: [&str; 28] = [
+pub const BUILTINS: [&str; 39] = [
     "scripts/omw/mwui/init.lua",
     "scripts/omw/settings/global.lua",
     "scripts/omw/settings/player.lua",
@@ -71,6 +74,20 @@ pub const BUILTINS: [&str; 28] = [
     "scripts/omw/music/music.lua",
     "scripts/omw/weather.lua",
     "scripts/omw/cellhandlers.lua",
+    // The player's camera and input: their settings groups (menu scripts, for the defaults),
+    // the actions and triggers, `I.Controls`, `I.Camera` and `I.GamepadControls`.
+    "scripts/omw/camera/settings.lua",
+    "scripts/omw/input/settings.lua",
+    "scripts/omw/input/playercontrols.lua",
+    "scripts/omw/camera/camera.lua",
+    "scripts/omw/input/actionbindings.lua",
+    "scripts/omw/input/smoothmovement.lua",
+    "scripts/omw/input/gamepadcontrols.lua",
+    "scripts/omw/mechanics/playercontroller.lua",
+    // The Lua console: the player's and the global context, and the one `luas` adds to an object.
+    "scripts/omw/console/player.lua",
+    "scripts/omw/console/global.lua",
+    "scripts/omw/console/local.lua",
 ];
 
 /* ---- the scene's collision, for nearby.castRay ------------------------------------------ */
@@ -1294,6 +1311,46 @@ mod tests {
         assert!(d.contains(r#""text":"frame 4 false   false""#), "{d}");
     }
 
+    /// `openmw.animation`'s options as OpenMW reads them (animationbindings.cpp): playQueued
+    /// loops for ever by default; `startKey`, `stopKey` and `startPoint` go to the page (the
+    /// defaults are not sent); a negative speed is refused. addVfx sends the model, its id and
+    /// whether it loops; a looping one with the same id on the same bone is not added twice;
+    /// removeVfx and removeAllVfx tell the page; world.vfx.spawn sends a place.
+    #[test]
+    fn animation_options_and_vfx_reach_the_page() {
+        let script = "local anim = require('openmw.animation') local self = require('openmw.self') local n = 0\n\
+            return { engineHandlers = { onUpdate = function() n = n + 1 if n > 1 then return end\n\
+              anim.playQueued(self, 'idle2')\n\
+              anim.playBlended(self, 'weapononehand', { startKey = 'Chop Start', stopKey = 'chop min hit', startPoint = 0.25, priority = anim.PRIORITY.Weapon })\n\
+              print('speed', pcall(anim.playBlended, self, 'idle3', { speed = -1 }))\n\
+              anim.addVfx(self, 'meshes/e/magic_hit.nif', { loop = true, vfxId = 'glow' })\n\
+              anim.addVfx(self, 'meshes/e/magic_hit.nif', { loop = true, vfxId = 'glow' })\n\
+              anim.addVfx(self, 'meshes/e/magic_cast.nif')\n\
+              anim.removeVfx(self, 'glow') anim.addVfx(self, 'meshes/e/magic_hit.nif', { loop = true, vfxId = 'glow' })\n\
+              anim.removeAllVfx(self) end } }";
+        let global = "local world = require('openmw.world') local util = require('openmw.util') local done = false\n\
+            return { engineHandlers = { onUpdate = function() if done then return end done = true\n\
+              world.vfx.spawn('meshes/e/magic_area.nif', util.vector3(1, 2, 3), { scale = 2, vfxId = 'a' }) world.vfx.remove('a') end } }";
+        let q = |s: &str| { let mut o = String::from("\""); crate::json::escape_into(s, &mut o); o.push('"'); o };
+        let start = format!(r#"{{"scripts":[{{"path":"scripts/t/a.lua","flags":["NPC"]}},{{"path":"scripts/t/g.lua","flags":["GLOBAL"]}}],"sources":{{"scripts/t/a.lua":{},"scripts/t/g.lua":{}}},"files":[],"weathers":["Clear"]}}"#, q(script), q(global));
+        let mut r = runner();
+        r.call("__wg_start", &start).unwrap();
+        let obj = r#""objects":{"n1":{"id":"guard","tag":"NPC_","pos":[0,0,0],"rot":[0,0,0],"scale":1,"enabled":true,"cell":{"name":"","ext":true,"gx":0,"gy":0}}}"#;
+        let a = r.call("__wg_step", &format!(r#"{{"dt":0.05,{obj}}}"#)).unwrap();
+        let an = effects_of(&a, "anim");
+        assert!(an.len() == 2 && an[0]["loops"] == -1 && an[0]["queued"] == true && an[0].get("startKey").is_none(), "{a}");
+        assert!(an[1]["startKey"] == "chop start" && an[1]["stopKey"] == "chop min hit" && an[1]["startPoint"].as_f64() == Some(0.25), "{a}");
+        assert!(a.contains(r#""text":"speed false"#), "{a}");
+        // The global script's first (global scripts run before local ones).
+        let (w, v): (Vec<_>, Vec<_>) = effects_of(&a, "vfx").into_iter().partition(|e| e.get("pos").is_some());
+        assert_eq!(v.len(), 3, "the second looping glow is not added: {a}");
+        assert!(v[0]["key"] == "n1" && v[0]["model"] == "meshes/e/magic_hit.nif" && v[0]["id"] == "glow" && v[0]["loop"] == true, "{a}");
+        assert!(v[1]["loop"] == false && v[1]["id"] == "" && v[2]["id"] == "glow", "added again once removed: {a}");
+        assert!(w.len() == 1 && w[0]["pos"].as_array().map(|p| p.iter().filter_map(|x| x.as_f64()).collect::<Vec<_>>()) == Some(vec![1.0, 2.0, 3.0]) && w[0]["scale"].as_f64() == Some(2.0) && w[0]["id"] == "a", "{a}");
+        let st = effects_of(&a, "vfxStop");
+        assert!(st.len() == 3 && st[0]["world"] == true && st[1]["id"] == "glow" && st[2].get("id").is_none(), "{a}");
+    }
+
     /// AiWander's idle chances from Lua (`idle = { idle2 = 60, ... }`) go to the page as eight
     /// numbers, Idle2 first, for the wanderer's waits (77_wg_ai.js `pickIdle`).
     #[test]
@@ -1573,6 +1630,128 @@ mod tests {
         assert!(b.contains(r#""text":"up false""#) && !b.contains("new -2"), "once a square: {b}");
         let c = r.call("__wg_step", r#"{"dt":0.05,"player":{"pos":[9000,100,0],"cell":{"name":"","ext":true,"gx":-1,"gy":-9}}}"#).unwrap();
         assert!(c.contains(r#""text":"new -1 -9""#), "{c}");
+    }
+
+    /// The effects of an answer (`__wg_step`, `__wg_start`) of kind `k`.
+    fn effects_of(a: &str, k: &str) -> Vec<serde_json::Value> {
+        let v: serde_json::Value = serde_json::from_str(a).unwrap();
+        v["effects"].as_array().into_iter().flatten().filter(|e| e["k"] == k).cloned().collect()
+    }
+
+    /// OpenMW's input actions and triggers (inputactions.cpp): a binding computed from the
+    /// action it depends on, after it, each frame; a handler called when the value changes; a
+    /// cycle and a second registration refused; a value read as the wrong type refused; a key
+    /// OpenMW binds an action to by default pressing it (`isActionPressed`, onInputAction);
+    /// a trigger's handlers called by activateTrigger; getKeyName as SDL names the key.
+    #[test]
+    fn input_actions_bind_and_trigger_as_openmw_does() {
+        let player = "local input = require('openmw.input') local async = require('openmw.async')\n\
+            input.registerAction { key = 'Fwd', l10n = 'T', name = '', description = '', type = input.ACTION_TYPE.Range, defaultValue = 0 }\n\
+            input.registerAction { key = 'Half', l10n = 'T', name = '', description = '', type = input.ACTION_TYPE.Number, defaultValue = 0 }\n\
+            input.bindAction('Half', async:callback(function(dt, v, fwd) return fwd / 2 end), { 'Fwd' })\n\
+            input.bindAction('Fwd', async:callback(function() return input.isActionPressed(input.ACTION.MoveForward) and 1 or 0 end), {})\n\
+            input.registerActionHandler('Fwd', async:callback(function(v) print('fwd changed', v) end))\n\
+            input.registerTrigger { key = 'Go', l10n = 'T', name = '', description = '' }\n\
+            input.registerTriggerHandler('Go', async:callback(function() print('go') end))\n\
+            local ok, e = pcall(input.bindAction, 'Fwd', async:callback(function(_, v) return v end), { 'Half' }) print('cycle', ok, tostring(e):match('Cyclic') ~= nil)\n\
+            ok, e = pcall(input.registerAction, { key = 'Fwd', l10n = 'T', type = 2, defaultValue = 0 }) print('again', ok, tostring(e):match('already in use') ~= nil)\n\
+            ok = pcall(input.getBooleanActionValue, 'Fwd') print('type', ok, input.getKeyName(input.KEY.W), input.getKeyName(input.KEY.Space))\n\
+            return { engineHandlers = {\n\
+              onFrame = function() print('half', string.format('%g %g', input.getNumberActionValue('Half'), input.getRangeActionValue('Fwd')), input.isIdle()) end,\n\
+              onInputAction = function(id) print('action', id) if id == input.ACTION.Jump then input.activateTrigger('Go') end end } }";
+        let q = |s: &str| { let mut o = String::from("\""); crate::json::escape_into(s, &mut o); o.push('"'); o };
+        let start = format!(r#"{{"scripts":[{{"path":"scripts/t/p.lua","flags":["PLAYER"]}}],"sources":{{"scripts/t/p.lua":{}}},"files":[],"weathers":["Clear"]}}"#, q(player));
+        let mut r = runner();
+        let s = r.call("__wg_start", &start).unwrap();
+        assert!(s.contains(r#""text":"cycle false true""#) && s.contains(r#""text":"again false true""#) && s.contains(r#""text":"type false W Space""#), "{s}");
+        // W, OpenMW's default for MoveForward (7).
+        let a = r.call("__wg_step", r#"{"dt":0.05,"keys":[{"code":26,"down":true,"symbol":"w"}]}"#).unwrap();
+        assert!(a.contains(r#""text":"action 7""#) && a.contains(r#""text":"fwd changed 1""#) && a.contains(r#""text":"half 0.5 1 false""#), "{a}");
+        // Still held: no change, no handler.
+        let b = r.call("__wg_step", r#"{"dt":0.05}"#).unwrap();
+        assert!(b.contains(r#""text":"half 0.5 1 false""#) && !b.contains("fwd changed"), "{b}");
+        // E, Jump (11): the script's trigger.
+        let c = r.call("__wg_step", r#"{"dt":0.05,"keys":[{"code":26,"down":false},{"code":8,"down":true,"symbol":"e"}]}"#).unwrap();
+        assert!(c.contains(r#""text":"action 11""#) && c.contains(r#""text":"go""#) && c.contains(r#""text":"fwd changed 0""#) && c.contains(r#""text":"half 0 0 false""#), "{c}");
+        let d = r.call("__wg_step", r#"{"dt":0.05,"keys":[{"code":8,"down":false}]}"#).unwrap();
+        let e = r.call("__wg_step", r#"{"dt":0.05}"#).unwrap();
+        assert!(d.contains(r#""text":"half 0 0 false""#) && e.contains(r#""text":"half 0 0 true""#), "idle once nothing is pressed: {d} {e}");
+    }
+
+    /// The camera keeps what a script sets and reads the page's view (its pitch); the console
+    /// takes what is typed into the Scripts panel (onConsoleCommand, with the mode a script
+    /// set) and sends back what is printed to it, with OpenMW's colors; the HUD's visibility is
+    /// sent to the page.
+    #[test]
+    fn camera_console_and_hud_reach_the_page() {
+        let player = "local camera = require('openmw.camera') local ui = require('openmw.ui') local done = false\n\
+            return { engineHandlers = {\n\
+              onConsoleCommand = function(mode, cmd, sel) ui.printToConsole(mode .. '|' .. cmd .. '|' .. tostring(sel ~= nil), ui.CONSOLE_COLOR.Success) ui.setConsoleMode('Lua[Test]') end,\n\
+              onFrame = function() if done then return end done = true\n\
+                camera.setMode(camera.MODE.ThirdPerson) camera.setExtraPitch(0.25) camera.setFieldOfView(1)\n\
+                print('cam', camera.getMode() == camera.MODE.ThirdPerson, camera.MODE.FirstPerson, camera.getExtraPitch(), camera.getFieldOfView(), string.format('%.2f', camera.getPitch()), camera.getQueuedMode())\n\
+                ui._setHudVisibility(false) print('hud', ui._isHudVisible()) end } }";
+        let q = |s: &str| { let mut o = String::from("\""); crate::json::escape_into(s, &mut o); o.push('"'); o };
+        let start = format!(r#"{{"scripts":[{{"path":"scripts/t/p.lua","flags":["PLAYER"]}}],"sources":{{"scripts/t/p.lua":{}}},"files":[],"weathers":["Clear"]}}"#, q(player));
+        let mut r = runner();
+        r.call("__wg_start", &start).unwrap();
+        let a = r.call("__wg_step", r#"{"dt":0.05,"player":{"pos":[0,0,0],"yaw":0,"pitch":0.3,"cell":{"name":"","ext":true,"gx":0,"gy":0}}}"#).unwrap();
+        assert!(a.contains(r#""text":"cam true 1 0.25 1 0.30 nil""#) && a.contains(r#""text":"hud false""#), "{a}");
+        assert!(a.contains("camera.setMode: kept for the scripts"), "said once: {a}");
+        assert_eq!(effects_of(&a, "hud")[0]["on"], false, "{a}");
+        let b = r.call("__wg_step", r#"{"dt":0.05,"console":["luap"]}"#).unwrap();
+        let c = effects_of(&b, "console");
+        assert!(c.len() == 1 && c[0]["text"] == "|luap|false" && c[0]["color"] == "ff00ff", "{b}");
+        assert_eq!(effects_of(&b, "consoleMode")[0]["mode"], "Lua[Test]", "{b}");
+        let d = r.call("__wg_step", r#"{"dt":0.05,"console":["1+2"]}"#).unwrap();
+        assert_eq!(effects_of(&d, "console")[0]["text"], "Lua[Test]|1+2|false", "{d}");
+    }
+
+    /// OpenMW's own camera, input and console built-ins (`WG_RESOURCES`), on Lua 5.4 and,
+    /// when given (`WG_LUAJIT`), the install's LuaJIT: none fails; W held is MoveForward through
+    /// actionbindings.lua; Tab tapped switches camera.lua's view to third person (I.Camera);
+    /// `luap` then `1+2` in the console prints 3 and `luag` then `2*3` prints 6 (through the
+    /// global console); I.UI.setHudVisibility reaches the page.
+    #[test]
+    #[ignore]
+    fn openmw_camera_input_and_console_built_ins_run() {
+        let res = PathBuf::from(std::env::var("WG_RESOURCES").expect("WG_RESOURCES"));
+        let jit = std::env::var("WG_LUAJIT").ok();
+        let mut r = Runner::new(jit.as_deref().map(Path::new), jit.is_none()).unwrap();
+        let script = "local input = require('openmw.input') local camera = require('openmw.camera') local I = require('openmw.interfaces') local n = 0\n\
+            return { engineHandlers = { onFrame = function() n = n + 1\n\
+              print('frame', n, input.getRangeActionValue('MoveForward'), camera.getMode(), I.Camera.getPrimaryMode(), I.Controls.version ~= nil)\n\
+              if n == 1 then I.UI.setHudVisibility(false) end end } }";
+        let vfs = Vfs::with_roots(&[]);
+        let q = |s: &str| { let mut o = String::from("\""); crate::json::escape_into(s, &mut o); o.push('"'); o };
+        let start = start_json(&vfs, Some(&res), &[], &["Clear".into()], &[], &[], &[("fvanitydelay".into(), 30.0)], &[])
+            .replacen("\"scripts\":[", "\"scripts\":[{\"path\":\"scripts/t/c.lua\",\"flags\":[\"PLAYER\"]},", 1)
+            .replacen("\"sources\":{", &format!("\"sources\":{{\"scripts/t/c.lua\":{},", q(script)), 1);
+        let mut all = r.call("__wg_start", &start).unwrap();
+        let steps = [
+            r#"{"dt":0.05,"player":{"pos":[0,0,0],"yaw":0,"pitch":0,"cell":{"name":"","ext":true,"gx":0,"gy":0}},"keys":[{"code":26,"down":true,"symbol":"w"}]}"#,
+            r#"{"dt":0.05,"keys":[{"code":26,"down":false},{"code":43,"down":true}]}"#,
+            r#"{"dt":0.05,"keys":[{"code":43,"down":false}]}"#,
+            r#"{"dt":0.05,"console":["luap"]}"#,
+            r#"{"dt":0.05,"console":["1+2"]}"#,
+            r#"{"dt":0.05,"console":["exit()"]}"#,
+            r#"{"dt":0.05,"console":["luag"]}"#,
+            r#"{"dt":0.05,"console":["2*3"]}"#,
+            r#"{"dt":0.05}"#,
+        ];
+        let mut texts = Vec::new();
+        for s in steps {
+            let a = r.call("__wg_step", s).unwrap();
+            texts.extend(effects_of(&a, "console").into_iter().map(|e| e["text"].as_str().unwrap_or("").to_string()));
+            all.push_str(&a);
+        }
+        assert!(!all.contains("\"kind\":\"error\""), "{}: {all}", r.backend);
+        assert!(all.contains(r#""text":"frame 1 1 1 1 true""#), "MoveForward through the bindings: {all}");
+        // The mod's onFrame runs before camera.lua's (it is first in the list): the switch made on the
+        // third frame, when Tab came up, is read on the fourth.
+        assert!(all.contains(r#""text":"frame 4 0 2 2 true""#), "Tab tapped: third person: {all}");
+        assert!(all.contains(r#""k":"hud""#), "{all}");
+        assert!(texts.iter().any(|t| t == "3") && texts.iter().any(|t| t == "6"), "{texts:?}");
     }
 
     /// OpenMW's own `mwui` templates (`WG_RESOURCES`): a player script's window from

@@ -241,8 +241,9 @@ const CellData={
          cell would move a room nobody can find to a grid it is not on. */
       origin: interior? [0,0] : [target.x*CELL+CELL/2, target.y*CELL+CELL/2],
       /* An exterior's sea is at zero; an interior's water is wherever its own record
-         put it — WHGT, or vanilla's INTV — and absent means the room has none. The
-         preview draws it to judge height limits by. */
+         put it — WHGT, or vanilla's INTV, the last of them read — and absent means the room
+         has none. A room that behaves like an exterior has the sea's, at zero (Gardenfell
+         0039, cs-ghidra/r44_cells.md 3). The preview draws it to judge height limits by. */
       water: d.water==null? null : d.water,
       /* And who decided it: the last plugin to state the water flag, and the last to
          state a level — often two different plugins, because a patch that re-saves a cell

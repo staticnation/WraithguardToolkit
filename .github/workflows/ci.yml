@@ -75,6 +75,8 @@ jobs:
           set -e
           cargo test --manifest-path viewer-shell/gardenfell-g7/Cargo.toml
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-world --test wraithguard
+          cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-world --test wraithguard_cells
+          cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-world --test ltex
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-install --test wraithguard_weather
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-bsa --test wraithguard_bsa
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-install --test wraithguard_providers

@@ -19,8 +19,7 @@
 
    When: with the dynamic ripples on (MGE samples the field only with DYNAMIC_RIPPLES), in
    an exterior or a room that behaves as one, while the Preview's weather is one of the
-   four. MoMW's viewer picks one weather rather than blending two, so the rate is simply
-   that weather's. When the rain stops the rings run out on their own, and the field is
+   four; across a weather transition each weather's rate by its weight. When the rain stops the rings run out on their own, and the field is
    let go a few seconds later. Needs a float colour target (EXT_color_buffer_float or
    _half_float); without one there are no ripples and nothing else changes.
 
@@ -55,8 +54,10 @@ Object.assign(Renderer.prototype,{
   rainRate(){
     const room=this.opts.room||null;
     if(room && !room.quasi) return 0;
-    const w=(typeof Sky==='object' && Sky.weather) || 'Clear';
-    const p=(w==='Rain'||w==='Snow'||w==='Blizzard')? 1 : w==='Thunderstorm'? 1.5 : 0;
+    // Across a weather transition, each weather's share by its weight (25_sky.js `mix`).
+    const mix=(typeof Sky==='object' && Sky.mix)? Sky.mix() : [[(typeof Sky==='object' && Sky.weather) || 'Clear', 1]];
+    let p=0;
+    for(const [w,k] of mix) p+=k*((w==='Rain'||w==='Snow'||w==='Blizzard')? 1 : w==='Thunderstorm'? 1.5 : 0);
     return RAIN_DROPS*p;
   },
   /** The two fields, created once (null when the GPU cannot draw into half floats). */

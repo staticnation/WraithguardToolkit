@@ -1,0 +1,133 @@
+diff --git a/crates/gardenfell-tes3/src/esp.rs b/crates/gardenfell-tes3/src/esp.rs
+--- a/crates/gardenfell-tes3/src/esp.rs
++++ b/crates/gardenfell-tes3/src/esp.rs
+@@ -305,34 +305,14 @@
+     pub fn of(cell: &types::Cell, rec: &raw::Record) -> CellHeader {
+         let block = cell_block(rec);
+         let flags = cell.data.flags;
+-        /* The water, as it was always read: `WHGT` wins where a file somehow has both,
+-        being the newer spelling and the one exports write, and `INTV` counts only for
+-        an interior, because an exterior carrying one must not be read as a room with
+-        water. The typed `water_height` is whichever spelling came last, so it is the
+-        answer whenever `WHGT` is that one; the `WHGT` a later `INTV` overwrote is read
+-        back from its own four bytes, which the model has already checked. */
+-        let mut last_whgt: Option<&raw::Sub> = None;
+-        let mut whgt_last = false;
+-        let mut intv = false;
+-        for s in block {
+-            match &s.tag {
+-                b"WHGT" => {
+-                    last_whgt = Some(s);
+-                    whgt_last = true;
+-                }
+-                b"INTV" => {
+-                    intv = true;
+-                    whgt_last = false;
+-                }
+-                _ => {}
+-            }
+-        }
+-        let water = match last_whgt {
+-            Some(_) if whgt_last => cell.water_height,
+-            Some(s) => Reader::new(&s.data).f32().ok(),
+-            None if intv && is_interior(flags) => cell.water_height,
+-            None => None,
+-        };
++        /* Wraithguard (0039): the water level as Morrowind.exe reads it (0x4dcbb0,
++        `cs-ghidra/r44_cells.md` 1.2 and 3): `WHGT` (a float) and the older `INTV` (an
++        integer) are one field, and the last of them read wins; and only a plain interior
++        has one. For an exterior or a cell that behaves like one (0x80) the game keeps its
++        region in that slot and its water is at 0. The typed `water_height` is whichever
++        spelling came last. */
++        let stated = block.iter().any(|s| matches!(&s.tag, b"WHGT" | b"INTV"));
++        let water = if stated && is_interior(flags) && !is_quasi_exterior(flags) { cell.water_height } else { None };
+         CellHeader {
+             name: cell.name.clone(),
+             flags,
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -2006,8 +2006,18 @@
+                     if let Some(level) = rc.water {
+                         room_levels.insert(key.clone(), (level, pi));
+                     }
++                    /* Wraithguard (0039): a room that behaves like an exterior (0x80) has the
++                       sea's water, as Morrowind.exe gives it: the loader forces its water bit
++                       on, its level is 0 whatever WHGT or INTV say (the reader reads them for a
++                       plain interior only, patch 0039 in `CellHeader::of`), and a record that
++                       makes a room behave like an exterior resets the level it had to 0
++                       (0x4bd670, `cs-ghidra/r44_cells.md` 1.2 and 3). */
++                    let quasi = crate::esp::is_quasi_exterior(rc.flags);
++                    if quasi {
++                        room_levels.remove(&key);
++                    }
+                     let stated = room_levels.get(&key).copied();
+-                    room.water = if rc.flags & 0x02 != 0 {
++                    room.water = if rc.flags & 0x02 != 0 || quasi {
+                         Some(stated.map(|(z, _)| z).unwrap_or(0.0))
+                     } else {
+                         None
+diff --git a/crates/gardenfell-world/tests/wraithguard_cells.rs b/crates/gardenfell-world/tests/wraithguard_cells.rs
+--- a/crates/gardenfell-world/tests/wraithguard_cells.rs
++++ b/crates/gardenfell-world/tests/wraithguard_cells.rs
+@@ -1,6 +1,6 @@
+ //! Wraithguard's cell-loading rules from Morrowind.exe (`cs-ghidra/r44_cells.md`): patch 0038,
+ //! the reference a later plugin's record edits is found in the cell being loaded only, by its
+-//! full id and then by the low 24 bits of its number.
++//! full id and then by the low 24 bits of its number; patch 0039, an interior's water level.
+ #![allow(dead_code)]
+ 
+ use gardenfell_install::vfs::Vfs;
+@@ -214,3 +214,52 @@
+     assert_eq!(got, vec![(0, 3, 7.0), (1, 9, 5.0)]);
+     assert_eq!(w.cells[&(1, 1)].refs.len(), 1, "A's 9 in the exterior untouched");
+ }
++
++// ---- patch 0039: an interior's water ---------------------------------------------------
++
++fn whgt(v: f32) -> Vec<u8> {
++    sub(b"WHGT", &v.to_le_bytes())
++}
++
++fn intv(v: i32) -> Vec<u8> {
++    sub(b"INTV", &v.to_le_bytes())
++}
++
++/// WHGT and the older INTV are one field: the last one read wins (before, WHGT won wherever a
++/// record had both).
++#[test]
++fn of_whgt_and_intv_the_last_read_wins() {
++    let d = Dir::new("whgt");
++    let a = d.plugin("A.esm", &[], &[interior_flags("Pool", 3, &[whgt(-12.5), intv(-760)]), interior_flags("Bath", 3, &[intv(-760), whgt(-12.5)])]);
++    let w = d.load(&[a], &LoadOpts::default());
++    assert_eq!(w.interiors["pool"].water, Some(-760.0));
++    assert_eq!(w.interiors["bath"].water, Some(-12.5));
++}
++
++/// A room that behaves like an exterior (0x80) has the sea's water at 0 whatever its WHGT says
++/// and whether or not its water bit is set; and a later record that makes a room behave like an
++/// exterior drops the level an earlier one stated. Before, the canton took its WHGT, and one with
++/// its water bit clear had none.
++#[test]
++fn a_room_behaving_like_an_exterior_has_water_at_zero() {
++    let d = Dir::new("quasi");
++    let a = d.plugin(
++        "A.esm",
++        &[],
++        &[
++            interior_flags("Canton", 1 | 2 | 0x80, &[whgt(-300.0)]),
++            interior_flags("Plaza", 1 | 0x80, &[]),
++            interior_flags("Cave", 1 | 2, &[intv(-500)]),
++        ],
++    );
++    let b = d.plugin("B.esp", &["A.esm"], &[interior_flags("Cave", 1 | 0x80, &[])]);
++    let c = d.plugin("C.esp", &["A.esm", "B.esp"], &[interior_flags("Cave", 1 | 2, &[])]);
++    let w = d.load(&[a.clone()], &LoadOpts::default());
++    assert_eq!(w.interiors["canton"].water, Some(0.0));
++    assert_eq!(w.interiors["plaza"].water, Some(0.0), "the water bit is forced on");
++    assert_eq!(w.interiors["cave"].water, Some(-500.0));
++    let w = d.load(&[a.clone(), b.clone()], &LoadOpts::default());
++    assert_eq!(w.interiors["cave"].water, Some(0.0));
++    let w = d.load(&[a, b, c], &LoadOpts::default());
++    assert_eq!(w.interiors["cave"].water, Some(0.0), "the level was reset when it behaved like an exterior");
++}

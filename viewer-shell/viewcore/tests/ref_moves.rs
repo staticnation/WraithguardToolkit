@@ -193,14 +193,14 @@ fn rock(word: u32, pos: (f32, f32), scale: f32, to: Option<(i32, i32)>) -> Vec<u
 }
 
 /// A.esm creates `rock` (index 1) at (1, 1); B.esp moves it to `dest`; C.esp has a plain record
-/// for it in (1, 1), scale 2.5 at a position of its own. The merged world.
+/// for it in (1, 1), scale 1.5 at a position of its own. The merged world.
 fn a_b_c(tag: &str, dest: (i32, i32)) -> World {
     let d = Dir::new(tag);
     let masters = vec!["A.esm".to_string()];
     let files: Vec<(&str, Vec<String>, Vec<u8>)> = vec![
         ("A.esm", vec![], rock(1, inside((1, 1)), 1.0, None)),
         ("B.esp", masters.clone(), rock(1 | 1 << 24, inside(dest), 1.0, Some(dest))),
-        ("C.esp", masters, rock(1 | 1 << 24, (8192.0 + 500.0, 8192.0 + 700.0), 2.5, None)),
+        ("C.esp", masters, rock(1 | 1 << 24, (8192.0 + 500.0, 8192.0 + 700.0), 1.5, None)),
     ];
     let mut paths = Vec::new();
     for (name, m, body) in files {
@@ -229,7 +229,7 @@ fn rocks(w: &World, g: (i32, i32)) -> Vec<(f32, [f32; 3])> {
 fn a_plain_record_after_a_move_to_the_next_cell_edits_it_where_it_stands() {
     let w = a_b_c("next", (2, 1));
     // One rock, in B's cell, with C's scale and C's position; none left at home.
-    assert_eq!(rocks(&w, (2, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
+    assert_eq!(rocks(&w, (2, 1)), vec![(1.5, [8692.0, 8892.0, 0.0])]);
     assert!(rocks(&w, (1, 1)).is_empty());
 }
 
@@ -239,6 +239,27 @@ fn a_plain_record_after_a_move_far_away_is_still_one_reference_at_the_destinatio
     // The lookup always finds the reference (`cs-ghidra/r5.md`): one rock, at B's destination,
     // with C's scale and position; none at home. (The model has no interior destination: a move
     // names an exterior grid.)
-    assert_eq!(rocks(&w, (4, 1)), vec![(2.5, [8692.0, 8892.0, 0.0])]);
+    assert_eq!(rocks(&w, (4, 1)), vec![(1.5, [8692.0, 8892.0, 0.0])]);
     assert!(rocks(&w, (1, 1)).is_empty());
+}
+
+/// A reference's XSCL as Morrowind.exe keeps it (`cs-ghidra/r44_cells.md` 2.1): printed with
+/// two decimals and read back, then clamped to 0.5-2.0. Before, the Preview drew 2.567 and 0.25
+/// as written.
+#[test]
+fn a_reference_scale_is_drawn_with_two_decimals_within_half_and_double() {
+    let d = Dir::new("xscl");
+    let body = [rock(1, inside((1, 1)), 2.567, None), rock(2, inside((1, 1)), 0.25, None), rock(3, inside((1, 1)), 1.234, None)].concat();
+    let records = [stat("rock", "f\\rock.nif"), exterior(1, 1, &[body])];
+    let mut bytes = header(&[], records.len() as u32);
+    for r in &records {
+        bytes.extend_from_slice(r);
+    }
+    let path = d.0.join("A.esm");
+    std::fs::write(&path, bytes).unwrap();
+    let vfs = Vfs::with_roots(&[("t".to_string(), d.0.clone())]);
+    let w = World::load_with(&[path], &vfs, true, &LoadOpts::default());
+    let mut scales: Vec<f32> = rocks(&w, (1, 1)).into_iter().map(|(s, _)| s).collect();
+    scales.sort_by(f32::total_cmp);
+    assert_eq!(scales, vec![0.5, 1.23, 2.0]);
 }

@@ -39,12 +39,21 @@ const WgLuaUI={
     const el=this.node(tree, id, null);
     const z=this.LAYERS.indexOf(layer);
     el.style.zIndex=String(z<0? 2 : z+1);
-    el.dataset.luaEl=id;
+    el.dataset.luaEl=id; el.dataset.layer=String(layer||'');
+    // The HUD hidden (I.UI.setHudVisibility, ToggleHUD): the HUD layer's elements are not shown.
+    if(layer==='HUD' && !this.hudOn) el.style.display='none';
     this.root().appendChild(el);
     this.els.set(id, el);
   },
   remove(id){ const el=this.els.get(id); if(el) el.remove(); this.els.delete(id); },
-  clear(){ for(const id of [...this.els.keys()]) this.remove(id); this.events=[]; },
+  clear(){ for(const id of [...this.els.keys()]) this.remove(id); this.events=[]; this.hudOn=true; },
+  /** The HUD shown or hidden (OpenMW's WindowManager::setHudVisibility): the scripts' elements on
+   *  the HUD layer. The game's own HUD (bars, compass, map) is not drawn in the Preview. */
+  hudOn:true,
+  setHud(on){
+    this.hudOn=on!==false;
+    for(const el of this.els.values()) if(el.dataset && el.dataset.layer==='HUD') el.style.display=this.hudOn? '' : 'none';
+  },
   take(){ const e=this.events; this.events=[]; return e; },
 
   px(v){ return v==null? 0 : +v||0; },

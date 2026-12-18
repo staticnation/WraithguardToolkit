@@ -112,6 +112,19 @@ impl DerefMut for World {
     }
 }
 
+/// Every placed reference's scale as Morrowind.exe keeps it ([`crate::rawrec::game_scale`]:
+/// two decimals, 0.5-2.0). Gardenfell's reader keeps the XSCL float as written; each plugin's
+/// version in the history stays so, as the plugin has it.
+fn game_scales(w: &mut gardenfell_world::world::World) {
+    let cells = w.cells.values_mut().map(|c| &mut c.refs);
+    let rooms = w.interiors.values_mut().map(|r| &mut r.refs);
+    for refs in cells.chain(rooms) {
+        for r in refs.values_mut() {
+            r.scale = crate::rawrec::game_scale(r.scale);
+        }
+    }
+}
+
 impl World {
     /// Robin's `World::load_with` with OpenMW's kind rule and G7's reader, then
     /// Wraithguard's pass over the same plugins.
@@ -122,7 +135,8 @@ impl World {
            collision overlay and the meshes read their files themselves), and reading it
            was 39-43 s of every connect on a big setup. */
         let opts = LoadOpts { openmw_kinds: true, geometry: false, ..opts.clone() };
-        let base = gardenfell_world::world::World::load_with(paths, vfs, want_land, &opts);
+        let mut base = gardenfell_world::world::World::load_with(paths, vfs, want_land, &opts);
+        game_scales(&mut base);
         let mut w = World { base, ..Default::default() };
         w.add_extras(paths);
         w
@@ -595,6 +609,10 @@ pub struct RegionDef {
     pub id: String,
     pub name: String,
     pub color: [u8; 3],
+    /// WEAT: the weather chances as written, one byte each in the game's order (Clear,
+    /// Cloudy, Foggy, Overcast, Rain, Thunder, Ash, Blight, then Snow and Blizzard where the
+    /// record has ten); the game reads them as signed bytes (cs-ghidra/r43_sky.md 1).
+    pub weather: Vec<u8>,
 }
 
 /// A REGN record's id, name and map color (`None` when it is deleted).
@@ -605,6 +623,7 @@ fn region_def(body: &[u8]) -> Option<(String, Option<RegionDef>)> {
             b"NAME" => d.id = cstring(s.data),
             b"FNAM" => d.name = cstring(s.data),
             b"CNAM" if s.data.len() >= 3 => d.color = [s.data[0], s.data[1], s.data[2]],
+            b"WEAT" => d.weather = s.data.iter().take(10).copied().collect(),
             _ => {}
         }
     }
@@ -1067,7 +1086,7 @@ mod wraithguard_world_tests {
             record(b"SOUN", &[(b"NAME", b"Fire\0"), (b"FNAM", b"Fx\\envrn\\fire.wav\0"), (b"DATA", &[200, 0, 0])]),
             record(b"SOUN", &[(b"NAME", b"Gone\0"), (b"FNAM", b"x.wav\0"), (b"DATA", &[1, 2, 3])]),
             record(b"LIGH", &[(b"NAME", b"Torch_01\0"), (b"SNAM", b"Fire\0")]),
-            record(b"REGN", &[(b"NAME", b"Ascadian Isles Region\0"), (b"SNAM", &snam)]),
+            record(b"REGN", &[(b"NAME", b"Ascadian Isles Region\0"), (b"SNAM", &snam), (b"WEAT", &[60, 10, 5, 5, 10, 10, 0, 0, 0, 0])]),
         ]
         .concat();
         let b = [
@@ -1086,6 +1105,7 @@ mod wraithguard_world_tests {
         assert_eq!(w.light_sounds["torch_01"], "fire");
         assert_eq!(w.region_sounds["ascadian isles region"], vec![("crickt".to_string(), 40)]);
         assert_eq!(w.region_defs["ascadian isles region"].id, "Ascadian Isles Region");
+        assert_eq!(w.region_defs["ascadian isles region"].weather, vec![60, 10, 5, 5, 10, 10, 0, 0, 0, 0]);
     }
 
     #[test]

@@ -208,6 +208,18 @@ pub fn build_in_place(
     // A topic's responses the build decides: `(id, prev_id, bytes)`, in the build's order.
     let mut into_topic: HashMap<String, Vec<(String, String, Vec<u8>)>> = HashMap::new();
     let mut tail: Vec<Vec<u8>> = Vec::new();
+    /* A land texture the file has not: before its landscapes, where the Construction Set writes
+       the land textures (`cs_order`). Morrowind.exe matches a landscape's VTEX only against the
+       LTEX of its own file read before it (`cs-ghidra/r45_ltex.md`), so one after the LAND that
+       wears it would leave that ground the default texture. After the file's last LTEX, or before
+       its first CELL or LAND when it has none. */
+    let mut new_ltex: Vec<Vec<u8>> = Vec::new();
+    let ltex_at = raws
+        .iter()
+        .rposition(|r| r.key.as_ref().is_some_and(|(t, _)| t == "LandscapeTexture"))
+        .map(|i| i + 1)
+        .or_else(|| raws.iter().position(|r| r.key.as_ref().is_some_and(|(t, _)| t == "Cell" || t == "Landscape")))
+        .unwrap_or(raws.len());
     let (mut replaced, mut added) = (0usize, 0usize);
     // The file's records taken out, and a topic's responses taken out (by id).
     let mut gone: HashSet<usize> = HashSet::new();
@@ -278,6 +290,10 @@ pub fn build_in_place(
                         replace.insert(i, encode(record)?);
                         replaced += 1;
                     }
+                    None if rtype == "LandscapeTexture" => {
+                        new_ltex.push(encode(record)?);
+                        added += 1;
+                    }
                     None => {
                         tail.push(encode(record)?);
                         added += 1;
@@ -297,6 +313,12 @@ pub fn build_in_place(
     let mut count = 0usize;
     let mut i = 1;
     while i < raws.len() {
+        if i >= ltex_at && !new_ltex.is_empty() {
+            for bytes in new_ltex.drain(..) {
+                body.extend_from_slice(&bytes);
+                count += 1;
+            }
+        }
         let raw = &raws[i];
         if gone.contains(&i) {
             // A topic taken out takes its responses with it.
@@ -355,7 +377,7 @@ pub fn build_in_place(
             count += 1;
         }
     }
-    for bytes in &tail {
+    for bytes in new_ltex.iter().chain(&tail) {
         body.extend_from_slice(bytes);
         count += 1;
     }

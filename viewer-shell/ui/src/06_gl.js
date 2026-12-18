@@ -2057,6 +2057,25 @@ uniform float uStarK;
    and slow enough that at the default speed of the clock it reads as drift.
    (No backticks in here: template literal.) */
 uniform float uStarRot;
+/* Wraithguard: the moons (25_sky.js moons, cs-ghidra/r43_sky.md 3): each its phase's texture
+   on a square facing the eye at its direction; K = (alpha, shadow alpha, half-width over
+   distance). The shadow disc hides the stars behind the moon's dark side. And the incoming
+   weather's clouds, faded in across a transition. */
+uniform sampler2D uMoon0, uMoon1;
+uniform vec3 uMoonDir0, uMoonDir1, uMoonK0, uMoonK1;
+uniform sampler2D uCloud2;
+uniform float uCloudMix;
+/* (u, v, inside) of the eye's ray on a moon's square, inside 0 off it. */
+vec3 moonUV(vec3 d, vec3 md, float r){
+  float c=dot(d,md);
+  if(c<=0.0 || r<=0.0) return vec3(0.0);
+  vec3 rt=normalize(abs(md.z)>0.999? vec3(1.0,0.0,0.0) : cross(md, vec3(0.0,0.0,1.0)));
+  vec3 up=cross(rt, md);
+  vec3 p=d/c - md;
+  vec2 uv=vec2(dot(p,rt), dot(p,up))/(2.0*r)+0.5;
+  float inside=(uv.x>=0.0 && uv.x<=1.0 && uv.y>=0.0 && uv.y<=1.0)? 1.0 : 0.0;
+  return vec3(uv, inside);
+}
 ${SKY_GLSL}
 out vec4 o;
 void main(){
@@ -2079,7 +2098,17 @@ ${MGE_SKY_DITHER_GLSL}
     vec2 suv=dr/(d.z+0.35)*1.1;
     vec3 st=texture(uStars,suv).rgb;
     // Thinning to the horizon, where the haze is; the sheet's own black is the gaps.
-    c+=st*uStarK*smoothstep(0.0,0.25,d.z);
+    float hide=1.0;
+    vec3 q0=moonUV(d,uMoonDir0,uMoonK0.z), q1=moonUV(d,uMoonDir1,uMoonK1.z);
+    if(q0.z>0.0 && length(q0.xy-0.5)<0.5) hide*=1.0-uMoonK0.y;
+    if(q1.z>0.0 && length(q1.xy-0.5)<0.5) hide*=1.0-uMoonK1.y;
+    c+=st*uStarK*smoothstep(0.0,0.25,d.z)*hide;
+  }
+  if(d.z>0.0 && (uMoonK0.x>0.0 || uMoonK1.x>0.0)){
+    vec3 q1=moonUV(d,uMoonDir1,uMoonK1.z);
+    if(q1.z>0.0 && uMoonK1.x>0.0){ vec4 m=texture(uMoon1,q1.xy); c=mix(c,m.rgb,m.a*uMoonK1.x); }
+    vec3 q0=moonUV(d,uMoonDir0,uMoonK0.z);
+    if(q0.z>0.0 && uMoonK0.x>0.0){ vec4 m=texture(uMoon0,q0.xy); c=mix(c,m.rgb,m.a*uMoonK0.x); }
   }
   if(uHasCloud==1 && d.z>0.0){
     /* The game's own cloud dome, sky_clouds_01.nif, measured (round 17x): a shallow cap
@@ -2100,6 +2129,7 @@ ${MGE_SKY_DITHER_GLSL}
     vec2 xy=normalize(d.xy+vec2(1e-6,0.0))*r;
     vec2 uv=vec2(2.5 + xy.x/400.0, -1.5 - xy.y/400.0 + uCloudDrift);
     vec4 cl=texture(uCloud,uv);
+    if(uCloudMix>0.0) cl=mix(cl, texture(uCloud2,uv), uCloudMix);
     float fade=smoothstep(0.0,0.10,d.z);
     c=mix(c, cl.rgb*uFogColFar, cl.a*fade);
   }
@@ -8178,7 +8208,9 @@ class Renderer{
     const water=(B && B.waterZ)? B.waterZ() : (this.water? this.water.z : null);
     const lev=!!(B && B.levitating && B.levitating());
     const swimDepth=sp.swimDepth||WALK.swim;
-    const swim=!lev && water!=null && isFinite(water) && water-feet>swimDepth;
+    // Water Walking (71_wg_walk.js `waterWalking`): a body at or near the surface stands on it instead of swimming.
+    const onWater=!lev && !!(B && B.waterWalking && B.waterWalking()) && water!=null && isFinite(water) && feet>=water-50;
+    const swim=!lev && !onWater && water!=null && isFinite(water) && water-feet>swimDepth;
     const walking=!!this._walkShift, sneak=!!k.C;
     let mode=lev? 'fly' : swim? 'swim' : 'walk';
     let dx=0, dy=0, dz=0;
@@ -8197,7 +8229,7 @@ class Renderer{
       const a=1-Math.exp(-dt*8);
       for(let i=0;i<3;i++){ f.vel[i]+=(v[i]-f.vel[i])*a; if(Math.abs(f.vel[i])<1 && !v[i]) f.vel[i]=0; }
       dx=f.vel[0]*dt; dy=f.vel[1]*dt; dz=f.vel[2]*dt;
-      w.vz=0; w.ground=false;
+      w.vz=0; w.ground=false; w.z0=null;   // swimming or flying: no fall is counted (r45_magic.md 5.3)
     }else{
       const fwd=[-ca, -sa], right=[-sa, ca];
       let wx=0, wy=0;
@@ -8209,6 +8241,7 @@ class Renderer{
       const wl=Math.hypot(wx, wy), keyed=k.W||k.A||k.S||k.D;
       let top=sneak? sp.sneak : (f.boost || walking)? sp.walk : sp.run;
       if(keyed && !k.W && !k.S) top*=sp.strafe||1;   // OpenMW: a sideways step is slower
+      if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (r45_magic.md 5.1)
       if(wl>0){ const s=top/(keyed? wl : Math.max(1, wl)); wx*=s; wy*=s; }
       // On the ground the legs answer at once; in the air the body keeps what it had.
       const a=w.ground? 1-Math.exp(-dt*20) : 1-Math.exp(-dt*1.5);
@@ -8224,7 +8257,8 @@ class Renderer{
       else { dx=0; dy=0; }
       if(!dx) f.vel[0]=0; if(!dy) f.vel[1]=0;
     }
-    const floor=this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
+    let floor=this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
+    if(onWater && (floor==null || floor<water)) floor=water;
     if(mode!=='walk'){
       feet+=dz;
       if(floor!=null && feet<floor){ feet=floor; f.vel[2]=Math.max(0, f.vel[2]); }
@@ -8232,7 +8266,7 @@ class Renderer{
       if(mode==='swim' && feet>water-swimDepth && !(floor!=null && floor>water-swimDepth)) { feet=Math.min(feet, water-swimDepth+0.5); f.vel[2]=Math.min(0, f.vel[2]); }
       if(mode==='fly' && floor!=null && feet<=floor+0.5) w.ground=true;
     }else{
-      const was=w.ground, fallV=w.vz;
+      const was=w.ground, fallV=w.vz, feet0=feet;
       if(k.J && w.ground && sp.jump>0){
         // While moving the launch splits 0.707 up and 0.707 forward along the move direction (r16.md 5a).
         const vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump, hv=Math.hypot(f.vel[0], f.vel[1]);
@@ -8246,13 +8280,17 @@ class Renderer{
       else{
         w.vz=Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));   // r28 3: the game's terminal fall speed
         feet+=w.vz*dt;
-        const under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
+        let under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
+        if(onWater && (under==null || under<water)) under=water;
         if(under!=null && feet<=under){ feet=under; w.vz=0; w.ground=true; }
-        else if(under==null && feet<e[2]-WALK.eye-4000){ w.vz=0; w.ground=true; }   // nothing below at all
+        else if(under==null && feet<e[2]-WALK.eye-4000){ w.vz=0; w.ground=true; w.z0=null; }   // nothing below at all (no fall counted)
         // Falling into deep water ends the fall there.
         if(water!=null && isFinite(water) && water-feet>swimDepth){ w.vz=0; }
       }
-      if(!was && w.ground && B && B.land) B.land(-fallV, water!=null && isFinite(water) && feet<water);
+      // Where it left the ground (a jump's start, an edge, the end of a levitation or a swim): the fall is from there.
+      if(!w.ground && w.z0==null) w.z0=feet0;
+      if(!was && w.ground && B && B.land) B.land(-fallV, water!=null && isFinite(water) && feet<water, w.z0!=null? w.z0-feet : 0);
+      if(w.ground) w.z0=null;
     }
     const moved=Math.hypot(dx, dy, mode==='walk'? 0 : dz);
     if(moved>0 && B && B.step) B.step(moved, {mode, ground:w.ground, running:!walking && !sneak && !f.boost, sneak,
@@ -9053,6 +9091,14 @@ class Renderer{
        surface shader reads the same ones, and nothing else in the frame uses those units,
        so this is the only place they are touched (round 17r). */
     this._bindLights(this._lgrid);
+    /* Wraithguard: one frame of the game's weather (25_sky.js `step`, cs-ghidra/r43_sky.md 1):
+       the days passed, the region rolls and the crossfade, and the thunder. On the pausable
+       clock, so a held viewport holds the weather too. */
+    if(typeof Sky==='object' && Sky.step){
+      const t=this.clock(), dt=this._skyLast==null? 0 : Math.min(0.5, Math.max(0, t-this._skyLast));
+      this._skyLast=t;
+      if(Sky.step(dt, o.hour, eye, !room || !!room.quasi)) this.dirty=true;
+    }
     let now=(typeof Sky==='object')? Sky.at(o.hour) : null;
     /* A room's "sun" is the AMBI sunlight colour from a fixed direction above - OpenMW's
        configureAmbient puts it at (-0.15, 0.15, 1) (round 17y). */
@@ -9379,6 +9425,13 @@ class Renderer{
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,cloud||this.white);
       gl.uniform1i(sk.u.uCloud,4);
       gl.uniform1i(sk.u.uHasCloud,cloud?1:0);
+      /* Wraithguard: the incoming weather's clouds on a second layer, faded in by the blend
+         (StartWeatherTransition 0x441a10 loads them there; r43 1). */
+      { const c2=(cloud && now.cloudNext && now.cloudBlend>0)? Sky.cloudTex(now.cloudNext) : null;
+        gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D,c2||this.white);
+        this._u1i(sk,'uCloud2',13);
+        if(sk.u.uCloudMix) gl.uniform1f(sk.u.uCloudMix, c2? now.cloudBlend : 0);
+        gl.activeTexture(gl.TEXTURE4); }
       /* Round 17x: the clouds' scroll, OpenMW's `mCloudAnimationTimer += duration *
          mCloudSpeed * 0.003` with the weather's Cloud Speed (1.25 for Clear in the game's
          ini), accumulated frame by frame so nothing jumps when a clock wraps. */
@@ -9411,13 +9464,28 @@ class Renderer{
          carried forward from the last hour seen instead, by the shortest way round the
          clock, so midnight is one more minute and a slider dragged from 23 to 1 is two
          hours, not twenty-two. Same rate; nothing to snap to. */
-      { const h=o.hour==null? 0 : o.hour;
+      /* Wraithguard: the game's own turn (25_sky.js `starRot`, r43 3): hour / 24 x pi/2 plus
+         fmod(days passed, 4) x pi/2, about 90 degrees a day over four days. Absolute, from the
+         days the sky counts across midnight, so it neither snaps nor drifts with the slider. */
+      if(typeof Sky==='object' && Sky.starRot) gl.uniform1f(sk.u.uStarRot, Sky.starRot(o.hour==null? 0 : o.hour));
+      else { const h=o.hour==null? 0 : o.hour;
         if(this._starHour==null){ this._starHour=h; this._starRot=(h/24)*2*Math.PI*0.25; }
         else if(h!==this._starHour){
           let dh=h-this._starHour; dh=((dh+12)%24+24)%24-12;
           this._starRot+=(dh/24)*2*Math.PI*0.25; this._starHour=h;
         }
         gl.uniform1f(sk.u.uStarRot, this._starRot); }
+      /* Wraithguard: the moons (25_sky.js `moons`, r43 3), on units 11 and 12, drawn when their
+         texture has loaded and they are up. */
+      { const ms=(now.moons||[]).slice(0,2);
+        for(let i=0;i<2;i++){
+          const m=ms[i], tx=(m && m.alpha+m.shadow>0 && typeof Sky==='object')? Sky.cloudTex(m.texture) : null;
+          gl.activeTexture(i? gl.TEXTURE12 : gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, tx||this.white);
+          this._u1i(sk, i? 'uMoon1' : 'uMoon0', i? 12 : 11);
+          if(sk.u[i? 'uMoonDir1' : 'uMoonDir0']) gl.uniform3fv(sk.u[i? 'uMoonDir1' : 'uMoonDir0'], m? m.dir : [0,0,1]);
+          if(sk.u[i? 'uMoonK1' : 'uMoonK0']) gl.uniform3f(sk.u[i? 'uMoonK1' : 'uMoonK0'], tx? m.alpha : 0, tx? m.shadow : 0, m? m.radius : 0.1);
+        }
+        this._texU=null; }
       gl.activeTexture(gl.TEXTURE0);
       airOn(sk);
       gl.depthMask(false); gl.disable(gl.DEPTH_TEST);
@@ -10259,7 +10327,16 @@ class Renderer{
     if(scat && now && !under && typeof Sky==='object' && now.sunGlare>0){
       const T=Sky.timing();
       const fw=[c.tx-eye[0],c.ty-eye[1],c.tz-eye[2]];
-      const al=Sky.glareFaderAlpha(now.sunGlare, Sky.angleDeg(fw,now.sunDir), T.sunGlareFaderAngleMax);
+      let al=Sky.glareFaderAlpha(now.sunGlare, Sky.angleDeg(fw,now.sunDir), T.sunGlareFaderAngleMax);
+      /* Wraithguard: and the game's occlusion (25_sky.js `glareOcclusion`, r43 3): every third
+         frame a ray from the eye toward the sun, 8000 units, against what the scene draws;
+         the fader moves at about 4 a second. The land is not in the test (the pick has none). */
+      if(Sky.glareOcclusion){
+        const t=this.clock(), dt=this._glareLast==null? 0 : Math.min(0.5, Math.max(0, t-this._glareLast)); this._glareLast=t;
+        const k=Sky.glareOcclusion(eye, now.sunDir, dt, false, (from, dir, len)=>{ const h=this.pickRay? this.pickRay(from, dir) : null; return !!(h && h.t>0 && h.t<len); });
+        if(k<1 && k>0) this.dirty=true;
+        al*=k;
+      }
       if(al>0.0005){
         const gp=this.progGlare; gl.useProgram(gp.p);
         gl.uniform4f(gp.u.uCol, T.sunGlareFaderColor[0],T.sunGlareFaderColor[1],T.sunGlareFaderColor[2], Math.min(1,al));

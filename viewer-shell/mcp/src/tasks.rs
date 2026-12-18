@@ -119,6 +119,7 @@ impl Tasks {
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let task = Arc::new(Task { kind, dry_run, started: Instant::now(), cancel: Arc::new(AtomicBool::new(false)), state: Mutex::new(State::default()) });
         self.all.lock().map_err(|_| "the task list is unusable".to_string())?.insert(id, task.clone());
+        write::set_holder(Some(format!("{kind} task {id}{}", if dry_run { " (a dry run)" } else { "" })));
         std::thread::Builder::new()
             .name(format!("{kind}-{id}"))
             .spawn(move || {
@@ -128,11 +129,15 @@ impl Tasks {
                     Ok(Err(e)) => End::Failed(e),
                     Err(_) => End::Failed("the merge stopped on an internal error".into()),
                 };
+                write::set_holder(None);
                 let mut s = task.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 s.seconds = Some(task.started.elapsed().as_secs_f32());
                 s.end = Some(end);
             })
-            .map_err(|e| format!("the merge could not be started: {e}"))?;
+            .map_err(|e| {
+                write::set_holder(None);
+                format!("the merge could not be started: {e}")
+            })?;
         Ok(id)
     }
 
@@ -177,6 +182,21 @@ impl Tasks {
             error,
             all_tasks,
         })
+    }
+
+    /// Waits up to `limit` for task `id` to end; true once it has.
+    fn wait(&self, id: u64, limit: std::time::Duration) -> bool {
+        let Ok(t) = self.get(id) else { return true };
+        let until = Instant::now() + limit;
+        loop {
+            if t.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).end.is_some() {
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
 
     /// Asks a running task to stop. Merge Lands stops between its steps and writes nothing;
@@ -246,34 +266,146 @@ fn token_for(kind: &str, options: &str, touched: &[PathBuf], output: &std::path:
     }
 }
 
+/// Merge Lands' options, as the Land page and the CLI have them.
+#[derive(Default)]
+pub struct MergeLands<'a> {
+    /// `load_order` (default) or `masters`: what a plugin's change is measured against.
+    pub model: Option<&'a str>,
+    /// Plugins left out, by file name, instead of the fork's defaults.
+    pub ignore: Option<&'a [String]>,
+    /// Cells left out for every plugin, `X,Y` (or `X,Y;X,Y`).
+    pub cell_ignore: &'a [String],
+    /// Cells left out for one plugin, `PLUGIN=X,Y;X,Y`, instead of the defaults.
+    pub cell_ignore_by_plugin: Option<&'a [String]>,
+    /// Also repair the seams the terrain already has, up to this gap in world units.
+    pub repair_seams: Option<i32>,
+    /// Cells whose borders `repair_seams` never touches.
+    pub seam_except: &'a [String],
+    /// Write the world maps as the merge has them (the fork's way).
+    pub keep_world_map: bool,
+    /// Stop, writing nothing, at a height step that cannot be stored or repaired.
+    pub strict_steps: bool,
+    /// Take what OpenMWMergedLands leaves out from its `merged_lands.toml` (found beside the cfg or
+    /// in OpenMW's config folder). Its output folder is not taken: the merge writes where it always does.
+    pub fork_config: bool,
+}
+
+/// Cells from text (`X,Y;X,Y`) for the option named `what`.
+fn cells_of(text: &str, what: &str) -> Result<std::collections::BTreeSet<(i64, i64)>, String> {
+    landcore::pipeline::parse_cell_list(text).map_err(|w| format!("{what}: {w}"))
+}
+
+/// A plugin name from the model: a file name, never a path (a folder is the fork config's to name).
+fn plugin_name(name: &str, what: &str) -> Result<String, String> {
+    let n = name.trim();
+    if n.is_empty() || n.contains(['/', '\\']) {
+        return Err(format!("{what}: {name:?} is not a plugin's file name"));
+    }
+    Ok(n.to_string())
+}
+
 /// Merge Lands (`landcore::service::build_merged_lands`, the Land page's and the CLI's): the
-/// load order's land merged into `Merged Lands.esp` in the data folder holding most of it.
-/// `model` `load_order` (default) or `masters`: what a plugin's change is measured against.
-pub fn merge_lands(config: &Config, tasks: &Tasks, model: Option<&str>, token: Option<&str>) -> Result<TaskStarted, String> {
-    use landcore::pipeline::DiffModel;
+/// load order's land merged into `Merged Lands.esp` in the data folder holding most of it, with
+/// the page's model, plugins and cells left out, seam repair, world maps, step clamping and
+/// OpenMWMergedLands' settings.
+pub fn merge_lands(config: &Config, tasks: &Tasks, m: &MergeLands, token: Option<&str>) -> Result<TaskStarted, String> {
+    use landcore::pipeline::{DiffModel, ExistingSeams};
     use landcore::service::{DEFAULT_NAME, MergeOptions, build_merged_lands};
     write::may_write(config)?;
-    let model_name = match model.map(|m| m.trim().to_lowercase()).as_deref() {
+    let model_name = match m.model.map(|x| x.trim().to_lowercase()).as_deref() {
         None | Some("" | "load_order") => "load_order",
         Some("masters") => "masters",
         Some(other) => return Err(format!("model {other:?}: `load_order` or `masters`")),
     };
+    // Everything the model gave is read before anything starts.
+    let ignore: Option<Vec<String>> = match m.ignore {
+        None => None,
+        Some(list) => Some(list.iter().map(|n| plugin_name(n, "ignore")).collect::<Result<_, _>>()?),
+    };
+    let mut everywhere = std::collections::BTreeSet::new();
+    for e in m.cell_ignore {
+        everywhere.extend(cells_of(e, "cell_ignore")?);
+    }
+    let by_plugin = match m.cell_ignore_by_plugin {
+        None => None,
+        Some(list) => {
+            let mut out: std::collections::BTreeMap<String, std::collections::BTreeSet<(i64, i64)>> = Default::default();
+            for e in list {
+                let (name, cells) = e.split_once('=').ok_or_else(|| format!("cell_ignore_by_plugin: {e:?} is not PLUGIN=X,Y;X,Y"))?;
+                let name = plugin_name(name, "cell_ignore_by_plugin")?.to_ascii_lowercase();
+                out.entry(name).or_default().extend(cells_of(cells, &format!("cell_ignore_by_plugin {e:?}"))?);
+            }
+            Some(out)
+        }
+    };
+    let mut except = std::collections::BTreeSet::new();
+    for e in m.seam_except {
+        except.extend(cells_of(e, "seam_except")?);
+    }
+    if m.repair_seams.is_some_and(|g| g < 1) {
+        return Err("repair_seams: a gap in world units, 1 or more (the page's default is 24)".into());
+    }
+    if m.repair_seams.is_none() && !except.is_empty() {
+        return Err("seam_except: only with repair_seams".into());
+    }
+    let fork = if m.fork_config {
+        use landcore::forkconfig;
+        let looked = engine::fork_folders(config);
+        let file = forkconfig::find(&looked).ok_or_else(|| {
+            format!("fork_config: no {} in {}", forkconfig::FILE_NAME, looked.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", "))
+        })?;
+        Some(forkconfig::read(&file)?)
+    } else {
+        None
+    };
+
     let Inputs { dirs, order, home, touched } = inputs(config)?;
     let output = home.join(DEFAULT_NAME);
     let dry_run = token.is_none_or(|t| t.trim().is_empty());
-    let sealed = token_for("merge_lands", model_name, &touched, &output, token)?;
-    let writer = write::writer(config)?;
-    let opts = MergeOptions {
+    let mut opts = MergeOptions {
         output: Some(output.clone()),
-        dry_run,
+        dry_run: false,
         model: if model_name == "masters" { DiffModel::Masters } else { DiffModel::LoadOrder },
+        allow_clamping: !m.strict_steps,
+        keep_world_map: m.keep_world_map,
         ..MergeOptions::default()
     };
+    // As the CLI layers them: the fork's file, then what was given here over it.
+    if let Some(f) = &fork {
+        opts.ignore = f.ignore.clone();
+        opts.ignored_cells = f.ignored_cells.clone();
+    }
+    if let Some(ignore) = ignore {
+        opts.ignore = ignore;
+    }
+    if !everywhere.is_empty() || fork.is_none() {
+        opts.ignored_cells.everywhere = everywhere;
+    }
+    if let Some(by_plugin) = by_plugin {
+        opts.ignored_cells.by_plugin = by_plugin;
+    }
+    if let Some(gap) = m.repair_seams {
+        opts.existing_seams = Some(ExistingSeams { max_gap: gap, except });
+    }
+    // The token covers every option as resolved (the fork's file included), not the dry run flag.
+    let sealed = token_for("merge_lands", &format!("{opts:?}"), &touched, &output, token)?;
+    opts.dry_run = dry_run;
+    let writer = write::writer(config)?;
     let shown = output.to_string_lossy().into_owned();
+    let fork_note = fork.as_ref().map(|f| {
+        let mut n = format!("OpenMWMergedLands' settings: {}", f.path.display());
+        if f.output_dir.is_some() {
+            n.push_str(" (its output folder is not used: the merge writes into the data folder holding most of the load order)");
+        }
+        n
+    });
     let id = tasks.spawn("merge_lands", dry_run, writer, move |task| {
         let mut opts = opts;
         opts.cancel = Some(task.cancel.clone());
         let mut tell = |line: &str| say(task, line);
+        if let Some(n) = &fork_note {
+            tell(n);
+        }
         tell(&format!("{} plugin(s) in the load order, {} data folder(s); writing into {}", order.len(), dirs.len(), home.display()));
         match build_merged_lands(&dirs, &order, &opts, &mut tell) {
             Ok(r) => {
@@ -562,14 +694,17 @@ pub fn merge_to_master(config: &Config, tasks: &Tasks, m: &MergeToMaster, token:
 pub struct PatchPlan {
     /// True: nothing was written; pass `confirm_token` to write.
     pub dry_run: bool,
-    /// Where the patch goes: the patch last written there, or `Wraithguard Patch.esp` in the
-    /// highest-priority data folder, as the program's Build patch suggests it.
+    /// Where the patch goes: the plugin being edited (`edit_plugin`, mode `inplace`), else
+    /// `Wraithguard Patch.esp` in the data folder `folder` names, else the patch last written, or
+    /// `Wraithguard Patch.esp` in the highest-priority data folder, as the program's Build patch
+    /// suggests it.
     pub target: String,
     /// Whether that file is there already (then `mode` `append` or `replace`).
     pub exists: bool,
     /// Whether the load order already loads a plugin of that name.
     pub in_order: bool,
-    /// `new`, `append` (the queue added to the patch that is there) or `replace`.
+    /// `new`, `append` (the queue added to the patch that is there), `replace` or `inplace` (the
+    /// queue written into the plugin being edited).
     pub mode: String,
     /// The patch's records, of them carried whole, and placed objects.
     pub records: usize,
@@ -581,28 +716,75 @@ pub struct PatchPlan {
     pub notes: Vec<String>,
     /// The token that writes this patch from this queue; absent when nothing can be written.
     pub confirm_token: Option<String>,
-    /// With the token: the task writing it (poll `task_status`).
+    /// With the token: the task writing it. The call waits for it up to 20 seconds
+    /// (`BUILD_WAIT`); `state` then says whether it is `done` or still `running` (poll
+    /// `task_status` with this number until it is done: the file is not there before).
     pub task: Option<u64>,
+    /// With the token: `done` (the patch is written: `written`, `summary`) or `running`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// Once done: the patch file written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written: Option<String>,
+    /// Once done: what the build said of it (records, masters, the backup kept).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub summary: Vec<String>,
 }
+
+/// How long the confirmed `build_patch` call waits for its build before answering with the task
+/// to poll (Static, 2026-12-18): a small patch is written within it, so the answer says it is
+/// there; a big one is still `running`.
+const BUILD_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// The Editor's queue written as a patch plugin (the Editor's Build patch), in two calls: the dry
 /// run says where it goes and what it holds and returns a token; with the token a task writes it
 /// (the queue is spent once written, as in the program). The token covers the mode, the queue and
 /// the size and time of the cfgs, the plugins and the target.
-pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_masters: bool, token: Option<&str>) -> Result<PatchPlan, String> {
+pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, folder: Option<&str>, fill_masters: bool, token: Option<&str>) -> Result<PatchPlan, String> {
     use serde_json::json;
     write::may_write(config)?;
     let mode = match mode.map(|m| m.trim().to_lowercase()).as_deref() {
         None | Some("") => None,
-        Some(m @ ("new" | "append" | "replace")) => Some(m.to_string()),
-        Some(other) => return Err(format!("mode {other:?}: `new`, `append` or `replace`")),
+        Some(m @ ("new" | "append" | "replace" | "inplace")) => Some(m.to_string()),
+        Some(other) => return Err(format!("mode {other:?}: `new`, `append`, `replace` or `inplace`")),
+    };
+    // The plugin being edited (edit_plugin): the queue is written into it in place, as the
+    // program's Build patch offers first for one of the load order's own plugins.
+    let editing = crate::editor::editing(config)?;
+    // `folder`: one of the setup's data folders (as list_load_order lists them), the patch's
+    // default name in it, as the program's Build patch offers each folder beside its suggestion;
+    // never a path of the model's own.
+    let folder = match folder.map(str::trim).filter(|f| !f.is_empty()) {
+        None => None,
+        Some(f) => {
+            let l = engine::load(config)?;
+            let picked = write::listed_data(&[f.to_string()], &l.cfg.data, "folder")?.remove(0);
+            if !picked.is_dir() {
+                return Err(format!("folder: {} is not there", picked.display()));
+            }
+            Some(picked)
+        }
+    };
+    let in_place = match (&mode, &editing) {
+        (Some(m), _) if m != "inplace" => false,
+        (Some(_), _) if folder.is_some() => return Err("mode inplace writes into the plugin being edited, not into a folder: leave folder out".into()),
+        (Some(_), None) => return Err("mode inplace writes into the plugin being edited: choose it with edit_plugin first".into()),
+        (_, Some(_)) => folder.is_none(),
+        (None, None) => false,
     };
     let info = crate::editor::call(config, "editBuildInfo", &json!({}))?;
-    let target = info["suggested"].as_str().filter(|s| !s.is_empty()).ok_or("the setup has no data folder to write a patch into")?.to_string();
+    let target = if let Some((_, path)) = editing.as_ref().filter(|_| in_place) {
+        path.clone()
+    } else {
+        match &folder {
+            Some(f) => f.join(info["defaultName"].as_str().filter(|n| !n.is_empty()).unwrap_or("Wraithguard Patch.esp")).to_string_lossy().into_owned(),
+            None => info["suggested"].as_str().filter(|s| !s.is_empty()).ok_or("the setup has no data folder to write a patch into")?.to_string(),
+        }
+    };
     let check = crate::editor::call(config, "editBuildCheck", &json!({"path": target}))?;
     let exists = check["exists"].as_bool().unwrap_or(false);
     let in_order = check["inOrder"].as_bool().unwrap_or(false);
-    let mode = mode.unwrap_or_else(|| if exists { "append" } else { "new" }.to_string());
+    let mode = if in_place { "inplace".to_string() } else { mode.unwrap_or_else(|| if exists { "append" } else { "new" }.to_string()) };
     let (pending, raw) = crate::editor::pending(config)?;
     let s = &info["summary"];
     let n = |k: &str| s[k].as_u64().unwrap_or(0) as usize;
@@ -613,14 +795,19 @@ pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_mast
     if mode == "new" && exists {
         notes.push(format!("{target} is there already: pass mode `append` (add to it) or `replace`."));
     }
-    if !in_order {
+    if in_place {
+        let name = std::path::Path::new(&target).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        notes.push(format!(
+            "{name} is written in place, as the Construction Set saves its active file: a record the queue changes takes its own record's place, a new one is added, every other record stays byte for byte, and its date is kept. It is kept as it was beside it the first time ({name}.preedit.bak; list_backups and restore_backup put it back). fill_masters does not apply."
+        ));
+    } else if !in_order {
         let name = std::path::Path::new(&target).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         notes.push(format!("Load it last: add content={name} at the end of the cfg's content= lines (apply_sort keeps it there)."));
     }
     let writable = !pending.is_empty() && !(mode == "new" && exists);
     let Inputs { touched, .. } = inputs(config)?;
     let target_path = PathBuf::from(&target);
-    let options = format!("{mode} {fill_masters} {raw}");
+    let options = format!("{mode} {fill_masters} {target} {raw}");
     let dry_run = token.is_none_or(|t| t.trim().is_empty());
     let sealed = token_for("build_patch", &options, &touched, &target_path, token)?;
     let mut plan = PatchPlan {
@@ -636,6 +823,9 @@ pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_mast
         notes,
         confirm_token: (dry_run && writable).then(|| sealed.clone()),
         task: None,
+        state: None,
+        written: None,
+        summary: Vec::new(),
     };
     if dry_run {
         return Ok(plan);
@@ -645,6 +835,9 @@ pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_mast
     }
     let writer = write::writer(config)?;
     let links = crate::editor::links(config)?;
+    // In place, the plugin keeps its date (a Morrowind.ini setup's dates are its load order), a
+    // microsecond later so the caches see the change, as the server's master tools keep theirs.
+    let kept_date = in_place.then(|| std::fs::metadata(&target).and_then(|m| m.modified()).ok()).flatten();
     let id = tasks.spawn("build_patch", false, writer, move |task| {
         let started = links.call("editBuild", &json!({"path": target, "mode": mode, "fillMasters": fill_masters}).to_string())?;
         let job = serde_json::from_str::<serde_json::Value>(&started).ok().and_then(|v| v["job"].as_i64()).ok_or("the Editor started no build")?;
@@ -664,6 +857,12 @@ pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_mast
                     if let Some(b) = r["backup"].as_str() {
                         summary.push(format!("the file as it was is kept as {b}"));
                     }
+                    if let (Some(t), Some(out)) = (kept_date, r["output"].as_str()) {
+                        let t = t + std::time::Duration::from_micros(1);
+                        if std::fs::File::options().write(true).open(out).and_then(|f| f.set_modified(t)).is_err() {
+                            summary.push(format!("{out}: its date could not be kept (it is now's)"));
+                        }
+                    }
                     return Ok(End::Done { summary, written: r["output"].as_str().map(str::to_string), confirm_token: None });
                 }
                 Some("failed") => return Err(format!("the patch was not written: {}", r_text(&st["error"]))),
@@ -672,6 +871,14 @@ pub fn build_patch(config: &Config, tasks: &Tasks, mode: Option<&str>, fill_mast
         }
     })?;
     plan.task = Some(id);
+    tasks.wait(id, BUILD_WAIT);
+    let st = tasks.status(Some(id), None, Some(0))?;
+    if let Some(e) = st.error {
+        return Err(e);
+    }
+    plan.state = Some(st.state);
+    plan.written = st.written;
+    plan.summary = st.summary;
     Ok(plan)
 }
 

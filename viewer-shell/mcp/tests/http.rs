@@ -234,7 +234,7 @@ fn two_clients_share_one_read_only_server() {
     assert_ne!(a.id, b.id, "each client has its own session");
 
     let tools = a.request("tools/list", json!({}));
-    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 50, "{tools}");
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 57, "{tools}");
     let order = structured(&a.call("list_load_order", json!({}))).clone();
     let theirs = structured(&b.call("list_load_order", json!({}))).clone();
     assert_eq!(order, theirs, "the same snapshot for both");
@@ -257,6 +257,8 @@ fn two_clients_share_one_read_only_server() {
         ("sync_master_sizes", json!({"plugin": "WG_Tweaks.esp"})),
         ("append_warning_rule", json!({"kind": "note", "lines": ["WG_Tweaks.esp"], "message": "x"})),
         ("build_patch", json!({})),
+        ("edit_plugin", json!({"plugin": "WG_Tweaks.esp"})),
+        ("place_object", json!({"cell": "WG Test Hall", "id": "wg_cup", "translation": [0.0, 0.0, 0.0]})),
     ] {
         let text = error_text(&a.call(tool, args));
         assert!(text.contains("read-only") && text.contains("--allow-write"), "{tool}: {text}");

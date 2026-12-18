@@ -2317,3 +2317,128 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+// ------------------------------------------------------------------ land settings (G-16)
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct LandLayer {
+    /// `height_map`, `vertex_colors`, `texture_indices` or `world_map_data`.
+    pub name: String,
+    /// False: this plugin's changes to the layer are left out of Merge Lands.
+    pub included: bool,
+    /// `Auto`, `Resolve`, `Overwrite`, `Ignore` or `Curvature`.
+    pub strategy: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct LandMeta {
+    pub plugin: String,
+    /// The settings file beside the plugin (`<name>.mergedlands.toml`).
+    pub path: String,
+    pub exists: bool,
+    /// Why a file that is there does not read (the settings below are then the defaults).
+    pub error: Option<String>,
+    /// `Auto` (the default), `Patch` or `MergedLands` (a plugin Merge Lands wrote, which the merge
+    /// leaves out).
+    pub meta_type: String,
+    /// Every layer, the file's settings or the defaults.
+    pub layers: Vec<LandLayer>,
+    pub meta_types: Vec<String>,
+    pub strategies: Vec<String>,
+}
+
+/// A plugin's Merge Lands settings (`landcore::meta`, the Land page's Merge Settings editor): its
+/// `.mergedlands.toml`, or the defaults when it has none.
+pub fn land_meta(config: &Config, plugin: &str) -> Result<LandMeta, String> {
+    use landcore::meta;
+    let l = load(config)?;
+    let (name, path) = crate::write::plugin_file(&l, plugin)?;
+    let file = meta::meta_path_for(&path);
+    let exists = file.is_file();
+    let (m, error) = match meta::load_meta(&path) {
+        Ok(m) => (m, None),
+        Err(e) => (meta::PluginMeta::default(), Some(e.0)),
+    };
+    Ok(LandMeta {
+        plugin: name,
+        path: file.to_string_lossy().into_owned(),
+        exists,
+        error,
+        meta_type: m.meta_type.clone(),
+        layers: m.full().into_iter().map(|(n, s)| LandLayer { name: n.into(), included: s.included, strategy: s.conflict_strategy.name().into() }).collect(),
+        meta_types: meta::META_TYPES.iter().map(|s| (*s).to_string()).collect(),
+        strategies: meta::STRATEGY_NAMES.iter().map(|s| (*s).to_string()).collect(),
+    })
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ForkSettings {
+    /// The file read (`merged_lands.toml`).
+    pub path: String,
+    /// Plugins (and folders) it leaves out.
+    pub ignore: Vec<String>,
+    /// Its cells left out, as the file writes them.
+    pub cells: String,
+    /// Where it writes its merge, if it says (`merge_lands` still writes into `home`).
+    pub output: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct LandMergeSettings {
+    /// The data folder Merge Lands writes into (the one holding most of the load order).
+    pub home: Option<String>,
+    /// The file it writes.
+    pub name: String,
+    /// A file of that name is already there.
+    pub exists: bool,
+    /// The plugins Merge Lands leaves out unless `ignore_plugins` or the fork's file says otherwise.
+    pub default_ignore: Vec<String>,
+    /// OpenMWMergedLands' settings for this setup, if there are any: what `merge_lands`'
+    /// `fork_config` reads.
+    pub fork: Option<ForkSettings>,
+    /// The folders looked in for them.
+    pub fork_looked: Vec<String>,
+    /// Why the fork's file did not read, if it did not.
+    pub fork_error: Option<String>,
+}
+
+/// The folders OpenMWMergedLands looks in for its settings, for this setup (beside the cfg, then
+/// OpenMW's config folder), as the CLI finds them.
+pub(crate) fn fork_folders(config: &Config) -> Vec<PathBuf> {
+    let spec = ordercore::install::spec(&config.setup);
+    let cfg = ordercore::install::feeds_openmw(&config.setup).or_else(|| (spec.kind.name() == "openmw").then(|| PathBuf::from(&spec.path)));
+    landcore::forkconfig::folders_for(cfg.as_deref())
+}
+
+/// Where Merge Lands writes, what it leaves out by default, and OpenMWMergedLands' own settings
+/// for this setup (the Land page's `land_merge_home` and `land_merge_fork_config`).
+pub fn land_merge_settings(config: &Config) -> Result<LandMergeSettings, String> {
+    use landcore::{forkconfig, service};
+    let l = load(config)?;
+    let order = l.cfg.plugins();
+    let folders: Vec<PathBuf> = l.cfg.data.iter().filter(|d| d.is_dir()).cloned().collect();
+    let home = service::home_folder(&folders, &order);
+    let looked = fork_folders(config);
+    let (fork, fork_error) = match forkconfig::find(&looked).map(|f| forkconfig::read(&f)) {
+        None => (None, None),
+        Some(Ok(f)) => (
+            Some(ForkSettings {
+                path: f.path.to_string_lossy().into_owned(),
+                ignore: f.ignore,
+                cells: f.cells_text,
+                output: f.output_dir.map(|d| d.to_string_lossy().into_owned()),
+            }),
+            None,
+        ),
+        Some(Err(e)) => (None, Some(e)),
+    };
+    Ok(LandMergeSettings {
+        exists: home.as_ref().is_some_and(|h| h.join(service::DEFAULT_NAME).is_file()),
+        home: home.map(|h| h.to_string_lossy().into_owned()),
+        name: service::DEFAULT_NAME.into(),
+        default_ignore: service::DEFAULT_IGNORE.iter().map(|s| (*s).to_string()).collect(),
+        fork,
+        fork_looked: looked.iter().map(|d| d.to_string_lossy().into_owned()).collect(),
+        fork_error,
+    })
+}

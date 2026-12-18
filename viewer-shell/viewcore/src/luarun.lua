@@ -539,7 +539,7 @@ local S = {
   objects = {}, player = { pos = { 0, 0, 0 }, yaw = 0, cell = { name = '', ext = true, gx = 0, gy = 0 } },
   hour = 12, day = 16, month = 7, year = 427, weather = 0, weathers = {}, content = {}, contentIndex = {}, globals = {}, actors = {},
   sounds = {}, musicPlaying = false, mwlocals = {}, files = {}, sim = 0, real = 0, dt = 0, journal = {}, keysDown = {}, exteriorsSeen = {},
-  anims = {},
+  anims = {}, vfx = {},
   gmst = {},
   controls = {}, aiOff = {}, ctlSent = {},
 }
@@ -1358,7 +1358,7 @@ packages['openmw.core'] = function(inst)
     getSimulationFrameDuration = function() return S.dt end,
     isWorldPaused = function() return false end,
     sendGlobalEvent = function(name, d) globalQueue[#globalQueue + 1] = { name, d } end,
-    -- The game settings the built-ins read (the UI's colors), as Morrowind ships them.
+    -- The game settings the built-ins read (the UI's colors, the vanity delay), as Morrowind ships them.
     getGMST = function(k)
       local t = { FontColor_color_header = '223,201,159', FontColor_color_normal = '202,165,96', FontColor_color_normal_over = '223,201,159',
         FontColor_color_normal_pressed = '243,237,221', FontColor_color_active = '96,112,202', FontColor_color_active_over = '223,201,159',
@@ -1371,7 +1371,9 @@ packages['openmw.core'] = function(inst)
         FontColor_color_big_header = '223,201,159', FontColor_color_count = '223,201,159', FontColor_color_positive = '223,201,159',
         FontColor_color_negative = '200,60,30', FontColor_color_health = '200,60,30', FontColor_color_magic = '53,69,159',
         FontColor_color_fatigue = '0,150,60', FontColor_color_misc = '0,205,205', FontColor_color_weapon_fill = '200,60,30',
-        FontColor_color_magic_fill = '200,60,30', FontColor_color_background = '0,0,0', FontColor_color_focus = '80,80,80' }
+        FontColor_color_magic_fill = '200,60,30', FontColor_color_background = '0,0,0', FontColor_color_focus = '80,80,80',
+        -- OpenMW's camera.lua: the seconds idle before the vanity view.
+        fVanityDelay = 30 }
       if type(k) ~= 'string' then return nil end
       local lk = string.lower(k)
       -- The load order's own settings first (numbers and text), by name in any case: a GMST's
@@ -1560,7 +1562,15 @@ packages['openmw.world'] = function(inst)
     setSimulationTimeScale = function() end,
     isWorldPaused = function() return false end,
     pause = function() end, unpause = function() end,
-    vfx = { spawn = function(model) log('do', inst.path, 'vfx ' .. tostring(model)) end, remove = function() end },
+    -- A model drawn once at a place (world.vfx.spawn), by the page as addVfx's are.
+    vfx = { spawn = function(model, pos, opt)
+      if type(model) ~= 'string' or model == '' then error('world.vfx.spawn: a model path', 2) end
+      if type(pos) ~= 'table' and type(pos) ~= 'userdata' then error('world.vfx.spawn: a position', 2) end
+      opt = type(opt) == 'table' and opt or {}
+      emit({ k = 'vfx', model = model, pos = { pos.x, pos.y, pos.z }, scale = tonumber(opt.scale) or 1, loop = opt.loop == true, id = tostring(opt.vfxId or '') })
+    end,
+    -- Every one spawned with that vfxId ('': every one spawned without one).
+    remove = function(id) emit({ k = 'vfxStop', id = tostring(id or ''), world = true }) end },
     _runStandardActivationAction = function(o, by) emit({ k = 'activate', key = keyOf(o), by = keyOf(by) }) end,
     mwscript = {
       getGlobalVariables = function()
@@ -1652,7 +1662,7 @@ packages['openmw.self'] = function(inst)
   -- each frame they say anything (`__wg_step`), which moves the actor by them.
   S.controls[inst.key] = S.controls[inst.key] or { movement = 0, sideMovement = 0, yawChange = 0, pitchChange = 0, run = false, jump = false, sneak = false, use = 0 }
   local s = setmetatable({ controls = S.controls[inst.key],
-    object = o, ATTACK_TYPE = {},
+    object = o, ATTACK_TYPE = { NoAttack = 0, Any = 1, Chop = 2, Slash = 3, Thrust = 4 },
     enableAI = function(_, on)
       local off = on == false
       if (S.aiOff[inst.key] or false) ~= off then S.aiOff[inst.key] = off emit({ k = 'aiEnable', key = inst.key, on = not off }) end
@@ -1706,25 +1716,42 @@ packages['openmw.types'] = function() return types end
 -- openmw.animation: the groups played on the object's mesh in the Preview (73_wg_scripts.js
 -- `playAnim`), on the bone groups `blendMask` names, a queued one after what plays there.
 -- The page says what each bone group plays (`anims`: four names, '' for the idle), so
--- isPlaying turns false when a group ends there. Blending between groups is not drawn: a
--- group starts on its first frame.
+-- isPlaying turns false when a group ends there. The options are OpenMW's
+-- (apps/openmw/mwlua/animationbindings.cpp): `loops` (playQueued's default is for ever),
+-- `speed`, `startKey` and `stopKey` (the stretch between two of the group's text keys),
+-- `startPoint` (how far into it to start), `forceLoop`, `blendMask`; `priority` and
+-- `autoDisable` are not drawn. On an actor drawn live the change of group is crossfaded on the
+-- page by OpenMW's blending rules (78_wg_animblend.js), by the group and start key played;
+-- anything else changes group at once, with the scene drawn again.
 packages['openmw.animation'] = function(inst)
   -- Bit i of a mask, in arithmetic: LuaJIT (Lua 5.1) has no bitwise operators.
   local function bit(mask, i) return math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
   local function slots(k) local s = S.anims[k] if type(s) ~= 'table' then s = { '', '', '', '' } S.anims[k] = s end return s end
   local function play(o, group, opt, queued)
     local k = keyOf(o)
+    if type(group) ~= 'string' then error('animation: the group name must be a string', 3) end
+    if opt ~= nil and type(opt) ~= 'table' then error('animation: the options must be a table', 3) end
     if not k or k == 'player' then return end
     opt = opt or {}
-    local loops = tonumber(opt.loops) or 0
-    if loops == math.huge or opt.forceLoop then loops = -1 end
+    local loops = tonumber(opt.loops)
+    if loops == nil then loops = queued and math.huge or 0 end
+    if loops < 0 then error('animation: loops must not be negative', 3) end
+    if loops == math.huge or loops >= 4294967295 or opt.forceLoop then loops = -1 end
+    local speed = tonumber(opt.speed) or 1
+    if speed < 0 then error('animation: speed must not be negative', 3) end
+    local startPoint = tonumber(opt.startPoint) or 0
+    startPoint = math.max(0, math.min(1, startPoint))
+    local startKey = opt.startKey ~= nil and string.lower(tostring(opt.startKey)) or 'start'
+    local stopKey = opt.stopKey ~= nil and string.lower(tostring(opt.stopKey)) or 'stop'
     local mask = tonumber(opt.blendMask) or 15
     if mask <= 0 or mask > 15 then mask = 15 end
     local s = slots(k)
     local busy = false
     for i = 1, 4 do if bit(mask, i) and s[i] ~= '' then busy = true end end
     if not (queued and busy) then for i = 1, 4 do if bit(mask, i) then s[i] = group end end end
-    emit({ k = 'anim', key = k, group = group, loops = loops, speed = tonumber(opt.speed) or 1, mask = mask, queued = queued or nil })
+    emit({ k = 'anim', key = k, group = group, loops = loops, speed = speed, mask = mask, queued = queued or nil,
+      startKey = startKey ~= 'start' and startKey or nil, stopKey = stopKey ~= 'stop' and stopKey or nil,
+      startPoint = startPoint > 0 and startPoint or nil })
   end
   local function playing(o, group)
     local s = S.anims[keyOf(o)]
@@ -1761,9 +1788,34 @@ packages['openmw.animation'] = function(inst)
     setSpeed = function() end,
     setLoopingEnabled = function() end,
     skipAnimationThisFrame = function() end,
-    addVfx = function() once('anim:vfx', 'skip', 'animation.addVfx is not drawn in the preview') end,
-    removeVfx = function() end,
-    removeAllVfx = function() end,
+    -- A model drawn on the object by the page (74_wg_lua.js `vfxAdd`). OpenMW's
+    -- Animation::addEffect: a looping one with the same vfxId on the same bone that is still
+    -- on is not added again; removeVfx takes off every one with that id.
+    addVfx = function(o, model, opt)
+      local k = keyOf(o)
+      if not k then error('animation.addVfx: a game object', 2) end
+      if type(model) ~= 'string' or model == '' then error('animation.addVfx: a model path', 2) end
+      if opt ~= nil and type(opt) ~= 'table' then error('animation.addVfx: the options must be a table', 2) end
+      opt = opt or {}
+      local id, bone, loop = tostring(opt.vfxId or ''), tostring(opt.boneName or ''), opt.loop == true
+      S.vfx[k] = S.vfx[k] or {}
+      if loop and S.vfx[k][id .. '|' .. bone] then return end
+      if loop then S.vfx[k][id .. '|' .. bone] = id end
+      emit({ k = 'vfx', key = k, model = model, id = id, loop = loop, bone = bone ~= '' and bone or nil })
+    end,
+    removeVfx = function(o, id)
+      local k = keyOf(o)
+      if not k then error('animation.removeVfx: a game object', 2) end
+      id = tostring(id or '')
+      for x, i in pairs(S.vfx[k] or {}) do if i == id then S.vfx[k][x] = nil end end
+      emit({ k = 'vfxStop', key = k, id = id })
+    end,
+    removeAllVfx = function(o)
+      local k = keyOf(o)
+      if not k then error('animation.removeAllVfx: a game object', 2) end
+      S.vfx[k] = nil
+      emit({ k = 'vfxStop', key = k })
+    end,
     PRIORITY = { Default = 0, WeaponLowerBody = 1, SneakIdleLowerBody = 2, SwimIdle = 3, Jump = 4, Movement = 5, Hit = 6, Weapon = 7, Block = 8, Knockdown = 9, Torch = 10, Storm = 11, Death = 12, Scripted = 13 },
     BLEND_MASK = { LowerBody = 1, Torso = 2, LeftArm = 4, RightArm = 8, UpperBody = 14, All = 15 },
     BONE_GROUP = { LowerBody = 1, Torso = 2, LeftArm = 3, RightArm = 4 },
@@ -1936,8 +1988,18 @@ packages['openmw.ui'] = function(inst)
   return {
     showMessage = function(t) emit({ k = 'msg', text = tostring(t) }) end,
     getCursorPosition = function() return util.vector2(0, 0) end, setCursorPosition = function() end, setCursorVisible = function() end,
-    printToConsole = function(t) log('do', inst.path, tostring(t)) end,
-    setConsoleMode = function() end, setConsoleSelectedObject = function() end,
+    -- The console (OpenMW's console/*.lua): its lines go to the Scripts panel's console, which
+    -- sends what is typed there back as onConsoleCommand with this mode and selected object.
+    printToConsole = function(t, c)
+      local hex = type(c) == 'table' and c.asHex and c:asHex() or 'ffffff'
+      emit({ k = 'console', text = tostring(t), color = hex })
+    end,
+    setConsoleMode = function(m) S.consoleMode = tostring(m or '') emit({ k = 'consoleMode', mode = S.consoleMode }) end,
+    getConsoleMode = function() return S.consoleMode or '' end,
+    setConsoleSelectedObject = function(o)
+      if o ~= nil and not keyOf(o) then error('Game object expected', 2) end
+      S.consoleSel = o ~= nil and keyOf(o) or nil
+    end,
     create = function(layout)
       uiNext = uiNext + 1
       local el = setmetatable({ layout = layout, __id = 'e' .. uiNext, __inst = inst, __wgElement = true, __type = { name = 'LuaUi::Element' } }, Element)
@@ -1951,13 +2013,18 @@ packages['openmw.ui'] = function(inst)
     content = uiContent,
     TYPE = { Widget = 'Widget', Text = 'Text', TextEdit = 'TextEdit', Image = 'Image', Flex = 'Flex', Container = 'Container', Window = 'Window' },
     ALIGNMENT = { Start = 'Start', Center = 'Center', End = 'End' },
-    CONSOLE_COLOR = any, WINDOW = any, MODE = any,
+    -- windowmanager.hpp's sConsoleColor_*.
+    CONSOLE_COLOR = { Default = util.color.hex('FFFFFF'), Error = util.color.hex('FF2222'), Success = util.color.hex('FF00FF'), Info = util.color.hex('AAAAAA') },
+    WINDOW = any, MODE = any,
     texture = function(t) return { path = t.path, offset = t.offset, size = t.size, __texture = true } end,
     layers = uiLayers(),
     screenSize = function() return v2(S.screen and S.screen[1] or 1920, S.screen and S.screen[2] or 1080) end,
     _getMenuTransparency = function() return 1 end,
     _getDefaultFontSize = function() return 16 end,
-    _setHudVisibility = function() end, _isHudVisible = function() return true end,
+    -- The HUD: the scripts' own elements on the HUD layer, shown or hidden over the Preview
+    -- (75_wg_luaui.js); the game's own HUD (bars, compass, map) is not drawn there.
+    _setHudVisibility = function(v) v = v ~= false if v ~= (S.hud ~= false) then S.hud = v emit({ k = 'hud', on = v }) end end,
+    _isHudVisible = function() return S.hud ~= false end,
     -- What OpenMW's own ui.lua (I.UI) asks: no game windows, so no modes open.
     _getAllUiModes = function() local m = {} for _, n in ipairs({ 'Alchemy', 'Barter', 'Book', 'Companion', 'Container', 'Dialogue', 'Enchanting', 'Interface', 'Journal',
       'LevelUp', 'Loading', 'MainMenu', 'Merchant', 'QuickKeysMenu', 'Recharge', 'Repair', 'Rest', 'Scroll', 'SpellBuying', 'SpellCreation', 'Training', 'Travel' }) do m[n] = n end return m end,
@@ -1970,24 +2037,73 @@ packages['openmw.ui'] = function(inst)
 end
 packages['openmw.camera'] = function(inst)
   if inst.ctx ~= 'player' then error('openmw.camera is only for player scripts', 3) end
-  -- The Preview's camera is the player's eyes: first person, OpenMW's defaults for the rest.
-  -- What a script sets is kept for it to read back; the view itself stays the page's.
-  local set = { tpd = 192, fov = math.rad(60), extra = { 0, 0 }, roll = 0, crosshair = true }
-  local nop = function() end
-  return { getPosition = function() local p = S.player.pos return v3(p[1], p[2], p[3] + 116) end, getYaw = function() return S.player.yaw or 0 end,
-    getPitch = function() return 0 end, getRoll = function() return set.roll end, getMode = function() return 0 end, getQueuedMode = function() return nil end,
-    MODE = { FirstPerson = 0, ThirdPerson = 1, Static = 2, Preview = 3, Vanity = 4 },
-    getThirdPersonDistance = function() return set.tpd end, setPreferredThirdPersonDistance = function(d) set.tpd = d end,
-    getFieldOfView = function() return set.fov end, getBaseFieldOfView = function() return math.rad(60) end, setFieldOfView = function(f) set.fov = f end,
-    getViewDistance = function() return 8192 end, setViewDistance = nop, getBaseViewDistance = function() return 8192 end,
-    getExtraPitch = function() return set.extra[1] end, getExtraYaw = function() return set.extra[2] end,
-    setExtraPitch = function(v) set.extra[1] = v end, setExtraYaw = function(v) set.extra[2] = v end, setExtraRoll = nop, getExtraRoll = function() return 0 end,
-    getTrackedPosition = function() local p = S.player.pos return v3(p[1], p[2], p[3] + 116) end,
-    getFocalPreferredOffset = function() return v2(0, 0) end, setFocalPreferredOffset = nop, getFocalTransitionSpeed = function() return 1 end, setFocalTransitionSpeed = nop,
-    instantTransition = nop, setMode = nop, setStaticPosition = nop, setYaw = nop, setPitch = nop, setRoll = nop,
-    allowCharacterDeferredRotation = nop, showCrosshair = function(b) set.crosshair = b end, getCollisionType = function() return 0 end, setCollisionType = nop,
-    viewportToWorldVector = function() local y = S.player.yaw or 0 return v3(math.sin(y), math.cos(y), 0) end,
-    worldToViewportVector = function() return v3(0.5, 0.5, 1) end }
+  -- The Preview's camera is the page's: its own walk and orbit decide where it looks, and the
+  -- player's eyes are where it is (apps/openmw/mwlua/camerabindings.cpp for the calls). What a
+  -- script sets that only the game's camera can do - the mode, a static position, the view's
+  -- own yaw, pitch and roll - is kept for the scripts to read back and said once in the log;
+  -- the extra angles, offsets, field of view, view distance and collision type are kept the
+  -- same way (OpenMW's own camera.lua sets them every frame). The angles are OpenMW's Lua
+  -- ones: a positive pitch looks down, a positive yaw turns right.
+  S.camera = S.camera or { mode = 1, roll = 0, extra = { 0, 0, 0 }, tpd = 192, fpo = v3(0, 0, 0), focal = v2(0, 0), focalSpeed = 1, proj = v2(0, 0),
+    collision = 0, fov = math.rad(60), view = 7168, crosshair = true }
+  local C = S.camera
+  local function eye() local p = S.player.pos return v3(p[1], p[2], p[3] + 116) end
+  local function said(what) once('camera:' .. what, 'skip', 'camera.' .. what .. ': kept for the scripts; the Preview\'s view stays its own camera') end
+  local function num(v, what) v = tonumber(v) if not v or v ~= v or v == math.huge or v == -math.huge then error('camera.' .. what .. ': a finite number', 3) end return v end
+  local function forward()
+    local y, p = S.player.yaw or 0, S.player.pitch or 0
+    return v3(math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), -math.sin(p))
+  end
+  return { MODE = { Static = 0, FirstPerson = 1, ThirdPerson = 2, Vanity = 3, Preview = 4 },
+    getMode = function() return C.mode end, getQueuedMode = function() return nil end,
+    setMode = function(m, force) m = tonumber(m) if m and m ~= C.mode then C.mode = m said('setMode') end end,
+    getPosition = function() return C.static or eye() end, getTrackedPosition = eye,
+    getYaw = function() return S.player.yaw or 0 end, getPitch = function() return S.player.pitch or 0 end, getRoll = function() return C.roll end,
+    setYaw = function(v) num(v, 'setYaw') said('setYaw') end, setPitch = function(v) num(v, 'setPitch') said('setPitch') end,
+    setRoll = function(v) C.roll = num(v, 'setRoll') said('setRoll') end,
+    setStaticPosition = function(p) C.static = p said('setStaticPosition') end,
+    getExtraPitch = function() return C.extra[1] end, getExtraYaw = function() return C.extra[2] end, getExtraRoll = function() return C.extra[3] end,
+    setExtraPitch = function(v) C.extra[1] = num(v, 'setExtraPitch') end, setExtraYaw = function(v) C.extra[2] = num(v, 'setExtraYaw') end,
+    setExtraRoll = function(v) C.extra[3] = num(v, 'setExtraRoll') end,
+    getThirdPersonDistance = function() return C.tpd end, setPreferredThirdPersonDistance = function(d) C.tpd = num(d, 'setPreferredThirdPersonDistance') end,
+    getFirstPersonOffset = function() return C.fpo end, setFirstPersonOffset = function(v) C.fpo = v end,
+    getFocalPreferredOffset = function() return C.focal end, setFocalPreferredOffset = function(v) C.focal = v end,
+    getFocalTransitionSpeed = function() return C.focalSpeed end, setFocalTransitionSpeed = function(v) C.focalSpeed = num(v, 'setFocalTransitionSpeed') end,
+    getProjectionOffset = function() return C.proj end, setProjectionOffset = function(v) C.proj = v end,
+    instantTransition = function() end,
+    getCollisionType = function() return C.collision end, setCollisionType = function(v) C.collision = tonumber(v) or C.collision end,
+    -- OpenMW's settings defaults: a field of view of 60 degrees, a view distance of 7168 units.
+    getBaseFieldOfView = function() return math.rad(60) end, getFieldOfView = function() return C.fov end, setFieldOfView = function(f) C.fov = num(f, 'setFieldOfView') end,
+    getBaseViewDistance = function() return 7168 end, getViewDistance = function() return C.view end, setViewDistance = function(d) C.view = num(d, 'setViewDistance') end,
+    allowCharacterDeferredRotation = function(b) C.deferred = b == true end,
+    showCrosshair = function(b) C.crosshair = b ~= false end,
+    -- From the eye along where the page's camera looks (the viewport's middle; a point off it
+    -- by the field of view and the screen's shape).
+    viewportToWorldVector = function(pos)
+      local f = forward()
+      local x, y = pos and pos.x or 0.5, pos and pos.y or 0.5
+      local w, h = S.screen and S.screen[1] or 1920, S.screen and S.screen[2] or 1080
+      local t = math.tan(C.fov / 2)
+      local yaw = S.player.yaw or 0
+      local right = v3(math.cos(yaw), -math.sin(yaw), 0)
+      local up = v3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x)
+      return f + right * ((x * 2 - 1) * (w / h) * t) + up * ((1 - y * 2) * t)
+    end,
+    worldToViewportVector = function(p)
+      local e, f = eye(), forward()
+      local d = p - e
+      local z = d:dot(f)
+      local yaw = S.player.yaw or 0
+      local right = v3(math.cos(yaw), -math.sin(yaw), 0)
+      local up = v3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x)
+      local w, h = S.screen and S.screen[1] or 1920, S.screen and S.screen[2] or 1080
+      local t = math.tan(C.fov / 2)
+      if z <= 0 then return v3(-1, -1, d:length()) end
+      local sx, sy = d:dot(right) / z / ((w / h) * t), d:dot(up) / z / t
+      return v3((sx + 1) / 2 * w, (1 - sy) / 2 * h, d:length())
+    end,
+    getFocusRay = function() return nil end,
+  }
 end
 -- input.KEY as OpenMW has it: SDL's scancodes.
 local KEYS = { Backspace = 42, Tab = 43, Enter = 40, Escape = 41, Space = 44, Minus = 45, Equals = 46, LeftBracket = 47, RightBracket = 48,
@@ -1999,39 +2115,215 @@ for i = 1, 9 do KEYS['_' .. i] = 29 + i end
 KEYS._0 = 39
 for i = 1, 12 do KEYS['F' .. i] = 57 + i end
 for i = 0, 9 do KEYS['NP_' .. i] = i == 0 and 98 or 88 + i end
+-- OpenMW's input actions and triggers (components/lua/inputactions.cpp, apps/openmw/mwlua/
+-- inputbindings.cpp), as the engine keeps them: an action is registered once with its type and
+-- default; `bindAction` adds a callback that computes it each frame from its value so far and
+-- the actions it depends on (a cycle refused); the values are worked out before the player
+-- scripts' onFrame (`inputFrame`, in dependency order) and each change calls its handlers.
+-- A trigger is registered once and `activateTrigger` calls its handlers. OpenMW's own
+-- built-ins (input/playercontrols.lua, actionbindings.lua, smoothmovement.lua) register the
+-- game's actions; until they have, the engine's names stand in (`SEED`), so a mod's settings
+-- renderer that reads `input.actions.Sneak` finds it with the built-ins turned off.
+local INPUT = { events = 0 }   -- what __wg_step needs of it: `frame`, `keyAction`, the key events this frame
+do
 local acts, trigs = {}, {}
--- The engine's own actions, there before any script registers one (`input.actions.Sneak.key`).
+local actOrder, actVal, actBind, actHand, trigHand = {}, {}, {}, {}, {}
+local INPUT_REAL = false   -- the built-ins' actions are registered: an unknown key is an error, as in OpenMW
+local SEED = {}
 for _, k in ipairs({ 'Activate', 'AlwaysRun', 'AutoMove', 'Console', 'CycleSpellLeft', 'CycleSpellRight', 'CycleWeaponLeft',
   'CycleWeaponRight', 'GameMenu', 'Inventory', 'Journal', 'Jump', 'MoveBackward', 'MoveForward', 'MoveLeft', 'MoveRight',
   'QuickKeysMenu', 'QuickLoad', 'QuickMenu', 'QuickSave', 'Rest', 'Run', 'Screenshot', 'Sneak', 'ToggleHUD', 'ToggleSpell',
   'TogglePOV', 'ToggleWeapon', 'Use', 'ZoomIn', 'ZoomOut', 'TogglePostProcessorHUD' }) do
-  acts[k] = { key = k, type = 0, l10n = 'OMWControls', name = k, description = '', defaultValue = false }
+  local range = k:match('^Move') ~= nil
+  acts[k] = { key = k, type = range and 2 or 0, l10n = 'OMWControls', name = k, description = '', defaultValue = range and 0 or false }
+  actVal[k] = acts[k].defaultValue
+  actOrder[#actOrder + 1] = k
+  SEED[k] = true
 end
-packages['openmw.input'] = function()
+local TYPE_NAME = { [0] = 'Boolean', [1] = 'Number', [2] = 'Range' }
+local function validValue(v, t)
+  if t == 0 then return type(v) == 'boolean' end
+  if t == 1 then return type(v) == 'number' end
+  return type(v) == 'number' and v >= 0 and v <= 1
+end
+-- The built-ins' registration starts the real registry: the stand-ins go.
+local function inputReal()
+  if INPUT_REAL then return end
+  INPUT_REAL = true
+  for k in pairs(SEED) do acts[k], actVal[k], actBind[k], actHand[k] = nil, nil, nil, nil end
+  local kept = {}
+  for _, k in ipairs(actOrder) do if acts[k] then kept[#kept + 1] = k end end
+  actOrder = kept
+  SEED = {}
+end
+local function actionKey(key, what)
+  if acts[key] then return true end
+  if INPUT_REAL then error('Unknown action key: "' .. tostring(key) .. '"', 3) end
+  once('input:unknown:' .. tostring(key), 'skip', what .. ': no action "' .. tostring(key) .. '" is registered (OpenMW\'s input built-ins are off)')
+  return false
+end
+-- Whether `to` depends on `from` (through the bindings' dependencies): a cycle to refuse.
+local function dependsOn(to, from, seen)
+  if to == from then return true end
+  seen = seen or {}
+  if seen[to] then return false end
+  seen[to] = true
+  for _, b in ipairs(actBind[to] or {}) do for _, d in ipairs(b.deps) do if dependsOn(d, from, seen) then return true end end end
+  return false
+end
+-- Each frame, before the player scripts' onFrame: every action's value from its bindings, an
+-- action after the ones it depends on; a changed value calls its handlers.
+local function inputFrame(dt)
+  local done, left = {}, {}
+  for _, k in ipairs(actOrder) do if acts[k] then left[#left + 1] = k end end
+  while #left > 0 do
+    local rest, progressed = {}, false
+    for _, k in ipairs(left) do
+      local ready = true
+      for _, b in ipairs(actBind[k] or {}) do for _, d in ipairs(b.deps) do if not done[d] then ready = false end end end
+      if ready then
+        progressed = true
+        done[k] = true
+        local info, v = acts[k], actVal[k]
+        for _, b in ipairs(actBind[k] or {}) do
+          if not b.owner.dead then
+            local args = {}
+            for i, d in ipairs(b.deps) do args[i] = actVal[d] end
+            local res = { call(b.owner, b.fn, dt, v, unpack(args, 1, #b.deps)) }
+            if res[1] then v = res[2] end
+          end
+        end
+        if not validValue(v, info.type) then
+          once('input:bad:' .. k, 'error', 'Invalid value of action "' .. k .. '": ' .. tostring(v))
+        elseif v ~= actVal[k] then
+          actVal[k] = v
+          for _, h in ipairs(actHand[k] or {}) do if not h.owner.dead then call(h.owner, h.fn, v) end end
+        end
+      else rest[#rest + 1] = k end
+    end
+    if not progressed then break end
+    left = rest
+  end
+end
+-- input.ACTION: the engine's action ids (apps/openmw/mwinput/actions.hpp), and the key OpenMW
+-- binds each to by default (bindingsmanager.cpp `defaultKeyBindings`). The person's own
+-- bindings (input_v3.xml) are not read: the defaults are what `isActionPressed` and
+-- onInputAction go by. Use (left mouse button) and Inventory (right) are the mouse's, which the
+-- Preview does not pass on.
+local ACTION = { GameMenu = 0, Screenshot = 2, Inventory = 3, Console = 4, MoveLeft = 5, MoveRight = 6, MoveForward = 7, MoveBackward = 8,
+  Activate = 9, Use = 10, Jump = 11, AutoMove = 12, Rest = 13, Journal = 14, Run = 17, CycleSpellLeft = 18, CycleSpellRight = 19,
+  CycleWeaponLeft = 20, CycleWeaponRight = 21, AlwaysRun = 23, Sneak = 24, QuickSave = 25, QuickLoad = 26, QuickMenu = 27,
+  ToggleWeapon = 28, ToggleSpell = 29, TogglePOV = 30, QuickKeysMenu = 41, ToggleHUD = 42, ToggleDebug = 43, ZoomIn = 48, ZoomOut = 49,
+  TogglePostProcessorHUD = 50 }
+for i = 1, 10 do ACTION['QuickKey' .. i] = 30 + i end
+local ACTION_KEY = { [9] = KEYS.Space, [8] = KEYS.S, [7] = KEYS.W, [5] = KEYS.A, [6] = KEYS.D, [28] = KEYS.F, [29] = KEYS.R,
+  [18] = KEYS.Minus, [19] = KEYS.Equals, [20] = KEYS.LeftBracket, [21] = KEYS.RightBracket, [41] = KEYS.F1, [4] = KEYS.BackQuote,
+  [17] = KEYS.LeftShift, [24] = KEYS.LeftCtrl, [12] = KEYS.Q, [11] = KEYS.E, [14] = KEYS.J, [13] = KEYS.T, [0] = KEYS.Escape,
+  [30] = KEYS.Tab, [40] = KEYS._0, [2] = KEYS.F12, [42] = KEYS.F11, [43] = KEYS.F10, [23] = KEYS.CapsLock, [25] = KEYS.F5,
+  [26] = KEYS.F9, [50] = KEYS.F2 }
+for i = 1, 9 do ACTION_KEY[30 + i] = KEYS['_' .. i] end
+local KEY_ACTION = {}
+for a, k in pairs(ACTION_KEY) do KEY_ACTION[k] = a end
+-- SDL's names for the scancodes (SDL_GetScancodeName), for getKeyName.
+local KEY_NAME = { [42] = 'Backspace', [43] = 'Tab', [40] = 'Return', [41] = 'Escape', [44] = 'Space', [45] = '-', [46] = '=', [47] = '[', [48] = ']',
+  [49] = '\\', [51] = ';', [52] = "'", [53] = '`', [54] = ',', [55] = '.', [56] = '/', [57] = 'CapsLock', [79] = 'Right', [80] = 'Left',
+  [81] = 'Down', [82] = 'Up', [73] = 'Insert', [74] = 'Home', [75] = 'PageUp', [76] = 'Delete', [77] = 'End', [78] = 'PageDown',
+  [224] = 'Left Ctrl', [225] = 'Left Shift', [226] = 'Left Alt', [227] = 'Left GUI', [228] = 'Right Ctrl', [229] = 'Right Shift',
+  [230] = 'Right Alt', [231] = 'Right GUI' }
+for i = 0, 25 do KEY_NAME[4 + i] = string.char(65 + i) end
+for i = 1, 9 do KEY_NAME[29 + i] = tostring(i) end
+KEY_NAME[39] = '0'
+for i = 1, 12 do KEY_NAME[57 + i] = 'F' .. i end
+for i = 1, 9 do KEY_NAME[88 + i] = 'Keypad ' .. i end
+KEY_NAME[98] = 'Keypad 0'
+packages['openmw.input'] = function(inst)
   local any = setmetatable({}, { __index = function(_, k) return k end })
   local down = function(c) return S.keysDown[c] == true end
-  return { isKeyPressed = down, isActionPressed = function() return false end, getBooleanActionValue = function() return false end,
+  local function value(key, t, what)
+    if not actionKey(key, what) then return t == 0 and false or 0 end
+    local info = acts[key]
+    if info.type ~= t then error('Attempt to get value of type "' .. TYPE_NAME[t] .. '" from action "' .. key .. '" with type "' .. TYPE_NAME[info.type] .. '"', 3) end
+    return actVal[key]
+  end
+  return { isKeyPressed = down,
+    isActionPressed = function(id) local k = ACTION_KEY[tonumber(id) or -1] return k ~= nil and down(k) end,
+    getBooleanActionValue = function(k) return value(k, 0, 'getBooleanActionValue') end,
+    getNumberActionValue = function(k) return value(k, 1, 'getNumberActionValue') end,
+    getRangeActionValue = function(k) return value(k, 2, 'getRangeActionValue') end,
     isShiftPressed = function() return down(225) or down(229) end, isCtrlPressed = function() return down(224) or down(228) end,
-    isAltPressed = function() return down(226) or down(230) end, isSuperPressed = function() return false end,
-    getKeyName = function(c) for n, v in pairs(KEYS) do if v == c then return (n:gsub('^_', '')) end end return '' end,
-    getRangeActionValue = function() return 0 end, KEY = setmetatable(KEYS, { __index = function(_, k) return k end }), ACTION = any, CONTROLLER_BUTTON = any, CONTROLLER_AXIS = any,
-    -- What was registered, kept as OpenMW keeps it (`input.triggers[key]`, `input.actions[key]`:
-    -- the settings renderers test for their own before registering).
+    isAltPressed = function() return down(226) or down(230) end, isSuperPressed = function() return down(227) or down(231) end,
+    getKeyName = function(c) return KEY_NAME[tonumber(c) or -1] or '' end,
+    KEY = setmetatable(KEYS, { __index = function(_, k) return k end }), ACTION = ACTION, CONTROLLER_BUTTON = any,
+    CONTROLLER_AXIS = { LeftX = 0, LeftY = 1, RightX = 2, RightY = 3, TriggerLeft = 4, TriggerRight = 5, LookUpDown = 50, LookLeftRight = 51, MoveForwardBackward = 52, MoveLeftRight = 53 },
     actions = acts, triggers = trigs,
-    registerAction = function(o) if type(o) == 'table' and o.key then acts[o.key] = o end end, registerActionHandler = function() end,
-    registerTrigger = function(o) if type(o) == 'table' and o.key then trigs[o.key] = o end end, registerTriggerHandler = function() end,
-    getMouseMoveX = function() return 0 end, getMouseMoveY = function() return 0 end, isIdle = function() return true end,
+    registerAction = function(o)
+      if type(o) ~= 'table' or type(o.key) ~= 'string' then error('registerAction: a table with a key', 2) end
+      if inst.path and inst.path:lower():match('^scripts/omw/') then inputReal() end
+      if acts[o.key] and not SEED[o.key] then error('Action key "' .. o.key .. '" is already in use', 2) end
+      if o.key == '' then error("Action key can't be an empty string", 2) end
+      if not o.l10n or o.l10n == '' then error("Localization context can't be empty", 2) end
+      local t = tonumber(o.type) or 0
+      if not validValue(o.defaultValue, t) then error('Invalid value: "' .. tostring(o.defaultValue) .. '" for action "' .. o.key .. '"', 2) end
+      SEED[o.key] = nil
+      if not acts[o.key] then actOrder[#actOrder + 1] = o.key end
+      acts[o.key] = { key = o.key, type = t, l10n = o.l10n, name = o.name or '', description = o.description or '', defaultValue = o.defaultValue }
+      actVal[o.key] = o.defaultValue
+    end,
+    bindAction = function(key, cb, deps)
+      if not actionKey(key, 'bindAction') then return end
+      local list = {}
+      for i, d in ipairs(deps or {}) do
+        if type(d) ~= 'string' then error('The dependencies argument must be a list of Action keys', 2) end
+        if not acts[d] then error('Unknown action key: "' .. d .. '"', 2) end
+        list[i] = d
+      end
+      for _, d in ipairs(list) do if dependsOn(d, key) then error('Cyclic action binding', 2) end end
+      actBind[key] = actBind[key] or {}
+      table.insert(actBind[key], { fn = type(cb) == 'table' and cb.fn or cb, deps = list, owner = current or inst })
+    end,
+    registerActionHandler = function(key, cb)
+      if not actionKey(key, 'registerActionHandler') then return end
+      actHand[key] = actHand[key] or {}
+      table.insert(actHand[key], { fn = type(cb) == 'table' and cb.fn or cb, owner = current or inst })
+    end,
+    registerTrigger = function(o)
+      if type(o) ~= 'table' or type(o.key) ~= 'string' then error('registerTrigger: a table with a key', 2) end
+      if trigs[o.key] then error('Trigger key "' .. o.key .. '" is already in use', 2) end
+      if o.key == '' then error("Trigger key can't be an empty string", 2) end
+      if not o.l10n or o.l10n == '' then error("Localization context can't be empty", 2) end
+      trigs[o.key] = { key = o.key, l10n = o.l10n, name = o.name or '', description = o.description or '' }
+    end,
+    registerTriggerHandler = function(key, cb)
+      if not trigs[key] then error('Unknown trigger key "' .. tostring(key) .. '"', 2) end
+      trigHand[key] = trigHand[key] or {}
+      table.insert(trigHand[key], { fn = type(cb) == 'table' and cb.fn or cb, owner = current or inst })
+    end,
+    activateTrigger = function(key)
+      if not trigs[key] then error('Unknown trigger key "' .. tostring(key) .. '"', 2) end
+      for _, h in ipairs(trigHand[key] or {}) do if not h.owner.dead then call(h.owner, h.fn) end end
+    end,
+    -- No pointer lock and no game controller in the Preview: the mouse's buttons and movement
+    -- and a controller's buttons and axes read as untouched.
+    getMouseMoveX = function() return 0 end, getMouseMoveY = function() return 0 end,
+    isIdle = function()
+      if INPUT.events > 0 then return false end
+      for _ in pairs(S.keysDown) do return false end
+      return true
+    end,
     isMouseButtonPressed = function() return false end, isControllerButtonPressed = function() return false end, getAxisValue = function() return 0 end,
-    getNumberActionValue = function() return 0 end, bindAction = function() end, activateTrigger = function() end,
+    _isGamepadCursorActive = function() return false end, _isControllerMenusEnabled = function() return false end,
+    _setGamepadCursorActive = function() once('input:gamepad', 'skip', 'input: no game controller in the preview') end,
     ACTION_TYPE = { Boolean = 0, Number = 1, Range = 2 },
     CONTROL_SWITCH = { Controls = 'playercontrols', Fighting = 'playerfighting', Jumping = 'playerjumping', Looking = 'playerlooking',
       Magic = 'playermagic', ViewMode = 'playerviewswitch', VanityMode = 'vanitymode' },
     getControlSwitch = function(k) return types.Player.getControlSwitch(nil, k) end,
     setControlSwitch = function(k, v) types.Player.setControlSwitch(nil, k, v) end }
 end
--- The built-in interfaces whose scripts the preview does not run (they need the game's camera,
--- input and HUD): answered by a stand-in whose every function does nothing, so a mod that
--- calls `I.Controls.overrideMovementControls(true)` goes on.
+INPUT.frame, INPUT.keyAction = inputFrame, KEY_ACTION
+end
+-- The built-in interfaces mods lean on, when OpenMW's built-ins are turned off (or the
+-- resources folder has not got their scripts): answered by a stand-in whose every function does
+-- nothing, so a mod that calls `I.Controls.overrideMovementControls(true)` goes on.
 -- Each only in the scripts OpenMW gives it to (builtin.omwscripts): the player's controls and
 -- camera to the player, Projectiles to global scripts. Answering everywhere misled mods that
 -- test for one to learn where they run (TakeCover's `if I.Controls or I.AI` in a global script).
@@ -2245,7 +2537,9 @@ local function instantiate(path, key, ctx, initData)
   scripts[#scripts + 1] = inst
   if key then byKey[key] = byKey[key] or {} table.insert(byKey[key], inst) end
   call(inst, inst.handlers.onInit, initData)
-  if key and ctx ~= 'player' then call(inst, inst.handlers.onActive) end
+  -- The player's scripts too: OpenMW makes them active when the player is put in the world
+  -- (OpenMW's camera.lua sets its mode up there).
+  if key then call(inst, inst.handlers.onActive) end
   return inst
 end
 addScript = function(path, key, d) if instantiate(path, key, key == 'player' and 'player' or 'local', d) then log('do', current and current.path, 'addScript ' .. path) end end
@@ -3026,13 +3320,31 @@ function __wg_step(arg)
   for _, e in ipairs(a.activations or {}) do if not mwse_activate(e.key, e.by) then activate(e.key, e.by) end end
   if a.screen then S.screen = a.screen end
   for _, e in ipairs(a.ui or {}) do __wg_ui_event(e.id, e.path, e.event, e.x, e.y, e.text) end
-  -- Keys pressed over the Preview: player scripts' onKeyPress and onKeyRelease, and input.isKeyPressed.
+  -- Keys pressed over the Preview: player scripts' onKeyPress and onKeyRelease, and input.isKeyPressed;
+  -- a key OpenMW binds an action to by default, that action's onInputAction (input.ACTION's id).
+  INPUT.events = 0
   for _, e in ipairs(a.keys or {}) do
+    INPUT.events = INPUT.events + 1
     S.keysDown[e.code] = e.down and true or nil
     local key = { code = e.code, symbol = e.symbol or '', withShift = e.shift == true, withCtrl = e.ctrl == true, withAlt = e.alt == true, withSuper = false }
+    local action = e.down and INPUT.keyAction[e.code]
     for _, i in ipairs(scripts) do
-      if i.ctx == 'player' and not i.dead then call(i, e.down and i.handlers.onKeyPress or i.handlers.onKeyRelease, key) end
+      if i.ctx == 'player' and not i.dead then
+        call(i, e.down and i.handlers.onKeyPress or i.handlers.onKeyRelease, key)
+        if action then call(i, i.handlers.onInputAction, action) end
+      end
     end
+  end
+  -- What was typed into the Scripts panel's console: the player scripts' onConsoleCommand, with
+  -- the mode a script set (OpenMW's console/player.lua: '' until `luap`, `luag` or `luas`) and
+  -- the selected object a script chose.
+  for _, cmd in ipairs(a.console or {}) do
+    local sel = S.consoleSel and handle(S.consoleSel) or nil
+    local any = false
+    for _, i in ipairs(scripts) do
+      if i.ctx == 'player' and not i.dead and i.handlers.onConsoleCommand then any = true call(i, i.handlers.onConsoleCommand, S.consoleMode or '', tostring(cmd), sel) end
+    end
+    if not any then emit({ k = 'console', text = 'No script takes console commands (OpenMW\'s console/player.lua is turned off)', color = 'ff2222' }) end
   end
   -- An exterior square entered for the first time: global scripts' onNewExterior (OpenMW's
   -- fish and the like are placed from it).
@@ -3055,6 +3367,8 @@ function __wg_step(arg)
   local due = {}
   for n = #timers, 1, -1 do if timers[n].at <= S.sim then due[#due + 1] = timers[n] table.remove(timers, n) end end
   for n = #due, 1, -1 do local t = due[n] call(t.inst, type(t.cb) == 'table' and (named[t.inst.path .. '|' .. t.cb.name] or t.cb.fn) or t.cb, t.arg) end
+  -- The input actions' values for this frame (OpenMW's bindings), before the player scripts read them.
+  INPUT.frame(dt)
   for _, i in ipairs(scripts) do
     if not i.dead then
       call(i, i.handlers.onUpdate, dt)

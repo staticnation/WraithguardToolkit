@@ -217,7 +217,8 @@ pub(super) fn music_list(kind: String, state: State) -> Result<String, String> {
 }
 
 /// The load order's regions for the cell map (TODO, "The world"): `[{id, name, color:
-/// [r, g, b]}]`, by name.
+/// [r, g, b], weather: [chance x 8 or 10]}]`, by name; the chances as the game reads them,
+/// signed bytes (cs-ghidra/r43_sky.md 1), for the Preview's weather (25_sky.js).
 #[tauri::command(async)]
 pub(super) fn regions_list(state: State) -> Result<String, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
@@ -228,6 +229,8 @@ pub(super) fn regions_list(state: State) -> Result<String, String> {
         .map(|r| {
             let mut o = J::obj();
             o.str("id", &r.id).str("name", &r.name).raw("color", &format!("[{},{},{}]", r.color[0], r.color[1], r.color[2]));
+            let chances: Vec<String> = r.weather.iter().map(|b| (*b as i8).to_string()).collect();
+            o.raw("weather", &format!("[{}]", chances.join(",")));
             o.done()
         })
         .collect();

@@ -23,7 +23,7 @@ module.exports = async (t) => {
     Engine: { async bytes() { throw new Error('none'); }, async call() { return {}; } },
   };
   vm.createContext(ctx);
-  vm.runInContext(src('38_wg_cellkey.js') + '\n' + src('19_wg_codepatch.js') + '\n' + src('73_wg_scripts.js') + '\n' + src('77_wg_ai.js') + '\n' + src('92_wg_combat.js'), ctx);
+  vm.runInContext(src('38_wg_cellkey.js') + '\n' + src('19_wg_codepatch.js') + '\n' + src('73_wg_scripts.js') + '\n' + src('77_wg_ai.js') + '\n' + src('92_wg_combat.js') + '\n' + src('93_wg_magic.js'), ctx);
   const S = ctx.WgScripts, C = ctx.WgCombat;
   const logged = []; S.say = (s, kind, text) => logged.push(text); S.drawState = () => {};
   let rolls = []; const rng = () => (rolls.length ? rolls.shift() : 0.5);

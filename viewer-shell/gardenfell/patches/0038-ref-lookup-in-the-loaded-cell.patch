@@ -1,0 +1,341 @@
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -158,6 +158,12 @@
+     /// Wraithguard (0026): the `.kf` a mesh's hull is posed from, chosen by the embedder
+     /// (`None`, the default: [`kf_beside`], the mesh's own, as before). See [`PoseKf`].
+     pub pose_kf: Option<PoseKf>,
++    /// Wraithguard (0038): how a later plugin's record finds the reference it edits. True
++    /// (the game's reader, Morrowind.exe 0x4dcbb0): only among the references of the cell
++    /// being loaded, by its full id and then by the low 24 bits of its number alone, so a
++    /// plugin's own new reference whose number equals a master reference's in the same cell
++    /// takes that reference over ([`in_cell`]). False (OpenMW): by the full id only.
++    pub ref_low_index: bool,
+ }
+ 
+ /// Wraithguard (0026): `(vfs, mesh, biped) -> the .kf to pose the mesh's hull with`. `biped` is
+@@ -176,7 +182,7 @@
+ 
+ impl Default for LoadOpts {
+     fn default() -> Self {
+-        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None }
++        LoadOpts { script_plays: true, overlap_geometry: true, mvrf_strict: true, openmw_kinds: false, geometry: true, pose_kf: None, ref_low_index: true }
+     }
+ }
+ 
+@@ -185,7 +191,8 @@
+     /// which reads a mismatched MVRF positionally; anything else is the game's own reader
+     /// (round 18gf, backend-plan D2). The front ends start from this and set the rest.
+     pub fn for_order_file(order_file: &Path) -> LoadOpts {
+-        LoadOpts { mvrf_strict: !crate::paths::is_openmw_cfg(order_file), ..Default::default() }
++        let game = !crate::paths::is_openmw_cfg(order_file);
++        LoadOpts { mvrf_strict: game, ref_low_index: game, ..Default::default() }
+     }
+ }
+ 
+@@ -353,6 +360,41 @@
+     }
+ }
+ 
++/// Wraithguard (0038): the references of a cell by the low 24 bits of their number, before a
++/// plugin's record for the cell is merged: the first plugin's where two share them, and none
++/// that a move put here (the game carries moves out only after every plugin is read, so they
++/// are not in the cell's lists yet, `cs-ghidra/r44_cells.md` 2.2). Empty unless `on`.
++fn by_low_index(refs: &HashMap<RefNum, CellRef>, where_is: &HashMap<RefNum, Where>, here: &Where, on: bool) -> HashMap<u32, RefNum> {
++    let mut low: HashMap<u32, RefNum> = HashMap::new();
++    if !on {
++        return low;
++    }
++    for k in refs.keys().filter(|k| where_is.get(k) != Some(here)) {
++        let e = low.entry(k.index & 0x00ff_ffff).or_insert(*k);
++        if k.content_file < e.content_file {
++            *e = *k;
++        }
++    }
++    low
++}
++
++/// Wraithguard (0038): the reference a plugin's record edits, as Morrowind.exe finds it
++/// (0x4dcbb0 and 0x4dd6a0, `cs-ghidra/r44_cells.md` 2.2): in the cell being loaded only,
++/// by its full id, and failing that by the low 24 bits of its number alone (`low`, from
++/// [`by_low_index`]). So a plugin's own new reference (master byte 0) whose number equals a
++/// master's reference in the same cell edits that reference rather than adding one, and a
++/// record for a master's reference that is not in this cell edits the one here with the
++/// same number. Unchanged when nothing matches, or when `low` is empty (OpenMW).
++fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, num: RefNum) -> RefNum {
++    if low.is_empty() || refs.contains_key(&num) {
++        return num;
++    }
++    match low.get(&(num.index & 0x00ff_ffff)) {
++        Some(k) if refs.contains_key(k) => *k,
++        _ => num,
++    }
++}
++
+ /// Takes the collected references out of the cells a previous move left them in; answers
+ /// how many were actually there.
+ fn evict_all(
+@@ -1308,6 +1350,9 @@
+     /// Round 18gf: moves dropped because the MVRF named another reference than the FRMR
+     /// that followed, under `LoadOpts::mvrf_strict`. The reference stays where it was.
+     pub refs_move_dropped: usize,
++    /// Wraithguard (0038): records that found the reference they edit by the low 24 bits of
++    /// its number, another plugin's reference in the same cell ([`in_cell`]).
++    pub refs_low_index: usize,
+     /// Round 18gf: references taken out of the cell a *previous* move had put them in,
+     /// because a later plugin moved them again or placed them somewhere else.
+     pub refs_relocated: usize,
+@@ -1984,8 +2029,15 @@
+                     let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
+                     let here = Where::Int(key.clone());
+                     let mut evict: Vec<(RefNum, Where)> = Vec::new();
++                    // Wraithguard (0038): the room's references, for a record that names one by its number alone.
++                    let low = by_low_index(&room.refs, &where_is, &here, opts.ref_low_index && !room.refs.is_empty());
+                     for mut r in rc.refs {
+                         r.plugin = pi as i32;
++                        let num = in_cell(&room.refs, &low, r.num);
++                        if num != r.num {
++                            w.stats.refs_low_index += 1;
++                            r.num = num;
++                        }
+                         // Every version of the reference, and its placement in each.
+                         RefHistory::supplied(&mut w.history.refs, &r, pi);
+                         if drop_mismatched_move(&mut r, opts) {
+@@ -2113,11 +2165,18 @@
+                 let mut edits: Vec<((i32, i32), CellRef)> = Vec::new();
+                 let here = Where::Ext(rc.grid);
+                 let mut evict: Vec<(RefNum, Where)> = Vec::new();
++                // Wraithguard (0038): the cell's references, for a record that names one by its number alone.
++                let low = by_low_index(&cell.refs, &where_is, &here, opts.ref_low_index && !cell.refs.is_empty());
+                 for mut r in rc.refs {
+                     // Which plugin the surviving reference came from. Recorded here
+                     // because this is the only place that knows both the reference and
+                     // where its plugin sits in the order.
+                     r.plugin = pi as i32;
++                    let num = in_cell(&cell.refs, &low, r.num);
++                    if num != r.num {
++                        w.stats.refs_low_index += 1;
++                        r.num = num;
++                    }
+                     // Every version of the reference, and its placement in each.
+                     n_refs += 1;
+                     let sample = n_refs & 63 == 0;
+--- a/crates/gardenfell-world/tests/wraithguard_cells.rs
++++ b/crates/gardenfell-world/tests/wraithguard_cells.rs
+@@ -0,0 +1,216 @@
++//! Wraithguard's cell-loading rules from Morrowind.exe (`cs-ghidra/r44_cells.md`): patch 0038,
++//! the reference a later plugin's record edits is found in the cell being loaded only, by its
++//! full id and then by the low 24 bits of its number.
++#![allow(dead_code)]
++
++use gardenfell_install::vfs::Vfs;
++use gardenfell_tes3::land::VERTS;
++use gardenfell_world::world::{LoadOpts, World};
++use std::path::PathBuf;
++
++fn sub(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
++    let mut v = tag.to_vec();
++    v.extend_from_slice(&(data.len() as u32).to_le_bytes());
++    v.extend_from_slice(data);
++    v
++}
++
++fn zstr(s: &str) -> Vec<u8> {
++    let mut v = s.as_bytes().to_vec();
++    v.push(0);
++    v
++}
++
++fn rec(tag: &[u8; 4], flags: u32, subs: &[Vec<u8>]) -> Vec<u8> {
++    let body: Vec<u8> = subs.concat();
++    let mut v = tag.to_vec();
++    v.extend_from_slice(&(body.len() as u32).to_le_bytes());
++    v.extend_from_slice(&0u32.to_le_bytes());
++    v.extend_from_slice(&flags.to_le_bytes());
++    v.extend_from_slice(&body);
++    v
++}
++
++/// The TES3 header: version 1.3, type 0, author, description, record count, then one
++/// MAST/DATA pair per master.
++fn header(masters: &[&str], records: u32) -> Vec<u8> {
++    let mut hedr = Vec::with_capacity(300);
++    hedr.extend_from_slice(&1.3f32.to_le_bytes());
++    hedr.extend_from_slice(&0u32.to_le_bytes());
++    hedr.extend_from_slice(&[0u8; 32]);
++    hedr.extend_from_slice(&[0u8; 256]);
++    hedr.extend_from_slice(&records.to_le_bytes());
++    let mut subs = vec![sub(b"HEDR", &hedr)];
++    for m in masters {
++        subs.push(sub(b"MAST", &zstr(m)));
++        subs.push(sub(b"DATA", &0u64.to_le_bytes()));
++    }
++    rec(b"TES3", 0, &subs)
++}
++
++fn stat(id: &str, mesh: &str, flags: u32) -> Vec<u8> {
++    rec(b"STAT", flags, &[sub(b"NAME", &zstr(id)), sub(b"MODL", &zstr(mesh))])
++}
++
++fn cell_data(flags: u32, gx: i32, gy: i32) -> Vec<u8> {
++    let mut d = flags.to_le_bytes().to_vec();
++    d.extend_from_slice(&gx.to_le_bytes());
++    d.extend_from_slice(&gy.to_le_bytes());
++    sub(b"DATA", &d)
++}
++
++fn frmr(word: u32, id: &str, x: f32, y: f32) -> Vec<u8> {
++    let mut data = Vec::new();
++    for v in [x, y, 0.0, 0.0, 0.0, 0.0] {
++        data.extend_from_slice(&v.to_le_bytes());
++    }
++    [sub(b"FRMR", &word.to_le_bytes()), sub(b"NAME", &zstr(id)), sub(b"DATA", &data)].concat()
++}
++
++fn mvrf(word: u32, gx: i32, gy: i32) -> Vec<u8> {
++    let mut g = gx.to_le_bytes().to_vec();
++    g.extend_from_slice(&gy.to_le_bytes());
++    [sub(b"MVRF", &word.to_le_bytes()), sub(b"CNDT", &g)].concat()
++}
++
++fn nam0(n: u32) -> Vec<u8> {
++    sub(b"NAM0", &n.to_le_bytes())
++}
++
++fn exterior(gx: i32, gy: i32, body: &[Vec<u8>]) -> Vec<u8> {
++    let mut subs = vec![sub(b"NAME", &zstr("")), cell_data(2, gx, gy)];
++    subs.extend_from_slice(body);
++    rec(b"CELL", 0, &subs)
++}
++
++fn interior(name: &str, body: &[Vec<u8>]) -> Vec<u8> {
++    let mut subs = vec![sub(b"NAME", &zstr(name)), cell_data(1, 0, 0)];
++    subs.extend_from_slice(body);
++    rec(b"CELL", 0, &subs)
++}
++
++fn land(gx: i32, gy: i32, data_flags: Option<u32>, heights: Option<f32>, vtex: bool) -> Vec<u8> {
++    let mut g = gx.to_le_bytes().to_vec();
++    g.extend_from_slice(&gy.to_le_bytes());
++    let mut subs = vec![sub(b"INTV", &g)];
++    if let Some(f) = data_flags {
++        subs.push(sub(b"DATA", &f.to_le_bytes()));
++    }
++    if let Some(h) = heights {
++        // One base height and all-zero deltas: a flat cell at `h` after the ×8.
++        let mut v = (h / 8.0).to_le_bytes().to_vec();
++        v.extend_from_slice(&[0u8; VERTS * VERTS + 3]);
++        subs.push(sub(b"VHGT", &v));
++    }
++    if vtex {
++        subs.push(sub(b"VTEX", &[0u8; 512]));
++    }
++    rec(b"LAND", 0, &subs)
++}
++
++struct Dir(PathBuf);
++
++impl Dir {
++    fn new(tag: &str) -> Dir {
++        let d = std::env::temp_dir().join(format!("gfwgcells-{}-{}", tag, std::process::id()));
++        let _ = std::fs::remove_dir_all(&d);
++        std::fs::create_dir_all(&d).unwrap();
++        Dir(d)
++    }
++    fn plugin(&self, name: &str, masters: &[&str], records: &[Vec<u8>]) -> PathBuf {
++        let mut bytes = header(masters, records.len() as u32);
++        for r in records {
++            bytes.extend_from_slice(r);
++        }
++        let p = self.0.join(name);
++        std::fs::write(&p, bytes).unwrap();
++        p
++    }
++    fn load(&self, paths: &[PathBuf], opts: &LoadOpts) -> World {
++        let vfs = Vfs::with_roots(&[("t".to_string(), self.0.clone())]);
++        World::load_with(paths, &vfs, true, opts)
++    }
++}
++
++impl Drop for Dir {
++    fn drop(&mut self) {
++        let _ = std::fs::remove_dir_all(&self.0);
++    }
++}
++
++fn ids(w: &World, grid: (i32, i32)) -> Vec<String> {
++    let mut v: Vec<String> =
++        w.cells.get(&grid).map(|c| c.refs.values().map(|r| r.id.clone()).collect()).unwrap_or_default();
++    v.sort();
++    v
++}
++
++
++fn interior_flags(name: &str, flags: u32, body: &[Vec<u8>]) -> Vec<u8> {
++    let mut subs = vec![sub(b"NAME", &zstr(name)), cell_data(flags, 0, 0)];
++    subs.extend_from_slice(body);
++    rec(b"CELL", 0, &subs)
++}
++
++// ---- patch 0038: a replaced reference is found within the cell being loaded -------------
++
++/// B's own new reference 5 (master byte 0) lands in a cell where A has a reference 5: the
++/// game looks it up by the low 24 bits and B's record edits A's rock (one object, B's tree);
++/// OpenMW keys by the full id and keeps both. In a cell with no reference 5 it is new.
++#[test]
++fn a_plugins_own_reference_takes_over_a_masters_with_the_same_number_in_that_cell_only() {
++    let d = Dir::new("low");
++    let a = d.plugin(
++        "A.esm",
++        &[],
++        &[
++            stat("rock", "f\\rock.nif", 0),
++            stat("tree", "f\\tree.nif", 0),
++            exterior(1, 1, &[nam0(1), frmr(5, "rock", 8192.0 + 10.0, 8192.0 + 10.0)]),
++            exterior(2, 1, &[nam0(1), frmr(6, "rock", 2.0 * 8192.0 + 10.0, 8192.0 + 10.0)]),
++        ],
++    );
++    let b = d.plugin(
++        "B.esp",
++        &["A.esm"],
++        &[
++            exterior(1, 1, &[nam0(1), frmr(5, "tree", 8192.0 + 20.0, 8192.0 + 20.0)]),
++            exterior(2, 1, &[nam0(1), frmr(5, "tree", 2.0 * 8192.0 + 20.0, 8192.0 + 20.0)]),
++        ],
++    );
++    let game = d.load(&[a.clone(), b.clone()], &LoadOpts::default());
++    assert_eq!(ids(&game, (1, 1)), vec!["tree".to_string()], "B's 5 edits A's 5 in this cell");
++    let r = game.cells[&(1, 1)].refs.values().next().unwrap();
++    assert_eq!((r.num.content_file, r.num.index, r.plugin), (0, 5, 1), "A's reference, B's record");
++    assert_eq!(ids(&game, (2, 1)), vec!["rock".to_string(), "tree".to_string()], "no 5 there: a new reference");
++    assert_eq!(game.stats.refs_low_index, 1);
++    let openmw = d.load(&[a, b], &LoadOpts { ref_low_index: false, ..Default::default() });
++    assert_eq!(ids(&openmw, (1, 1)), vec!["rock".to_string(), "tree".to_string()]);
++    assert_eq!(openmw.stats.refs_low_index, 0);
++}
++
++/// A record for a master's reference that is not in the cell (C names A's 9, which A put in
++/// another cell) edits the reference of this cell with the same number, as the game's second
++/// lookup does; the A reference in the other cell stays where it is.
++#[test]
++fn a_masters_reference_not_in_the_cell_is_found_by_its_number_there() {
++    let d = Dir::new("scope");
++    let a = d.plugin(
++        "A.esm",
++        &[],
++        &[
++            stat("rock", "f\\rock.nif", 0),
++            exterior(1, 1, &[nam0(1), frmr(9, "rock", 8192.0 + 10.0, 8192.0 + 10.0)]),
++            interior_flags("Room", 1, &[nam0(1), frmr(3, "rock", 0.0, 0.0)]),
++        ],
++    );
++    let b = d.plugin("B.esp", &["A.esm"], &[interior_flags("Room", 1, &[nam0(1), frmr(9, "rock", 1.0, 0.0)])]);
++    let c = d.plugin("C.esp", &["A.esm", "B.esp"], &[interior_flags("Room", 1, &[nam0(1), frmr(0x0100_0009, "rock", 5.0, 0.0), frmr(0x0200_0003, "rock", 7.0, 0.0)])]);
++    let w = d.load(&[a, b, c], &LoadOpts::default());
++    let room = &w.interiors["room"];
++    // B's 9 is B's own reference (no 9 in the room); C's A-9 finds it by number; C's B-3 finds A's 3.
++    let mut got: Vec<(i32, u32, f32)> = room.refs.values().map(|r| (r.num.content_file, r.num.index, r.pos[0])).collect();
++    got.sort_by(|x, y| x.partial_cmp(y).unwrap());
++    assert_eq!(got, vec![(0, 3, 7.0), (1, 9, 5.0)]);
++    assert_eq!(w.cells[&(1, 1)].refs.len(), 1, "A's 9 in the exterior untouched");
++}

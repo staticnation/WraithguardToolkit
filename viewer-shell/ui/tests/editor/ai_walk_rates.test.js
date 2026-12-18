@@ -24,15 +24,15 @@ module.exports = async (t) => {
     previewWarmActor: async (key, spec) => { warmed.push([key, spec]); return true; },
   };
   vm.createContext(ctx);
-  vm.runInContext(src('38_wg_cellkey.js') + '\n' + src('73_wg_scripts.js') + '\n' + src('77_wg_ai.js') + '\n' + src('78_wg_animblend.js'), ctx);
+  vm.runInContext(src('38_wg_cellkey.js') + '\n' + src('73_wg_scripts.js') + '\n' + src('77_wg_ai.js') + '\n' + src('78_wg_animblend.js') + '\n' + src('92_wg_combat.js'), ctx);
   const S = ctx.WgScripts, W = ctx.WgAI;
   const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
   S._groupsDone = new Map([['m', [['WalkForward', 0, 1, 120], ['Idle', 2, 4, 0]]]]);
   S.modelOfKey = () => 'm';
 
   // ---- the rate is in steps of 0.05.
-  t.ok(W.playRate('m', 'walkforward', 150) === 1.25 && W.playRate('m', 'WalkForward', 140) === 1.15 && W.playRate('m', 'WalkForward', 141) === 1.2 && W.playRate('m', 'WalkForward', 100) === 0.85 && W.playRate('m', 'WalkForward', 1000) === 4 && W.playRate('m', 'Idle', 150) === 1,
-    'rates in steps of 0.05, within 0.25 to 4, 1 for a group that does not travel: ' + [150, 140, 141, 100, 1000].map(p => W.playRate('m', 'WalkForward', p)));
+  t.ok(W.playRate('m', 'walkforward', 150) === 1.25 && W.playRate('m', 'WalkForward', 140) === 1.15 && W.playRate('m', 'WalkForward', 141) === 1.2 && W.playRate('m', 'WalkForward', 100) === 0.85 && W.playRate('m', 'WalkForward', 1000) === 8.35 && W.playRate('m', 'WalkForward', 5000) === 10 && W.playRate('m', 'Idle', 150) === 1,
+    'rates in steps of 0.05, clamped to 10 as the game (r44_anim.md 1e), 1 for a group that does not travel: ' + [150, 140, 141, 100, 1000, 5000].map(p => W.playRate('m', 'WalkForward', p)));
   const rates = new Set(); for (let p = 195; p <= 285; p += 0.5) rates.add(W.playRate('m', 'WalkForward', p));
   t.ok(rates.size <= 20, 'a town\'s paces (195 to 285) are ' + rates.size + ' meshes, not the ~90 two decimals asked for');
   t.ok([...rates].every(r => Math.abs(r * 20 - Math.round(r * 20)) < 1e-9), 'each on the grid');
@@ -47,6 +47,58 @@ module.exports = async (t) => {
   t.ok(Math.abs(W.stretch('nord') - 1.5) < 1e-9 && W.stretch('mudcrab') === 1 && W.stretch('nobody') === 1,
     'stretch: race weight times the reference\'s scale; a creature and an unknown actor 1: ' + [W.stretch('nord'), W.stretch('mudcrab'), W.stretch('nobody')]);
   S.actors.delete('nord'); S.inst.delete('nord'); S.actors.delete('mudcrab');
+
+  // ---- the game's rate (r44_anim.md 1e, 0x540a90): which groups scale, the sidestep's 0.75, the clamp, the follower.
+  t.ok(W.rateKind('WalkForward') === 'move' && W.rateKind('RunLeft1h') === 'move' && W.rateKind('SneakBack2w') === 'move' && W.rateKind('SwimRunForward') === 'move' && W.rateKind('Jumphh') === 'move'
+    && W.rateKind('TurnLeft') === 'turn' && W.rateKind('SwimTurnRight') === 'turn' && W.rateKind('TurnRight2c') === 'turn' && W.rateKind('SpellTurnLeft') === ''
+    && W.rateKind('WeaponOneHand') === 'weapon' && W.rateKind('Crossbow') === 'weapon' && W.rateKind('HandToHand') === '' && W.rateKind('Idle1h') === '' && W.rateKind('SpellCast') === '' && W.rateKind('Death1') === '',
+    'the group kinds: locomotion 0x2b-0x7f, its turns, weapon groups 0x8a-0x8f, the rest 1');
+  t.ok(W.gameRate({ group: 'WalkForward', speed: 150, ref: 100 }) === 1.5 && W.gameRate({ group: 'WalkLeft', speed: 150, ref: 100 }) === 1.125
+    && W.gameRate({ group: 'WalkBack', speed: 150, ref: 100 }) === 1.5 && W.gameRate({ group: 'RunRight1h', speed: 400, ref: 100 }) === 3,
+    'a sidestep (neither forward nor back) plays at 0.75 of its speed over the reference: ' + W.gameRate({ group: 'WalkLeft', speed: 150, ref: 100 }));
+  t.ok(W.gameRate({ group: 'WalkForward', speed: 5000, ref: 100 }) === 10 && W.gameRate({ group: 'WalkForward', speed: 150, ref: 100, scale: 2 }) === 3
+    && W.gameRate({ group: 'WalkForward', speed: 150, ref: 0 }) === 1 && W.gameRate({ group: 'WalkForward', speed: 150, ref: 100, airborne: true }) === 1,
+    'clamped to 10, times the speed scale; no reference or airborne: 1');
+  t.ok(W.gameRate({ group: 'TurnLeft', speed: 300, ref: 100, scale: 2 }) === 1 && W.gameRate({ group: 'TurnLeft', scale: 2, turnScaled: true }) === 2
+    && W.gameRate({ group: 'WeaponOneHand', speed: 300, ref: 100 }) === 1 && W.gameRate({ group: 'Crossbow', weaponRate: 1.4 }) === 1.4 && W.gameRate({ group: 'Idle2', speed: 300, ref: 100 }) === 1,
+    'a turn plays at the speed scale only (when the mode byte says so), a weapon group at its own rate, the rest at 1');
+  t.ok(Math.abs(W.gameRate({ group: 'RunForward', speed: 150, ref: 100, werewolfRun: true }) - 2.25) < 1e-9, 'a werewolf\'s run x fWereWolfRunMult (1.5)');
+  t.ok(W.followRate(2, 1, 100) === 1 && W.followRate(2, 1, 200) === 1 && Math.abs(W.followRate(2, 1, 400) - 1.5) < 1e-9 && W.followRate(2, 1, 600) === 2 && W.followRate(2, 1, 900) === 2 && W.followRate(1, 2, 100) === 1,
+    'a follower: the leader\'s lower rate within 200, linear to its own by 600, its own past it or when the leader is faster: ' + [100, 200, 400, 600].map(d => W.followRate(2, 1, d)));
+  S._groupsDone.set('m2', [['WalkForward', 0, 1, 100], ['WalkLeft', 0, 1, 100]]);
+  t.ok(W.playRate('m2', 'WalkLeft', 150) === 1.15 && W.playRate('m2', 'WalkForward', 150) === 1.5 && W.playRate('m2', 'WalkLeft', 150, 1, { exact: true }) === 1.125,
+    'playRate: a sidestep x 0.75 on the steps of 0.05, or exact: ' + [W.playRate('m2', 'WalkLeft', 150), W.playRate('m2', 'WalkLeft', 150, 1, { exact: true })]);
+  t.ok(W.playRate('m2', 'WalkForward', 200, 1, { lead: { rate: 1, dist: 400 } }) === 1.5 && W.playRate('m2', 'WalkForward', 200, 1, { lead: { rate: 1, dist: 100 } }) === 1,
+    'playRate eases a follower toward its leader\'s rate');
+  {
+    const was = { own: W.own, dist: S.dist };
+    W.own = k => k === 'lead' ? { group: 'WalkForward', speed: 1.2, by: 'AI', loops: Infinity } : k === 'still' ? { group: 'Idle2', speed: 1, by: 'AI', loops: 0 } : null;
+    S.dist = () => 300;
+    const f = to => ({ t: { key: 'f' }, ai: { kind: 'follow', done: false, who: to } });
+    const L = W.leadOf(f({ key: 'lead' }));
+    t.ok(L && L.rate === 1.2 && L.dist === 300 && W.leadOf(f({ player: true })) === null && W.leadOf(f({ key: 'still' })) === null
+      && W.leadOf({ t: { key: 'e' }, ai: { kind: 'escort', done: false, who: { key: 'lead' } } }) === null,
+      'leadOf: an AiFollow of an actor the AI walks; the player (no body), a standing leader and an escort lead none');
+    W.own = was.own; S.dist = was.dist;
+  }
+
+  {
+    // A fighter's legs (92_wg_combat.js `anim`): a sidestep at the game's rate, 0.75 of its walk over the group's speed.
+    const sets = [];
+    ctx.WgAnimPool = { keys: (m, g) => /^(walkleft|walkright|walkforward|idle)$/i.test(g) ? new Map() : null, set: (L, sl, q, label) => { sets.push([sl[0], label]); L.spec = label; return true; } };
+    ctx.App._liveRefs = new Map([['fx', { pool: {}, base: 'm2' }]]);
+    const was = S.modelOfKey; S.modelOfKey = () => 'm2';
+    const A = { key: 'fx', tag: 'NPC_', _moved: true, _running: false, _cb: { strafe: -1 }, move: { speed: 0, athletics: 30, creature: false }, fight: { gear: null } };
+    ctx.WgCombat.anim(S, A, true);
+    const side = sets.pop();
+    A._cb.strafe = 0; ctx.WgCombat.anim(S, A, true);
+    const fwd = sets.pop();
+    A._moved = false; ctx.WgCombat.anim(S, A, true);
+    const idle = sets.pop();
+    t.ok(side && side[0].group === 'WalkLeft' && side[0].speed === 1.15 && /\*1\.15$/.test(side[1]) && fwd && fwd[0].group === 'WalkForward' && fwd[0].speed === 1.5 && idle && idle[0].speed === 1,
+      'a fighter\'s sidestep plays at 0.75 of its walk (150) over WalkLeft\'s 100, its walk at 1.5, its idle at 1: ' + JSON.stringify([side, fwd, idle].map(x => x && [x[0].group, x[0].speed])));
+    S.modelOfKey = was; delete ctx.WgAnimPool; ctx.App._liveRefs = undefined;
+  }
 
   // ---- the nearest built rate stands in; none built: its own.
   t.ok(W.standIn('m', 'WalkForward', 1.25) === 1.25 && !W.builtRates('m', 'WalkForward').size, 'nothing built: its own rate');

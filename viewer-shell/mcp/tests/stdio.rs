@@ -134,13 +134,18 @@ const WRITES: &[&str] =
         "merge_lands",
         "delete_backups",
         "delete_record",
+        "edit_new_object",
+        "edit_plugin",
+        "land_meta_write",
         "merge_objects",
         "merge_to_master",
         "mesh_check",
         "mesh_optimize",
         "new_record",
+        "place_object",
         "queue_edit",
         "queue_reference_edit",
+        "queue_reference_edits",
         "remove_master",
         "rename_master",
         "restore_backup",
@@ -176,10 +181,15 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "conflict_summary",
             "delete_backups",
             "delete_record",
+            "edit_new_object",
+            "edit_plugin",
             "explain_position",
             "file_conflicts",
             "find_records",
             "journal_chains",
+            "land_merge_settings",
+            "land_meta",
+            "land_meta_write",
             "land_surfaces",
             "lint_order",
             "list_backups",
@@ -192,9 +202,11 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "mesh_optimize",
             "new_record",
             "pending_edits",
+            "place_object",
             "plugin_conflicts",
             "queue_edit",
             "queue_reference_edit",
+            "queue_reference_edits",
             "record_diff",
             "record_uses",
             "record_view",
@@ -402,6 +414,23 @@ fn the_momw_planner_adds_the_subset_to_the_curated_order() {
     let v = structured(&r).clone();
     assert!(v["changes"][0]["diff"].as_array().unwrap().iter().any(|l| l == "+4: content=Alpha.esp"), "{v}");
     assert_eq!(fs::read(&cfg).unwrap(), before, "a dry run wrote");
+    // The export options: a hand adjusted order is the plan's order replaced; an opted-out plugin
+    // is a removeContent in the TOML, which the cfg has no such thing as; the data= options are not
+    // for a plan yet.
+    let hand = structured(&srv.call("apply_sort", json!({"order": ["Morrowind.esm", "Curated.esp", "Alpha.esp"]}))).clone();
+    let hand_diff: Vec<&str> = hand["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+    assert!(hand_diff.iter().any(|l| l.ends_with("content=Alpha.esp")) && !hand_diff.contains(&"+4: content=Alpha.esp"), "{hand}");
+    assert!(refused(&srv.call("apply_sort", json!({"order": ["Alpha.esp"]}))).contains("missing"));
+    assert!(refused(&srv.call("apply_sort", json!({"disabled_plugins": ["Curated.esp"]}))).contains("removeContent"));
+    assert!(refused(&srv.call("apply_sort", json!({"sort_data_paths": true}))).contains("MOMW plan"));
+    let toml = d.join("customizations.toml");
+    let mut with_toml = Server::start(&["--setup", s(&cfg), "--rules", s(&rules), "--subset", "Alpha.esp", "--toml", s(&toml)]);
+    let off = structured(&with_toml.call("apply_sort", json!({"target": "toml", "disabled_plugins": ["curated.esp"]}))).clone();
+    let text = off["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+    assert!(text.contains("removeContent") && text.contains("Curated.esp"), "{off}");
+    let on = structured(&with_toml.call("apply_sort", json!({"target": "toml"}))).clone();
+    let plain = on["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+    assert!(!plain.contains("removeContent"), "{on}");
     let r = srv.call("apply_sort", json!({"confirm_token": v["confirm_token"]}));
     assert_eq!(structured(&r)["applied"], true, "{r}");
     let after = fs::read_to_string(&cfg).unwrap();
@@ -795,6 +824,60 @@ fn the_sort_is_written_only_with_the_dry_runs_token() {
 }
 
 #[test]
+fn apply_sort_takes_the_load_order_pages_export_options() {
+    let d = fixture("sortopts");
+    let cfg = d.join("openmw.cfg");
+    let rules = d.join("my_rules.txt");
+    fs::write(&rules, "[Order]\nWG_Tweaks2.esp\nWG_Tweaks.esp\n").unwrap();
+    let before = fs::read_to_string(&cfg).unwrap();
+    let mut srv = Server::start_with(&["--setup", s(&cfg), "--rules", s(&rules), "--no-cache"], &[NOW]);
+    let listed = structured(&srv.call("list_load_order", json!({"section": "data"}))).clone();
+    let data: Vec<String> = listed["page"]["items"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+    let tweaks2_dir = data.iter().find(|x| x.contains("30 Tweaks 2")).unwrap().clone();
+
+    let order = ["WG_Base.esm", "WG_Tweaks.esp", "WG_Quest.esp", "WG_Tweaks2.esp", "WG_Land_A.esp", "WG_Land_B.esp"];
+    // What is not a plugin of the sorted order, or a folder of the setup, is refused.
+    for (args, said) in [
+        (json!({"order": ["WG_Base.esm", "WG_Quest.esp"]}), "missing"),
+        (json!({"order": order.iter().chain(&["WG_Quest.esp"]).collect::<Vec<_>>()}), "twice"),
+        (json!({"order": ["Nope.esp"]}), "not a plugin"),
+        (json!({"disabled_plugins": ["Nope.esp"]}), "not a plugin"),
+        (json!({"disabled_data": ["/somewhere/else"]}), "not one of the setup's data folders"),
+        (json!({"target": "toml", "sort_data_paths": true}), "data= lines"),
+    ] {
+        let r = refused(&srv.call("apply_sort", args.clone()));
+        assert!(r.contains(said), "{args}: {r}");
+    }
+
+    // The order given, one plugin off, the data= lines following their plugins, one folder off.
+    let opts = json!({"order": order, "disabled_plugins": ["wg_tweaks2.esp"], "sort_data_paths": true, "disabled_data": [tweaks2_dir]});
+    let v = structured(&srv.call("apply_sort", opts.clone())).clone();
+    assert_eq!(v["applied"], false, "{v}");
+    assert_eq!(fs::read_to_string(&cfg).unwrap(), before, "a dry run wrote");
+    let diff = v["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+    assert!(diff.contains("#content=WG_Tweaks2.esp") && diff.contains("#data=\"mods/30 Tweaks 2\""), "{diff}");
+    let token = v["confirm_token"].as_str().unwrap().to_string();
+    // The token is for these options.
+    let mut other = opts.clone();
+    other["sort_data_paths"] = json!(false);
+    other["confirm_token"] = json!(token);
+    assert!(refused(&srv.call("apply_sort", other)).contains("does not match"));
+    assert_eq!(fs::read_to_string(&cfg).unwrap(), before);
+    let mut go = opts.clone();
+    go["confirm_token"] = json!(token);
+    let v = structured(&srv.call("apply_sort", go)).clone();
+    assert_eq!(v["applied"], true, "{v}");
+    let after = fs::read_to_string(&cfg).unwrap();
+    assert!(
+        after.contains("content=WG_Base.esm\ncontent=WG_Tweaks.esp\ncontent=WG_Quest.esp\n#content=WG_Tweaks2.esp\ncontent=WG_Land_A.esp\ncontent=WG_Land_B.esp\n"),
+        "{after}"
+    );
+    assert!(after.contains("data=\"Data Files\"\ndata=\"mods/20 Tweaks\"\ndata=\"mods/10 Quest\"\n#data=\"mods/30 Tweaks 2\"\ndata=\"mods/40 Land A\""), "{after}");
+    assert_eq!(fs::read_to_string(d.join("openmw.cfg.bak-20261217-120000")).unwrap(), before, "no backup as it was");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_file_changed_since_the_dry_run_fails_the_write() {
     let (d, cfg, rules) = setup("stale");
     let mut srv = Server::start_with(&["--setup", s(&cfg), "--rules", s(&rules)], &[NOW]);
@@ -850,6 +933,7 @@ fn a_read_only_server_writes_nothing() {
         ("new_record", json!({"id": "x", "tag": "MISC"})),
         ("delete_record", json!({"id": "A", "tag": "MISC"})),
         ("queue_reference_edit", json!({"cell": "x", "origin": "A.esp", "refr": 1, "field": "scale", "value": 2.0})),
+        ("queue_reference_edits", json!({"changes": [{"cell": "x", "origin": "A.esp", "refr": 1, "field": "scale", "value": 2.0}]})),
         ("delete_backups", json!({"backups": ["x"]})),
         ("restore_plugin_dates", json!({})),
         ("sync_master_sizes", json!({"plugin": "A.esp"})),
@@ -857,6 +941,10 @@ fn a_read_only_server_writes_nothing() {
         ("tes3cmd", json!({"command": "dump", "plugins": ["A.esp"]})),
         ("tes3cmd_undo", json!({"plugin": "A.esp"})),
         ("merge_to_master", json!({"plugin": "A.esp", "master": "M.esm"})),
+        ("edit_plugin", json!({"plugin": "A.esp"})),
+        ("place_object", json!({"cell": "x", "id": "A", "translation": [0, 0, 0]})),
+        ("edit_new_object", json!({"cell": "x", "uid": "new-1", "remove": true})),
+        ("land_meta_write", json!({"plugin": "A.esp"})),
     ] {
         assert!(refused(&srv.call(tool, args)).contains("--read-only"), "{tool}");
     }
@@ -1282,6 +1370,99 @@ fn merge_lands_writes_the_fixtures_land_after_its_dry_run() {
 }
 
 #[test]
+fn merge_lands_takes_the_land_pages_options_and_the_forks_file() {
+    let d = fixture("landopts");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
+    // What the model gives is checked before a task starts.
+    for (args, said) in [
+        (json!({"ignore_plugins": ["mods/x.esp"]}), "file name"),
+        (json!({"cell_ignore": ["north"]}), "cell_ignore"),
+        (json!({"cell_ignore_by_plugin": ["no equals sign"]}), "PLUGIN=X,Y"),
+        (json!({"repair_seams": 0}), "repair_seams"),
+        (json!({"seam_except": ["1,1"]}), "only with repair_seams"),
+    ] {
+        let r = refused(&srv.call("merge_lands", args.clone()));
+        assert!(r.contains(said), "{args}: {r}");
+    }
+    let summary = |srv: &mut Server, args: Value| -> Value {
+        let started = structured(&srv.call("merge_lands", args)).clone();
+        let v = wait(srv, &started["task"]);
+        assert_eq!(v["state"], "done", "{v}");
+        v
+    };
+    // The fixture's one contested cell, (0, 0), is written; left out for everyone it is not.
+    let base = summary(&mut srv, json!({"model": "masters"}));
+    assert!(base["summary"][0].as_str().unwrap().starts_with("1 cell(s)"), "{base}");
+    let out = summary(&mut srv, json!({"model": "masters", "cell_ignore": ["0,0"]}));
+    assert!(out["summary"][0].as_str().unwrap().starts_with("0 cell(s)"), "{out}");
+    assert!(out["confirm_token"].is_null(), "nothing merged, nothing to confirm: {out}");
+    // Seam repair and the rest are taken and the merge still runs.
+    let seams = summary(&mut srv, json!({"model": "masters", "repair_seams": 24, "seam_except": ["5,5"], "keep_world_map": true, "strict_steps": true, "ignore_plugins": ["Merged Objects.esp"]}));
+    assert!(seams["summary"][0].as_str().unwrap().starts_with("1 cell(s)"), "{seams}");
+
+    // The token covers the options: another set of them is another merge.
+    let token = base["confirm_token"].clone();
+    assert!(token.is_string(), "{base}");
+    let r = refused(&srv.call("merge_lands", json!({"model": "masters", "strict_steps": true, "confirm_token": token})));
+    assert!(r.contains("changed since"), "{r}");
+
+    // OpenMWMergedLands' file, beside the cfg: its cells are left out, what is given here wins over
+    // them, and its output folder is not where the merge writes.
+    std::fs::write(d.join("merged_lands.toml"), "cell_ignore = [[0, 0]]\noutput_file_dir = \"Elsewhere\"\n").unwrap();
+    let forked = structured(&srv.call("merge_lands", json!({"model": "masters", "fork_config": true}))).clone();
+    assert!(!forked["output"].as_str().unwrap().contains("Elsewhere"), "{forked}");
+    let v = wait(&mut srv, &forked["task"]);
+    assert!(v["summary"][0].as_str().unwrap().starts_with("0 cell(s)"), "{v}");
+    let over = summary(&mut srv, json!({"model": "masters", "fork_config": true, "cell_ignore": ["5,5"]}));
+    assert!(over["summary"][0].as_str().unwrap().starts_with("1 cell(s)"), "{over}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_plugins_merge_lands_settings_are_read_and_written_after_their_dry_run() {
+    let d = fixture("landmeta");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
+    let home = structured(&srv.call("land_merge_settings", json!({}))).clone();
+    assert_eq!(home["name"], "Merged Lands.esp", "{home}");
+    assert_eq!(home["exists"], false, "{home}");
+    assert!(home["default_ignore"].as_array().is_some_and(|a| !a.is_empty()), "{home}");
+    assert!(home["fork"].is_null(), "{home}");
+
+    // No .mergedlands.toml: the defaults, every layer included.
+    let meta = structured(&srv.call("land_meta", json!({"plugin": "WG_Land_A.esp"}))).clone();
+    assert_eq!(meta["exists"], false, "{meta}");
+    assert_eq!(meta["meta_type"], "Auto", "{meta}");
+    assert_eq!(meta["layers"].as_array().unwrap().len(), 4, "{meta}");
+    assert!(meta["layers"].as_array().unwrap().iter().all(|l| l["included"] == true), "{meta}");
+    assert!(refused(&srv.call("land_meta", json!({"plugin": "../WG_Land_A.esp"}))).contains("name"));
+
+    assert!(refused(&srv.call("land_meta_write", json!({"plugin": "WG_Land_A.esp", "layers": [{"name": "sky"}]}))).contains("height_map"));
+    assert!(refused(&srv.call("land_meta_write", json!({"plugin": "WG_Land_A.esp", "layers": [{"name": "height_map", "conflict_strategy": "Resolve"}]}))).contains("strategy"));
+    assert!(refused(&srv.call("land_meta_write", json!({"plugin": "WG_Land_A.esp", "layers": [{"name": "height_map", "strategy": "Loudest"}]}))).contains("Curvature"));
+    let args = json!({"plugin": "WG_Land_A.esp", "layers": [{"name": "height_map", "strategy": "Overwrite"}, {"name": "world_map_data", "included": false}]});
+    let dry = structured(&srv.call("land_meta_write", args.clone())).clone();
+    assert!(dry["confirm_token"].is_string(), "{dry}");
+    let file = meta["path"].as_str().unwrap().to_string();
+    assert!(!Path::new(&file).exists(), "a dry run writes nothing");
+    let mut write = args.clone();
+    write["confirm_token"] = dry["confirm_token"].clone();
+    let done = structured(&srv.call("land_meta_write", write)).clone();
+    assert_eq!(done["applied"], true, "{done}");
+    let after = structured(&srv.call("land_meta", json!({"plugin": "WG_Land_A.esp"}))).clone();
+    assert_eq!(after["exists"], true, "{after}");
+    let layer = |n: &str| after["layers"].as_array().unwrap().iter().find(|l| l["name"] == n).unwrap().clone();
+    assert_eq!(layer("height_map")["strategy"], "Overwrite", "{after}");
+    assert_eq!(layer("world_map_data")["included"], false, "{after}");
+    assert_eq!(layer("vertex_colors")["included"], true, "{after}");
+
+    // Merge Lands reads them: the dry run still merges the fixture's cell.
+    let started = structured(&srv.call("merge_lands", json!({"model": "masters"}))).clone();
+    let dry = wait(&mut srv, &started["task"]);
+    assert_eq!(dry["state"], "done", "{dry}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn the_editor_queues_edits_that_the_programs_editor_shares_and_writes_them_as_a_patch() {
     let d = fixture("editor");
     let cfg = d.join("openmw.cfg");
@@ -1334,6 +1515,10 @@ fn the_editor_queues_edits_that_the_programs_editor_shares_and_writes_them_as_a_
     assert!(refused(&srv.call("build_patch", json!({"confirm_token": "0".repeat(64)}))).contains("token"));
     assert!(refused(&srv.call("build_patch", json!({"mode": "replace", "confirm_token": token}))).contains("token"), "another mode");
     let wrote = structured(&srv.call("build_patch", json!({"confirm_token": token}))).clone();
+    // The call waits for a small build: the answer says it is written, and it is there.
+    assert_eq!(wrote["state"], "done", "{wrote}");
+    assert_eq!(slashes(wrote["written"].as_str().unwrap()), slashes(s(&target)), "{wrote}");
+    assert!(target.is_file(), "done means the file is there");
     let done = wait(&mut srv, &wrote["task"]);
     assert_eq!(done["state"], "done", "{done}");
     assert_eq!(slashes(done["written"].as_str().unwrap()), slashes(s(&target)), "{done}");
@@ -1906,5 +2091,219 @@ fn a_cells_placed_objects_are_listed_and_changed_in_the_queue() {
     assert!(r["fields"].as_array().unwrap().iter().all(|f| f.get("queued").is_none()), "{r}");
     let p = structured(&srv.call("pending_edits", json!({}))).clone();
     assert_eq!(p["references"], 0, "{p}");
+    let _ = fs::remove_dir_all(d);
+}
+
+/// A refusal as the tool's own answer (`isError`), not a JSON-RPC error a client may not show:
+/// its text, for the test to read.
+fn tool_error(r: &Value) -> String {
+    assert!(r["error"].is_null() && r["result"]["isError"] == json!(true), "{r}");
+    r["result"]["content"][0]["text"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn many_placed_objects_are_changed_as_one_step_that_undo_takes_back_whole() {
+    let d = fixture("many_refs");
+    let journal = d.join("wraithguard_patch_journal.json");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--journal", s(&journal)]);
+    let new = structured(&srv.call("place_object", json!({"cell": "WG Test Hall", "id": "wg_cup", "translation": [0.0, 0.0, 0.0]}))).clone();
+    let (cell, uid) = (new["cell"].clone(), new["uid"].clone());
+    let cup = json!({"cell": "WG Test Hall", "origin": "WG_Base.esm", "refr": 2});
+    let other = json!({"cell": "WG Test Hall", "origin": "WG_Tweaks2.esp", "refr": 1});
+    let with = |at: &Value, field: &str, value: Value| {
+        let mut c = at.clone();
+        c["field"] = json!(field);
+        c["value"] = value;
+        c
+    };
+    // Refused whole: a wrong field, an object named both ways, none named, an empty list.
+    let why = tool_error(&srv.call("queue_reference_edits", json!({"changes": [with(&cup, "scale", json!(2.0)), with(&other, "nonsense", json!(1))]})));
+    assert!(why.contains("change 2") && why.contains("translation"), "{why}");
+    let mut both = with(&cup, "scale", json!(2.0));
+    both["uid"] = uid.clone();
+    assert!(tool_error(&srv.call("queue_reference_edits", json!({"changes": [both]}))).contains("origin and refr, or"));
+    assert!(tool_error(&srv.call("queue_reference_edits", json!({"changes": [{"cell": "WG Test Hall", "field": "scale", "value": 2.0}]}))).contains("by uid"));
+    assert!(tool_error(&srv.call("queue_reference_edits", json!({"changes": []}))).contains("at least one"));
+    assert!(tool_error(&srv.call("queue_reference_edits", json!({"changes": [with(&json!({"cell": "WG Test Hall", "origin": "WG_Base.esm", "refr": 99}), "scale", json!(2.0))]}))).contains("99"));
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!((p["references"].clone(), p["undo_steps"].clone()), (json!(1), json!(1)), "only the new cup; nothing queued by a refusal: {p}");
+
+    // Two placed objects and the new one, in one step.
+    let r = structured(&srv.call(
+        "queue_reference_edits",
+        json!({"changes": [
+            with(&cup, "scale", json!(1.5)),
+            with(&other, "position", json!([64.0, 32.0, 0.0])),
+            with(&json!({"cell": cell, "uid": uid}), "translation", json!([16.0, 16.0, 0.0])),
+        ]}),
+    ))
+    .clone();
+    assert_eq!(r["changed"], 3, "{r}");
+    assert_eq!(r["new_objects"], json!([{"uid": uid, "cell": cell}]), "{r}");
+    let v = structured(&srv.call("reference_view", cup.clone())).clone();
+    assert_eq!(v["fields"].as_array().unwrap().iter().find(|f| f["path"] == "scale").unwrap()["queued"], 1.5, "{v}");
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!((p["references"].clone(), p["undo_steps"].clone()), (json!(3), json!(2)), "{p}");
+    // One undo takes the whole step back; the placed cup stays.
+    let u = structured(&srv.call("undo_edit", json!({}))).clone();
+    assert_eq!(u["done"], true, "{u}");
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!((p["references"].clone(), p["undo_steps"].clone()), (json!(1), json!(1)), "{p}");
+    let o = structured(&srv.call("edit_new_object", json!({"cell": cell, "uid": uid}))).clone();
+    let t = o["fields"].as_array().unwrap().iter().find(|f| f["path"] == "translation").unwrap()["value"].clone();
+    assert_eq!(t, json!([0.0, 0.0, 0.0]), "{o}");
+    drop(srv);
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_wrong_field_name_is_a_tool_error_that_lists_the_fields() {
+    // Static's test (2026-12-18): `position` for `translation` looked like an empty answer.
+    let d = fixture("wrong_field");
+    let cfg = d.join("openmw.cfg");
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    let at = json!({"cell": "WG Test Hall", "origin": "WG_Base.esm", "refr": 2});
+    let with = |extra: Value| {
+        let mut a = at.clone();
+        a.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        a
+    };
+    let why = tool_error(&srv.call("queue_reference_edit", with(json!({"field": "nonsense", "value": [1.0, 2.0, 3.0]}))));
+    assert!(why.contains("translation") && why.contains("lock_level"), "{why}");
+    // Taking back a field that is not one is refused too, not a silent nothing.
+    let why = tool_error(&srv.call("queue_reference_edit", with(json!({"field": "nonsense"}))));
+    assert!(why.contains("not a field"), "{why}");
+    // An argument the tool does not take is refused by name, never dropped (here it would have
+    // taken back every queued change to the object).
+    let r = srv.call("queue_reference_edit", with(json!({"position": [256.0, 0.0, 32.0]})));
+    assert!(refused(&r).contains("position"), "{r}");
+    // `position` names the object's place, as cell_references calls it.
+    let q = structured(&srv.call("queue_reference_edit", with(json!({"field": "position", "value": [256.0, 0.0, 32.0]})))).clone();
+    let t = q["fields"].as_array().unwrap().iter().find(|f| f["path"] == "translation").unwrap().clone();
+    assert_eq!(t["queued"], json!([256.0, 0.0, 32.0]), "{q}");
+    // A record's field: one record, and several by an amount, all refused.
+    let why = tool_error(&srv.call("queue_edit", json!({"ids": ["wg_cup"], "field": "nonsense", "value": 5})));
+    assert!(why.contains("nonsense"), "{why}");
+    let why = tool_error(&srv.call("queue_edit", json!({"ids": ["wg_cup"], "tag": "MISC", "field": "nonsense", "multiply": 2})));
+    assert!(why.starts_with("nothing was queued") && why.contains("wg_cup: "), "{why}");
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!(p["records"], 1, "only the move is queued: {p}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn two_writes_within_one_second_both_go_through() {
+    // MCP-TEST-PLAN.md 3.1: the second append was refused, its backup's name taken. The clock is
+    // fixed here, so both writes fall in the same second.
+    let (d, cfg, rules) = setup("same_second");
+    let mut srv = Server::start_with(&["--setup", s(&cfg), "--rules", s(&rules), "--user-rules", s(&rules)], &[NOW]);
+    for names in [["A.esp", "B.esp"], ["Morrowind.esm", "A.esp"]] {
+        let dry = structured(&srv.call("append_user_rule", json!({"keyword": "order", "names": names}))).clone();
+        let r = srv.call("append_user_rule", json!({"keyword": "order", "names": names, "confirm_token": dry["confirm_token"]}));
+        assert_eq!(structured(&r)["applied"], true, "{r}");
+    }
+    let text = fs::read_to_string(&rules).unwrap();
+    assert!(text.contains("A.esp\nB.esp") && text.contains("Morrowind.esm\nA.esp"), "{text}");
+    // Each write kept the file as it was, under a name the Backups list reads.
+    assert!(d.join("mlox_user.txt.bak-20261217-120000").is_file());
+    assert!(d.join("mlox_user.txt.bak-20261217-120001").is_file());
+    let listed = structured(&srv.call("list_backups", json!({}))).to_string();
+    assert!(listed.contains("bak-20261217-120001"), "{listed}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_plugin_of_the_load_order_is_edited_in_place() {
+    // The Editor's Edit a plugin and Build patch's in-place mode (Static, 2026-12-18).
+    let d = fixture("in_place");
+    let cfg = d.join("openmw.cfg");
+    let tweaks = d.join("mods/20 Tweaks/WG_Tweaks.esp");
+    let journal = d.join("journal.json");
+    let mut srv = Server::start(&["--setup", s(&cfg), "--journal", s(&journal)]);
+    assert_eq!(structured(&srv.call("edit_plugin", json!({}))).clone()["active"], "", "none is chosen at first");
+    assert!(refused(&srv.call("edit_plugin", json!({"plugin": "mods/20 Tweaks/WG_Tweaks.esp"}))).contains("file name"));
+    assert!(refused(&srv.call("edit_plugin", json!({"plugin": "Nope.esp"}))).contains("not a plugin"));
+    let e = structured(&srv.call("edit_plugin", json!({"plugin": "wg_tweaks.esp"}))).clone();
+    assert_eq!(e["active"], "WG_Tweaks.esp", "{e}");
+    // The Editor reads it last: the cup as Tweaks has it, though Tweaks 2 loads after it.
+    let v = structured(&srv.call("record_view", json!({"id": "wg_cup"}))).clone();
+    assert_eq!(v["winner"], "WG_Tweaks.esp", "{v}");
+    structured(&srv.call("queue_edit", json!({"ids": ["wg_cup"], "field": "data.value", "value": 77})));
+    // A queue made editing Tweaks does not go to another plugin unasked.
+    assert!(refused(&srv.call("edit_plugin", json!({"plugin": "WG_Tweaks2.esp"}))).contains("force"));
+    let dry = structured(&srv.call("build_patch", json!({}))).clone();
+    assert_eq!((dry["mode"].clone(), dry["exists"].clone(), dry["in_order"].clone()), (json!("inplace"), json!(true), json!(true)), "{dry}");
+    assert_eq!(slashes(dry["target"].as_str().unwrap()), slashes(s(&tweaks)), "{dry}");
+    assert!(refused(&srv.call("build_patch", json!({"mode": "inplace", "folder": s(&d.join("mods/10 Quest"))}))).contains("folder"));
+    let before = fs::read(&tweaks).unwrap();
+    let when = fs::metadata(&tweaks).unwrap().modified().unwrap();
+    let wrote = structured(&srv.call("build_patch", json!({"confirm_token": dry["confirm_token"]}))).clone();
+    assert_eq!(wrote["state"], "done", "{wrote}");
+    let backup = d.join("mods/20 Tweaks/WG_Tweaks.esp.preedit.bak");
+    assert_eq!(fs::read(&backup).unwrap(), before, "the plugin as it was is kept beside it");
+    assert_ne!(fs::read(&tweaks).unwrap(), before);
+    let now = fs::metadata(&tweaks).unwrap().modified().unwrap();
+    assert!(now > when && now.duration_since(when).unwrap() < std::time::Duration::from_secs(1), "its date is kept: {when:?} {now:?}");
+    assert!(!d.join("mods/50 Land B/Wraithguard Patch.esp").exists(), "no patch beside it");
+    let v = structured(&srv.call("record_view", json!({"id": "wg_cup", "limit": 50}))).clone();
+    let value = v["fields"]["items"].as_array().unwrap().iter().find(|f| f["path"] == "data.value").unwrap().clone();
+    assert_eq!(value["value"], 77, "{v}");
+    // None chosen again: a new patch, in the data folder named (one of the setup's, never a path of its own).
+    assert_eq!(structured(&srv.call("edit_plugin", json!({"plugin": ""}))).clone()["active"], "");
+    structured(&srv.call("queue_edit", json!({"ids": ["wg_cup"], "field": "data.value", "value": 9})));
+    assert!(refused(&srv.call("build_patch", json!({"folder": s(&d)}))).contains("not one of the setup's data folders"));
+    let quest = d.join("mods/10 Quest");
+    let dry = structured(&srv.call("build_patch", json!({"folder": s(&quest)}))).clone();
+    assert_eq!(slashes(dry["target"].as_str().unwrap()), slashes(s(&quest.join("Wraithguard Patch.esp"))), "{dry}");
+    assert!(refused(&srv.call("build_patch", json!({"confirm_token": dry["confirm_token"]}))).contains("token"), "the token covers the folder");
+    let wrote = structured(&srv.call("build_patch", json!({"folder": s(&quest), "confirm_token": dry["confirm_token"]}))).clone();
+    assert_eq!(wrote["state"], "done", "{wrote}");
+    assert!(quest.join("Wraithguard Patch.esp").is_file());
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_new_object_is_placed_in_a_cell_and_written_by_the_patch() {
+    // The Editor's Cell View placing an object (Static, 2026-12-18).
+    let d = fixture("place");
+    let cfg = d.join("openmw.cfg");
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    let hall = |extra: Value| {
+        let mut a = json!({"cell": "WG Test Hall", "id": "wg_cup"});
+        a.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        a
+    };
+    assert!(refused(&srv.call("place_object", hall(json!({"translation": [1.0, 2.0]})))).contains("three numbers"));
+    assert!(refused(&srv.call("place_object", hall(json!({"translation": [1.0, 2.0, 3.0], "scale": 0.0})))).contains("above 0"));
+    assert!(refused(&srv.call("place_object", json!({"cell": "Nowhere", "id": "wg_cup", "translation": [0, 0, 0]}))).contains("no plugin"));
+    assert!(refused(&srv.call("place_object", json!({"cell": "WG Test Hall", "id": "no_such_thing", "translation": [0, 0, 0]}))).contains("no_such_thing"));
+    let o = structured(&srv.call("place_object", hall(json!({"translation": [10.0, 20.0, 30.0], "rotation": [0.0, 0.0, 1.5], "scale": 2.0})))).clone();
+    let field = |o: &Value, p: &str| o["fields"].as_array().unwrap().iter().find(|f| f["path"] == p).unwrap()["value"].clone();
+    assert_eq!((o["id"].clone(), o["tag"].clone(), field(&o, "scale")), (json!("wg_cup"), json!("MISC"), json!(2.0)), "{o}");
+    let (cell, uid) = (o["cell"].clone(), o["uid"].clone());
+    // The queue lists it with what edit_new_object takes.
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!(p["page"]["items"][0]["new_object"], json!({"cell": cell, "uid": uid}), "{p}");
+    let moved = structured(&srv.call("edit_new_object", json!({"cell": cell, "uid": uid, "field": "position", "value": [64.0, 0.0, 16.0]}))).clone();
+    assert_eq!(field(&moved, "translation"), json!([64.0, 0.0, 16.0]), "{moved}");
+    assert!(tool_error(&srv.call("edit_new_object", json!({"cell": cell, "uid": uid, "field": "nonsense", "value": 1}))).contains("not a field"));
+    // A second one placed, then taken out again.
+    let two = structured(&srv.call("place_object", hall(json!({"translation": [0.0, 0.0, 0.0]})))).clone();
+    let gone = structured(&srv.call("edit_new_object", json!({"cell": two["cell"], "uid": two["uid"], "remove": true}))).clone();
+    assert_eq!(gone["removed"], true, "{gone}");
+    let dry = structured(&srv.call("build_patch", json!({}))).clone();
+    assert_eq!(dry["references"], 1, "{dry}");
+    let wrote = structured(&srv.call("build_patch", json!({"confirm_token": dry["confirm_token"]}))).clone();
+    assert_eq!(wrote["state"], "done", "{wrote}");
+    drop(srv);
+    // Loaded last, the patch places it.
+    let mut text = fs::read_to_string(&cfg).unwrap();
+    text.push_str("content=Wraithguard Patch.esp\n");
+    fs::write(&cfg, text).unwrap();
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    let c = structured(&srv.call("cell_references", json!({"cell": "WG Test Hall", "id": "wg_cup"}))).clone();
+    let placed: Vec<&Value> = c["page"]["items"].as_array().unwrap().iter().filter(|r| r["plugin"] == "Wraithguard Patch.esp").collect();
+    assert_eq!(placed.len(), 1, "{c}");
+    assert_eq!(placed[0]["position"], json!([64.0, 0.0, 16.0]), "{c}");
     let _ = fs::remove_dir_all(d);
 }

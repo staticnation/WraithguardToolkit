@@ -523,7 +523,8 @@ Object.assign(WgEditor, {
       rows.push(wgEl('tr', null, tds));
     });
     return [
-      wgEl('table', {class:'edT edList'}, group? wgEl('thead', null, wgEl('tr', null, cols.map(k=>wgEl('th', null, k)), wgEl('th'))) : null, wgEl('tbody', null, rows)),
+      wgEl('table', {class:'edT edList', 'data-ldrop':f.editable && this.dropList(this.record && this.record.tag, P)? P : null},
+        group? wgEl('thead', null, wgEl('tr', null, cols.map(k=>wgEl('th', null, k)), wgEl('th'))) : null, wgEl('tbody', null, rows)),
       list.length>300? wgEl('div', {class:'from'}, (list.length-300)+' more entries, not shown') : null,
       f.editable && tpl!==null? wgEl('button', {class:'btn sm', 'data-ladd':P, title:'Another entry, like the last'}, 'Add') : null,
     ];
@@ -721,11 +722,49 @@ Object.assign(WgEditor, {
     WgUI.offer(el, all.sort((a,b)=>a.localeCompare(b)));
   },
 
+  /** The item kinds: what a leveled item list, a container and an actor's inventory hold. */
+  ITEM_TAGS:['ALCH','APPA','ARMO','BOOK','CLOT','INGR','LIGH','LOCK','MISC','PROB','REPA','WEAP'],
+  /** The lists of an edit dialog that take a record dropped from the Object Window, as the
+   *  Construction Set's do (`cs-ghidra/r42_cs.md` 1, drag): by the record's type and the
+   *  list's path, the kinds the list takes and the entry a dropped record becomes. A leveled
+   *  creature list takes actors and leveled creature lists, a leveled item list items, a
+   *  container's or an actor's inventory items and leveled item lists, a birthsign spells. */
+  dropList(tag, path){
+    const T=String(tag||'').toUpperCase(), P=String(path||'');
+    const items=this.ITEM_TAGS;
+    if(T==='LEVC' && P==='creatures') return {tags:['NPC_','CREA','LEVC'], entry:id=>[id, 1]};
+    if(T==='LEVI' && P==='items') return {tags:items, entry:id=>[id, 1]};
+    if((T==='CONT' || T==='NPC_' || T==='CREA') && P==='inventory') return {tags:items.concat(['LEVI']), entry:id=>[1, id]};
+    if(T==='BSGN' && P==='spells') return {tags:['SPEL'], entry:id=>id};
+    return null;
+  },
+  /** Whether a dialog's list (its table, `data-ldrop`) takes a record of this type. */
+  listTakes(el, rec){
+    const d=el && el.dataset && el.dataset.ldrop && this.dropList(this.record && this.record.tag, el.dataset.ldrop);
+    return !!(d && rec && d.tags.includes(String(rec.tag||'').toUpperCase()));
+  },
+  /** A record dropped on one of those lists: a new entry for it at the end (a count or a
+   *  level of 1), the whole list sent as the Add button sends it. The wrong kind is refused,
+   *  as the Construction Set refuses it. */
+  dropOnList(el, rec){
+    const path=el.dataset.ldrop, d=this.dropList(this.record && this.record.tag, path);
+    if(!d) return false;
+    if(!this.listTakes(el, rec)){
+      toast(WgUI.words(path)+' takes '+d.tags.map(t=>this.NAMES[t]||t).join(', ')+', not '+(this.NAMES[rec.tag]||rec.tag),'warn',3500);
+      return true;
+    }
+    const list=this.readList(el, path);
+    list.push(d.entry(rec.id));
+    this.change('editSet', {path, value:list});
+    return true;
+  },
+
   /** A record dropped on a field (from the Object Window): the field set to its id, when
    *  the field names records of its type (or any text field, which names nothing in
-   *  particular). */
+   *  particular). A list that takes records is [`dropOnList`]'s. */
   dropOnField(el, rec){
     if(!el || el.disabled || !rec) return false;
+    if(el.dataset && el.dataset.ldrop) return this.dropOnList(el, rec);
     const want=(el.dataset.ids||'').split(' ').filter(Boolean);
     if(want.length && !want.includes(rec.tag)){
       toast(el.dataset.path+' names '+want.map(t=>this.NAMES[t]||t).join(' or ')+', not '+(this.NAMES[rec.tag]||rec.tag),'warn',3000);

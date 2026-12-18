@@ -454,6 +454,12 @@
         "editable": true
        },
        {
+        "path": "disabled",
+        "value": null,
+        "kind": "bool",
+        "editable": true
+       },
+       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -638,6 +644,12 @@
        },
        {
         "path": "temporary",
+        "value": null,
+        "kind": "bool",
+        "editable": true
+       },
+       {
+        "path": "disabled",
         "value": null,
         "kind": "bool",
         "editable": true
@@ -1188,6 +1200,12 @@
         "editable": true
        },
        {
+        "path": "disabled",
+        "value": null,
+        "kind": "bool",
+        "editable": true
+       },
+       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -1323,6 +1341,12 @@
        {
         "path": "temporary",
         "value": true,
+        "kind": "bool",
+        "editable": true
+       },
+       {
+        "path": "disabled",
+        "value": null,
         "kind": "bool",
         "editable": true
        },
@@ -2093,12 +2117,24 @@
        "changes": []
       },
       {
+       "tag": "LTEX",
+       "type": "LandscapeTexture",
+       "id": "grass",
+       "whole": null,
+       "made": {
+        "source": "Morrowind.esm",
+        "name": "",
+        "mesh": ""
+       },
+       "changes": []
+      },
+      {
        "tag": "LAND",
        "type": "Landscape",
        "id": "(4, 4)",
        "whole": null,
        "made": {
-        "source": "Morrowind.esm",
+        "source": "",
         "name": "",
         "mesh": ""
        },
@@ -2234,6 +2270,19 @@
        "topic": ""
       },
       {
+       "type": "LandscapeTexture",
+       "key": "grass",
+       "record": {
+        "type": "LandscapeTexture",
+        "flags": "",
+        "id": "grass",
+        "index": 0,
+        "file_name": "grass.dds"
+       },
+       "source": "Morrowind.esm",
+       "topic": ""
+      },
+      {
        "type": "Landscape",
        "key": "(4, 4)",
        "record": {
@@ -2258,10 +2307,10 @@
          "data": "sha256:3f0767a5b4f407d1424f0d0d55f8342dc0517efd0ddd638a0efe1273579adca8"
         },
         "texture_indices": {
-         "data": "sha256:f831da91c7bc98c6bc51f3644696dac4f4cadfd661ec57c6145c65496f14519a"
+         "data": "sha256:6965500f3194ee935b40fe0fe7feaa6bc38538c2693a257d71c47e8a7381e6ac"
         }
        },
-       "source": "Morrowind.esm",
+       "source": "",
        "topic": ""
       },
       {
@@ -3777,6 +3826,12 @@
         "editable": true
        },
        {
+        "path": "disabled",
+        "value": null,
+        "kind": "bool",
+        "editable": true
+       },
+       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -3910,6 +3965,12 @@
        },
        {
         "path": "temporary",
+        "value": null,
+        "kind": "bool",
+        "editable": true
+       },
+       {
+        "path": "disabled",
         "value": null,
         "kind": "bool",
         "editable": true

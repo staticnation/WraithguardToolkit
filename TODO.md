@@ -37,19 +37,23 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   connect log), never from the exe's bytes (every set of fixes makes a different exe). `r40_mcp_b.md` read about 88 of
   its 158 functions by inference only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66
   (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
-- **Initially disabled references** (`cs-ghidra/r41_cs.md` 4): read, written back and hidden in the Preview (Gardenfell
-  patches 0035, 0036; a Scene switch). The Editor's own reference list does not mark them yet.
 - **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look, joining an ally's fight, flee against the weapon and
   spell scores and the 3 s pulse are in. Left: the guards' exact rules and the bounty path (1.4), a bystander moving
   away from a fight within 640 (mode 4), the werewolf-player flee rule, a hunted actor with no foe fleeing the player
   (2.4 c), and the pulse's situational buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility: r40_combat.md 2.4).
-- **The CS's Object Window and Use Info** (`r42_cs.md`): drag from the Object Window, Use Info, file-drop-to-create and
-  the report lists are not in the Editor; check its REGN writer against DELE first and the 33-byte SNAM; check that
-  rename in place makes a copy.
-- **The CS's cell writers** (`r41_cs.md` 3): a cell loaded from a file is written with header flags 0, a DELE after
-  NAME when deleted, and only its modified references; check `plugin.rs`'s cell path against that.
+- **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
+  are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so
+  they wait on Ghidra: Interior Doors (0x43a6f0 / 0x43ab80) lists interiors "none of whose references are a teleport
+  door", yet its double-click goes to the first door reference, so which doors it counts (and what base 0x6d566c is);
+  Dialogue Conflicts (0x43b1c0), what makes a conflict (an id shared by a topic and an object, or another test);
+  Cells with Bad Land (0x43b6f0), the test a cell's land fails. Also for Ghidra: whether the CS's leveled item list takes a leveled item list dropped on it (r42
+  says "items"; the inventory rule says "incl. leveled items"); the count or level a dropped entry gets (the Editor
+  uses 1); and for a file dropped on the Object Window, whether "base name" drops the extension (the Editor drops it)
+  and whether the CS sets a dropped mesh as the new record's model (the Editor leaves it blank).
 - **The CS's text tables** (`r40_cs.md` 3): Tools-menu import and export of record text tables has no counterpart in
-  the Editor.
+  the Editor. Needs a Ghidra pass before it can match the CS: the column order of each type's table writer (r40 2.1
+  lists only the functions), and for dialogue (`r41_cs.md` 3, 0x4e84b0) the exact columns between the topic name and
+  the response text, whether a header row is written, and the six condition columns' text.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
@@ -121,44 +125,45 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## Scripts against the game (`cs-ghidra/r43_script.md` 5)
 
-- Left from the ranked list: GetStartingPos/Angle following
-  Position and SetPos; ChangeWeather per region (the 0-9 range and ForceWeather's warning are in); global scripts' 3D sounds silent, loop sounds only within 2048, the VP forms'
-  pitch; GetLevel
-  (the engine does not send it yet); the attribute, skill and effect-slot families (177 opcodes, one formula each).
+- Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
+  has no values for them (stand-ins and 0, logged).
+- The fight's hit roll reads the effect slots (abilities, diseases, script sets) while `93_wg_magic.js` keeps the
+  running Chameleon, Invisibility and Sanctuary as counters: add the counters to the slots the roll reads.
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
-- Playback rate: the game's locomotion rate is speed / a per-direction reference speed x the actor's scale, clamped to
-  0..10, x 0.75 when strafing, with followers easing toward the leader's between 200 and 600 units; weapon groups have a
-  rate of their own. The Preview's `playRate` derives the rate from the clip's own speed instead (what writes the
-  game's reference speeds is not found yet).
-- Idles: the stance, sneak, swim, spell and crossbow idles (ChooseIdleGroup's order); the wander idle rolled once per
-  AI tick.
-- Head tracking: the game's candidates (dead, dying, unable to act and paralysed left out); the Preview's 0.2 s ease is
-  its own.
-- Text keys per group kind and where a slot is released; the eye blink (2-5 s); check npc.rs picks base_animKnA for
-  Argonian and Khajiit NPCs.
+- Playback rate: what writes the game's per-direction reference speeds (anim +0x3aa), the AI's speed scale (+0x34) and
+  a weapon group's rate (anim +0x4dc) is not found; the Preview takes the clip's own speed as the reference and 1 for
+  the other two.
+- Idles: the exe's AI tick rate is not found (the Preview rolls on its actors' step); IdleSneak is never chosen because
+  nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked by nothing read.
+- Head tracking: the Preview's 0.2 s ease is its own (the head controller's smoothing is not traced).
+- Text keys: `anim.rs` `released_at` and `bad_notes` are not used yet by playback or Verify; a creature attack's
+  release keys were not read. The blink's three times (+0x2f8, +0x300, +0x304) are not tied to the morph controller's
+  keys (medium-low confidence).
 
 ## Cells against the game (`cs-ghidra/r44_cells.md`, ranked at its end)
 
 - Land textures: same plugin only, as the game (Gardenfell patch 0037, `r45_ltex.md`). Left: count on the real masters
-  how many Tribunal and Bloodmoon tiles change (the masters were not reachable from the session); the Editor's own
-  land saving should write the LTEX its land uses, before the LAND, numbered from 0, as the CS does.
-- A replaced reference is found only within the cell being loaded (the Preview resolves by plugin id world-wide).
-- XSCL rounded to two decimals and clamped to 0.5-2.0 (the Preview's raw reader does neither).
-- Streaming: a fixed 3x3 recentred 1024 units into a neighbor, plus the outer ring's cells within 2048 of the centre
-  cell's edge (the Preview uses a radius setting).
-- Interior water: a cell behaving like an exterior gets no WHGT water height; INTV and WHGT, the last read wins.
+  how many Tribunal and Bloodmoon tiles change (the masters were not reachable from the session).
+- Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
+  Preview's cell cache does not copy that. Which corner bit of the game's ring mask is which is not in the note.
+- Gardenfell patches 0038 and 0039 (`NOTES-FOR-ROBIN.md`): Static's approval.
 
 ## Magic and the player against the game (`cs-ghidra/r45_magic.md`, section 6)
 
-- Effects not modeled, by value: Cure Common Disease, Cure Blight and Remove Curse (list removals by spell type, as
-  Dispel); Chameleon, Invisibility and Sanctuary as effects (the Preview has only switches); Summons (GMST creature ids)
-  and Bound items (refused for a beast race's helm and boots); Command, Charm, Paralyze, Silence; Levitate, Water Walking,
-  Slow Fall and Jump. Unread in the game: Light's radius, Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead,
-  Soultrap, Corprus, Vampirism, Sun Damage.
-- The player: walk, run, jump and fall formulas are read (section 5); the Preview's player has no body. The jump's
-  gravity term G is unresolved.
+- Effects not modeled, by value: Cure Corprus (no Corprus effect). The model fade of Invisibility and Chameleon is not
+  drawn (`WgMagic.alpha` has the numbers). Invisibility ending on the actor's own action, and Levitate refused while
+  levitation is disabled (the Preview has no DisableLevitation switch). Summons and Bound items in the AI's spell choice
+  (`r40_combat.md` 2: modes 6 and 8); Bound armor's rating; where a summon appears (the Preview: 128 units ahead).
+  Remove Curse's chance (taken as the magnitude, M in r45). A script's `Cast`/`ExplodeSpell` still works out only
+  Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others). Unread in the game: Light's radius,
+  Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage.
+- The player: the jump's G ([[world+0x5c]+0xc]) is unresolved; the body takes G = -627.2, the world's gravity, which
+  OpenMW's (x + 627.2) / 3 agrees with. The jump's fatigue cost (fFatigueJumpBase + fFatigueJumpMult x burden /
+  capacity) and Acrobatics/Athletics skill use are not applied (the body's fatigue is a percent with no maximum). A
+  knockdown from a fall is only reported. NPCs neither jump nor take fall damage. Slow Fall past 200 is held at 0
+  gravity (the game's sign was not traced).
 
 ## Decomp coverage next (`cs-ghidra/r42_game.md`, `r45_classes.md`)
 
@@ -175,29 +180,39 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
-- No weather simulation: a region's ten chances rolled every [Weather] Hours Between Weather Changes (12), following
-  the player's region, the crossfade by Transition Delta (from 0.01). ChangeWeather and ModRegion then act on it.
-- No moons: Masser and Secunda share one clock ((days + 16) % 24, 3 days a phase).
-- Rain from the weather record (drops scaled by the threshold, wind x 8 capped at 70), not OpenMW's constants; thunder
-  strikes and the flash; ash and blight storms' alpha ramp and wind (blight's disease is the player's).
-- The star dome's turn (about 90 degrees a day); the sun's glare occlusion.
+- Moons: the arc's operands and the third (daylight) alpha term (r43 3, medium) are not modeled; the phase-to-texture
+  order is UESP's and OpenMW's, not read in the exe. The game's DaysPassed at a new game is not known (the Preview
+  starts at 0).
+- Rain and storms: the wind's jitter and the rain's wind direction; what the thunder flash lights in the game is not
+  traced (the Preview adds it to the sun and ambient); the weather loop sounds are not weighted across a change (r43 4:
+  volume x w, ambient from 0.05, the rain loop from the threshold); blight's disease roll lands on the player, whom the
+  Preview does not simulate. Storm Threshold's and Transition Delta's code defaults are not in the notes (0.7 and 0.015
+  stand in).
+- The glare occlusion's ray does not test the land.
 - Unread: Snow (0x4502a0) and Blizzard (0x451380) updates, Cloud Speed's consumer.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,
-  BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where.
-- OpenMW Lua left out: the camera, input bindings, console and HUD built-ins; `openmw.animation` crossfades;
-  `addVfx` is not drawn.
+  BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where (the camera, input and console built-ins
+  may change some of their errors). The mods are not in the repo: add their folders to
+  `viewcore/tests/lua_corpus/expected.json` and run `tools/lua_corpus.ps1` (with `-Bless` to record today's errors).
+- OpenMW Lua left out: the game's own camera view (a script's camera mode, position and angles are kept for the
+  scripts, not applied to the Preview's view), real mouse and game-controller input, the game's HUD widgets, and saved
+  key bindings (input_v3.xml; OpenMW's defaults are used); `openmw.animation`'s `priority` and `autoDisable`, a
+  startKey/stopKey stretch on an actor not drawn from its animation pool, and crossfades on objects that are not live;
+  `addVfx`'s bone, its particle texture override, and a one-shot effect's real length (taken down after 2 s).
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
-  (`cs-ghidra/r8.md`, `r9.md`): no disposition unless the NPC record has one (else the Hello filter skips it),
-  no player invisibility/Chameleon, crime or werewolves, actors keep room by a
-  fixed radius, not collision. Pace: sneaking, Swift Swim, flying and the over-encumbered stop are not applied, and the Preview has
-  no item weights, so there is no encumbrance factor. Hello voice: the INFO's six condition slots and the
-  player's factions are not evaluated (no dialogue state), and it needs the Editor open on an OpenMW setup.
-- MWScript not run: a spell's effects (GetEffect: 1 when any active effect of that id is on the actor, from any
-  source; GetSpellEffects by spell; `cs-ghidra/r10.md` 2); combat has no weapons, armor or fatigue (the game's hit,
-  block, damage, armor and fatigue formulas: `r10.md` 3).
+  (`cs-ghidra/r8.md`, `r9.md`, `r16.md` 1a): the disposition is the record's byte only (the actor's running modifier
+  and the player's race, Personality, faction, bounty, disease and drawn-weapon terms need a player the Preview lacks,
+  and SetDisposition/ModDisposition are not run); no crime or witnesses; no werewolf actors (the guard rule reads
+  PCKnownWerewolf only); actors keep room by a fixed radius, not collision. Pace: nothing sets an actor's sneak
+  (ForceSneak is not run), and a flyer moves at its fly pace along the path grid, not in the air. Hello voice: the
+  INFO's six condition slots and the player's factions are not evaluated (no dialogue state), and it needs the Editor
+  open on an OpenMW setup.
+- MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
+  adds the running magic effects); combat: the critical strike on an unaware target, the difficulty, and whether a
+  paralyzed target's fist damage goes to health (`r10.md` 3 does not say).
 
 ## MWScript compiler
 
@@ -211,6 +226,11 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 - **Toward driving the whole program (Static, 2026-12-17):** `PLAN.md`, "Not reachable through the server yet",
   lists by page what the program shows or does that the server does not reach yet; plan the next phases from it.
+- **Run the confirmed writes Static's test left out (2026-12-18, `PLAN.md` "Static's test"):** `merge_to_master`,
+  `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task`
+  on a live task, `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
+  tools on real data: on his setup, through a client, as he ran the rest. The fixture's DDS and NIF files are
+  placeholders; tiny valid ones would let `texture_compare` and `mesh_check` be checked here.
 - **The server's tes3cmd undo lasts while it runs:** `tes3cmd_undo` keeps what each call changed in memory, so a
   restarted server can only `restore_backup` the whole plugin. Keeping it beside the backup would let the undo outlast
   the server, as the program's does within its session.
@@ -219,11 +239,10 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
   server's `list_backups` shows it. The server's `merge_to_master` uses a timestamped `.bak` instead.
 - **HTTP in the release packages:** they carry the stdio build; the `http` feature is tested on every platform
   but not shipped. Ship it (or a second binary) once a client needs it outside a source build.
-- **The Editor's links Phase 5 left out:** placing a new reference and changing many at once (`editRefsSet`),
-  Test in OpenMW, building in place (`inplace`), and in the server's Verify the sound decoding and the original engine's
+- **The Editor's links Phase 5 left out:** Test in OpenMW, and in the server's Verify the sound decoding and the original engine's
   archive-date notes (they need `viewcore`).
-- **The options Phase 3 left out:** data= sorting, disabled plugins and data, Merge
-  Lands' fork config and cell-ignore and seam options, Merge objects' filters and patch switches.
+- **The options Phase 3 left out:** none now. (Merge objects' options came in G-13, Merge Lands' in G-14 and the
+  export's in G-15.)
 - **The program's master tools change the plugin's date:** Remove and Rename Master write the plugin whole, so its
   modified time becomes now and, in a Morrowind.ini setup, it moves to the end of the load order. The MCP server's
   `remove_master`, `rename_master` and `tes3cmd` keep the date (a microsecond later, so the caches see the change); the
@@ -239,9 +258,6 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 
 - The MOMW Tools Pack (`C:\tools\build\momw-tools-pack`): move it to the current release (its four archives' and
   the AppImage's sha256s), then open the merge request.
-- The MOMW Tools Pack's `get_wraithguard` copies README, QUICKSTART, FAQ, MLOX_RULES, CHANGELOG and CREDITS into
-  `Readmes/` (Help finds them there now) but not `MERGED_LANDS.md`, which the Read me links to: add it in that merge
-  request as `Readmes/MERGED_LANDS-Wraithguard.md`.
 - AppImage catalog PR (`appimage.github.io#11424`): the PR's data file, if it names the asset.
 - Each Tauri release: drop `gtk-0.18-patches` when `webkit2gtk` leaves `Cargo.lock`; recheck the string_cache 0.9
   and jsonptr 0.7 pins (last: Tauri 2.12.7).

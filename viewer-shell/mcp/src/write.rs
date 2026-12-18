@@ -9,7 +9,7 @@
 //! token from another run of the server all fail the write. One write (or merge) at a time.
 //! The files are written by the cores' own writers, so each keeps its `.bak-<stamp>` copy.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -41,11 +41,32 @@ fn now() -> time::PrimitiveDateTime {
     })
 }
 
-/// The `.bak` stamp, `YYYYMMDD-HHMMSS` in local time, as the CLI names its backups.
+const FILED: &[time::format_description::BorrowedFormatItem<'static>] =
+    time::macros::format_description!("[year][month][day]-[hour][minute][second]");
+
+/// The stamp last handed to a write, so no two writes of this server share one.
+static LAST_STAMP: std::sync::Mutex<Option<time::PrimitiveDateTime>> = std::sync::Mutex::new(None);
+
+/// The `.bak` stamp of one write, `YYYYMMDD-HHMMSS` in local time, as the CLI names its backups.
+/// Never the stamp an earlier write of this server had: a second write within the same second
+/// (two rules appended back to back, MCP-TEST-PLAN.md 3.1) takes the next second's stamp, which
+/// the Backups list still reads, instead of being refused because its backup's name is taken.
+/// The writes are one at a time (the writer's place), so the stamps only ever go up.
 pub(crate) fn stamp() -> String {
-    const FILED: &[time::format_description::BorrowedFormatItem<'static>] =
-        time::macros::format_description!("[year][month][day]-[hour][minute][second]");
-    now().format(FILED).unwrap_or_default()
+    let mut last = LAST_STAMP.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut t = now().replace_nanosecond(0).unwrap_or_else(|_| now());
+    if let Some(l) = *last
+        && t <= l
+    {
+        t = l + time::Duration::SECOND;
+    }
+    *last = Some(t);
+    t.format(FILED).unwrap_or_default()
+}
+
+/// The stamp a second after `stamp` (itself when it cannot be read).
+fn next_stamp(stamp: &str) -> String {
+    time::PrimitiveDateTime::parse(stamp, FILED).map_or_else(|_| stamp.to_string(), |t| (t + time::Duration::SECOND).format(FILED).unwrap_or_default())
 }
 
 // ------------------------------------------------------------------ one writer at a time
@@ -77,10 +98,27 @@ fn lock_file(setup: &str) -> PathBuf {
 
 const BUSY: &str = "another write or merge is running: try again once it is done (task_status says when)";
 
+/// The task holding the writer's place, when one does (`tasks.rs` names it while it runs), so a
+/// refusal says which task to wait on: a merge's or mesh tool's dry run holds it too
+/// (MCP-TEST-PLAN.md 3.2).
+static HOLDER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Names the task that holds the writer's place (`None`: it ended).
+pub(crate) fn set_holder(task: Option<String>) {
+    *HOLDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = task;
+}
+
+fn busy() -> String {
+    match HOLDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_deref() {
+        Some(t) => format!("{t} is running and holds the writer's place (a dry run holds it too): try again once it is done (task_status says when; cancel_task stops a Merge Lands)"),
+        None => BUSY.to_string(),
+    }
+}
+
 /// The writer's place, or why not: a write or a merge holds it, in this server or another one on
 /// the same setup. A lock file that cannot be made is only this server's place (said on stderr).
 pub(crate) fn writer(config: &Config) -> Result<Writer, String> {
-    WRITING.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).map_err(|_| BUSY.to_string())?;
+    WRITING.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).map_err(|_| busy())?;
     let mut held = Writer(None);
     let path = lock_file(&config.setup);
     match std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path) {
@@ -406,40 +444,158 @@ fn toml_target(config: &Config) -> Result<PathBuf, String> {
         .ok_or_else(|| "no customizations TOML was named: start the server with --toml FILE (or --customizations FILE)".into())
 }
 
+/// What `apply_sort` is asked besides the confirm token: the Load order page's export options.
+#[derive(Default)]
+pub struct SortOptions<'a> {
+    /// `cfg` (default) or `toml`.
+    pub target: Option<&'a str>,
+    /// The plugin order to write instead of the sort's (a hand adjustment): every plugin of the
+    /// sorted order once, in the order wanted.
+    pub order: Option<&'a [String]>,
+    /// Plugins opted out: `#content=` in an openmw.cfg, left out of a Morrowind.ini's
+    /// `[Game Files]`, off in an MO2 profile, a `removeContent` in the customizations TOML.
+    pub disabled_plugins: &'a [String],
+    /// An openmw.cfg's `data=` lines put in the order their plugins load (`--sort-data-paths`).
+    pub sort_data_paths: bool,
+    /// Data folders opted out (`#data=`), as `list_load_order` lists them.
+    pub disabled_data: &'a [String],
+}
+
+/// `given` as a permutation of `sorted` (any case), each spelled as `sorted` spells it.
+fn hand_order(given: &[String], sorted: &[String]) -> Result<Vec<String>, String> {
+    let spelled: HashMap<String, &String> = sorted.iter().map(|n| (n.to_lowercase(), n)).collect();
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for n in given {
+        let key = n.trim().to_lowercase();
+        let Some(&name) = spelled.get(&key) else { return Err(format!("order: {n:?} is not a plugin of the sorted order (see sort_plan, list_load_order)")) };
+        if !seen.insert(key) {
+            return Err(format!("order: {n:?} is listed twice"));
+        }
+        out.push(name.clone());
+    }
+    let missing: Vec<&str> = sorted.iter().filter(|n| !seen.contains(&n.to_lowercase())).map(String::as_str).collect();
+    if !missing.is_empty() {
+        let shown: Vec<&str> = missing.iter().take(5).copied().collect();
+        return Err(format!("order must list every plugin of the sorted order once; {} missing, among them {}", missing.len(), shown.join(", ")));
+    }
+    Ok(out)
+}
+
+/// The names in `given` that are in `order` (any case), spelled as `order` spells them.
+fn named_in(order: &[String], given: &[String], what: &str) -> Result<Vec<String>, String> {
+    let spelled: HashMap<String, &String> = order.iter().map(|n| (n.to_lowercase(), n)).collect();
+    let mut out: Vec<String> = Vec::new();
+    for n in given {
+        let Some(&name) = spelled.get(&n.trim().to_lowercase()) else { return Err(format!("{what}: {n:?} is not a plugin of the load order")) };
+        if !out.contains(name) {
+            out.push(name.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// A folder as compared: the same one however it was spelled (as the cores compare them).
+fn same_dir(p: &Path) -> String {
+    std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase()
+}
+
+/// Data folders named by the model, each one the setup lists (`list_load_order`, section `data`):
+/// a choice among them, never a path of its own.
+pub(crate) fn listed_data(given: &[String], data: &[PathBuf], what: &str) -> Result<Vec<PathBuf>, String> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for g in given {
+        let want = same_dir(Path::new(g.trim()));
+        let Some(d) = data.iter().find(|d| d.to_string_lossy() == g.trim() || same_dir(d) == want) else {
+            return Err(format!("{what}: {g:?} is not one of the setup's data folders (list_load_order, section data)"));
+        };
+        if !out.contains(d) {
+            out.push(d.clone());
+        }
+    }
+    Ok(out)
+}
+
 /// The load order sorted (`sort_plan`'s order) written into the setup: `target` `cfg` (the
 /// default: the openmw.cfg's `content=` lines, a Morrowind.ini's `[Game Files]` and the plugins'
 /// dates, an MO2 profile's lists) or `toml` (the customizations TOML MOMW's configurator builds
-/// the order from; an openmw.cfg setup only). A dry run without `token`.
-pub fn apply_sort(config: &Config, target: Option<&str>, token: Option<&str>) -> Result<WriteAnswer, String> {
+/// the order from; an openmw.cfg setup only), with the Load order page's export options: a hand
+/// adjusted order, plugins and data folders opted out, the `data=` lines sorted. A dry run without
+/// `token`.
+pub fn apply_sort(config: &Config, opt: &SortOptions, token: Option<&str>) -> Result<WriteAnswer, String> {
     may_write(config)?;
     engine::need_rules(config)?;
-    let target = match target.map(|t| t.trim().to_lowercase()).as_deref() {
+    let target = match opt.target.map(|t| t.trim().to_lowercase()).as_deref() {
         None | Some("" | "cfg") => "cfg",
         Some("toml") => "toml",
         Some(other) => return Err(format!("target {other:?}: `cfg` or `toml`")),
     };
-    if config.momw.asked() { apply_sort_momw(config, target, token) } else { apply_sort_plain(config, target, token) }
+    if config.momw.asked() { apply_sort_momw(config, opt, target, token) } else { apply_sort_plain(config, opt, target, token) }
 }
 
-fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Result<WriteAnswer, String> {
+/// The data folders in the order to write, and those moved: `(folder, place it had, place it takes)`.
+type DataOrder = (Vec<PathBuf>, Vec<(String, usize, usize)>);
+
+/// The options as one text the token covers.
+fn options_text(opt: &SortOptions, off: &[String], data_off: &[PathBuf]) -> String {
+    format!("order={:?} off={:?} sort_data_paths={} data_off={:?}", opt.order, off, opt.sort_data_paths, data_off)
+}
+
+fn apply_sort_plain(config: &Config, opt: &SortOptions, target: &str, token: Option<&str>) -> Result<WriteAnswer, String> {
     use ordercore::install::Kind;
     let kind = ordercore::install::spec(&config.setup).kind;
     if target == "toml" && kind != Kind::Openmw {
         return Err("a customizations TOML is MOMW's configurator's, for an openmw.cfg setup".into());
     }
+    let wants_data = opt.sort_data_paths || !opt.disabled_data.is_empty();
+    if wants_data && !(kind == Kind::Openmw && target == "cfg") {
+        return Err("sort_data_paths and disabled_data are for the data= lines of an openmw.cfg: target `cfg` on an openmw.cfg setup".into());
+    }
     let l = engine::load(config)?;
     let find = |n: &str| l.index.find(n).map(Path::to_path_buf);
     let got = ordercore::plain::sort(&l.cfg.content, &config.rules, &find)?;
-    let order = got.order.clone();
+    let order = match opt.order {
+        None => got.order.clone(),
+        Some(given) => hand_order(given, &got.order)?,
+    };
+    let off = named_in(&order, opt.disabled_plugins, "disabled_plugins")?;
+    let offs: HashSet<String> = off.iter().map(|n| n.to_lowercase()).collect();
+    // The data= lines: in the order their plugins load, and those opted out.
+    let data_off = listed_data(opt.disabled_data, &l.cfg.data, "disabled_data")?;
+    let data: Option<DataOrder> = wants_data.then(|| {
+        if opt.sort_data_paths { ordercore::plain::data_order(&l.cfg.data, &order, &find) } else { (l.cfg.data.clone(), Vec::new()) }
+    });
+    let options = options_text(opt, &off, &data_off);
     let work = || -> Result<Proposal, String> {
         let mut p = Proposal { notes: got.notes.clone(), ..Proposal::default() };
         p.notes.extend(got.conflicts.iter().map(|(a, b)| format!("rule not applied (it would close a cycle): {a} before {b}")));
-        let none = HashSet::new();
+        if opt.order.is_some() {
+            p.notes.push("the order is the one given, not the sort's".into());
+        }
         match (kind, target) {
             (Kind::Openmw, "cfg") => {
                 let cfg = ordercore::plain::cfg_holding_content(&l.cfg.files)?;
                 let text = latin1(&read(&cfg)?);
-                p.file(cfg, unlatin1(&ordercore::plain::cfg_with_order(&text, &order, &none)));
+                let mut now = ordercore::plain::cfg_with_order(&text, &order, &offs);
+                if let Some((sorted, moved)) = &data {
+                    let dir = cfg.parent().unwrap_or(Path::new("."));
+                    let tokens = ordercore::cfg::Tokens::for_cfg(&cfg);
+                    // A folder opted out has to be a data= line of this file.
+                    let here: HashSet<String> = now
+                        .lines()
+                        .filter_map(|ln| {
+                            let (k, v) = ln.trim().split_once('=')?;
+                            (k.trim() == "data").then(|| ordercore::cfg::resolve(v.trim(), dir, &tokens).ok()).flatten().map(|d| same_dir(&d))
+                        })
+                        .collect();
+                    if let Some(d) = data_off.iter().find(|d| !here.contains(&same_dir(d))) {
+                        return Err(format!("disabled_data: {} is not a data= line of {} (it comes from another cfg of the chain)", d.display(), cfg.display()));
+                    }
+                    let doffs: HashSet<String> = data_off.iter().map(|d| same_dir(d)).collect();
+                    now = ordercore::plain::cfg_with_data(&now, sorted, &doffs, dir, &tokens);
+                    p.notes.extend(moved.iter().map(|(d, from, to)| format!("data= {d}: place {from} -> {to}")));
+                }
+                p.file(cfg, unlatin1(&now));
             }
             (Kind::Openmw, _) => {
                 let to = toml_target(config)?;
@@ -448,7 +604,7 @@ fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Resul
                     Some(f) => Some(String::from_utf8(read(f)?).map_err(|_| format!("{} is not UTF-8", f.display()))?),
                     None => None,
                 };
-                let (text, warnings) = ordercore::plain::customizations_toml(source.as_deref(), &l.cfg.content, &order, &[], config.momw.list_name.as_deref())?;
+                let (text, warnings) = ordercore::plain::customizations_toml(source.as_deref(), &l.cfg.content, &order, &off, config.momw.list_name.as_deref())?;
                 let crlf = source.as_deref().is_some_and(|t| t.contains("\r\n"));
                 p.notes.extend(warnings);
                 p.file(to, if crlf { text.replace('\n', "\r\n") } else { text }.into_bytes());
@@ -456,7 +612,8 @@ fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Resul
             _ => {
                 let ini = l.cfg.files.first().cloned().ok_or("the install has no Morrowind.ini")?;
                 let text = latin1(&read(&ini)?);
-                p.file(ini.clone(), unlatin1(&ordercore::plain::ini_with_order(&text, &order)));
+                let on: Vec<String> = order.iter().filter(|n| !offs.contains(&n.to_lowercase())).cloned().collect();
+                p.file(ini.clone(), unlatin1(&ordercore::plain::ini_with_order(&text, &on)));
                 if kind == Kind::Mo2 {
                     let dir = ini.parent().map(Path::to_path_buf).unwrap_or_default();
                     for name in ["loadorder.txt", "plugins.txt"] {
@@ -464,7 +621,7 @@ fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Resul
                         let Ok(bytes) = std::fs::read(&f) else { continue };
                         let was = latin1(&bytes);
                         let now = if name == "plugins.txt" {
-                            ordercore::plain::plugins_txt_with_order(&was, &order, &none)
+                            ordercore::plain::plugins_txt_with_order(&was, &order, &offs)
                         } else {
                             ordercore::plain::list_with_order(&was, &order)
                         };
@@ -472,12 +629,12 @@ fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Resul
                     }
                     if let Some(omw) = ordercore::install::feeds_openmw(&config.setup) {
                         let text = latin1(&read(&omw)?);
-                        p.file(omw, unlatin1(&ordercore::plain::cfg_with_order(&text, &order, &none)));
+                        p.file(omw, unlatin1(&ordercore::plain::cfg_with_order(&text, &order, &offs)));
                     }
                 } else {
                     // The game loads a Morrowind.ini install by the plugins' dates.
                     let dated = |n: &str| find(n).and_then(|f| std::fs::metadata(f).ok()?.modified().ok());
-                    for (n, _, _) in ordercore::plain::dates_for(&order, &dated) {
+                    for (n, _, _) in ordercore::plain::dates_for(&on, &dated) {
                         if let Some(f) = find(&n) {
                             p.touched.push((f, "its date set, so the game loads it in this order".into()));
                         }
@@ -492,28 +649,41 @@ fn apply_sort_plain(config: &Config, target: &str, token: Option<&str>) -> Resul
     };
     let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
         match (kind, target) {
-            (Kind::Openmw, "cfg") => ordercore::plain::write_cfg(&ordercore::plain::cfg_holding_content(&l.cfg.files)?, &order, &[], None, false, stamp),
+            (Kind::Openmw, "cfg") => {
+                let both = data.as_ref().map(|(d, _)| (d.as_slice(), data_off.as_slice()));
+                ordercore::plain::write_cfg(&ordercore::plain::cfg_holding_content(&l.cfg.files)?, &order, &off, both, false, stamp)
+            }
             (Kind::Openmw, _) => {
                 let from = config.momw.customizations.as_deref().map(Path::new);
-                ordercore::plain::write_toml(from, &toml_target(config)?, &l.cfg.content, &order, &[], config.momw.list_name.as_deref(), false, stamp)
+                ordercore::plain::write_toml(from, &toml_target(config)?, &l.cfg.content, &order, &off, config.momw.list_name.as_deref(), false, stamp)
             }
             _ => {
                 let ini = l.cfg.files.first().cloned().ok_or("the install has no Morrowind.ini")?;
                 let profile = if kind == Kind::Mo2 { ini.parent().map(Path::to_path_buf) } else { None };
-                let mut said = ordercore::plain::write(&ini, &order, &[], profile.as_deref(), &find, false, stamp)?;
+                let mut said = ordercore::plain::write(&ini, &order, &off, profile.as_deref(), &find, false, stamp)?;
                 if let Some(omw) = ordercore::install::feeds_openmw(&config.setup) {
-                    said.extend(ordercore::plain::write_exported_cfg(&omw, &order, &[], false, stamp)?);
+                    said.extend(ordercore::plain::write_exported_cfg(&omw, &order, &off, false, stamp)?);
                 }
                 Ok(said)
             }
         }
     };
-    two_step(config, "apply_sort", &format!("plain {target}"), token, work, apply)
+    two_step(config, "apply_sort", &format!("plain {target} {options}"), token, work, apply)
 }
 
-fn apply_sort_momw(config: &Config, target: &str, token: Option<&str>) -> Result<WriteAnswer, String> {
+fn apply_sort_momw(config: &Config, opt: &SortOptions, target: &str, token: Option<&str>) -> Result<WriteAnswer, String> {
     use ordercore::plan::{Counts, ExportArgs};
+    if opt.sort_data_paths || !opt.disabled_data.is_empty() {
+        return Err("sort_data_paths and disabled_data are not yet for a MOMW plan: its data= lines come from the planner".into());
+    }
     let got = engine::momw_plan(config)?;
+    // A hand adjusted order replaces the plan's; an opted-out plugin is a removeContent in the TOML.
+    let final_order: Option<Vec<String>> = opt.order.map(|o| hand_order(o, &got.plan.final_order)).transpose()?;
+    let disabled = named_in(&got.plan.final_order, opt.disabled_plugins, "disabled_plugins")?;
+    if !disabled.is_empty() && target != "toml" {
+        return Err("in a MOMW setup an opted-out plugin is a removeContent in the customizations TOML: use target `toml` (an openmw.cfg's own lines have no such thing)".into());
+    }
+    let options = options_text(opt, &disabled, &[]);
     let toml = if target == "toml" { Some(toml_target(config)?) } else { None };
     let args = |dry: bool, stamp: &str| ExportArgs {
         write_cfg: toml.is_none(),
@@ -538,12 +708,12 @@ fn apply_sort_momw(config: &Config, target: &str, token: Option<&str>) -> Result
         p.notes.extend(got.master_warnings.iter().cloned());
         match &toml {
             None => {
-                let edits = ordercore::export::cfg_segments(&got.plan, None, None).map_err(|_| "the export holds something the writer does not write".to_string())?;
+                let edits = ordercore::export::cfg_segments(&got.plan, final_order.as_deref(), None).map_err(|_| "the export holds something the writer does not write".to_string())?;
                 let lines = ordercore::export::splice_cfg_lines(&edits.lines, &edits.segments);
                 p.file(PathBuf::from(&config.setup), ordercore::export::cfg_bytes(&lines));
             }
             Some(t) => {
-                let dry = ordercore::plan::export(&args(true, ""), &got.plan, counts, None, None, &[], &[]).map_err(failed)?;
+                let dry = ordercore::plan::export(&args(true, ""), &got.plan, counts, final_order.as_deref(), None, &disabled, &[]).map_err(failed)?;
                 p.notes.extend(dry.written.messages.iter().cloned());
                 let text = dry.written.toml_text.unwrap_or_default();
                 let text = match ordercore::export::LineEnding::platform() {
@@ -556,7 +726,7 @@ fn apply_sort_momw(config: &Config, target: &str, token: Option<&str>) -> Result
         Ok(p)
     };
     let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
-        let done = ordercore::plan::export(&args(false, stamp), &got.plan, counts, None, None, &[], &[]).map_err(failed)?;
+        let done = ordercore::plan::export(&args(false, stamp), &got.plan, counts, final_order.as_deref(), None, &disabled, &[]).map_err(failed)?;
         let w = &done.written;
         let mut said = Vec::new();
         if w.wrote_cfg {
@@ -569,18 +739,27 @@ fn apply_sort_momw(config: &Config, target: &str, token: Option<&str>) -> Result
         }
         Ok(said)
     };
-    two_step(config, "apply_sort", &format!("momw {target}"), token, work, apply)
+    two_step(config, "apply_sort", &format!("momw {target} {options}"), token, work, apply)
 }
 
 // ------------------------------------------------------------------ restore_backup
 
 /// A copy of `path` beside it, `name.bak-<stamp>`, as the cores name theirs. A copy of that
-/// name already there (a second write within the second) is not overwritten.
+/// name already there (another server's or the program's write within the second) is never
+/// overwritten: the next free second's name is taken (up to a minute on).
 pub(crate) fn backup(path: &Path, stamp: &str) -> Result<PathBuf, String> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let to = path.with_file_name(format!("{name}.bak-{stamp}"));
+    let mut stamp = stamp.to_string();
+    let mut to = path.with_file_name(format!("{name}.bak-{stamp}"));
+    for _ in 0..60 {
+        if !to.exists() {
+            break;
+        }
+        stamp = next_stamp(&stamp);
+        to = path.with_file_name(format!("{name}.bak-{stamp}"));
+    }
     if to.exists() {
-        return Err(format!("{} is already there: nothing was written (try again in a second)", to.display()));
+        return Err(format!("{} is already there: nothing was written (try again in a minute)", to.display()));
     }
     std::fs::copy(path, &to).map_err(|e| format!("{} could not be copied ({e}): nothing was written", path.display()))?;
     Ok(to)
@@ -1500,4 +1679,77 @@ mod lock_tests {
         let _ = std::fs::remove_file(lock_file(&config.setup));
         let _ = std::fs::remove_file(setup);
     }
+}
+
+// ------------------------------------------------------------------ land_meta_write (G-16)
+
+/// A layer's settings as `land_meta_write` takes them.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LayerSetting {
+    /// `height_map`, `vertex_colors`, `texture_indices` or `world_map_data`.
+    pub name: String,
+    /// False: this plugin's changes to the layer are left out (default true).
+    pub included: Option<bool>,
+    /// `Auto` (default), `Resolve`, `Overwrite`, `Ignore` or `Curvature`.
+    pub strategy: Option<String>,
+}
+
+/// A plugin's `.mergedlands.toml` written as the Land page's Merge Settings editor writes it
+/// (`landcore::meta::write_settings`: the header and every layer spelled out). Layers not named
+/// keep what the file says (or the defaults). A file already there is copied to
+/// `.bak-<stamp>` first. A dry run without `token`.
+pub fn land_meta_write(config: &Config, plugin: &str, meta_type: Option<&str>, layers: &[LayerSetting], token: Option<&str>) -> Result<WriteAnswer, String> {
+    use landcore::meta::{self, LAYER_NAMES, MergeSettings, PluginMeta, Strategy};
+    may_write(config)?;
+    let l = engine::load(config)?;
+    let (name, path) = plugin_file(&l, plugin)?;
+    let file = meta::meta_path_for(&path);
+    let current = meta::load_meta(&path).map_err(|e| format!("{}: {} (fix or delete it by hand first)", file.display(), e.0))?;
+    let kind = match meta_type.map(str::trim).filter(|s| !s.is_empty()) {
+        None => current.meta_type.clone(),
+        Some(k) => meta::META_TYPES.iter().find(|m| m.eq_ignore_ascii_case(k)).map(|m| (*m).to_string()).ok_or_else(|| format!("meta_type {k:?}: {}", meta::META_TYPES.join(", ")))?,
+    };
+    let mut set: Vec<(String, MergeSettings)> = current.full().into_iter().map(|(n, s)| (n.to_string(), s)).collect();
+    for want in layers {
+        let n = want.name.trim();
+        let slot = set.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(n)).ok_or_else(|| {
+            format!("layer {n:?}: {}", LAYER_NAMES.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(", "))
+        })?;
+        if let Some(i) = want.included {
+            slot.1.included = i;
+        }
+        if let Some(s) = want.strategy.as_deref() {
+            slot.1.conflict_strategy = Strategy::ALL
+                .iter()
+                .copied()
+                .find(|x| x.name().eq_ignore_ascii_case(s.trim()))
+                .ok_or_else(|| format!("strategy {s:?}: {}", meta::STRATEGY_NAMES.join(", ")))?;
+        }
+    }
+    let new = PluginMeta { meta_type: kind.clone(), layers: set };
+    let text = format!("{}{}", meta::template_header(), meta::render_meta(&new, true));
+    let args = serde_json::json!({"plugin": name.to_lowercase(), "meta_type": kind, "layers": layers}).to_string();
+    let work = || -> Result<Proposal, String> {
+        let mut p = Proposal::default();
+        p.file(file.clone(), text.clone().into_bytes());
+        if new.is_previous_merge() {
+            p.notes.push(format!("meta_type MergedLands marks {name} as a plugin Merge Lands wrote: the merge leaves it out altogether"));
+        }
+        if file.is_file() {
+            p.notes.push(format!("{} as it is is copied to {}.bak-<stamp> first", file.display(), file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        }
+        p.notes.push("Merge Lands reads it on its next run: merge_lands' dry run shows the effect.".into());
+        Ok(p)
+    };
+    let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
+        let mut said = Vec::new();
+        if file.is_file() {
+            said.push(format!("{}: as it was: {}", file.display(), backup(&file, stamp)?.display()));
+        }
+        let wrote = meta::write_settings(&path, &new).map_err(|e| e.0)?;
+        said.push(format!("{}: written", wrote.display()));
+        Ok(said)
+    };
+    two_step(config, "land_meta_write", &args, token, work, apply)
 }

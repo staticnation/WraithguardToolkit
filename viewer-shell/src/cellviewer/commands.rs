@@ -3648,7 +3648,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 49] = [
+const AI_GMSTS: [&str; 53] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3668,8 +3668,14 @@ const AI_GMSTS: [&str; 49] = [
     "fAthleticsRunBonus",
     "fSwimRunBase",
     "fSwimRunAthleticsMult",
+    // An NPC's sneak and the fly pace (r9.md 1).
+    "fSneakSpeedMultiplier",
+    "fMinFlySpeed",
+    "fMaxFlySpeed",
     "fEncumbranceStrMult",
     "iWereWolfFightMod",
+    // A werewolf's run's animation rate (r9.md 1, r44_anim.md 1e).
+    "fWereWolfRunMult",
     // Head tracking and the AI's swim depth (r9.md; the unpatched exe's defaults 400, 0.5, 0.9, r36.md).
     "fMaxHeadTrackDistance",
     "fInteriorHeadTrackMult",
@@ -3705,7 +3711,7 @@ const AI_GMSTS: [&str; 49] = [
 /// The game settings the first-person body moves by, with Morrowind's defaults.
 // The fallbacks are the exe's own values (cs-ghidra/r9.md section 1, r16.md 5a), what the game uses when no plugin sets
 // one; Morrowind.esm sets its own, which the load order then supplies (these were 100 / 200, 1.75, 1.0, 0.3 before).
-const MOVEMENT_GMSTS: [(&str, f32); 20] = [
+const MOVEMENT_GMSTS: [(&str, f32); 29] = [
     ("fMinWalkSpeed", 150.0),
     ("fMaxWalkSpeed", 300.0),
     // A creature's walk (77_wg_ai.js): the same formula over these.
@@ -3727,6 +3733,16 @@ const MOVEMENT_GMSTS: [(&str, f32); 20] = [
     ("fJumpEncumbranceMultiplier", 1.0),
     ("fFatigueBase", 1.25),
     ("fFatigueMult", 0.5),
+    // The air, the fall and the jump's fatigue (cs-ghidra/r45_magic.md 5.1-5.3), the exe's own defaults.
+    ("fJumpMoveBase", 0.5),
+    ("fJumpMoveMult", 0.5),
+    ("fFallDamageDistanceMin", 300.0),
+    ("fFallDistanceBase", 0.0),
+    ("fFallDistanceMult", 0.1),
+    ("fFallAcroBase", 0.25),
+    ("fFallAcroMult", 0.01),
+    ("fFatigueJumpBase", 3.0),
+    ("fFatigueJumpMult", 10.0),
 ];
 
 /// Wraithguard: what the scene's script interpreter (`ui/src/73_wg_scripts.js`) starts from:
@@ -3810,6 +3826,7 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
     }
     actor_body_tables(&w, &actors, &mut tb);
     actor_fight_tables(&w, &actors, &mut tb);
+    actor_magic_tables(&w, &actors, &mut tb);
     /* Wraithguard: the AI ratings, `actor_rates` `uuuuu` (row; hello, fight, flee, alarm), for
        the Preview's AI (77_wg_ai.js): an auto-calculated NPC has them too. */
     let rated: Vec<(usize, &[u8; 4])> = actors.iter().enumerate().filter_map(|(i, a)| w.ai_rates.get(&a.0).map(|r| (i, r))).collect();
@@ -3893,6 +3910,9 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
         tb.u(*row as u64).s(weapon).d(*ar as f64).u(*shield as u64).s(ammo).i(*count as i64);
     }
     let mut ids: Vec<&String> = gear.iter().flat_map(|g| [&g.1, &g.4]).filter(|x| !x.is_empty()).collect();
+    // The Bound weapons' (120-125) too: an actor's Bound effect equips one (93_wg_magic.js).
+    let bound: Vec<String> = magic_ids(w).into_iter().filter(|(e, _)| (120..=125).contains(e)).map(|(_, id)| id).collect();
+    ids.extend(bound.iter());
     ids.sort();
     ids.dedup();
     let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
@@ -3968,6 +3988,101 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("mgef_info", "iiidd", known.len());
     for (e, b) in &known {
         tb.i(*e as i64).i(b.school as i64).i(b.flags as i64).d(b.base_cost as f64).d(b.speed as f64);
+    }
+}
+
+/// The GMSTs that name what a Summon or a Bound effect brings (cs-ghidra/r45_magic.md 2: GMST 1457-1490), by effect id.
+/// Bound Gloves (131) gives both gauntlets.
+const MAGIC_GMSTS: [(u32, &str); 34] = [
+    (102, "sMagicScampID"),
+    (103, "sMagicClannfearID"),
+    (104, "sMagicDaedrothID"),
+    (105, "sMagicDremoraID"),
+    (106, "sMagicAncestralGhostID"),
+    (107, "sMagicSkeletalMinionID"),
+    (108, "sMagicLeastBonewalkerID"),
+    (109, "sMagicGreaterBonewalkerID"),
+    (110, "sMagicBonelordID"),
+    (111, "sMagicWingedTwilightID"),
+    (112, "sMagicHungerID"),
+    (113, "sMagicGoldenSaintID"),
+    (114, "sMagicFlameAtronachID"),
+    (115, "sMagicFrostAtronachID"),
+    (116, "sMagicStormAtronachID"),
+    (134, "sMagicCenturionSphereID"),
+    (137, "sMagicFabricantID"),
+    (138, "sMagicCreature01ID"),
+    (139, "sMagicCreature02ID"),
+    (140, "sMagicCreature03ID"),
+    (141, "sMagicCreature04ID"),
+    (142, "sMagicCreature05ID"),
+    (120, "sMagicBoundDaggerID"),
+    (121, "sMagicBoundLongswordID"),
+    (122, "sMagicBoundMaceID"),
+    (123, "sMagicBoundBattleAxeID"),
+    (124, "sMagicBoundSpearID"),
+    (125, "sMagicBoundLongbowID"),
+    (127, "sMagicBoundCuirassID"),
+    (128, "sMagicBoundHelmID"),
+    (129, "sMagicBoundBootsID"),
+    (130, "sMagicBoundShieldID"),
+    (131, "sMagicBoundLeftGauntletID"),
+    (131, "sMagicBoundRightGauntletID"),
+];
+
+/// Each Summon and Bound effect's record id (lowercased), as the load order's GMSTs name it; one the load order
+/// lacks or leaves empty is left out.
+fn magic_ids(w: &World) -> Vec<(u32, String)> {
+    MAGIC_GMSTS
+        .iter()
+        .filter_map(|(e, k)| w.gmst_text.get(&k.to_ascii_lowercase()).map(|v| (*e, v.trim().to_ascii_lowercase())))
+        .filter(|(_, v)| !v.is_empty())
+        .collect()
+}
+
+/// `scene_scripts`' tables for the Preview's magic effects (`93_wg_magic.js`, cs-ghidra/r45_magic.md 2, 3):
+/// - `magic_ids` `us`: an effect id and the record its GMST names (`MAGIC_GMSTS`): the creature a Summon brings, the
+///   item a Bound effect gives;
+/// - `actor_beast` `u`: the NPC rows whose race is a beast race (Bound Helm and Bound Boots are refused them);
+/// - `actor_afflictions` `usuu`: an actor's row, a blight (2), common disease (3) or curse (4) in its own spell list
+///   (an NPC's or a creature's), that type, and 1 when it has a Corprus effect (132; Cure Blight Disease spares it).
+fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
+    let ids = magic_ids(w);
+    tb.table("magic_ids", "us", ids.len());
+    for (e, id) in &ids {
+        tb.u(*e as u64).s(id);
+    }
+    let beast: Vec<usize> = actors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.1 == "NPC_")
+        .filter(|(_, a)| w.npc.npcs.get(&a.0).and_then(|n| w.npc.races.get(&n.race.to_ascii_lowercase())).is_some_and(|r| r.beast))
+        .map(|(row, _)| row)
+        .collect();
+    tb.table("actor_beast", "u", beast.len());
+    for row in &beast {
+        tb.u(*row as u64);
+    }
+    let mut ill: Vec<(usize, String, i32, bool)> = Vec::new();
+    for (row, a) in actors.iter().enumerate() {
+        let list: Vec<&String> = match a.1.as_str() {
+            "NPC_" => w.npc.npcs.get(&a.0).map(|n| n.spells.iter().collect()).unwrap_or_default(),
+            "CREA" => w.npc.creature_spells.get(&a.0).map(|v| v.iter().collect()).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        for k in list {
+            let k = k.to_ascii_lowercase();
+            if let Some(d) = w.npc.spells.get(&k).filter(|d| matches!(d.kind, 2..=4)) {
+                if !ill.iter().any(|x| x.0 == row && x.1 == k) {
+                    let corprus = d.effects.iter().any(|e| e[0] == 132);
+                    ill.push((row, k, d.kind, corprus));
+                }
+            }
+        }
+    }
+    tb.table("actor_afflictions", "usuu", ill.len());
+    for (row, k, kind, corprus) in &ill {
+        tb.u(*row as u64).s(k).u(*kind as u64).u(*corprus as u64);
     }
 }
 
@@ -4229,9 +4344,19 @@ fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32, i32) {
 
 /// The resistance slots (cs-ghidra/r40_combat.md 1.1) a Resist or Weakness effect adds to: 2 Magicka, 3 Fire, 4 Frost,
 /// 5 Shock, 6 Common Disease, 7 Blight, 8 Corprus, 9 Poison, 10 Paralysis, 12 Normal Weapons; `+` for Resist, `-` for
-/// Weakness. `None` for any other effect.
+/// Weakness. And the other effect slots of the same array whose effect the notes name (r40_combat.md 1.1, r10.md 3,
+/// r43_script.md 3: the scripts' Get/Set/Mod families): 0 Fortify Attack, 1 Sanctuary, 11 Chameleon, 17 Levitate (the
+/// Flying slot), 18 Shield (ArmorBonus), 21 Blind, 22 Paralyze, 23 Invisibility. `None` for any other effect.
 fn resist_slot(effect: i32) -> Option<(usize, i32)> {
     Some(match effect {
+        117 => (0, 1),
+        42 => (1, 1),
+        40 => (11, 1),
+        10 => (17, 1),
+        3 => (18, 1),
+        47 => (21, 1),
+        45 => (22, 1),
+        39 => (23, 1),
         93 => (2, 1),
         90 => (3, 1),
         91 => (4, 1),
@@ -4255,12 +4380,13 @@ fn resist_slot(effect: i32) -> Option<(usize, i32)> {
     })
 }
 
-/// An actor's resistances from its constant effects, by slot (`resist_slot`): `.0` its abilities' (an NPC's own and its
-/// race's, a creature's own: always in force, never resisted), `.1` the constant-effect enchantments of what it wears
-/// (in force while it fights: r40_combat.md 1.2). Magnitudes are the effects' low ends, as `constant_effects`.
-fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ([i32; 13], [i32; 13]) {
-    let (mut ab, mut en) = ([0; 13], [0; 13]);
-    let add = |to: &mut [i32; 13], fx: &[[i32; 4]]| {
+/// An actor's resistances from its constant effects, by slot (`resist_slot`, all 24): `.0` its abilities', blights',
+/// diseases' and curses' (SPEL types 1-4: an NPC's own and its race's, a creature's own: always in force, never resisted;
+/// r40_combat.md 1.2), `.1` the constant-effect enchantments of what it wears (in force while it fights). Magnitudes are
+/// the effects' low ends, as `constant_effects`. A spell with no whole record falls back to `abilities`' effects.
+fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ([i32; 24], [i32; 24]) {
+    let (mut ab, mut en) = ([0; 24], [0; 24]);
+    let add = |to: &mut [i32; 24], fx: &[[i32; 4]]| {
         for [id, _, low, _] in fx {
             if let Some((slot, sign)) = resist_slot(*id) {
                 to[slot] += sign * low;
@@ -4271,7 +4397,14 @@ fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
     for spell in spells {
         let k = spell.to_ascii_lowercase();
         if seen.insert(k.clone()) {
-            add(&mut ab, w.npc.abilities.get(&k).map(|v| v.as_slice()).unwrap_or(&[]));
+            match w.npc.spells.get(&k) {
+                Some(sp) if (1..=4).contains(&sp.kind) => {
+                    let fx: Vec<[i32; 4]> = sp.effects.iter().map(|e| [e[0], e[2], e[6], e[7]]).collect();
+                    add(&mut ab, &fx);
+                }
+                Some(_) => {}
+                None => add(&mut ab, w.npc.abilities.get(&k).map(|v| v.as_slice()).unwrap_or(&[])),
+            }
         }
     }
     for item in worn {
@@ -4346,7 +4479,8 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// thousandths of `fTargetSpellMaxSpeed`'s multiplier, the effect's red, green and blue, the id of the
 /// static (BVFX) its bolt is: empty when the record names none) is one row per spell that has a Target
 /// effect, whichever its effects are (a Cast launches a bolt for it); an MGEF the data lacks gives speed
-/// 1000 and white.
+/// 1000 and white. `actor_resists` covers every effect slot (0-23), and `actor_effect_tables` adds `actor_level`,
+/// `actor_cspells` and `spell_fx` (see there).
 fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut races: Vec<(String, [f32; 2])> = Vec::new();
     let mut by_actor: Vec<(usize, usize, bool)> = Vec::new();
@@ -4440,7 +4574,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
             },
             _ => continue,
         };
-        resists.extend((0..13).filter(|&k| res.0[k] != 0 || res.1[k] != 0).map(|k| (row, k, res.0[k], res.1[k])));
+        resists.extend((0..24).filter(|&k| res.0[k] != 0 || res.1[k] != 0).map(|k| (row, k, res.0[k], res.1[k])));
         if sum != (0, 0, 0, 0) {
             consts.push((row, sum));
         }
@@ -4461,6 +4595,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (row, k) in &abils {
         tb.u(*row as u64).s(k);
     }
+    actor_effect_tables(w, actors, tb);
     let ability_sums: std::collections::BTreeMap<&String, (i32, i32, i32, i32)> =
         w.npc.abilities.iter().map(|(k, v)| (k, effect_sums(v))).filter(|(_, e)| *e != (0, 0, 0, 0)).collect();
     tb.table("ability_consts", "siiii", ability_sums.len());
@@ -4490,6 +4625,58 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_flies", "u", flies.len());
     for row in &flies {
         tb.u(*row as u64);
+    }
+}
+
+/// `scene_scripts`' tables for the scripts' GetLevel, GetEffect and GetSpellEffects (cs-ghidra/r43_script.md 3, r10.md 2):
+/// - `actor_level` `ui`: an NPC's or creature's row and its level (NPDT; an auto-calculated NPC's too);
+/// - `actor_cspells` `us`: an actor's row and each spell in force on it from the start: the abilities, blights, diseases
+///   and curses (SPEL types 1-4; r40_combat.md 1.2) of an NPC and its race, or of a creature;
+/// - `spell_fx` `siiii`: every spell, each effect: id, type, effect, range (0 Self, 1 Touch, 2 Target), duration in seconds.
+fn actor_effect_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
+    let mut levels: Vec<(usize, i32)> = Vec::new();
+    let mut cspells: Vec<(usize, String)> = Vec::new();
+    for (row, (k, tag, stats, _)) in actors.iter().enumerate() {
+        let own: Vec<&String> = match tag.as_str() {
+            "NPC_" => match w.npc.npcs.get(k) {
+                Some(n) => {
+                    levels.push((row, n.level));
+                    let race = w.npc.races.get(&n.race.to_ascii_lowercase());
+                    n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter())).collect()
+                }
+                None => Vec::new(),
+            },
+            "CREA" => {
+                if let Some(s) = stats {
+                    levels.push((row, s[3]));
+                }
+                w.npc.creature_spells.get(k).map(|v| v.iter().collect()).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
+        let mut seen = std::collections::HashSet::new();
+        for sp in own {
+            let id = sp.to_ascii_lowercase();
+            if w.npc.spells.get(&id).is_some_and(|d| (1..=4).contains(&d.kind)) && seen.insert(id.clone()) {
+                cspells.push((row, id));
+            }
+        }
+    }
+    tb.table("actor_level", "ui", levels.len());
+    for (row, lv) in &levels {
+        tb.u(*row as u64).i(*lv as i64);
+    }
+    tb.table("actor_cspells", "us", cspells.len());
+    for (row, k) in &cspells {
+        tb.u(*row as u64).s(k);
+    }
+    let mut all: Vec<(&String, &viewcore::npc::SpellDef)> = w.npc.spells.iter().collect();
+    all.sort_by(|a, b| a.0.cmp(b.0));
+    tb.table("spell_fx", "siiii", all.iter().map(|(_, d)| d.effects.len()).sum());
+    for (k, d) in &all {
+        for e in &d.effects {
+            tb.s(k).i(d.kind as i64).i(e[0] as i64).i(e[3] as i64).i(e[5] as i64);
+        }
     }
 }
 
@@ -5975,6 +6162,42 @@ mod actor_body_tests {
         }
     }
 
+    /* The magic effects' data (93_wg_magic.js, cs-ghidra/r45_magic.md 2, 3): the records the Summon and Bound GMSTs
+       name (an empty or missing GMST left out, Bound Gloves both gauntlets), the beast-race NPCs, and the blights,
+       diseases and curses in an actor's own spell list (a Corprus blight marked; spells and abilities left out). */
+    #[test]
+    fn magic_tables_send_the_gmst_ids_the_beasts_and_the_afflictions() {
+        use viewcore::npc::SpellDef;
+        let mut w = World::default();
+        for (k, v) in [("smagicscampid", "Scamp_Summon"), ("smagicbounddaggerid", "bound_dagger"), ("smagicboundleftgauntletid", "bound_gauntlet_left"), ("smagicboundrightgauntletid", "bound_gauntlet_right"), ("smagichungerid", " ")] {
+            w.gmst_text.insert(k.into(), v.into());
+        }
+        w.npc.races.insert("khajiit".into(), RaceDef { beast: true, ..Default::default() });
+        w.npc.races.insert("nord".into(), RaceDef::default());
+        let spell = |kind: i32, effect: i32| SpellDef { kind, effects: vec![[effect, -1, -1, 0, 0, 0, 1, 1]], ..Default::default() };
+        w.npc.spells.insert("rust rot".into(), spell(3, 17));
+        w.npc.spells.insert("corprus".into(), spell(2, 132));
+        w.npc.spells.insert("ash woe".into(), spell(2, 17));
+        w.npc.spells.insert("hex".into(), spell(4, 46));
+        w.npc.spells.insert("fireball".into(), spell(0, 14));
+        w.npc.spells.insert("thick skin".into(), spell(1, 80));
+        let own = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        w.npc.npcs.insert("ri'sa".into(), NpcDef { race: "Khajiit".into(), spells: own(&["Rust Rot", "Corprus", "Fireball", "Thick Skin", "rust rot"]), ..Default::default() });
+        w.npc.npcs.insert("ulf".into(), NpcDef { race: "Nord".into(), spells: own(&["Hex"]), ..Default::default() });
+        w.npc.creature_spells.insert("rat".into(), own(&["Ash Woe"]));
+        let none: &'static [(String, i32)] = &[];
+        let actors = vec![("ri'sa".to_string(), "NPC_".to_string(), None, none), ("ulf".to_string(), "NPC_".to_string(), None, none), ("rat".to_string(), "CREA".to_string(), None, none)];
+        let mut tb = Tables::new();
+        actor_magic_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let ids: Vec<(f64, &str)> = table(&t, "magic_ids").rows.iter().map(|r| (r[0].num(), r[1].str())).collect();
+        assert_eq!(ids, vec![(102.0, "scamp_summon"), (120.0, "bound_dagger"), (131.0, "bound_gauntlet_left"), (131.0, "bound_gauntlet_right")]);
+        let beast: Vec<f64> = table(&t, "actor_beast").rows.iter().map(|r| r[0].num()).collect();
+        assert_eq!(beast, vec![0.0]);
+        let ill: Vec<(f64, &str, f64, f64)> = table(&t, "actor_afflictions").rows.iter().map(|r| (r[0].num(), r[1].str(), r[2].num(), r[3].num())).collect();
+        assert_eq!(ill, vec![(0.0, "rust rot", 3.0, 0.0), (0.0, "corprus", 2.0, 1.0), (1.0, "hex", 4.0, 0.0), (2.0, "ash woe", 2.0, 0.0)]);
+    }
+
     /// A world with the NPC "ulf", a Nord with these skills (Light 21, Medium 2, Heavy 3,
     /// Unarmored 17), and some pieces: each (id, record, weight; 0 for none). Boots limits: Light
     /// to 12, Medium to 18.
@@ -6220,6 +6443,40 @@ mod actor_body_tests {
         // Resistances by slot (r40_combat.md 1): the race's Resist Magicka 50 less Weakness 20 in slot 2, the abilities' part.
         let r: Vec<(f64, f64, f64, f64)> = table(&t, "actor_resists").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
         assert_eq!(r, (0..4).map(|row| (row as f64, 2.0, 30.0, 0.0)).collect::<Vec<_>>());
+    }
+
+    /* The scripts' GetLevel, GetEffect and GetSpellEffects (r43_script.md 3, r10.md 2) and the effect slots beyond the
+       resistances: every actor's level, the spells in force on it from the start (types 1-4, its race's too), every
+       spell's effects; a disease's Chameleon and a race's Resist Fire in their slots from the whole spell record. */
+    #[test]
+    fn levels_spells_in_force_and_every_effect_slot_are_sent() {
+        use viewcore::npc::SpellDef;
+        let mut w = World::default();
+        w.npc.races.insert("dark elf".into(), RaceDef { spells: vec!["Ancestor_Guardian".into(), "Resist_Fire_75".into()], ..Default::default() });
+        w.npc.npcs.insert("auto".into(), NpcDef { race: "Dark Elf".into(), level: 12, spells: vec!["fireball".into(), "Swamp_Fever".into()], ..Default::default() });
+        // [id, skill, attribute, range, area, duration, least, most]
+        let sp = |kind: i32, fx: &[[i32; 8]]| SpellDef { kind, effects: fx.to_vec(), ..Default::default() };
+        w.npc.spells.insert("resist_fire_75".into(), sp(1, &[[90, -1, -1, 0, 0, 0, 75, 75]]));
+        w.npc.spells.insert("ancestor_guardian".into(), sp(5, &[[42, -1, -1, 0, 0, 60, 50, 50]]));
+        w.npc.spells.insert("swamp_fever".into(), sp(3, &[[40, -1, -1, 0, 0, 0, 10, 10], [17, -1, 3, 0, 0, 0, 5, 5]]));
+        w.npc.spells.insert("fireball".into(), sp(0, &[[14, -1, -1, 2, 5, 3, 10, 20]]));
+        w.npc.creature_spells.insert("rat".into(), vec!["Swamp_Fever".into()]);
+        let none: &'static [(String, i32)] = &[];
+        let stats: &'static [i32; 10] = Box::leak(Box::new([30, 0, 0, 4, 0, 0, 0, 0, 0, -1]));
+        let actors = vec![("auto".to_string(), "NPC_".to_string(), None, none), ("rat".to_string(), "CREA".to_string(), Some(stats), none)];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let lv: Vec<(f64, f64)> = table(&t, "actor_level").rows.iter().map(|r| (r[0].num(), r[1].num())).collect();
+        assert_eq!(lv, vec![(0.0, 12.0), (1.0, 4.0)], "an auto-calculated NPC's level, a creature's from its NPDT");
+        let mut cs: Vec<(f64, &str)> = table(&t, "actor_cspells").rows.iter().map(|r| (r[0].num(), r[1].str())).collect();
+        cs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(cs, vec![(0.0, "resist_fire_75"), (0.0, "swamp_fever"), (1.0, "swamp_fever")], "types 1-4, the race's too; not a spell or a power");
+        let fx: Vec<(&str, f64, f64, f64, f64)> = table(&t, "spell_fx").rows.iter().map(|r| (r[0].str(), r[1].num(), r[2].num(), r[3].num(), r[4].num())).collect();
+        assert!(fx.contains(&("fireball", 0.0, 14.0, 2.0, 3.0)) && fx.contains(&("swamp_fever", 3.0, 17.0, 0.0, 0.0)) && fx.len() == 5, "{fx:?}");
+        let mut r: Vec<(f64, f64, f64)> = table(&t, "actor_resists").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num())).collect();
+        r.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(r, vec![(0.0, 3.0, 75.0), (0.0, 11.0, 10.0), (1.0, 11.0, 10.0)], "Resist Fire 75 (slot 3), the disease's Chameleon 10 (slot 11); the power's Sanctuary is not in force");
     }
 
     /* A constant-effect enchantment on a worn item counts; one on an item the pass leaves in the
@@ -6511,6 +6768,7 @@ mod wgtb_tests {
                 pos: [-12345.67, 0.04, 3.25],
                 plugin: "Morrowind.esm".into(),
                 owner: "fargoth (rank 2)".into(),
+                disabled: true,
             }],
         });
         [("tags", tags), ("cells", cells), ("cellRefs", refs)]

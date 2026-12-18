@@ -3721,7 +3721,8 @@
        {
         "t": "table",
         "a": {
-         "class": "edList edT"
+         "class": "edList edT",
+         "data-ldrop": "inventory"
         },
         "c": [
          {
@@ -7402,7 +7403,8 @@
              {
               "t": "table",
               "a": {
-               "class": "edList edT"
+               "class": "edList edT",
+               "data-ldrop": "inventory"
               },
               "c": [
                {

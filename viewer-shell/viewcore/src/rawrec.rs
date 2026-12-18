@@ -128,7 +128,7 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
             b"XSCL" => {
                 if let Some(c) = cur.as_mut() {
                     if s.data.len() >= 4 {
-                        c.scale = f32le(s.data, 0);
+                        c.scale = game_scale(f32le(s.data, 0));
                     }
                 }
             }
@@ -181,6 +181,24 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
     }
 }
 
+/// A reference's scale as Morrowind.exe keeps it (`cs-ghidra/r44_cells.md` 2.1, `r13.md` 1):
+/// the XSCL float goes through the scale setter (0x4f0ea0), which prints it with `%.2f` and
+/// reads it back (two decimals, a half rounded away from zero as the CRT prints it) and
+/// clamps it to 0.5-2.0; the Construction Set's setter is the same code. A value that is not
+/// a number prints as `1.#QNAN`, `1.#INF` or `-1.#IND` in that CRT and reads back as 1 or -1
+/// (medium: the game's format call was read, not the CRT).
+pub fn game_scale(xscl: f32) -> f32 {
+    let two = if xscl.is_finite() {
+        // Exact: an f32 has 24 significant bits, times 100 fits an f64's 53.
+        ((f64::from(xscl) * 100.0).round() / 100.0) as f32
+    } else if xscl.is_sign_negative() {
+        -1.0
+    } else {
+        1.0
+    };
+    two.clamp(0.5, 2.0)
+}
+
 /// Reads the cell's own header fields, stopping at the first FRMR.
 ///
 /// A CELL body repeats NAME and DATA for every reference it contains, so reading
@@ -219,11 +237,11 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
         ambi: None,
         refs_at: body.len(),
     };
-    /* Held aside rather than written straight into the header: `INTV` can arrive
+    /* Held aside rather than written straight into the header: a level can arrive
        before the `DATA` that says whether this is even an interior, and an exterior
-       carrying one must not be read as a room with water. `WHGT` wins where a file
-       somehow has both — it is the newer spelling and the one exports write. */
-    let mut intv: Option<f32> = None;
+       carrying one must not be read as a room with water. `WHGT` and `INTV` are one
+       field to the game, the last read wins (`cs-ghidra/r44_cells.md` 1.2). */
+    let mut level: Option<f32> = None;
     let mut pos = 0usize;
     while pos + 8 <= body.len() {
         let t: Tag = [body[pos], body[pos + 1], body[pos + 2], body[pos + 3]];
@@ -234,17 +252,17 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
         }
         if &t == b"FRMR" || &t == b"MVRF" {
             h.refs_at = pos;
-            settle_water(&mut h, intv);
+            settle_water(&mut h, level);
             return h;
         }
         match &t {
             b"NAME" => h.name = cstring(&body[at..at + size]),
             b"RGNN" => h.region = cstring(&body[at..at + size]),
             b"WHGT" if size >= 4 => {
-                h.water = Some(f32le(body, at));
+                level = Some(f32le(body, at));
             }
             b"INTV" if size >= 4 => {
-                intv = Some(i32le(body, at) as f32);
+                level = Some(i32le(body, at) as f32);
             }
             b"DATA" if size >= 12 => {
                 h.flags = u32le(body, at);
@@ -265,20 +283,70 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
         }
         pos = at + size;
     }
-    settle_water(&mut h, intv);
+    settle_water(&mut h, level);
     h
 }
 
-/// The `INTV` level counts only for an interior, and only where no `WHGT` spoke.
-fn settle_water(h: &mut CellHeader, intv: Option<f32>) {
-    if h.water.is_none() && is_interior(h.flags) {
-        h.water = intv;
-    }
+/// The level counts only for a plain interior: Morrowind.exe reads WHGT and INTV only for a
+/// cell that is an interior and does not behave like an exterior (0x80); such a cell and an
+/// exterior have their water at 0 (`cs-ghidra/r44_cells.md` 1.2 and 3).
+fn settle_water(h: &mut CellHeader, level: Option<f32>) {
+    h.water = if is_interior(h.flags) && h.flags & 0x80 == 0 { level } else { None };
 }
 
 #[cfg(test)]
 mod znam_tests {
     use super::*;
+
+    /// The level of a plain interior only, the last of WHGT and INTV read winning.
+    #[test]
+    fn an_interiors_water_is_the_last_level_read_and_none_behaving_like_an_exterior() {
+        let header = |flags: u32, levels: &[(&[u8; 4], [u8; 4])]| {
+            let mut body = Vec::new();
+            let mut sub = |tag: &[u8; 4], data: &[u8]| {
+                body.extend_from_slice(tag);
+                body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+                body.extend_from_slice(data);
+            };
+            sub(b"NAME", b"Room\0");
+            let mut data = flags.to_le_bytes().to_vec();
+            data.extend_from_slice(&[0; 8]);
+            sub(b"DATA", &data);
+            for (t, v) in levels {
+                sub(t, v);
+            }
+            parse_cell_header(&body).water
+        };
+        let (w, i) = ((b"WHGT", (-12.5f32).to_le_bytes()), (b"INTV", (-760i32).to_le_bytes()));
+        assert_eq!(header(1, &[w, i]), Some(-760.0));
+        assert_eq!(header(1, &[i, w]), Some(-12.5));
+        assert_eq!(header(1 | 0x80, &[w]), None);
+        assert_eq!(header(0, &[i]), None);
+    }
+
+    /// XSCL as the game keeps it: two decimals, then clamped to 0.5-2.0 (`cs-ghidra/r44_cells.md` 2.1).
+    #[test]
+    fn a_reference_scale_is_two_decimals_within_half_and_double() {
+        let cases: [(f32, f32); 9] =
+            [(1.0, 1.0), (1.234, 1.23), (1.235, 1.24), (1.005, 1.0), (0.125 + 1.0, 1.13), (0.3, 0.5), (0.494, 0.5), (2.004, 2.0), (7.5, 2.0)];
+        for (raw, want) in cases {
+            assert_eq!(game_scale(raw), want, "{raw}");
+        }
+        assert_eq!((game_scale(f32::NAN), game_scale(f32::INFINITY), game_scale(f32::NEG_INFINITY)), (1.0, 1.0, 0.5));
+        let mut body = Vec::new();
+        let mut sub = |tag: &[u8; 4], data: &[u8]| {
+            body.extend_from_slice(tag);
+            body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            body.extend_from_slice(data);
+        };
+        sub(b"FRMR", &1u32.to_le_bytes());
+        sub(b"NAME", b"rock\0");
+        sub(b"XSCL", &3.0f32.to_le_bytes());
+        sub(b"DATA", &[0; 24]);
+        let mut out = Vec::new();
+        parse_refs(&body, 0, &[], &mut out);
+        assert_eq!(out[0].scale, 2.0);
+    }
 
     /// The Construction Set's "initially disabled" (`ZNAM`, cs-ghidra/r41_cs.md 4) marks only its own reference.
     #[test]

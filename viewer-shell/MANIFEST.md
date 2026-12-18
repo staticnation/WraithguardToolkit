@@ -149,6 +149,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `90_wg_jobs.js` | 9 KB | The jobs panel: the long commands seen as they go through the engine, with how long, how far, Cancel and Open folder. |
 | `91_wg_animsound.js` | 5 KB | The sounds an actor's animation plays from its group's `Sound:` and `SoundGen:` text keys, as Morrowind.exe fires them: footsteps by key time, NPCs' Left and Right as the Foot ids, a creature's SNDG sound. |
 | `92_wg_combat.js` | 14 KB | A melee fight as the unpatched Morrowind.exe runs it (cs-ghidra/r10.md, r38.md): reach, approach, when and how hard to swing, the hit roll, the block, damage through armor, fatigue, knockdown, the stagger and death groups, and the swing's animation by its weapon group's text keys on the actor's pooled links; resistances by slot and the effect's resist roll (r40_combat.md 1). |
+| `93_wg_magic.js` | 17 KB | The magic effects the game keeps on an actor (cs-ghidra/r45_magic.md 2, 3): the movement, sight and sanctuary counters, Paralyze and Silence, Charm, Command, summons and bound items by their GMSTs, and Dispel and the cures removing running spells by type; the queries the AI and the scripts read. |
 | `11_events.js` | 125 KB | Wires every button, key and mouse event (WASD fly, orbit, picking). Loads last. |
 
 ## Engine commands (`src/cellviewer/commands.rs` and `commands/`: 166, and `pick.rs`: 2; 168 registered)

@@ -1418,20 +1418,26 @@ const WgUI={
     if(host && host.contains(el) && !(el.closest && el.closest('.edPanel,#edTools,#edDlg,.edDlg,.edFly,.edPopout,button,input,select,textarea,a'))) return cv;
     return null;
   },
-  /** A dialog's field under the pointer, that a dragged record may fill. */
+  /** A dialog's field under the pointer, that a dragged record may fill, or a list of it
+   *  that takes records (a leveled list, an inventory, a birthsign's spells: `data-ldrop`). */
   fieldAt(x, y){
     const el=document.elementFromPoint? document.elementFromPoint(x, y) : null;
-    const f=el && el.closest && el.closest('input[data-path]');
-    return f && f.type==='text' && !f.disabled && f.closest('.edDlg,#edDlg,.edPanel')? f : null;
+    if(!el || !el.closest) return null;
+    const f=el.closest('input[data-path]');
+    if(f) return f.type==='text' && !f.disabled && f.closest('.edDlg,#edDlg,.edPanel')? f : null;
+    const list=el.closest('table[data-ldrop]');
+    return list && list.closest('.edDlg,#edDlg,.edPanel')? list : null;
   },
   dragMove(e){
     const g=$('#edDragImg');
     if(g){ g.style.left=(e.clientX+14)+'px'; g.style.top=(e.clientY+10)+'px'; }
     const field=this.fieldAt(e.clientX, e.clientY);
-    document.querySelectorAll('.edDropField').forEach(x=>{ if(x!==field) x.classList.remove('edDropField'); });
-    if(field) field.classList.add('edDropField');
+    // A list that does not take this kind shows the not-allowed sign, as the CS's does.
+    const fits=!!field && (!field.dataset.ldrop || WgEditor.listTakes(field, this._dragRec));
+    document.querySelectorAll('.edDropField').forEach(x=>{ if(x!==field || !fits) x.classList.remove('edDropField'); });
+    if(fits) field.classList.add('edDropField');
     const over=!field && !!this.canvasAt(e.clientX, e.clientY) && WgEditor.placeable(this._dragRec && this._dragRec.tag);
-    if(g) g.classList.toggle('no', !over && !field);
+    if(g) g.classList.toggle('no', !over && !fits);
     if(over) this.dragOver(e); else this.dropMarker(null);
   },
   dragDrop(e){

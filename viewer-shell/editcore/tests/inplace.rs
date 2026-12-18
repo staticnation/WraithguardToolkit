@@ -467,3 +467,86 @@ fn a_patch_leaves_out_a_deleted_record_new_to_it_and_stubs_a_masters() {
     assert!(by_id(&records, "Npc", "fargoth")["flags"].as_str().unwrap().contains("DELETED"));
     let _ = std::fs::remove_dir_all(&s.dir);
 }
+
+/// A landscape's `VTEX`, row-major in record order, as numbers.
+fn worn(records: &[Value]) -> Vec<u16> {
+    use tes3::esp::TES3Object;
+    let land = records.iter().find(|r| r["type"] == "Landscape").unwrap().clone();
+    let Ok(TES3Object::Landscape(land)) = serde_json::from_value::<TES3Object>(land) else { panic!("no land") };
+    land.texture_indices.data.iter().flatten().copied().collect()
+}
+
+/// The place of the first record of type `t` in the file.
+fn first_of(records: &[Value], t: &str) -> usize {
+    records.iter().position(|r| r["type"] == t).unwrap_or_else(|| panic!("no {t}"))
+}
+
+/// New land with a texture, in a new patch: the land texture goes with it, numbered from 0
+/// as the Construction Set numbers a file's land textures and written before the land, since
+/// Morrowind.exe matches a VTEX only against its own plugin's LTEX read before it
+/// (cs-ghidra/r45_ltex.md). Before, the land wore the master's number and the patch had no LTEX.
+#[test]
+fn new_land_brings_its_land_texture_numbered_from_zero_before_it() {
+    let dir = std::env::temp_dir().join(format!("wg-newland-ltex-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ltex = |id: &str, index: i64| rec("LandscapeTexture", id, json!({"index": index, "file_name": format!("{id}.tga")}));
+    let base = plugin_bytes(&[], "Bethesda", vec![ltex("tx_rock", 0), ltex("tx_sand", 5)]);
+    let path = dir.join("Base.esm");
+    std::fs::write(&path, &base).unwrap();
+    let mut ed = Editor::new(Session::new(vec![("Base.esm".into(), path)]), PatchQueue::new(), None);
+    ed.new_land("(3, 4)", -2048.0, "tx_sand", false, None).unwrap();
+    let target = dir.join("Patch.esp");
+    let job = ed.prepare_patch(&target, false).unwrap();
+    editcore::build::run_patch(&ed.session, &job, false, &mut |_| {}).unwrap_or_else(|e| panic!("{e}"));
+    let records = read(&target);
+    assert_eq!(by_id(&records, "LandscapeTexture", "tx_sand")["index"], json!(0));
+    assert!(first_of(&records, "LandscapeTexture") < first_of(&records, "Landscape"), "the LTEX before the LAND");
+    assert!(worn(&records).iter().all(|&v| v == 1), "every tile the patch's own 0");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Painting a plugin edited in place: its own land textures keep their numbers (its other
+/// landscapes are copied as they lie), a texture it has not is numbered after them and
+/// written before its landscapes. Before, the pool's numbering from 0 took the plugin's own
+/// 0 (the build replaced its rock with sand's number, so the plugin's other land wore sand),
+/// and the new LTEX went to the end of the file, after the LAND that wears it.
+#[test]
+fn painting_in_place_keeps_the_plugins_numbers_and_writes_the_new_ltex_before_its_land() {
+    use tes3::esp::TES3Object;
+    let dir = std::env::temp_dir().join(format!("wg-inplace-paint-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ltex = |id: &str, index: i64| rec("LandscapeTexture", id, json!({"index": index, "file_name": format!("{id}.tga")}));
+    let land_of = |grid: (i32, i32), v: u16| {
+        let mut land = tes3::esp::Landscape { grid, landscape_flags: tes3::esp::LandscapeFlags::USES_TEXTURES, ..Default::default() };
+        landcore::emit::attach_texture_indices(&mut land, &vec![v as landcore::grid::Value; 256]);
+        serde_json::to_value(TES3Object::Landscape(land)).unwrap()
+    };
+    let base = plugin_bytes(&[], "Bethesda", vec![ltex("tx_sand", 0)]);
+    // Mod.esp: rock is its 0, grass its 1; two landscapes wear rock.
+    let this = plugin_bytes(&[("Base.esm", base.len() as u64)], "The Author", vec![ltex("tx_rock", 0), ltex("tx_grass", 1), land_of((0, 0), 1), land_of((1, 0), 1)]);
+    let mut plugins = Vec::new();
+    for (n, bytes) in [("Base.esm", &base), ("Mod.esp", &this)] {
+        let p = dir.join(n);
+        std::fs::write(&p, bytes).unwrap();
+        plugins.push((n.to_string(), p));
+    }
+    let target = dir.join("Mod.esp");
+    let mut ed = Editor::new(Session::new(plugins), PatchQueue::new(), None);
+    let mut ids = vec!["tx_rock".to_string(); 256];
+    ids[0] = "tx_sand".into();
+    ed.set_land_textures("(0, 0)", &ids).unwrap();
+    let job = ed.prepare_in_place(&target).unwrap();
+    editcore::build::run_patch(&ed.session, &job, false, &mut |_| {}).unwrap_or_else(|e| panic!("{e}"));
+    let records = read(&target);
+    let index = |id: &str| by_id(&records, "LandscapeTexture", id)["index"].as_i64().unwrap();
+    assert_eq!((index("tx_rock"), index("tx_grass"), index("tx_sand")), (0, 1, 2));
+    assert_eq!(records.iter().filter(|r| r["type"] == "LandscapeTexture").count(), 3, "rock, grass and sand once each");
+    let sand_at = records.iter().position(|r| r["type"] == "LandscapeTexture" && r["id"] == "tx_sand").unwrap();
+    assert!(sand_at < first_of(&records, "Landscape"), "sand before the landscapes");
+    let lands: Vec<Vec<u16>> = records.iter().filter(|r| r["type"] == "Landscape").map(|l| worn(std::slice::from_ref(l))).collect();
+    assert_eq!((lands[0][0], lands[0][1]), (3, 1), "the painted one: sand (Mod.esp's 2) and rock (its 0)");
+    assert!(lands[1].iter().all(|&v| v == 1), "the other still rock");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -41,6 +41,9 @@ const WgScripts={
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
   disabled:new Set(), _seeded:new Set(), deleted:new Set(), deadCount:new Map(), locks:new Map(), controlsOff:false, moved:new Map(), placed:[], _placeN:0,
+  // A reference's stored placement as Position, PositionCell and SetPos rewrite it (GetStartingPos / Angle): key -> {pos, rot}.
+  // The levels SetLevel gives, by the actor's id (the game keeps it on the base record).
+  _startAt:new Map(), _levelSet:new Map(),
   // The animation group a script plays on an object (PlayGroup, LoopGroup, openmw.animation),
   // by ref key: {group, loops, speed, at (the renderer's clock when it began), t0, ends}.
   anims:new Map(), _groups:new Map(),
@@ -61,6 +64,7 @@ const WgScripts={
   weapons:new Map(),       // weapon id -> {kind, attack:[chop lo, hi, slash lo, hi, thrust lo, hi], speed, reach, weight}: the ones actors carry drawn (80_wg_combat.js)
   spellBolts:new Map(),    // spell id -> {effect, speed (units per second), rgb:[r, g, b], model}: the bolt a Cast launches for a spell's first Target-range effect (`launchBolt`)
   boltPool:new Map(),      // bolt static id (lowercase) -> [{key, id, ref, t, busy}]: the effect meshes a bolt is drawn as, parked until one flies (`boltMesh`)
+  spellFx:new Map(),       // spell id -> {kind (SPDT type), list:[[effect, range, duration s]]}: every spell, for GetEffect and GetSpellEffects (`inForceAdd`)
   bolts:[], bursts:[], _castN:0,   // the bolts in flight, the rings where they landed (drawn a moment), and the count of casts (`boltsFrame`)
   topics:new Set(),
   msg:null,              // a MessageBox with buttons, waiting: {run, text, buttons}
@@ -96,7 +100,7 @@ const WgScripts={
 
   // In expressions (they answer a value).
   EXPR:{getsecondspassed:0, menumode:0, onactivate:0, cellchanged:0, getdisabled:0, getdistance:1, getjournalindex:1,
-    random:1, getpos:1, getangle:1, getpccell:1, getcurrentweather:0, getlocked:0, getitemcount:1, getbuttonpressed:0,
+    random:1, getpos:1, getangle:1, getpccell:1, getcurrentweather:0, getmasserphase:0, getsecundaphase:0, getlocked:0, getitemcount:1, getbuttonpressed:0,
     getstandingpc:0, getstandingactor:0, scriptrunning:1, getsoundplaying:1, getdeadcount:1, gethealth:0, getpcrunning:0,
     getpcsneaking:0, getinterior:0, getwaterlevel:0, getscale:0, getstartingpos:1, getstartingangle:1, getpcinjail:0,
     getcurrentaipackage:0, getplayercontrolsdisabled:0, geteffect:1, getspell:1, getspelleffects:1, getrace:1,
@@ -109,7 +113,7 @@ const WgScripts={
   // As statements, the arguments each takes (the rest of the line is its own).
   STMT:{enable:0, disable:0, streammusic:1, playsound:1, playsound3d:1, playsoundvp:3, playsound3dvp:3, playloopsound3d:1,
     playloopsound3dvp:3, stopsound:1, say:2, setpos:2, setangle:2, move:2, rotate:2, moveworld:2, rotateworld:2, position:4,
-    positioncell:5, placeatme:4, placeatpc:4, setscale:1, modscale:1, changeweather:2, forceweather:1, fadein:1, fadeout:1,
+    positioncell:5, placeatme:4, placeatpc:4, setscale:1, modscale:1, changeweather:2, forceweather:1, modregion:11, fadein:1, fadeout:1,
     fadeto:2, startscript:1, stopscript:1, setjournalindex:2, journal:2, messagebox:-1, lock:-1, unlock:0, activate:0,
     setdelete:1, additem:2, removeitem:2, playgroup:-1, loopgroup:-1, enableplayercontrols:0, disableplayercontrols:0,
     togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
@@ -122,10 +126,43 @@ const WgScripts={
   WORDS:{getdistance:1, getpccell:1, getjournalindex:1, getitemcount:1, scriptrunning:1, getsoundplaying:1, getdeadcount:1,
     geteffect:1, getspell:1, getspelleffects:1, getrace:1, getlos:1, getlineofsight:1, getdetected:1, gettarget:1, getpcfacrep:1, hitonme:1,
     getpos:1, getangle:1, getstartingpos:1, getstartingangle:1},
+  // The statements whose first argument is an axis (X, Y or Z), a word even where a local has that name (the compiler's).
+  AXIS:{setpos:1, setangle:1, move:1, moveworld:1, rotate:1, rotateworld:1},
   // AI packages as GetCurrentAIPackage numbers them.
   AI:{wander:0, travel:1, escort:2, follow:3, activate:4},
   // An actor's AI settings, in its `rates` (its record's AIDT order).
   RATE:{gethello:0, getfight:1, getflee:2, getalarm:3, sethello:0, setfight:1, setflee:2, setalarm:3, modhello:0, modfight:1, modflee:2, modalarm:3},
+  /* The attribute, skill and effect-slot families (cs-ghidra/r43_script.md 3, 5: 177 opcodes, a Get, Set and Mod of each,
+     the shared cases picking the slot by (opcode - the family's first) / 3). In the record's order: the attributes as NPDT
+     has them, the skills as SKIL's index, and the actor's effect slots (r40_combat.md 1.1: the float array at actor
+     +0x2f0, one slot each, 0-12 for 0x10A2-0x10C8 and 13-23 for 0x1167-0x1187). `FAMILY` (below the object) names each. */
+  ATTRS:['strength', 'intelligence', 'willpower', 'agility', 'speed', 'endurance', 'personality', 'luck'],
+  SKILLS:['block', 'armorer', 'mediumarmor', 'heavyarmor', 'bluntweapon', 'longblade', 'axe', 'spear', 'athletics', 'enchant',
+    'destruction', 'alteration', 'illusion', 'conjuration', 'mysticism', 'restoration', 'alchemy', 'unarmored', 'security',
+    'sneak', 'acrobatics', 'lightarmor', 'shortblade', 'marksman', 'mercantile', 'speechcraft', 'handtohand'],
+  SLOTS:['attackbonus', 'defendbonus', 'resistmagicka', 'resistfire', 'resistfrost', 'resistshock', 'resistdisease',
+    'resistblight', 'resistcorprus', 'resistpoison', 'resistparalysis', 'chameleon', 'resistnormalweapons', 'waterbreathing',
+    'waterwalking', 'swimspeed', 'superjump', 'flying', 'armorbonus', 'castpenalty', 'silence', 'blindness', 'paralysis', 'invisible'],
+  /* The magic effects by index, as GetEffect names them (`sEffect` + this; the CS emits the index: cs-ghidra/r10.md 2,
+     editcore::mwscript::data::EFFECT_IDS). */
+  EFFECTS:('WaterBreathing SwiftSwim WaterWalking Shield FireShield LightningShield FrostShield Burden Feather Jump Levitate '+
+    'SlowFall Lock Open FireDamage ShockDamage FrostDamage DrainAttribute DrainHealth DrainSpellpoints DrainFatigue DrainSkill '+
+    'DamageAttribute DamageHealth DamageMagicka DamageFatigue DamageSkill Poison WeaknessToFire WeaknessToFrost WeaknessToShock '+
+    'WeaknessToMagicka WeaknessToCommonDisease WeaknessToBlightDisease WeaknessToCorprusDisease WeaknessToPoison '+
+    'WeaknessToNormalWeapons DisintegrateWeapon DisintegrateArmor Invisibility Chameleon Light Sanctuary NightEye Charm Paralyze '+
+    'Silence Blind Sound CalmHumanoid CalmCreature FrenzyHumanoid FrenzyCreature DemoralizeHumanoid DemoralizeCreature '+
+    'RallyHumanoid RallyCreature Dispel Soultrap Telekinesis Mark Recall DivineIntervention AlmsiviIntervention DetectAnimal '+
+    'DetectEnchantment DetectKey SpellAbsorption Reflect CureCommonDisease CureBlightDisease CureCorprusDisease CurePoison '+
+    'CureParalyzation RestoreAttribute RestoreHealth RestoreSpellPoints RestoreFatigue RestoreSkill FortifyAttribute '+
+    'FortifyHealth FortifySpellpoints FortifyFatigue FortifySkill FortifyMagickaMultiplier AbsorbAttribute AbsorbHealth '+
+    'AbsorbSpellPoints AbsorbFatigue AbsorbSkill ResistFire ResistFrost ResistShock ResistMagicka ResistCommonDisease '+
+    'ResistBlightDisease ResistCorprusDisease ResistPoison ResistNormalWeapons ResistParalysis RemoveCurse TurnUndead '+
+    'SummonScamp SummonClannfear SummonDaedroth SummonDremora SummonAncestralGhost SummonSkeletalMinion SummonLeastBonewalker '+
+    'SummonGreaterBonewalker SummonBonelord SummonWingedTwilight SummonHunger SummonGoldensaint SummonFlameAtronach '+
+    'SummonFrostAtronach SummonStormAtronach FortifyAttackBonus CommandCreatures CommandHumanoids BoundDagger BoundLongsword '+
+    'BoundMace BoundBattleAxe BoundSpear BoundLongbow ExtraSpell BoundCuirass BoundHelm BoundBoots BoundShield BoundGloves '+
+    'Corpus Vampirism SummonCenturionSphere SunDamage StuntedMagicka SummonFabricant SummonCreature01 SummonCreature02 '+
+    'SummonCreature03 SummonCreature04 SummonCreature05').toLowerCase().split(' '),
 
   /* ---- the language: parsing ----------------------------------------------------------- */
 
@@ -169,6 +206,7 @@ const WgScripts={
       const fn=toks[at] && toks[at].t==='id'? toks[at].v.toLowerCase() : '';
       if(!fn) continue;
       const args=this.args(toks.slice(at+1), ln);
+      if(this.AXIS[fn] && args[0] && args[0].k==='var' && !args[0].ref) args[0]={k:'word', v:args[0].name};
       body().push({k:'call', line:ln, ref, fn, args, raw:lines[i].trim()});
     }
     return {name, locals, body:top};
@@ -259,6 +297,7 @@ const WgScripts={
     const t2=performance.now();
     this.actorsFrame(dt);
     this.spellsFrame(dt);
+    if(typeof WgMagic==='object') WgMagic.frame(this, dt);   // the effects kept on actors (93_wg_magic.js)
     this.boltsFrame(dt);
     if(P){ P.add('ai', performance.now()-t2); P.count('actors', this.actors.size); }
     this.animsFrame();
@@ -546,9 +585,130 @@ const WgScripts={
     const r=this.refOf(t); return r && r.rot? r.rot.slice() : (t.base && t.base.rot? t.base.rot.slice() : null);
   },
 
+  /** The actor state of an NPC or creature reference, or the player; nothing for any other object (the game's
+   *  actor-only functions do nothing there and answer 0: cs-ghidra/r12.md row 22, r10.md 5). */
+  actorOnly(t){ return t && (t.player || this.isActorRef(t))? this.actorOf(t) : null; },
+  /** A log line said once a script (`k` tells which). */
+  once(script, k, kind, text){ const w=k+'|'+script; if(this._logged.has(w)) return; this._logged.add(w); this.say(script, kind, text); },
+  /** A ...VP form's pitch operand as a playback rate (none, or 0 and below: the normal pitch). */
+  pitch(v){ const x=this.num(v); return x>0? x : 1; },
+  /** Position, PositionCell and SetPos write the reference's stored placement (ref+0x28: the block GetStartingPos and
+   *  GetStartingAngle read, r43_script.md 2): the position, and for Position the Z rotation (X and Y as they were). */
+  startSet(t, pos, z){
+    if(!t || !t.key) return;
+    const r=this.refOf(t), was=this._startAt.get(t.key)||{};
+    const rot=was.rot || ((t.base && t.base.rot) || (r && r.rot) || [0, 0, 0]).slice();
+    if(z!=null) rot[2]=z;
+    this._startAt.set(t.key, {pos, rot});
+  },
+  /** GetEffect's argument as an effect's index: its `sEffect...` name (case ignored), or a number (MWEdit's compiler takes
+   *  one; the CS does not). -1 for neither. */
+  effectId(v){
+    if(typeof v==='number') return v>=0 && v<this.EFFECTS.length? Math.trunc(v) : -1;
+    const w=String(v==null? '' : v).trim().toLowerCase();
+    if(/^\d+$/.test(w)) return this.effectId(+w);
+    return this.EFFECTS.indexOf(w.replace(/^seffect/, ''));
+  },
+  /** Whether an effect is in force on an actor (GetEffect walks the actor's active effects, any source: r10.md 2): its
+   *  abilities, blights, diseases and curses (SPEL types 1-4, in force from the start: r40_combat.md 1.2), a spell cast on
+   *  it while that effect's duration runs (a script's Cast, a fight's: `inForceAdd`), a fight's effect running on it. */
+  effectOn(A, e){
+    // The magic effects running on it and the fight's damage over time (93_wg_magic.js, when the page has it).
+    if(typeof WgMagic!=='undefined' && WgMagic.has && WgMagic.has(A, e)) return true;
+    if(A.cspells) for(const k of A.cspells){ const fx=this.spellFx.get(k); if(fx && fx.list.some(x=>x[0]===e)) return true; }
+    if(A.on && A.on.some(x=>x.e===e && x.left>0)) return true;
+    return !!(A.dots && A.dots.some(x=>x.e===e && x.left>0));
+  },
+  /** Whether a spell is a source of effects in force on it (GetSpellEffects, r37.md 1). A spell whose effects the data
+   *  did not give stands in for ten seconds, as before (`standIn`). */
+  spellOn(A, k){
+    if(A.cspells && A.cspells.has(k)) return true;
+    if(A.on && A.on.some(x=>x.k===k && x.left>0)) return true;
+    if(A.fx && [...A.fx.keys()].some(f=>f.startsWith(k+'|'))) return true;
+    return ((A.active && A.active.get(k))||0)>performance.now();
+  },
+  /** A spell landing on an actor: its effects of that range (0 Self, 1 Touch, 2 Target) with a duration are in force for
+   *  it, on the Preview's clock (`spellsFrame`). The same spell's effect again starts its time again. */
+  inForceAdd(A, k, range){
+    const sp=A && !A.dead && this.spellFx.get(k); if(!sp) return;
+    for(const [e, rg, dur] of sp.list){
+      if(rg!==range || !(dur>=1)) continue;
+      A.on=A.on||[];
+      const was=A.on.find(x=>x.k===k && x.e===e);
+      if(was) was.left=dur; else A.on.push({k, e, left:dur});
+    }
+  },
+  /** A cast spell the load order's data did not describe: counted as on the target for GetSpellEffects for ten seconds. */
+  standIn(A, k){ if(!A || this.spellFx.has(k)) return; A.active=A.active||new Map(); A.active.set(k, performance.now()+10000); },
+  /** The level: SetLevel's for its id, else its record's (NPDT; an auto-calculated NPC's too). The player's from the save
+   *  read (Scripts → From a save), else 1. */
+  levelOf(A){
+    if(A.key==='player') return this.state.pcLevel||1;
+    const s0=this._levelSet.get(A.id);
+    return s0!=null? s0 : (A.level|0);
+  },
+  /** An actor's attributes and skills as the scripts see them (base values; `famGet` adds what modifies them). Made the
+   *  first time a script asks: from its record (NPDT); the fight and the walk read the same arrays from then on
+   *  (92_wg_combat.js `attr`, `skill`; 77_wg_ai.js `speeds`). An auto-calculated NPC and the player have no attributes
+   *  here: the Preview's stand-ins (its fights' 50s); no skills: 0, which the scripts are told. A creature has its
+   *  combat skill only: its 27 skills are 0 here. */
+  statsOf(A){
+    if(A.stat) return A.stat;
+    const f=A.fight||{}, sh=f.sheet, mv=A.move||{};
+    const attr=sh && sh.attrs? sh.attrs.map(x=>+x||0) : [f.str||50, 50, 50, f.agi||50, mv.speed!=null? +mv.speed : 50, 50, 50, 50];
+    const skill=f.skills? f.skills.map(x=>+x||0) : new Array(27).fill(0);
+    A.stat={attr, skill, guessAttr:!(sh && sh.attrs), guessSkill:!f.skills};
+    if(sh && sh.attrs) f.sheet=Object.assign({}, sh, {attrs:attr});
+    if(f.skills) f.skills=skill;
+    return A.stat;
+  },
+  /** An effect slot's value (r40_combat.md 1.1): what its constant effects, the effects running on it and the scripts'
+   *  Set / Mod hold (92_wg_combat.js `resist`, which the fight reads); the scripts' part alone without the fight. */
+  effectSlot(A, i){
+    if(typeof WgCombat==='object' && WgCombat.resist) return WgCombat.resist(A, i);
+    return (A._ss && +A._ss[i])||0;
+  },
+  /** Get<Attribute>, Get<Skill>, Get<Effect> (r43_script.md 3): the attribute's and the skill's CURRENT value (what
+   *  modifies it included: Strength's Fortify and Drain, `move.strengthMod`); an effect slot's sum as an integer. */
+  famGet(f, t, ctx){
+    const A=this.actorOnly(t); if(!A) return 0;
+    if(f.kind==='slot') return Math.trunc(this.effectSlot(A, f.i));
+    const st=this.statsOf(A), who=A.key==='player'? 'the player' : A.id;
+    if(f.kind==='attr'){
+      if(st.guessAttr) this.once(ctx.run.script, 'gattr|'+A.key, 'warn', who+' has no attributes in its record (auto-calculated): Get'+this.ATTRS[f.i]+' answers the Preview\'s stand-in');
+      return st.attr[f.i]+(f.i===0? (A.move && +A.move.strengthMod)||0 : 0);
+    }
+    if(st.guessSkill) this.once(ctx.run.script, 'gskill|'+A.key, 'warn', who+' has no skills in its record ('+(A.tag==='CREA'? 'a creature: combat, magic and stealth only' : 'auto-calculated')+'): Get'+this.SKILLS[f.i]+' answers 0 until a script sets it');
+    return st.skill[f.i];
+  },
+  /** Set<X> and Mod<X> (r43_script.md 3). An attribute or skill: Set gives base and current the value (0x401290), Mod
+   *  adds to both, the base no lower than 0 (0x401060); with a Fortify or Drain on it the current is what Set asked for.
+   *  An effect slot: Set writes the slot (0x50f7c0), Mod adds to it (0x521b20), the value rounded to an integer; the
+   *  effects running on it add and take away their own share as they start and end. Answers whether it did anything. */
+  famSet(f, t, v){
+    const A=this.actorOnly(t); if(!A) return false;
+    if(f.kind==='slot'){
+      const ss=(A._ss=A._ss||new Array(24).fill(0)), x=Math.round(v);
+      ss[f.i]=f.op==='set'? x-(this.effectSlot(A, f.i)-ss[f.i]) : ss[f.i]+x;
+      return true;
+    }
+    const st=this.statsOf(A), arr=f.kind==='attr'? st.attr : st.skill;
+    const mod=f.kind==='attr' && f.i===0? (A.move && +A.move.strengthMod)||0 : 0;
+    arr[f.i]=f.op==='set'? v-mod : Math.max(0, arr[f.i]+v);
+    // What the walk and the fight's stand-ins read (an NPC with no record numbers has them there).
+    const b=arr[f.i], fi=A.fight, mv=A.move;
+    if(f.kind==='attr'){
+      if(f.i===0){ if(fi) fi.str=b; if(mv) mv.strength=b; }
+      if(f.i===3 && fi) fi.agi=b;
+      if(f.i===4 && mv) mv.speed=b;
+    }else if(f.i===8 && mv && !mv.creature) mv.athletics=b;
+    return true;
+  },
+
   fn(e, ctx){
     const a=e.args.map(x=>this.val(x, ctx)), name=e.name;
     const t=this.target(e.ref, ctx);
+    const fam=this.FAMILY[name]; if(fam && fam.op==='get') return this.famGet(fam, t, ctx);
     switch(name){
       case 'getsecondspassed': return this._dt||0;
       case 'menumode': return this.menuOpen()? 1 : 0;
@@ -573,11 +733,15 @@ const WgScripts={
       // the way the actor has since turned: the unpatched game (r34.md; the Morrowind Code Patch's fix 143 reads the
       // actor's live facing).
       case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=!this.patched(143) && this.isActorRef(t) && this.refRot(t); return (own || this.rotOf(t))[i]*180/Math.PI; }
-      case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.pos[i] : r.pos[i]); }
-      case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); return i==null || !r? 0 : (t.base? t.base.rot[i] : r.rot[i])*180/Math.PI; }
+      // The reference's stored placement (r43_script.md 2): as placed, until a Position, PositionCell or SetPos writes it
+      // (`_startAt`).
+      case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); if(i==null || !r) return 0; const s0=this._startAt.get(t.key); return s0 && s0.pos? s0.pos[i] : (t.base? t.base.pos[i] : r.pos[i]); }
+      case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); if(i==null || !r) return 0; const s0=this._startAt.get(t.key); return (s0 && s0.rot? s0.rot[i] : (t.base? t.base.rot[i] : r.rot[i]))*180/Math.PI; }
       // The player's own cell only, its name's start, case ignored (cs-ghidra/r43_script.md 2: not any loaded neighbor).
       case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene, c=sc && (sc.centre || (sc.cells||[])[0]); return c && String(c.name||'').toLowerCase().startsWith(want)? 1 : 0; }
       case 'getcurrentweather': { const w=$('#p_weather'); return w? Math.max(0, w.selectedIndex) : 0; }
+      // Both moons on the one 24-day clock, 0-7 (cs-ghidra/r43_sky.md 3; 25_sky.js `moonPhase`, days passed as the sky counts them).
+      case 'getmasserphase': case 'getsecundaphase': return typeof Sky==='object' && Sky.moonPhase? Sky.moonPhase().phase : 0;
       case 'getinterior': { const sc=App._scene; return sc && sc.centre && sc.centre.kind==='int'? 1 : 0; }
       case 'getwaterlevel': { const R=App.R; return R && R.water? R.water.z : 0; }
       case 'getscale': { const m=t && this.moved.get(t.key); const r=this.refOf(t); return m && m.scale!=null? m.scale : (r && r.scale) || 1; }
@@ -602,10 +766,13 @@ const WgScripts={
       }
       case 'getitemcount': { const A=this.actorOf(t); return A? A.items.get(String(a[0]).toLowerCase())||0 : 0; }
       case 'gethealth': { const A=this.actorOf(t); return A? A.hp : 0; }
-      // Spells: those the actor has (AddSpell), and those cast on it still running (ten
-      // seconds; their effects themselves are not worked out).
       case 'getspell': { const A=this.actorOf(t); return A && A.spells && A.spells.has(String(a[0]).toLowerCase())? 1 : 0; }
-      case 'getspelleffects': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(); return A && ((A.spells && A.spells.has(k)) || ((A.active && A.active.get(k))||0)>performance.now() || (A.fx && [...A.fx.keys()].some(f=>f.startsWith(k+'|'))))? 1 : 0; }
+      // Effects in force (cs-ghidra/r10.md 2, r37.md 1): GetEffect, any of that effect on the actor whatever its source;
+      // GetSpellEffects, any effect whose source is that spell. A spell the actor merely knows is not in force. Actors only.
+      case 'geteffect': { const A=this.actorOnly(t), e=this.effectId(a[0]); return A && e>=0 && this.effectOn(A, e)? 1 : 0; }
+      case 'getspelleffects': { const A=this.actorOnly(t); return A && this.spellOn(A, String(a[0]).toLowerCase())? 1 : 0; }
+      // The level (base vfunc +0x74, r43_script.md 3): its record's, as SetLevel leaves it.
+      case 'getlevel': { const A=this.actorOnly(t); return A? this.levelOf(A) : 0; }
       case 'getmagicka': { const A=this.actorOf(t); return A? A.mp : 0; }
       case 'getfatigue': { const A=this.actorOf(t); return A? A.fp : 0; }
       // OnMurder only for a death the game counts as the player's murder (r43_script.md 2: its killer kind 3); the
@@ -650,6 +817,7 @@ const WgScripts={
     const a=s.args.map(x=>this.val(x, ctx)), fn=s.fn;
     const t=this.target(s.ref, ctx);
     const did=(what)=>this.say(ctx.run.script, 'do', what+(t && t.id && t!==ctx.self? ' ('+t.id+')' : ''));
+    const fam=this.FAMILY[fn]; if(fam && fam.op!=='get'){ if(this.famSet(fam, t, this.num(a[0]))) did(s.raw); return; }
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
@@ -659,16 +827,27 @@ const WgScripts={
         else if(this.deleted.has(t.key)){ this.deleted.delete(t.key); this.disabled.delete(t.key); this._dirtyScene=true; did('SetDelete 0'); }
       } return;
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
-      // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume.
-      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null); return;
-      case 'playsound3d': case 'playsound3dvp': did(s.raw); this.sound(String(a[0]), 1, t); return;
-      case 'playloopsound3d': case 'playloopsound3dvp': this.loop(t, String(a[0]), fn==='playloopsound3dvp'? this.num(a[1]) : 1, ctx); return;
+      // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume, and
+      // plays at the pitch asked for (r43_script.md 2).
+      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null, fn==='playsoundvp'? this.pitch(a[2]) : 1); return;
+      // At the script's reference: a global script has none, and the game plays nothing (r43_script.md 2; a dialogue
+      // result's stands in with its speaker).
+      case 'playsound3d': case 'playsound3dvp':
+        if(!t){ this.once(ctx.run.script, 'p3d|'+fn, 'do', (fn==='playsound3d'? 'PlaySound3D' : 'PlaySound3DVP')+' in a global script: the game plays nothing (no reference to play it at)'); return; }
+        did(s.raw); this.sound(String(a[0]), 1, t, fn==='playsound3dvp'? this.pitch(a[2]) : 1); return;
+      // The loop's VP form honors its volume and its pitch (r43_script.md 2).
+      case 'playloopsound3d': case 'playloopsound3dvp': {
+        const vp=fn==='playloopsound3dvp';
+        if(!t){ this.once(ctx.run.script, 'p3d|'+fn, 'do', (vp? 'PlayLoopSound3DVP' : 'PlayLoopSound3D')+' in a global script: the game plays nothing (no reference to play it at)'); return; }
+        this.loop(t, String(a[0]), vp? this.num(a[1]) : 1, ctx, vp? this.pitch(a[2]) : 1); return;
+      }
       // The unpatched game (cs-ghidra/r37.md 1): the named sound on it, and every voice and one-shot sound the reference has
       // playing, whatever its name (the game's list of those matches on the reference alone; the Code Patch's fix 95).
       // Fix 95 switched on: the named sound alone.
       case 'stopsound': if(t){ this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t, this.patched(95)? String(a[0]).toLowerCase() : null); } return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;
-      case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); return; }
+      // The whole position is copied into the reference's stored placement too (GetStartingPos reads it: r43_script.md 2).
+      case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); this.startSet(t, p.slice(), null); return; }
       case 'setangle': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const r=this.rotOf(t); r[i]=this.num(a[1])*Math.PI/180; this.place(t, {rot:r});
         if(this.isActorRef(t)){ const own=this.refRot(t) || [0,0,0]; own[i]=r[i]; (this._refRot=this._refRot||new Map()).set(t.key, own); } return; }
       case 'move': case 'moveworld': {
@@ -688,6 +867,8 @@ const WgScripts={
         // Its X and Y rotation kept; Z set (r43_script.md 2).
         const r0=this.rotOf(t);
         this.place(t, {pos:[this.num(a[0]), this.num(a[1]), this.num(a[2])], rot:[r0[0], r0[1], this.num(a[3])*Math.PI/180]});
+        // The stored placement too: the position, and Z wrapped into 0..2 pi (GetStartingPos / Angle: r43_script.md 2).
+        { const tw=2*Math.PI, z=((this.num(a[3])*Math.PI/180)%tw+tw)%tw; this.startSet(t, [this.num(a[0]), this.num(a[1]), this.num(a[2])], z); }
         did(fn==='positioncell'? 'PositionCell '+a.slice(0,4).join(' ')+' '+(a[4]||'') : 'Position '+a.slice(0,4).join(' ')); return;
       }
       case 'setscale': if(t && !t.player){ this.place(t, {scale:this.num(a[0])}); did('SetScale '+a[0]); } return;
@@ -715,7 +896,23 @@ const WgScripts={
         // function (the CS would not compile it). The Preview has one sky, so it shows the weather asked for.
         if(fn==='forceweather'){ const k='fw|'+ctx.run.script; if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run.script, 'warn', 'ForceWeather is not a Morrowind function (the Preview runs it; the game does not)'); } }
         if(fn==='changeweather' && (n<0 || n>9)){ this.say(ctx.run.script, 'warn', 'ChangeWeather '+n+': the game takes 0-9'); return; }
-        if(w && w.options[n] && w.selectedIndex!==n){ w.selectedIndex=n; w.dispatchEvent(new Event('change')); did(fn==='changeweather'? 'ChangeWeather '+a[0]+' '+n : 'ForceWeather '+n); }
+        // That region's weather (25_sky.js); what is seen changes only when the player is in it (r43_script.md 2.2): with
+        // "Weather changes" on, by the game's transition; off, the picker follows.
+        const r=fn==='changeweather' && typeof Sky==='object' && Sky.changeWeather? Sky.changeWeather(String(a[0]), n) : {here:true};
+        if(fn==='changeweather') did('ChangeWeather '+a[0]+' '+n+(r.here? '' : ' (not the player\'s region: nothing changes in view)'));
+        if(r.here && !(typeof Sky==='object' && Sky.simulate && fn==='changeweather') && w && w.options[n] && w.selectedIndex!==n){
+          w.selectedIndex=n; w.dispatchEvent(new Event('change')); if(fn==='forceweather') did('ForceWeather '+n);
+        }
+        return;
+      }
+      // ModRegion "region" clear cloudy foggy overcast rain thunder ash blight snow blizzard: the ten chances (each a
+      // byte), then the region's weather rolled again at once (r43_sky.md 1); seen as ChangeWeather's is.
+      case 'modregion': {
+        if(typeof Sky!=='object' || !Sky.modRegion) return;
+        const r=Sky.modRegion(String(a[0]), a.slice(1, 11).map(x=>this.num(x)));
+        did('ModRegion '+a[0]+' -> '+(Sky.WEATHERS[r.idx]||r.idx)+(r.here? '' : ' (not the player\'s region)'));
+        const w=$('#p_weather');
+        if(r.here && !Sky.simulate && w && w.options[r.idx] && w.selectedIndex!==r.idx){ w.selectedIndex=r.idx; w.dispatchEvent(new Event('change')); }
         return;
       }
       case 'fadein': this.fade(0, this.num(a[0])); did('FadeIn '+a[0]); return;
@@ -768,6 +965,11 @@ const WgScripts={
         const k=String(a[0]).toLowerCase();
         if(fn==='addspell') A.spells.add(k); else A.spells.delete(k);
         this.abilityChange(A, k, fn==='addspell');
+        // An ability, blight, disease or curse is in force at once; RemoveSpell ends every effect whose source it is
+        // (r43_script.md 2; GetEffect, GetSpellEffects).
+        { const fx=this.spellFx.get(k); A.cspells=A.cspells||new Set();
+          if(fn==='addspell'){ if(fx && fx.kind>=1 && fx.kind<=4) A.cspells.add(k); }
+          else{ A.cspells.delete(k); if(A.on) A.on=A.on.filter(x=>x.k!==k); } }
         did((fn==='addspell'? 'AddSpell ' : 'RemoveSpell ')+a[0]); this.drawState(); return;
       }
       case 'cast': case 'explodespell': {
@@ -784,11 +986,15 @@ const WgScripts={
         const spec=fn==='cast'? this.spellBolts.get(sk) : null;
         if(spec){
           const now=this.castSpell(t, on, sk, 'now', castN), flight=this.launchBolt(t, on, sk, spec, ctx.run.script, castN);
-          if(now){ A.active=A.active||new Map(); A.active.set(sk, performance.now()+10000); this.flash(on); }
+          // In force (GetEffect, GetSpellEffects): its Self effects on the caster, its Touch ones on the target now; its
+          // Target ones where the bolt lands (`endBolt`).
+          this.inForceAdd(this.actorOf(t, true), sk, 0); this.inForceAdd(A, sk, 1);
+          if(now){ this.standIn(A, sk); this.flash(on); }
           did(label+' ('+(now? now+'; ' : '')+flight+')'); return;
         }
-        // Counted as on the target for GetSpellEffects for ten seconds, and flashed.
-        A.active=A.active||new Map(); A.active.set(sk, performance.now()+10000);
+        // In force: Self effects on the caster, the others on the target; flashed.
+        this.inForceAdd(this.actorOf(t, true), sk, 0); this.inForceAdd(A, sk, 1); this.inForceAdd(A, sk, 2);
+        this.standIn(A, sk);
         this.flash(on);
         const what=this.castSpell(t, on, sk, undefined, castN);
         did(label+' ('+what+')'); return;
@@ -849,6 +1055,8 @@ const WgScripts={
         A.rates=A.rates.slice(); A.rates[i]=fn.startsWith('mod')? (A.rates[i]||0)+v : v;
         did(fn+' '+a[0]); return;
       }
+      // The level is the base record's (r43_script.md 3), so every reference of that NPC; the player's too.
+      case 'setlevel': { const A=this.actorOnly(t); if(!A || A.tag!=='NPC_') return; if(A.key==='player') this.state.pcLevel=this.num(a[0])|0; else this._levelSet.set(A.id, this.num(a[0])|0); did(s.raw); return; }
       case 'disableplayercontrols': this.controlsOff=true; did('DisablePlayerControls'); return;
       case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
     }
@@ -884,6 +1092,8 @@ const WgScripts={
       items,
       // The abilities (SPEL type 1) whose constant effects are in `move.burdenMod` / `strengthMod` (its record's, then AddSpell / RemoveSpell: `abilityChange`).
       abil:new Set((def && def.abils)||[]),
+      // Its level (NPDT: GetLevel) and the spells in force on it from the start (GetEffect, GetSpellEffects).
+      level:def? (def.level!=null? def.level|0 : def.stats? def.stats[3]|0 : 0) : 0, cspells:new Set((def && def.cspells)||[]),
       hp:st[0], mp:st[1], fp:st[2], max:st.slice(0, 3), ai:null, combat:null, dead:false, attacked:false, _hitT:0,
       // How it fights (its NPDT's level, strength, agility, attack skill and, for a creature,
       // its strongest attack); an auto-calculated NPC and the player: middling numbers.
@@ -980,8 +1190,10 @@ const WgScripts={
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
       let pace=W? W.speeds(A) : {walk, run};
-      // Swimming: the water's pace (the walk or the run, times the swim factor).
-      if(W && W.swimming(A)) pace={walk:pace.swimWalk, run:pace.swimRun};
+      // Flying (a creature with the Flies flag, or Levitate on it): its one fly pace, run or not; else swimming: the
+      // water's pace (the walk or the run, times the swim factor). The dispatcher's order (r9.md 1).
+      if(W && W.flying && W.flying(A)) pace={walk:pace.fly||pace.walk, run:pace.fly||pace.walk};
+      else if(W && W.swimming(A)) pace={walk:pace.swimWalk, run:pace.swimRun};
       // One actor's failure is said once and does not stop the others' frame.
       if(!A.dead && !this.disabled.has(A.key)){
         try{
@@ -994,11 +1206,12 @@ const WgScripts={
       }
       // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
       if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
-      // The walk while it moves; its idle once it stops (a script's own group wins, `WgAI.loop`).
+      // The walk while it moves, at the game's rate (a follower's eased toward its leader's: `WgAI.leadOf`); its idle
+      // once it stops (a script's own group wins, `WgAI.loop`).
       // Only near the camera: farther off a walk is not seen, and each change is a new mesh.
       // A fighter the fight animates (92_wg_combat.js `anim`) and a body lying where it fell are left alone.
       const fights=typeof WgCombat==='object' && (A.combat || A.dead) && WgCombat.animates(A);
-      if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk); else W.still(A.key); }
+      if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk, W.leadOf(A)); else W.still(A.key, A); }
     }
   },
   /** An actor moved by its Lua script's controls, as OpenMW's character controller takes them:
@@ -1082,7 +1295,8 @@ const WgScripts={
   actorStep(A, dt, walk, run, W){
     // Every actor's fatigue comes back, and one at or under 0 is knocked out (92_wg_combat.js `tick`, r39.md 1).
     if(typeof WgCombat==='object' && !A.dead) WgCombat.tick(this, A, dt);
-    if(A.out) return;
+    // Knocked out, or paralyzed (93_wg_magic.js; r45_magic.md 2: its actions stop): it does nothing.
+    if(A.out || (typeof WgMagic==='object' && WgMagic.paralyzed(A))) return;
     if(A.combat){
       let foe=A.combat, fa=this.actorOf(foe);
       if(!fa || fa.dead || (foe.key && this.disabled.has(foe.key)) || (A.enemies && A.enemies.length>1)){
@@ -1153,18 +1367,15 @@ const WgScripts={
     switch(ai.kind){
       case 'travel': if(this.go(A, ai.goal, walk, 64, dt, false)) ai.done=true; break;
       case 'wander': {
-        // A wait, with the idle it chose playing out; then the next grid point in its range.
-        const own=W && W.own(A.key);
-        if(ai.wait>0 || (own && own.loops!==Infinity)){ ai.wait-=dt; A._state='waiting'; break; }
-        if(!ai.range){ ai.wait=4+Math.random()*4; if(W) W.idle(A.key, W.pickIdle(ai.idle)); break; }
-        if(!ai.goal) ai.goal=W? W.wanderPoint(ai.home, ai.range) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
-        A._state='walking';
-        if(this.go(A, ai.goal, walk, 32, dt, false)){
-          // At the point no idle is playing: roll for one (it stands while it plays); with none it walks on.
-          ai.goal=null;
-          const idle=W? W.pickIdle(ai.idle) : null;
-          if(idle){ ai.wait=2+Math.random()*4; W.idle(A.key, idle); }
+        // With no point to walk to, each AI tick (77_wg_ai.js `wanderTick`, r44_anim.md 2): an idle it chose plays out,
+        // else one roll for the next; none wins, it walks on to the next grid point in its range (with no range it
+        // stays and rolls again). No timer between them.
+        if(!ai.goal){
+          if((W? W.wanderTick(A, ai) : 'walk')!=='walk' || !ai.range){ A._state='waiting'; break; }
+          ai.goal=W? W.wanderPoint(ai.home, ai.range) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
         }
+        A._state='walking';
+        if(this.go(A, ai.goal, walk, 32, dt, false)) ai.goal=null;
         break;
       }
       case 'follow': case 'escort': {
@@ -1424,7 +1635,9 @@ const WgScripts={
    *  bones go back to the idle. `queued`: after what a script already plays on any of those
    *  bones has ended (playQueued; PlayGroup's flag 0), else at once. The group's length comes
    *  from the `.kf`; one the file does not have is reported and nothing changes. `by` names
-   *  the caller for the log. Returns the play, or null when it waits in the queue. */
+   *  the caller for the log. openmw.animation's options: `startKey` / `stopKey` (the stretch
+   *  between two of the group's text keys, lower case, `windowOf`) and `startPoint` (0 to 1:
+   *  how far into it the first loop starts). Returns the play, or null when it waits in the queue. */
   playAnim(key, group, loops, speed, by, opt){
     const o=opt||{}, mask=(o.mask|0)&15 || 15;
     let st=this.anims.get(key);
@@ -1434,7 +1647,8 @@ const WgScripts={
        again every frame. */
     const same=[0, 1, 2, 3].filter(i=>(mask>>i)&1).map(i=>st.slots[i]);
     if(!o.queued && same[0] && same.every(x=>x===same[0]) && same[0].group.toLowerCase()===String(group).toLowerCase() && same[0].mask===mask) return same[0];
-    const p={group:String(group), loops:loops==null? 0 : loops, speed:speed>0? speed : 1, mask, by:by||'animation', at:0, t0:0, ends:null, len:null, quiet:!!o.quiet, onLack:o.onLack||null, fixedAt:o.at};
+    const p={group:String(group), loops:loops==null? 0 : loops, speed:speed>0? speed : 1, mask, by:by||'animation', at:0, t0:0, ends:null, len:null, quiet:!!o.quiet, onLack:o.onLack||null, fixedAt:o.at,
+      startKey:o.startKey? String(o.startKey).toLowerCase() : null, stopKey:o.stopKey? String(o.stopKey).toLowerCase() : null, startPoint:Math.max(0, Math.min(1, +o.startPoint||0))};
     if(o.queued && st.slots.some((x, i)=>x && (mask>>i)&1)){
       // Queued once: a script asking every frame does not pile up a queue.
       const g=p.group.toLowerCase();
@@ -1474,9 +1688,41 @@ const WgScripts={
       p.group=String(g[0]); p.len=Math.max(0, (+g[2])-(+g[1]));
       p.keys=Array.isArray(g[4])? g[4] : [];   // its Sound / SoundGen text keys (91_wg_animsound.js)
       if(A && A.anim) A.anim.group=p.group;   // the file's spelling
-      if(isFinite(p.loops)) p.ends=p.t0+p.len*(p.loops+1)/p.speed*1000;
+      this.windowOf(key, p, model);
+      // startPoint: the clock the clip runs on set back, so the first loop starts that far in (and ends sooner).
+      if(p.startPoint>0) p.at=Math.round((p.at-p.startPoint*p.len/p.speed)*1000)/1000;
+      if(isFinite(p.loops)) p.ends=p.t0+p.len*(p.loops+1-p.startPoint)/p.speed*1000;
       this.redraw(p, key);
     });
+  },
+  /** openmw.animation's startKey / stopKey: the play's stretch of its group (`from`, `to`, seconds from the group's
+   *  start, and `len` the stretch's), by the group's text keys (OpenMW's `<group>: <key>`). The keys are read from the
+   *  actor's animation pool (18_cellpreview.js `WgAnimPool.keys`), so only an actor drawn from it plays the stretch;
+   *  anything else plays the whole group, said once a model and group. */
+  windowOf(key, p, model){
+    if(!p.startKey && !p.stopKey) return;
+    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(key);
+    const km=L && L.pool && typeof WgAnimPool==='object'? WgAnimPool.keys(L.base, p.group) : null;
+    const a=p.startKey? km && km.get(p.startKey) : 0, b=p.stopKey? km && km.get(p.stopKey) : p.len;
+    if(a!=null && b!=null && b>=a){ p.from=a; p.to=b; p.len=b-a; return; }
+    const said='window|'+model+'|'+p.group.toLowerCase();
+    if(this._logged.has(said)) return;
+    this._logged.add(said);
+    this.say('', 'skip', p.by+': '+p.group+' played whole on '+model+' ('+[p.startKey, p.stopKey].filter(Boolean).join(' to ')+
+      (km? ': no such text key' : ': its text keys are read only for an actor drawn from its animation pool')+')');
+  },
+  /** An adopted actor's slots set to what plays on it with each play's stretch (`windowOf`), crossfaded from what it
+   *  played by the rule for the group and its start key (78_wg_animblend.js: the label's first group is
+   *  `group:startkey`). False when the pool cannot (the caller swaps the mesh as for any play). */
+  setWindow(key, L){
+    const st=this.anims.get(key), spec=this.animSpec(key);
+    if(!st || !spec || typeof WgAnimPool!=='object') return false;
+    const sl=WgAnimPool.slots(spec);
+    if(!sl) return false;
+    const out=sl.map((x, i)=>{ const q=st.slots[i]; return q && q.from!=null? Object.assign({}, x, {from:q.from, to:q.to}) : x; });
+    const one=q=>q? String(q.group).replace(/[\/\\?&=,@*:]/g, '')+(q.startKey? ':'+q.startKey.replace(/[\/\\?&=,@*:]/g, '') : '')+'@'+q.at+(q.speed!==1? '*'+q.speed : '') : '';
+    const s=st.slots, label=(s[0] && s.every(q=>q===s[0]))? one(s[0]) : s.map(one).join(',');
+    return WgAnimPool.set(L, out, false, label);
   },
   /** A play off its bones (they go back to the idle), and whatever waited for them started. */
   endPlay(key, st, p){
@@ -1494,6 +1740,9 @@ const WgScripts={
     // A live actor (an actor while the Scripts run) has its own mesh swapped, alone and at once
     // (18_cellpreview.js `previewSwapActor`); the scene is drawn again only if that cannot be.
     if(key && typeof previewSwapActor==='function' && App._liveRefs && App._liveRefs.has(key)){
+      // A stretch of a group (openmw.animation's startKey / stopKey) on an actor drawn from its pool: set on its links.
+      const st=this.anims.get(key), L=App._liveRefs.get(key);
+      if(st && st.slots.some(q=>q && q.from!=null) && L && L.pool && this.setWindow(key, L)) return;
       const spec=this.animSpec(key);
       previewSwapActor(key, spec).then(ok=>{
         if(ok && p && p.by==='AI' && typeof WgAI==='object'){ const m=this.modelOfKey(key); if(m) WgAI.markBuilt(m, p.group, p.speed); }
@@ -1637,12 +1886,12 @@ const WgScripts={
   },
   /** PlaySound(3D): the record's file, at the object when it has one (heard from where the
    *  camera is), and remembered as playing until it ends (GetSoundPlaying). */
-  async sound(id, vol, at){
+  async sound(id, vol, at, pitch){
     const k=(at && at.key || 'player')+'|'+id.toLowerCase();
     this.playing.set(k, performance.now()+1000);   // until its length is known
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     const d=await this.rec(id); if(!d){ this.playing.delete(k); return; }
-    this.playAt(d, d.gain*Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k);
+    this.playAt(d, d.gain*Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k, pitch);
   },
   /** Say: the voice file at the speaker; SayDone is false until it ends. */
   async voice(path, at){
@@ -1659,15 +1908,16 @@ const WgScripts={
     const src=this._oneShots;
     if(src) for(const [k, list] of src) if(hit(k)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
   },
-  async playAt(d, gain, at, k){
-    const S=WgSound;
+  async playAt(d, gain, at, k, pitch){
+    const S=WgSound, rate=pitch>0? pitch : 1;
     try{
       const ac=S.audio(); S.placeGraph(ac);
       const buf=await S.playable(d);
-      this.playing.set(k, performance.now()+buf.duration*1000);
+      this.playing.set(k, performance.now()+buf.duration*1000/rate);
       if(!S.place.fx) return;
       const src=ac.createBufferSource(), g=ac.createGain();
       src.buffer=buf; g.gain.value=Math.min(1, gain);
+      if(rate!==1 && src.playbackRate) src.playbackRate.value=rate;
       let out=g;
       if(at && ac.createPanner){
         const pan=ac.createPanner(), o=(App._scene && App._scene.origin)||[0,0], p=this.posOf(at);
@@ -1706,11 +1956,16 @@ const WgScripts={
       src.onended=()=>{ if(P.music===m) P.music=null; };
     }catch(err){ this.say('', 'warn', 'StreamMusic '+path+' did not play: '+String(err && err.message || err)); }
   },
-  /** PlayLoopSound3D on an object: one loop a key and sound, at the object. */
-  async loop(t, id, vol, ctx){
-    if(!t || typeof WgSound!=='object' || !WgSound.place.on) return;
-    const k=t.key+'|'+id.toLowerCase();
+  /** PlayLoopSound3D on an object: one loop a key and sound, at the object. The game starts it only while the player is
+   *  closer than 2048 units to the object, asked again on every call (r43_script.md 2: a script calling it each frame
+   *  starts it once the player walks within range); once playing it plays on at any distance. */
+  async loop(t, id, vol, ctx, pitch){
+    if(!t) return;
+    const k=(t.player? 'player' : t.key)+'|'+id.toLowerCase();
     if(this.loops.has(k)) return;
+    const far=this.dist({player:true}, t);
+    if(!(far<2048)){ this.once(ctx.run.script, 'loopfar|'+k, 'do', 'PlayLoopSound3D '+id+': the player is '+Math.round(far)+' units away; the game starts it within 2048 (each call asks again)'); return; }
+    if(typeof WgSound!=='object' || !WgSound.place.on) return;
     this.loops.set(k, {t, pending:true});
     this.say(ctx.run.script, 'do', 'PlayLoopSound3D '+id);
     const d=await this.rec(id); const v=this.loops.get(k);
@@ -1722,6 +1977,7 @@ const WgScripts={
       const src=ac.createBufferSource(), g=ac.createGain(), pan=ac.createPanner();
       pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=Math.max(1, d.min||100); pan.maxDistance=Math.max(pan.refDistance+1, d.max||2000); pan.rolloffFactor=1;
       src.buffer=buf; src.loop=true; g.gain.value=Math.min(1, d.gain*vol);
+      if(pitch>0 && pitch!==1 && src.playbackRate) src.playbackRate.value=pitch;
       src.connect(g).connect(pan).connect(S.place.fx); src.start();
       Object.assign(v, {src, g, pan, pending:false, max:d.max||2000});
     }catch(_){ this.loops.delete(k); }
@@ -1790,6 +2046,7 @@ const WgScripts={
     try{ g=this.readSave(unpackTables(await Engine.bytes('dialogue_state_from_save',{path:String(p)}))); }
     catch(e){ toast(String(e.message||e),'err',6000); return null; }
     const S=this.state;
+    if(+g.level>0) S.pcLevel=+g.level|0;   // GetLevel on the player
     for(const x of g.globals||[]) S.globals.set(x.name.toLowerCase(), {name:x.name, kind:x.kind, v:x.value});
     S.journal.clear();
     for(const [q, i] of g.journal||[]) S.journal.set(String(q).toLowerCase(), i);
@@ -1865,7 +2122,8 @@ const WgScripts={
       for(const B of onto){
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
         // Burden and Drain Strength: resisted by Resist Magicka (r31.md); Feather and Fortify: never.
-        const res=(e===7 || e===17)? Math.min(B.move.resistMagicka||0, 100) : 0;
+        // A script's SetResistMagicka / ModResistMagicka count as well (the same slot, `famSet`).
+        const res=(e===7 || e===17)? Math.min((B.move.resistMagicka||0)+((B._ss && +B._ss[2])||0), 100) : 0;
         const v=m*(1-res/100), say=(Math.round(v*10)/10)+(res? ' ('+m+', '+res+'% resisted)' : '');
         if(v<=0){ r.parts.push((e===7? 'Burden' : 'Drain Strength')+' resisted'); continue; }
         r.left=Math.max(r.left, dur);
@@ -2049,7 +2307,7 @@ const WgScripts={
     const named=b.named.player? 'the player' : b.named.id, sp=b.spec;
     if(end.hit){
       const hit=end.hit, A=this.actorOf(hit, true), who=hit.player? 'the player' : hit.id;
-      A.active=A.active||new Map(); A.active.set(b.k, performance.now()+10000);
+      this.inForceAdd(A, b.k, 2); this.standIn(A, b.k);
       this.flash(hit);
       const what=this.castSpell(b.caster, hit, b.k, 'bolt', b.cast);
       if(typeof WgCombat==='object') WgCombat.boltHit(this, b, hit);
@@ -2134,6 +2392,8 @@ const WgScripts={
   /** The spells in force count down by the Preview's clock (frames, so a pause stops them) and come off at 0. */
   spellsFrame(dt){
     for(const A of this.actors.values()){
+      // The effects in force for GetEffect and GetSpellEffects (`inForceAdd`), on the same clock.
+      if(A.on && A.on.length){ for(const x of A.on) x.left-=dt; A.on=A.on.filter(x=>x.left>0); }
       if(!A.fx || !A.fx.size) continue;
       for(const [k, f] of A.fx){
         f.left-=dt;
@@ -2176,9 +2436,17 @@ const WgScripts={
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
     for(const [row,b,f,st,rm] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st,rm|0];
     // Resistances by slot (cs-ghidra/r40_combat.md 1): the abilities' part and the worn enchantments' part.
-    for(const [row, slot, ab, en] of tb.actor_resists||[]) if(rows[row] && slot<13){
-      const r=rows[row]; (r.resist=r.resist||new Array(13).fill(0))[slot]=ab|0; (r.resistEn=r.resistEn||new Array(13).fill(0))[slot]=en|0;
+    // Every effect slot (0-23; r40_combat.md 1.1), not only the resistances: Fortify Attack, Sanctuary, Chameleon and the rest.
+    for(const [row, slot, ab, en] of tb.actor_resists||[]) if(rows[row] && slot<24){
+      const r=rows[row]; (r.resist=r.resist||new Array(24).fill(0))[slot]=ab|0; (r.resistEn=r.resistEn||new Array(24).fill(0))[slot]=en|0;
     }
+    // The level (NPDT; an auto-calculated NPC's too) and the spells in force from the start: an NPC's own and its race's
+    // abilities, blights, diseases and curses, a creature's own (SPEL types 1-4: r40_combat.md 1.2). Every spell's
+    // type and effects (effect, range, duration): `spellFx`.
+    for(const [row, lv] of tb.actor_level||[]) if(rows[row]) rows[row].level=lv|0;
+    for(const [row, k] of tb.actor_cspells||[]) if(rows[row]) (rows[row].cspells=rows[row].cspells||[]).push(String(k).toLowerCase());
+    const spellFx={};
+    for(const [k, kind, e, range, dur] of tb.spell_fx||[]) (spellFx[k]=spellFx[k]||{kind, list:[]}).list.push([e, range, dur]);
     // The abilities among them (by row) and every ability's own sums, for AddSpell / RemoveSpell (`abilityChange`).
     for(const [row,k] of tb.actor_abils||[]) if(rows[row]) (rows[row].abils=rows[row].abils||[]).push(k);
     const abilityConsts={};
@@ -2212,8 +2480,10 @@ const WgScripts={
     for(const [k, kind, cost, flags] of tb.spells||[]) spellDefs[k]={kind, cost, flags, effects:[]};
     for(const [k, e, attr, range, area, dur, lo, hi] of tb.spell_all||[]) if(spellDefs[k]) spellDefs[k].effects.push([e, attr, range, area, dur, lo, hi]);
     for(const [e, school, flags, base, speed] of tb.mgef_info||[]) mgefInfo[e]={school, flags, base:+base||0, speed:+speed||1};
-    return {objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo};
+    // The magic effects' data (93_wg_magic.js): beast races, own afflictions, the Summon and Bound GMSTs' records.
+    const magic=typeof WgMagic==='object'? WgMagic.readTables(tb, rows) : null;
+    return {magic, objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo, spellFx};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -2244,6 +2514,8 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.weapons||{})) this.weapons.set(id, x);
     for(const [id, x] of Object.entries(got.spellDefs||{})) this.spellDefs.set(id, x);
     for(const [id, x] of Object.entries(got.mgefInfo||{})) this.mgefInfo.set(+id, x);
+    if(got.magic && typeof WgMagic==='object') WgMagic.learn(got.magic);
+    for(const [id, x] of Object.entries(got.spellFx||{})) this.spellFx.set(id, x);
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -2462,8 +2734,8 @@ const WgScripts={
     if(rebuild) App._scene=null;
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
-    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.pcLevel=0; this._logged.clear(); this.log=[];
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }
@@ -2495,6 +2767,9 @@ const WgScripts={
       '<div class="orisec">Which scripts run</div><div id="wgScrWhich"></div>'+
       '<div class="orisec">The player</div><div id="wgScrPlayer"></div>'+
       '<div class="orisec">Actors</div><div id="wgScrActors" class="hint"></div>'+
+      '<div class="orisec">Lua console <span class="hint" id="wgScrConMode"></span></div>'+
+      '<div id="wgScrConOut" style="max-height:140px;overflow:auto;font-family:var(--mono);font-size:11px;background:rgba(0,0,0,0.35);padding:2px 4px"></div>'+
+      '<input class="fld" id="wgScrCon" placeholder="OpenMW\'s Lua console: luap, luag or luas, then Lua; exit() to leave" title="What OpenMW\'s console takes, sent to the player scripts\' onConsoleCommand (OpenMW\'s console/player.lua when the built-ins run). Up and Down recall what was typed." style="width:100%;font-family:var(--mono)">'+
       '<div class="orisec">What they did <button class="btn dim sm" id="wgScrClear">Clear</button></div><div id="wgScrLog" style="max-height:220px;overflow:auto;font-family:var(--mono);font-size:11px"></div></div>';
     if(typeof WgUI==='object' && WgUI.mount) WgUI.mount(d); else ($('#vpwrap')||document.body).appendChild(d);
     this._el=d;
@@ -2503,6 +2778,14 @@ const WgScripts={
     d.querySelector('#wgScrStep').onclick=()=>{ this.frame(1/30); this.drawLive(); };
     d.querySelector('#wgScrReset').onclick=()=>{ this.reset(false); this.gather().then(()=>this.startLua()); };
     d.querySelector('#wgScrClear').onclick=()=>{ this.log=[]; this.drawLog(); };
+    // The Lua console: Enter sends the line (74_wg_lua.js `consoleSend`); Up and Down go through what was sent.
+    const con=d.querySelector('#wgScrCon'), hist=[]; let at=0;
+    con.onkeydown=e=>{
+      if(e.key==='Enter'){ const v=con.value; if(typeof WgLua==='object') WgLua.consoleSend(v); if(v.trim()) hist.push(v); at=hist.length; con.value=''; e.preventDefault(); }
+      else if(e.key==='ArrowUp' && hist.length){ at=Math.max(0, at-1); con.value=hist[at]; e.preventDefault(); }
+      else if(e.key==='ArrowDown' && hist.length){ at=Math.min(hist.length, at+1); con.value=hist[at]||''; e.preventDefault(); }
+    };
+    if(typeof WgLua==='object' && WgLua.conDraw) WgLua.conDraw();
     this.drawWhich();
     // Ctrl+click on an object activates it (OnActivate is true for its script's next frame).
     const R=App.R;
@@ -2653,8 +2936,8 @@ const WgScripts={
     h.push(row('Fight on sight',wgEl('label',{title:'An actor whose fight score reaches 100 against the player (the camera) within 7168 units starts combat, as Morrowind.exe does. Off by default: a mod that sets Fight high makes a town hostile.'},wgEl('input',{type:'checkbox',id:'wgScrFightNear',checked:typeof WgAI==='object' && WgAI.fightNear}),' by proximity')));
     h.push(row('Head tracking',wgEl('label',{title:'Actors turn their heads to the nearest other actor or the camera within 400 units (200 in a room), in front of them, as Morrowind.exe does.'},wgEl('input',{type:'checkbox',id:'wgScrHeadTrack',checked:typeof WgAI==='object' && WgAI.headTrack}),' look at the nearest')));
     // The Preview has no player effects: two switches stand in for them in the game's greeting and fight tests (77_wg_ai.js `playerUnseen`).
-    h.push(row('Player invisible',wgEl('label',{title:'Test switch: the player has Invisibility. Models the game\'s greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. The Preview has no player effects.'},wgEl('input',{type:'checkbox',id:'wgScrPInvis',checked:typeof WgAI==='object' && WgAI.playerInvisible}),' Invisibility on')));
-    h.push(row('Player Chameleon %',wgEl('input',{class:'fld',type:'number',id:'wgScrPCham',min:'0',max:'100',step:'1',value:typeof WgAI==='object'? WgAI.playerChameleon : 0,style:'width:60px',title:'Test switch: the player\'s Chameleon magnitude, 0 to 100. Models the game\'s greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. The Preview has no player effects.'})));
+    h.push(row('Player invisible',wgEl('label',{title:'Test switch: the player has Invisibility. Models the game\'s greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player\'s own effects count too.'},wgEl('input',{type:'checkbox',id:'wgScrPInvis',checked:typeof WgAI==='object' && WgAI.playerInvisible}),' Invisibility on')));
+    h.push(row('Player Chameleon %',wgEl('input',{class:'fld',type:'number',id:'wgScrPCham',min:'0',max:'100',step:'1',value:typeof WgAI==='object'? WgAI.playerChameleon : 0,style:'width:60px',title:'Test switch: the player\'s Chameleon magnitude, 0 to 100. Models the game\'s greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player\'s own effects count too.'})));
     if(this.topics.size) h.push(row('Topics added',wgEl('span',{class:'hint'},[...this.topics].join(', '))));
     wgSet(box, h);
     this.drawPlayer();
@@ -2777,3 +3060,13 @@ const WgScripts={
     wgSet(box, this.log.slice(-200).reverse().map(l=>wgEl('div',{style:col[l.kind]||''},l.script+': '+l.text,l.n>1? [' ',wgEl('span',{class:'hint'},'×'+l.n)] : null)));
   },
 };
+/* The 177 Get / Set / Mod functions of the attribute, skill and effect-slot families (r43_script.md 3), named in the
+   language's tables: `FAMILY` gives each its kind, slot and form (`famGet`, `famSet`). */
+WgScripts.FAMILY=Object.create(null);
+for(const [kind, list] of [['attr', WgScripts.ATTRS], ['skill', WgScripts.SKILLS], ['slot', WgScripts.SLOTS]]){
+  list.forEach((n, i)=>{
+    for(const op of ['get', 'set', 'mod']) WgScripts.FAMILY[op+n]={kind, i, op};
+    WgScripts.EXPR['get'+n]=0; WgScripts.STMT['set'+n]=1; WgScripts.STMT['mod'+n]=1;
+  });
+}
+WgScripts.STMT.setlevel=1;

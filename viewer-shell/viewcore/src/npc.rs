@@ -687,10 +687,29 @@ fn part_file(vfs: &Vfs, model: &str) -> std::sync::Arc<Option<Vec<DrawPart>>> {
     cached(&PART_FILES, key, || load(vfs, model).and_then(|b| nif::read_parts_skinned(&b)))
 }
 
+/// Whether an NPC is of a beast race: its race's RADT flag 2 (Argonian and Khajiit in Morrowind.esm). An unknown
+/// race is not.
+fn is_beast(t: &NpcTables, npc: &NpcDef) -> bool {
+    t.races.get(&npc.race.to_ascii_lowercase()).map(|r| r.beast).unwrap_or(false)
+}
+
+/// The animation file an NPC stands on, in the game's order (PickNpcAnimationFileName 0x4d5df0,
+/// cs-ghidra/r44_anim.md 3b): the record's own model when it names one, else a beast race's
+/// `base_animKnA.nif`, else `base_anim.nif` or, for a woman, `base_anim_female.nif` (the names the
+/// settings give, [`crate::models::Models::skeleton`]). The game puts a woman's file over the man's
+/// (groups hers lacks come from his); here her file is read alone.
+fn anim_file(t: &NpcTables, npc: &NpcDef, beast: bool) -> String {
+    if !npc.model.is_empty() {
+        npc.model.clone()
+    } else {
+        t.models.skeleton(beast, npc.female).to_string()
+    }
+}
+
 /// The skeleton an NPC stands on, with the idle bound when there is one, read once per
 /// skeleton file and `.kf` pair.
 fn skeleton(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&str>) -> Option<std::sync::Arc<Option<(nif::Skeleton, Option<[Option<(f32, f32)>; 4]>)>>> {
-    let base = if !npc.model.is_empty() { npc.model.clone() } else { t.models.skeleton(beast, npc.female).to_string() };
+    let base = anim_file(t, npc, beast);
     let twin = crate::world::x_twin(vfs, &base);
     let file = twin.clone().unwrap_or_else(|| base.clone());
     let kf_of = |p: &str| p.rfind('.').map(|d| format!("{}.kf", &p[..d])).unwrap_or_default();
@@ -709,7 +728,7 @@ fn skeleton(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&
 
 /// [`skeleton`], read from the files.
 fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Option<&str>) -> Option<(nif::Skeleton, Option<[Option<(f32, f32)>; 4]>)> {
-    let base = if !npc.model.is_empty() { npc.model.clone() } else { t.models.skeleton(beast, npc.female).to_string() };
+    let base = anim_file(t, npc, beast);
     let twin = crate::world::x_twin(vfs, &base);
     let file = twin.clone().unwrap_or_else(|| base.clone());
     let bytes = load(vfs, &file).or_else(|| load(vfs, &base))?;
@@ -910,7 +929,7 @@ fn sheath_of(model: &str) -> String {
 pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Assembled> {
     let npc = t.npcs.get(&id.to_ascii_lowercase())?;
     let race = t.races.get(&npc.race.to_ascii_lowercase());
-    let beast = race.map(|r| r.beast).unwrap_or(false);
+    let beast = is_beast(t, npc);
     let skel_read = skeleton(t, vfs, npc, beast, opts.group.as_deref())?;
     let (skel, windows) = skel_read.as_ref().as_ref()?;
     let skel: &nif::Skeleton = skel;
@@ -1084,6 +1103,31 @@ mod tests {
         cached(&FILES, old_key, || load(&old, "body.nif").unwrap());
         assert_eq!(cached(&FILES, new_key, || panic!("must be cached")).as_slice(), &[2]);
         assert_eq!(current.as_slice(), &[2]);
+    }
+
+    /* The animation file by race and sex, as PickNpcAnimationFileName has it (cs-ghidra/r44_anim.md 3b): a beast
+       race (RADT flag 2: Argonian, Khajiit) stands on base_animKnA whatever its sex; a record's own model comes first. */
+    #[test]
+    fn a_beast_race_stands_on_base_anim_kna() {
+        let rec = |subs: &[(&[u8; 4], Vec<u8>)]| subs.iter().flat_map(|(t, d)| sub(t, d)).collect::<Vec<u8>>();
+        let radt = |flags: i32| {
+            let mut d = vec![0u8; 140];
+            d[136..140].copy_from_slice(&flags.to_le_bytes());
+            d
+        };
+        let mut raw = NpcRaw::default();
+        collect(&mut raw, *b"RACE", &rec(&[(b"NAME", b"Argonian\0".to_vec()), (b"RADT", radt(3))]));
+        collect(&mut raw, *b"RACE", &rec(&[(b"NAME", b"Khajiit\0".to_vec()), (b"RADT", radt(3))]));
+        collect(&mut raw, *b"RACE", &rec(&[(b"NAME", b"Dark Elf\0".to_vec()), (b"RADT", radt(1))]));
+        let npc = |race: &str, female: bool, model: &str| NpcDef { race: race.into(), female, model: model.into(), ..Default::default() };
+        let t = &raw.tables;
+        let file = |n: &NpcDef| anim_file(t, n, is_beast(t, n)).to_ascii_lowercase();
+        assert!(is_beast(t, &npc("argonian", false, "")) && is_beast(t, &npc("KHAJIIT", true, "")) && !is_beast(t, &npc("Dark Elf", false, "")) && !is_beast(t, &npc("nobody", false, "")));
+        assert_eq!(file(&npc("Argonian", false, "")), "base_animkna.nif");
+        assert_eq!(file(&npc("Khajiit", true, "")), "base_animkna.nif");
+        assert_eq!(file(&npc("Dark Elf", false, "")), "base_anim.nif");
+        assert_eq!(file(&npc("Dark Elf", true, "")), "base_anim_female.nif");
+        assert_eq!(file(&npc("Argonian", false, "own\\anim.nif")), "own\\anim.nif");
     }
 
     /* What the auto-equip pass and the constant effects need (cs-ghidra/r27.md 2 and 5): an NPC's

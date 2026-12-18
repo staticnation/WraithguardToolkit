@@ -722,7 +722,7 @@ const CellMap={
     // 6. The loaded cell and its adjacent ring.
     const sel=App.cellSel;
     if(sel && sel.kind==='ext'){
-      const r=App.showAdjacent|0;
+      const r=(typeof adjacentRings==='function')? adjacentRings() : (App.showAdjacent|0);   // 'game': the 3x3 drawn
       const [rx,ry,rw,rh]=this.rect(sel.x,sel.y);
       if(r>0){
         const [ax,ay]=this.rect(sel.x-r,sel.y+r), [bx,by,bw,bh]=this.rect(sel.x+r,sel.y-r);

@@ -181,11 +181,12 @@ function listAssets(){
 }
 
 /** One cell's references for the Cell View, `{name, refCell, plugins, rows:[[key, id, tag,
- *  [x, y, z], plugin, owner]...]}` (`editor_cell_refs_bytes`). */
+ *  [x, y, z], plugin, owner, disabled]...]}` (`editor_cell_refs_bytes`); `disabled`: the
+ *  reference starts disabled (its ZNAM, the Construction Set's "Initially Disabled"). */
 function listCellRefs(cell){
   return listBytes('references of '+cell, 'editor_cell_refs_bytes', {cell},
     t=>({name:t.meta[0][0], refCell:t.meta[0][1], plugins:t.plugins.map(p=>p[0]),
-         rows:t.rows.map(r=>[r[0], r[1], r[2], [r[3], r[4], r[5]], r[6], r[7]])}));
+         rows:t.rows.map(r=>[r[0], r[1], r[2], [r[3], r[4], r[5]], r[6], r[7], !!(r[8]&1)])}));
 }
 
 /** Rotations as the game stores them (the Euler angles `refMatrix` reads), turned the
@@ -319,6 +320,7 @@ const WgEditor={
     document.title='Wraithguard - Editor';
     const b=$('#btnEditor'); if(b) b.classList.add('on');
     this.hookDrop();
+    this.fileDropArm();
     this.dock();
     WgUI.onEnter();
     // The program on its own: open the viewer's Editor on the install before the windows

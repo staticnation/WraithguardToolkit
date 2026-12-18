@@ -296,7 +296,8 @@
        {
         "t": "table",
         "a": {
-         "class": "edList edT"
+         "class": "edList edT",
+         "data-ldrop": "items"
         },
         "c": [
          {
@@ -1033,7 +1034,8 @@
              {
               "t": "table",
               "a": {
-               "class": "edList edT"
+               "class": "edList edT",
+               "data-ldrop": "items"
               },
               "c": [
                {

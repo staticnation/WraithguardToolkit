@@ -540,7 +540,7 @@ function boot(){
        they get 9 cells loaded." Through the select's own change, which reloads the cell. */
     { const b=$('#vpCellsReset'), sel=$('#pvAdjacent');
       if(b && sel){
-        const reset=()=>{ if(sel.value==='0') return; sel.value='0';   /* Wraithguard's default: this cell only */ sel.dispatchEvent(new Event('change',{bubbles:true})); };
+        const reset=()=>{ if(sel.value==='game') return; sel.value='game';   /* Wraithguard's default: the game's streaming (GameStream) */ sel.dispatchEvent(new Event('change',{bubbles:true})); };
         b.onclick=reset;
         b.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); reset(); } };
       } }
@@ -613,7 +613,8 @@ function boot(){
   { const e=$('#p_music'); if(e){ const f=()=>{ if(typeof WgSound==='object') WgSound.placeMusic(e.checked); }; e.onchange=f; f(); } }
   { const e=$('#p_sndscripts'); if(e){ const f=()=>{ if(typeof WgSound==='object') WgSound.placeScripts(e.checked); }; e.onchange=f; f(); } }
   lightSlider('#p_caust','#p_caustV',v=>{ if(App.R) App.R.opts.caustics=v; });
-  { const e=$('#p_weather'); if(e){ const f=()=>{ if(typeof Sky==='object'){ Sky.weather=e.value||'Clear'; } if(App.R){ App.R.opts.weather=e.value||'Clear'; App.R.dirty=true; } if(typeof Sky==='object' && Sky.showSources) Sky.showSources(); if(typeof npcNightRefresh==='function' && App.hour!=null) npcNightRefresh(); }; e.onchange=f; e.oninput=f; f(); } }   // Wraithguard: the weathers
+  { const e=$('#p_weather'); if(e){ const f=()=>{ if(typeof Sky==='object'){ if(Sky.pick) Sky.pick(e.value||'Clear'); else Sky.weather=e.value||'Clear'; } if(App.R){ App.R.opts.weather=(typeof Sky==='object' && Sky.weather)||e.value||'Clear'; App.R.dirty=true; } if(typeof Sky==='object' && Sky.showSources) Sky.showSources(); if(typeof npcNightRefresh==='function' && App.hour!=null) npcNightRefresh(); }; e.onchange=f; e.oninput=f; f(); } }   // Wraithguard: the weathers (with "Weather changes" on, the player's region's: 25_sky.js `pick`)
+  { const e=$('#p_wsim'); if(e){ const f=()=>{ if(typeof Sky==='object' && Sky.setSimulate) Sky.setSimulate(e.checked); if(App.R) App.R.dirty=true; }; e.onchange=f; f(); } }   // Wraithguard: the game's weather rules (25_sky.js)
   { const e=$('#p_wdepth'); if(e){ const f=()=>{ if(App.R){ App.R.opts.waterDepth=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }   // Wonders of Water
   { const e=$('#p_wblur'); if(e){ const f=()=>{ if(App.R){ App.R.opts.reflBlur=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }
   /* Round 17h, Robin: "Add a reset fog to install density button by the fog density

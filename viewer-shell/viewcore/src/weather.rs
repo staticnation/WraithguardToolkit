@@ -15,24 +15,97 @@ pub fn atmosphere_json(order_file: &std::path::Path, vfs: &crate::vfs::Vfs, layo
 pub fn atmosphere_json_with(order_file: &std::path::Path, vfs: &crate::vfs::Vfs, layout: &crate::layout::Layout, weathers: &[&str]) -> String {
     let ini = gardenfell_bytes::openmwcfg::order_text(order_file);
     format!(
-        "{{\"ini\":{},\"adjuster\":{},\"mge\":{},\"renderer\":{},\"wondersOfWater\":{}}}",
+        "{{\"ini\":{},\"adjuster\":{},\"mge\":{},\"renderer\":{},\"wondersOfWater\":{},\"records\":{}}}",
         with_extra_timing(ini_json_with(&ini, weathers), &ini, weathers),
         adjuster_json(vfs),
         mge_json_with(layout, weathers),
         crate::renderer::renderer_json(layout, &ini),
-        wonders_json(vfs, layout)
+        wonders_json(vfs, layout),
+        records_json(&ini, weathers)
     )
 }
 
 /// The `[Weather]` keys the page's `timing` reads that Gardenfell's `ini_json_with` does not
 /// send: (JSON name, ini key). Sent only when the ini has a numeric value; absent means the
 /// page's own defaults (1.0 and 0.8, r20).
-const EXTRA_TIMING: [(&str, &str); 3] = [
+const EXTRA_TIMING: [(&str, &str); 5] = [
     ("fogDepthChangeSpeed", "Fog Depth Change Speed"),
     ("sunGlareFaderMax", "Sun Glare Fader Max"),
     // Degrees (r27 item 3); the page's default is 15.
     ("sunGlareFaderAngleMax", "Sun Glare Fader Angle Max"),
+    // The weather timer (cs-ghidra/r43_sky.md 1; the game's code default 12) and the rain's
+    // fall (r43 4; code default 300).
+    ("hoursBetweenWeatherChanges", "Hours Between Weather Changes"),
+    ("precipGravity", "Precip Gravity"),
 ];
+
+/// The weather records' keys the game reads per weather that Gardenfell's reader does not
+/// send (cs-ghidra/r43_sky.md 1 and 4): (JSON name, the key after `Weather_<name>_`).
+const WEATHER_KEYS: [(&str, &str); 12] = [
+    ("transitionDelta", "Transition_Delta"),
+    ("windSpeed", "Wind_Speed"),
+    ("rainThreshold", "Rain_Threshold"),
+    ("maxRaindrops", "Max_Raindrops"),
+    ("rainDiameter", "Rain_Diameter"),
+    ("rainHeightMin", "Rain_Height_Min"),
+    ("rainHeightMax", "Rain_Height_Max"),
+    ("rainEntranceSpeed", "Rain_Entrance_Speed"),
+    ("thunderFrequency", "Thunder_Frequency"),
+    ("thunderThreshold", "Thunder_Threshold"),
+    ("flashDecrement", "Flash_Decrement"),
+    ("stormThreshold", "Storm_Threshold"),
+];
+
+/// The `[Moons]` keys the game reads for each moon (r43 3, LoadMoonsFromIni 0x43ce50): (JSON
+/// name, the key after `Moons_<Masser|Secunda>_`).
+const MOON_KEYS: [(&str, &str); 11] = [
+    ("size", "Size"),
+    ("fadeInStart", "Fade_In_Start"),
+    ("fadeInFinish", "Fade_In_Finish"),
+    ("fadeOutStart", "Fade_Out_Start"),
+    ("fadeOutFinish", "Fade_Out_Finish"),
+    ("axisOffset", "Axis_Offset"),
+    ("speed", "Speed"),
+    ("dailyIncrement", "Daily_Increment"),
+    ("fadeStartAngle", "Fade_Start_Angle"),
+    ("fadeEndAngle", "Fade_End_Angle"),
+    ("earlyFadeAngle", "Moon_Shadow_Early_Fade_Angle"),
+];
+
+/// The settings as OpenMW's fallback keys, lowercased, the last of a key winning: an
+/// openmw.cfg's `fallback=` lines, or Morrowind.ini's sections spelled that way.
+fn fallback_map(text: &str) -> std::collections::HashMap<String, String> {
+    let lines: Vec<(String, String)> = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("fallback=")?.split_once(',').map(|(k, v)| (k.trim().to_string(), v.trim().to_string())))
+        .collect();
+    let pairs = if lines.is_empty() { ini_fallbacks(text) } else { lines };
+    pairs.into_iter().map(|(k, v)| (k.to_ascii_lowercase(), v)).collect()
+}
+
+/// Each weather's extra keys and the two moons', only those the ini (or openmw.cfg) has as
+/// numbers: `{"weathers":{"Rain":{"transitionDelta":0.015,...}},"moons":{"masser":{...},
+/// "secunda":{...}}}`. Absent means the page's code defaults (r43).
+pub fn records_json(text: &str, weathers: &[&str]) -> String {
+    let f = fallback_map(text);
+    let get = |k: &str| f.get(&k.to_ascii_lowercase()).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite());
+    let block = |prefix: &str, keys: &[(&str, &str)]| -> String {
+        keys.iter()
+            .filter_map(|(name, key)| get(&format!("{prefix}_{key}")).map(|v| format!("\"{name}\":{v}")))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let ws: Vec<String> = weathers
+        .iter()
+        .map(|w| format!("\"{w}\":{{{}}}", block(&format!("Weather_{w}"), &WEATHER_KEYS)))
+        .collect();
+    format!(
+        "{{\"weathers\":{{{}}},\"moons\":{{\"masser\":{{{}}},\"secunda\":{{{}}}}}}}",
+        ws.join(","),
+        block("Moons_Masser", &MOON_KEYS),
+        block("Moons_Secunda", &MOON_KEYS)
+    )
+}
 
 /// "r,g,b" (0-255 each, spaces allowed) as the JSON array the page reads; None unless all
 /// three parse. The ini's `Sun Glare Fader Color` (r27 item 3).
@@ -182,6 +255,29 @@ mod tests {
         let t = timing_of("openmw.cfg", "fallback=Weather_Sun_Glare_Fader_Color,10,20,30\nfallback=Weather_Sun_Glare_Fader_Angle_Max,12.5\n");
         assert_eq!(t.get("sunGlareFaderAngleMax").and_then(|v| v.as_f64()), Some(12.5));
         assert!(t.get("sunGlareFaderColor").is_some());
+    }
+
+    #[test]
+    fn weather_records_and_moons_come_from_the_ini_or_openmw_cfg() {
+        let ini = "[Weather]\r\nHours Between Weather Changes=20\r\nPrecip Gravity=575\r\n[Weather Rain]\r\nTransition Delta=.015\r\nMax Raindrops=450\r\nRain Threshold=0.6\r\nWind Speed=.3\r\n[Weather Thunderstorm]\r\nThunder Frequency=.4\r\nFlash Decrement=4\r\n[Moons]\r\nMasser Size=94\r\nMasser Moon Shadow Early Fade Angle=0.5\r\nSecunda Axis Offset=50\r\n";
+        let t = timing_of("Morrowind.ini", ini);
+        assert_eq!(t.get("hoursBetweenWeatherChanges").and_then(|v| v.as_f64()), Some(20.0));
+        assert_eq!(t.get("precipGravity").and_then(|v| v.as_f64()), Some(575.0));
+        let r = crate::json::parse(&super::records_json(ini, &super::ALL_WEATHERS)).unwrap();
+        let w = |n: &str, k: &str| r.get("weathers").unwrap().get(n).unwrap().get(k).and_then(|v| v.as_f64());
+        assert_eq!(w("Rain", "maxRaindrops"), Some(450.0));
+        assert!((w("Rain", "transitionDelta").unwrap() - 0.015).abs() < 1e-6);
+        assert_eq!(w("Thunderstorm", "flashDecrement"), Some(4.0));
+        assert_eq!(w("Clear", "transitionDelta"), None, "absent keys are left out");
+        let m = |n: &str, k: &str| r.get("moons").unwrap().get(n).unwrap().get(k).and_then(|v| v.as_f64());
+        assert_eq!(m("masser", "size"), Some(94.0));
+        assert_eq!(m("masser", "earlyFadeAngle"), Some(0.5));
+        assert_eq!(m("secunda", "axisOffset"), Some(50.0));
+        let cfg = "fallback=Weather_Blizzard_Transition_Delta,0.03\nfallback=Moons_Secunda_Speed,1.2\nfallback=Weather_Rain_Max_Raindrops,lots\n";
+        let r = crate::json::parse(&super::records_json(cfg, &super::ALL_WEATHERS)).unwrap();
+        assert!((r.get("weathers").unwrap().get("Blizzard").unwrap().get("transitionDelta").unwrap().as_f64().unwrap() - 0.03).abs() < 1e-6);
+        assert!(r.get("weathers").unwrap().get("Rain").unwrap().get("maxRaindrops").is_none(), "not a number");
+        assert!((r.get("moons").unwrap().get("secunda").unwrap().get("speed").unwrap().as_f64().unwrap() - 1.2).abs() < 1e-6);
     }
 
     #[test]

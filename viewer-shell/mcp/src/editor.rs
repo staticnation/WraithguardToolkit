@@ -34,7 +34,25 @@ struct Open {
     setup: String,
     journal: Option<PathBuf>,
     loaded: Arc<Loaded>,
+    /// The plugin being edited (the queue's `active`; empty: none), read last.
+    active: String,
     links: Arc<Links>,
+}
+
+/// The plugin the queue is for (`editActive`; empty: a new patch), as `links` asks it.
+fn active_of(links: &Links) -> String {
+    links.call("editActive", "{}").ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v["active"].as_str().map(str::to_string)).unwrap_or_default()
+}
+
+/// The load order with `active` read last (the program's `withActiveLast`, the Construction Set's
+/// active file): a record is then edited as that plugin has it, whatever loads after it in the
+/// game. Unchanged when `active` is empty or not one of them.
+fn with_active_last(mut plugins: Vec<(String, PathBuf)>, active: &str) -> Vec<(String, PathBuf)> {
+    if let Some(at) = plugins.iter().position(|(n, _)| !active.is_empty() && n.eq_ignore_ascii_case(active)) {
+        let mine = plugins.remove(at);
+        plugins.push(mine);
+    }
+    plugins
 }
 
 static EDITOR: Mutex<Option<Open>> = Mutex::new(None);
@@ -45,12 +63,22 @@ static EDITOR: Mutex<Option<Open>> = Mutex::new(None);
 pub(crate) fn links(config: &Config) -> Result<Arc<Links>, String> {
     let loaded = engine::load(config)?;
     let mut slot = EDITOR.lock().map_err(|_| "the Editor is poisoned")?;
-    if let Some(o) = slot.as_ref().filter(|o| o.setup == config.setup && o.journal == config.journal && Arc::ptr_eq(&o.loaded, &loaded)) {
-        return Ok(o.links.clone());
+    // The plugin being edited, as the journal has it now (the program may have chosen another).
+    let mut active = String::new();
+    if let Some(o) = slot.as_ref().filter(|o| o.setup == config.setup && o.journal == config.journal) {
+        active = active_of(&o.links);
+        if Arc::ptr_eq(&o.loaded, &loaded) && active.eq_ignore_ascii_case(&o.active) {
+            return Ok(o.links.clone());
+        }
+    } else if let Some(j) = config.journal.as_deref() {
+        let mut q = editcore::queue::PatchQueue::new();
+        q.restore(j);
+        active = q.active;
     }
     // The plugins' text in the install's code page (`encoding=`; none: Windows-1252).
     editcore::plugin::set_code_page(loaded.cfg.encoding.as_deref().unwrap_or(""));
     let plugins: Vec<(String, PathBuf)> = loaded.cfg.plugins().into_iter().filter_map(|n| loaded.index.find(&n).map(|p| (n, p.to_path_buf()))).collect();
+    let plugins = with_active_last(plugins, &active);
     let folders: Vec<String> = loaded.cfg.data.iter().rev().filter(|d| d.is_dir()).map(|d| d.to_string_lossy().into_owned()).collect();
     let mut links = Links::open(plugins, config.journal.clone()).with_setup(folders, None, None);
     // As the program opens its Editor: the Use Report's index and the records read kept beside
@@ -58,8 +86,16 @@ pub(crate) fn links(config: &Config) -> Result<Arc<Links>, String> {
     if let Some(dir) = config.journal.as_deref().and_then(std::path::Path::parent) {
         links = links.with_use_index(dir.join(USE_INDEX_FILE)).with_record_cache(dir.join(RECORD_CACHE_FILE));
     }
+    // The journal keeps the plugin only while the queue holds something (an empty queue removes
+    // the file), and without one the queue is this server's memory: the choice is kept here, as
+    // the program's page keeps its own, and given to the Editor opened again. A queue the journal
+    // holds for another plugin wins (`editActive` only says it differs).
+    if !active.is_empty() && active_of(&links).is_empty() {
+        let _ = links.call("editActive", &json!({"name": active}).to_string());
+        active = active_of(&links);
+    }
     let links = Arc::new(links);
-    *slot = Some(Open { setup: config.setup.clone(), journal: config.journal.clone(), loaded, links: links.clone() });
+    *slot = Some(Open { setup: config.setup.clone(), journal: config.journal.clone(), loaded, active, links: links.clone() });
     Ok(links)
 }
 
@@ -67,6 +103,14 @@ pub(crate) fn links(config: &Config) -> Result<Arc<Links>, String> {
 pub(crate) fn call(config: &Config, name: &str, body: &Value) -> Result<Value, String> {
     let text = links(config)?.call(name, &body.to_string())?;
     Ok(serde_json::from_str(&text).unwrap_or(Value::String(text)))
+}
+
+/// One record `editSetMany` refused, as `id: why` (it answers `{id, error}`).
+fn failure(v: &Value) -> String {
+    match (v["id"].as_str(), v["error"].as_str()) {
+        (Some(id), Some(e)) => format!("{id}: {e}"),
+        _ => text(v),
+    }
 }
 
 fn text(v: &Value) -> String {
@@ -238,6 +282,12 @@ pub struct Change {
 }
 
 #[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct NewObjectKey {
+    pub cell: String,
+    pub uid: String,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Pending {
     pub tag: String,
     pub record_type: String,
@@ -247,6 +297,9 @@ pub struct Pending {
     /// A record the patch makes: `blank`, or the plugin its copy came from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub made: Option<String>,
+    /// A new object the queue places: its cell and uid, which edit_new_object takes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_object: Option<NewObjectKey>,
     /// How many fields it changes.
     pub change_count: usize,
     /// The changes (cut at 100).
@@ -271,6 +324,7 @@ pub(crate) fn pending(config: &Config) -> Result<(Vec<Pending>, Value), String> 
                     s if s.is_empty() => "blank".to_string(),
                     s => format!("copy from {s}"),
                 }),
+                new_object: r["new"].is_object().then(|| NewObjectKey { cell: text(&r["new"]["cell"]), uid: text(&r["new"]["uid"]) }),
                 change_count: changes.len(),
                 changes: changes.into_iter().take(CHANGES_CAP).collect(),
             }
@@ -429,9 +483,17 @@ pub fn queue_edit(config: &Config, ids: &[String], record_tag: Option<&str>, pat
                 Edit::Mul(by) => (body["op"], body["by"]) = (json!("mul"), json!(by)),
             }
             let v = call(config, "editSetMany", &body)?;
-            let missing = v["missing"].as_array().into_iter().flatten().map(text).collect();
-            let failed = v["failed"].as_array().into_iter().flatten().map(text).collect();
-            queued(config, v["changed"].as_u64().unwrap_or(0) as usize, missing, failed, None, &ids)
+            let missing: Vec<String> = v["missing"].as_array().into_iter().flatten().map(text).collect();
+            let failed: Vec<String> = v["failed"].as_array().into_iter().flatten().map(failure).collect();
+            let changed = v["changed"].as_u64().unwrap_or(0) as usize;
+            // Every record refused (a field none of them has, say): the call failed, and says why,
+            // rather than answering "changed 0".
+            if changed == 0 && !failed.is_empty() && failed.len() + missing.len() >= ids.len() {
+                let mut why = failed;
+                why.extend(missing.iter().map(|m| format!("{m}: no record of this type has this id")));
+                return Err(format!("nothing was queued: {}", why.join("; ")));
+            }
+            queued(config, changed, missing, failed, None, &ids)
         }
     }
 }
@@ -675,19 +737,26 @@ pub fn reference_view(config: &Config, cell: &str, origin: &str, refr: i64) -> R
     Ok(ref_view(&call(config, "editRef", &ref_body(cell, origin, refr))?))
 }
 
+/// A placed object's field as the Editor names it, or the refusal that lists them: checked before
+/// a change is queued or taken back, so a wrong name is never a change that silently did nothing.
+/// `position` is taken for `translation`, the name `cell_references` gives the object's place.
+fn ref_field(f: &str) -> Result<&'static str, String> {
+    let want = if f.eq_ignore_ascii_case("position") { "translation" } else { f };
+    editcore::places::REF_FIELDS.iter().copied().find(|n| n.eq_ignore_ascii_case(want)).ok_or_else(|| {
+        format!("{f} is not a field of a placed object the patch changes: {} (position is taken for translation)", editcore::places::REF_FIELDS.join(", "))
+    })
+}
+
 /// A change to one field of a placed object queued (`editRefSet`; a value equal to the standing
 /// one drops the change), or with no value the queued change taken back (`editRefRevert`; no
 /// field: all of them). Into the queue only.
 pub fn queue_reference_edit(config: &Config, cell: &str, origin: &str, refr: i64, field: Option<&str>, value: Option<Value>) -> Result<RefView, String> {
     crate::write::may_write(config)?;
     let mut body = ref_body(cell, origin, refr);
-    let field = field.map(str::trim).filter(|f| !f.is_empty());
+    let field = field.map(str::trim).filter(|f| !f.is_empty()).map(ref_field).transpose()?;
     match value {
         Some(v) => {
             let f = field.ok_or("a value needs its field")?;
-            if !editcore::places::REF_FIELDS.contains(&f) {
-                return Err(format!("{f} is not a field of a placed object the patch changes: {}", editcore::places::REF_FIELDS.join(", ")));
-            }
             body["path"] = json!(f);
             body["value"] = v;
             Ok(ref_view(&call(config, "editRefSet", &body)?))
@@ -712,6 +781,256 @@ pub fn queue_reference_edit(config: &Config, cell: &str, origin: &str, refr: i64
             Ok(ref_view(&v))
         }
     }
+}
+
+// ------------------------------------------------------------------ many placed objects (G-17)
+
+/// One change in `queue_reference_edits`: a placed object (`origin` and `refr`) or one the patch
+/// adds (`uid`, from place_object), in `cell`, and the field's new value.
+#[derive(Debug, Clone, serde::Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RefChange {
+    /// The cell, as cell_references takes it.
+    pub cell: String,
+    /// The plugin that placed the object, and its number there (a placed object).
+    pub origin: Option<String>,
+    pub refr: Option<i64>,
+    /// A new object's name in the queue, as place_object answered it (instead of origin and refr).
+    pub uid: Option<String>,
+    /// The field, as reference_view lists them (`position` is taken for `translation`).
+    pub field: String,
+    /// The new value (a vec3 is `[x, y, z]`).
+    pub value: Value,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct NewCell {
+    pub uid: String,
+    pub cell: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RefsChanged {
+    /// How many changes were queued, as one step that undo_edit takes back whole.
+    pub changed: usize,
+    /// Each new object changed and the cell it is in now (one moved over a cell's edge belongs to
+    /// the next cell).
+    pub new_objects: Vec<NewCell>,
+}
+
+/// The most changes one call takes (the Editor sends a box of 600 objects as one step).
+pub const MAX_REF_CHANGES: usize = 5000;
+
+/// Changes to many placed objects queued as one step (`editRefsSet`), as the Editor sends a group
+/// moved, turned or scaled together: all or none, and one undo step. Each field is checked against
+/// the Editor's own list first. Into the queue only.
+pub fn queue_reference_edits(config: &Config, changes: &[RefChange]) -> Result<RefsChanged, String> {
+    crate::write::may_write(config)?;
+    if changes.is_empty() {
+        return Err("changes: name at least one".into());
+    }
+    if changes.len() > MAX_REF_CHANGES {
+        return Err(format!("{} changes: at most {MAX_REF_CHANGES} in one step", changes.len()));
+    }
+    let mut list = Vec::with_capacity(changes.len());
+    for (i, c) in changes.iter().enumerate() {
+        let at = |why: String| format!("change {}: {why}", i + 1);
+        let field = ref_field(c.field.trim()).map_err(at)?;
+        let mut item = match (c.uid.as_deref().map(str::trim).filter(|u| !u.is_empty()), c.origin.as_deref().map(str::trim).filter(|o| !o.is_empty()), c.refr) {
+            (Some(uid), None, None) => json!({"cell": c.cell.trim(), "uid": uid}),
+            (None, Some(origin), Some(refr)) => ref_body(&c.cell, origin, refr),
+            _ => return Err(at("name a placed object by origin and refr, or a new one by uid".into())),
+        };
+        item["path"] = json!(field);
+        item["value"] = c.value.clone();
+        list.push(item);
+    }
+    let v = call(config, "editRefsSet", &json!({"changes": list}))?;
+    Ok(RefsChanged {
+        changed: v["changed"].as_u64().unwrap_or(0) as usize,
+        new_objects: v["cells"].as_array().into_iter().flatten().map(|p| NewCell { uid: text(&p[0]), cell: text(&p[1]) }).collect(),
+    })
+}
+
+// ------------------------------------------------------------------ new placed objects
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct NewObject {
+    /// The cell it is placed in (an exterior one: the square its position stands in).
+    pub cell: String,
+    /// Its name in the queue until the patch is written: pass it with the cell to
+    /// edit_new_object.
+    pub uid: String,
+    /// The record it places, and its type.
+    pub id: String,
+    pub tag: String,
+    /// The plugins that have the cell, which the patch takes as masters for it.
+    pub plugins: Vec<String>,
+    /// Each field as the patch will write it.
+    pub fields: Vec<Field>,
+    /// True when it was taken out of the queue.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub removed: bool,
+}
+
+fn new_object(v: &Value) -> NewObject {
+    NewObject {
+        cell: text(&v["cell"]),
+        uid: text(&v["uid"]),
+        id: text(&v["id"]),
+        tag: text(&v["tag"]),
+        plugins: v["plugins"].as_array().into_iter().flatten().map(text).collect(),
+        fields: v["fields"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|f| Field {
+                path: text(&f["path"]),
+                value: f["value"].clone(),
+                queued: None,
+                source: None,
+                editable: f["editable"].as_bool().unwrap_or(true),
+                kind: text(&f["kind"]),
+                options: Vec::new(),
+                count: None,
+            })
+            .collect(),
+        removed: false,
+    }
+}
+
+/// A new object placed in a cell, as the Editor's Cell View places one (the Construction Set's
+/// drag from the Object Window, `editPlaceMany`, one undo step): a reference to `id` at
+/// `translation`, turned by `rotation` (radians; none: unturned) and scaled by `scale`. In an
+/// exterior it goes in the square its position stands in. Persistent or not by its type, as the
+/// Editor sets it. Into the queue only: build_patch writes it.
+pub fn place_object(config: &Config, cell: &str, id: &str, record_tag: Option<&str>, translation: Value, rotation: Option<Value>, scale: Option<f64>) -> Result<NewObject, String> {
+    crate::write::may_write(config)?;
+    let (cell, id) = (cell.trim(), id.trim());
+    if cell.is_empty() || id.is_empty() {
+        return Err("name the cell and the record to place".into());
+    }
+    if let Some(sc) = scale
+        && !(sc.is_finite() && sc > 0.0)
+    {
+        return Err(format!("scale {sc}: a number above 0 (1 is the record's own size)"));
+    }
+    let t = tag_of(config, id, record_tag)?;
+    let mut item = json!({"tag": t, "id": id, "translation": translation, "scale": scale.unwrap_or(1.0)});
+    if let Some(r) = rotation {
+        item["rotation"] = r;
+    }
+    let v = call(config, "editPlaceMany", &json!({"cell": cell, "items": [item]}))?;
+    let placed = &v["placed"][0];
+    let (cell, uid) = (text(&placed["cell"]), text(&placed["uid"]));
+    if uid.is_empty() {
+        return Err("the Editor placed nothing".into());
+    }
+    Ok(new_object(&call(config, "editNew", &json!({"cell": cell, "uid": uid}))?))
+}
+
+/// A new object the queue places, as the reference dialog shows it (`editNew`); with `field` and
+/// `value` one of its fields changed (`editNewSet`: moved across an exterior square's edge it goes
+/// to that square's cell); with `remove` taken out of the queue (`editNewRemove`).
+pub fn edit_new_object(config: &Config, cell: &str, uid: &str, field: Option<&str>, value: Option<Value>, remove: bool) -> Result<NewObject, String> {
+    let body = json!({"cell": cell.trim(), "uid": uid.trim()});
+    let field = field.map(str::trim).filter(|f| !f.is_empty()).map(ref_field).transpose()?;
+    if remove {
+        crate::write::may_write(config)?;
+        if field.is_some() || value.is_some() {
+            return Err("remove takes the object out whole: leave field and value out".into());
+        }
+        let was = new_object(&call(config, "editNew", &body)?);
+        call(config, "editNewRemove", &body)?;
+        return Ok(NewObject { removed: true, ..was });
+    }
+    match (field, value) {
+        (None, None) => Ok(new_object(&call(config, "editNew", &body)?)),
+        (Some(f), Some(v)) => {
+            crate::write::may_write(config)?;
+            let mut b = body;
+            b["path"] = json!(f);
+            b["value"] = v;
+            Ok(new_object(&call(config, "editNewSet", &b)?))
+        }
+        (Some(_), None) => Err("a field needs its value (remove takes the object out)".into()),
+        (None, Some(_)) => Err("a value needs its field".into()),
+    }
+}
+
+// ------------------------------------------------------------------ Edit a plugin
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Editing {
+    /// The plugin being edited (read last; `build_patch` with mode `inplace` writes into it), or
+    /// empty: the queue makes a new patch.
+    pub active: String,
+    /// Its file, when there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// The records the queue holds.
+    pub queued_records: usize,
+    pub notes: Vec<String>,
+}
+
+/// The plugin being edited and its file (`None`: the queue makes a new patch).
+pub(crate) fn editing(config: &Config) -> Result<Option<(String, String)>, String> {
+    let active = active_of(&*links(config)?);
+    if active.is_empty() {
+        return Ok(None);
+    }
+    let loaded = engine::load(config)?;
+    let path = loaded.index.find(&active).ok_or_else(|| format!("{active}, the plugin being edited, is not in the data folders now: choose another with edit_plugin"))?;
+    Ok(Some((active, path.to_string_lossy().into_owned())))
+}
+
+/// The plugin the Editor edits (the Editor's Edit a plugin, the Construction Set's active file):
+/// `plugin` names one of the load order's, by file name (`""`: none, a new patch); without it the
+/// choice is only read. The Editor reads it last from then on, so a record is edited as that plugin
+/// has it, and `build_patch` writes the queue into it in place. A queue made editing another
+/// plugin goes with the new choice only with `force` (each change was made from the record as the
+/// other plugin had it), as the program asks first. Nothing is written but the journal's choice.
+pub fn edit_plugin(config: &Config, plugin: Option<&str>, force: bool) -> Result<Editing, String> {
+    let loaded = engine::load(config)?;
+    let mut notes = Vec::new();
+    if let Some(want) = plugin.map(str::trim) {
+        crate::write::may_write(config)?;
+        let name = if want.is_empty() {
+            String::new()
+        } else {
+            if want.contains(['/', '\\']) {
+                return Err(format!("{want:?}: name the plugin by its file name, as list_load_order lists it"));
+            }
+            let plugins = loaded.cfg.plugins();
+            plugins.iter().find(|n| n.eq_ignore_ascii_case(want)).cloned().ok_or_else(|| format!("{want} is not a plugin of this load order (list_load_order lists them)"))?
+        };
+        let v = call(config, "editActive", &json!({"name": name}))?;
+        if v["differs"] == true {
+            if !force {
+                let was = text(&v["active"]);
+                return Err(format!(
+                    "the queue holds {} change(s) made editing {}: each was made from the record as that had it. Pass force to take them to {} anyway, or build_patch them first",
+                    v["records"],
+                    if was.is_empty() { "a new patch".to_string() } else { was },
+                    if name.is_empty() { "a new patch" } else { &name }
+                ));
+            }
+            if config.journal.is_none() {
+                return Err("without a journal (--no-journal) the queue is this server's memory, and the Editor opened again on the new order would lose it: build_patch it first".into());
+            }
+            call(config, "editActive", &json!({"name": name, "force": true}))?;
+            notes.push("The queue's changes go with it: each was made from the record as the plugin chosen before had it.".into());
+        }
+    }
+    // The Editor opened again with the choice read last.
+    let links = links(config)?;
+    let active = active_of(&links);
+    let path = (!active.is_empty()).then(|| loaded.index.find(&active).map(|p| p.to_string_lossy().into_owned())).flatten();
+    if !active.is_empty() {
+        notes.push(format!("{active} is read last by the Editor: record_view, cell_references and the edits see it as it has each record, whatever loads after it in the game. build_patch writes the queue into it (mode inplace, the default now), keeping it as it was beside it once ({active}.preedit.bak)."));
+    }
+    let (list, _) = pending(config)?;
+    Ok(Editing { active, path, queued_records: list.len(), notes })
 }
 
 // ------------------------------------------------------------------ the conflict patch

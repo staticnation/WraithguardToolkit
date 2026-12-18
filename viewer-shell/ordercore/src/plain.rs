@@ -393,7 +393,7 @@ pub fn data_order(data: &[PathBuf], order: &[String], find: &dyn Fn(&str) -> Opt
 /// An `openmw.cfg`'s `data=` lines (of the file in `dir`) in the order of `data`, each in one
 /// of the places the file had one (a line as written: its quotes, its token); one of `off`
 /// written `#data=`. A line naming a folder not in `data` stays where it is.
-fn cfg_with_data(text: &str, data: &[PathBuf], off: &HashSet<String>, dir: &Path, tokens: &crate::cfg::Tokens) -> String {
+pub fn cfg_with_data(text: &str, data: &[PathBuf], off: &HashSet<String>, dir: &Path, tokens: &crate::cfg::Tokens) -> String {
     let want: HashMap<String, usize> = data.iter().enumerate().map(|(i, d)| (same_path(d), i)).collect();
     let mut out: Vec<String> = text.lines().map(str::to_string).collect();
     let key = |l: &str| -> Option<String> {

@@ -316,6 +316,20 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   LTEX for draws the default land texture, as VTEX 0 does. `ltex_for_with(.., true)` keeps the old fall back down the
   load order; `ltex_misses` lists the lands that use an index their plugin has no LTEX for. Evidence: Wraithguard's
   `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-15). Test: `tests/ltex.rs`, updated.
+- `patches/0038-ref-lookup-in-the-loaded-cell.patch`: the reference a later plugin's record edits is found as
+  Morrowind.exe finds it (0x4dcbb0, 0x4dd6a0; Wraithguard `cs-ghidra/r44_cells.md` 2.2): among the references of the
+  cell being loaded only, by its full id and then by the low 24 bits of its number, so a plugin's own new reference
+  whose number equals a master's reference in the same cell takes that reference over, and a record for a master's
+  reference that is not in the cell edits the one there with the same number. A reference a move put in the cell is
+  not found (the game moves references only after every plugin is read). `LoadOpts::ref_low_index` (on by default,
+  off for an `openmw.cfg` install by `for_order_file`, as OpenMW keys by the full id) and the count
+  `LoadStats::refs_low_index`. Test: `tests/wraithguard_cells.rs`. Not yet approved by Static.
+- `patches/0039-interior-water-as-the-game-reads-it.patch`: an interior's water level as Morrowind.exe reads it
+  (0x4dcbb0, 0x4bd670; Wraithguard `cs-ghidra/r44_cells.md` 1.2 and 3). `CellHeader::of`: `WHGT` and `INTV` are one
+  field, the last of them read wins (it was `WHGT` wherever a record had both), and only a plain interior has a level
+  (none for a cell that behaves like an exterior, 0x80). The merge: a room that behaves like an exterior has water at
+  0 (the loader forces its water bit on), and a record that makes a room behave like an exterior drops the level it
+  had. Tests: `tests/wraithguard_cells.rs`. Not yet approved by Static.
 
 ## File hashes (SHA-256)
 
@@ -528,7 +542,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE
-653ed5ced2f3ec37c26a02d850e9c86b874dd281b03e58bced1fcb0702431723  ./crates/gardenfell-tes3/src/esp.rs
+41ebebf0630b20593ad48b0476f3b5add5843d9d45009f0a6dfc5975b84cf21d  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
 1f5feb98e04376458cc3f60e9928367d5bc0aba942ea945aeeb16cc5d3a6f66f  ./crates/gardenfell-tes3/src/land.rs
@@ -607,7 +621,7 @@ cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/garde
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-a60811301f020b3535b5fe4d6d2bd8b94ab7fb9021a0d55afdc9d3885ac84f2a  ./crates/gardenfell-world/src/world.rs
+e1c2bc2826ddc5b9e211af0ee2ba0488758f8d375c53ec8dbb2bbba24f743ea7  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs
@@ -624,6 +638,7 @@ a7fbe4eecdb2298060d17ac03539c673a438adb3cf3d7b28af8583c33473fb8e  ./crates/garde
 4cea276da50fd634788dd807a8d03bd81e56c388f109dc183f2230aa8b05ae26  ./crates/gardenfell-world/tests/round18gq.rs
 409e6b9ad6a2cfc4697d65409c70ae41f4052d5ddbb547bd178d311b919a3eb2  ./crates/gardenfell-world/tests/skin.rs
 0fdd8269ad79d81bb5b93151941599c03d89f352f862da0ad119b095a312c4a9  ./crates/gardenfell-world/tests/wraithguard.rs
+16fd7743920c92eedd3b8da916482c81118cd9b4988b0f0280ecdc9ee4294292  ./crates/gardenfell-world/tests/wraithguard_cells.rs
 056e4236cf6e5edd09264f3049149a9b093a13c47943d48d921a8fa443b366f5  ./languages/gardenfell.en.toml
 f78d123dedd626ccace2be6b542c185a094618f1d9dc9404d1b2a4910452ab94  ./page-source/catalog.json
 ```

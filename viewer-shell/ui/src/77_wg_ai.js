@@ -15,7 +15,8 @@
    - the record's own pace, the exe's (cs-ghidra/r9.md section 1): walk from its Speed by
      fMinWalkSpeed ... fMaxWalkSpeed (a creature's fMinWalkSpeedCreature ...), run and swim from
      its Athletics (`speeds`); it moves at that pace, the walk or run animation is played at the
-     rate that matches it (`playRate`), not the other way round;
+     rate that matches it (`playRate`, the game's rate with the clip's speed as its reference:
+     r44_anim.md 1e), not the other way round;
    - greetings (Morrowind.exe, viewer-shell/cs-ghidra/r8.md): only the player; within Hello x
      iGreetDistanceMultiplier units (3D, no disposition), armed once and again only past twice
      that; the actor turns to the player for iGreetDuration seconds, cancelled past
@@ -27,9 +28,11 @@
    - fight start: `fightScore` / `fightStarts` (Fight, the distance and, for an NPC, its
      disposition), at 100 within 7168 units; flee wins when its score is higher;
    - room: a moving actor keeps out of another's;
-   - wander: a grid point within the package's distance of where it began, walked to; when no
-     idle plays each of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its
-     chance), the highest roll below its threshold winning (`pickIdle`), else it walks on;
+   - wander: a grid point within the package's distance of where it began, walked to; there,
+     each AI tick while no idle plays, each of the 8 idle slots rolls rand%100 against
+     int(fIdleChanceMultiplier x its chance), the highest roll below its threshold winning
+     (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
+     state (`chooseIdle`: crossbow, sneak, swim, spell, then the idle or the weapon's stance);
    - the walk: `WalkForward` (`RunForward` when it runs) on the actor's mesh while it moves,
      its idle when it stops (73_wg_scripts.js `playAnim`, `by: 'AI'`). A group a script plays
      on it wins: the AI's walk stands aside until it ends.
@@ -49,8 +52,12 @@ const AI_GMSTS={
   fMinWalkSpeed:150, fMaxWalkSpeed:300, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300,
   fEncumberedMoveEffect:0.75, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5,
   fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
+  // An NPC's sneak (its walk, and so its run and swim, times this) and the fly pace's range (r9.md 1: 0x4af, 0x3cf, 0x3d0).
+  fSneakSpeedMultiplier:0.5, fMinFlySpeed:5, fMaxFlySpeed:300,
   // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
+  // A werewolf's run plays faster by this (the animation rate only, r9.md 1; the Preview has no werewolf actors yet).
+  fWereWolfRunMult:1.5,
   // Head tracking's range and its factor indoors, and how deep an actor stands to swim (r9.md; the unpatched exe's
   // defaults, checked in /Morrowind.Original.exe's GMST table, r36.md).
   fMaxHeadTrackDistance:400, fInteriorHeadTrackMult:0.5, fSwimHeightScale:0.9,
@@ -244,24 +251,49 @@ const WgAI={
    *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100
    *    (no race weight);
    *  - run = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics/100) x walk (a creature has no Athletics: 0);
-   *  - swim = (fSwimRunBase + fSwimRunAthleticsMult x Athletics/100) x the walk (`swimWalk`) or the run (`swimRun`).
+   *  - an NPC that sneaks (`A.sneak`; the movement flag's bit 10): its walk x fSneakSpeedMultiplier, and so its run and
+   *    swim too (r9.md 1: the run and swim are worked from that walk). Nothing in the Preview sets `sneak` yet (its
+   *    actors do not sneak: ForceSneak is not run), so it is there for a layer that does;
+   *  - swim = (fSwimRunBase + fSwimRunAthleticsMult x Athletics/100) x the walk (`swimWalk`) or the run (`swimRun`),
+   *    x (1 + Swift Swim/100) (`effect`: the actor's Swift Swim magnitude, 0x5270b0);
+   *  - fly (`fly`, FUN_005271f0) = (fMaxFlySpeed - fMinFlySpeed) x (Speed/100 + Levitate/100) + fMinFlySpeed, x the
+   *    same encumbrance factor (a creature's too); the one pace of an actor that flies (`flying`: a creature with the
+   *    Flies flag, or Levitate on it), run or not, ahead of the swim (the dispatcher 0x53e1a0's order).
    *  An NPC or creature whose burden is above its capacity (strictly) does not move (r16.md 1e):
-   *  every pace is 1 and `stopped` is true. Not applied: sneaking, Swift Swim, flying. Each pace
-   *  is at least 1, so a pace is never a divisor of 0. */
+   *  every pace is 1 and `stopped` is true. Each pace is at least 1, so a pace is never a divisor of 0. */
   speeds(A){
     const g=this.gs.ai, m=(A && A.move)||{speed:50, athletics:30, creature:false};
     const sp=Math.max(0, +m.speed||0), cr=!!m.creature, ath=cr? 0 : Math.max(0, +m.athletics||0);
     const one=v=>Math.max(1, v), enc=this.encumbrance(m);
-    if(enc.stopped) return {walk:1, run:1, swimWalk:1, swimRun:1, stopped:true};
+    if(enc.stopped) return {walk:1, run:1, swimWalk:1, swimRun:1, fly:1, stopped:true};
     let walk=cr? g.fMinWalkSpeedCreature+0.01*sp*(g.fMaxWalkSpeedCreature-g.fMinWalkSpeedCreature)
               : g.fMinWalkSpeed+0.01*sp*(g.fMaxWalkSpeed-g.fMinWalkSpeed);
-    if(!cr && enc.known && enc.capacity>0) walk*=Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity);
+    const encF=enc.known && enc.capacity>0? Math.max(0, 1-g.fEncumberedMoveEffect*enc.burden/enc.capacity) : 1;
+    if(!cr) walk*=encF;
+    if(!cr && A && A.sneak) walk*=g.fSneakSpeedMultiplier;
     // The Code Patch's fix 73, when the Preview has it switched on: no race term.
     if(!cr && +m.weight>0 && !(typeof WgCodePatch==='object' && WgCodePatch.on(73))) walk*=+m.weight;
     const run=(g.fBaseRunMultiplier+g.fAthleticsRunBonus*0.01*ath)*walk;
-    const sw=g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath;
-    return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), stopped:false};
+    const sw=(g.fSwimRunBase+g.fSwimRunAthleticsMult*0.01*ath)*(1+0.01*Math.max(0, this.effect(A, 'swiftSwim')));
+    const lev=this.effect(A, 'levitate');
+    const fly=encF*((g.fMaxFlySpeed-g.fMinFlySpeed)*(0.01*sp+(lev>0? 0.01*lev : 0))+g.fMinFlySpeed);
+    return {walk:one(walk), run:one(run), swimWalk:one(sw*walk), swimRun:one(sw*run), fly:one(fly), stopped:false};
   },
+  /** 93_wg_magic.js's `WgMagic` when the page has it (the player's and actors' active effects), else null: then the
+   *  Preview's switches (`playerInvisible`, `playerChameleon`) and the actor's own fields stand in. */
+  magic(){ return typeof WgMagic!=='undefined' && WgMagic? WgMagic : null; },
+  /** An effect's magnitude on an actor (`name`: WgMagic's, as 'swiftSwim', 'levitate'): `WgMagic.mag` when the page has
+   *  it, or the actor's own field of that name, the larger; 0 when neither knows it. */
+  effect(A, name){
+    if(!A) return 0;
+    const M=this.magic();
+    let v=+A[name]||0;
+    if(M && typeof M.mag==='function'){ try{ v=Math.max(v, +M.mag(A, name)||0); }catch(_){ } }
+    return v;
+  },
+  /** Whether an actor moves at its fly pace (the movement flag's bit 13, r9.md 1): a creature with the Flies flag
+   *  (`flies`, from its record) or one with Levitate on it (`effect`). */
+  flying(A){ return !!(A && (A.flies || this.effect(A, 'levitate')>0)); },
   /** An actor's burden against its capacity (r16.md 4, r27.md 5): capacity = `move.capacity`, else
    *  fEncumbranceStrMult x its current Strength: `move.strength` (the record's) plus `move.strengthMod`
    *  (Fortify less Drain Strength from its abilities), not below 0; burden = `move.burden`, else the sum of
@@ -284,6 +316,29 @@ const WgAI={
     const R=App.R, w=R && R.water; if(!w || !(w.z>-Infinity)) return false;
     const p=WgScripts.posOf(A.t);
     return w.z-p[2]>(+this.gs.ai.fSwimHeightScale||0.9)*128;
+  },
+  /** An NPC's disposition as the AI takes it (the fight score, the Hello filter; r16.md 1a): `A.disp` when something
+   *  set it, else its record's stored byte (every NPC record has one, the auto-calculated form too; clamped 0..100 as
+   *  the loader does), read once through the engine's `lua_record` (`baseDisposition`) and null until it is in (no
+   *  term). The game's own value adds the actor's running modifier and the player's terms (fDispRaceMod for a shared
+   *  race, Personality, faction rank, bounty, disease, a drawn weapon: FUN_004da330), which need a player the Preview
+   *  does not have. A creature has none: null. */
+  dispOf(A){
+    if(!A || A.tag!=='NPC_') return null;
+    if(A.disp!=null && A.disp!=='') return +A.disp;
+    if(A.baseDisp!=null) return A.baseDisp;
+    this.askDisp(A);
+    return null;
+  },
+  askDisp(A){
+    if(A._dispAsked || !A.id || typeof Engine!=='object' || !Engine.call) return;
+    A._dispAsked=true;
+    try{
+      Promise.resolve(Engine.call('lua_record', {tag:'NPC_', id:A.id})).then(r=>{
+        const d=r && Number(r.baseDisposition);
+        if(r && isFinite(d)) A.baseDisp=Math.max(0, Math.min(100, d<0? d+256 : d));
+      }, ()=>{});
+    }catch(_){ }
   },
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
@@ -322,8 +377,7 @@ const WgAI={
    *  `{player:true}` (the default) or another actor's state.
    *  - `guard`: A's class id is "guard" (`A.guard`, from the engine: its record's class, case-insensitive).
    *  - Against the player: `werewolf` when the Global `PCKnownWerewolf` is nonzero (a known werewolf: that
-   *    global, not the form flag), and the player status the Preview's two switches stand in for
-   *    (`playerInvisible`, `playerChameleon`; the Preview has no player effects).
+   *    global, not the form flag), and the player's Invisibility and Chameleon (`playerStatus`).
    *  - Against a creature: `creatureVsNpc` when its current enemy (`combat`) is an NPC; the player
    *    does not count (the exe tells the player's kind from an NPC's). Nothing in the Preview yet scores
    *    an actor against a creature, so only a caller that does makes use of this.
@@ -335,17 +389,30 @@ const WgAI={
     if(!target || target.player || target.key==='player'){
       const k=S && S.state && S.state.globals && S.state.globals.get('pcknownwerewolf');
       if(k && +k.v!==0) x.werewolf=true;
-      if(this.playerInvisible) x.invisible=1;
-      if(this.playerChameleon>0) x.chameleon=this.playerChameleon;
+      const ps=this.playerStatus();
+      if(ps.invisible) x.invisible=1;
+      if(ps.chameleon>0) x.chameleon=ps.chameleon;
     }else if(target.tag==='CREA' && target.combat && !target.combat.player && S && S.actorOf){
       const foe=S.actorOf(target.combat, true);
       if(foe && foe.tag==='NPC_') x.creatureVsNpc=true;
     }
     return x;
   },
+  /** The player's Invisibility (on or off) and Chameleon (a percent): its active effects when 93_wg_magic.js is on
+   *  the page (`WgMagic.invisible`, `WgMagic.chameleon` on WgScripts' actor 'player'), each joined with the Preview's
+   *  test switches (`playerInvisible`, `playerChameleon`), so either makes it so. */
+  playerStatus(){
+    let invisible=!!this.playerInvisible, chameleon=+this.playerChameleon||0;
+    const M=this.magic(), S=typeof WgScripts==='object'? WgScripts : null, P=M && S && S.actors && S.actors.get('player');
+    if(P){
+      try{ if(typeof M.invisible==='function' && M.invisible(P)) invisible=true; }catch(_){ }
+      try{ if(typeof M.chameleon==='function') chameleon=Math.max(chameleon, +M.chameleon(P)||0); }catch(_){ }
+    }
+    return {invisible, chameleon};
+  },
   /** Whether the player cannot be seen as the exe's tests have it (r27.md 6): Invisibility nonzero or
-   *  Chameleon above 74, from the two test switches. The greeting and the fight score both stop. */
-  playerUnseen(){ return !!this.playerInvisible || this.playerChameleon>74; },
+   *  Chameleon above 74 (`playerStatus`). The greeting, the fight score and head tracking all stop. */
+  playerUnseen(){ const s=this.playerStatus(); return s.invisible || s.chameleon>74; },
   /* The player's status for the tests (the Preview has no player effects): kept in `wg.aiPlayerInvisible` and
      `wg.aiPlayerChameleon`, set in the Scripts panel's game state. Chameleon is a percent, 0 to 100. */
   _pInvis:null, _pCham:null,
@@ -387,7 +454,7 @@ const WgAI={
    *  in front only; a target counts when |sin yaw| <= 0.7 or |sin pitch| <= 0.9; the turn is
    *  those sines clamped to 0.6 and 0.8. `EYE`: how high an eye stands over the feet (scene
    *  units, times scale), standing in for the exe's bounding-box height. `EASE`: seconds the
-   *  head takes to come round (the exe's own smoothing was not traced). */
+   *  head takes to come round (the Preview's own: the exe's smoothing was not traced). */
   HEAD:{YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, EASE:0.2, EYE:116, BONE:'bip01 head'},
   /** Whether actors turn their heads to look at others. On by default; kept in `wg.aiHeadTrack`. */
   _headTrack:null,
@@ -439,24 +506,47 @@ const WgAI={
     if(!to && Math.abs(cur.yaw)<1e-3 && Math.abs(cur.pitch)<1e-3){ cur.yaw=0; cur.pitch=0; }
     return cur;
   },
+  /** Whether an actor takes part in head tracking, as the one looking or the one looked at (the caller 0x56f4d0, r9.md 3,
+   *  r44_anim.md "Head tracking"): not dead or dying (state 0x12/0x13; the Preview's `dead`, `dying`), not disabled, able
+   *  to act (CanActorAct 0x527580: fatigue at or above 0, not knocked down or out; cs-ghidra/r39_backlog.md), and not
+   *  paralysed (+0x348 at 1 or more: `paralyzed`, which nothing in the Preview sets yet). */
+  headCan(B){
+    if(!B || B.dead || B.dying) return false;
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(S && S.disabled && B.key && S.disabled.has(B.key)) return false;
+    if(B.out || +B.down>0 || +B.fp<0) return false;
+    return !(+B.paralyzed>=1);
+  },
+  /** Whether a target is hidden from the one looking (r9.md 3: its Invisibility nonzero or its Chameleon at 75 or more,
+   *  checked both ways): the player by `playerUnseen`, an actor by `WgMagic.unseen` when 93_wg_magic.js is on the page,
+   *  or by `invisible` (nonzero) and `chameleon` (a percent) on its state. */
+  hiddenFrom(B){
+    if(!B) return true;
+    if(B.player || B.key==='player') return this.playerUnseen();
+    const M=this.magic();
+    if(M && typeof M.unseen==='function'){ try{ if(M.unseen(B)) return true; }catch(_){ } }
+    return !!+B.invisible || +B.chameleon>=75;
+  },
   /** One frame of an actor's head (73_wg_scripts.js `actorsFrame`): the nearest other actor or the
    *  player (the camera) in range and in front, eased toward, written onto the actor's live batches
-   *  (`R.setBoneTurn`). A dead actor, or one away from the camera, looks ahead. */
+   *  (`R.setBoneTurn`). Only actors that can take part look or are looked at (`headCan`, `hiddenFrom`); one
+   *  away from the camera, or fighting (the Preview's own rule), looks ahead. The ease over `HEAD.EASE` is the
+   *  Preview's: the game writes the two sines into the head controller and how the bone takes them was not traced. */
   headFrame(A, dt){
     const S=WgScripts, R=App.R, L=App._liveRefs && App._liveRefs.get(A.key);
     if(!L || !R || typeof R.setBoneTurn!=='function' || !L.batches) return;
     const st=A._head||(A._head={yaw:0, pitch:0, no:new WeakSet()});
     let to=null;
-    if(this.headTrack && !A.dead && !A.combat && this.near(A)){
+    if(this.headTrack && this.headCan(A) && !A.combat && this.near(A)){
       const sc=App._scene, cells=(sc && sc.cells)||[];
       const indoors=typeof roomIndoors==='function'? roomIndoors(cells) : false;
       const scaleOf=t=>{ const m=S.moved.get(t.key), r=S.refOf(t); return (m && m.scale!=null? m.scale : (r && r.scale)) || 1; };
       const others=[];
       for(const B of S.actors.values()){
-        if(B===A || B.dead || !B.t || B.key==='player') continue;
+        if(B===A || !B.t || B.key==='player' || !this.headCan(B) || this.hiddenFrom(B)) continue;
         others.push({pos:S.posOf(B.t), scale:scaleOf(B.t), key:B.key});
       }
-      others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
+      if(!this.playerUnseen()) others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
       to=this.headTarget({pos:S.posOf(A.t), yaw:S.rotOf(A.t)[2], scale:scaleOf(A.t), ref:null}, others, indoors);
     }
     if(!to && !st.yaw && !st.pitch) return;
@@ -476,7 +566,7 @@ const WgAI={
     let vertical=0;
     if(typeof WgScripts==='object' && A.t && (A.flies || this.swimming(A))){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); vertical=p[2]-q[2]; }
     const x=this.fightExtras(A, null, vertical);
-    if(!this.fightStarts(fight, d, A.disp, npc, x)) return false;
+    if(!this.fightStarts(fight, d, this.dispOf(A), npc, x)) return false;
     return !this.flees(A, d, x);
   },
   /** Whether a fighter runs from a foe `dist` away: its flee score counts at 100 and wins when
@@ -486,7 +576,7 @@ const WgAI={
     if(!flee || !(max>0)) return false;
     const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist);
     if(fs<100) return false;
-    return fs>this.fightScore((A.rates && A.rates[1])||0, dist, A.disp, A.tag==='NPC_', x);
+    return fs>this.fightScore((A.rates && A.rates[1])||0, dist, this.dispOf(A), A.tag==='NPC_', x);
   },
   /** Whether a fighter flees, decided with its mode (cs-ghidra/r42_fight.md 2.2): the flee score counts at 100 and wins
    *  only above both its weapon's score and its best attack spell's (`C`: 92_wg_combat.js). */
@@ -621,7 +711,9 @@ const WgAI={
     const key=String(A.id).toLowerCase();
     let npc=C.npcs.get(key);
     if(!npc){ npc=this.helloNpc(A.id, await E.ask('editRecord', {tag:'NPC_', id:A.id})); C.npcs.set(key, npc); }
-    if(A.disp!=null) npc=Object.assign({}, npc, {disp:+A.disp});
+    // The live disposition when something set it, else the record's (`dispOf`) when the Editor's view gave none.
+    const dp=this.dispOf(A);
+    if((A.disp!=null && A.disp!=='') || (npc.disp==null && dp!=null)) npc=Object.assign({}, npc, {disp:dp});
     const cells=((App._scene && App._scene.cells)||[]).map(c=>c.name).filter(Boolean);
     const ctx={cells};
     const lo=v=>String(v||'').toLowerCase();
@@ -766,7 +858,8 @@ const WgAI={
   /** The idle a wanderer plays when none is playing (FUN_00533be0): each of the package's 8
    *  idle slots (Idle2 ... Idle9) rolls rand % 100 (`rand`: a function giving [0, 1), else
    *  Math.random) and is a candidate when the roll is below int(fIdleChanceMultiplier x its
-   *  chance); the highest roll wins (a roll of 0 never does), else null and it walks on. */
+   *  chance); the highest roll wins (a roll of 0 never does), else null and it walks on. Matches PickWanderIdle
+   *  (r44_anim.md 2); the group then played is `chooseIdle`'s. */
   pickIdle(chances, rand){
     const m=this.gs.ai.fIdleChanceMultiplier, rn=rand||Math.random;
     let best=null, top=0;
@@ -775,6 +868,56 @@ const WgAI={
       if(roll<thr && roll>top){ top=roll; best='Idle'+(i+2); }
     }
     return best;
+  },
+
+  /** The idle groups by the game's group number (r44_anim.md 1b): 0 Idle, 1-8 Idle2-Idle9, 9-12 the stances' (Idlehh,
+   *  Idle1h, Idle2c, Idle2w), 13 IdleSwim, 14 IdleSpell, 15 IdleCrossbow, 16 IdleSneak, 17 IdleStorm (nothing read picks it). */
+  IDLES:['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6', 'Idle7', 'Idle8', 'Idle9', 'Idlehh', 'Idle1h', 'Idle2c', 'Idle2w', 'IdleSwim', 'IdleSpell', 'IdleCrossbow', 'IdleSneak', 'IdleStorm'],
+  /** The idle the game plays (ChooseIdleGroup 0x53ded0, r44_anim.md 1b), in its order: a drawn crossbow (weapon type 10)
+   *  IdleCrossbow; sneaking, when the model has it, IdleSneak; in water, when it has it, IdleSwim; a spell readied
+   *  IdleSpell; else `index` -1 the plain Idle, a wander idle (`wander`) the group of that number (1-8: Idle2-Idle9),
+   *  otherwise the number plus the drawn weapon's stance (`st.sfx`: hh, 1h, 2c, 2w; none 0). A group the model lacks:
+   *  the plain number's, and that lacking too, Idle. `st`: {crossbow, sneak, swim, spell, sfx, has(group)} (`has`
+   *  left out: every group is there). */
+  chooseIdle(index, wander, st){
+    st=st||{};
+    const has=typeof st.has==='function'? g=>!!st.has(g) : ()=>true, I=this.IDLES;
+    const n=index==null || index<0? 0 : Math.min(8, index|0);
+    let g;
+    if(st.crossbow) g='IdleCrossbow';
+    else if(st.sneak && has('IdleSneak')) g='IdleSneak';
+    else if(st.swim && has('IdleSwim')) g='IdleSwim';
+    else if(st.spell) g='IdleSpell';
+    else if(index==null || index<0) g='Idle';
+    else if(wander) g=I[n];
+    else g=I[n+({hh:9, '1h':10, '2c':11, '2w':12}[String(st.sfx||'').toLowerCase()]||0)] || I[n];
+    if(has(g)) return g;
+    return has(I[n])? I[n] : 'Idle';
+  },
+  /** What `chooseIdle` is told about an actor: in water (`swimming`); a readied spell, a drawn crossbow and its weapon's
+   *  stance while it fights (92_wg_combat.js: `_cb.mode` spell or util, `_cb.drawn`, `stance`); sneaking from `A.sneak`
+   *  (nothing in the Preview sets it: its actors do not sneak); `has` from the model's groups (`groupsKnown`, else
+   *  every group). */
+  idleState(A){
+    const S=WgScripts, C=typeof WgCombat==='object'? WgCombat : null, cb=A && A._cb;
+    const st={swim:!!(A && A.t && this.swimming(A)), sneak:!!(A && A.sneak), spell:!!(cb && (cb.mode==='spell' || cb.mode==='util')), crossbow:false, sfx:''};
+    if(C && A && A.combat && cb && cb.drawn){ const s=C.stance(A); st.sfx=s.sfx||''; st.crossbow=s.group==='Crossbow'; }
+    const model=A && A.key && S.modelOfKey? S.modelOfKey(A.key) : '', list=model && S.groupsKnown && S.groupsKnown(model);
+    if(list && list.length){ const have=new Set(list.map(x=>String(x[0]).toLowerCase())); st.has=g=>have.has(String(g).toLowerCase()); }
+    return st;
+  },
+  /** One AI tick of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
+   *  r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
+   *  ('idle'), none walks it on ('walk'). Once a tick, no timer and no count: the next roll is at the next tick after
+   *  the idle ends. The exe's AI tick rate was not found; the Preview's is its actors' step (73_wg_scripts.js
+   *  `actorsFrame`). */
+  wanderTick(A, ai, rand){
+    const own=this.own(A.key);
+    if(own && own.loops!==Infinity) return 'idle';
+    const idle=this.pickIdle(ai.idle, rand);
+    if(!idle) return 'walk';
+    this.idle(A.key, idle, A);
+    return 'idle';
   },
 
   /* ---- the walk ------------------------------------------------------------------------- */
@@ -796,14 +939,15 @@ const WgAI={
     return st? st.slots.find(p=>p && p.by==='AI') || null : null;
   },
   /** `group` looped on the actor by the AI (the walk, the run), or nothing when a script is
-   *  playing something or its model lacks the group. Played at `playRate`; when the mesh for that exact rate is
+   *  playing something or its model lacks the group. Played at `playRate` (eased toward `lead`'s, a follower's leader:
+   *  `leadOf`); when the mesh for that exact rate is
    *  not built yet, at the nearest rate that is (`standIn`) - the feet a little off the ground rather than the actor
    *  gliding in its idle pose or held still - and its own is asked for (`upgrade`) and takes over when it is in. */
-  loop(key, group, pace){
+  loop(key, group, pace, lead){
     const S=WgScripts;
     if(this.scripted(key)) return;
     const cur=this.own(key);
-    const model=S.modelOfKey(key), exact=this.playRate(model, group, pace, this.stretch(key)), use=this.standIn(model, group, exact);
+    const model=S.modelOfKey(key), exact=this.playRate(model, group, pace, this.stretch(key), {lead}), use=this.standIn(model, group, exact);
     if(cur && cur.group.toLowerCase()===group.toLowerCase()){
       // Playing. Its own rate's mesh has come in since: the walk starts over at that rate (one hop in the stride).
       if(cur.speed!==exact && use===exact) this._restart(key, cur, group, exact);
@@ -844,21 +988,78 @@ const WgAI={
     U.set(key+'|'+rate, 1);
     Promise.resolve(previewWarmActor(key, group+'@0'+(rate!==1? '*'+rate : ''))).then(ok=>{ if(ok) this.markBuilt(model, group, rate); }, ()=>{}).then(()=>{ U.delete(key+'|'+rate); });
   },
-  /** How fast a walk or run is played for an actor moving at `pace` (units a second): its
-   *  pace over how fast the group carries the body across the ground (`anim_groups`' fourth
-   *  number), as OpenMW's character controller sets it - the feet keep the ground. 1 until
-   *  the groups are known, or for a group that does not travel. In steps of 0.05 (2.5% of a stride at
-   *  most): each rate is a mesh of its own, built, and an exact two decimals meant a town's people - each
-   *  with its own Speed, and its race's weight - asked for dozens of them, and waited, or glided, for the
-   *  last. An actor's walk is one mesh whenever it starts. */
-  playRate(model, group, pace, stretch){
+  /* ---- the playback rate (cs-ghidra/r44_anim.md 1e, r9.md 1: 0x540a90) ----------------------------------------- */
+  /** Which rate a group plays at in the game, by its name (r44_anim.md 1e, the group numbers of 1b): 'move' for the
+   *  locomotion groups 0x2b-0x7f (swim, walk, run, sneak and jump, each stance's), 'turn' for the turns among them
+   *  (SwimTurn, Turn of each stance; SpellTurn is not one), 'weapon' for 0x8a-0x8f (Crossbow, BowAndArrow, ThrowWeapon,
+   *  WeaponOneHand, WeaponTwoHand, WeaponTwoWide), '' for the rest (1: idles, hits, deaths, HandToHand, SpellCast...). */
+  rateKind(group){
+    const g=String(group||'').toLowerCase().replace(/(hh|1h|2c|2w)$/, '');
+    if(/^(swim)?turn(left|right)$/.test(g)) return 'turn';
+    if(/^(walk|run|sneak|swimwalk|swimrun)(forward|back|left|right)$/.test(g) || g==='jump') return 'move';
+    if(/^(crossbow|bowandarrow|throwweapon|weapononehand|weapontwohand|weapontwowide)$/.test(g)) return 'weapon';
+    return '';
+  },
+  /** Whether a locomotion group goes sideways (neither the forward nor the back flag: the game's x 0.75). */
+  strafes(group){ return /(left|right)(hh|1h|2c|2w)?$/i.test(String(group||'')) && this.rateKind(group)==='move'; },
+  /** The game's rate for a group (r44_anim.md 1e; r9.md 1, "Animation rate"), `o`:
+   *  - a locomotion group: speed / ref x `scale`, clamped to 0..10, the speed x 0.75 when it goes sideways and x
+   *    fWereWolfRunMult for a werewolf's run (`werewolfRun`); 1 when `airborne` or the reference is unknown. `speed`:
+   *    how fast it moves (units a second); `ref`: how fast the group moves the body. The game reads its reference from a
+   *    stored short per direction (walk and run forward, back, left, right; swim; with a weapon drawn one per group, anim
+   *    +0x3aa) whose writer is not found; the Preview measures it from the clip (`playRate`). `scale` is the AI state's
+   *    speed scale (+0x34), whose writer is not read either: 1 unless given;
+   *  - a turn: `scale` when the actor's mode byte (+0x228) is 2 (`turnScaled`; its meaning is not read), else 1;
+   *  - a weapon group: its own rate (anim +0x4dc, `weaponRate`), whose writer is not found: 1 unless given;
+   *  - anything else: 1. */
+  gameRate(o){
+    o=o||{};
+    const k=this.rateKind(o.group), sc=+o.scale>0? +o.scale : 1;
+    if(k==='turn') return o.turnScaled? sc : 1;
+    if(k==='weapon') return +o.weaponRate>0? +o.weaponRate : 1;
+    if(k!=='move' || o.airborne || !(+o.ref>0)) return 1;
+    let sp=Math.max(0, +o.speed||0);
+    if(this.strafes(o.group)) sp*=0.75;
+    if(o.werewolfRun) sp*=+this.gs.ai.fWereWolfRunMult||1;
+    return Math.min(10, Math.max(0, sp/+o.ref*sc));
+  },
+  /** A follower's rate eased toward its leader's (r44_anim.md 1e): when the leader's is lower, its own within 200 units
+   *  is the leader's, from 200 to 600 it rises linearly (x 0.0025 a unit) to its own, past 600 it is its own. */
+  followRate(own, lead, dist){
+    if(!(lead<own) || !(dist<600)) return own;
+    if(dist<=200) return lead;
+    return lead+(own-lead)*(dist-200)*0.0025;
+  },
+  /** A rate on the Preview's steps of 0.05 (each rate of a built walk is a mesh of its own): at least one step. */
+  rateStep(r){ return Math.max(0.05, Math.round((+r||0)*20)/20); },
+  /** The leader a following actor eases its rate toward (`followRate`): {rate, dist} when it follows (AiFollow) an
+   *  actor whose walk or run the AI plays, else null. The player has no body in the Preview, so it leads no rate. */
+  leadOf(A){
+    const S=WgScripts, ai=A && A.ai;
+    if(!ai || ai.done || ai.kind!=='follow' || !ai.who || ai.who.player || !ai.who.key) return null;
+    const own=this.own(ai.who.key);
+    if(!own || this.rateKind(own.group)!=='move' || !(own.speed>0)) return null;
+    return {rate:own.speed, dist:S.dist(A.t, ai.who)};
+  },
+  /** How fast a group is played for an actor moving at `pace` (units a second), the game's way (`gameRate`) with the
+   *  clip as its reference: the group's speed across the ground (`anim_groups`' fourth number) as the body is drawn
+   *  (`stretch`) - its feet keep the ground. 1 until the groups are known, or for a group that does not travel. On
+   *  the Preview's steps of 0.05 (`rateStep`) unless `o.exact` (an adopted actor's links play any rate): each rate of a
+   *  built walk is a mesh of its own, and an exact two decimals meant a town's people - each with its own Speed, and
+   *  its race's weight - asked for dozens of them, and waited, or glided, for the last. `o`: `gameRate`'s `scale`,
+   *  `weaponRate`, `werewolfRun`, and `lead` ({rate, dist}: a follower's leader, `followRate`). */
+  playRate(model, group, pace, stretch, o){
+    o=o||{};
     const list=WgScripts.groupsKnown && WgScripts.groupsKnown(model);
     const g=list && list.find(x=>String(x[0]).toLowerCase()===String(group).toLowerCase());
     // The stride is the clip's as the body is drawn: an NPC is stretched along its walk by its race's weight
     // (viewcore npc.rs) and a reference by its scale, and its feet cover that much more ground a cycle.
     const vel=g && +g[3]*(stretch>0? stretch : 1);
-    if(!(vel>1) || !(pace>0)) return 1;
-    return Math.round(Math.min(4, Math.max(0.25, pace/vel))*20)/20;
+    const k=this.rateKind(group);
+    if(k==='move' && !(vel>1 && pace>0)) return 1;
+    let r=this.gameRate({group, speed:pace, ref:vel, scale:o.scale, weaponRate:o.weaponRate, werewolfRun:o.werewolfRun});
+    if(o.lead && k==='move') r=this.followRate(r, +o.lead.rate, +o.lead.dist);
+    return o.exact? r : this.rateStep(r);
   },
   /** How much longer than the clip's an actor's stride is drawn: its race's weight (npc.rs stretches the body
    *  across by it, along the walk too) times its reference's scale. 1 when neither is known. Since the pace is
@@ -870,17 +1071,25 @@ const WgAI={
     const sc=r && +r.scale>0? +r.scale : 1;
     return w*sc;
   },
-  /** The AI's looping walk off the actor (back to its idle); an idle it chose is left to end. */
-  still(key){
+  /** The AI's looping walk off the actor, back to its idle (the plain one, the mesh's own; in water IdleSwim and so on:
+   *  `chooseIdle` with no index, played looping when it is not the plain Idle); an idle it chose is left to end. */
+  still(key, A){
     const cur=this.own(key);
-    if(cur && cur.loops===Infinity) WgScripts.stopAnim(key, cur.group);
+    if(cur && cur.loops!==Infinity) return;
+    const g=A? this.chooseIdle(0, false, this.idleState(A)) : 'Idle';
+    if(g!=='Idle'){ this.loop(key, g, 0); return; }
+    if(cur) WgScripts.stopAnim(key, cur.group);
   },
-  /** An idle played once on the actor by the AI (a wanderer's wait). */
-  idle(key, group){
-    if(this.scripted(key) || !group) return;
+  /** An idle played once on the actor by the AI (a wanderer's wait): `group` (Idle2 ... Idle9, `pickIdle`'s) as the game
+   *  picks it for the actor `A` (`chooseIdle`: in water IdleSwim, and so on). False when it is not played. */
+  idle(key, group, A){
+    if(this.scripted(key) || !group) return false;
+    const m=/^idle(\d)$/i.exec(group);
+    if(m && A) group=this.chooseIdle(+m[1]-1, true, this.idleState(A));
     const model=WgScripts.modelOfKey(key);
-    if(this.lacks.has(model+'|'+group.toLowerCase())) return;
+    if(this.lacks.has(model+'|'+group.toLowerCase())) return false;
     const cur=this.own(key); if(cur) WgScripts.stopAnim(key, cur.group);
     WgScripts.playAnim(key, group, 0, 1, 'AI', {quiet:true, onLack:()=>this.lacks.add(model+'|'+group.toLowerCase())});
+    return true;
   },
 };

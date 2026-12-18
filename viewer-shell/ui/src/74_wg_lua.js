@@ -12,8 +12,9 @@
    globals and locals, actors, what is playing, activations) and applies what comes back,
    through the same layer as MWScript's (73_wg_scripts.js): objects enabled and disabled,
    moved, scaled, created and removed; sounds and music; the weather and the hour;
-   globals; actors' health, inventories and AI packages; messages. One frame is in flight
-   at a time. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
+   globals; actors' health, inventories and AI packages; messages; the models scripts put
+   on objects (`addVfx`, `world.vfx.spawn`); the Lua console's lines and the HUD's
+   visibility. One frame is in flight at a time. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
 const WgLua={
   running:false, busy:false, note:'', backend:'', resources:'', _status:null,
@@ -23,6 +24,11 @@ const WgLua={
   sent:new Map(),        // object key -> what was last sent of it (a signature)
   _sentG:new Map(), _sentA:new Map(), _sentL:new Map(), _sentJ:new Map(), _sentP:'',
   _dt:0, _acts:[], _all:true,
+  /** What was typed into the Scripts panel's Lua console, for the next frame; its lines, its mode
+   *  (`ui.setConsoleMode`: '' until `luap`, `luag` or `luas`), and the HUD's visibility. */
+  _console:[], conLines:[], conMode:'', hud:true,
+  /** The models drawn for addVfx and world.vfx.spawn (`vfxAdd`). */
+  vfx:[], _vfxN:0,
   /* Which scripts run (Static: "give ability to filter/turn on/off lua scripts that run (eg
      selective running)"; 2026-11-23: "can we start with all LUA mods turned off by default"):
      the ones turned on - registered scripts' paths, lower case, `@builtins` for OpenMW's own
@@ -132,6 +138,7 @@ const WgLua={
     this.running=false; this.busy=false; this._dt=0; this._acts=[]; this._status=null;
     if(typeof WgLuaUI==='object') WgLuaUI.clear();
     if(typeof WgSound==='object') WgSound.place.scriptMusic=false;
+    this.vfxClear(); this._console=[]; this.conMode=''; this.hud=true;
     if(was){ try{ await Engine.call('lua_run_stop',{}); }catch(_){ } }
   },
   /** The record types of the scene's objects (which decide the scripts they get). */
@@ -226,13 +233,14 @@ const WgLua={
       // scripts disabled is out of the scene but still there.
       for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]) if(r && r.key && r.id && !r.gc) one(r.key, r, c);
       for(const k of S.disabled) if(this.sent.has(k)) seen.add(k);
-      for(const p of S.placed) if(!seen.has(p.key)) one(p.key, p, p.cell? {kind:'int', name:p.cell} : null);
+      for(const p of S.placed) if(!seen.has(p.key) && !this.isVfx(p.key)) one(p.key, p, p.cell? {kind:'int', name:p.cell} : null);
       for(const k of [...this.sent.keys()]) if(!seen.has(k)){ this.sent.delete(k); objects[k]=false; }
       this._all=false;
     }else{
       // Between scene builds only what the scripts move, place or switch can change.
       const keys=new Set([...S.moved.keys(), ...S.disabled, ...S.placed.map(p=>p.key), ...(this._wasOff||[])]);
       for(const k of keys){
+        if(this.isVfx(k)) continue;   // the scripts' effects are the page's, not objects of the scene
         const p=S.placed.find(q=>q.key===k);
         if(p){ one(k, p, p.cell? {kind:'int', name:p.cell} : null); continue; }
         const it=S.inst.get(k), r=(it && it._ref) || this.refOf(k);
@@ -244,7 +252,9 @@ const WgLua={
     if(Object.keys(objects).length) out.objects=objects;
     // The player (the camera), the clock and the weather.
     const pp=S.posOf({player:true}), az=R && R.cam? R.cam.az : 0, c=App._scene && App._scene.centre;
-    const player={pos:pp.map(x=>Math.round(x)), yaw:Math.round(Math.atan2(-Math.cos(az), -Math.sin(az))*1e3)/1e3,
+    // The view's pitch for openmw.camera: the renderer's elevation, positive looking down as OpenMW's pitch is.
+    const el=R && R.cam? +R.cam.el||0 : 0;
+    const player={pos:pp.map(x=>Math.round(x)), yaw:Math.round(Math.atan2(-Math.cos(az), -Math.sin(az))*1e3)/1e3, pitch:Math.round(el*1e3)/1e3,
       cell:c && c.kind==='int'? Object.assign({name:c.name||'', ext:false}, c.water!=null? {water:c.water} : {}) : {name:(c && c.name)||'', ext:true, gx:Math.floor(pp[0]/8192), gy:Math.floor(pp[1]/8192)}};
     const ps=JSON.stringify(player); if(ps!==this._sentP){ this._sentP=ps; out.player=player; }
     const h=typeof $==='function' && $('#p_hour'), w=typeof $==='function' && $('#p_weather');
@@ -283,6 +293,8 @@ const WgLua={
     if(Object.keys(jr).length) out.journal=jr;
     // Keys pressed over the Preview since the last frame (player scripts' hotkeys).
     if(this._keys && this._keys.length){ out.keys=this._keys; this._keys=[]; }
+    // What was typed into the Lua console since (the player scripts' onConsoleCommand).
+    if(this._console.length){ out.console=this._console; this._console=[]; }
     const now=performance.now(), playing=[...S.loops.keys()];
     for(const [k, until] of S.playing) if(until>now) playing.push(k);
     out.sounds=playing;
@@ -295,6 +307,7 @@ const WgLua={
   /** One frame: sent when the last has come back (the time between is added up). */
   frame(dt){
     if(!this.running) return;
+    this.vfxFrame();
     this._dt+=dt;
     if(this.busy) return;
     const step=this._dt; this._dt=0;
@@ -384,7 +397,8 @@ const WgLua={
     anim(e){
       const t=this.thing(e.key); if(!t || t.player) return;
       const loops=e.loops==null? 0 : (e.loops<0 || e.loops>1e6)? Infinity : e.loops;
-      const p=WgScripts.playAnim(e.key, String(e.group), loops, e.speed>0? e.speed : 1, 'openmw.animation', {mask:e.mask|0 || 15, queued:!!e.queued});
+      const p=WgScripts.playAnim(e.key, String(e.group), loops, e.speed>0? e.speed : 1, 'openmw.animation', {mask:e.mask|0 || 15, queued:!!e.queued,
+        startKey:e.startKey||null, stopKey:e.stopKey||null, startPoint:+e.startPoint||0});
       this.say('', 'do', 'animation '+e.group+(p? '' : ' (queued)')+' on '+this.name(e.key));
     },
     animStop(e){ WgScripts.stopAnim(e.key, e.group||''); },
@@ -438,7 +452,95 @@ const WgLua={
     activate(e){ const it=WgScripts.inst.get(e.key); if(it){ it._activate=true; this.say(it.script, 'do', 'activated ('+it.id+')'); } },
     ui(e){ if(typeof WgLuaUI==='object') WgLuaUI.draw(e.id, e.layer, e.tree); },
     uiDestroy(e){ if(typeof WgLuaUI==='object') WgLuaUI.remove(e.id); },
+    // The Lua console (OpenMW's console/*.lua): a line printed to it, and the mode a script set.
+    console(e){ this.conPut(String(e.text==null? '' : e.text), String(e.color||'ffffff')); },
+    consoleMode(e){ this.conMode=String(e.mode||''); this.conDraw(); },
+    // ui._setHudVisibility (I.UI.setHudVisibility, OpenMW's ToggleHUD): the scripts' HUD layer shown or hidden.
+    hud(e){ this.hud=e.on!==false; if(typeof WgLuaUI==='object' && WgLuaUI.setHud) WgLuaUI.setHud(this.hud); this.say('', 'do', 'HUD '+(this.hud? 'shown' : 'hidden')); },
+    vfx(e){ this.vfxAdd(e); },
+    vfxStop(e){ this.vfxRemove(e); },
   },
+
+  /* ---- the Lua console ---------------------------------------------------------------- */
+
+  /** A command typed into the Scripts panel's console, sent with the next frame. */
+  consoleSend(text){
+    const t=String(text==null? '' : text);
+    if(!this.running){ this.conPut('OpenMW Lua is not running', 'ff2222'); return; }
+    this.conPut((this.conMode? this.conMode+' ' : '')+'> '+t, 'aaaaaa');
+    this._console.push(t);
+  },
+  conPut(text, color){
+    for(const line of String(text).split('\n')) this.conLines.push({text:line, color:/^[0-9a-f]{6}$/i.test(color)? color : 'ffffff'});
+    if(this.conLines.length>300) this.conLines.splice(0, this.conLines.length-300);
+    this.conDraw();
+  },
+  conDraw(){
+    const el=typeof document==='object' && document.getElementById && document.getElementById('wgScrConOut'); if(!el) return;
+    const m=document.getElementById('wgScrConMode'); if(m) m.textContent=this.conMode? '('+this.conMode+')' : '';
+    el.innerHTML='';
+    for(const l of this.conLines.slice(-120)){ const d=document.createElement('div'); d.style.color='#'+l.color; d.textContent=l.text; el.appendChild(d); }
+    el.scrollTop=el.scrollHeight;
+  },
+
+  /* ---- the scripts' effects (addVfx, world.vfx.spawn) ------------------------------------ */
+
+  /* OpenMW draws the model on the object (MWRender::Animation::addEffect: on `boneName`, or the
+     object's root) or at a place (world.vfx.spawn); a looping one stays until removed, a one-shot
+     one goes when its controllers have run. Here each is an object the page places
+     (WgScripts.placed, by a model id of its own in CellData.models) and draws live, so the
+     scene's own mesh, particle and controller code draws it; one on an object is moved with it
+     each frame. Not followed: the bone (it stands at the object's origin), the particle texture
+     override and the ambient light. How long a one-shot mesh's controllers run is not known to
+     the page: it is taken down after `VFX_ONCE` seconds. */
+  VFX_ONCE:2,
+  isVfx(key){ return String(key).startsWith('lua:vfx:'); },
+  vfxAdd(e){
+    const S=WgScripts;
+    const model=String(e.model||'').replace(/\//g, '\\').replace(/^\\+/, '').replace(/^meshes\\/i, '');
+    if(!model) return;
+    const t=e.key!=null? this.thing(e.key) : null;
+    if(e.key!=null && !t) return;
+    const at=e.pos? e.pos.slice(0, 3).map(x=>+x||0) : S.posOf(t);
+    const id='__vfx:'+model.toLowerCase();
+    if(typeof CellData==='object' && CellData.models) CellData.models.set(id, model);
+    const key='lua:vfx:'+(++this._vfxN);
+    const ref={id, pos:at, rot:[0, 0, 0], scale:+e.scale||1, key, cell:t? S.cellOf(t) : S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+    S.placed.push(ref);
+    // Drawn live (its own batches), so it can be moved with the object without a scene build.
+    S._liveWant.add(key); S._needLive=true; S._dirtyScene=true;
+    const now=typeof performance==='object'? performance.now() : 0;
+    this.vfx.push({key, ref, on:e.key!=null? String(e.key) : null, id:String(e.id||''), world:e.key==null, until:e.loop? Infinity : now+this.VFX_ONCE*1000});
+    if(e.bone && !this._vfxBone){ this._vfxBone=true; this.say('', 'skip', 'addVfx: drawn at the object\'s origin; the bone it names ('+e.bone+') is not followed'); }
+    this.say('', 'do', 'vfx '+model+(t? ' on '+(t.id||t.key) : ' at '+at.map(Math.round).join(' '))+(e.loop? ' (looping)' : ''));
+  },
+  /** removeVfx (`id`), removeAllVfx (no id), world.vfx.remove (`world`, its id; '' the ones without one). */
+  vfxRemove(e){
+    const keep=[];
+    for(const v of this.vfx){
+      const hit=e.world? (v.world && v.id===String(e.id||'')) : (v.on===String(e.key) && (e.id==null || v.id===String(e.id)));
+      if(hit) this.vfxDrop(v); else keep.push(v);
+    }
+    this.vfx=keep;
+  },
+  vfxDrop(v){
+    const S=WgScripts, i=S.placed.indexOf(v.ref);
+    if(i>=0) S.placed.splice(i, 1);
+    S.moved.delete(v.key); S._liveWant.delete(v.key); S._dirtyScene=true;
+  },
+  /** Each frame: a one-shot one past its time taken down; one on an object moved to where the object is. */
+  vfxFrame(){
+    if(!this.vfx.length) return;
+    const S=WgScripts, now=performance.now(), keep=[];
+    for(const v of this.vfx){
+      const t=v.on!=null? this.thing(v.on) : null;
+      if(now>=v.until || (v.on!=null && (!t || S.disabled.has(v.on)))){ this.vfxDrop(v); continue; }
+      keep.push(v);
+      if(t) S.place({key:v.key, ref:v.ref}, {pos:S.posOf(t)});
+    }
+    this.vfx=keep;
+  },
+  vfxClear(){ for(const v of this.vfx) this.vfxDrop(v); this.vfx=[]; },
   /** For the panel: the last frame's count of running scripts. */
   status(){ return this._status; },
 };

@@ -25,7 +25,7 @@ use crate::session::{Found, FoundRef};
 /// What each changeable field of a reference holds, in the order the dialog shows them:
 /// `vec3` three numbers (rotation in radians), `grid` an exterior's `[x, y]`, `door` a
 /// teleport door's destination `{translation, rotation, cell}`.
-pub const REF_KINDS: [(&str, &str); 19] = [
+pub const REF_KINDS: [(&str, &str); 20] = [
     ("translation", "vec3"),
     ("rotation", "vec3"),
     ("scale", "float"),
@@ -43,15 +43,17 @@ pub const REF_KINDS: [(&str, &str); 19] = [
     ("object_count", "int"),
     ("blocked", "int"),
     ("temporary", "bool"),
+    // The Construction Set's "Initially Disabled" (`ZNAM`, `plugin::DISABLED`).
+    ("disabled", "bool"),
     ("moved_cell", "grid"),
     ("destination", "door"),
 ];
 
 /// The fields of a reference the patch may change (`refedit.REF_FIELDS`).
-pub const REF_FIELDS: [&str; 19] = [
+pub const REF_FIELDS: [&str; 20] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction",
     "owner_faction_rank", "lock_level", "key", "trap", "soul", "charge_left", "health_left", "object_count", "blocked",
-    "temporary", "destination",
+    "temporary", "destination", "disabled",
 ];
 
 /// An exterior cell's side, in units.
@@ -583,15 +585,17 @@ impl Editor {
         if self.queue.new_record("Landscape", &key).is_some() || (!no_land && self.in_load_order("LAND", &key)) {
             return err(format!("{key} has land already"));
         }
-        let (mut index, mut source) = (0, String::new());
-        if !texture.trim().is_empty() {
-            let Some(found) = self.find("LTEX", texture.trim(), None) else {
-                return err(format!("no plugin has a land texture {}", texture.trim()));
-            };
-            let i = found.record().get("index").and_then(Value::as_f64).unwrap_or(0.0);
-            index = i as i64 + 1;
-            source = found.winner().to_string();
-        }
+        /* A VTEX value names a land texture of the plugin that wrote it, and only that plugin's
+           (Morrowind.exe clears every LTEX's index after each plugin it reads, `cs-ghidra/r45_ltex.md`):
+           the texture is the patch's own, as `set_land_textures` makes them, not the number the
+           load order's LTEX has in its plugin. */
+        let mut own = self.own_land_textures();
+        let mut made = Vec::new();
+        let index = match texture.trim() {
+            "" => 0,
+            id if id.eq_ignore_ascii_case("_land_default") => 0,
+            id => self.own_land_texture(id, &mut own, &mut made)? + 1,
+        };
         let record = flat_land(grid, height, index)?;
         let made_cell = match has_cell {
             None => !self.in_load_order("CELL", &key),
@@ -601,7 +605,10 @@ impl Editor {
             if made_cell {
                 ed.new_cell(&key, true)?;
             }
-            ed.queue.add_new_record(NewRecord { record_type: "Landscape".into(), key: key.clone(), record, source, topic: String::new() });
+            for m in made {
+                ed.queue.add_new_record(m);
+            }
+            ed.queue.add_new_record(NewRecord { record_type: "Landscape".into(), key: key.clone(), record, source: String::new(), topic: String::new() });
             ed.save_journal();
             Ok(())
         })?;
@@ -807,6 +814,40 @@ impl Editor {
         Ok(())
     }
 
+    /// The patch's own land textures, as [`Editor::own_land_texture`] numbers them: each id
+    /// (lower case) to its number, and the next free number. Numbered from 0, as the
+    /// Construction Set numbers the land textures of the file it saves; the build numbers
+    /// them again for the file it writes (`build::number_land_textures`).
+    fn own_land_textures(&self) -> (HashMap<String, i64>, i64) {
+        let mut numbered: HashMap<String, i64> = HashMap::new();
+        let mut next = 0i64;
+        for r in self.queue.new_records().filter(|r| r.record_type == "LandscapeTexture") {
+            let i = r.record.get("index").and_then(Value::as_i64).unwrap_or(0);
+            numbered.insert(r.key.to_lowercase(), i);
+            next = next.max(i + 1);
+        }
+        (numbered, next)
+    }
+
+    /// The patch's own number for the land texture `id`: the one it has, or a copy of the
+    /// load order's record numbered next, added to `made`.
+    fn own_land_texture(&self, id: &str, own: &mut (HashMap<String, i64>, i64), made: &mut Vec<NewRecord>) -> Result<i64, EditError> {
+        if let Some(&i) = own.0.get(&id.to_lowercase()) {
+            return Ok(i);
+        }
+        let Some(ltex) = self.find("LTEX", id, None) else {
+            return err(format!("no plugin has a land texture {id}"));
+        };
+        let next = own.1;
+        let mut record = ltex.record().clone();
+        record["index"] = json!(next);
+        let source = if ltex.new { String::new() } else { ltex.winner().to_string() };
+        made.push(NewRecord { record_type: "LandscapeTexture".into(), key: ltex.key.clone(), record, source, topic: String::new() });
+        own.0.insert(id.to_lowercase(), next);
+        own.1 += 1;
+        Ok(next)
+    }
+
     /// A cell's land textures set (the Land view's texture brush): `ids` the 16 x 16 texture
     /// cells' land texture ids, row by row from the south-west (`""` or `_land_default` for
     /// unpainted ground). A `VTEX` value only means something inside the plugin that wrote
@@ -824,14 +865,7 @@ impl Editor {
         let Some(found) = self.find("LAND", &key, None) else {
             return err(format!("{key} has no land to paint: make land there first (New land)"));
         };
-        // The patch's own land textures: what it numbers each id, the next free number.
-        let mut numbered: HashMap<String, i64> = HashMap::new();
-        let mut next = 0i64;
-        for r in self.queue.new_records().filter(|r| r.record_type == "LandscapeTexture") {
-            let i = r.record.get("index").and_then(Value::as_i64).unwrap_or(0);
-            numbered.insert(r.key.to_lowercase(), i);
-            next = next.max(i + 1);
-        }
+        let mut own = self.own_land_textures();
         let mut rows = Vec::with_capacity(256);
         let mut made = Vec::new();
         for id in ids {
@@ -840,22 +874,7 @@ impl Editor {
                 rows.push(0);
                 continue;
             }
-            let index = match numbered.get(&id.to_lowercase()) {
-                Some(&i) => i,
-                None => {
-                    let Some(ltex) = self.find("LTEX", id, None) else {
-                        return err(format!("no plugin has a land texture {id}"));
-                    };
-                    let mut record = ltex.record().clone();
-                    record["index"] = json!(next);
-                    let source = if ltex.new { String::new() } else { ltex.winner().to_string() };
-                    made.push(NewRecord { record_type: "LandscapeTexture".into(), key: ltex.key.clone(), record, source, topic: String::new() });
-                    numbered.insert(id.to_lowercase(), next);
-                    next += 1;
-                    next - 1
-                }
-            };
-            rows.push(index + 1);
+            rows.push(self.own_land_texture(id, &mut own, &mut made)? + 1);
         }
         let mut lt = tes3::esp::Landscape { grid, ..Default::default() };
         let rows: Vec<landcore::grid::Value> = rows.iter().map(|&v| v as landcore::grid::Value).collect();

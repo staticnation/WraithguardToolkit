@@ -52,4 +52,33 @@ module.exports = async (t) => {
   t.ok(calls.length === n, 'the player behind: it looks ahead');
   cam.ty = 200; A.dead = true; S.actorsFrame(0.1);
   t.ok(calls.length === n, 'a dead actor does not look');
+  A.dead = false;
+
+  // The game's candidates (0x56f4d0, r9.md 3, r44_anim.md): one that cannot act (fatigue below 0, knocked down or out) or
+  // is paralysed does not look; a target hidden (the player unseen: Invisibility or Chameleon at 75) is not looked at.
+  const settle = () => { for (let i = 0; i < 40; i++) S.actorsFrame(0.1); };
+  settle();
+  const turnedNow = () => last()[2];
+  t.ok(turnedNow() < -0.4, 'it looks at the player again: ' + turnedNow());
+  for (const [k, v, name] of [['out', true, 'knocked out'], ['down', 2, 'knocked down'], ['fp', -1, 'fatigue below 0'], ['paralyzed', 1, 'paralysed'], ['dying', true, 'dying']]) {
+    const was = A[k]; A[k] = v; settle();
+    const r = turnedNow(); A[k] = was; settle();
+    t.ok(r === 0, name + ': it looks ahead (' + r + ')');
+  }
+  W.setPlayerChameleon(75); settle();
+  const cham = turnedNow();
+  W.setPlayerChameleon(74); settle();
+  const cham74 = turnedNow();
+  W.setPlayerChameleon(0); W.setPlayerInvisible(true); settle();
+  const inv = turnedNow();
+  W.setPlayerInvisible(false); settle();
+  t.ok(cham === 0 && cham74 < -0.4 && inv === 0, 'the player at Chameleon 75 or invisible is not looked at; at 74 it is: ' + [cham, cham74, inv]);
+  // Another actor as the target: left out when it cannot act, is paralysed, or is hidden by its own effects.
+  t.ok(W.headCan({ key: 'x' }) && !W.headCan({ key: 'x', out: true }) && !W.headCan({ key: 'x', paralyzed: 1 }) && !W.headCan({ key: 'x', dead: true }) && W.headCan({ key: 'x', paralyzed: 0, fp: 0 }),
+    'headCan: able to act, not paralysed, not dead');
+  t.ok(!W.hiddenFrom({ key: 'x' }) && W.hiddenFrom({ key: 'x', invisible: 1 }) && W.hiddenFrom({ key: 'x', chameleon: 75 }) && !W.hiddenFrom({ key: 'x', chameleon: 74 }),
+    'hiddenFrom: an actor\'s own Invisibility or Chameleon at 75');
+  S.disabled.add('n1'); settle();
+  t.ok(turnedNow() === 0, 'a disabled actor does not look');
+  S.disabled.delete('n1');
 };

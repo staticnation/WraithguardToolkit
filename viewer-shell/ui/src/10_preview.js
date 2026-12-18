@@ -194,6 +194,8 @@ function uvAt(an, secs){
  *  `start..stop` by the controller's cycle type — bits 1-2 of its flags: 0 loop, 1
  *  reverse (back and forth), 2 clamp. OpenMW's `ControllerFunction::calculate`. */
 function ctrlTime(c, secs){
+  // Wraithguard: an NPC's blink morph runs on the game's blink clock (18_cellpreview.js `WgBlink`).
+  if(c.blink && typeof WgBlink==='object') return WgBlink.time(c, secs);
   const start=+c.start||0, stop=+c.stop||0, span=stop-start;
   let t=(c.freq==null? 1 : +c.freq)*secs+(+c.phase||0);
   if(span<=1e-9) return start;

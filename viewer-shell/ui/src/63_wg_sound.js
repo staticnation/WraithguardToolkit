@@ -346,11 +346,9 @@ const WgSound={
        Weather_<name>_Ambient_Loop_Sound_ID, and when it uses precipitation
        (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID ("rain" when empty); "None" is
        none (OpenMW's Weather).
-     - Thunder, in a weather whose Weather_<name>_Thunder_Frequency is above 0: each tenth
-       of a second a strike with chance frequency * 10 / 60 * seconds (the weather fully in,
-       so past its _Thunder_Threshold), one of _Thunder_Sound_ID_0..3 picked at random, 0
-       the nearest - and the sky flashes by 1, 0.75, 0.5 or 0.25, fading at
-       _Flash_Decrement a second (OpenMW's calculateThunder / lightningAndThunder).
+     - Thunder: the strike is the sky's, by the game's rule (25_sky.js `thunder`,
+       cs-ghidra/r43_sky.md 4), with its flash; here one of _Thunder_Sound_ID_0..3 is picked
+       at random and played.
      - Music: Music/Explore's files in a shuffled order, one after another; Music/Battle's
        while an actor of the scene's scripts fights the player (73_wg_scripts.js, StartCombat
        or a blow struck), switched with a second's fade either way, as OpenMW switches its
@@ -434,10 +432,7 @@ const WgSound={
     const loops=wx? this.weatherLoops(wx) : [];
     const sig=wx+'|'+loops.join('|');
     if(sig!==P.weather){ P.weather=sig; this.weatherOff(); for(const id of loops) this.weatherOn(id, sig); }
-    // Thunder.
-    const freq=wx? this.fbNum('Weather_'+wx+'_Thunder_Frequency', 0) : 0;
-    const dt=Math.min(0.5, Math.max(0, now-(P.thunderLast||now))); P.thunderLast=now;
-    if(freq>0 && Math.random()<=freq*10/60*dt) this.thunder(wx);
+    // Thunder: the strikes are the sky's (25_sky.js `thunder`, the game's rule), which calls `thunder` below.
     // Music: Battle while the player is fought, Explore otherwise; a track of the other kind
     // fades out and the next tick starts the right one.
     // Wraithguard: not while the scene's scripts choose the music (OpenMW's playlists, 74_wg_lua.js).
@@ -448,10 +443,10 @@ const WgSound={
     }
   },
 
+  /** One strike's sound: one of the weather's four thunder sounds, at random (the flash is the sky's). */
   async thunder(wx){
     const P=this.place;
     const n=Math.floor(Math.random()*4);
-    if(App.R && App.R.lightning) App.R.lightning(1-n*0.25, this.fbNum('Weather_'+wx+'_Flash_Decrement', 4));
     const id=this.fbSound('Weather_'+wx+'_Thunder_Sound_ID_'+n);
     if(!id) return;
     try{

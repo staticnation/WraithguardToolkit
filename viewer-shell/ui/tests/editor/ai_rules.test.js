@@ -91,4 +91,49 @@ module.exports = async (t) => {
   W.gs.ai.fIdleChanceMultiplier = 0.5;
   t.ok(W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([25, 0, 0, 0, 0, 0, 0, 0])) === null && W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([15, 0, 0, 0, 0, 0, 0, 0])) === 'Idle2', 'the threshold is int(multiplier x chance): 20');
   W.gs.ai.fIdleChanceMultiplier = 1;
+
+  // The idle group the game plays (ChooseIdleGroup 0x53ded0, r44_anim.md 1b): crossbow, sneak, swim, spell, then the
+  // wander idle's own number or the drawn weapon's stance; a group the model lacks falls back to the plain number, then Idle.
+  const CI = (i, w, st) => W.chooseIdle(i, w, st);
+  t.ok(CI(2, true, {}) === 'Idle3' && CI(8, true, {}) === 'Idle9' && CI(-1, false, {}) === 'Idle' && CI(0, false, {}) === 'Idle', 'a wander idle by its number; -1 and 0 the plain Idle');
+  t.ok(CI(0, false, { sfx: 'hh' }) === 'Idlehh' && CI(0, false, { sfx: '1h' }) === 'Idle1h' && CI(0, false, { sfx: '2c' }) === 'Idle2c' && CI(0, false, { sfx: '2w' }) === 'Idle2w' && CI(2, true, { sfx: '1h' }) === 'Idle3',
+    'standing with a weapon drawn: its stance\'s idle; a wander idle keeps its own');
+  t.ok(CI(2, true, { crossbow: true, sneak: true, swim: true, spell: true }) === 'IdleCrossbow' && CI(2, true, { sneak: true, swim: true, spell: true }) === 'IdleSneak'
+    && CI(2, true, { swim: true, spell: true }) === 'IdleSwim' && CI(2, true, { spell: true, sfx: '1h' }) === 'IdleSpell' && CI(-1, false, { swim: true }) === 'IdleSwim',
+    'in the game\'s order: a drawn crossbow, sneaking, in water, a readied spell');
+  const has = l => g => l.includes(g);
+  t.ok(CI(2, true, { sneak: true, has: has(['Idle', 'Idle3']) }) === 'Idle3' && CI(2, true, { swim: true, has: has(['Idle', 'Idle3', 'IdleSneak']) }) === 'Idle3',
+    'sneaking or in water without IdleSneak / IdleSwim in the model: on to the next test');
+  t.ok(CI(0, false, { sfx: '2w', has: has(['Idle']) }) === 'Idle' && CI(4, true, { has: has(['Idle']) }) === 'Idle' && CI(0, false, { crossbow: true, has: has(['Idle']) }) === 'Idle' && CI(3, true, { spell: true, has: has(['Idle', 'Idle4']) }) === 'Idle4',
+    'a chosen group the model lacks: the plain number\'s, else Idle');
+
+  // The wander tick (UpdateWanderTick / PickWanderIdle, r44_anim.md 2): one roll a tick while no idle plays; a winner is
+  // played, none walks on; no timer between them.
+  {
+    const plays = [], anims = new Map();
+    Object.assign(ctx.WgScripts, {
+      anims, modelOfKey: () => 'm', groupsKnown: () => null,
+      playAnim(key, g, loops, speed, by) { plays.push(g); anims.set(key, { slots: [{ group: g, loops, speed, by }] }); },
+      stopAnim(key) { anims.delete(key); },
+    });
+    const Wn = { key: 'w1', t: { pos: [0, 0, 0] } }, ai = { kind: 'wander', idle: [100, 0, 0, 0, 0, 0, 0, 0] };
+    t.ok(W.wanderTick(Wn, ai, seq([50, 0, 0, 0, 0, 0, 0, 0])) === 'idle' && plays.join() === 'Idle2', 'a winner is played at once (no wait first)');
+    t.ok(W.wanderTick(Wn, ai, () => { throw new Error('rolled while an idle plays'); }) === 'idle' && plays.length === 1, 'while the idle plays: no roll');
+    anims.delete('w1');
+    t.ok(W.wanderTick(Wn, ai, seq([0, 0, 0, 0, 0, 0, 0, 0])) === 'walk' && plays.length === 1, 'the idle over: the very next tick rolls; none wins, it walks on');
+    t.ok(W.wanderTick(Wn, ai, seq([30, 0, 0, 0, 0, 0, 0, 0])) === 'idle' && plays.length === 2, 'and the tick after rolls again');
+    anims.delete('w1');
+    // In water the wander idle is IdleSwim (ChooseIdleGroup's swim test comes before the wander number).
+    ctx.App.R = { water: { z: 1000 } };
+    W.wanderTick(Wn, ai, seq([30, 0, 0, 0, 0, 0, 0, 0]));
+    t.ok(plays[plays.length - 1] === 'IdleSwim', 'a wanderer in deep water plays IdleSwim: ' + plays[plays.length - 1]);
+    // Standing still (no wander idle playing): the game's idle for its state; out of water the mesh's own (nothing played).
+    anims.delete('w1'); plays.length = 0;
+    W.still('w1', Wn);
+    const swimLoop = anims.get('w1');
+    ctx.App.R = null;
+    anims.set('w1', { slots: [{ group: 'WalkForward', loops: Infinity, speed: 1, by: 'AI' }] });
+    W.still('w1', Wn);
+    t.ok(swimLoop && swimLoop.slots[0].group === 'IdleSwim' && swimLoop.slots[0].loops === Infinity && !anims.has('w1'), 'still in water loops IdleSwim; on land the walk comes off to the mesh\'s own Idle');
+  }
 };

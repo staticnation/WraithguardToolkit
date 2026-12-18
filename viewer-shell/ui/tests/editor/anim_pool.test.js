@@ -36,7 +36,7 @@ module.exports = async (t) => {
     WgAnimBlend: { begin: (o, n, from, to) => { blends.push([o === n, from, to, o[0].part.anim && o[0].part.anim.nodes[0].rot]); return true; }, load() {} },
   };
   vm.createContext(ctx);
-  vm.runInContext(['animModel', 'previewSwapActor', 'liveBatches', 'liveReplace', 'previewWarmActor'].map(pick).join('\n') + '\n' + pickConst('WgAnimPool') +
+  vm.runInContext(['animModel', 'previewSwapActor', 'liveBatches', 'liveReplace', 'previewWarmActor'].map(pick).join('\n') + '\n' + pickConst('WgBlink') + '\n' + pickConst('WgAnimPool') +
     "\nvar NPC_MESH_PREFIX='__npc/', CORPSE_SLAB='__corpse_slab';", ctx);
   const P = ctx.WgAnimPool;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -93,4 +93,28 @@ module.exports = async (t) => {
   live('n3', '__npc/nopool');
   t.ok((await ctx.previewWarmActor('n3', 'WalkForward@0*1.3')) === true && loads.includes('__npc/nopool?group=WalkForward@0*1.3'), 'a model the pool has nothing for: built as before');
   t.ok(!ctx.App._liveRefs.get('n3').pool, 'and not adopted');
+
+  // ---- the eye blink (cs-ghidra/r44_anim.md 1g): the open eye held rand % 300 x 0.01 + 2.0 s, the blink played
+  // through at the controller's own speed, then the open eye again for a new pause.
+  {
+    const B = ctx.WgBlink;
+    t.ok(B.pause(() => 0) === 2 && Math.abs(B.pause(() => 299 / 32768) - 4.99) < 1e-9 && B.pause(() => 300 / 32768) === 2 && Math.abs(B.pause(() => 0.999999) - 2.67) < 1e-9,
+      'the pause is rand % 300 x 0.01 + 2.0 (2.0 to 4.99 s): ' + [B.pause(() => 0), B.pause(() => 299 / 32768), B.pause(() => 0.999999)]);
+    const rolls = [0, 100 / 32768];
+    const c = B.attach({ flags: 8, freq: 2, phase: 0, start: 1, stop: 1.5, targets: [] }, () => rolls.shift());
+    const at = [0, 1, 1.99, 2, 2.1, 2.24, 2.26, 3, 5.25, 5.3].map(x => Math.round(B.time(c, x) * 1000) / 1000);
+    t.ok(JSON.stringify(at) === JSON.stringify([1, 1, 1, 1, 1.2, 1.48, 1, 1, 1, 1.08]),
+      'held open (the start) for the pause (2 s), the blink from the start to the stop at the controller\'s frequency, then open for the next 3 s from the frame it ended (2.26): ' + JSON.stringify(at));
+    const head = { idx: [0], glTex: null, morph: { flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3, targets: [] } };
+    const mine = ctx.WgAnimPool.ownPart(head, true), other = ctx.WgAnimPool.ownPart(head, true), crea = ctx.WgAnimPool.ownPart(head, false);
+    t.ok(mine.morph.blink && other.morph.blink && mine.morph.blink !== other.morph.blink && !head.morph.blink && !crea.morph.blink && crea.morph === head.morph,
+      'an NPC\'s own face morph gets a blink clock of its own; the shared part and a creature\'s keep the file\'s loop');
+    // The renderer's controller clock asks it (10_preview.js `ctrlTime`).
+    const pv = fs.readFileSync(path.join(UI, 'src', '10_preview.js'), 'utf8');
+    const i = pv.search(/^function ctrlTime\b/m), j = pv.slice(i + 1).search(/^\}/m);
+    const ct = new vm.Script(pv.slice(i, i + 2 + j) + '; ctrlTime;').runInContext(ctx);
+    const c2 = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3, targets: [] }, () => 0);
+    t.ok(ct(c2, 1) === 0 && ct(c2, 2.9) === 0 && Math.abs(ct(c2, 3.1) - 0.1) < 1e-9 && ct({ flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3 }, 1.1) > 0.09,
+      'ctrlTime takes the blink clock for a controller with one, the file\'s loop otherwise');
+  }
 };

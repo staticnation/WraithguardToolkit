@@ -468,7 +468,7 @@ Object.assign(Renderer.prototype,{
       gl.uniform3fv(pr.u.uMatAmbient, t.ambient);
       gl.uniform1i(pr.u.uVColMode, t.vcolMode);
       gl.uniform1i(pr.u.uPartLight, t.partLight);
-      gl.uniform1f(pr.u.uMatAlpha, t.matAlpha);
+      gl.uniform1f(pr.u.uMatAlpha, t.matAlpha*(g.alphaK==null? 1 : g.alphaK));   // Wraithguard: a storm's alpha ramp (44_wg_precip.js)
       gl.uniform1i(pr.u.uLit, t.litRoute);
       gl.drawElementsInstanced(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0,n);
       drawn+=n; live+=count;

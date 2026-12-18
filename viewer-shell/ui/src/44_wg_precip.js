@@ -3,16 +3,21 @@
    Weather effects - Wraithguard. What falls and blows in the weather the Preview picks,
    drawn around the camera as OpenMW's sky draws it (weather.cpp / sky.cpp):
 
-   - Rain and Thunderstorm: rain. OpenMW's own rain rather than a mesh - drops in a box
-     around the eye, `Rain Diameter` across (600) and from `Rain Height Min` to `Max` above
-     it (200..700), falling at `Weather Precip Gravity` (575 units a second), `Max
-     Raindrops` of them (650 in rain, 1350 in a thunderstorm), each a thin vertical streak
-     with the game's raindrop texture (`tx_raindrop_01.dds`). A thunderstorm's rain leans
-     with the wind.
+   - Rain and Thunderstorm: rain, by the game's own rule (UpdateRainWeather 0x44ab50,
+     cs-ghidra/r43_sky.md 4; 25_sky.js `rainNow`) from the weather record: drops in a box
+     around the eye `Rain Diameter` across and from `Rain Height Min` to `Max` above it,
+     falling at `Precip Gravity`, as many as floor((w - Rain Threshold) x Max Raindrops /
+     (1 - Threshold)) for the weather's weight w, coming in at (wanted - active) x dt / Rain
+     Entrance Speed a second, and leaning with the wind (Wind Speed x 8, capped at 70, a tilt
+     of atan(wind x 0.02)). Each a thin vertical streak with the game's raindrop texture
+     (`tx_raindrop_01.dds`). The wind's direction for rain is not in the notes: it keeps
+     one fixed way.
    - Snow, Blizzard, Ashstorm and Blight: the game's own particle meshes for them
      (`snow.nif`, `blizzard.nif`, `ashcloud.nif`, `blightcloud.nif`), run by the particle
      systems (28_particles.js) and carried along with the eye. An ash or blight storm's is
-     turned to blow away from Red Mountain, as OpenMW turns it.
+     turned to blow away from Red Mountain, as the game turns it (0x44ddb0, 0x44efb0), and
+     shows from its Storm Threshold with alpha (w - T) / (1 - T) (25_sky.js `stormAlpha`).
+     Snow's and Blizzard's own updates are not read yet.
 
    Outdoors only (and in rooms that behave as outdoors), not seen from under the water,
    and with the Particles switch: these are particles like the rest.
@@ -21,8 +26,8 @@
    (No backticks inside the shader strings: template literals.)
    ===================================================================================== */
 
-const PRECIP_BOX=600, PRECIP_H_MIN=200, PRECIP_H_MAX=700, PRECIP_GRAVITY=575;
-const PRECIP_DROPS={Rain:650, Thunderstorm:1350};
+/** The direction a rain's wind leans it (its size is the record's, 25_sky.js `rainParams`). */
+const RAIN_WIND_DIR=[0.914, 0.406];
 const WX_MESH={Snow:'snow.nif', Blizzard:'blizzard.nif', Ashstorm:'ashcloud.nif', Blight:'blightcloud.nif'};
 /** Where the storms blow from: Red Mountain, in world units (OpenMW's storm direction is
  *  from the mountain to the player). */
@@ -57,9 +62,16 @@ Object.assign(Renderer.prototype,{
     if(this.opts.particles===false || this.underNow) return null;
     const room=this.opts.room||null;
     if(room && !room.quasi) return null;
-    const w=(typeof Sky==='object' && Sky.weather) || 'Clear';
-    if(PRECIP_DROPS[w]) return {kind:'rain', drops:PRECIP_DROPS[w], storm:w==='Thunderstorm'};
-    if(WX_MESH[w]) return {kind:'mesh', mesh:WX_MESH[w], storm:w==='Ashstorm'||w==='Blight'};
+    if(typeof Sky!=='object' || !Sky.mix) return null;
+    const rain=Sky.rainNow();
+    if(rain) return Object.assign({kind:'rain', storm:rain.name==='Thunderstorm'}, rain);
+    // The heaviest-weighted mesh weather in the blend, shown while its alpha is above 0.
+    let best=null;
+    for(const [w, k] of Sky.mix()) if(WX_MESH[w] && k>0 && (!best || k>best.k)) best={w, k};
+    if(best){
+      const alpha=Sky.stormAlpha(best.w);
+      if(alpha>0) return {kind:'mesh', mesh:WX_MESH[best.w], storm:best.w==='Ashstorm'||best.w==='Blight', alpha};
+    }
     return null;
   },
   /** Whether the particle pass should run for the weather alone. */
@@ -84,33 +96,48 @@ Object.assign(Renderer.prototype,{
     this._rain=R;
     return R;
   },
-  /** Moves the drops on by `dt`; a drop that falls below the box, or that the eye has left
-   *  behind, comes back in at the top on the far side, so the box stays full. */
-  _rainStep(R, n, eye, dt){
-    const half=PRECIP_BOX/2;
-    if(!R.p || R.n!==n){
-      R.n=n; R.p=new Float32Array(n*5); R.buf=new Float32Array(n*9);
-      for(let i=0;i<n;i++){
-        const k=i*5;
-        R.p[k]=eye[0]+(Math.random()*2-1)*half;
-        R.p[k+1]=eye[1]+(Math.random()*2-1)*half;
-        R.p[k+2]=eye[2]-PRECIP_H_MIN+Math.random()*(PRECIP_H_MAX+PRECIP_H_MIN);
-        R.p[k+3]=8+Math.random()*8;     // half-length
-        R.p[k+4]=0.7+Math.random()*0.3; // how far it leans with the wind
-      }
+  /** Moves the drops on by `dt`: a pool of the record's Max Raindrops, of which `R.alive` are
+   *  falling. New ones come in at (wanted - active) x dt / Rain Entrance Speed a second, at
+   *  the top of the box; one that falls out of the bottom with more falling than wanted is
+   *  not sent back. A drop the eye has left behind comes in again on the far side. */
+  _rainStep(R, want, eye, dt){
+    const n=Math.max(want.wanted|0, Math.ceil(want.max)|0, 1);
+    const box=want.diameter, half=box/2, hMin=want.hMin, hMax=Math.max(want.hMin, want.hMax);
+    if(!R.p || R.n<n){
+      const old=R.p, on=old? R.n|0 : 0;
+      R.p=new Float32Array(n*6); R.buf=new Float32Array(n*9);
+      if(old) R.p.set(old.subarray(0, on*6));
+      for(let i=on;i<n;i++) R.p[i*6+5]=0;
+      R.n=n;
     }
-    const fall=PRECIP_GRAVITY*dt, wind=R.wind||[0,0];
-    for(let i=0;i<n;i++){
-      const k=i*5, lean=R.p[k+4];
-      R.p[k]+=wind[0]*lean*PRECIP_GRAVITY*dt; R.p[k+1]+=wind[1]*lean*PRECIP_GRAVITY*dt;
+    if(R.alive==null) R.alive=0;
+    const top=k=>{
+      R.p[k]=eye[0]+(Math.random()*2-1)*half;
+      R.p[k+1]=eye[1]+(Math.random()*2-1)*half;
+      R.p[k+2]=eye[2]+hMin+Math.random()*(hMax-hMin);
+      R.p[k+3]=8+Math.random()*8;     // half-length
+      R.p[k+4]=0.7+Math.random()*0.3; // how far it leans with the wind
+      R.p[k+5]=1;
+    };
+    let live=0; for(let i=0;i<R.n;i++) if(R.p[i*6+5]) live++;
+    R.spawn=(R.spawn||0)+Math.max(0, want.wanted-live)*dt/want.entrance;
+    for(let i=0;i<R.n && R.spawn>=1;i++){ const k=i*6; if(!R.p[k+5]){ top(k); R.spawn-=1; live++; } }
+    if(R.spawn>=1) R.spawn=0;
+    const fall=want.gravity*dt, wind=R.wind||[0,0];
+    for(let i=0;i<R.n;i++){
+      const k=i*6; if(!R.p[k+5]) continue;
+      const lean=R.p[k+4];
+      R.p[k]+=wind[0]*lean*fall; R.p[k+1]+=wind[1]*lean*fall;
       R.p[k+2]-=fall;
-      let dx=R.p[k]-eye[0], dy=R.p[k+1]-eye[1];
-      if(dx>half) R.p[k]-=PRECIP_BOX; else if(dx<-half) R.p[k]+=PRECIP_BOX;
-      if(dy>half) R.p[k+1]-=PRECIP_BOX; else if(dy<-half) R.p[k+1]+=PRECIP_BOX;
-      if(R.p[k+2]<eye[2]-PRECIP_H_MIN || R.p[k+2]>eye[2]+PRECIP_H_MAX+50){
-        R.p[k+2]=eye[2]+PRECIP_H_MIN+Math.random()*(PRECIP_H_MAX-PRECIP_H_MIN);
+      const dx=R.p[k]-eye[0], dy=R.p[k+1]-eye[1];
+      if(dx>half) R.p[k]-=box; else if(dx<-half) R.p[k]+=box;
+      if(dy>half) R.p[k+1]-=box; else if(dy<-half) R.p[k+1]+=box;
+      if(R.p[k+2]<eye[2]-hMin || R.p[k+2]>eye[2]+hMax+50){
+        if(live>want.wanted){ R.p[k+5]=0; live--; }
+        else R.p[k+2]=eye[2]+hMin+Math.random()*(hMax-hMin);
       }
     }
+    R.alive=live;
   },
   _drawRain(VP, eye, airOn, sun, fogK, side, pr0){
     const want=this.precipNow();
@@ -124,17 +151,21 @@ Object.assign(Renderer.prototype,{
     if(side<=0){
       const dt=R.last==null? 0 : Math.min(0.1, Math.max(0, now-R.last));
       R.last=now;
-      // A thunderstorm's rain leans, a little, one way.
-      R.wind = want.storm? [0.18, 0.08] : [0, 0];
-      this._rainStep(R, want.drops, eye, dt);
+      // The record's wind, as a slope: tan(atan(wind x 0.02)).
+      const sl=Math.tan(want.tilt||0);
+      R.wind=[RAIN_WIND_DIR[0]*sl, RAIN_WIND_DIR[1]*sl];
+      this._rainStep(R, want, eye, dt);
     }
-    const n=R.n, B=R.buf;
-    for(let i=0;i<n;i++){
-      const k=i*5, b=i*9;
+    if(!R.p) return;
+    const B=R.buf; let n=0;
+    for(let i=0;i<R.n;i++){
+      const k=i*6; if(!R.p[k+5]) continue;
+      const b=n*9; n++;
       B[b]=R.p[k]; B[b+1]=R.p[k+1]; B[b+2]=R.p[k+2]; B[b+3]=R.p[k+3];
       B[b+4]=0.75; B[b+5]=0.8; B[b+6]=0.85; B[b+7]=R.tex? 0.9 : 0.35;
       B[b+8]=R.p[k+4];
     }
+    if(!n){ this.rainDropsDrawn=0; this.dirty=true; return; }
     const pr=R.prog; gl.useProgram(pr.p);
     gl.uniformMatrix4fv(pr.u.uVP,false,VP);
     gl.uniform3fv(pr.u.uEye,eye);
@@ -203,6 +234,8 @@ Object.assign(Renderer.prototype,{
       }
     }
     this._wxEye=eye.slice();
+    // The storm's alpha ramp (25_sky.js `stormAlpha`) on its systems.
+    if(W.mesh && P) for(const [k,g] of P.groups) if(k.startsWith('__wx:')) g.alphaK=(want && want.alpha!=null)? want.alpha : 1;
     // Carry the systems with the eye: their emitters move, what they shot stays.
     if(W.mesh && W.at && P){
       const d=[eye[0]-W.at[0], eye[1]-W.at[1], eye[2]-W.at[2]];

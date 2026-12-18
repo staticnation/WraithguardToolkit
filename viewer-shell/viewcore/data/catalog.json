@@ -1,6 +1,6 @@
 {
  "version": 1,
- "count": 432,
+ "count": 433,
  "strings": {
   "browse.fav_failed": {
    "en": "Could not save that favourite: {err}",
@@ -1249,6 +1249,11 @@
   "preview.adjacent_3": {
    "en": "3 rings · 49 cells",
    "note": "",
+   "in": "markup"
+  },
+  "preview.adjacent_game": {
+   "en": "as the game · 3x3, ring ahead",
+   "note": "The game's own streaming: the 3x3 around the player's cell, and the cells beyond on the side the player is near.",
    "in": "markup"
   },
   "preview.adjacent_title": {

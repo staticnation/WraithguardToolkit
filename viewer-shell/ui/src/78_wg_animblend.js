@@ -122,11 +122,13 @@ const WgAnimBlend={
     }catch(_){ if(this._global===null) this._global=false; }
   },
   /** The group a model's spec plays (`__grp/<spec>/...`, 18_cellpreview.js `animModel`): its
-   *  first slot's, as `group:start`; none (the mesh's own idle) is `idle`. */
+   *  first slot's, as `group:start`; none (the mesh's own idle) is `idle`. A script's play from
+   *  another text key (openmw.animation's startKey, 73_wg_scripts.js `setWindow`) is labeled
+   *  `group:key`, and keeps that key. */
   groupOf(spec){
     const first=String(spec||'').split(',').find(x=>x)||'';
     const g=first.replace(/[@*].*$/, '');
-    return (g || 'idle')+':start';
+    return (g || 'idle')+(g.includes(':')? '' : ':start');
   },
   /** Where a blend stands at `secs`: its eased factor, or null once it is over (and dropped). */
   factor(B, secs){

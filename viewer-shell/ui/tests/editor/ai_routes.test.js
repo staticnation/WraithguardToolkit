@@ -121,7 +121,8 @@ module.exports = async (t) => {
   const ai = A.ai;
   t.ok(ai.idle.length === 8 && ai.idle[0] === 100, 'AiWander\'s idle chances kept');
   let waited = false;
-  for (let i = 0; i < 3000 && !waited; i++){ S.actorsFrame(0.1); if (ai.wait > 0) waited = true; }
+  // No wait timer (the game's wander rolls once per AI tick, 77_wg_ai.js `wanderTick`): it waits while its idle plays.
+  for (let i = 0; i < 3000 && !waited; i++){ S.actorsFrame(0.1); if (A._state === 'waiting' && W.own('n1')) waited = true; }
   await tick();
   t.ok(waited && W.own('n1') && W.own('n1').group === 'Idle2' && W.own('n1').ends !== null, 'arrived, and plays Idle2 once while it waits ' + JSON.stringify(S.animSlots('n1')));
 
@@ -286,9 +287,9 @@ module.exports = async (t) => {
   delete ctx.WgDistantObjects;
 
   // The walk's rate: the actor's pace against how fast the walk carries the body (anim_groups'
-  // fourth number), as OpenMW plays it - two decimals, within 0.25-4; 1 with none known.
+  // fourth number), the game's way (r44_anim.md 1e): clamped to 10, on the Preview's steps of 0.05; 1 with none known.
   (S._groupsDone || (S._groupsDone = new Map())).set('__npc/walker', [['WalkForward', 0, 1, 120], ['Idle', 2, 4, 0]]);
-  t.ok(W.playRate('__npc/walker?flags', 'walkforward', 150) === 1.25 && W.playRate('__npc/walker', 'WalkForward', 1000) === 4 && W.playRate('__npc/walker', 'Idle', 150) === 1 && W.playRate('__npc/nobody', 'WalkForward', 150) === 1,
+  t.ok(W.playRate('__npc/walker?flags', 'walkforward', 150) === 1.25 && W.playRate('__npc/walker', 'WalkForward', 1000) === 8.35 && W.playRate('__npc/walker', 'WalkForward', 2000) === 10 && W.playRate('__npc/walker', 'Idle', 150) === 1 && W.playRate('__npc/nobody', 'WalkForward', 150) === 1,
     'the walk played at the actor\'s pace against its velocity: ' + [W.playRate('__npc/walker', 'walkforward', 150), W.playRate('__npc/walker', 'WalkForward', 1000)]);
 
   // A play once whose length never comes does not hold a wanderer for ever.

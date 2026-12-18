@@ -860,6 +860,11 @@ notes    = ""
 # en: 3 rings · 49 cells
 "preview.adjacent_3" = ""
 
+# The game's own streaming: the 3x3 around the player's cell, and the cells beyond on the
+# side the player is near.
+# en: as the game · 3x3, ring ahead
+"preview.adjacent_game" = ""
+
 # en: How far out from the chosen cell the landscape and its objects are loaded. More
 # cells is more to read and more to draw.
 "preview.adjacent_title" = ""

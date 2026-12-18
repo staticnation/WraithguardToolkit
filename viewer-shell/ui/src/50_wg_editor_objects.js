@@ -627,6 +627,74 @@ Object.assign(WgEditor, {
     };
   },
 
+  /* ---- files dropped on the Object Window ----------------------------------------------------
+     The Construction Set makes a record of the tab's type for each file dropped on its Object
+     Window (`cs-ghidra/r42_cs.md` 1, WM_DROPFILES): the file's base name is the id (31
+     characters at most, "Filename too long" past that), and a new record is made only when no
+     record has that id - the shortcut of dropping a mesh to make a static or an item. Only on
+     the tabs 0 to 17 and Alchemy (21): not the leveled lists, spells or enchantments. The shell
+     takes a file drag from the OS (the webview never sends dragover or drop to the page) and
+     says where it is: tauri://drag-enter / -over / -leave / -drop, as the Load order page reads
+     it. The new record is blank, as the CS's default constructor leaves it (the notes do not say
+     that its model is set from a dropped mesh, so it is not). */
+
+  /** The tabs a dropped file makes a record on: the CS's tabs 0-17 and 21. */
+  FILE_DROP_TAGS:new Set(['ACTI','APPA','ARMO','BODY','BOOK','CLOT','CONT','DOOR','INGR','LIGH','LOCK','MISC','PROB',
+    'REPA','STAT','WEAP','NPC_','CREA','ALCH']),
+  /** A dropped file's id: its base name, without folders or extension. */
+  fileDropId(path){
+    const base=String(path||'').split(/[\\/]/).pop();
+    const dot=base.lastIndexOf('.');
+    return dot>0? base.slice(0, dot) : base;
+  },
+  /** Whether a point (CSS pixels) is over the Object Window's list, on a tab that takes files. */
+  fileDropAt(pt){
+    if(!this.on || !this.FILE_DROP_TAGS.has(this.tag)) return null;
+    const box=this.part('edTable'); if(!box || !pt) return null;
+    const hit=document.elementFromPoint? document.elementFromPoint(pt.x, pt.y) : null;
+    return hit && box.contains(hit)? box : null;
+  },
+  /** Files dropped on the Object Window's list: a record of the tab's type for each, named
+   *  after the file; the last one made is opened. Said: each id too long or taken. */
+  async dropFiles(paths){
+    if(!this.FILE_DROP_TAGS.has(this.tag)) return [];
+    const made=[], said=[];
+    for(const path of paths||[]){
+      const id=this.fileDropId(path);
+      if(!id) continue;
+      if(id.length>31){ said.push('Filename too long: '+id); continue; }
+      try{ made.push(await this.ask('editInsert', {tag:this.tag, newId:id})); }
+      catch(e){ said.push(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'')); }
+    }
+    if(said.length) toast(said.join('; '),'warn',7000);
+    if(made.length){
+      const v=made[made.length-1];
+      this.record={tag:v.tag, id:v.id, plugins:null};
+      this.dialog().hidden=false;
+      this.drawRecord(v);
+      await this.refreshPending();
+      await this.loadTag(this.tag);
+      toast(made.length+' new '+(this.NAMES[this.tag]||this.tag).toLowerCase()+' record'+(made.length===1?'':'s')+': '+made.map(v=>v.id).join(', '),'ok',5000);
+    }
+    return made;
+  },
+  fileDropArm(){
+    if(this._fileDropArmed) return;
+    const E=window.__TAURI__ && window.__TAURI__.event;
+    if(!E || typeof E.listen!=='function') return;   // a browser: no paths to be had
+    this._fileDropArmed=true;
+    const at=pl=>{ const d=window.devicePixelRatio||1, p=(pl&&pl.position)||{x:0,y:0}; return {x:p.x/d, y:p.y/d}; };
+    const mark=box=>{ const t=this.part('edTable'); if(t) t.classList.toggle('edFileDrop', !!box); };
+    E.listen('tauri://drag-enter', e=>mark(this.fileDropAt(at(e.payload))));
+    E.listen('tauri://drag-over', e=>mark(this.fileDropAt(at(e.payload))));
+    E.listen('tauri://drag-leave', ()=>mark(null));
+    E.listen('tauri://drag-drop', e=>{
+      const pl=e.payload||{}, box=this.fileDropAt(at(pl));
+      mark(null);
+      if(box) this.dropFiles(pl.paths||[]);
+    });
+  },
+
   /** "New": a blank record of the tab's type, under the id typed, made by the patch. */
   async insertRecord(){
     const box=this.part('edNewId'); if(!box) return null;

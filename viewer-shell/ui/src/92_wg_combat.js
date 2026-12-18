@@ -13,17 +13,17 @@
    - at the release (r38.md 3): still in reach and in front, the hit roll; a hit, the defender's block if it has a shield;
    - at the Hit key: the swing's fatigue, the damage (the attack's least + (most - least) x s, x (0.5 + Strength / 100) with a
      weapon - fDamageStrengthBase / Mult are the Code Patch's; a fist trunc(0.5 x Hand to Hand) to trunc(Hand to Hand), to
-     fatigue, not health, unless the target is down; x fCombatKODamageMult on a target that is down), the armor (the total
-     rating: d x d / (d + AR), at least d x fCombatArmorMinMult and 1; none for a creature), the health, then a knockdown
+     fatigue, not health, unless the target is down; x fCombatKODamageMult on a target that is down or paralyzed), the
+     armor (the total rating: d x d / (d + AR), at least d x fCombatArmorMinMult and 1; none for a creature), the health, then a knockdown
      (fKnockDownMult x Agility at most the damage before armor, and rand%100 at least iKnockDownOddsBase + Agility x
      iKnockDownOddsMult / 100) or else a stagger (Hit1 to Hit5); a death picks DeathKnockDown when down, else Death1-5 by
      fifths.
    Animation (r38.md 2): the legs play the stance's idle or move (suffix hh, 1h, 2c, 2w by the drawn weapon's group), the
    torso and arms the weapon group's stretch of the swing (from its Start to Max Attack, held, then from Min Hit to the
    follow-through's Stop by its strength), set on the actor's own links (18_cellpreview.js `WgAnimPool.set`); an actor the
-   pool has not adopted fights by the same numbers, unanimated. Not modeled: the critical strike on an unaware target,
-   Sanctuary, Attack Bonus, blind, the chameleon and invisibility terms, resistances, weapon and armor wear, the
-   difficulty (it scales only blows by or at the player), spells and ranged weapons. */
+   pool has not adopted fights by the same numbers, unanimated. The hit roll takes the effect slots (Attack Bonus, Sanctuary,
+   Blind, Paralysis, Chameleon, Invisibility) and the armor rating the Shield slot (`hitChance`, `armorRating`; r10.md 3).
+   Not modeled: the critical strike on an unaware target and the difficulty (it scales only blows by or at the player). */
 'use strict';
 
 const WgCombat={
@@ -37,7 +37,9 @@ const WgCombat={
       fWeaponDamageMult:0.1, fProjectileMinSpeed:400, fProjectileMaxSpeed:1000, fThrownWeaponMinSpeed:100,
       fThrownWeaponMaxSpeed:500, fProjectileThrownStoreChance:75, fAIMagicSpellMult:3, fAIRangeMagicSpellMult:5,
       fAIMeleeArmorMult:1, fAIMeleeWeaponMult:2, fAIRangeMeleeWeaponMult:5, fEffectCostMult:0.5, fFatigueSpellBase:1,
-      fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000},
+      fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000,
+      // r10.md 3: the hit roll's Chameleon and Invisibility terms.
+      fCombatInvisoMult:0.2},
   BODY:30,              // half an actor's width, as the reach test takes it off each body (the Preview has no size per actor)
   KNOCKED:1.5,          // seconds down for an actor whose KnockDown group is not in the pool (the game's is that clip's length)
   rng:Math.random,
@@ -77,16 +79,17 @@ const WgCombat={
   /** A weapon's condition over its best (damage scales by it, r39.md 4); 1 without condition data. */
   condOf(A){ const w=this.weapon(A), gr=A.fight && A.fight.gear; return w && w.health>0 && gr && gr.cond!=null? Math.max(0, gr.cond)/w.health : 1; },
   /** The armor rating now (r39.md 4): each piece's rating x its condition over its best and its slot's share, the empty
-   *  slots' bare share (what the program's total at full condition leaves over); nothing worn at all: no reduction. */
+   *  slots' bare share (what the program's total at full condition leaves over); nothing worn at all: no reduction. The
+   *  Shield effect's slot (18, a script's ArmorBonus) adds to it (r10.md 3). */
   armorRating(D){
     if(this.creature(D)) return 0;
-    const gr=D.fight && D.fight.gear, pieces=(D.fight && D.fight.armor)||[];
-    if(!gr || !pieces.length) return 0;
+    const gr=D.fight && D.fight.gear, pieces=(D.fight && D.fight.armor)||[], sh=Math.max(0, this.resist(D, 18));
+    if(!gr || !pieces.length) return sh;
     const SH=[0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1];
     const full=pieces.reduce((t, p)=>t+SH[p.slot]*p.rating, 0);
     let ar=Math.max(0, (+gr.ar||0)-full);
     for(const p of pieces) ar+=SH[p.slot]*p.rating*(p.health>0? Math.max(0, p.cond)/p.health : 1);
-    return ar;
+    return ar+sh;
   },
   creature(A){ return !!(A.fight && A.fight.sheet && A.fight.sheet.creature); },
   /** The skill a weapon type is used with (WPDT's type); Hand to Hand (26) with none. */
@@ -139,11 +142,17 @@ const WgCombat={
   },
   /** The swing's strength: min(1, 0.1 + rand%100 x 0.01). */
   strength(){ return Math.min(1, 0.1+this.r100()*0.01); },
-  /** The hit roll's chance, a percentage (no floor, no cap). */
+  /** The hit roll's chance, a percentage (no floor, no cap; r10.md 3): the attacker's Attack Bonus (effect slot 0) +
+   *  fatigue term x (skill + 0.2 Agility + 0.1 Luck), less its Blind (slot 21), less the defender's evasion: min(100,
+   *  Sanctuary (slot 1)) + fatigue term x (0.2 Agility + 0.1 Luck), none when it cannot move (down, out, fatigue under 0,
+   *  Paralysis (slot 22) 1 or more), and each of its Chameleon (11) and Invisibility (23) x fCombatInvisoMult, at most
+   *  100 each. The slots are `resist`'s: constant effects, effects running, a script's Set / Mod. */
   hitChance(A, D){
-    const atk=this.ft(A)*(this.skill(A)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7));
-    const ev=(D.dead || D.down || D.out)? 0 : this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
-    return Math.round(atk-ev);
+    const atk=this.resist(A, 0)+this.ft(A)*(this.skill(A)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7));
+    const still=D.dead || D.down || D.out || (+D.fp||0)<0 || this.resist(D, 22)>=1;
+    const ev=still? 0 : Math.min(100, this.resist(D, 1))+this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
+    const m=this.g('fCombatInvisoMult'), hid=Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
+    return Math.round(atk-this.resist(A, 21)-(ev+hid));
   },
   /** The block's chance (r10.md): the defender's Block against the attacker's skill, clamped to iBlockMin / MaxChance. */
   blockChance(A, D, s, still){
@@ -164,7 +173,8 @@ const WgCombat={
     if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.attr(A, 0)/40;
     const raw=d;
     const ko=D.down || D.out;
-    if(ko) d*=this.g('fCombatKODamageMult');
+    // x fCombatKODamageMult on a target knocked down or paralyzed (r10.md 3: Paralysis, effect slot 22, at 1 or more).
+    if(ko || this.resist(D, 22)>=1) d*=this.g('fCombatKODamageMult');
     // The critical strike (x fCombatCriticalStrikeMult on an unaware target) is the player's only (r39.md 1): not here.
     if(sw.fist && !ko) return {health:0, fatigue:d, raw};
     if(sw.fist) d*=this.g('fHandtoHandHealthPer');
@@ -327,7 +337,12 @@ const WgCombat={
     if(!force && A._reactUntil && now<A._reactUntil) return;
     const pick=(g)=>has(g+sfx)? g+sfx : g;
     const cb=A._cb||{}, side=cb.strafe;
-    const lower=A._moved? pick(side && !A._running? (side<0? 'WalkLeft' : 'WalkRight') : A._running? 'RunForward' : 'WalkForward') : (has('Idle'+sfx)? 'Idle'+sfx : (cb.mode==='spell' || cb.mode==='util') && has('IdleSpell')? 'IdleSpell' : 'Idle');
+    // Standing, the game's idle (77_wg_ai.js `chooseIdle`, ChooseIdleGroup: r44_anim.md 1b): a drawn crossbow's, a readied
+    // spell's, in water IdleSwim, else the drawn weapon's stance idle.
+    const W0=typeof WgAI==='object'? WgAI : null;
+    const idleOf=()=>W0? W0.chooseIdle(0, false, {crossbow:!!cb.drawn && st.group==='Crossbow', spell:cb.mode==='spell' || cb.mode==='util', swim:!!(A.t && W0.swimming(A)), sfx:cb.drawn? sfx : '', has})
+      : (has('Idle'+sfx)? 'Idle'+sfx : 'Idle');
+    const lower=A._moved? pick(side && !A._running? (side<0? 'WalkLeft' : 'WalkRight') : A._running? 'RunForward' : 'WalkForward') : idleOf();
     const sw=cb.swing;
     let upper=null, label;
     // Drawing (Equip Start to Stop) or casting (SpellCast by its range's keys) on the torso and arms (r39.md 3, 4).
@@ -342,8 +357,14 @@ const WgCombat={
       upper=wind? {group:T.group, at:sw._at, speed:1, from:T.start, to:T.max, hold:true} : {group:T.group, at:sw._at, speed:1, from:T.minHit, to:T.stop, hold:true};
       label='fight:'+lower+'|'+T.group+':'+sw.phase+'@'+sw._at;
     }else label='fight:'+lower;
+    // The legs' move at the game's rate (77_wg_ai.js `playRate`, r44_anim.md 1e): its pace over the group's own speed,
+    // a sidestep's x 0.75; the stance's idle at 1.
+    const W=typeof WgAI==='object'? WgAI : null;
+    let rate=1;
+    if(W && A._moved && W.rateKind(lower)==='move'){ const pc=W.paceOf? W.paceOf(A) : W.speeds(A); rate=W.playRate(S.modelOfKey? S.modelOfKey(A.key) : L.base, lower, A._running? pc.run : pc.walk, W.stretch(A.key)); }
+    if(rate!==1) label+='*'+rate;
     if(!force && L.spec===label) return;
-    const low={group:lower, at:now, speed:1};
+    const low={group:lower, at:now, speed:rate};
     WgAnimPool.set(L, [low, upper||low, upper||low, upper||low], false, label);
   },
   /** A reaction on the whole body, held on its last frame when `hold` (a knockdown) or `death`. */
@@ -639,7 +660,7 @@ const WgCombat={
     if(A.key!=='player' && !(A.enemies||[]).some(e=>S.sameRef(e, D.t))){ S.say(who, 'do', who+'\'s arrow vanishes into '+D.id); return; }
     if(this.r100()>=this.hitChance(A, D)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
     let d=a.dmg;
-    if(D.down || D.out) d*=this.g('fCombatKODamageMult');
+    if(D.down || D.out || this.resist(D, 22)>=1) d*=this.g('fCombatKODamageMult');
     const raw=d, ar=this.armorRating(D);
     if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);
@@ -671,6 +692,8 @@ const WgCombat={
    *  that of the effect whose 2 x skill - its cost is the least; a spell that always succeeds (flag 4) or a power: 100. */
   castChance(A, k){
     const S=typeof WgScripts==='object'? WgScripts : null, sp=S && S.spellDefs.get(k); if(!sp) return 0;
+    // Silenced (effect 46, the actor's +0x340 non-zero; r39_spells.md 2.1): 0, before a power or a sure spell's 100.
+    if(typeof WgMagic==='object' && WgMagic.silenced(A)) return 0;
     if(sp.kind===5 || (sp.flags&4)) return 100;
     const sk=A.fight && A.fight.skills;
     const skillOf=e=>{ const info=S.mgefInfo.get(e[0]); return sk? +sk[this.SCHOOL_SKILL[info? info.school : 2]]||0 : this.skill(A); };
@@ -715,12 +738,14 @@ const WgCombat={
     // In force on it until its longest Self effect ends (the heal and buff choice passes it over meanwhile).
     const dur=Math.max(0, ...sp.effects.filter(e=>e[2]===0).map(e=>+e[4]||0));
     if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
+    // In force for the scripts' GetEffect and GetSpellEffects (73_wg_scripts.js `inForceAdd`): Self on it, Touch on its target.
+    if(S.inForceAdd){ S.inForceAdd(A, k, 0); S.inForceAdd(fa, k, 1); }
     this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k);
     if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k);
     if(sp.effects.some(e=>e[2]===2)){
       const cast=++this._cast; this.pending.set(cast, {k, A, fx:sp.effects.filter(e=>e[2]===2)});
       const spec=S.spellBolts.get(k);
-      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k);
+      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else{ if(S.inForceAdd) S.inForceAdd(fa, k, 2); this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k); }
     }
   },
   _cast:0,
@@ -745,11 +770,13 @@ const WgCombat={
     return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
   },
   /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
-   *  (from its first enemy to the fight's end), and the Resist and Weakness effects running on it. No clamp. */
+   *  (from its first enemy to the fight's end), and the Resist and Weakness effects running on it. No clamp. Any of the
+   *  24 effect slots (r40_combat.md 1.1, r43_script.md 3), with what a script's Set / Mod put there (`_ss`, 73_wg_scripts.js
+   *  `famSet`). */
   resist(D, slot){
     if(slot<0) return 0;
-    const f=D && D.fight, run=D && D._rs;
-    return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0);
+    const f=D && D.fight, run=D && D._rs, ss=D && D._ss;
+    return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0);
   },
   /** The resistance an effect lands with (r40_combat.md 1.4), rolled once as it starts: the target's slot plus a saving
    *  throw of (Willpower + Luck / 10) x fatigueTerm, over the caster's cast chance x 50 for a spell; under 1 point for an
@@ -780,9 +807,9 @@ const WgCombat={
         : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
       // Absorb Health, Magicka, Fatigue (86-88, r40_combat.md 5): the target loses what the caster (an actor) gains.
       const absorb=e>=86 && e<=88 && A && A!==D? A : null;
-      // Dispel (57) and Cure Poison (72) take running effects off (cs-ghidra/r45_magic.md 2: Dispel removes each
-      // effect of a cast spell with the rolled magnitude as its percent chance; Cure Poison ends every Poison).
-      if(e===57 || e===72){ this.cure(S, D, e, this.roll(lo, hi)); continue; }
+      // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
+      // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/r45_magic.md 2, 3).
+      if(typeof WgMagic==='object' && WgMagic.handles(e)){ WgMagic.land(S, A, D, e, lo, hi, dur, k); continue; }
       if(!stat && !res) continue;
       const r=this.resistRoll(A, D, e, k);
       if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
@@ -791,12 +818,12 @@ const WgCombat={
         if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
         const v=res[1]*this.roll(lo, hi)*keep;
         (D._rs=D._rs||new Array(13).fill(0))[res[0]]+=v;
-        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A, e, spell:!!k});
+        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A, e, spell:!!k, k});
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
       if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb, e, spell:!!k});
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb, e, spell:!!k, k});
     }
   },
   roll(lo, hi){
@@ -810,19 +837,6 @@ const WgCombat={
       else D.hp=Math.min(D.max[0], D.hp+v);
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
-  },
-  /** Dispel (57): each running effect from a cast spell goes with the magnitude as its percent chance; Cure Poison (72):
-   *  every Poison (27) goes. A Resist or Weakness taken off gives its slot back. */
-  cure(S, D, e, mag){
-    if(!D.dots || !D.dots.length) return;
-    const keep=[];
-    for(const x of D.dots){
-      const gone=e===72? x.e===27 : (x.spell && this.r100()<mag);
-      if(!gone){ keep.push(x); continue; }
-      if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v;
-    }
-    const n=D.dots.length-keep.length; D.dots=keep;
-    if(n) S.say(D.id, 'do', (e===72? 'Cure Poison' : 'Dispel')+': '+n+' effect'+(n>1? 's' : '')+' off '+D.id);
   },
   /** An Absorb's caster side: the amount the target lost, up to the stat's most (r40_combat.md 5). */
   gain(C, stat, v){

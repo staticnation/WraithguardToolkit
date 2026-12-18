@@ -153,7 +153,7 @@ fn shifted(d: &KfData, by: f32) -> KfData {
 pub fn windows(kf: &KfSequence, slots: &[Slot; 4]) -> [Option<(f32, f32)>; 4] {
     let mut w: [Option<(f32, f32)>; 4] = [None; 4];
     for (k, s) in slots.iter().enumerate() {
-        w[k] = if s.group.is_empty() { kf.idle() } else { kf.clip(&s.group).or_else(|| kf.idle()) };
+        w[k] = if s.group.is_empty() { kf.idle() } else { window(kf, &s.group).or_else(|| kf.idle()) };
     }
     w
 }
@@ -166,7 +166,7 @@ pub fn windows_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> [Option<(usize, (
     let idle = || kfs.iter().enumerate().rev().find_map(|(i, k)| k.idle().map(|w| (i, w)));
     let mut w: [Option<(usize, (f32, f32))>; 4] = [None; 4];
     for (k, s) in slots.iter().enumerate() {
-        w[k] = if s.group.is_empty() { idle() } else { kfs.iter().enumerate().rev().find_map(|(i, kf)| kf.clip(&s.group).map(|w| (i, w))).or_else(idle) };
+        w[k] = if s.group.is_empty() { idle() } else { kfs.iter().enumerate().rev().find_map(|(i, kf)| window(kf, &s.group).map(|w| (i, w))).or_else(idle) };
     }
     w
 }
@@ -288,9 +288,9 @@ pub fn fills_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4
     let mut out: [Vec<(usize, (f32, f32))>; 4] = Default::default();
     for (k, (w, s)) in windows.iter().zip(slots.iter()).enumerate() {
         let Some((i, _)) = *w else { continue };
-        let by_group = !s.group.is_empty() && kfs[i].clip(&s.group).is_some();
+        let by_group = !s.group.is_empty() && window(kfs[i], &s.group).is_some();
         for j in (0..i).rev() {
-            let under = if by_group { kfs[j].clip(&s.group) } else { kfs[j].idle() };
+            let under = if by_group { window(kfs[j], &s.group) } else { kfs[j].idle() };
             out[k].extend(under.map(|u| (j, u)));
         }
     }
@@ -352,7 +352,7 @@ pub fn layered_over(kfs: &[&KfSequence], slots: &[Slot; 4]) -> Option<(KfSequenc
 /// `previewSwapActor`'s pool): the group's length and every node's keys from 0, the same windows, fills and root motion
 /// taken off as [`layered_over`] lays out for a whole-body play. `None` when no source has the group.
 pub fn group_tracks(kfs: &[&KfSequence], group: &str) -> Option<(f32, Vec<KfTrack>)> {
-    if group.trim().is_empty() || !kfs.iter().any(|k| k.clip(group).is_some()) {
+    if group.trim().is_empty() || !kfs.iter().any(|k| window(k, group).is_some()) {
         return None;
     }
     let slots: [Slot; 4] = std::array::from_fn(|_| Slot { group: group.to_string(), at: 0.0, speed: 1.0 });
@@ -366,7 +366,7 @@ pub fn group_tracks(kfs: &[&KfSequence], group: &str) -> Option<(f32, Vec<KfTrac
 /// A group's own text keys, from the last source that has it, as `(time from the group's start, key)`: each line
 /// `"<group>: <key>"` in its window, the key in lower case (`"chop start"`, `"equip attach"`, `"hit"`), in time order.
 pub fn group_keys(kfs: &[&KfSequence], group: &str) -> Vec<(f32, String)> {
-    let Some((kf, (a, b))) = kfs.iter().rev().find_map(|k| k.clip(group).map(|w| (*k, w))) else { return Vec::new() };
+    let Some((kf, (a, b))) = kfs.iter().rev().find_map(|k| window(k, group).map(|w| (*k, w))) else { return Vec::new() };
     let want = format!("{}:", group.to_ascii_lowercase());
     let mut out = Vec::new();
     for (t, text) in &kf.text_keys {
@@ -432,6 +432,178 @@ pub fn retime(parts: &mut [DrawPart], bands: &[Option<Band>; 4]) {
     }
 }
 
+/// The game's group kinds (Morrowind.exe's kind table at 0x78b0a8, by the 150 group names at 0x78a970;
+/// `cs-ghidra/r44_anim.md` 1d): which text keys a group has and where it gives its slot back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupKind {
+    /// 0: played once (the hits, deaths and knockdowns): Start, Stop.
+    Once,
+    /// 1: looping (the idles, every walk, run, sneak, swim, turn and jump, Torch, KnockOut, Inventory*):
+    /// Start, Stop, Loop Start, Loop Stop.
+    Loop,
+    /// 2: a creature's attacks (Attack1-3, SwimAttack1-3): Start, Hit, Stop.
+    CreatureAttack,
+    /// 3: Crossbow, BowAndArrow, ThrowWeapon: equip, unequip, then the shot's keys.
+    Ranged,
+    /// 4: Shield: Block Start, Block Hit, Block Stop.
+    Shield,
+    /// 5: PickProbe: equip, unequip, then Start and Stop.
+    PickProbe,
+    /// 6: SpellCast: equip, unequip, then Self, Touch and Target (each Start, Release, Stop).
+    Spell,
+    /// 7: HandToHand, WeaponOneHand, WeaponTwoHand, WeaponTwoWide: equip, unequip, then Slash, Chop and
+    /// Thrust (each Start, Min Attack, Max Attack, Min Hit, Hit and the three follow-throughs' Start and Stop).
+    Weapon,
+}
+
+const KEYS_ONCE: [&str; 2] = ["start", "stop"];
+const KEYS_LOOP: [&str; 4] = ["start", "stop", "loop start", "loop stop"];
+const KEYS_ATTACK: [&str; 3] = ["start", "hit", "stop"];
+const KEYS_RANGED: [&str; 15] = [
+    "equip start", "equip attach", "equip stop", "unequip start", "unequip detach", "unequip stop",
+    "shoot start", "shoot attach", "shoot min attack", "shoot max attack", "shoot min hit", "shoot release",
+    "shoot follow start", "shoot follow attach", "shoot follow stop",
+];
+const KEYS_SHIELD: [&str; 3] = ["block start", "block hit", "block stop"];
+const KEYS_PICK: [&str; 8] = ["equip start", "equip attach", "equip stop", "unequip start", "unequip detach", "unequip stop", "start", "stop"];
+const KEYS_SPELL: [&str; 15] = [
+    "equip start", "equip attach", "equip stop", "unequip start", "unequip detach", "unequip stop",
+    "self start", "self release", "self stop", "touch start", "touch release", "touch stop", "target start", "target release", "target stop",
+];
+const KEYS_WEAPON: [&str; 39] = [
+    "equip start", "equip attach", "equip stop", "unequip start", "unequip detach", "unequip stop",
+    "slash start", "slash min attack", "slash max attack", "slash min hit", "slash hit",
+    "slash small follow start", "slash small follow stop", "slash medium follow start", "slash medium follow stop", "slash large follow start", "slash large follow stop",
+    "chop start", "chop min attack", "chop max attack", "chop min hit", "chop hit",
+    "chop small follow start", "chop small follow stop", "chop medium follow start", "chop medium follow stop", "chop large follow start", "chop large follow stop",
+    "thrust start", "thrust min attack", "thrust max attack", "thrust min hit", "thrust hit",
+    "thrust small follow start", "thrust small follow stop", "thrust medium follow start", "thrust medium follow stop", "thrust large follow start", "thrust large follow stop",
+];
+
+impl GroupKind {
+    /// The key names the game reads for a group of this kind, by their number (lower case).
+    pub fn keys(self) -> &'static [&'static str] {
+        match self {
+            GroupKind::Once => &KEYS_ONCE,
+            GroupKind::Loop => &KEYS_LOOP,
+            GroupKind::CreatureAttack => &KEYS_ATTACK,
+            GroupKind::Ranged => &KEYS_RANGED,
+            GroupKind::Shield => &KEYS_SHIELD,
+            GroupKind::PickProbe => &KEYS_PICK,
+            GroupKind::Spell => &KEYS_SPELL,
+            GroupKind::Weapon => &KEYS_WEAPON,
+        }
+    }
+
+    /// The key numbers at which the group gives its slot back (UpdateActorAnimation 0x46c860, r44_anim.md 1d): a
+    /// once or looping group at its Stop (a loop's after its count of passes); a ranged weapon at Equip Stop,
+    /// Unequip Stop and Shoot Follow Stop (2, 5, 14); the shield after Block Stop; the pick at 2, 5, 7; the spell at
+    /// 2, 5 and each range's Stop (8, 11, 14); a melee weapon at 2, 5 and each follow-through's Stop (12, 14, 16, 23,
+    /// 25, 27, 34, 36, 38). A creature attack's was not read: empty. The Hit, Min/Max Attack and Release keys do not
+    /// end the slot: the combat code reads their times.
+    pub fn releases(self) -> &'static [usize] {
+        match self {
+            GroupKind::Once | GroupKind::Loop => &[1],
+            GroupKind::CreatureAttack => &[],
+            GroupKind::Ranged => &[2, 5, 14],
+            GroupKind::Shield => &[2],
+            GroupKind::PickProbe => &[2, 5, 7],
+            GroupKind::Spell => &[2, 5, 8, 11, 14],
+            GroupKind::Weapon => &[2, 5, 12, 14, 16, 23, 25, 27, 34, 36, 38],
+        }
+    }
+}
+
+/// A group's kind by its name (case-insensitive), as the game's kind table has it (r44_anim.md 1d); `None` for a
+/// name that is none of the kinds listed there.
+pub fn group_kind(group: &str) -> Option<GroupKind> {
+    let g = group.trim().to_ascii_lowercase();
+    let num = |rest: &str, lo: u8, hi: u8| rest.len() == 1 && rest.as_bytes()[0] >= b'0' + lo && rest.as_bytes()[0] <= b'0' + hi;
+    let stance = |rest: &str| ["", "hh", "1h", "2c", "2w"].contains(&rest);
+    let moves = ["walkforward", "walkback", "walkleft", "walkright", "turnleft", "turnright", "runforward", "runback", "runleft", "runright", "sneakforward", "sneakback", "sneakleft", "sneakright", "jump"];
+    Some(match g.as_str() {
+        "knockdown" | "deathknockdown" | "deathknockout" | "swimknockdown" | "swimdeathknockdown" | "swimdeathknockout" => GroupKind::Once,
+        "crossbow" | "bowandarrow" | "throwweapon" => GroupKind::Ranged,
+        "shield" => GroupKind::Shield,
+        "pickprobe" => GroupKind::PickProbe,
+        "spellcast" => GroupKind::Spell,
+        "handtohand" | "weapononehand" | "weapontwohand" | "weapontwowide" => GroupKind::Weapon,
+        "idle" | "idlehh" | "idle1h" | "idle2c" | "idle2w" | "idleswim" | "idlespell" | "idlecrossbow" | "idlesneak" | "idlestorm" | "torch" | "knockout" | "swimknockout"
+        | "spellturnleft" | "spellturnright" | "swimturnleft" | "swimturnright" => GroupKind::Loop,
+        _ if g.starts_with("inventory") => GroupKind::Loop,
+        _ if g.strip_prefix("idle").is_some_and(|r| num(r, 2, 9)) => GroupKind::Loop,
+        _ if g.strip_prefix("hit").is_some_and(|r| num(r, 1, 5)) || g.strip_prefix("swimhit").is_some_and(|r| num(r, 1, 3)) => GroupKind::Once,
+        _ if g.strip_prefix("death").is_some_and(|r| num(r, 1, 5)) => GroupKind::Once,
+        _ if g.strip_prefix("swimdeath").is_some_and(|r| r.is_empty() || num(r, 2, 5)) => GroupKind::Once,
+        _ if g.strip_prefix("attack").is_some_and(|r| num(r, 1, 3)) || g.strip_prefix("swimattack").is_some_and(|r| num(r, 1, 3)) => GroupKind::CreatureAttack,
+        _ if ["swimwalk", "swimrun"].iter().any(|p| g.strip_prefix(p).is_some_and(|r| ["forward", "back", "left", "right"].contains(&r))) => GroupKind::Loop,
+        _ if moves.iter().any(|m| g.strip_prefix(m).is_some_and(stance)) => GroupKind::Loop,
+        _ => return None,
+    })
+}
+
+/// Whether the key `key` (a name of the group's kind, any case) is where the game gives a group's slot back
+/// ([`GroupKind::releases`]); false for a group of no known kind or a key it does not have.
+pub fn released_at(group: &str, key: &str) -> bool {
+    let Some(k) = group_kind(group) else { return false };
+    let key = key.trim().to_ascii_lowercase();
+    k.keys().iter().position(|n| *n == key).is_some_and(|i| k.releases().contains(&i))
+}
+
+/// The time of a group's own key in `kf` (`"<group>: <key>"`, any case), the first such line.
+fn key_time(kf: &KfSequence, group: &str, key: &str) -> Option<f32> {
+    let want = format!("{}: {}", group.trim(), key).to_ascii_lowercase();
+    kf.text_keys.iter().find(|(_, k)| k.lines().any(|l| l.trim().to_ascii_lowercase() == want)).map(|(t, _)| *t)
+}
+
+/// A group's window in `kf`, for laying it out and reading its keys: [`KfSequence::clip`]'s (Start and Stop, its
+/// loop when it has one), else, for a weapon, shield, pick or spell group (kinds 3-7), whose keys are its kind's own
+/// (`Equip Start` ... `Thrust Large Follow Stop`) and need not include a plain Start and Stop, the span from its
+/// first to its last key of its kind. `None` when the file has neither.
+pub fn window(kf: &KfSequence, group: &str) -> Option<(f32, f32)> {
+    if let Some(w) = kf.clip(group) {
+        return Some(w);
+    }
+    let k = group_kind(group).filter(|k| !matches!(k, GroupKind::Once | GroupKind::Loop | GroupKind::CreatureAttack))?;
+    let times: Vec<f32> = k.keys().iter().filter_map(|n| key_time(kf, group, n)).collect();
+    let a = times.iter().copied().fold(f32::MAX, f32::min);
+    let b = times.iter().copied().fold(f32::MIN, f32::max);
+    (b > a + 1e-4).then_some((a, b))
+}
+
+/// What a request plays of a weapon, shield, pick or spell group (kinds 3-7) started from its first key: from that
+/// key (`Equip Start`, `Block Start`) to the first key after it where the game gives the slot back (`Equip Stop`,
+/// `Block Stop`; r44_anim.md 1d). `None` for any other kind, or a file without those keys.
+pub fn play_window(kf: &KfSequence, group: &str) -> Option<(f32, f32)> {
+    let k = group_kind(group).filter(|k| !matches!(k, GroupKind::Once | GroupKind::Loop | GroupKind::CreatureAttack))?;
+    let a = key_time(kf, group, k.keys()[0])?;
+    let b = k.releases().iter().filter_map(|&i| k.keys().get(i)).filter_map(|n| key_time(kf, group, n)).filter(|t| *t > a + 1e-4).fold(f32::MAX, f32::min);
+    (b < f32::MAX).then_some((a, b))
+}
+
+/// The text-key lines the game would log as "Bad note string" (ParseAnimationTextKeys 0x4c30f0, r44_anim.md 1d): a
+/// line `"<group>: <key>"` naming a group of a known kind with a key that kind does not have. `Sound:` and
+/// `SoundGen:` lines belong to the group before them and are not checked here; a group name outside the kinds
+/// listed is not judged (the game's whole 150-name table is not here). Each as written, in file order.
+pub fn bad_notes(kf: &KfSequence) -> Vec<String> {
+    let mut out = Vec::new();
+    for (_, text) in &kf.text_keys {
+        for line in text.lines() {
+            let l = line.trim();
+            let Some((g, key)) = l.split_once(':') else { continue };
+            if g.trim().eq_ignore_ascii_case("sound") || g.trim().eq_ignore_ascii_case("soundgen") {
+                continue;
+            }
+            let Some(k) = group_kind(g) else { continue };
+            let key = key.trim().to_ascii_lowercase();
+            if !k.keys().contains(&key.as_str()) {
+                out.push(l.to_string());
+            }
+        }
+    }
+    out
+}
+
 /// When `name: Start` is keyed, for a group with no length.
 fn start_of(kf: &KfSequence, name: &str) -> Option<f32> {
     let want = format!("{name}: start").to_ascii_lowercase();
@@ -446,19 +618,23 @@ pub fn groups(kf: &KfSequence) -> Vec<(String, f32, f32)> {
     for (_, k) in &kf.text_keys {
         for line in k.lines() {
             let line = line.trim();
-            let Some((name, tail)) = line.rsplit_once(':') else { continue };
-            if !tail.trim().eq_ignore_ascii_case("start") {
+            let Some((name, tail)) = line.split_once(':') else { continue };
+            let name = name.trim();
+            // A group's first key: `Start`, or its kind's first (`Equip Start`, `Block Start`: r44_anim.md 1d).
+            let first = group_kind(name).map(|k| k.keys()[0]).unwrap_or("start");
+            if !tail.trim().eq_ignore_ascii_case("start") && !tail.trim().eq_ignore_ascii_case(first) {
                 continue;
             }
-            let name = name.trim();
             if name.is_empty() || seen.iter().any(|s| s.eq_ignore_ascii_case(name)) {
                 continue;
             }
             seen.push(name.to_string());
             /* A group with no length - a banner's `Idle`, its still pose - is listed with its
                one instant, so a script's `PlayGroup Idle` finds it (the page takes it as the
-               mesh's own idle). */
-            if let Some((a, b)) = kf.clip(name) {
+               mesh's own idle). A weapon, spell, shield or pick group without a plain Start and
+               Stop is listed with what a request plays of it: its first key to its first release
+               ([`play_window`]). */
+            if let Some((a, b)) = kf.clip(name).or_else(|| play_window(kf, name)) {
                 out.push((name.to_string(), a, b));
             } else if let Some(t) = start_of(kf, name) {
                 out.push((name.to_string(), t, t));
@@ -524,7 +700,7 @@ pub fn parse_sound_key(line: &str) -> Option<SoundKey> {
 /// in the order they fire - by time, a file's order within one time - each with its time
 /// counted from the window's start. Empty for a group the file does not have.
 pub fn sound_keys(kf: &KfSequence, group: &str) -> Vec<(f32, SoundKey)> {
-    let Some((a, b)) = kf.clip(group).or_else(|| start_of(kf, group).map(|t| (t, t))) else { return Vec::new() };
+    let Some((a, b)) = window(kf, group).or_else(|| start_of(kf, group).map(|t| (t, t))) else { return Vec::new() };
     let mut out: Vec<(f32, SoundKey)> = Vec::new();
     for (t, k) in &kf.text_keys {
         if *t < a - 1e-4 || *t > b + 1e-4 {
@@ -543,7 +719,7 @@ pub fn sound_keys(kf: &KfSequence, group: &str) -> Vec<(f32, SoundKey)> {
 /// [`sound_keys`] of several sources, base first: the last source that has the group, as
 /// [`groups_over`] has it.
 pub fn sound_keys_over(kfs: &[&KfSequence], group: &str) -> Vec<(f32, SoundKey)> {
-    kfs.iter().rev().find(|kf| kf.clip(group).is_some() || start_of(kf, group).is_some()).map(|kf| sound_keys(kf, group)).unwrap_or_default()
+    kfs.iter().rev().find(|kf| window(kf, group).is_some() || start_of(kf, group).is_some()).map(|kf| sound_keys(kf, group)).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -958,5 +1134,64 @@ mod tests {
         assert_eq!(bone_group("Bip01 L Hand"), 2);
         assert_eq!(bone_group("Bip01 R Forearm"), 3);
         assert_eq!(bone_group("Weapon Bone"), 3);
+    }
+
+    /* The game's group kinds and where each gives its slot back (cs-ghidra/r44_anim.md 1d). */
+    #[test]
+    fn group_kinds_and_their_keys_are_the_game_s() {
+        assert_eq!(group_kind("Hit3"), Some(GroupKind::Once));
+        assert_eq!(group_kind("SwimDeath"), Some(GroupKind::Once));
+        assert_eq!(group_kind("DeathKnockOut"), Some(GroupKind::Once));
+        assert_eq!(group_kind("Idle9"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("idleswim"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("WalkForward1h"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("Jump2w"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("SwimRunLeft"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("Torch"), Some(GroupKind::Loop));
+        assert_eq!(group_kind("Attack2"), Some(GroupKind::CreatureAttack));
+        assert_eq!(group_kind("Crossbow"), Some(GroupKind::Ranged));
+        assert_eq!(group_kind("Shield"), Some(GroupKind::Shield));
+        assert_eq!(group_kind("PickProbe"), Some(GroupKind::PickProbe));
+        assert_eq!(group_kind("SpellCast"), Some(GroupKind::Spell));
+        assert_eq!(group_kind("WeaponTwoWide"), Some(GroupKind::Weapon));
+        assert_eq!((group_kind("Idle1"), group_kind("Hit6"), group_kind("Dance")), (None, None, None));
+        // The key numbers r44 gives: kind 7's follow-throughs, kind 3's shot, kind 6's ranges.
+        let w = GroupKind::Weapon.keys();
+        assert_eq!((w[2], w[5], w[12], w[16], w[23], w[38]), ("equip stop", "unequip stop", "slash small follow stop", "slash large follow stop", "chop small follow stop", "thrust large follow stop"));
+        assert_eq!((GroupKind::Ranged.keys()[14], GroupKind::Spell.keys()[11], GroupKind::PickProbe.keys()[7]), ("shoot follow stop", "touch stop", "stop"));
+        assert!(released_at("WeaponOneHand", "Chop Medium Follow Stop") && released_at("WeaponOneHand", "equip stop"));
+        assert!(!released_at("WeaponOneHand", "Chop Hit") && !released_at("WeaponOneHand", "Chop Medium Follow Start") && !released_at("SpellCast", "Target Release"));
+        assert!(released_at("SpellCast", "Self Stop") && released_at("Crossbow", "Shoot Follow Stop") && released_at("Shield", "Block Stop") && released_at("Idle2", "Stop"));
+        assert!(!released_at("Attack1", "Stop") && !released_at("Dance", "Stop"));
+    }
+
+    /* A weapon group keyed by its kind's own names, with no plain Start and Stop: its window is its whole span (the
+       pool and the combat slice it by its keys), what a request plays is Equip Start to Equip Stop, and a key the kind
+       does not have is the game's "Bad note string". */
+    #[test]
+    fn a_weapon_group_without_start_and_stop_is_read_by_its_kind_s_keys() {
+        let mut k = kf();
+        k.text_keys.extend([
+            (10.0, "WeaponOneHand: Equip Start".into()),
+            (10.5, "WeaponOneHand: Equip Attach".into()),
+            (11.0, "WeaponOneHand: Equip Stop\r\nWeaponOneHand: Unequip Start".into()),
+            (12.0, "WeaponOneHand: Unequip Stop".into()),
+            (12.5, "WeaponOneHand: Chop Start".into()),
+            (13.0, "WeaponOneHand: Chop Hit\r\nSound: Weapon Swish".into()),
+            (14.0, "WeaponOneHand: Chop Large Follow Stop".into()),
+            (14.5, "WeaponOneHand: Chop Wiggle".into()),
+        ]);
+        assert_eq!(k.clip("WeaponOneHand"), None);
+        assert_eq!(window(&k, "WeaponOneHand"), Some((10.0, 14.0)));
+        assert_eq!(play_window(&k, "weapononehand"), Some((10.0, 11.0)));
+        assert_eq!(window(&k, "Idle2"), k.clip("Idle2"));
+        assert_eq!(play_window(&k, "Idle2"), None);
+        let g = groups(&k);
+        assert!(g.iter().any(|(n, a, b)| n == "WeaponOneHand" && *a == 10.0 && *b == 11.0), "{g:?}");
+        let keys = group_keys(&[&k], "WeaponOneHand");
+        assert_eq!(keys.first(), Some(&(0.0, "equip start".to_string())));
+        assert_eq!(keys.last(), Some(&(4.0, "chop large follow stop".to_string())));
+        assert_eq!(bad_notes(&k), vec!["WeaponOneHand: Chop Wiggle".to_string()]);
+        assert!(group_tracks(&[&k], "WeaponOneHand").is_some());
     }
 }

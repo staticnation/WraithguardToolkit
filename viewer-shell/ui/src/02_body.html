@@ -119,7 +119,8 @@
                      step, 11_events.js) - where they were before the 18hu merge moved them. -->
                 <div class="row"><label data-tx="preview.adjacent" data-txt="preview.adjacent_title" title="How far out from the chosen cell the landscape and its objects are loaded">Neighbour cells</label><div class="ctl">
                   <select class="fld" id="pvAdjacentRow">
-                    <option value="0" selected data-tx="preview.adjacent_0">this cell only</option>
+                    <option value="game" selected data-tx="preview.adjacent_game">as the game · 3x3, ring ahead</option>
+                    <option value="0" data-tx="preview.adjacent_0">this cell only</option>
                     <option value="1" data-tx="preview.adjacent_1">1 ring · 9 cells</option>
                     <option value="2" data-tx="preview.adjacent_2">2 rings · 25 cells</option>
                     <option value="3" data-tx="preview.adjacent_3">3 rings · 49 cells</option>
@@ -170,6 +171,10 @@
                    in them (44_wg_precip.js). -->
               <div class="row" id="rowWeather"><label title="The weather: its sky and fog colors from your Morrowind.ini or openmw.cfg, its fog distance, how much sun comes through, and - with Deep water darkens on - how rough the water is. Rain, snow, ash and blight fall around the camera with Particles on.">Weather</label><div class="ctl">
                 <select class="fld" id="p_weather"><option>Clear</option><option>Cloudy</option><option>Foggy</option><option>Overcast</option><option>Rain</option><option>Thunderstorm</option><option>Ashstorm</option><option>Blight</option><option>Snow</option><option>Blizzard</option></select></div></div>
+              <!-- Wraithguard: the game's weather rules (25_sky.js, cs-ghidra/r43_sky.md 1). Off,
+                   the weather is the one picked above. -->
+              <div class="row" id="rowWeatherSim"><label title="Let the weather change as the game changes it: each region's weather rolled from its chances every Hours Between Weather Changes, following the region the camera is in, and fading from one weather to the next at its Transition Delta. The picker then shows the weather now, and picking one sets the region's. Off, the weather is the one picked.">Weather changes</label><div class="ctl">
+                <label class="sw"><input type="checkbox" id="p_wsim"><span class="tr"></span></label></div></div>
               <!-- Round 17s: the clock runs on its own, so a sunset can be watched rather
                    than scrubbed. Off by default — a preview that moves while you are trying
                    to look at a blade of grass is worse than one that does not — and the
@@ -511,9 +516,10 @@
               <span class="val" id="p_viewfarV">No limit</span></div>
           </div>
           <div id="vpCells" class="vpill" hidden>
-            <span class="ico ic-cells" id="vpCellsReset" role="button" tabindex="0" title="How many rings of neighbouring cells load with the cell. Click for this cell only"></span>
+            <span class="ico ic-cells" id="vpCellsReset" role="button" tabindex="0" title="How many rings of neighbouring cells load with the cell. Click for the game's 3x3"></span>
             <select class="fld" id="pvAdjacent" data-txt="preview.adjacent_title" title="How far out from the chosen cell the landscape and its objects are loaded">
-              <option value="0" selected data-tx="preview.adjacent_0">this cell only</option>
+              <option value="game" selected data-tx="preview.adjacent_game">as the game · 3x3, ring ahead</option>
+              <option value="0" data-tx="preview.adjacent_0">this cell only</option>
               <option value="1" data-tx="preview.adjacent_1">1 ring · 9 cells</option>
               <option value="2" data-tx="preview.adjacent_2">2 rings · 25 cells</option>
               <option value="3" data-tx="preview.adjacent_3">3 rings · 49 cells</option>

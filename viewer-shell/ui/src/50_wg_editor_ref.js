@@ -31,7 +31,7 @@ Object.assign(WgEditor, {
   REF_LABELS:{translation:'Position', rotation:'Rotation (°)', scale:'Scale', deleted:'Deleted',
     owner:'Owner', owner_global:'Global variable', owner_faction:'Faction', owner_faction_rank:'Faction rank',
     lock_level:'Lock level', key:'Key', trap:'Trap', soul:'Soul', charge_left:'Charge', health_left:'Health',
-    object_count:'Count', blocked:'Blocked', temporary:'Temporary', moved_cell:'Moved to cell', destination:'Door to'},
+    object_count:'Count', blocked:'Blocked', temporary:'Temporary', disabled:'Initially disabled', moved_cell:'Moved to cell', destination:'Door to'},
 
   /** Whether an engine answer is about the reference the dialog is on now. */
   refIsCurrent(v){
@@ -74,7 +74,7 @@ Object.assign(WgEditor, {
     const GROUP={translation:'place', rotation:'place', scale:'place', destination:'door',
       owner:'own', owner_global:'own', owner_faction:'own', owner_faction_rank:'own',
       lock_level:'lock', key:'lock', trap:'lock', soul:'item', charge_left:'item', health_left:'item', object_count:'item',
-      deleted:'state', blocked:'state', temporary:'state', moved_cell:'state'};
+      deleted:'state', blocked:'state', temporary:'state', disabled:'state', moved_cell:'state'};
     const TITLES={place:'Placement', door:'Door', own:'Ownership', lock:'Lock & trap', item:'Item', state:'State', other:'Other'};
     const rows={};
     const put=(path, tr)=>{ const g=GROUP[path]||'other'; (rows[g]=rows[g]||[]).push(tr); };
