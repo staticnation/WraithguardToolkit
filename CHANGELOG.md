@@ -586,7 +586,7 @@
   asked again), it is farther than the AI's reach from the camera, or the walk has not started yet. `actorinfo.test.js`
   holds each (one broken on purpose to see it fail).
 - **A bolt is drawn as the game's own effect mesh** (`73_wg_scripts.js` `boltMesh`, `boltRot`, `boltMeshFree`,
-  `drawBolts`; `cs-ghidra/r30.md`). The bolt was lines in the effect's colour. It is now the static the spell's effect
+  `drawBolts`; `cs-ghidra/r30.md`). The bolt was lines in the effect's color. It is now the static the spell's effect
   names as its bolt (MGEF BVFX; `VFX_DefaultBolt` when none, as OpenMW has it), moved to the head of the bolt and
   turned so the model's +Y points along its flight. The renderer moves an object in place only once it is drawn live and
   a new one takes a scene build, so each model has a pool of at most 3 objects the page placed, parked far below the
@@ -615,8 +615,8 @@
   named target stood, at the effect's MGEF speed times `fTargetSpellMaxSpeed` (1000) units a second, on the Preview's clock
   (a pause stops it), and meets the first living actor with a body, the ground, or the end of its range (8192 units); the
   log says who it hit, that it was not the one aimed at, or that it missed. It is drawn as lines in the viewport in the
-  effect's own colour, with a ring where it ended. The speed rule is OpenMW's (the game's own use was not read), and the
-  body cylinder, the range and the aim height are assumptions; its mesh is not drawn (`r30.md` says so). The MGEF records are read for it (INDX, MEDT's speed and colour, BVFX), and a later plugin's spell that has
+  effect's own color, with a ring where it ended. The speed rule is OpenMW's (the game's own use was not read), and the
+  body cylinder, the range and the aim height are assumptions; its mesh is not drawn (`r30.md` says so). The MGEF records are read for it (INDX, MEDT's speed and color, BVFX), and a later plugin's spell that has
   no Target effect takes the earlier one's bolt away (a test caught that merge). A spell the data has no bolt for, and
   ExplodeSpell, land at once as before. Tests: `npc.rs`, `commands.rs`, and `scripts_bolt.test.js` (new: the table, the
   release and the landing, an actor in the way, a target that steps aside, the ground, the drawing, the old path).
@@ -1406,9 +1406,9 @@
   vertices, straight down, to the nearest surface (a hit 0.1 or more below; outdoors the land too, even above, which
   lifts a sunk object), for the whole selection; only the height changes. Vertices are taken in their rest pose.
 - **Lighting mode 0 as the game's light manager sets it** (Gardenfell patch 0032, `06_gl.js`, `r26.md`; Static
-  approved the vendored change): a shape whose vertex colours are its emissive source is drawn with lighting off, its
-  texture times its vertex colours, as before; one whose source is 0 or 2 is its texture times its material's
-  emissive, the vertex colours unused, where it showed the vertex colours.
+  approved the vendored change): a shape whose vertex colors are its emissive source is drawn with lighting off, its
+  texture times its vertex colors, as before; one whose source is 0 or 2 is its texture times its material's
+  emissive, the vertex colors unused, where it showed the vertex colors.
 - The Object Window's deleted mark says the CS writes "DELETED"; the game's `X<name>.KF` beside `X<name>.NIF` is found
   with or without the X `.nif` (a test).
 - **NiSortAdjustNode sorts as the game's does** (Gardenfell patch 0034, `preview.rs`, `10_preview.js`, `06_gl.js`;
@@ -2040,7 +2040,7 @@
   8 KB under a pattern that repeats goes through a port of Lua's own matcher (`lstrlib.c`) instead, whose
   loops the limit does stop; everything else stays native. The port's answers are checked against the
   native matcher's (find, match, gmatch, gsub, captures, `%b`, `%f`, back-references, anchors).
-- **The host's metatables are shut to scripts**: `getmetatable` on an object, vector, colour, inventory or
+- **The host's metatables are shut to scripts**: `getmetatable` on an object, vector, color, inventory or
   UI table answers `false`, and `setmetatable` cannot replace one (as `__metatable = false` does); a
   script's own metatables work as Lua's do. One script could change how every other script's objects behave.
 - **A tes3cmd past its fifteen minutes is killed**, with what it started (its process group, or `taskkill /T`
@@ -2323,7 +2323,7 @@
 - **Tools → Lua settings** (`luafiles::storage_write`/`storage_set`, `lua_settings_read`/`write`,
   `81_wg_luasettings.js`): the settings OpenMW keeps for Lua mods (`player_storage.bin`,
   `global_storage.bin`) by section, and one changed at a time: true/false, numbers, text, vectors and
-  colours; a list, a table or a value it cannot show is kept as it is (its bytes carried through).
+  colors; a list, a table or a value it cannot show is kept as it is (its bytes carried through).
   The file is written only when it reads back as exactly the settings meant, through a new file
   moved over the old, and the untouched original is kept once as `<file>.wg-backup`.
   Checked on Static's own `player_storage.bin` (275 sections, 1,430 values): read whole, and written
@@ -3069,9 +3069,9 @@
     (NPC, Creature and Player now share the Actor's functions).
   - **Lists can be looped over.** An actor's spells, active spells and effects keep their
     methods on the metatable, so a loop over one finds its entries, not `add` and `remove`.
-  - **Colours have their methods** (`asHex`, `asRgb`, `asRgba`).
-  - **Game settings.** `core.getGMST` answers every Morrowind font colour (an unlisted one, the
-    normal colour) and the load order's own numeric GMSTs.
+  - **Colors have their methods** (`asHex`, `asRgb`, `asRgba`).
+  - **Game settings.** `core.getGMST` answers every Morrowind font color (an unlisted one, the
+    normal color) and the load order's own numeric GMSTs.
   - **Rays, input and the cursor.** `nearby.asyncCastRenderingRay` (answered at once) and the
     navigation calls; `input.CONTROL_SWITCH`, mouse and controller buttons, axes and action
     types; `ui.getCursorPosition`.
@@ -3444,9 +3444,9 @@
 
 - **Merge Lands drops a cell only when the engine already loads it** (WG-A02). What loads is the
   last whole `LAND` record at a coordinate, not the earlier layers laid under it, so a later
-  record that omits colours or textures (the audit's Bloodmoon colours and Sand_02 textures)
-  no longer hides a restoration: the cell is written. A loaded cell with no colours counts as
-  white, so an all-white layer over it is no change, and colours over a missing `LAND` are one.
+  record that omits colors or textures (the audit's Bloodmoon colors and Sand_02 textures)
+  no longer hides a restoration: the cell is written. A loaded cell with no colors counts as
+  white, so an all-white layer over it is no change, and colors over a missing `LAND` are one.
   A cell written takes the layers the merge has nothing for from the winning record, heights
   included, before the seams are repaired (the OpenMW fork's `complete_landmass_layers`): the
   record replaces the winning one whole, so a layer left out would become the engine's default.
@@ -3459,7 +3459,7 @@
   A subrecord the winning record's `DATA` flags do not declare is not counted as loaded (the game
   ignores it): an undeclared `VCLR` used to pass for the cell's colors and get the cell dropped.
 - **A cell of textures alone is written** (WG-A06): it used to be refused for having neither
-  heights nor colours. A cell the merge keeps and cannot write now stops it, where the line
+  heights nor colors. A cell the merge keeps and cannot write now stops it, where the line
   said so and the plugin was saved without that cell.
 
 - **Merge Lands follows the configured order, not the extension** (WG-A05). Only the `.esm` /
@@ -4749,7 +4749,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
 
 - **Conflicts have their own page in the viewer.** The records two or more plugins define (or
   only your mods, or only one other plugin), each opening its fields across its plugins,
-  coloured by what each plugin does to them (master, identical to master, override wins,
+  colored by what each plugin does to them (master, identical to master, override wins,
   conflict wins, conflict loses); a record or a field taken from a plugin, or a value typed for
   a field, queued for the patch in the journal the Editor shares. The loose files two or more
   data folders provide, the differing ones first, a mesh marked when the winner loses
@@ -4930,9 +4930,9 @@ the Setup page, the program on its own, the Rust command line and the rest below
 ### Changed
 
 - **The Conflicts page reads as the Tk window did.** The records list in columns (yours,
-  type, record, how many, winner) coloured by verdict; the field comparison with each
-  field's row in its verdict's colours (red an edit lost, amber overridden, green agree),
-  each plugin's name in its status's colour and the winner marked, one line a field with
+  type, record, how many, winner) colored by verdict; the field comparison with each
+  field's row in its verdict's colors (red an edit lost, amber overridden, green agree),
+  each plugin's name in its status's color and the winner marked, one line a field with
   the table scrolling sideways, and a list or table (a cell's references, an inventory)
   shown as its size and opened in a panel of its own on a click, not printed whole.
 - **The pages' columns can be resized**: drag the bar between them (Load order, Conflicts,
@@ -4946,7 +4946,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
   message, source, @section, highlight and comment, a live preview with its problems, and
   Append (refused while there is an error) and Rule guide.
 - **Scans no longer hold up the cell you are loading.** The record and loose-file scans, the
-  lint, the journal and the conflict colours run one at a time on half the machine's
+  lint, the journal and the conflict colors run one at a time on half the machine's
   threads, leaving the rest to the cell load; several started from different pages used to
   take every core, and a cell sat at 0% for minutes behind them.
 - **A conflict scan of a load order already read is a lookup.** Each plugin's records and
@@ -5150,8 +5150,8 @@ the Setup page, the program on its own, the Rust command line and the rest below
 - **Cell Preview: distant land.** The exteriors past the loaded rings are drawn now,
   out to your install's view distance, instead of the world ending at the edge of the
   loaded cells: their ground, coarser the further it is (a point every 512 units next to
-  the rings, then every 1024, then 2048), each point coloured as the ground there is (the
-  land texture's colour times the record's vertex colour), and the water going on over
+  the rings, then every 1024, then 2048), each point colored as the ground there is (the
+  land texture's color times the record's vertex color), and the water going on over
   it to the same distance - the same sea as close by, deep where the seabed is deep; a
   cell with no landscape is open sea over OpenMW's default seabed. Lit and fogged as the land is, loaded after
   the cell so the cell itself is no slower. On when the install draws distant land
@@ -5491,8 +5491,8 @@ the Setup page, the program on its own, the Rust command line and the rest below
 - **Several objects at once in the editor:** Ctrl+click picks them (Esc lets them go),
   and Q on them is CSSE's: align position, rotation or scale to the last picked, randomize
   rotation, scale or position, reset, drop each to the ground, hide.
-- **Layer tints:** a layer's objects drawn in a colour of its own (the Layers panel's
-  colour box), as CSSE's layers are.
+- **Layer tints:** a layer's objects drawn in a color of its own (the Layers panel's
+  color box), as CSSE's layers are.
 - **Cyan's `global_env_def`:** a Teal mod's `tlconfig.lua` naming a module of globals is
   read, and its globals are known to every file of the mod when it is checked.
 - **Game controller switch:** Settings' "Game controller" (on by default, kept in the
@@ -5531,7 +5531,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
   - The record dialog opens on the type's CS form (`53_wg_record_forms.js`): the fields
     laid out as the CS lays them, flags as checkboxes (References persist, Blocked,
     Female, Essential, Organic, Silver...), a weapon's damage as a Minimum/Maximum grid, a
-    light's colour with a picker and its flicker as one choice, a book's text in its own
+    light's color with a picker and its flicker as one choice, a book's text in its own
     pane, the art file turning and the inventory image beside them, "…" by a script to open
     it. Every field is still there below, folded ("All fields").
 - **A dialogue result with a `Choice` no longer fails its check:** a function on a later
@@ -5668,7 +5668,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
 
   **In the GUI: Conflicts window -> "Lua scripts..."** (`gui/luaview.py`): the scripts
   in load order with their flags and finding counts; for the selected one, its source
-  with Lua syntax highlighting (the checks' own tokenizer, coloured from the log
+  with Lua syntax highlighting (the checks' own tokenizer, colored from the log
   panel's theme), its syntax tree (opened on demand; double-click goes to the line),
   and its findings (double-click goes to the line); "Copy report"; and **"Flowchart"**:
   the control flow of the function selected in the tree, or of the whole script
@@ -5711,7 +5711,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
   **Garbage and the sandbox.** The per-frame walk (`onUpdate`/`onFrame`, followed into
   the script's own functions) now reports the garbage it makes: a table constructor or a
   closure every frame (a note; a warning inside a loop, where it is one per actor or per
-  pass), and strings built or vectors/colours made inside loops (`GC_TABLE`,
+  pass), and strings built or vectors/colors made inside loops (`GC_TABLE`,
   `GC_CLOSURE`, `GC_STRING`, `GC_USERDATA`). OpenMW tracks each script's memory and its
   collector pauses the scripts, so garbage made every frame costs every frame; code under
   a condition (a timer, a mode check) is left out. And what OpenMW's sandbox leaves out
@@ -6087,7 +6087,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
   gradient (XE Mod Sky.fx).
 - **Shadows fade where MGE's do**: over Morrowind's own near fog (MGE's fogMWScalar),
   not the distant fog, which let them run on further than in the game.
-- **Weather** in Preview: the ten weathers are back for their sky and fog colours (from
+- **Weather** in Preview: the ten weathers are back for their sky and fog colors (from
   Morrowind.ini or openmw.cfg, and Weather Adjuster presets), their fog distance, and
   how much sun comes through (the ini's Glare View); MGE's scattering runs in Clear and
   Cloudy only, as MGE does.
@@ -6126,7 +6126,7 @@ the Setup page, the program on its own, the Rust command line and the rest below
   Wraithguard's conflict viewer on a click, the list checked first if it has not been
   and filters cleared if they hide the row. (Cell Preview started from Wraithguard.)
 - NPCs carry their **shield** on the arm; a **torch** in its place after dark out of
-  doors, lighting the street around them with the torch's own radius and colour; their **weapon** in its sheath where the setup's skeleton has OpenMW's
+  doors, lighting the street around them with the torch's own radius and color; their **weapon** in its sheath where the setup's skeleton has OpenMW's
   sheathing bones, or in the hand with the new **Weapons drawn** switch. Leveled items
   in an inventory (a guard's random helmet) are worn, and **vampires** show their
   race's vampire face.
@@ -6134,8 +6134,8 @@ the Setup page, the program on its own, the Rust command line and the rest below
   (settings.cfg's `auto use object normal / specular maps` and its own suffixes; on when
   it does not say). **BC4, BC5 and BC7** textures now draw: passed to the GPU as they
   are where the webview takes them (WebView2 does), decoded otherwise - a BC5 normal map
-  has its Z rebuilt. The mesh viewer's **Flat colour** is a clay grey rather than white, and
-  **Relief** (in place of the normals-as-colour view) shows the textures - both under a
+  has its Z rebuilt. The mesh viewer's **Flat color** is a clay grey rather than white, and
+  **Relief** (in place of the normals-as-color view) shows the textures - both under a
   key light that moves with the camera, so the normal map is seen the way it is used:
   bending the light across the surface, the specular map shining in it. As the old
   texture viewer's lit material had it: the light's angle, elevation and strength and
@@ -6244,10 +6244,10 @@ the Setup page, the program on its own, the Rust command line and the rest below
   icon): each is drawn from its mesh now. And ORI said "not found" for the meshes the
   viewer makes itself - the built-in Construction Set markers and assembled NPCs - which
   read as a missing file; it says what they are.
-- **The cell map's heat** used too little of its ramp: eight colour stops from lemon to
-  deep red, each count's colour taken half from how many cells sit below it and half from
+- **The cell map's heat** used too little of its ramp: eight color stops from lemon to
+  deep red, each count's color taken half from how many cells sit below it and half from
   its place among the distinct counts, and hotter cells drawn more opaque.
-- **Flat colour and Relief** in the mesh viewer drew black.
+- **Flat color and Relief** in the mesh viewer drew black.
 - **Linux on the Steam Deck** (4.2.0's AppImage): the viewer aborted with "Could not
   create default EGL display: EGL_BAD_PARAMETER" - the Deck's GPU driver could not
   start against the build machine's libraries - and a shell the toolkit started
@@ -6315,9 +6315,9 @@ mesh viewer are now Gardenfell's viewer, brought into this repo as
   38 meshes the old reader could only partly read now draw whole.
 - **Water**: one shader, MGE XE's, now carrying the shore surf and shallows
   caustics, the Vivec and Molag Mar sewer waves (a switch), and **Water hue** /
-  **Water colour** sliders in place of the fixed water styles. Its waves are
+  **Water color** sliders in place of the fixed water styles. Its waves are
   varied by a slow noise field so they no longer repeat tile by tile.
-- **Cell map colours** run yellow to red, at the old translucency.
+- **Cell map colors** run yellow to red, at the old translucency.
 
 ### Added
 
@@ -6441,7 +6441,7 @@ the intended way to check a cell for conflicts without loading the game.
   per-vertex alpha.
 
 - **Animated water.** A custom WebGL shader: layered Simplex-noise ripples with a
-  low swell, depth-based colour and refraction through a render target, a Fresnel
+  low swell, depth-based color and refraction through a render target, a Fresnel
   sky reflection and sun glint, and a full-screen underwater pass when the camera
   drops below the surface. The caustics are drawn as a moving net of thin
   *lines* -- the crest of each ripple ridge traced as a filament, rather than
@@ -6607,10 +6607,10 @@ would otherwise discard into the customizations file that survives it.
 
 ### Fixed
 
-- **Accent-button text no longer washes out.** The label colour is chosen by a
+- **Accent-button text no longer washes out.** The label color is chosen by a
   proper gamma-corrected relative-luminance contrast test (black vs white
   against the fill) rather than a naive weighted average, so it reads as
-  dark-on-colour on the default blue and every lighter theme accent alike, and
+  dark-on-color on the default blue and every lighter theme accent alike, and
   only flips to white on a genuinely dark accent.
 
 
@@ -6818,7 +6818,7 @@ validating them against the real tools byte-for-byte rather than trusting them.
   defines it, does *not* already win it, and gives a value that differs from the
   current winner's (equal values need no patch); identity fields (`type`, `id`,
   the cell grid) are never offered. The plugin is read on a background thread
-  with the same batched, per-plugin-locked reader the tree colouring uses, so
+  with the same batched, per-plugin-locked reader the tree coloring uses, so
   the window stays responsive even on a large mod. Everything else reuses the
   existing machinery: the same `FieldChoice` decisions into the same queue, the
   same builder window and writer, so a bulk decision is as reviewable and
@@ -7086,22 +7086,22 @@ validating them against the real tools byte-for-byte rather than trusting them.
   rather than having to run from source. It is unsigned for now (right-click ->
   Open the first time, or clear the quarantine flag); code-signing hooks can be
   added when a certificate is available.
-- **Conflict status now shows as colour the xEdit way -- a coloured row, not
-  just coloured text.** In the field-comparison panes (the plugin view's detail
-  tree and the Check Conflicts field list), a field's overall status now colours
+- **Conflict status now shows as color the xEdit way -- a colored row, not
+  just colored text.** In the field-comparison panes (the plugin view's detail
+  tree and the Check Conflicts field list), a field's overall status now colors
   its whole **row** -- a dark green tint with green text where every plugin
   agrees, dark amber for a benign override, dark red where an edit is being
   discarded -- the same dark-tint-with-bright-text look xEdit's own dark theme
-  uses, and the colour language every modder already reads (see the STEP
+  uses, and the color language every modder already reads (see the STEP
   guide's legend). The plugin tree and the
-  record list keep colouring their **text** (what each plugin does), now in the
+  record list keep coloring their **text** (what each plugin does), now in the
   same Material-Design family, so the two axes -- "what this plugin does" and
   "what happens to the record overall" -- stay visually distinct. The palette
   (`wraithguard/gui/conflict_colors.py`) is the Material dark set from a
-  community edit of xEdit's `xEdit.ini`; only the colour values were used, no
+  community edit of xEdit's `xEdit.ini`; only the color values were used, no
   xEdit code (see CREDITS.md). The "these plugins conflict with the one you
   clicked" highlight is unchanged: it sits on the plugin tree, which stays
-  text-coloured, so its dark background still layers cleanly behind.
+  text-colored, so its dark background still layers cleanly behind.
 
 - **A "Read as dialogue" button in the field-diff window turns a DIAL/INFO
   record into the line an NPC actually says -- to whom, and under what
@@ -7355,7 +7355,7 @@ validating them against the real tools byte-for-byte rather than trusting them.
   now documents running it, the load-order-winner default, the
   `.mergedlands.toml` layers and strategies, the Merge Settings editor, master
   support, and how to read the run log. The README also describes the Plugin
-  view tree and its self-colouring, and QUICKSTART points at both. `MERGED_LANDS.md`
+  view tree and its self-coloring, and QUICKSTART points at both. `MERGED_LANDS.md`
   gained a "second cross-check against the OpenMW fork" section recording the
   zero-normal and i8-saturation findings and the load-order-default decision.
 
@@ -7385,15 +7385,15 @@ validating them against the real tools byte-for-byte rather than trusting them.
 - **Dev toolchain: mypy pinned to 2.3.0** (from 1.14.1), so installing the `dev`
   extra no longer downgrades a current mypy. The tree types clean under it (0
   errors, 111 files); ruff, black and pytest pins are unchanged.
-- **The conflict list colours itself on open -- no need to run Plugin summary
-  first.** The verdict colours (what wins, what loses, what is benign) came from a
+- **The conflict list colors itself on open -- no need to run Plugin summary
+  first.** The verdict colors (what wins, what loses, what is benign) came from a
   survey that only ran when you opened Plugin summary or the Plugin view. The
   conflict window now kicks that same survey quietly the moment it opens, reusing
   the warm cache from the scan that just ran, reporting progress in the status
   bar, and painting in paced chunks so the window stays responsive. The manual
   **Plugin summary...** button still gives the on-demand per-mod report; this only
-  fills in the colours. The Plugin view inherits the fresh index too, so it opens
-  already coloured.
+  fills in the colors. The Plugin view inherits the fresh index too, so it opens
+  already colored.
 
 ### Fixed
 
@@ -7417,11 +7417,11 @@ validating them against the real tools byte-for-byte rather than trusting them.
   treated as the plain click it is and collapses the selection to the clicked
   row, so clicking any row escapes a select-all. Dragging a multi-row block is
   unaffected. (Reported by Balketh.)
-- **Records touching your own mods now show their verdict colour in the conflict
+- **Records touching your own mods now show their verdict color in the conflict
   list, not a flat orange.** A ★ row was painted a fixed orange that won over the
   verdict tag, so one of your records read the same whether it was losing work or
-  perfectly benign - the colour was spent marking ownership the ★ already marks.
-  Owned rows now take the verdict colour like any other, a shade brighter so they
+  perfectly benign - the color was spent marking ownership the ★ already marks.
+  Owned rows now take the verdict color like any other, a shade brighter so they
   still catch the eye: a more-saturated amber for benign and red for a discarded
   edit. The ★ column alone carries ownership. The two "nothing lost" verdict greys
   were also too faint to read (`#9a9a9a` against the dark rows) and are now a
@@ -7498,7 +7498,7 @@ validating them against the real tools byte-for-byte rather than trusting them.
   is now rejected and the recomputed one kept, so those squares light correctly.
   This matches the fix the OpenMW fork made to its own `recompute_vertex_normals`.
 - **A single out-of-range vertex can no longer abort a whole merge.** Packing a
-  merged world map, normal or vertex colour raised on any value outside its
+  merged world map, normal or vertex color raised on any value outside its
   byte, and that error was not caught, so one overflowing vertex on a large load
   order aborted the entire run -- the i8 overflow the OpenMW fork reported. Those
   values now saturate to the byte the format stores, as the fork's arithmetic
@@ -7513,8 +7513,8 @@ validating them against the real tools byte-for-byte rather than trusting them.
   default) marks only plugins that share a record where an edit is actually
   discarded -- the conflicts worth acting on -- and *broad* marks any shared
   record. The mark is a row background, so a highlighted plugin keeps its own
-  verdict colour on top; purple was chosen over blue because the selection
-  highlight is already blue, and it keeps every verdict colour legible.
+  verdict color on top; purple was chosen over blue because the selection
+  highlight is already blue, and it keeps every verdict color legible.
 - **Preview what each conflict strategy does to a cell before choosing one.**
   A landscape field diff (or the tree view's) now has a **Compare strategies**
   button beside *Show in 3D*: it merges that cell under `Overwrite`, `Resolve`,
@@ -7613,14 +7613,14 @@ validating them against the real tools byte-for-byte rather than trusting them.
   hundreds of MB. When it is present and current, a merge reads terrain straight
   from it instead of re-running the converter, so a merge that follows a
   conflict scan barely touches tes3conv at all.
-- **The plugin tree colours the whole load order on its own, not just the
+- **The plugin tree colors the whole load order on its own, not just the
   groups you open.** The plugin summary already judges every record per plugin;
   those verdicts are now kept as a compact index rather than discarded, and the
-  tree colours from it. Every plugin row gets its colour - so which mods are
+  tree colors from it. Every plugin row gets its color - so which mods are
   losing work is visible without expanding anything - and a group's records
-  colour instantly on expand instead of re-reading through tes3conv. And if no
+  color instantly on expand instead of re-reading through tes3conv. And if no
   summary has been taken yet, **opening the plugin view now starts one quietly
-  in the background** (no prompt, no report window), so the colours fill in over
+  in the background** (no prompt, no report window), so the colors fill in over
   time on their own rather than only where you click. It reads every record
   once, carefully (digests, one pass per plugin), and paints in throttled
   batches, so it never holds a record or freezes the UI.
@@ -7662,7 +7662,7 @@ headline. Also the port if Merge Lands, and a Diff Patcher.
   follows yampt's `nav_tree_model` (file -> type group -> records), which
   follows xEdit.
 
-  Colour carries the two axes: text colour says what *this plugin* is doing to
+  Color carries the two axes: text color says what *this plugin* is doing to
   the record, and a plugin row takes the worst of everything beneath it - so a
   branch worth opening looks like one before you open it.
 
@@ -7672,14 +7672,14 @@ headline. Also the port if Merge Lands, and a Diff Patcher.
   group of thirty thousand fills in behind you instead of freezing the window.
   The judgement follows the same rule: reading a whole load order with tes3conv
   is far too slow, but reading the group you just expanded takes a moment, so
-  each group judges itself in the background and its rows colour as the answers
+  each group judges itself in the background and its rows color as the answers
   arrive.
 
   The per-plugin verdict is always read fresh rather than taken from a Plugin
   summary that has already run. The summary judges the *record* ("is anything
   lost here"), not the *plugin* ("is this the file losing"), and a record-wide
   verdict cannot be turned into a per-plugin one without guessing - a guess
-  that would colour a plugin as winning a conflict it actually loses, which is
+  that would color a plugin as winning a conflict it actually loses, which is
   the single answer this window exists to get right.
 
   Inside a record, list fields expand into their entries, matched by what they
@@ -7707,7 +7707,7 @@ headline. Also the port if Merge Lands, and a Diff Patcher.
   This is the question a flat conflict list cannot answer and the one that
   actually decides load order - "which of my mods is losing work?" - and the
   answer is a number per plugin, not four thousand rows. Running it also
-  colours the conflict list itself, so red now means an edit is being discarded
+  colors the conflict list itself, so red now means an edit is being discarded
   rather than merely that several mods touched the record.
 
   Note that "same as original" is reported, not condemned. An unchanged

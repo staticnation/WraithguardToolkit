@@ -109,7 +109,7 @@ that rather than reproduce the original's always-on behaviour, and keep the code
 as an explicit opt-in instead of deleting it, for the rare setup that wants it.
 
 When enabled, `--cells` emits `CELL` records alongside the terrain: region, water
-height, map colour, name and flags — the things a mod reshaping land frequently
+height, map color, name and flags — the things a mod reshaping land frequently
 adjusts too (lowering water to match a dug channel, renaming a cell). The rest of
 this section is why that opt-in is safe when it is used.
 
@@ -130,7 +130,7 @@ if let Some(record) = new.region.as_ref() {
 ```
 
 `new` on both sides — the field is cloned from itself, so a later plugin's
-region, map colour, water height and atmosphere never apply. The same shape
+region, map color, water height and atmosphere never apply. The same shape
 appears for all four. We take the incoming value, which is the evident intent;
 reproducing the typo would mean a merge tool that cannot merge four of the seven
 fields it reads.
@@ -664,7 +664,7 @@ because fault 5 and fault 2 both run through
 
 | fn | file | status | here |
 |---|---|---|---|
-| `merge_cell_into` | `merge/cells.rs` | ported | `cells.merge_cell_into`, plus a bug fix: the original clones `new` from itself, so region, map colour, water height and atmosphere never update |
+| `merge_cell_into` | `merge/cells.rs` | ported | `cells.merge_cell_into`, plus a bug fix: the original clones `new` from itself, so region, map color, water height and atmosphere never update |
 | `merge_cells_into` | `merge/cells.rs` | ported | `cells.merge_cells` |
 | `merge_cells` | `merge/cells.rs` | ported | `cells.merge_cells` |
 | `trait ConflictResolver::average` | `merge/conflict.rs` | ported | `merge.average_delta` |
@@ -676,7 +676,7 @@ because fault 5 and fault 2 both run through
 | `trait MergeStrategy::apply` | `merge/merge_strategy.rs` | ported | `merge.merge_layer` |
 | `trait MergeStrategy::apply_strategy` | `merge/merge_strategy.rs` | ported | `pipeline._fold`: with one side absent, the other is taken whole |
 | `trait MergeStrategy::apply_preferred_strategy` | `merge/merge_strategy.rs` | ported | `merge._resolve_for` |
-| `trait MergeStrategy::apply_merge_strategy` | `merge/merge_strategy.rs` | verified | `merge.DEFAULT_STRATEGY`: resolve for heights, normals, colours and world map; overwrite for textures |
+| `trait MergeStrategy::apply_merge_strategy` | `merge/merge_strategy.rs` | verified | `merge.DEFAULT_STRATEGY`: resolve for heights, normals, colors and world map; overwrite for textures |
 | `MergeStrategy for OverwriteStrategy::apply` | `merge/overwrite_strategy.rs` | ported | `ConflictStrategy.OVERWRITE`: contested vertices take the later edit |
 | `SquareGridIterator<T> for RelativeTerrainMap<U, T>::iter_grid` | `merge/relative_terrain_map.rs` | absorbed | `range()` |
 | `RelativeTerrainMap<U, T>::default` | `merge/relative_terrain_map.rs` | ported | `RelativeGrid.__init__` with a zero reference |
@@ -763,7 +763,7 @@ because fault 5 and fault 2 both run through
 | `trait SaveToImage::save_to_image` | `io/save_to_image.rs` | ported | `conflict_image.cell_conflict_image` |
 | `SaveToImage for RelativeTerrainMap<Vec3<i8>, T>::save_to_image` | `io/save_to_image.rs` | ported | same, vertex normals layer |
 | `SaveToImage for RelativeTerrainMap<u16, T>::save_to_image` | `io/save_to_image.rs` | ported | same, texture indices layer |
-| `SaveToImage for RelativeTerrainMap<Vec3<u8>, T>::save_to_image` | `io/save_to_image.rs` | ported | same, vertex colours layer |
+| `SaveToImage for RelativeTerrainMap<Vec3<u8>, T>::save_to_image` | `io/save_to_image.rs` | ported | same, vertex colors layer |
 | `SaveToImage for RelativeTerrainMap<Vec3<u8>, T>::calculate_min_max` | `io/save_to_image.rs` | ported | range scan inside `cell_conflict_image` |
 | `SaveToImage for RelativeTerrainMap<u8, T>::save_to_image` | `io/save_to_image.rs` | ported | same, world map layer |
 | `SaveToImage for RelativeTerrainMap<i32, T>::save_to_image` | `io/save_to_image.rs` | ported | same, height map layer |
@@ -833,7 +833,7 @@ one arrives full of zeros and diffed as *this mod flattened the terrain and
 painted it black*.
 
 Not hypothetical: of 290 real landscape records, **21 carry texture data the
-flags do not declare, 20 carry vertex colours, 6 carry heights.**
+flags do not declare, 20 carry vertex colors, 6 carry heights.**
 
 Fixed in `diff_against_reference`; pinned by `TestUndeclaredLayersAreIgnored`.
 
@@ -848,7 +848,7 @@ the cell with no texture data at all — the mod's and the game's both gone, sin
 the record holding them has been superseded. **Untextured terrain, silently.**
 
 Measured before the fix: of 24 cells written from two Solstheim mods, **13 lost
-textures the reference had, 14 lost vertex colours, 12 lost the world map.**
+textures the reference had, 14 lost vertex colors, 12 lost the world map.**
 After: zero. The plugin grew from 188 KB to 729 KB, which is the correct size
 for terrain that is actually complete.
 
@@ -862,7 +862,7 @@ layers the later one both *declares* and *carries*, unioning the flags. We
 replaced the whole record.
 
 A master redefining a cell with heights alone therefore erased the earlier
-master's vertex colours and textures. Invisible on a stock install — Tribunal
+master's vertex colors and textures. Invisible on a stock install — Tribunal
 has no landscape and Bloodmoon is Solstheim, so the vanilla three never overlap
 — and live the moment `Tamriel_Data.esm`, `OAAB_Data.esm` or any other
 master-flagged expansion is present, which is most large load orders.
@@ -906,10 +906,10 @@ Pinned by `TestNoTornBorders`.
 
 ### 6. Cleaning judged on heights alone
 
-`has_any_difference` tests heights, normals, world map, colours **and**
+`has_any_difference` tests heights, normals, world map, colors **and**
 textures. We tested heights.
 
-A cell where one mod repainted the textures and another recoloured the vertices
+A cell where one mod repainted the textures and another recolored the vertices
 has heights identical to the reference, so it was dropped as "unmodified". Once
 the merged record is gone the load order resolves that cell by last-wins, and
 one of the two edits disappears. Nothing in the merge reports it — heights are
@@ -1201,7 +1201,7 @@ it.
 | seam corrections feathered inward | the original's boundary-only repair left 125 unencodable vertices; feathering leaves 6 |
 | slope limiter | **the original has none.** Its only gradient handling anywhere in `src/` is `truncate_gradient`, called at encode time, which clamps a delta to `i8` and moves on -- so wherever a merged step exceeds 1,016 units it silently writes terrain different from what it computed, and because heights are cumulative sums the shift carries along the rest of that row. `try_calculate_height_map` asserts the round-trip on *input* terrain, which came from a file and is encodable by construction; nothing checks the merged output. Our limiter conditions the terrain instead, and what it cannot fix it reports |
 | reference *neighbours* borrowed, not the whole landmass | same borders reconciled, a fraction of the memory |
-| `merge_cell_into` reads the incoming value | the original clones `new` from itself, so region, map colour, water height and atmosphere never update |
+| `merge_cell_into` reads the incoming value | the original clones `new` from itself, so region, map color, water height and atmosphere never update |
 | `.omwaddon` counts as a mod | OpenMW's name for the same format; the original checks `.esp` only |
 | deleted `LTEX`/`LAND` skipped, not fatal | the original asserts; one deleted record should not end a nine-hundred-mod merge |
 | `landscape_flags` declare only live layers | the original always writes `0x1|0x2|0x4|0x8`. The `0x8` bit is unnamed in `tes3` and emitting it is rejected outright; declaring a layer whose grid is absent asks the engine to load data that is not there |
