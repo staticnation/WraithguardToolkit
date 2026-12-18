@@ -135,7 +135,7 @@ pub fn classify_alpha(rgba: &[u8]) -> Alpha {
     if n == 0 {
         return Alpha::Opaque;
     }
-    for c in rgba.chunks_exact(4) {
+    for c in rgba.as_chunks::<4>().0 {
         match c[3] {
             0..=ENDS => low += 1,
             HIGH..=255 => {}
