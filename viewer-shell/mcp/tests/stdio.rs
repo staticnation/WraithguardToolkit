@@ -1223,8 +1223,15 @@ fn the_saves_are_listed_and_checked_against_the_load_order() {
     let mut srv = Server::start(&["--setup", s(&cfg), "--no-cache"]);
     assert!(refused(&srv.call("list_saves", json!({}))).contains("--saves"));
     let saves = d.join("saves");
+    // A fresh checkout gives every fixture the same time, so set them: 1 is the older save, 2 the newer.
+    for (rel, secs) in [("Nerevar/1 - WG Test Hall.omwsave", 1_700_000_000), ("Nerevar/2 - WG Test Hall.omwsave", 1_700_000_100)] {
+        let f = fs::OpenOptions::new().write(true).open(saves.join(rel)).unwrap();
+        f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)).unwrap();
+    }
     let mut srv = Server::start(&["--setup", s(&cfg), "--no-cache", "--saves", s(&saves), "--read-only"]);
     let v = structured(&srv.call("list_saves", json!({}))).clone();
+    // Newest first.
+    assert_eq!(v["saves"]["items"][0]["save"], "Nerevar/2 - WG Test Hall.omwsave", "{v}");
     let mut names: Vec<&str> = v["saves"]["items"].as_array().unwrap().iter().map(|r| r["save"].as_str().unwrap()).collect();
     names.sort_unstable();
     assert_eq!(names, ["Nerevar/1 - WG Test Hall.omwsave", "Nerevar/2 - WG Test Hall.omwsave"], "{v}");
@@ -1239,6 +1246,8 @@ fn the_saves_are_listed_and_checked_against_the_load_order() {
     // Two compared: what grew.
     let v = structured(&srv.call("save_check", json!({"save": "Nerevar/1 - WG Test Hall.omwsave", "compare_with": "Nerevar/2 - WG Test Hall.omwsave"}))).clone();
     assert_eq!(v["saves"].as_array().unwrap().len(), 2, "{v}");
+    // The older first, whichever was asked for first.
+    assert_eq!(v["saves"][0]["save"], "Nerevar/1 - WG Test Hall.omwsave", "{v}");
     assert!(v["saves"][0]["missing"].as_array().unwrap().is_empty(), "{v}");
     assert!(!v["report"].as_str().unwrap().is_empty(), "{v}");
     // Never a path.

@@ -1233,7 +1233,8 @@ pub fn save_check(config: &Config, save: &str, compare_with: Option<&str>, detai
         picked.push(pick(other)?);
         // The older first, as the program compares them.
         let at = |p: &PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-        picked.sort_by_key(|(_, p)| at(p));
+        // Equal times (a checkout, a copy) fall back to the name, so the order never depends on the filesystem.
+        picked.sort_by(|a, b| at(&a.1).cmp(&at(&b.1)).then_with(|| a.0.cmp(&b.0)));
     }
     let l = load(config)?;
     // Every content= line, not only the plugins: a save lists the .omwscripts it ran with too,
