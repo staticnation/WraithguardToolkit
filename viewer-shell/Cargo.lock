@@ -620,7 +620,7 @@ dependencies = [
 
 [[package]]
 name = "conflictcore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "editcore",
  "gardenfell-bsa",
@@ -1081,7 +1081,7 @@ checksum = "8072bec12b909b65aec01fa6518f387cfbf3427d4475409ad622898cd347522c"
 
 [[package]]
 name = "editcore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "base64 0.23.1",
  "bytes_io",
@@ -2229,7 +2229,7 @@ dependencies = [
 
 [[package]]
 name = "imgcore"
-version = "0.1.0"
+version = "5.0.10"
 
 [[package]]
 name = "indexmap"
@@ -2499,7 +2499,7 @@ dependencies = [
 
 [[package]]
 name = "landcore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "glam 0.34.3",
  "peakmem-alloc",
@@ -2638,7 +2638,7 @@ dependencies = [
 
 [[package]]
 name = "luacore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "anyhow",
  "htl-core",
@@ -2757,7 +2757,7 @@ dependencies = [
 
 [[package]]
 name = "meshopt-port"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "gardenfell-nif",
 ]
@@ -3281,7 +3281,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "ordercore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "gardenfell-bsa",
  "gardenfell-install",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "physcore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "rapier3d",
 ]
@@ -5482,7 +5482,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "toolscore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "anyhow",
  "bytes_io",
@@ -5830,7 +5830,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewcore"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "bytes_io",
  "gardenfell-bsa",
@@ -6542,11 +6542,11 @@ dependencies = [
 
 [[package]]
 name = "wraithguard-viewer-check"
-version = "0.1.0"
+version = "5.0.10"
 
 [[package]]
 name = "wraithguard-viewer-check-commands"
-version = "0.1.0"
+version = "5.0.10"
 dependencies = [
  "conflictcore",
  "editcore",

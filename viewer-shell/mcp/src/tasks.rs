@@ -123,12 +123,15 @@ impl Tasks {
         std::thread::Builder::new()
             .name(format!("{kind}-{id}"))
             .spawn(move || {
-                let _writer = writer;
                 let end = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&task))) {
                     Ok(Ok(end)) => end,
                     Ok(Err(e)) => End::Failed(e),
                     Err(_) => End::Failed("the merge stopped on an internal error".into()),
                 };
+                // The writer's place is let go before the task says it is done: a client that sees
+                // `done` may write at once, and must not be told the place is still taken (the file
+                // lock is slower to release on Windows).
+                drop(writer);
                 write::set_holder(None);
                 let mut s = task.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 s.seconds = Some(task.started.elapsed().as_secs_f32());

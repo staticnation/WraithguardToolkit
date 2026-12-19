@@ -3,7 +3,7 @@
 # without Tauri's native dependency tree. Adapted from Gardenfell's gdn_tauri_check.
 [package]
 name = "wraithguard-viewer-check-commands"
-version = "0.1.0"
+version = "5.0.10"
 edition = "2021"
 publish = false
 

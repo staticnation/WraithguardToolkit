@@ -18,7 +18,7 @@
 code     = "en"        # BCP-47: "sv", "pt-BR", "zh-Hans"
 name     = "English"   # shown in the picker, in the language itself
 author   = ""
-made_for = "0.1.0"     # the viewer version whose catalogue this followed
+made_for = "5.0.10"     # the viewer version whose catalogue this followed
 notes    = ""
 
 [text]

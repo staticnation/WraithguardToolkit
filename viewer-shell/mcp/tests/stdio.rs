@@ -824,6 +824,20 @@ fn the_sort_is_written_only_with_the_dry_runs_token() {
 }
 
 #[test]
+fn a_task_that_is_done_has_let_go_of_the_writers_place() {
+    let d = fixture("tasksdone");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
+    // Each dry run holds the writer's place; the next one, started the moment the last says it is
+    // done, is never told the place is taken.
+    for round in 0..25 {
+        let started = structured(&srv.call("merge_lands", json!({"model": "masters"}))).clone();
+        let v = wait(&mut srv, &started["task"]);
+        assert_eq!(v["state"], "done", "round {round}: {v}");
+    }
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn apply_sort_takes_the_load_order_pages_export_options() {
     let d = fixture("sortopts");
     let cfg = d.join("openmw.cfg");

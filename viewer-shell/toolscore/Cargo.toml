@@ -3,7 +3,7 @@
 # 4.4; its history is in CHANGELOG.md).
 [package]
 name = "toolscore"
-version = "0.1.0"
+version = "5.0.10"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
