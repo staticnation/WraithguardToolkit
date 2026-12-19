@@ -67,6 +67,9 @@ pub struct Momw {
     pub plugin_order_yml: Option<String>,
     /// `--list-name`.
     pub list_name: Option<String>,
+    /// `--data-paths-cache`: where `fetch_data_paths` caches the list's data paths (and the planner
+    /// reads them from).
+    pub data_paths_cache: Option<String>,
 }
 
 impl Momw {
@@ -335,6 +338,7 @@ pub(crate) fn momw_plan(config: &Config) -> Result<ordercore::plan::Computed, St
         subset_from_cfg: m.subset_from_cfg,
         plugin_order_yml: m.plugin_order_yml.clone(),
         list_name: m.list_name.clone(),
+        data_paths_cache: m.data_paths_cache.clone(),
         rules: config.rules.clone(),
         ..PlanArgs::default()
     };

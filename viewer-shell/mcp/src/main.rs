@@ -12,6 +12,7 @@ mod http;
 mod prompts;
 mod server;
 mod tasks;
+mod updates;
 mod write;
 
 /// The CLI's counting allocator: Merge Lands says the merge's peak memory from it.
@@ -50,7 +51,8 @@ MOMW planner (any of these makes sort_plan sort the user's plugins into the cura
   --subset-file FILE      a file listing them\n\
   --subset-from-cfg       take the subset from the cfg\n\
   --plugin-order-yml FILE MOMW's curated list\n\
-  --list-name NAME        the list's name\n";
+  --list-name NAME        the list's name\n\
+  --data-paths-cache FILE the file `fetch_data_paths` caches a list's data paths in\n";
 
 /// The scans' cache in the program's own folder as Wraithguard Toolkit chooses it
 /// (`ordercore::appdir`): beside this program, where the packages put Wraithguard Toolkit too,
@@ -105,6 +107,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
             "--subset-from-cfg" => config.momw.subset_from_cfg = true,
             "--plugin-order-yml" => config.momw.plugin_order_yml = Some(value("--plugin-order-yml")?),
             "--list-name" => config.momw.list_name = Some(value("--list-name")?),
+            "--data-paths-cache" => config.momw.data_paths_cache = Some(value("--data-paths-cache")?),
             other => return Err(format!("unknown argument {other:?} (--help lists them)")),
         }
     }

@@ -157,6 +157,9 @@ const WRITES: &[&str] =
         "tes3cmd",
         "tes3cmd_undo",
         "undo_edit",
+        "update_plugin_order_yml",
+        "update_rules",
+        "fetch_data_paths",
     ];
 
 #[test]
@@ -184,6 +187,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "edit_new_object",
             "edit_plugin",
             "explain_position",
+            "fetch_data_paths",
             "file_conflicts",
             "find_records",
             "journal_chains",
@@ -226,6 +230,8 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "tes3cmd_undo",
             "texture_compare",
             "undo_edit",
+            "update_plugin_order_yml",
+            "update_rules",
             "verify_edits"
         ]
     );
@@ -824,6 +830,34 @@ fn the_sort_is_written_only_with_the_dry_runs_token() {
 }
 
 #[test]
+fn the_downloads_reach_only_their_sources_and_write_nothing_they_cannot_get() {
+    let d = fixture("updates");
+    let rules = d.join("mlox_base.txt");
+    fs::write(&rules, "[Order]\nA.esp\nB.esp\n").unwrap();
+    let cache = d.join("paths.txt");
+    // The real network code, pointed (as the person who starts the server may) at a port that
+    // answers nothing: the dry run says so, offers nothing, and writes nothing.
+    let mut srv = Server::start_with(
+        &["--setup", s(&d.join("openmw.cfg")), "--rules", s(&rules), "--data-paths-cache", s(&cache), "--list-name", "total-overhaul"],
+        &[("MLOX_RULES_URL_TEMPLATE", "https://127.0.0.1:9/{name}")],
+    );
+    let v = structured(&srv.call("update_rules", json!({}))).clone();
+    assert_eq!(v["applied"], false, "{v}");
+    assert!(v["confirm_token"].is_null(), "nothing downloaded, nothing to confirm: {v}");
+    assert!(v["notes"]["items"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().starts_with("FAILED mlox_base.txt")), "{v}");
+    assert_eq!(fs::read_to_string(&rules).unwrap(), "[Order]\nA.esp\nB.esp\n");
+    // What was not named at the start is refused, and a list name is a plain name.
+    assert!(refused(&srv.call("update_plugin_order_yml", json!({}))).contains("--plugin-order-yml"));
+    for bad in ["../x", "a/b", "x y", ".hidden"] {
+        assert!(refused(&srv.call("fetch_data_paths", json!({"list_name": bad}))).contains("list_name"), "{bad}");
+    }
+    assert!(!cache.exists());
+    // A token with nothing downloaded behind it is no token.
+    assert!(refused(&srv.call("update_rules", json!({"confirm_token": "0000"}))).contains("does not match"));
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn a_task_that_is_done_has_let_go_of_the_writers_place() {
     let d = fixture("tasksdone");
     let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--no-cache"]);
@@ -959,6 +993,9 @@ fn a_read_only_server_writes_nothing() {
         ("place_object", json!({"cell": "x", "id": "A", "translation": [0, 0, 0]})),
         ("edit_new_object", json!({"cell": "x", "uid": "new-1", "remove": true})),
         ("land_meta_write", json!({"plugin": "A.esp"})),
+        ("update_rules", json!({})),
+        ("update_plugin_order_yml", json!({})),
+        ("fetch_data_paths", json!({"list_name": "x"})),
     ] {
         assert!(refused(&srv.call(tool, args)).contains("--read-only"), "{tool}");
     }

@@ -6521,6 +6521,7 @@ dependencies = [
  "time",
  "tokio",
  "toolscore",
+ "ureq",
 ]
 
 [[package]]

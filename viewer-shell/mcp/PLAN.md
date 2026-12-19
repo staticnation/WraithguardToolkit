@@ -386,6 +386,20 @@ Static ran the 5.0.7 server against a copy of `tests/fixture` with a small stdio
   (`ref_field`, `position` taken for `translation`); persistence is the Editor's, by the record's
   type, as the Construction Set sets it.
 
+- G-18: the Load order page's downloads. `update_rules`, `update_plugin_order_yml` and
+  `fetch_data_paths` run the program's own flows (`ordercore::updates`, which decides what is safe
+  to do with what comes back) over a small https-only `ureq` transport (`mcp/src/updates.rs`), so
+  **this is the one place the server reaches out**, and only to the sources the program uses; the
+  person who starts it may repoint them with the same `MLOX_RULES_URL_TEMPLATE`,
+  `MLOX_PLUGIN_ORDER_URL` and `MOMW_API_HOST` the program reads. The model names no URL and no path:
+  the files written are `--rules`, `--plugin-order-yml` and the new `--data-paths-cache` (also read
+  by the planner), and a list name is checked to be a plain name before it goes into a request. The
+  flows download, check and write in one go, so each tool runs them on throwaway copies: the dry run
+  shows the diff and a token, and the confirmed call downloads again and writes (old file kept as
+  `.bak-<stamp>`) only if the bytes are the same. Any other file an agent wants it fetches itself.
+  When the program hosts the server (the merge-back), it passes its own transport in place of
+  `Net`.
+
 ## Windows and CI notes (2026-12-18)
 
 The release workflow runs the server's tests on Windows (`build-app.yml`), where the first run found
@@ -432,10 +446,10 @@ next phases from (Static: Claude should drive the program and read all its data)
 
 - **Cell Preview:** the 3D cell itself (no render or screenshot), the map's reference-heat modes (viewcore's `World`), sounds, music and
   regions (`sound_*`, `region_sounds`).
-- **Load order:** MOMW's online list and rule updates (`loadorder_update_rules`/`_yml`,
-  `fetch_data_paths`), and the export's data= options for a MOMW plan (`sort_data_paths` and
-  `disabled_data` are refused there). (The rule maker's warning rules are `append_warning_rule`; the
-  export's other options are `apply_sort`'s, G-15.)
+- **Load order:** the export's data= options for a MOMW plan (`sort_data_paths` and `disabled_data`
+  are refused there). (The rule maker's warning rules are `append_warning_rule`; the export's other
+  options are `apply_sort`'s, G-15; MOMW's online rule and list updates are `update_rules`,
+  `update_plugin_order_yml` and `fetch_data_paths`, G-18.)
 - **Conflicts:** nothing left. (Texture comparisons and land surfaces are `texture_compare` and
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
