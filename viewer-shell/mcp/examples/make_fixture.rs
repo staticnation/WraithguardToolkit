@@ -19,8 +19,9 @@
 //!   deletes the guard and places a cup of its own (`cell_references`).
 //! - `mods/40 Land A/WG_Land_A.esp` and `mods/50 Land B/WG_Land_B.esp`: each raises its own corner
 //!   of cell (0, 0); B raises (1, 0) too (`merge_lands` writes, `cell_coverage`).
-//! - Loose files: `meshes/wg/cup.nif` in Data Files and Tweaks (different bytes),
-//!   `textures/wg/cup.dds` in Data Files and Tweaks 2 (the same bytes) (`file_conflicts`), and
+//! - Loose files: `meshes/wg/cup.nif`, a real NIF (an eight-sided cup) in Data Files and a
+//!   taller one in Tweaks (different bytes; `mesh_check` reads both), `textures/wg/cup.dds`, a
+//!   real 8 x 8 DDS, in Data Files and Tweaks 2 (the same bytes) (`file_conflicts`), and
 //!   `textures/wg/rug.dds`, a real 16 x 16 DDS in both, Tweaks 2's with a red stripe across it
 //!   (`texture_compare`).
 //!
@@ -174,7 +175,64 @@ fn save(content: &[&str], globals: usize) -> Vec<u8> {
 /// A 16 x 16 uncompressed DDS (A8R8G8B8, one level): a brown and tan rug, with a red stripe
 /// across rows 6-9 when `stripe`.
 fn rug(stripe: bool) -> Vec<u8> {
-    let (w, h) = (16u32, 16u32);
+    dds(16, 16, |x, y| {
+        if stripe && (6..10).contains(&y) {
+            (200, 30, 30)
+        } else if (x / 4 + y / 4) % 2 == 0 {
+            (120, 72, 40)
+        } else {
+            (210, 180, 140)
+        }
+    })
+}
+
+/// An 8 x 8 DDS: the cup's white glaze with a blue band.
+fn cup_texture() -> Vec<u8> {
+    dds(8, 8, |_, y| if (3..5).contains(&y) { (40, 70, 160) } else { (235, 235, 225) })
+}
+
+/// The cup's mesh, a real Morrowind NIF written by the tes3 crate: a root node holding one
+/// eight-sided cup (sides and a bottom, one UV set), `height` units tall.
+fn cup_mesh(height: f32) -> Vec<u8> {
+    use tes3::nif::glam::{Vec2, Vec3};
+    use tes3::nif::{NiNode, NiStream, NiTriShape, NiTriShapeData};
+    const SIDES: u16 = 8;
+    let mut data = NiTriShapeData::default();
+    let geom = &mut data.base.base;
+    let ring = |z: f32, radius: f32| (0..SIDES).map(move |i| {
+        let a = f32::from(i) / f32::from(SIDES) * std::f32::consts::TAU;
+        Vec3::new(radius * a.cos(), radius * a.sin(), z)
+    });
+    geom.vertices = ring(0.0, 4.0).chain(ring(height, 5.0)).chain([Vec3::ZERO]).collect();
+    geom.normals = geom.vertices.iter().map(|v| Vec3::new(v.x, v.y, 0.0).normalize_or(Vec3::NEG_Z)).collect();
+    geom.uv_sets = (0..2 * SIDES)
+        .map(|i| Vec2::new(f32::from(i % SIDES) / f32::from(SIDES), if i < SIDES { 1.0 } else { 0.0 }))
+        .chain([Vec2::new(0.5, 1.0)])
+        .collect();
+    geom.update_center_radius();
+    let center = 2 * SIDES;
+    for i in 0..SIDES {
+        let j = (i + 1) % SIDES;
+        data.triangles.push([i, j, SIDES + j]);
+        data.triangles.push([i, SIDES + j, SIDES + i]);
+        data.triangles.push([center, j, i]);
+    }
+    let mut s = NiStream::new();
+    let data = s.insert(data);
+    let mut shape = NiTriShape::default();
+    shape.base.base.base.base.name = "cup".into();
+    shape.base.base.geometry_data = data.cast();
+    let shape = s.insert(shape);
+    let mut root = NiNode::default();
+    root.base.base.name = "wg_cup".into();
+    root.children = vec![shape.cast()];
+    let root = s.insert(root);
+    s.roots = vec![root.cast()];
+    s.save_bytes().expect("the cup's mesh")
+}
+
+/// An uncompressed DDS (A8R8G8B8, one level) of `w` x `h`, each pixel's colour from `px`.
+fn dds(w: u32, h: u32, px: impl Fn(u32, u32) -> (u8, u8, u8)) -> Vec<u8> {
     let mut d = b"DDS ".to_vec();
     let mut head = [0u32; 31];
     head[0] = 124; // the header's size
@@ -195,13 +253,7 @@ fn rug(stripe: bool) -> Vec<u8> {
     }
     for y in 0..h {
         for x in 0..w {
-            let (r, g, b) = if stripe && (6..10).contains(&y) {
-                (200, 30, 30)
-            } else if (x / 4 + y / 4) % 2 == 0 {
-                (120, 72, 40)
-            } else {
-                (210, 180, 140)
-            };
+            let (r, g, b) = px(x, y);
             d.extend_from_slice(&[b, g, r, 255]);
         }
     }
@@ -282,10 +334,10 @@ fn main() {
     let b = raise(&b, (1, 0), 25..35, 25..35, 3);
     write(mods.join("50 Land B/WG_Land_B.esp"), &b);
 
-    write(data.join("meshes/wg/cup.nif"), b"not a real NIF: the cup's mesh, as the game ships it\n");
-    write(mods.join("20 Tweaks/meshes/wg/cup.nif"), b"not a real NIF: the cup's mesh, as Tweaks changes it\n");
-    write(data.join("textures/wg/cup.dds"), b"not a real DDS: the cup's texture\n");
-    write(mods.join("30 Tweaks 2/textures/wg/cup.dds"), b"not a real DDS: the cup's texture\n");
+    write(data.join("meshes/wg/cup.nif"), &cup_mesh(12.0));
+    write(mods.join("20 Tweaks/meshes/wg/cup.nif"), &cup_mesh(14.0));
+    write(data.join("textures/wg/cup.dds"), &cup_texture());
+    write(mods.join("30 Tweaks 2/textures/wg/cup.dds"), &cup_texture());
     write(data.join("textures/wg/rug.dds"), &rug(false));
     write(mods.join("30 Tweaks 2/textures/wg/rug.dds"), &rug(true));
 

@@ -181,6 +181,8 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "cell_coverage",
             "cell_references",
             "check_masters",
+            "compare_snapshots",
+            "compile_script",
             "conflict_summary",
             "delete_backups",
             "delete_record",
@@ -221,15 +223,19 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "restore_plugin_dates",
             "revert_edit",
             "save_check",
+            "search_dialogue",
+            "setup_health",
             "sort_plan",
             "sync_master_sizes",
             "take_plugin_fields",
+            "take_snapshot",
             "take_version",
             "task_status",
             "tes3cmd",
             "tes3cmd_undo",
             "texture_compare",
             "undo_edit",
+            "unused_records",
             "update_plugin_order_yml",
             "update_rules",
             "verify_edits"
@@ -1238,6 +1244,141 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 #[test]
+fn a_script_is_compiled_and_checked_with_lines_and_nothing_is_queued() {
+    let d = fixture("compile");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg"))]);
+    assert!(tool_error(&srv.call("compile_script", json!({"script": "wg_nothing", "text": "begin x\nend"}))).contains("new_record"));
+    assert!(tool_error(&srv.call("compile_script", json!({"script": "a", "response": "b"}))).contains("not both"));
+    structured(&srv.call("new_record", json!({"id": "wg_test_script", "tag": "SCPT"})));
+    let ok = structured(&srv.call("compile_script", json!({"script": "wg_test_script", "text": "begin wg_test_script\nshort done\nif ( done == 0 )\n  set done to 1\nendif\nend"}))).clone();
+    assert_eq!((ok["compiles"].clone(), ok["errors"].clone(), ok["text_from"].clone()), (json!(true), json!(0), json!("typed")), "{ok}");
+    assert!(ok["bytes"].as_u64().unwrap() > 0, "{ok}");
+    let bad = structured(&srv.call("compile_script", json!({"script": "wg_test_script", "text": "begin wg_test_script\nset nothing_here to 1\nend"}))).clone();
+    assert_eq!((bad["compiles"].clone(), bad["errors"].clone()), (json!(false), json!(1)), "{bad}");
+    let first = &bad["messages"][0];
+    assert_eq!((first["line"].clone(), first["level"].clone(), first["from"].clone()), (json!(2), json!("error"), json!("compiler")), "{bad}");
+    assert!(first["message"].as_str().unwrap().contains("nothing_here"), "{bad}");
+    // Nothing queued by a check: the new script only.
+    let p = structured(&srv.call("pending_edits", json!({}))).clone();
+    assert_eq!(p["records"], 1, "{p}");
+    assert!(tool_error(&srv.call("compile_script", json!({"script": "wg_test_script", "text": "x".repeat(70_000)}))).contains("at most"));
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn dialogue_is_searched_by_text_with_who_says_it() {
+    let d = fixture("dialogue");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg"))]);
+    let v = structured(&srv.call("search_dialogue", json!({"text": "the"}))).clone();
+    assert_eq!((v["topics"].clone(), v["topics_searched"].clone(), v["hits"]["total"].clone()), (json!(2), json!(2), json!(5)), "{v}");
+    let guard = v["hits"]["items"].as_array().unwrap().iter().find(|h| h["response"] == "9101").unwrap().clone();
+    assert_eq!((guard["topic"].clone(), guard["topic_type"].clone(), guard["speaker"].clone()), (json!("wg errand"), json!("Topic"), json!("who: wg_guard")), "{v}");
+    // Narrowed by kind and whole words: "cup" is a word in four lines, "cu" in none.
+    let j = structured(&srv.call("search_dialogue", json!({"text": "cup", "kind": "journal", "whole": true}))).clone();
+    assert_eq!((j["topics_searched"].clone(), j["hits"]["total"].clone()), (json!(1), json!(3)), "{j}");
+    let none = structured(&srv.call("search_dialogue", json!({"text": "cu", "whole": true}))).clone();
+    assert_eq!(none["hits"]["total"], 0, "{none}");
+    assert!(tool_error(&srv.call("search_dialogue", json!({"text": "x"}))).contains("two characters"));
+    assert!(tool_error(&srv.call("search_dialogue", json!({"text": "cup", "kind": "chatter"}))).contains("Greeting"));
+    // A condition queued on the guard's line is written out.
+    let cond = json!([{"index": 0, "filter_type": "Journal", "function": "JournalType", "comparison": "GreaterEqual", "id": "wg_fixture_quest", "value": {"type": "Integer", "data": 10}}]);
+    structured(&srv.call("queue_edit", json!({"ids": ["9101"], "tag": "INFO", "field": "filters", "value": cond})));
+    let v = structured(&srv.call("search_dialogue", json!({"text": "bring me", "kind": "topic"}))).clone();
+    assert_eq!(v["hits"]["items"][0]["conditions"], json!(["quest wg_fixture_quest >= 10"]), "{v}");
+    // Its result script is checked by compile_script.
+    let r = structured(&srv.call("compile_script", json!({"response": "9102"}))).clone();
+    assert_eq!((r["kind"].clone(), r["errors"].clone()), (json!("result"), json!(0)), "{r}");
+    let r = structured(&srv.call("compile_script", json!({"response": "9102", "text": "Journal wg_no_quest_here 100"}))).clone();
+    assert!(r["errors"].as_u64().unwrap() + r["warnings"].as_u64().unwrap() > 0, "{r}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn records_nothing_uses_come_from_the_use_index() {
+    let d = fixture("unused");
+    let journal = d.join("wraithguard_patch_journal.json");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--journal", s(&journal), "--no-cache"]);
+    // The leveled list nothing names; the cup and the guard are placed in the hall.
+    let v = structured(&srv.call("unused_records", json!({}))).clone();
+    assert_eq!(v["records"]["items"], json!([{"tag": "LEVI", "id": "wg_loot_list", "plugins": ["WG_Base.esm", "WG_Tweaks.esp", "WG_Tweaks2.esp"]}]), "{v}");
+    assert_eq!(v["indexed_now"], 6, "the first call reads every plugin: {v}");
+    assert!(journal.with_file_name("wraithguard_use_index.sqlite3").is_file(), "kept beside the journal, as the program keeps it");
+    let again = structured(&srv.call("unused_records", json!({"types": ["MISC", "NPC_"]}))).clone();
+    assert_eq!((again["indexed_now"].clone(), again["records"]["total"].clone()), (json!(0), json!(0)), "{again}");
+    let one = structured(&srv.call("unused_records", json!({"plugin": "WG_Land_A.esp"}))).clone();
+    assert_eq!(one["records"]["total"], 0, "{one}");
+    assert!(tool_error(&srv.call("unused_records", json!({"types": ["NOPE"]}))).contains("not a record type"));
+    assert!(tool_error(&srv.call("unused_records", json!({"plugin": "Nope.esp"}))).contains("not in the load order"));
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn snapshots_show_what_a_sort_moved() {
+    let d = fixture("snapshots");
+    let journal = d.join("wraithguard_patch_journal.json");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--rules", s(&d.join("mlox_user.txt")), "--journal", s(&journal), "--no-cache"]);
+    assert!(tool_error(&srv.call("take_snapshot", json!({"name": "now"}))).contains("not `now`"));
+    assert!(tool_error(&srv.call("take_snapshot", json!({"name": "../x"}))).contains("letters"));
+    let t = structured(&srv.call("take_snapshot", json!({"name": "before sort"}))).clone();
+    assert_eq!((t["plugins"].clone(), t["snapshots"].as_array().unwrap().len()), (json!(6), 1), "{t}");
+    assert!(t["kept_in"].as_str().unwrap().ends_with("wraithguard_mcp_snapshots.json"), "{t}");
+    let same = structured(&srv.call("compare_snapshots", json!({"before": "before sort"}))).clone();
+    assert_eq!(same["changes"]["total"], 0, "nothing changed yet: {same}");
+    // The sort swaps the two Tweaks.
+    let dry = structured(&srv.call("apply_sort", json!({}))).clone();
+    structured(&srv.call("apply_sort", json!({"confirm_token": dry["confirm_token"]})));
+    let c = structured(&srv.call("compare_snapshots", json!({"before": "before sort"}))).clone();
+    assert_eq!(c["counts"], json!({"content moved": 1}), "the fewest moves: {c}");
+    let moved = &c["changes"]["items"][0];
+    assert_eq!((moved["section"].clone(), moved["kind"].clone()), (json!("content"), json!("moved")), "{c}");
+    // The cfg's backup that apply_sort kept, compared with the cfg now.
+    let b = structured(&srv.call("list_backups", json!({}))).clone();
+    let path = b["backups"]["items"].as_array().unwrap().iter().find(|r| r["original"].as_str().unwrap().ends_with("openmw.cfg")).unwrap()["path"].as_str().unwrap().to_string();
+    let c = structured(&srv.call("compare_snapshots", json!({"before": format!("backup:{path}")}))).clone();
+    assert_eq!(c["counts"], json!({"content moved": 1}), "{c}");
+    assert!(c["notes"].to_string().contains("own lines"), "{c}");
+    assert!(tool_error(&srv.call("compare_snapshots", json!({"before": "backup:/etc/passwd"}))).contains("not a backup"));
+    assert!(tool_error(&srv.call("compare_snapshots", json!({"before": "nope"}))).contains("before sort"));
+    // Kept for the next server.
+    drop(srv);
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--journal", s(&journal), "--no-cache"]);
+    let c = structured(&srv.call("compare_snapshots", json!({"before": "before sort", "after": "now"}))).clone();
+    assert_eq!(c["counts"], json!({"content moved": 1}), "{c}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn setup_health_ranks_every_check_in_one_list() {
+    let d = fixture("health");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--rules", s(&d.join("mlox_user.txt")), "--no-cache"]);
+    let h = structured(&srv.call("setup_health", json!({}))).clone();
+    assert_eq!((h["errors"].clone(), h["warnings"].clone(), h["skipped"].clone()), (json!(0), json!(2), json!([])), "{h}");
+    let areas: Vec<&str> = h["issues"]["items"].as_array().unwrap().iter().map(|i| i["area"].as_str().unwrap()).collect();
+    assert_eq!(areas, ["lint", "sort", "records", "files"], "warnings first, the most findings first: {h}");
+    let sort = &h["issues"]["items"][1];
+    assert_eq!((sort["count"].clone(), sort["next"].clone()), (json!(2), json!("sort_plan, apply_sort")), "{h}");
+    assert!(sort["examples"].to_string().contains("WG_Tweaks2.esp: 4 -> 3"), "{h}");
+    // Without the loose files, and paged.
+    let h = structured(&srv.call("setup_health", json!({"files": false, "limit": 1}))).clone();
+    assert_eq!((h["issues"]["total"].clone(), h["issues"]["next_offset"].clone()), (json!(3), json!(1)), "{h}");
+    assert!(h["skipped"].to_string().contains("files: left out"), "{h}");
+    assert!(tool_error(&srv.call("setup_health", json!({"file": false}))).contains("unknown field"));
+    drop(srv);
+    let _ = fs::remove_dir_all(d);
+
+    // A missing master is an error, first; without rule files the sort is skipped, said why.
+    let (d, cfg, _) = linked("health_masters");
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    let h = structured(&srv.call("setup_health", json!({"files": false}))).clone();
+    assert_eq!(h["errors"], 2, "{h}");
+    let first = &h["issues"]["items"][0];
+    assert_eq!((first["severity"].clone(), first["area"].clone()), (json!("error"), json!("masters")), "{h}");
+    assert!(h["issues"]["items"].to_string().contains("Missing.esm"), "{h}");
+    assert!(h["skipped"].to_string().contains("sort: "), "{h}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
 fn the_fixture_install_answers_every_kind_of_question() {
     let d = fixture("answers");
     let (cfg, rules) = (d.join("openmw.cfg"), d.join("mlox_user.txt"));
@@ -1328,6 +1469,7 @@ fn a_texture_conflict_and_a_cells_contested_ground_are_shown_as_pictures() {
     assert!(pictures(&r).is_empty());
     let v = structured(&srv.call("texture_compare", json!({"path": "textures/wg/cup.dds"}))).clone();
     assert_eq!(v["verdict"], "identical", "{v}");
+    assert_eq!((v["left"]["width"].as_u64(), v["right"]["height"].as_u64()), (Some(8), Some(8)), "a real 8 x 8 DDS: {v}");
     for (path, says) in [("meshes/wg/cup.nif", "not a texture"), ("textures/wg/none.dds", "file_conflicts"), ("../openmw.cfg", "not a texture")] {
         assert!(refused(&srv.call("texture_compare", json!({"path": path}))).contains(says), "{path}");
     }
@@ -2008,13 +2150,14 @@ fn the_mesh_tools_measure_and_check_and_write_copies_only_into_the_folder_named_
     assert!(opt.join("wraithguard-mesh-optimiser.json").is_file());
     assert!(opt.join("meshes/wg/marker.nif").is_file(), "{v}");
 
-    // Check meshes: the mesh with its UV flag off is mendable, the cup unreadable.
+    // Check meshes: the mesh with its UV flag off is mendable; the cup (a real NIF) is sound.
     let t = structured(&srv.call("mesh_check", json!({}))).clone();
     let v = wait(&mut srv, &t["task"]);
     assert_eq!(v["state"], "done", "{v}");
     let lines = v["lines"]["items"].to_string();
     assert!(lines.contains("meshes/wg/bad_uv.nif (mendable)"), "{v}");
-    assert!(lines.contains("cup.nif (unreadable)"), "{v}");
+    assert!(!lines.contains("cup.nif"), "a sound mesh is not listed: {v}");
+    assert!(v["summary"][0].as_str().unwrap().contains("0 unreadable"), "{v}");
     let t = structured(&srv.call("mesh_check", json!({"confirm_token": v["confirm_token"]}))).clone();
     let v = wait(&mut srv, &t["task"]);
     assert_eq!(v["state"], "done", "{v}");

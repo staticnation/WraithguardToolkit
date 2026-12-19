@@ -674,6 +674,7 @@ const WgForms={
   /** Draws an icon into `img`: the file under `Icons\`, or `Icons\Default Icon.tga` when it is empty or
    *  not found, as the game's icon loader does (`cs-ghidra/r19.md` 1). */
   async showIcon(img, name){
+    img.dataset.icon=name||'';   // drawn again from it when the folder of replacement icons changes (`setIconDir`)
     const thumb=async n=>{ try{ const t=n? await loadTexture('icons\\'+n) : null; return t && t.thumb? t.thumb : null; }catch(_){ return null; } };
     const src=(await thumb(name)) || (await thumb(this.DEFAULT_ICON));
     if(src) img.src=src;

@@ -2389,6 +2389,19 @@ function rgba4(part){
    set to off (1) is drawn at once in tree order with the solids, like a NoSorter shape (`nosort`); under
    subsort (2) it is drawn at its node's place, before the main sorted pass, far to near within its group
    (`subsort`, `Renderer._sortClear` on `G.sub`). */
+/* r37 4 (cs-ghidra/r37.md, r28 2): the game draws a NoSorter shape, and a blended one under an off
+   sort-adjust node, at once where its walk of the tree reaches it. The page draws them after the
+   solids (its own choice, round 18di), in tree order: by `sortOrder`, the shape's place in a
+   depth-first walk of its mesh (Gardenfell 0034 and 0040). A group of several shapes takes the place
+   of its first; shapes with the same place (another mesh's) keep their texture order. */
+function treeOrdered(list, at){
+  return list.map((x,i)=>[at(x), i, x]).sort((a,b)=>a[0]-b[0] || a[1]-b[1]).map(e=>e[2]);
+}
+function treeAt(parts){
+  let m=Infinity;
+  for(const p of parts){ const o=p && p.sortOrder; if(o!=null && o<m) m=o; }
+  return m===Infinity? 0 : m;
+}
 function alphaBlend(part){
   const b=alphaBlend0(part);
   if(b && !b.nosort){ const m=(part&&part.sortMode)|0; if(m===1) b.nosort=true; else if(m===2) b.subsort=true; }
@@ -4596,6 +4609,8 @@ class Renderer{
       g.items.push(b);
     }
     const all=[...byKey.values()];
+    // r37 4: where a NoSorter group's shapes come in their meshes' trees (`treeOrdered`).
+    for(const g of all) if(g.blend && g.blend.nosort) g.tree=treeAt(g.items.map(b=>b.part));
     // Solid before see-through, then by texture, so the binds inside a pass are fewest.
     // Round 18dg: a NoSorter group (blend + test, drawn among the solid things as the
     // game does) counts as solid here and in `solid`/`clear` below.
@@ -10010,7 +10025,8 @@ class Renderer{
            after the pool's bottom; here the groups go by texture, and a water drawn
            before its bottom wrote the depth that then rejected the bottom - Robin's
            wellpod "should be transparent for one". Last, they blend over what they
-           stand in front of, depth written, unsorted among themselves as in the game. */
+           stand in front of, depth written, unsorted by depth as in the game, and (r37 4) in
+           tree order among themselves rather than by texture. */
         const ns=g=>!!(g.blend && g.blend.nosort);
         if(opaqueP) for(const g of G.order) if(!ns(g)) this._drawGroup(pm,g,G);
         if(opaqueP && G.baked){
@@ -10019,7 +10035,8 @@ class Renderer{
           for(const g of G.order) this._drawBake(pb,g,G);
           gl.useProgram(pm.p);   // the see-through groups draw through `pm`; its uniforms and shadow still stand
         }
-        if(opaqueP) for(const g of G.order) if(ns(g)) this._drawGroup(pm,g,G);
+        // r37 4: among themselves in tree order (`treeOrdered`), not by texture.
+        if(opaqueP) for(const g of treeOrdered(G.order.filter(ns), g=>g.tree||0)) this._drawGroup(pm,g,G);
         /* r28 2: the subsort groups (NiSortAdjustNode mode 2) draw where the game draws them, in the
            walk and before the main sorted pass below, far to near within each group. */
         if(clearP && G.sub.length){
@@ -10116,7 +10133,7 @@ class Renderer{
       const nsb=b=>!!(b.blend && b.blend.nosort);
       if(opaqueP){
         for(const b of solid) if(!nsb(b)) drawStatic(b);
-        for(const b of solid) if(nsb(b)){
+        for(const b of treeOrdered(solid.filter(nsb), b=>treeAt([b.part]))){
           gl.enable(gl.BLEND); gl.blendFunc(gl[b.blend.src], gl[b.blend.dst]);
           if(st.u.uFogBlack) this._u1i(st,'uFogBlack', b.blend.dst==='ONE'? 1 : 0);
           drawStatic(b);

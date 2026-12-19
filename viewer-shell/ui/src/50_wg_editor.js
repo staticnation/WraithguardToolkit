@@ -248,6 +248,7 @@ const WgEditor={
   filterRegex:false,         // ".*": the plain filter is a regular expression (a pref)
   modOnly:false,             // "Modified only": rows modified, new or deleted (a pref)
   clearOnTab:true,           // the filter text is cleared when the record-type tab changes (a pref, CSSE's default)
+  iconDir:'',                // a folder of replacement icons, drawn before the data folders' (a pref; CSSE's icon overrides)
   editedCells:new Set(),     // cell keys (lower) whose references the patch changes or adds
   record:null,               // the dialog's {tag, id, plugins}
   refRec:null,               // or, for a placed object, {cell, origin, refr, plugins}

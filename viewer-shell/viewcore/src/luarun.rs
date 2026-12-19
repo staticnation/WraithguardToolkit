@@ -837,6 +837,30 @@ pub fn api_revision(resources: Option<&Path>) -> i64 {
 pub const OFF_BUILTINS: &str = "@builtins";
 /// The main.lua's MWSE starts, of `files` (lowercase, `/`, sorted): one in each mod's folder,
 /// none inside the folder of another.
+/// The game's difficulty as OpenMW's `settings.cfg` sets it (`[Game] difficulty`, -100 to 100;
+/// 0 where it is not set), for `core.getGameDifficulty`. `None` off an OpenMW setup.
+pub fn game_difficulty(order_file: &Path) -> Option<i64> {
+    if !crate::luascan::is_openmw_cfg(order_file) {
+        return None;
+    }
+    let text = crate::models::settings_cfg_path(order_file).and_then(|p| gardenfell_bytes::codepage::read_text(&p).ok()).unwrap_or_default();
+    Some(difficulty_of(&text))
+}
+
+/// `[Game] difficulty` of a `settings.cfg`'s text, clamped as OpenMW clamps it.
+pub fn difficulty_of(settings: &str) -> i64 {
+    let sec = gardenfell_bytes::ini::section(settings, "Game");
+    gardenfell_bytes::ini::lookup(&sec, "difficulty").and_then(|v| v.trim().parse::<f64>().ok()).map_or(0, |v| (v as i64).clamp(-500, 500))
+}
+
+/// The start message with the difficulty in it (`core.getGameDifficulty`).
+pub fn with_difficulty(start: &str, difficulty: Option<i64>) -> String {
+    match difficulty {
+        Some(d) if start.starts_with('{') && start.len() > 2 => format!("{{\"difficulty\":{d},{}", &start[1..]),
+        _ => start.to_string(),
+    }
+}
+
 pub fn mwse_mains(files: &[String]) -> Vec<String> {
     let dirs: Vec<&str> = files.iter().filter_map(|k| k.strip_suffix("main.lua").filter(|d| d.ends_with('/'))).collect();
     dirs.iter().filter(|d| !dirs.iter().any(|o| o.len() < d.len() && d.starts_with(*o))).map(|d| format!("{d}main.lua")).collect()
@@ -1907,24 +1931,229 @@ print(#table.concat(out, '\n'), table.concat(out, '\n'))
             let ty = ty.as_str().unwrap();
             // Not the ones a global script does not have (`storage.playerSection`: player and menu).
             let here = |k: &str| api["only"].get(format!("{ty}.{k}")).and_then(|o| o.as_array()).is_none_or(|o| o.iter().any(|c| c == "global"));
-            let fns: Vec<String> = api["types"][ty]["fns"].as_object().unwrap().keys().filter(|k| here(k)).map(|k| format!("'{k}'")).collect();
+            // Not a metamethod (`interfaces.__index`): that is how the table answers, not a call.
+            let fns: Vec<String> = api["types"][ty]["fns"].as_object().unwrap().keys().filter(|k| here(k) && !k.starts_with("__")).map(|k| format!("'{k}'")).collect();
             checks.push_str(&format!(
                 "do local ok, p = pcall(require, '{pkg}') if ok and type(p) == 'table' then for _, f in ipairs({{{}}}) do if type(p[f]) ~= 'function' then missing[#missing + 1] = '{pkg}.' .. f end end checked = checked + 1 end end\n",
                 fns.join(",")
             ));
         }
+        // The type tables (`types.Actor`, `types.NPC`...), with what each inherits; not the ESM4 ones
+        // a Morrowind load order has none of.
+        let fns_of = |ty: &str| {
+            let mut out: Vec<String> = Vec::new();
+            let mut t = Some(ty.to_string());
+            while let Some(name) = t.take() {
+                let d = &api["types"][&name];
+                if let Some(f) = d["fns"].as_object() {
+                    out.extend(f.keys().filter(|k| !k.starts_with("__")).map(|k| format!("'{k}'")));
+                }
+                t = d["extends"].as_str().map(str::to_string);
+            }
+            out.sort();
+            out.dedup();
+            out
+        };
+        for (name, ty) in api["types"]["types"]["fields"].as_object().unwrap() {
+            if name.starts_with("ESM4") {
+                continue;
+            }
+            checks.push_str(&format!(
+                "do local p = require('openmw.types').{name} if type(p) == 'table' then for _, f in ipairs({{{}}}) do if type(p[f]) ~= 'function' then missing[#missing + 1] = 'types.{name}.' .. f end end checked = checked + 1 end end\n",
+                fns_of(ty.as_str().unwrap()).join(",")
+            ));
+        }
         let script = format!("local missing, checked = {{}}, 0\n{checks}print('checked', checked, 'missing', #missing, table.concat(missing, ' '))");
         let (mut r, a, _) = started(&[("scripts/t/api.lua", &script)], 5.0, 262_144);
         assert!(a.contains("missing 0"), "{a}");
+        // The player's own packages (`openmw.self`, `nearby`, `camera`, `input`, `ui`, `ambient`), from a
+        // player script.
+        let mut pchecks = String::new();
+        for pkg in ["openmw.self", "openmw.nearby", "openmw.camera", "openmw.input", "openmw.ui", "openmw.ambient"] {
+            let ty = api["packages"][pkg].as_str().unwrap();
+            pchecks.push_str(&format!(
+                "do local p = require('{pkg}') for _, f in ipairs({{{}}}) do if type(p[f]) ~= 'function' then missing[#missing + 1] = '{pkg}.' .. f end end end\n",
+                fns_of(ty).join(",")
+            ));
+        }
+        let pscript = format!("local missing = {{}}\n{pchecks}print('player missing', #missing, table.concat(missing, ' '))");
+        let mut esc = String::from("\"");
+        crate::json::escape_into(&pscript, &mut esc);
+        esc.push('"');
+        let pa = r.call("__wg_start", &format!(r#"{{"scripts":[{{"path":"scripts/t/p.lua","flags":["PLAYER"]}}],"sources":{{"scripts/t/p.lua":{esc}}},"files":[],"weathers":["Clear"]}}"#)).unwrap();
+        assert!(pa.contains("player missing 0"), "{pa}");
         // What is only answered by type, for the record (`WG_API_REPORT=1`).
         if std::env::var_os("WG_API_REPORT").is_some() {
             eprintln!("{}", r.call("__wg_api_stubbed", "").unwrap());
         }
-        // A call the preview does not do: typed, said once.
+        // A type a Morrowind load order has none of (ESM4's): its calls still answer, typed.
         let s2 = "local pp = require('openmw.postprocessing')\nlocal core = require('openmw.core')\n\
-                  print(type(pp.load), type(core.getFormId), type(require('openmw.types').Actor.STANCE), type(pp.load('x')))";
+                  print(type(pp.load), type(core.getFormId), type(require('openmw.types').Actor.STANCE), type(require('openmw.types').ESM4Book.record('x')))";
         let (_r, b, _) = started(&[("scripts/t/b.lua", s2)], 1.0, 262_144);
         assert!(b.contains(r#""text":"function function table"#), "{b}");
+    }
+
+    /// The module calls that were only answered by type (TODO's Lua API), as OpenMW does them: bit
+    /// operations, boxes, the difficulty, objects by record and by range, records a script makes,
+    /// every global section, the debug toggles, vfs handles, shaders, the menu's state, and the
+    /// clock: its scale, a pause, real-time timers and advanceTime bringing game timers nearer.
+    #[test]
+    fn the_module_calls_do_what_openmw_does() {
+        let g = r#"
+            local world, core, util, async = require('openmw.world'), require('openmw.core'), require('openmw.util'), require('openmw.async')
+            local types, storage, dbg, vfs = require('openmw.types'), require('openmw.storage'), require('openmw.debug'), require('openmw.vfs')
+            local pp, menu = require('openmw.postprocessing'), require('openmw.menu')
+            local function p(...) local t = {} for i = 1, select('#', ...) do local v = select(i, ...) t[i] = type(v) == 'number' and string.format('%.10g', v) or tostring(v) end print(table.concat(t, ' ')) end
+            p('bits', util.bitAnd(12, 10, 8), util.bitOr(1, 2, 4), util.bitXor(5, 3), util.bitNot(0), util.bitAnd(-1, 255))
+            local b = util.box(util.vector3(1, 2, 3), util.vector3(2, 2, 2))
+            p('box', b.center.x, b.halfSize.z, #b.vertices, b.vertices[7].x, b.vertices[1].z, pcall(function() b.center = 1 end))
+            p('diff', core.getGameDifficulty())
+            p('range', #world.getObjectsInRange(util.vector3(0, 0, 0), 100), #world.getObjectsByRecordId('wg_box'), #world.getObjectsByRecordId('wg_box', 'balmora'))
+            local rec = world.createRecord(types.Miscellaneous.createRecordDraft({ name = 'Wg Thing', value = 5 }))
+            local made = world.createObject(rec.id)
+            p('rec', rec.id, types.Miscellaneous.records[rec.id].name, types.Miscellaneous.record(made).value, types.Miscellaneous.objectIsInstance(made), tostring(types.Weapon.records[rec.id]))
+            storage.globalSection('WgA'):set('k', 1)
+            p('sections', storage.allGlobalSections().WgA:get('k'))
+            p('debug', tostring(dbg.isMWScriptEnabled()), dbg.RENDER_MODE.Wireframe)
+            dbg.toggleMWScript() dbg.toggleRenderMode(dbg.RENDER_MODE.Wireframe)
+            p('debug2', tostring(dbg.isMWScriptEnabled()))
+            local f = vfs.open('scripts/t/g.lua')
+            local open = vfs.type(f) f:close()
+            p('vfs', open, vfs.type(f), tostring(vfs.type({})))
+            local sh = pp.load('wg')
+            sh:enable() sh:setFloat('strength', 0.5)
+            p('shader', sh.author, sh.version, sh:isEnabled(), #pp.getChain(), pcall(pp.load, 'none'))
+            p('menu', menu.getState() == menu.STATE.Running)
+            world.setSimulationTimeScale(2)
+            async:newUnsavableSimulationTimer(1, function()
+                p('sim timer', core.getSimulationTime(), core.getRealTime())
+                world.advanceTime(1)
+            end)
+            async:newUnsavableRealTimeTimer(0.5, function() world.unpause('menu') p('real timer', core.getRealTime(), core.getSimulationTime()) end)
+            async:newUnsavableGameTimer(3600, function() print('game timer') end)
+            world.pause('menu')
+            p('paused', world.isWorldPaused(), world.getPausedTags().menu)
+            local ups = 0
+            return { engineHandlers = { onUpdate = function() ups = ups + 1 end }, eventHandlers = { Ups = function() print('ups', ups) end } }
+        "#;
+        let q = |t: &str| {
+            let mut e = String::from("\"");
+            crate::json::escape_into(t, &mut e);
+            e.push('"');
+            e
+        };
+        let start = format!(
+            r#"{{"scripts":[{{"path":"scripts/t/g.lua","flags":["GLOBAL"]}}],"sources":{{"scripts/t/g.lua":{},"shaders/wg.omwfx":{}}},"files":[],"weathers":["Clear"],"difficulty":25,
+               "state":{{"player":{{"pos":[10,10,0]}},"objects":{{"k1":{{"id":"wg_box","tag":"CONT","pos":[0,0,0],"cell":{{"name":"","ext":true,"gx":0,"gy":0}}}},"k2":{{"id":"wg_box","tag":"CONT","pos":[500,0,0],"cell":{{"name":"Balmora","ext":false}}}}}}}}}}"#,
+            q(g),
+            q("technique {\n  description = \"A test\";\n  version = \"1.0\";\n  author = \"Wg\";\n  passes = main;\n}\n")
+        );
+        let mut r = runner();
+        let a = r.call("__wg_start", &start).unwrap();
+        for want in [
+            "bits 8 7 6 4294967295 255",
+            "box 1 2 8 3 1 false",
+            "diff 25",
+            "range 2 2 1",
+            "rec generated:0x1 Wg Thing 5 true nil",
+            "sections 1",
+            "debug true 1",
+            "debug2 false",
+            "vfs file closed file nil",
+            "shader Wg 1.0 true 1 false",
+            "menu true",
+            "paused true menu",
+        ] {
+            assert!(a.contains(want), "{want}: {a}");
+        }
+        assert!(a.contains(r#""what":"mwscript""#) && a.contains(r#""what":"render:Wireframe""#), "{a}");
+        assert!(!a.contains("is not run in the preview"), "{a}");
+        // Paused: real time runs, simulation time does not; the real-time timer unpauses at 0.6 s.
+        let b = r.call("__wg_step", r#"{"dt":0.3}"#).unwrap();
+        assert!(!b.contains("real timer") && !b.contains("sim timer"), "{b}");
+        let c = r.call("__wg_step", r#"{"dt":0.3}"#).unwrap();
+        assert!(c.contains("real timer 0.6 0"), "{c}");
+        // At twice the speed: the simulation timer's second is 0.6 s of real time on.
+        r.call("__wg_step", r#"{"dt":0.3}"#).unwrap();
+        let d = r.call("__wg_step", r#"{"dt":0.3}"#).unwrap();
+        assert!(d.contains("sim timer 1.2 1.2"), "{d}");
+        assert!(d.contains(r#""k":"hour""#) && d.contains(r#""v":13"#), "{d}");
+        // advanceTime(1): the game timer's hour has passed.
+        let e = r.call("__wg_step", r#"{"dt":0.01}"#).unwrap();
+        assert!(e.contains("game timer"), "{e}");
+    }
+
+    /// The type tables' calls (TODO's Lua API): locks shared with MWScript, a teleport door's
+    /// destination and state, a container's capacity and load, items' data and souls, an NPC's
+    /// factions and disposition, the player's crime, birthsign, topics and journal.
+    #[test]
+    fn the_type_tables_keep_what_scripts_change() {
+        let g = r#"
+            local world, types, util = require('openmw.world'), require('openmw.types'), require('openmw.util')
+            local function p(...) local t = {} for i = 1, select('#', ...) do local v = select(i, ...) t[i] = type(v) == 'number' and string.format('%.10g', v) or tostring(v) end print(table.concat(t, ' ')) end
+            local door, chest, npc = world.getObjectsByRecordId('wg_door')[1], world.getObjectsByRecordId('wg_chest')[1], world.getObjectsByRecordId('wg_npc')[1]
+            p('lock', types.Lockable.getLockLevel(chest), types.Container.isLocked(chest), types.Lockable.objectIsInstance(door), types.Lockable.objectIsInstance(npc))
+            types.Lockable.lock(chest, 40) types.Lockable.setKeyRecord(chest, 'wg_key')
+            p('locked', types.Container.getLockLevel(chest), types.Lockable.getKeyRecord(chest).id)
+            types.Lockable.unlock(chest) types.Lockable.lock(chest)
+            p('again', types.Lockable.getLockLevel(chest))
+            local dp, dc = types.Door.destPosition(door), types.Door.destCell(door)
+            p('door', types.Door.isTeleport(door), dp.x, dc.name, dc.isExterior, types.Door.isOpen(door), types.Door.STATE.Opening)
+            types.Door.activateDoor(door)
+            p('opened', types.Door.isOpen(door), types.Door.isClosed(door))
+            local box = world.createObject(world.createRecord(types.Container.createRecordDraft({ name = 'Box', weight = 150 })).id)
+            local rock = world.createRecord(types.Miscellaneous.createRecordDraft({ name = 'Rock', weight = 2.5 }))
+            world.createObject(rock.id, 4):moveInto(types.Container.inventory(box))
+            p('box', types.Container.getCapacity(box), types.Container.getEncumbrance(box))
+            local gem = world.createObject(rock.id)
+            types.Miscellaneous.setSoul(gem, 'Mudcrab') types.Item.itemData(gem).condition = 7
+            p('gem', types.Miscellaneous.getSoul(gem), types.Miscellaneous.itemData(gem).condition, types.Item.isCarriable(gem))
+            p('npc', table.concat(types.NPC.getFactions(npc), ','), types.NPC.getFactionRank(npc, 'fighters guild'))
+            types.NPC.joinFaction(npc, 'mages guild') types.NPC.setFactionRank(npc, 'Mages Guild', 3) types.NPC.modifyFactionReputation(npc, 'mages guild', 5)
+            types.NPC.expel(npc, 'fighters guild') types.NPC.modifyBaseDisposition(npc, world.players[1], 70)
+            p('npc2', table.concat(types.NPC.getFactions(npc), ','), types.NPC.getFactionRank(npc, 'mages guild'), types.NPC.getFactionReputation(npc, 'mages guild'),
+              types.NPC.isExpelled(npc, 'fighters guild'), types.NPC.getDisposition(npc, world.players[1]))
+            local pl = world.players[1]
+            types.Player.setCrimeLevel(pl, 120) types.Player.setBirthSign(pl, 'The Lady') types.Player.addTopic(pl, 'Latest Rumors')
+            types.Player.quests(pl)['A1_1_FindSpymaster']:addJournalEntry(10)
+            local j = types.Player.journal(pl)
+            p('player', types.Player.getCrimeLevel(pl), types.Player.getBirthSign(pl), j.topics['latest rumors'] ~= nil, j.journalTextEntries[1].questId, j.journalTextEntries[1].stage)
+        "#;
+        let mut e = String::from("\"");
+        crate::json::escape_into(g, &mut e);
+        e.push('"');
+        let start = format!(
+            r#"{{"scripts":[{{"path":"scripts/t/g.lua","flags":["GLOBAL"]}}],"sources":{{"scripts/t/g.lua":{e}}},"files":[],"weathers":["Clear"],
+               "state":{{"objects":{{"d":{{"id":"wg_door","tag":"DOOR","pos":[0,0,0],"cell":{{"name":"","ext":true,"gx":0,"gy":0}},"door":{{"pos":[100,200,300],"rot":[0,0,1],"cell":"Balmora, Guild of Mages"}}}},
+               "c":{{"id":"wg_chest","tag":"CONT","pos":[0,0,0],"cell":{{"name":"","ext":true,"gx":0,"gy":0}}}},"n":{{"id":"wg_npc","tag":"NPC_","pos":[0,0,0],"cell":{{"name":"","ext":true,"gx":0,"gy":0}}}}}},
+               "actors":{{"n":{{"hp":100,"mp":100,"fp":100,"max":[100,100,100],"items":{{}},"factions":{{"fighters guild":{{"rank":2,"rep":0}}}},"disp":40}}}}}}}}"#
+        );
+        let mut r = runner();
+        let a = r.call("__wg_start", &start).unwrap();
+        for want in [
+            "lock 0 false true false",
+            "locked 40 wg_key",
+            "again 40",
+            "door true 100 Balmora, Guild of Mages false false 1",
+            "opened true false",
+            "box 150 10",
+            "gem mudcrab 7 true",
+            "npc fighters guild 2",
+            "npc2 fighters guild,mages guild 3 5 true 100",
+            "player 120 the lady true a1_1_findspymaster 10",
+        ] {
+            assert!(a.contains(want), "{want}: {a}");
+        }
+        assert!(a.contains(r#""k":"lock""#) && a.contains(r#""k":"door""#), "{a}");
+        assert!(!a.contains("is not run in the preview"), "{a}");
+    }
+
+    #[test]
+    fn the_difficulty_is_settings_cfg_s() {
+        assert_eq!(difficulty_of("[Game]\ndifficulty = 40\n"), 40);
+        assert_eq!(difficulty_of("[General]\nx = 1\n"), 0);
+        assert_eq!(with_difficulty(r#"{"a":1}"#, Some(-10)), r#"{"difficulty":-10,"a":1}"#);
+        assert_eq!(with_difficulty(r#"{"a":1}"#, None), r#"{"a":1}"#);
     }
 
     /// An MWSE mod's main.lua (Static 2026-11-23): its events, timers, config, its own
@@ -2005,6 +2234,85 @@ print(#table.concat(out, '\n'), table.concat(out, '\n'))
         assert!(a.contains(r#""text":"missing 0 ""#), "{a}");
         assert!(a.contains(r#""text":"npc 1598246990 menu table angle function""#), "{a}");
         assert!(a.contains(r#""text":"data 1""#), "{a}");
+    }
+
+    /// MWSE's tes3 on the scene (TODO's Lua API): getObject for every kind of record with MWSE's
+    /// names and links, inventories (addItem, removeItem, getItemCount), mobiles' statistics
+    /// (setStatistic, modStatistic), createReference, getCell and iterateReferences, and the
+    /// events the Preview makes: keyDown, uiActivated (the HUD's MenuMulti) and combatStarted.
+    #[test]
+    fn mwse_s_tes3_works_on_the_scene() {
+        let recs: std::collections::HashMap<&str, &str> = [
+            ("mwt_sword", r#"{"id":"mwt_sword","name":"Sword","value":50,"weight":10,"model":"meshes/w/sword.nif","enchant":"mwt_ench","recordType":"WEAP"}"#),
+            ("mwt_ench", r#"{"id":"mwt_ench","charge":100,"recordType":"ENCH"}"#),
+            ("mwt_guard", r#"{"id":"mwt_guard","name":"Guard","race":"mwt_race","primaryFaction":"mwt_fact","primaryFactionRank":2,"baseDisposition":40,"level":12,"isMale":false,"recordType":"NPC_"}"#),
+            ("mwt_race", r#"{"id":"mwt_race","name":"Dark Elf","recordType":"RACE"}"#),
+            ("mwt_fact", r#"{"id":"mwt_fact","name":"Guard","recordType":"FACT"}"#),
+            ("mwt_levc", r#"{"id":"mwt_levc","chanceNone":0.25,"creatures":[{"id":"mwt_rat","level":3}],"recordType":"LEVC"}"#),
+            ("mwt_rat", r#"{"id":"mwt_rat","name":"Rat","level":1,"model":"meshes/r/rat.nif","recordType":"CREA"}"#),
+            ("mwt_chest", r#"{"id":"mwt_chest","name":"Chest","weight":100,"recordType":"CONT"}"#),
+            ("mwt_snd", r#"{"id":"mwt_snd","fileName":"sound/fx/x.wav","volume":1,"recordType":"SOUN"}"#),
+        ]
+        .into_iter()
+        .collect();
+        *RECORD_ASK.lock().unwrap() = Some(Box::new(move |_kinds: &str, id: &str| recs.get(id.to_ascii_lowercase().as_str()).map(|s| s.to_string())));
+        let main = r#"
+            local sword = tes3.getObject('mwt_sword')
+            mwse.log('sword %s %d %s %s %s', sword.name, sword.value, sword.mesh, tostring(sword.objectType == tes3.objectType.weapon), sword.enchantment.id)
+            local g = tes3.getObject('mwt_guard')
+            mwse.log('guard %s %s %d %s', g.race.name, g.faction.id, g.level, tostring(g.female))
+            local l = tes3.getObject('mwt_levc')
+            mwse.log('lev %d %s %d', l.chanceForNothing, l.list[1].object.name, l.list[1].levelRequired)
+            mwse.log('sound %s %d', tes3.getObject('mwt_snd').filename, tes3.getObject('mwt_snd').volume)
+            local chest = tes3.getReference('mwt_chest')
+            tes3.addItem({ reference = chest, item = 'mwt_sword', count = 3 })
+            tes3.removeItem({ reference = chest, item = sword, count = 1 })
+            local n = 0 for _, st in ipairs(chest.object.inventory) do n = n + st.count end
+            mwse.log('chest %d %d %s', tes3.getItemCount({ reference = chest, item = 'mwt_sword' }), n, tostring(chest.object.inventory:contains('mwt_sword')))
+            local guard = tes3.getReference('mwt_guard')
+            local m = guard.mobile
+            mwse.log('mobile %d %d %s %d', m.health.current, m.health.base, tostring(m.isDead), m.actorType)
+            tes3.setStatistic({ reference = guard, name = 'health', current = 30 })
+            tes3.modStatistic({ reference = guard, skill = tes3.skill.longBlade, value = 5 })
+            tes3.setStatistic({ reference = guard, attribute = tes3.attribute.strength, base = 70 })
+            mwse.log('stats %d %d %d', m.health.current, m.longBlade.current, m.strength.base)
+            local made = tes3.createReference({ object = 'mwt_rat', position = tes3vector3.new(8200, 10, 0), orientation = tes3vector3.new(0, 0, 1) })
+            mwse.log('made %s %d %d', made.object.name, made.cell.gridX, made.position.x)
+            local k = 0 for r in tes3.getCell({ x = 1, y = 0 }):iterateReferences(tes3.objectType.creature) do k = k + 1 end
+            mwse.log('cell %d %s', k, tostring(tes3.getCell({ id = 'Balmora' }).isInterior))
+            event.register('keyDown', function(e) mwse.log('key %d %s', e.keyCode, tostring(e.isShiftDown)) end, { filter = tes3.scanCode.e })
+            event.register('uiActivated', function(e) mwse.log('ui %s', e.element.name) end, { filter = 'MenuMulti' })
+            event.register('combatStarted', function(e) mwse.log('fight %s %s', e.actor.reference.id, e.target.reference.id) end)
+        "#;
+        let mut e = String::from("\"");
+        crate::json::escape_into(main, &mut e);
+        e.push('"');
+        let start = format!(
+            r#"{{"scripts":[],"sources":{{"mwse/mods/wg/t/main.lua":{e}}},"mwse":["mwse/mods/wg/t/main.lua"],"files":[],"weathers":["Clear"],
+               "state":{{"objects":{{"c":{{"id":"mwt_chest","tag":"CONT","pos":[0,0,0],"cell":{{"name":"Mwt Hall","ext":false}}}},"g":{{"id":"mwt_guard","tag":"NPC_","pos":[10,0,0],"cell":{{"name":"Mwt Hall","ext":false}}}}}},
+               "actors":{{"g":{{"hp":80,"mp":50,"fp":100,"max":[100,50,100],"items":{{}}}}}}}}}}"#
+        );
+        let mut r = runner();
+        r.call("__wg_set_limits", "5,262144").unwrap();
+        let a = r.call("__wg_start", &start).unwrap();
+        let b = r.call("__wg_step", r#"{"dt":0.1,"keys":[{"code":8,"down":true,"shift":true}],"actors":{"g":{"hp":30,"mp":50,"fp":100,"max":[100,50,100],"items":{},"combat":"player"}}}"#).unwrap();
+        *RECORD_ASK.lock().unwrap() = None;
+        for want in [
+            "sword Sword 50 w/sword.nif true mwt_ench",
+            "guard Dark Elf mwt_fact 12 true",
+            "lev 25 Rat 3",
+            "sound fx/x.wav 255",
+            "chest 2 2 true",
+            "mobile 80 100 false 1",
+            "stats 30 35 70",
+            "made Rat 1 8200",
+            "cell 1 true",
+            "ui MenuMulti",
+        ] {
+            assert!(a.contains(want), "{want}: {a}");
+        }
+        assert!(a.contains(r#""k":"inv""#) && a.contains(r#""k":"create""#) && a.contains(r#""k":"dyn""#), "{a}");
+        assert!(b.contains("key 18 true") && b.contains("fight mwt_guard PlayerSaveGame"), "{b}");
     }
 
     /// An error as the corpus keeps it: a script's line numbers left out (`file.lua:N:`), so an

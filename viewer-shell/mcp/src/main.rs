@@ -1,25 +1,16 @@
-//! `wraithguard-mcp`: an MCP server over stdio for the Wraithguard core crates.
+//! `wraithguard-mcp`: an MCP server over stdio (or loopback HTTP) for the Wraithguard core crates;
+//! the server itself is the library (`lib.rs`), which the program can host too.
 //!
 //! stdout carries the protocol and nothing else; everything the server says about itself goes to
 //! stderr. The setup, the rule files and the exclusions are named here, once, and no tool takes a
 //! path (see `engine`).
-
-mod editor;
-mod engine;
-mod png;
-#[cfg(feature = "http")]
-mod http;
-mod prompts;
-mod server;
-mod tasks;
-mod updates;
-mod write;
 
 /// The CLI's counting allocator: Merge Lands says the merge's peak memory from it.
 #[global_allocator]
 static GLOBAL: &landcore::memory::Counting = &landcore::memory::COUNTING;
 
 use rmcp::{ServiceExt, transport::stdio};
+use wraithguard_mcp::{Config, Wraithguard, default_cache, default_journal};
 
 const HELP: &str = "wraithguard-mcp: MCP server (stdio, or streamable HTTP) for Wraithguard\n\n\
 USAGE:\n  wraithguard-mcp --setup <openmw.cfg | Morrowind.ini | mo2:FOLDER[|PROFILE]> [--rules <FILE|FOLDER>]... [--exclude <PATTERN>]...\n\n\
@@ -54,27 +45,15 @@ MOMW planner (any of these makes sort_plan sort the user's plugins into the cura
   --list-name NAME        the list's name\n\
   --data-paths-cache FILE the file `fetch_data_paths` caches a list's data paths in\n";
 
-/// The scans' cache in the program's own folder as Wraithguard Toolkit chooses it
-/// (`ordercore::appdir`): beside this program, where the packages put Wraithguard Toolkit too,
-/// or the per-user Gardenfell folder when that one is read-only.
-fn default_cache() -> Option<std::path::PathBuf> {
-    Some(ordercore::appdir::program_dir().ok()?.join(conflictcore::keycache::FILE))
-}
-
-/// The Editor's journal in the same folder, where Wraithguard Toolkit keeps its own.
-fn default_journal() -> Option<std::path::PathBuf> {
-    Some(ordercore::appdir::program_dir().ok()?.join(editor::JOURNAL_FILE))
-}
-
 /// What the arguments ask for: the setup, and where to serve it.
 struct Start {
-    config: engine::Config,
+    config: Config,
     /// `--http`'s address; `None`: stdio.
     http: Option<String>,
 }
 
 fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
-    let mut config = engine::Config::default();
+    let mut config = Config::default();
     let (mut http, mut allow_write) = (None, false);
     let (mut cache, mut journal) = (Some(None), Some(None));
     let mut args = args.peekable();
@@ -133,7 +112,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
 fn main() -> std::process::ExitCode {
     // Before any other thread: `time` will not read the local offset once a second one exists,
     // and the backups' stamps would come out in UTC.
-    write::read_local_offset();
+    wraithguard_mcp::read_local_offset();
     let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(r) => r,
         Err(e) => {
@@ -164,7 +143,7 @@ async fn serve() -> std::process::ExitCode {
     if let Some(addr) = http {
         return serve_http(config, &addr).await;
     }
-    let service = match server::Wraithguard::new(config).serve(stdio()).await {
+    let service = match Wraithguard::new(config).serve(stdio()).await {
         Ok(s) => s,
         Err(e) => {
             eprintln!("wraithguard-mcp: could not start: {e}");
@@ -181,8 +160,9 @@ async fn serve() -> std::process::ExitCode {
 }
 
 #[cfg(feature = "http")]
-async fn serve_http(config: engine::Config, addr: &str) -> std::process::ExitCode {
-    let (addr, (token, fresh)) = match http::loopback(addr).and_then(|a| Ok((a, http::token()?))) {
+async fn serve_http(config: Config, addr: &str) -> std::process::ExitCode {
+    use wraithguard_mcp::loopback as http;
+    let (addr, (token, fresh)) = match http::address(addr).and_then(|a| Ok((a, http::token()?))) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("wraithguard-mcp: {e}");
@@ -194,11 +174,26 @@ async fn serve_http(config: engine::Config, addr: &str) -> std::process::ExitCod
         eprintln!("wraithguard-mcp: bearer token for this run: {token}");
         eprintln!("wraithguard-mcp: (set WRAITHGUARD_MCP_TOKEN to keep one across runs)");
     }
-    http::serve(server::Wraithguard::new(config), addr, token).await
+    let listener = match http::bind(addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("wraithguard-mcp: {e}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    if let Ok(at) = listener.local_addr() {
+        eprintln!("wraithguard-mcp: listening on http://{at}{}", http::PATH);
+    }
+    let stop = async {
+        let _ = tokio::signal::ctrl_c().await;
+        eprintln!("wraithguard-mcp: stopped");
+    };
+    http::serve_on(listener, Wraithguard::new(config), token, stop).await;
+    std::process::ExitCode::SUCCESS
 }
 
 #[cfg(not(feature = "http"))]
-async fn serve_http(_config: engine::Config, _addr: &str) -> std::process::ExitCode {
+async fn serve_http(_config: Config, _addr: &str) -> std::process::ExitCode {
     eprintln!("wraithguard-mcp: this build has no HTTP: build it with `--features http`");
     std::process::ExitCode::from(2)
 }

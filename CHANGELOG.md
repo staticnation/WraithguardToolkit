@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- **The MCP crate's unit tests failed in CI with "another write or merge is running"** (`wraithguard-mcp`, CI,
+  2026-12-19). `cargo test` runs a crate's tests in parallel in one process, and every test that takes the writer's
+  place met on the same `WRITING` flag, so one of them was refused as busy. Those tests now hold a test-only lock
+  (`write::TEST_WRITE_LOCK`) first and run one at a time; the server still writes one thing at a time.
+
 - **The Read me's Merge Lands row linked `MERGED_LANDS.md`, the port's technical audit, as if it were help**
   (Static). The link is gone; the file stays in the project for whoever works on the port.
 
@@ -188,6 +193,14 @@
     by default and OpenMWMergedLands' own settings.
   - The Editor's group edits: `queue_reference_edits` queues changes to many placed objects (and new ones) as one
     step, as the Cell View does when a group is moved, turned or scaled together, and `undo_edit` takes it back whole.
+  - Tools that put the others together: `setup_health` ranks what the masters, the sort, the lint, the conflicts,
+    backups and the Editor's queue find in one list; `compile_script` checks a script or a result script with the
+    program's compiler, by line, queuing nothing; `search_dialogue` finds responses by text with who may say them and
+    their conditions; `take_snapshot` and `compare_snapshots` show what a sort, a merge or a change by hand moved; and
+    `unused_records` lists the records nothing uses, from the Use Report's index.
+  - The server is a library as well as a binary (`wraithguard_mcp`), the first step to the program hosting it.
+  - The test fixture's cup is a real mesh and texture now (an eight-sided NIF written with the tes3 crate, an 8 x 8 DDS),
+    so `mesh_check` reads it and `texture_compare` gives its size.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
     CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
     speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on
@@ -259,6 +272,40 @@
   reads the drop from the shell's file-drag events, as the Load order page does; a browser has no paths, so there it
   does nothing. Test `file_drop.test.js`.
 
+
+- **Script Edit notes two more of the unpatched game's script bugs** (`editcore` `mwscript::check::game_bugs`,
+  `cs-ghidra/r37.md` 1, `r39_settle.md` 9 c, the Code Patch's numbers from `r34.md`). GetWeaponType with a lockpick or
+  a probe in hand: the game reads the weapon's type byte from those records too, where it is the 25th character of the
+  item's name, so it answers 0 (short blade) for any name of 24 characters or fewer (fix 158). GetLevel through a
+  door's or a container's id: the unpatched game answers an actor's level only, and a lock's level is the Code Patch's
+  (fix 120). Both are infos, like the other Code Patch notes. RaiseRank and LowerRank get no note: whether the
+  unpatched game saves the change is still unsettled (`r39_settle.md` 9 g says not to tell modders either way until the
+  NPC reference's save writer is read). Checked, nothing changed: the Preview's GetSpellEffects already counts only a
+  spell in force (abilities, diseases and curses from the record or AddSpell, and spells cast on the actor), not one
+  the actor merely knows.
+
+- **The Preview draws NoSorter shapes in tree order among themselves, not by texture** (`cs-ghidra/r37.md` 4,
+  `r28.md` 2; `06_gl.js` `treeOrdered`, Gardenfell patch 0040). Morrowind.exe draws a blended NoSorter shape, and a
+  blended shape under an off NiSortAdjustNode, at once where its walk of the mesh's tree reaches it. The Preview draws
+  them after the solids (its own choice, kept: a pool's water after the pool's bottom) and went by texture among
+  themselves; it now goes by each shape's place in a depth-first walk of its mesh. That place came only for shapes under
+  a sort-adjust node (patch 0034); Gardenfell patch 0040 gives it to every shape, and the mesh payload carries it for a
+  NoSorter shape as a mode-0 entry of its sort section (`preview::mesh_bytes`; an older page skips such entries). A
+  group of several shapes (one texture, several meshes) takes the place of its first; shapes with the same place keep
+  their texture order. Not checked by eye: there is no game data here. Tests: Gardenfell's
+  `every_node_has_its_tree_order`, `preview.rs` `a_no_sorter_shape_carries_its_tree_order_with_mode_0`,
+  `sort_adjust.test.js`.
+
+- **A folder of replacement icons for the Editor, as the Construction Set extender's icon overrides** (Object
+  Window menu, Icon folder…; `50_wg_editor_qmenu.js` `chooseIconDir`, commands.rs `icon_override`). The Editor draws
+  an icon from the chosen folder before any data folder's: the folder holds what `Icons\` holds (`m\tx_sword.tga`
+  for `Icons\m\tx_sword.tga`), found without case, a `.tga` or `.bmp` looked for as `.dds` first as the game looks
+  (`cs-ghidra/r19.md` 1), nothing outside the folder. It is a pref, kept between runs; "Stop using the icon folder"
+  goes back to the data folders, and a change draws the open record's icon again. Only what the Editor draws: the
+  game, the plugin and every check of the load order still see the data folders' own icons. An icon found nowhere
+  still draws `Icons\Default Icon.tga`, as the game does. Not modeled: the game's own order between an archive and a
+  loose file (the archive wins unless the loose file is newer; the Preview's data folders go as OpenMW's do).
+  `texture_data` takes the folder as `icons`. Tests: `icon_override_tests`, `icon_dir.test.js`.
 
 ### Added (the Preview against the game: TODO's script sections, 2026-12-18)
 
@@ -510,6 +557,54 @@
   model id of its own and drawn live by the scene's mesh, particle and controller code; one on an object moves with it,
   and none is sent back to the Lua as a scene object. A one-shot effect is taken down after 2 seconds, since the page
   cannot read how long its controllers run. `scripts_lua_console_vfx.test.js`.
+
+### Added (the Preview's Lua API: TODO's Lua API section, 2026-12-19)
+
+- **OpenMW: the module calls a global script reached that were only answered by type now do what OpenMW does**
+  (`viewcore/src/luarun.lua`, all 39 of `WG_API_REPORT=1 cargo test -p viewcore every_documented`). `util.bitAnd`,
+  `bitOr`, `bitXor` (any number of arguments) and `bitNot` on unsigned 32-bit integers; `util.box` from a transform or
+  a center and half sizes, immutable, with its eight corners. `core.getGameDifficulty` is settings.cfg's
+  `[Game] difficulty`; `core.quit` stops the Lua run. `world.getObjectsByRecordId` (in a world space if one is given),
+  `world.getObjectsInRange`, `world.createRecord` with each type's `createRecordDraft` (a template's fields, then the
+  ones given, under `generated:0x1`...; its type's `records` finds it and `createObject` places it as that type),
+  `world.advanceTime` (the clock, the days, and the game timers waiting), `pause`/`unpause`/`getPausedTags`
+  (simulation time and `onUpdate` stop while any tag pauses; player scripts' `onFrame` and real-time timers go on),
+  `setSimulationTimeScale` and `setGameTimeScale` (kept, and used by the timers). `async:newRealTimeTimer` and
+  `newUnsavableRealTimeTimer` run on the real clock. `storage.allGlobalSections` and `allPlayerSections`.
+  `vfs.type` answers `file` or `closed file` for a handle. `openmw.debug`: the toggles are one state every script
+  reads back; `toggleAI` takes the Preview's AI off every actor, `toggleMWScript` stops the Scripts panel's MWScript,
+  `reloadLua` starts the Lua scripts again; god mode, collision, the render modes and the shaders are kept and said
+  (OpenMW's `RENDER_MODE` and `NAV_MESH_RENDER_MODE` values). `openmw.postprocessing` loads `shaders/<name>.omwfx`
+  from the data folders (its technique's description, version and author), keeps the chain and the uniforms, and says
+  once that the Preview does not draw them. `openmw.menu` answers NoGame while the mods' menu scripts first run and
+  Running after, and no saves. `interfaces.__index` is a metamethod, not a call, and is no longer counted.
+- **OpenMW: the type tables and the player's packages are counted too, and their calls do what OpenMW does** (the
+  test now checks `types.*`, without the ESM4 types, and `openmw.self`, `nearby`, `camera`, `input`, `ui` and
+  `ambient` from a player script; 62 were only answered by type, none is now). `types.Lockable`, and Door and
+  Container through it: lock level, `lock`/`unlock` (shared with MWScript's GetLocked, Lock and Unlock), key and trap
+  spell. A teleport door's `destPosition`, `destRotation` and `destCell` (the scene's DODT), its state and
+  `activateDoor`. A container's capacity (its record) and load (what is in it, by weight). Items' `itemData`
+  (condition over the record's health, charge, soul), charge, soul gems' souls, on every item type. NPCs' factions
+  (the record's primary faction and rank to begin with), ranks, reputation, expulsion, base disposition and werewolf
+  state; the Player gets NPC's calls. The player's crime level, birthsign, topics and `journal()`. `types.BodyPart`.
+  `self:isActive()`, `camera.getViewTransform()`, `nearby`/`world.getObjectByFormId` (an object's `id` finds it
+  again), and `ui`'s cursor, `getElements`, `registerSettingsPage` and `removeSettingsPage`. Tests:
+  `the_module_calls_do_what_openmw_does`, `the_type_tables_keep_what_scripts_change`.
+- **MWSE: `tes3` on the Preview's scene** (`luarun.lua` `MW`). `tes3.getObject` answers for every kind of object the
+  load order has, levelled lists, body parts, sounds, regions and globals included (`luarec.rs` reads those now too),
+  with MWSE's names (`mesh`, `icon`, `objectType`, `capacity`, `chanceForNothing` and `list`...) and its links as
+  objects (`sword.enchantment`, `npc.race`, `npc.faction`); a reference's `object` is that object, with what the
+  reference carries. Inventories: `object.inventory` (stacks of object and count, `contains`, `findItemStack`),
+  `tes3.getItemCount`, `addItem` and `removeItem`, which change the page's inventory too. Mobiles: a placed NPC's or
+  creature's `mobile`, and `tes3.mobilePlayer`, with health, magicka and fatigue (the page's, and a change goes back
+  to it), attributes and skills by name and index, `isDead`, `inCombat`, `level`, `encumbrance`; `tes3.setStatistic`
+  and `modStatistic` by name, attribute or skill. `tes3.createReference` places an object (the page draws it, its
+  scripts attach, `referenceActivated` is sent); `tes3.getCell` by id, grid or position, and
+  `cell:iterateReferences(filter)`; `tes3.findGlobal`; `tes3.isKeyDown`. Events: `keyDown`, `keyUp` and `key` from the
+  keys pressed over the Preview (by MWSE's scan codes, filtered by `keyCode`), `uiActivated` for the HUD's MenuMulti
+  as the save loads, and `combatStarted` and `combatStopped` as an actor's fight begins and ends. An actor the page
+  sends again keeps what only the scripts set (factions, disposition, statistics). Tests:
+  `mwse_s_tes3_works_on_the_scene`, `levelled_lists_body_parts_sounds_and_globals`.
 
 ## 5.0.9
 

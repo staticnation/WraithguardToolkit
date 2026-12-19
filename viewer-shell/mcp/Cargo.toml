@@ -12,6 +12,10 @@ description = "wraithguard-mcp: an MCP server (stdio, or streamable HTTP with th
 # Off by default: the stdio server needs none of it.
 http = ["rmcp/transport-streamable-http-server", "tokio/net", "tokio/signal", "dep:hyper", "dep:hyper-util", "dep:http-body-util"]
 
+[lib]
+name = "wraithguard_mcp"
+path = "src/lib.rs"
+
 [[bin]]
 name = "wraithguard-mcp"
 path = "src/main.rs"
@@ -52,5 +56,5 @@ serde_json = "1"
 schemars = "1"
 
 [dev-dependencies]
-# examples/make_fixture.rs writes the fixture's land with it; already in the build.
-tes3 = { git = "https://github.com/Greatness7/tes3", default-features = false, features = ["esp"] }
+# examples/make_fixture.rs writes the fixture's land and the cup's mesh with it; already in the build.
+tes3 = { git = "https://github.com/Greatness7/tes3", default-features = false, features = ["esp", "nif"] }

@@ -74,6 +74,9 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   Preview.
 - `r42_cs.md` (R42): the CS's Object Window (tabs, columns, sort, drag, file drop), the Use Info dialog (three older
   names were wrong), the Region save order and what the Land loader reads eagerly.
+- `ida_mwse_cs_names.md`: what MWSE's IDA database of the CS (Static's export, names only, no code or strings) says on
+  the open CS questions: the report lists' functions (and a fourth, Exterior Doors; r42's base 0x6d566c is the
+  NorthMarker), and every text table's writer and reader by name.
 - `r43_sky.md` (R43): the weather (a region's chances, the re-roll every Hours Between Weather Changes, following the
   player's region, the crossfade), colours by time of day, the sun, stars, the moons' shared 24-day clock, rain, thunder,
   ash and blight storms, against the Preview's sky.

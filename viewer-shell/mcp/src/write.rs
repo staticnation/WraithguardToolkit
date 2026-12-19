@@ -73,6 +73,13 @@ fn next_stamp(stamp: &str) -> String {
 
 static WRITING: AtomicBool = AtomicBool::new(false);
 
+/// Tests that take the writer's place run one at a time: `cargo test` runs a crate's tests in
+/// parallel in one process, so two of them would meet on `WRITING` and one be refused as busy.
+/// Production keeps its one-writer rule; every test that calls `writer` or `two_step` with a
+/// token holds this first.
+#[cfg(test)]
+pub(crate) static TEST_WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The writer's place, held until dropped; it may be moved to the thread that writes (a merge).
 /// It holds this server's place and the setup's lock file, which every server on the same setup
 /// takes too, so two servers (a stdio one and an HTTP one, say) never write it at once.
@@ -1677,6 +1684,7 @@ mod lock_tests {
 
     #[test]
     fn one_writer_per_setup_across_servers() {
+        let _guard = TEST_WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let setup = std::env::temp_dir().join(format!("wg-mcp-lock-{}.cfg", std::process::id()));
         std::fs::write(&setup, "").unwrap();
         let config = Config { setup: setup.to_string_lossy().into_owned(), ..Config::default() };

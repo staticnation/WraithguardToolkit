@@ -27,6 +27,7 @@ Object.assign(WgEditor, {
         if(typeof p.filterRegex==='boolean') this.filterRegex=p.filterRegex;
         if(typeof p.modOnly==='boolean') this.modOnly=p.modOnly;
         if(typeof p.clearOnTab==='boolean') this.clearOnTab=p.clearOnTab;
+        if(typeof p.iconDir==='string'){ this.iconDir=p.iconDir; App.iconDir=p.iconDir||''; }
         if(p.mul && typeof p.mul==='object') for(const k of this.MUL_KEYS) if(k in p.mul) this.mul[k]=this.clampMul(p.mul[k]);
       }
     }catch(_){ }
@@ -35,7 +36,30 @@ Object.assign(WgEditor, {
     try{ localStorage.setItem('wgEditorPrefs', JSON.stringify({snapAxis:this.snapAxis, rotWorld:this.rotWorld,
       gridOn:this.gridOn, grid:this.grid, angleOn:this.angleOn, angle:this.angle, snapAll:this.snapAll!==false,
       showOri:this.showOri!==false, showTfh:this.showTfh!==false, scaleTogether:!!this.scaleTogether,
-      filterCase:!!this.filterCase, filterRegex:!!this.filterRegex, modOnly:!!this.modOnly, clearOnTab:this.clearOnTab!==false, mul:Object.assign({}, this.mul)})); }catch(_){ }
+      filterCase:!!this.filterCase, filterRegex:!!this.filterRegex, modOnly:!!this.modOnly, clearOnTab:this.clearOnTab!==false, iconDir:this.iconDir||'', mul:Object.assign({}, this.mul)})); }catch(_){ }
+  },
+
+  /* ---- a folder of replacement icons (CSSE's icon overrides) ---------------------------
+     Icons drawn from this folder before any data folder's: it holds what `Icons\` holds
+     (`m\tx_sword.tga` for `Icons\m\tx_sword.tga`), looked for as the game looks (a .tga or
+     .bmp as .dds first: `cs-ghidra/r19.md` 1). Only what the Editor draws: the game and
+     every check of the load order still see the data folders' own icons. */
+
+  /** Asks for the folder, keeps it (a pref), and draws the icons again from it. */
+  async chooseIconDir(){
+    const p=await Engine.pick('open', {directory:true, title:'A folder of replacement icons (laid out as Icons)'});
+    if(!p) return null;
+    return this.setIconDir(String(p));
+  },
+  /** The folder of replacement icons, or none (''): kept, and every icon drawn again. */
+  setIconDir(dir){
+    this.iconDir=String(dir||'');
+    App.iconDir=this.iconDir;
+    this.savePrefs();
+    if(typeof dropIconTextures==='function') dropIconTextures();
+    if(typeof WgForms==='object') document.querySelectorAll('#edFIcon').forEach(img=>WgForms.showIcon(img, img.dataset.icon||''));
+    toast(this.iconDir? 'Icons are drawn from '+this.iconDir+' first' : 'Icons are drawn from the data folders','ok',3500);
+    return this.iconDir;
   },
 
   /* ---- Preferences: the Construction Set's speeds, as multipliers ---------------------- */

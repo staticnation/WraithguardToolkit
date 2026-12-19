@@ -2058,7 +2058,55 @@ fn embedded_payload(v: &Vfs, path: &str) -> Option<Result<(viewcore::img::Textur
     })
 }
 
+/// Wraithguard (CSSE's icon overrides, TODO): an icon found in a folder of replacements, which stands above every
+/// data folder for the files under `Icons\` (`key` as `vfs::norm` gives it: `icons/a/b.tga`). The folder holds what
+/// `Icons\` holds (`b.tga` for `Icons\b.tga`, subfolders the same), found without case. Looked for as the game looks
+/// in its own folders (`cs-ghidra/r19.md` 1): a `.tga` or `.bmp` as `.dds` first, then as named.
+fn icon_override(dir: &std::path::Path, key: &str) -> Option<std::path::PathBuf> {
+    let rest = key.strip_prefix("icons/").filter(|r| !r.is_empty())?;
+    let mut cands: Vec<String> = Vec::new();
+    if let Some((stem, ext)) = rest.rsplit_once('.').filter(|(_, e)| !e.contains('/')) {
+        if ext == "tga" || ext == "bmp" {
+            cands.push(format!("{stem}.dds"));
+        }
+    }
+    cands.push(rest.to_string());
+    cands.iter().find_map(|c| find_without_case(dir, c))
+}
+
+/// `rel` (`/`-separated, lower case) under `dir`, each part matched without case; a part that climbs out
+/// (`..`) or is empty finds nothing.
+fn find_without_case(dir: &std::path::Path, rel: &str) -> Option<std::path::PathBuf> {
+    let mut at = dir.to_path_buf();
+    for part in rel.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return None;
+        }
+        let exact = at.join(part);
+        at = if exact.exists() {
+            exact
+        } else {
+            std::fs::read_dir(&at).ok()?.flatten().map(|e| e.path()).find(|p| {
+                p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == part)
+            })?
+        };
+    }
+    at.is_file().then_some(at)
+}
+
 fn texture_payload(v: &Vfs, path: &str, bc: bool, extra: viewcore::img::Extra, max_size: u32) -> Result<Vec<u8>, String> {
+    texture_payload_with(v, path, bc, extra, max_size, None)
+}
+
+/// [`texture_payload`], an icon looked for first in `icons`, the folder of replacements ([`icon_override`]).
+fn texture_payload_with(
+    v: &Vfs,
+    path: &str,
+    bc: bool,
+    extra: viewcore::img::Extra,
+    max_size: u32,
+    icons: Option<&std::path::Path>,
+) -> Result<Vec<u8>, String> {
     /* Wraithguard: a distant object's texture (`lod_payload` names them `__far/...`): the same
        file at 128 pixels at most, under its own name so the page keeps it apart from the
        full-size copy a near object of the same texture uses. */
@@ -2081,8 +2129,10 @@ fn texture_payload(v: &Vfs, path: &str, bc: bool, extra: viewcore::img::Extra, m
         ext.push_str("nif");
         (t, from, Vec::new())
     } else {
-        let p = v
-            .resolve_texture(&n)
+        let p = icons
+            .and_then(|d| icon_override(d, &n))
+            .map(viewcore::vfs::Loc::Disk)
+            .or_else(|| v.resolve_texture(&n))
             .or_else(|| v.resolve(&n))
             .ok_or_else(|| viewcore::msg!("eng.not_in_load_order", path = path))?;
         ext = match &p {
@@ -2191,10 +2241,20 @@ fn texture_data(
     bc: Option<bool>,
     max_size: Option<u32>,
     bcx: Option<Vec<String>>,
+    icons: Option<String>,
     state: State,
 ) -> Result<tauri::ipc::Response, String> {
     let v = vfs_of(&state)?;
-    Ok(tauri::ipc::Response::new(texture_payload(&v, &path, bc.unwrap_or(false), extra_of(&bcx), max_size.unwrap_or(0))?))
+    // `icons`: the Editor's folder of replacement icons (`icon_override`), only for a file under `Icons\`.
+    let icons = icons.filter(|d| !d.trim().is_empty()).map(std::path::PathBuf::from);
+    Ok(tauri::ipc::Response::new(texture_payload_with(
+        &v,
+        &path,
+        bc.unwrap_or(false),
+        extra_of(&bcx),
+        max_size.unwrap_or(0),
+        icons.as_deref(),
+    )?))
 }
 
 /// Wraithguard: the block formats beyond S3TC the page said it can take (`bcx`).
@@ -4984,6 +5044,8 @@ fn lua_run_start(weathers: Vec<String>, openmw: Option<String>, off: Option<Vec<
             (p, g) => format!("{{\"storage\":{},{}", serde_json::json!({"player": p, "global": g}), &start[1..]),
         }
     };
+    // settings.cfg's `[Game] difficulty`, for core.getGameDifficulty.
+    let start = viewcore::luarun::with_difficulty(&start, cfg.and_then(viewcore::luarun::game_difficulty));
     let answer = run.call("__wg_start", &start, LUA_START_LIMIT)?;
     let backend = run.backend.clone();
     *LUA_RUN.lock().map_err(|e| e.to_string())? = Some(run);
@@ -6701,6 +6763,34 @@ fn window_set(x: i32, y: i32, w: u32, h: u32, max: bool) -> Result<String, Strin
     std::fs::write(&tmp, text).map_err(|e| format!("{}: {}", tmp.display(), e))?;
     std::fs::rename(&tmp, &p).map_err(|e| format!("{}: {}", p.display(), e))?;
     Ok("{\"saved\":true}".to_string())
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
+mod icon_override_tests {
+    use super::icon_override;
+
+    /// The Editor's folder of replacement icons (CSSE's icon overrides): what `Icons\` holds, without case, a
+    /// `.tga` or `.bmp` looked for as `.dds` first (`cs-ghidra/r19.md` 1), nothing outside the folder.
+    #[test]
+    fn an_icon_is_found_in_the_replacement_folder_as_the_game_looks() {
+        let dir = std::env::temp_dir().join(format!("wg-icons-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("M")).unwrap();
+        std::fs::write(dir.join("M").join("Tx_Sword.TGA"), b"t").unwrap();
+        std::fs::write(dir.join("M").join("tx_bow.dds"), b"d").unwrap();
+        std::fs::write(dir.join("M").join("tx_bow.tga"), b"t").unwrap();
+        std::fs::write(dir.join("ring.png"), b"p").unwrap();
+        let name = |p: Option<std::path::PathBuf>| p.map(|p| p.file_name().unwrap().to_string_lossy().to_string());
+        assert_eq!(name(icon_override(&dir, "icons/m/tx_sword.tga")), Some("Tx_Sword.TGA".into()), "without case");
+        assert_eq!(name(icon_override(&dir, "icons/m/tx_bow.tga")), Some("tx_bow.dds".into()), "the .dds first");
+        assert_eq!(name(icon_override(&dir, "icons/ring.png")), Some("ring.png".into()), "a .png only as named");
+        assert_eq!(icon_override(&dir, "icons/m/missing.tga"), None);
+        assert_eq!(icon_override(&dir, "textures/m/tx_sword.tga"), None, "only what is under Icons");
+        assert_eq!(icon_override(&dir, "icons/../wg-icons/m/tx_sword.tga"), None, "nothing outside the folder");
+        assert_eq!(icon_override(&dir, "icons/m"), None, "a folder is no icon");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]

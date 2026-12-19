@@ -22,14 +22,14 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 use crate::server::Wraithguard;
 
 /// Where clients send their requests.
-pub(crate) const PATH: &str = "/mcp";
+pub const PATH: &str = "/mcp";
 
 /// The shortest token `WRAITHGUARD_MCP_TOKEN` may hold.
-pub(crate) const TOKEN_MIN: usize = 32;
+pub const TOKEN_MIN: usize = 32;
 
 /// `--http`'s address, which must be a loopback one: the server is for this machine's clients.
 /// A bare port means `127.0.0.1:PORT`.
-pub(crate) fn loopback(addr: &str) -> Result<SocketAddr, String> {
+pub fn loopback(addr: &str) -> Result<SocketAddr, String> {
     let addr = addr.trim();
     let parsed: SocketAddr = match addr.parse::<u16>() {
         Ok(port) => SocketAddr::from(([127, 0, 0, 1], port)),
@@ -44,7 +44,7 @@ pub(crate) fn loopback(addr: &str) -> Result<SocketAddr, String> {
 
 /// The token clients must send: `WRAITHGUARD_MCP_TOKEN` when it is set (at least
 /// [`TOKEN_MIN`] characters), else a fresh one for this run.
-pub(crate) fn token() -> Result<(String, bool), String> {
+pub fn token() -> Result<(String, bool), String> {
     match std::env::var("WRAITHGUARD_MCP_TOKEN") {
         Ok(t) if t.trim().len() >= TOKEN_MIN => Ok((t.trim().to_string(), false)),
         Ok(_) => Err(format!("WRAITHGUARD_MCP_TOKEN is shorter than {TOKEN_MIN} characters")),
@@ -81,21 +81,20 @@ async fn answer(svc: Arc<Service>, token: Arc<str>, req: Request<Incoming>) -> R
     Ok(svc.handle(req).await)
 }
 
-/// Serves `server` at `http://addr/mcp` until Ctrl+C (or the process is stopped).
-pub(crate) async fn serve(server: Wraithguard, addr: SocketAddr, token: String) -> std::process::ExitCode {
+/// The loopback listener (`addr` from [`loopback`]; port 0 picks a free one, which
+/// `local_addr` then tells).
+pub async fn bind(addr: SocketAddr) -> Result<tokio::net::TcpListener, String> {
+    tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("could not listen on {addr}: {e}"))
+}
+
+/// Serves `server` at `http://<listener>/mcp`, to requests that carry `token`, until `stop`
+/// finishes (Ctrl+C for the binary; the program's switch when it hosts the server).
+pub async fn serve_on(listener: tokio::net::TcpListener, server: Wraithguard, token: String, stop: impl std::future::Future<Output = ()>) {
     // Any Origin is refused: a page in a browser is never a client of this server.
     let config = StreamableHttpServerConfig::default().enforce_origin_validation();
     let svc: Arc<Service> = Arc::new(StreamableHttpService::new(move || Ok(server.clone()), Arc::new(LocalSessionManager::default()), config));
     let token: Arc<str> = token.into();
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("wraithguard-mcp: could not listen on {addr}: {e}");
-            return std::process::ExitCode::FAILURE;
-        }
-    };
-    let at = listener.local_addr().unwrap_or(addr);
-    eprintln!("wraithguard-mcp: listening on http://{at}{PATH}");
+    tokio::pin!(stop);
     loop {
         let (stream, _) = tokio::select! {
             got = listener.accept() => match got {
@@ -105,10 +104,7 @@ pub(crate) async fn serve(server: Wraithguard, addr: SocketAddr, token: String) 
                     continue;
                 }
             },
-            _ = tokio::signal::ctrl_c() => {
-                eprintln!("wraithguard-mcp: stopped");
-                return std::process::ExitCode::SUCCESS;
-            }
+            () = &mut stop => return,
         };
         let (svc, token) = (svc.clone(), token.clone());
         tokio::spawn(async move {

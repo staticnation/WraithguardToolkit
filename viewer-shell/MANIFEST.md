@@ -293,8 +293,8 @@ The page asks the engine for these through `editor_link`; each takes and answers
 | `luafind.rs` | 216 | Where a Lua mod's missing interface, module or global is when it is installed and not turned on: content files outside `content=`, the mods folder's folders outside `data=`. |
 | `luafiles.rs` | 543 | The files a Lua mod reads (on demand, through the worker) and the settings the player saved (`player_storage.bin`, `global_storage.bin`): read for the scripts, and one value written back for Tools → Lua settings. |
 | `luaproc.rs` | 493 | The Preview's Lua in a worker process (the program with `--lua-worker`), ended when a call runs past its time. |
-| `luarun.rs` | 2295 | OpenMW Lua run against the Preview's scene: the install's LuaJIT (else Lua 5.4), OpenMW's built-ins, the load order's scripts and MWSE mods' main.lua, luarun.lua's API. |
-| `luarec.rs` | 569 | Any record of the load order for the Preview's Lua, by id, as OpenMW's Lua gives it (`types.X.records[id]`), and the record dialog's "As Lua sees it". |
+| `luarun.rs` | 2811 | OpenMW Lua run against the Preview's scene: the install's LuaJIT (else Lua 5.4), OpenMW's built-ins, the load order's scripts and MWSE mods' main.lua, luarun.lua's API. |
+| `luarec.rs` | 658 | Any record of the load order for the Preview's Lua, by id, as OpenMW's Lua gives it (`types.X.records[id]`; MWSE's `tes3.getObject` builds on it, levelled lists, body parts, sounds, regions and globals included), and the record dialog's "As Lua sees it". |
 | `lua_api/mwse.json` | - | MWSE's Lua API surface (names, documented types, events and `tes3`'s constants, from MWSE's autocomplete definitions; `tools/mwse_api_surface.py`), filled into MWSE mods' environment. |
 | `lua_api/openmw.json` | - | OpenMW's Lua API surface (names and documented types, from OpenMW's `files/lua_api`; `tools/lua_api_surface.py`), filled into the Preview's Lua. |
 | `luascan.rs` | 395 | The load order's Lua scripts checked through the overlay (luacore, Teal). |

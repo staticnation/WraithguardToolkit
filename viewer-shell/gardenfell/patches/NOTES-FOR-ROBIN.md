@@ -704,3 +704,12 @@ field, so the last of them in the record wins, and reads it only for a plain int
 exterior (flag 0x80) has no level of its own. The merge gives such a room the sea's water at 0 (the game's loader
 forces its water bit on), and a record that makes a room behave like an exterior drops the level an earlier record
 gave it (0x4bd670). Test: `tests/wraithguard_cells.rs`.
+
+## 0040 nif: every shape has its tree order
+
+Patch 0034 gave a shape under an off or subsort NiSortAdjustNode its place in a depth-first walk of the tree
+(`sort_order`), for the off rule's tree order. Morrowind.exe also draws a blended NoSorter shape (alpha flags bit 13)
+at once where its walk reaches it, wherever it is in the tree (its accumulator refuses it; read in Ghidra,
+Wraithguard's `cs-ghidra/r28.md` 2 and `r37.md` 4), so a renderer that draws those shapes apart from the opaque ones
+needs their tree order too. `sort_order` is now filled on every shape from the same walk (`tree_order_map`); the
+sort mode and group stay as they were. Test: `every_node_has_its_tree_order`.

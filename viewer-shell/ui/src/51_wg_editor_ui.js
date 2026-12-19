@@ -376,7 +376,10 @@ const WgUI={
   /** Docks (`right`, `left`) or floats a panel. */
   place(d, dock, at){
     const all=this.state().panels, s=all[d.id]=all[d.id]||{};
-    if(dock==='left' && !$('#edDock')) dock='float';
+    // A pane popped out of the column cannot be docked under itself: its window would go into a
+    // column that shows nothing while its own panes are out, and be lost (a saved `left` for one
+    // is healed to a float here, too).
+    if(dock==='left' && (!$('#edDock') || d.classList.contains('edPopout'))) dock='float';
     d.classList.remove('edDockedL', 'edDockedR');
     if(dock==='right'){
       this.rail().appendChild(d);
@@ -409,7 +412,9 @@ const WgUI={
       {label:'Floating over the render window', radio:true, checked:dock==='float', act:()=>this.place(d, 'float')},
       {label:'Docked on the right', radio:true, checked:dock==='right', act:()=>this.place(d, 'right'),
        title:'In a column beside the render window, under any other docked panel'},
-      {label:'Docked under the Object Window', radio:true, checked:dock==='left', disabled:!$('#edDock'), act:()=>this.place(d, 'left')},
+      {label:'Docked under the Object Window', radio:true, checked:dock==='left', disabled:!$('#edDock') || d.classList.contains('edPopout'),
+       title:d.classList.contains('edPopout')? 'This is the column\'s own pane popped out: its \u2715 puts it back in the column' : 'In the Object Window column, under its panes',
+       act:()=>this.place(d, 'left')},
       {sep:true},
       {label:d.classList.contains('folded')? 'Open it out' : 'Fold to the title bar', act:()=>this.fold(d)},
       {label:'Back where it started', title:'Its first place and size', act:()=>{
@@ -463,7 +468,7 @@ const WgUI={
       d.style.top=Math.max(0, Math.min(ev.clientY-off.y-hr.top, hr.height-32))+'px';
       d.style.right='auto';
       const W=window.innerWidth||1200, le=this.leftEdge();
-      zone= ev.clientX>W-40? 'right' : (le!=null && Math.abs(ev.clientX-le)<36)? 'left' : null;
+      zone= ev.clientX>W-40? 'right' : (le!=null && !d.classList.contains('edPopout') && Math.abs(ev.clientX-le)<36)? 'left' : null;
       mark.className=zone? 'on '+zone : '';
       if(zone==='left') mark.style.left=(le-4)+'px'; else mark.style.left='';
     };
@@ -580,6 +585,8 @@ const WgUI={
     dk.appendChild(strip);
     if(st.dockFolded) this.foldDock(true, true);
     this.applySide();
+    // After the popped panes are out again (above, on a timer): any window lost to an old layout comes home.
+    setTimeout(()=>this.healPanes(), 60);
   },
 
   /** A pane of the column (Object Window, Cell View) out in a panel of its own over the
@@ -968,6 +975,9 @@ const WgUI={
       {head:'Object Window'},
       {label:'Clear the filter on tab change', checked:E.clearOnTab!==false, act:()=>{ E.clearOnTab=E.clearOnTab===false; E.savePrefs(); this.refresh(); },
        title:'Switching to another record-type tab empties the filter box, as the Construction Set extender\'s clear_filter_on_tab_switch does (on by default)'},
+      {label:E.iconDir? 'Icon folder: '+String(E.iconDir).split(/[\\/]/).filter(Boolean).pop() : 'Icon folder…', act:()=>E.chooseIconDir(),
+       title:(E.iconDir? E.iconDir+'\n' : '')+'A folder of replacement icons, laid out as Icons: the Editor draws an icon from it before the data folders\' (as the Construction Set extender\'s icon overrides). The game is not changed'},
+      ...(E.iconDir? [{label:'Stop using the icon folder', act:()=>E.setIconDir('')}] : []),
       {head:'Nudge (the reference dialog\'s − and +)'},
       {label:'Step: '+E.NUDGE, sub:steps.map(n=>({label:n+(n===8? ' (default)' : ''), radio:true, checked:E.NUDGE===n,
         act:()=>{ E.NUDGE=n; const p=this.state(); p.nudge=n; this.save(); }})),
@@ -998,7 +1008,10 @@ const WgUI={
       {label:'QuickStart: clear', disabled:!E.quickStart(), act:()=>{ try{ localStorage.removeItem('wgEditorQuickStart'); }catch(_){ } toast('QuickStart cleared','ok',2000); }},
       {sep:true},
       {label:'Fold every panel', act:()=>document.querySelectorAll('.edPanel').forEach(d=>this.fold(d, true))},
-      {label:'Close every panel', act:()=>document.querySelectorAll('.edPanel').forEach(d=>{ d.hidden=true; })},
+      {label:'Close every panel', title:'The Object Window and Cell View, if popped out, go back in the column', act:()=>{
+        this.healPanes(true);
+        document.querySelectorAll('.edPanel').forEach(d=>{ if(!d.classList.contains('edPopout')) d.hidden=true; });
+      }},
       {label:'Put the panels and toolbar back', title:'Every panel floating where it started, the toolbar across the top of the window, the column as it was',
        act:()=>this.resetLayout()},
     ];
@@ -1063,8 +1076,23 @@ const WgUI={
   },
 
   /** Every panel, the toolbar and the column back where they started. */
+  /** Puts a popped-out pane back in the column when its window is lost: hidden, or inside the
+   *  column (where a column with no panes of its own shows nothing). `all` puts every popped pane
+   *  back, lost or not. A layout saved by a version that let a window dock into the column is
+   *  healed by this on the next start. */
+  healPanes(all){
+    const dk=$('#edDock'); if(!dk) return;
+    document.querySelectorAll('.edPopout').forEach(w=>{
+      const p=w.querySelector(':scope .oribody > .edPane');
+      if(p && (all || w.hidden || dk.contains(w))) this.popPane(p, false);
+    });
+    dk.classList.toggle('allOut', !dk.querySelector(':scope > .edPane'));
+  },
+
   resetLayout(){
     const st=this.state();
+    this.healPanes(true);
+    delete st.popped;
     st.panels={}; st.panes={}; delete st.tb; delete st.dockW; delete st.split; delete st.railW; delete st.dockSide; delete st.dockFolded;
     this.save();
     document.querySelectorAll('.edPanel').forEach(d=>{

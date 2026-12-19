@@ -330,6 +330,12 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   (none for a cell that behaves like an exterior, 0x80). The merge: a room that behaves like an exterior has water at
   0 (the loader forces its water bit on), and a record that makes a room behave like an exterior drops the level it
   had. Tests: `tests/wraithguard_cells.rs`. Not yet approved by Static.
+- `patches/0040-every-shape-has-its-tree-order.patch`: `DrawPart::sort_order` filled on every shape, not only one
+  under an off or subsort NiSortAdjustNode (patch 0034): its place in the same depth-first walk (`tree_order_map`,
+  the walk of `sort_rules` with every node ruled). Morrowind.exe draws a blended NoSorter shape at once where the walk
+  reaches it (Wraithguard `cs-ghidra/r28.md` 2, `r37.md` 4), so the renderer needs that order for those shapes too.
+  The sort mode and group are unchanged (0 and none outside such a node). Test `every_node_has_its_tree_order`. Not
+  yet approved by Static.
 
 ## File hashes (SHA-256)
 
@@ -522,7 +528,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-480f21ef8fa8ed4122d788e080f614ac20053c4f2228b8585c941486ede01383  ./crates/gardenfell-nif/src/nif.rs
+367ca93f6277153e539050f995572665caf43060efd03d3e1937a55d748497ba  ./crates/gardenfell-nif/src/nif.rs
 52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs

@@ -447,11 +447,14 @@ pub fn mesh_bytes_all(
     }
     /* Gardenfell 0034: the sort groups - a count, then per entry the part's index, one byte of
        sort mode (1 off, 2 subsort), the NiSortAdjustNode's index (the group) and the shape's
-       depth-first order. Only the shapes under such a node; four bytes of zero on nearly every
-       mesh. Appended after the billboards, so a reader that stops there never sees it and a
-       payload that ends there reads as no groups. Last in the payload. */
+       depth-first order. Only the shapes under such a node, and (Gardenfell 0040) each blended
+       NoSorter shape with mode 0, for its tree order alone (the game draws it at once where the
+       walk reaches it: cs-ghidra/r37.md 4); four bytes of zero on nearly every mesh. Appended
+       after the billboards, so a reader that stops there never sees it and a payload that ends
+       there reads as no groups. Last in the payload. */
+    let no_sorter = |p: &crate::nif::DrawPart| p.alpha_flags & 1 != 0 && p.alpha_flags & 0x2000 != 0;
     let sorts: Vec<(usize, &crate::nif::DrawPart)> =
-        parts.iter().enumerate().filter(|(_, p)| p.sort_mode == 1 || p.sort_mode == 2).collect();
+        parts.iter().enumerate().filter(|(_, p)| p.sort_mode == 1 || p.sort_mode == 2 || no_sorter(p)).collect();
     put_u32(&mut o, sorts.len() as u32);
     for (i, p) in sorts {
         put_u32(&mut o, i as u32);
@@ -686,6 +689,16 @@ mod sort_group_tests {
         let b = mesh_bytes(&parts, None);
         // Mode 0 is not written; the others keep their part index, mode, group and order.
         assert_eq!(sort_tail(&b, 3), vec![(1, 1, 7, 5), (2, 2, 9, 8), (3, 1, 7, 6)]);
+    }
+
+    #[test]
+    fn a_no_sorter_shape_carries_its_tree_order_with_mode_0() {
+        // Gardenfell 0040 (r37.md 4): a blended NoSorter shape (alpha flags bit 0 and bit 13) is drawn at once in
+        // tree order, so its order is written, with mode 0; a shape that only blends, or only has the bit, is not.
+        let with = |name: &str, flags: u16, order: u32| DrawPart { alpha_flags: flags, ..part(name, 0, u32::MAX, order) };
+        let parts = vec![with("blend", 0x00ed, 3), with("nosort", 0x20ed, 4), with("bit only", 0x2000, 5), part("off", 1, 2, 6)];
+        let b = mesh_bytes(&parts, None);
+        assert_eq!(sort_tail(&b, 2), vec![(1, 0, u32::MAX, 4), (3, 1, 2, 6)]);
     }
 
     #[test]

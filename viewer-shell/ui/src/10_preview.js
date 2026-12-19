@@ -1076,7 +1076,8 @@ function decodeMesh(ab,rec){
   }
   /* Gardenfell 0034: the sort groups - the shapes under a NiSortAdjustNode set to off (1) or
      subsort (2). Per entry the part, the mode, the node's index and the shape's depth-first
-     order; absent from an older payload (no bytes left), which then has none. The shapes of
+     order (and, Gardenfell 0040, each blended NoSorter shape with mode 0: its order only); absent
+     from an older payload (no bytes left), which then has none. The shapes of
      one node share one `sortGroup` object ({mode, members, mid}) so the renderer can tell
      them from another mesh's node of the same index; `mid` is the middle of the members'
      box, the group's centre for the sort. See `Renderer._sortClear`. */
@@ -1086,6 +1087,8 @@ function decodeMesh(ab,rec){
     for(let i=0;i<ns && o+13<=dv.byteLength;i++){
       const pi=dv.getUint32(o,true), mode=dv.getUint8(o+4), node=dv.getUint32(o+5,true), order=dv.getUint32(o+9,true); o+=13;
       const p=rec.parts[pi];
+      // Gardenfell 0040: a blended NoSorter shape comes with mode 0, for its tree order alone (r37.md 4).
+      if(p && mode===0){ p.sortOrder=order; continue; }
       if(!p || (mode!==1 && mode!==2)) continue;
       let g=groups.get(node);
       if(!g){ g={mode, members:[], mid:[0,0,0]}; groups.set(node,g); }
@@ -1571,6 +1574,12 @@ function dropTexRec(rec){
  *  hundreds of megabytes for a busy cell. The part buffers have always got this right
  *  (`_partGpuAll` + `dropPartGpu`, "Freed with the mesh cache, which is the only thing
  *  that lets a part go"); the asset textures were dropped by a bare clear. */
+/** The icons drawn so far (`Icons\`), let go: the Editor's folder of replacement icons changed, so each is
+ *  read again from where it now comes. A read still in flight is forgotten too. */
+function dropIconTextures(){
+  if(App.texGL) for(const [k, rec] of [...App.texGL]) if(k.startsWith('icons/')){ dropTexRec(rec); App.texGL.delete(k); }
+  for(const k of [..._texLoading.keys()]) if(k.startsWith('icons/')) _texLoading.delete(k);
+}
 function dropTextures(){
   if(App.texGL){
     for(const rec of App.texGL.values()) dropTexRec(rec);
@@ -1597,7 +1606,10 @@ async function readTexture(key,relPath){
        11.7 ms for a 1024² DXT1, hundreds of them in a busy cell. See `img.rs`. */
     const bc=!!(App.R && App.R.bcFormats());
     const bcx=(App.R && App.R.bcExtra)? App.R.bcExtra() : [];
-    const buf=await Engine.bytes('texture_data',{path:VFS.norm(relPath), bc, maxSize:textureDetail(), bcx});
+    const args={path:VFS.norm(relPath), bc, maxSize:textureDetail(), bcx};
+    // The Editor's folder of replacement icons (CSSE's icon overrides): above every data folder, for Icons\ only.
+    if(App.iconDir && key.startsWith('icons/')) args.icons=App.iconDir;
+    const buf=await Engine.bytes('texture_data',args);
     await decodeTexture(buf,rec,relPath);
   }catch(e){
     rec.err=e.message||String(e);

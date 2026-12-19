@@ -282,10 +282,13 @@ const WgScripts={
   frame(dt){
     this._dt=dt; this._frameN++;
     const P=typeof WgPerf==='object'? WgPerf : null, t0=performance.now();
-    for(const g of this.globalRun.values()) this.runOne(g, null);
-    // A disabled object's script runs on (it is how a lamp turns itself back on).
-    // As the game (r22 row 26): a deleted reference (SetDelete) runs no script; a merely disabled one still does.
-    for(const it of this.inst.values()) if(!this.deleted.has(it.key)) this.runOne(it, it);
+    // Debug.toggleMWScript from a Lua script (74_wg_lua.js `debug`): no MWScript runs while it is off.
+    if(!this.mwDebugOff){
+      for(const g of this.globalRun.values()) this.runOne(g, null);
+      // A disabled object's script runs on (it is how a lamp turns itself back on).
+      // As the game (r22 row 26): a deleted reference (SetDelete) runs no script; a merely disabled one still does.
+      for(const it of this.inst.values()) if(!this.deleted.has(it.key)) this.runOne(it, it);
+    }
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
     for(const k of new Set([...this._mwNow.keys(), ...this.mwCost.keys()])) this.mwCost.set(k, (this.mwCost.get(k)||0)*0.9+(this._mwNow.get(k)||0)*0.1);
@@ -2719,6 +2722,7 @@ const WgScripts={
   /** Back to the scene as the load order has it: every change the scripts made undone, their
    *  locals and the started scripts forgotten. */
   reset(off){
+    this.mwDebugOff=false;
     /* The scene is kept when only actors moved or played: each is put back where the load order
        has it, with its own idle (18_cellpreview.js `previewMoveRef`, `previewSwapActor`). What
        else the scripts changed - an object turned off, one placed - needs the scene built again. */

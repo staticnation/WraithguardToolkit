@@ -210,6 +210,8 @@ const WgLua={
     return {id:String(r.id).toLowerCase(), tag:this.types.get(String(r.id).toLowerCase())||'', pos:p.map(x=>Math.round(x*100)/100), rot:q.map(x=>Math.round(x*1e4)/1e4),
       model:pk && pk.model || undefined, m:pk && pk.m? pk.m.map(x=>Math.round(x*1e4)/1e4) : undefined,
       scale:m && m.scale!=null? m.scale : (r.scale||1), enabled:!S.disabled.has(key),
+      // A teleport door's destination (types.Door.destPosition...), and a lock MWScript set (types.Lockable).
+      door:r.door? {pos:r.door.pos, rot:r.door.rot, cell:r.door.cell||''} : undefined, lock:S.locks.has(key)? S.locks.get(key) : undefined,
       cell:ext? {name:(cell && cell.name)||'', ext:true, gx:Math.floor(p[0]/8192), gy:Math.floor(p[1]/8192), region:(cell && cell.region)||''} : {name:cell.name||'', ext:false}};
   },
   t(key, r){ return WgScripts.inst.get(key) || {key, id:String(r.id).toLowerCase(), _ref:r, base:{pos:(r.pos||[0,0,0]).slice(), rot:(r.rot||[0,0,0]).slice()}}; },
@@ -459,6 +461,23 @@ const WgLua={
     hud(e){ this.hud=e.on!==false; if(typeof WgLuaUI==='object' && WgLuaUI.setHud) WgLuaUI.setHud(this.hud); this.say('', 'do', 'HUD '+(this.hud? 'shown' : 'hidden')); },
     vfx(e){ this.vfxAdd(e); },
     vfxStop(e){ this.vfxRemove(e); },
+    // openmw.debug's toggles (luarun.lua `DEBUG`): AI and MWScript act on the Preview's own; the
+    // rest are kept by the scripts and said here.
+    debug(e){
+      const S=WgScripts, on=e.on!==false, by=String(e.by||'');
+      if(e.what==='ai'){ for(const A of (S.actors && S.actors.values? S.actors.values() : [])) A.luaAI=on; this.say(by, 'do', 'AI '+(on? 'back on' : 'off')+' for every actor (Debug.toggleAI)'); }
+      else if(e.what==='mwscript'){ S.mwDebugOff=!on; this.say(by, 'do', 'MWScript '+(on? 'running again' : 'stopped')+' (Debug.toggleMWScript)'); }
+      else if(e.what==='reload'){ this.say(by, 'do', 'Lua scripts started again (Debug.reloadLua)'); setTimeout(()=>{ if(S.on) S.startLua(); }, 0); }
+      else if(e.what==='screenshot') this.say(by, 'do', 'screenshot asked (Debug.takeScreenshot): Views → Screenshot saves the view');
+      else if(e.what==='shaders') this.say(by, 'do', 'shaders reloaded (Debug.triggerShaderReload): the Preview\'s are built in');
+      else this.say(by, 'do', String(e.what).replace(/^render:/, 'render mode ')+' '+(on? 'on' : 'off')+' (kept for the scripts, not drawn in the Preview)');
+    },
+    // types.Lockable's lock and unlock: the same lock MWScript's GetLocked, Lock and Unlock use.
+    lock(e){ WgScripts.locks.set(e.key, Math.max(0, e.level|0)); this.say('', 'do', (e.level>0? 'locked '+this.name(e.key)+' at '+(e.level|0) : 'unlocked '+this.name(e.key))); },
+    // types.Door.activateDoor: said; the Preview does not turn a door.
+    door(e){ this.say('', 'do', (e.open? 'opened ' : 'closed ')+this.name(e.key)+' (types.Door.activateDoor)'); },
+    // core.quit: OpenMW quits to the OS; here the Lua run's scripts stop.
+    quit(e){ this.say(String(e.by||''), 'do', 'core.quit: the game would quit here, so every Lua script is stopped'); },
   },
 
   /* ---- the Lua console ---------------------------------------------------------------- */

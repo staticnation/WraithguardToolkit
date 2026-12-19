@@ -261,6 +261,7 @@ mod tests {
 
     #[test]
     fn rules_are_downloaded_shown_and_written_only_as_shown() {
+        let _guard = crate::write::TEST_WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let d = scratch("rules");
         std::fs::write(d.join("mlox_base.txt"), "[Order]\nOld.esp\nB.esp\n").unwrap();
         std::fs::write(d.join("my_rules.txt"), "[Order]\nMine.esp\nB.esp\n").unwrap();
@@ -320,6 +321,7 @@ mod tests {
 
     #[test]
     fn the_plugin_order_yml_is_checked_as_momws_before_it_is_offered() {
+        let _guard = crate::write::TEST_WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let d = scratch("yml");
         let yml = d.join("plugin-order.yml");
         std::fs::write(&yml, plugin_order(120)).unwrap();
@@ -350,6 +352,7 @@ mod tests {
 
     #[test]
     fn a_lists_data_paths_are_cached_from_the_cfg_generator() {
+        let _guard = crate::write::TEST_WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let d = scratch("paths");
         let cache = d.join("paths.txt");
         let cfg = Config {

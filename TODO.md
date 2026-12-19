@@ -11,16 +11,10 @@ not kept here, unless it is the only way an item gets closed.
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
-- **CSSE** (`subset sort\MWSE-master\CSSE`, MIT, facts only):
-  - Not done: icon overrides (icons load through the engine's data-files lookup
-    via `loadTexture('icons\\...')`; a replacement folder needs a new layer there, no seam in the page). The game's
-    order (`cs-ghidra/r19.md`): archives first, a loose file only if newer than the BSA, `.dds` tried before
-    `.tga`/`.bmp`, then `Icons\Default Icon.tga`.
-- **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: the Script Edit notes r37.md 1 left (RaiseRank / LowerRank not saved, GetWeaponType of a lockpick,
-  GetLevel's lock level), and GetSpellEffects counting a spell only while it is in force; torch and shield shown only
-  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons); an "off" sort group keeps tree order only
-  within a texture batch (`r37.md` 4 gives the change), and NoSorter shapes draw after the solids, not among them in
-  tree order (`r28.md`).
+- **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: whether RaiseRank / LowerRank is saved in the unpatched game (r37.md 1,
+  `r39_settle.md` 9 g: needs the NPC reference's save writer in Ghidra before Script Edit says either way); torch and shield shown only
+  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons); NoSorter shapes draw after the solids, not
+  among them in tree order (`r28.md`; the page's own choice, kept: they go in tree order among themselves since r37 4).
 - **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows, spells, wear,
   strafing, draw and sheathe are in; StopCombat ends the actor's and its target's ally groups and a hit makes the two
   groups hostile (followers and the one followed; the player's friendly-fire count and OnPCHitMe are not modeled); the
@@ -46,14 +40,17 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   they wait on Ghidra: Interior Doors (0x43a6f0 / 0x43ab80) lists interiors "none of whose references are a teleport
   door", yet its double-click goes to the first door reference, so which doors it counts (and what base 0x6d566c is);
   Dialogue Conflicts (0x43b1c0), what makes a conflict (an id shared by a topic and an object, or another test);
-  Cells with Bad Land (0x43b6f0), the test a cell's land fails. Also for Ghidra: whether the CS's leveled item list takes a leveled item list dropped on it (r42
+  Cells with Bad Land (0x43b6f0), the test a cell's land fails. MWSE's IDA names (`cs-ghidra/ida_mwse_cs_names.md`) name these functions
+  (and a fourth report, Exterior Doors, 0x43a190) and make base 0x6d566c the NorthMarker; they hold no code to settle
+  the tests. Also for Ghidra: whether the CS's leveled item list takes a leveled item list dropped on it (r42
   says "items"; the inventory rule says "incl. leveled items"); the count or level a dropped entry gets (the Editor
   uses 1); and for a file dropped on the Object Window, whether "base name" drops the extension (the Editor drops it)
   and whether the CS sets a dropped mesh as the new record's model (the Editor leaves it blank).
 - **The CS's text tables** (`r40_cs.md` 3): Tools-menu import and export of record text tables has no counterpart in
   the Editor. Needs a Ghidra pass before it can match the CS: the column order of each type's table writer (r40 2.1
   lists only the functions), and for dialogue (`r41_cs.md` 3, 0x4e84b0) the exact columns between the topic name and
-  the response text, whether a header row is written, and the six condition columns' text.
+  the response text, whether a header row is written, and the six condition columns' text. Every writer and reader is named in
+  `cs-ghidra/ida_mwse_cs_names.md` (MWSE's IDA export), which has no code to give their columns.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
@@ -73,13 +70,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Lua API
 
-- **OpenMW:** real behavior for what is only answered by type: 39 module calls in a global script's packages
-  (`WG_API_REPORT=1 cargo test -p viewcore every_documented`), then the type tables (`types.Actor`, `NPC`,
-  `Item`..., 220 calls) and the player-only packages (`self`, `nearby`, `camera`, `input`, `ui`, `ambient`),
-  which the test does not count yet.
-- **MWSE:** more of `tes3` on the scene (`tes3.getObject` for every record, `createReference`, `getCell`,
-  inventories, mobiles' stats) and the events the Preview could make (`keyDown`, `uiActivated`,
-  `combatStarted`). MWSE in the Preview runs main.lua's events, timers, config and core calls only. Re-run
+- **OpenMW:** every call the test counts now runs (`WG_API_REPORT=1 cargo test -p viewcore every_documented`
+  lists none). What they still answer from the Preview's own state, not the game's: a reference's lock level, key and
+  trap as the plugin places them (the scene does not send FLTV, KNAM, TNAM: a lock starts at 0 unless MWScript set
+  one), the journal's entry text (the INFO is not read), the disposition terms beyond the base (the player's race,
+  Personality, faction), and `menu`'s saves (the Preview plays none, so `newGame`, `loadGame`, `saveGame` and
+  `deleteGame` are said, not done). The ESM4 types are not counted (a Morrowind load order has none).
+- **MWSE:** `tes3` on the scene now covers objects, inventories, mobiles, `createReference`, `getCell` and the
+  `keyDown`, `uiActivated` and `combatStarted` events. Left: a base object's own inventory (the record's NPCO: only a
+  placed actor's or container's, as the page keeps it, is read), attributes and skills before a script sets them
+  (50 and 30, as OpenMW's stand-ins; the record's autocalc is not worked out), `uiActivated` for menus other than the
+  HUD's MenuMulti (the Preview opens none of the game's menus), `tes3.iterateObjects` (it would need every record of
+  the load order listed), and the rest of the events (`damage`, `spellCast`, `equip`...). Re-run
   `tools/mwse_api_surface.py` on a newer MWSE.
 - **Each new OpenMW release:** its engine handlers and built-in events (`luacore::api`). When 0.52 is released:
   its `API_REVISION` (166 is RC1's) and its pages. Check with
@@ -111,13 +113,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Orbit navigation: polish it; add a page test for the renderer's mouse handling.
 - The Preview on a weak GPU: the "reflection: objects" and "objects" passes each on and off, on an Intel UHD;
   the Report's split of the OpenMW Lua round trip on Static's install.
-
-## Opening a big install
-
-Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26-31 s).
-
-- Exteriors (history about a third, the rest per-reference bookkeeping).
-- A cache of the merged world only if that is not enough.
 
 ## The Editor
 
@@ -229,30 +224,15 @@ Measured on 621 plugins: read 5 s, parse 8.7 s, merge loop 40-47 s (exteriors 26
 - **Run the confirmed writes Static's test left out (2026-12-18, `PLAN.md` "Static's test"):** `merge_to_master`,
   `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task`
   on a live task, `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
-  tools on real data: on his setup, through a client, as he ran the rest. The fixture's DDS and NIF files are
-  placeholders; tiny valid ones would let `texture_compare` and `mesh_check` be checked here.
-- **The server's tes3cmd undo lasts while it runs:** `tes3cmd_undo` keeps what each call changed in memory, so a
-  restarted server can only `restore_backup` the whole plugin. Keeping it beside the backup would let the undo outlast
-  the server, as the program's does within its session.
-- **Delete Backups does not list `.premerge.bak`:** the program's Merge to master keeps the file it replaces as
-  `name.premerge.bak`, which `toolscore::backups::SUFFIXES` leaves out, so neither the Backups window nor the
-  server's `list_backups` shows it. The server's `merge_to_master` uses a timestamped `.bak` instead.
-- **HTTP in the release packages:** they carry the stdio build; the `http` feature is tested on every platform
-  but not shipped. Ship it (or a second binary) once a client needs it outside a source build.
+  tools on real data: on his setup, through a client, as he ran the rest. (The fixture's cup is a real NIF and DDS
+  now, so `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)
 - **The Editor's links Phase 5 left out:** Test in OpenMW, and in the server's Verify the sound decoding and the original engine's
   archive-date notes (they need `viewcore`).
 - **The options Phase 3 left out:** none now. (Merge objects' options came in G-13, Merge Lands' in G-14 and the
   export's in G-15.)
-- **The program's master tools change the plugin's date:** Remove and Rename Master write the plugin whole, so its
-  modified time becomes now and, in a Morrowind.ini setup, it moves to the end of the load order. The MCP server's
-  `remove_master`, `rename_master` and `tes3cmd` keep the date (a microsecond later, so the caches see the change); the
-  program's commands could do the same.
 - **Reachable from the GUI:** the same server in the program. The scans' cache is already shared (`--cache`), and
   the HTTP transport (phase 4) is what the program would serve; what is left is serving it from the program's own
   process, so the server can read the setup and page the GUI has open.
-- **The cache's folder when the program's is read-only:** the program then keeps it in the per-user Gardenfell folder
-  (`viewcore::profiles::app_dir_for`), which the server does not look in by itself (`--cache` names it). Moving that
-  choice into a crate both use would let it.
 
 ## Release and CI
 

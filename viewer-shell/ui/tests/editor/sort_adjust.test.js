@@ -57,6 +57,12 @@ module.exports = async (t) => {
   if (!bl(1) || !bl(1).nosort) t.fail('a blended shape under an off node is drawn like a NoSorter one');
   if (!bl(2) || !bl(2).subsort || bl(2).nosort) t.fail('a blended shape under a subsort node is a subsort one');
   if (bl(0).nosort || bl(0).subsort) t.fail('an ordinary blended shape is neither');
+  /* r37 4 (Gardenfell 0040): NoSorter shapes drawn in tree order among themselves (`treeOrdered`), a group
+     at its first shape's place; equal places keep the order they came in (texture order). */
+  const parts = (...o) => o.map((x) => ({ sortOrder: x }));
+  const groups = [{ k: 'tex1', tree: ctx.treeAt(parts(9, 4)) }, { k: 'tex2', tree: ctx.treeAt(parts(2)) }, { k: 'tex3', tree: ctx.treeAt(parts(4)) }, { k: 'tex4', tree: ctx.treeAt([]) }];
+  const got = ctx.treeOrdered(groups, (g) => g.tree).map((g) => g.k).join();
+  if (got !== 'tex4,tex2,tex1,tex3') t.fail('NoSorter groups in tree order: ' + got + ' (want tex4,tex2,tex1,tex3)');
 
   /* The payload, as the engine writes it (`preview::mesh_bytes`; the Rust test keeps the
      fixture current): parts a and c in one mode-1 group, b ordinary. */
@@ -70,6 +76,8 @@ module.exports = async (t) => {
   if (a.sortMode !== 1 || c.sortMode !== 1 || a.sortGroup !== c.sortGroup || !a.sortGroup) t.fail('parts a and c should share one mode-1 group');
   if (a.sortOrder !== 5 || c.sortOrder !== 8) t.fail('sort orders: ' + a.sortOrder + ',' + c.sortOrder);
   if (b.sortMode !== 0 || b.sortGroup !== null) t.fail('part b is ordinary');
+  // Part b is no NoSorter shape: it keeps the default order (Gardenfell 0040 writes mode 0 for those only).
+  if (b.sortOrder !== 0) t.fail('part b has no tree order of its own: ' + b.sortOrder);
   if (a.sortGroup && Math.abs(a.sortGroup.mid[0] - 11) > 1e-5) t.fail('group centre x ' + (a.sortGroup && a.sortGroup.mid[0]) + ' (want 11)');
   // A payload that ends before the section (an older engine) has no groups: cut its last 4+2*13 bytes.
   const old = { parts: [] };

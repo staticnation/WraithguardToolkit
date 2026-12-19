@@ -406,6 +406,69 @@ pub fn to_lua(o: &Object) -> Option<Value> {
             m.insert("text".into(), json!(r.text));
             m
         }
+        // Wraithguard (TODO's Lua API, 2026-12-19): the rest of the objects MWSE's tes3.getObject
+        // answers for, with OpenMW's names where its Lua has the record.
+        O::Bodypart(r) => {
+            let d = &r.data;
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            m.insert("model".into(), json!(vfs("meshes", &r.mesh)));
+            m.insert("race".into(), opt_id(&r.race));
+            m.insert("part".into(), json!(d.part));
+            m.insert("type".into(), json!(d.bodypart_type));
+            m.insert("vampire".into(), json!(d.vampire != 0));
+            m.insert("isFemale".into(), json!(d.flags & 1 != 0));
+            m.insert("isPlayable".into(), json!(d.flags & 2 == 0));
+            m
+        }
+        O::LeveledCreature(r) => {
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            m.insert("chanceNone".into(), json!(f32::from(r.chance_none) / 100.0));
+            m.insert("calculateFromAllLevels".into(), json!(r.leveled_creature_flags & 1 != 0));
+            m.insert("creatures".into(), json!(r.creatures.iter().map(|(id, lv)| json!({"id": id.to_ascii_lowercase(), "level": lv})).collect::<Vec<_>>()));
+            m
+        }
+        O::LeveledItem(r) => {
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            m.insert("chanceNone".into(), json!(f32::from(r.chance_none) / 100.0));
+            m.insert("calculateFromAllLevels".into(), json!(r.leveled_item_flags & 1 != 0));
+            m.insert("calculateForEachItem".into(), json!(r.leveled_item_flags & 2 != 0));
+            m.insert("items".into(), json!(r.items.iter().map(|(id, lv)| json!({"id": id.to_ascii_lowercase(), "level": lv})).collect::<Vec<_>>()));
+            m
+        }
+        O::Sound(r) => {
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            m.insert("fileName".into(), json!(vfs("sound", &r.sound_path)));
+            m.insert("volume".into(), json!(f32::from(r.data.volume) / 255.0));
+            m.insert("minRange".into(), json!(r.data.range.0));
+            m.insert("maxRange".into(), json!(r.data.range.1));
+            m
+        }
+        O::Region(r) => {
+            let c = r.map_color;
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            m.insert("name".into(), json!(r.name));
+            m.insert("sleepList".into(), opt_id(&r.sleep_creature));
+            m.insert("mapColor".into(), json!([c[0], c[1], c[2]]));
+            m.insert("sounds".into(), json!(r.sounds.iter().map(|(id, ch)| json!({"soundId": id.to_ascii_lowercase(), "chance": ch})).collect::<Vec<_>>()));
+            m
+        }
+        O::GlobalVariable(r) => {
+            let mut m = Map::new();
+            m.insert("id".into(), json!(r.id.to_ascii_lowercase()));
+            let t = match r.global_type {
+                b's' => "short",
+                b'l' => "long",
+                _ => "float",
+            };
+            m.insert("type".into(), json!(t));
+            m.insert("value".into(), json!(r.value));
+            m
+        }
         _ => return None,
     };
     let tag = o.tag();
@@ -565,5 +628,31 @@ mod tests {
         assert_eq!((g["value"].clone(), g["model"].clone()), (json!(25), json!("meshes/m/gem.nif")), "the later plugin's: {g}");
         assert!(r.lookup(&["RACE"], "wg_gem").is_none() && r.lookup(&[], "nothing").is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The kinds MWSE's tes3.getObject answers for that OpenMW's records had left out (TODO's Lua
+    /// API, 2026-12-19): levelled lists, body parts, sounds, regions and globals.
+    #[test]
+    fn levelled_lists_body_parts_sounds_and_globals() {
+        use gardenfell_tes3::tes3::types::{Bodypart, GlobalVariable, LeveledCreature, LeveledItem, Sound};
+        let lc = LeveledCreature { id: "WG_Rats".into(), leveled_creature_flags: 1, chance_none: 25, creatures: vec![("WG_Rat".into(), 3)], ..Default::default() };
+        let v = to_lua(&Object::LeveledCreature(lc)).unwrap();
+        assert_eq!((v["recordType"].clone(), v["calculateFromAllLevels"].clone(), v["creatures"][0].clone()), (json!("LEVC"), json!(true), json!({"id": "wg_rat", "level": 3})), "{v}");
+        assert!((v["chanceNone"].as_f64().unwrap() - 0.25).abs() < 1e-6);
+        let li = LeveledItem { id: "wg_loot".into(), leveled_item_flags: 2, items: vec![("Gold_001".into(), 1)], ..Default::default() };
+        let v = to_lua(&Object::LeveledItem(li)).unwrap();
+        assert_eq!((v["calculateForEachItem"].clone(), v["items"][0]["id"].clone()), (json!(true), json!("gold_001")), "{v}");
+        let mut bp = Bodypart { id: "wg_head".into(), race: "Dark Elf".into(), mesh: "b\\head.nif".into(), ..Default::default() };
+        bp.data.flags = 1;
+        let v = to_lua(&Object::Bodypart(bp)).unwrap();
+        assert_eq!((v["model"].clone(), v["isFemale"].clone(), v["isPlayable"].clone()), (json!("meshes/b/head.nif"), json!(true), json!(true)), "{v}");
+        let mut snd = Sound { id: "WG_Bell".into(), sound_path: "Fx\\bell.wav".into(), ..Default::default() };
+        snd.data.volume = 255;
+        snd.data.range = (5, 50);
+        let v = to_lua(&Object::Sound(snd)).unwrap();
+        assert_eq!((v["fileName"].clone(), v["volume"].clone(), v["maxRange"].clone()), (json!("sound/fx/bell.wav"), json!(1.0), json!(50)), "{v}");
+        let g = GlobalVariable { id: "WG_Count".into(), global_type: b's', value: 4.0, ..Default::default() };
+        let v = to_lua(&Object::GlobalVariable(g)).unwrap();
+        assert_eq!((v["type"].clone(), v["value"].clone()), (json!("short"), json!(4.0)), "{v}");
     }
 }

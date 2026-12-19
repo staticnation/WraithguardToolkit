@@ -22,7 +22,7 @@ use crate::engine::{self, Config, Loaded, Paged, page};
 pub(crate) const JOURNAL_FILE: &str = "wraithguard_patch_journal.json";
 
 /// The Use Report's index and the Editor's record cache, beside the journal (`editor_open`).
-const USE_INDEX_FILE: &str = "wraithguard_use_index.sqlite3";
+pub(crate) const USE_INDEX_FILE: &str = "wraithguard_use_index.sqlite3";
 const RECORD_CACHE_FILE: &str = "wraithguard_record_cache.sqlite3";
 
 /// The most values of one field's `options` an answer lists.

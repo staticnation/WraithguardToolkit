@@ -73,11 +73,12 @@ Claude Code's subagents already share their session's stdio server.
 
 ## Tools
 
-Twenty-six read; thirty write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
+Thirty-two read; thirty-three write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
 `limit` defaults to 100 and is capped at 500.
 
 | Tool | What it answers |
 |---|---|
+| `setup_health` | One look at the whole setup: masters, the sort and the warning rules that fire, the lint, record and loose-file conflicts (`files: false` leaves the loose files out), backups and the Editor's queue, ranked errors first, each with a count, a few examples and the tool that shows the rest or fixes it; a check that cannot run is named under `skipped` |
 | `list_load_order` | `content`, `groundcover`, `data`, `missing_data` or `archives` (`section`), with counts of every section and the cfg's warnings |
 | `sort_plan` | The sort the rule files would make, **not written**: which plugins move (biggest jumps first); in `momw` mode which it adds, with the planner's warnings; in `plain` mode the rules refused for closing a cycle and the rule files' notes. Either mode lists the warning rules (`[Note]`, `[Requires]`, `[Conflict]`, `[Patch]`) that fire on the planned order, reported and never enforced. `mode` says which ran |
 | `check_masters` | Missing masters, masters loading after the plugin that needs them, header-size differences, `.esm`/`.esp` flag mismatches (`kind` picks the list) |
@@ -96,6 +97,11 @@ Twenty-six read; thirty write and one stops a task. Each is annotated as one or 
 | `cell_coverage` | Which plugins touch which cells: every cell with its plugins (winner last), who deletes it, and for exteriors who edits the ground (LAND) and the path grid. Filter by `cell`, `plugin`, `kind` or `min_plugins`; most-contested first. Comes from the record scan's cache |
 | `journal_chains` | Every quest's stages and what sets each. Without `quest`: one row per quest; with it: that quest's stages, text, conditions and the script or dialogue calls that set them |
 | `list_backups` | The backups beside the data folders, cfgs and rule files (`.bak`, tes3cmd's `name~1.esp`, the Configurator's `.backup.*`), with each one's original and whether it still exists. `restore_backup` restores one |
+| `compile_script` | A script (`script`) or a dialogue response's result script (`response`) compiled with the program's MWScript compiler and checked as Script Edit checks it: errors and warnings by line, on the `text` given (else the queued text, else the load order's). Queues nothing |
+| `search_dialogue` | The dialogue's responses searched by `text` (`whole` words, `topic` and `kind` narrow it): each match's topic, response id, who may say it, its conditions written out and the plugin whose version is used |
+| `unused_records` | The records nothing in the load order uses (no record names the id, no cell places it, no script names it), from the Use Report's index; `types` and `plugin` narrow it. The first call indexes what the index lacks |
+| `take_snapshot` | The load order as it is now kept under a `name` (plugins, groundcover, data folders, each plugin's size and time), beside the journal or the scan cache; the setup is not touched |
+| `compare_snapshots` | What changed from `before` (a snapshot, `now`, or `backup:<path>` for an openmw.cfg backup) to `after` (default `now`): plugins and folders added, removed and moved, and plugins written since |
 | `find_records` | Records by id or field value, as the Editor's searches find them: of one type (`tag`, such as `NPC_`) or across every type, `whole` for whole words. Each hit says its type, id and what matched |
 | `record_view` | One record (`id`, and `tag` when its id names more than one type) as the Editor shows it: the winning plugin, every plugin that has it, and a page of fields, each with its path, winning value and the value the queue gives it (`queued`, with its `source`), kind, whether it can be edited and its choices |
 | `pending_edits` | The Editor's queue as it stands: each record and its changed fields, and how many records and placed objects a patch would hold |
@@ -285,11 +291,16 @@ foreign `Host` refused; two clients with their own sessions sharing one read-onl
 writes all refuse; a merge written with `--allow-write` after its dry run; and the flags it checks
 before starting.
 
+The server is a library too (`src/lib.rs`: `wraithguard_mcp::Wraithguard`, `Config` and, with the
+`http` feature, `wraithguard_mcp::loopback`), so the program can host it in its own process; the
+binary is its arguments and the two transports.
+
 `tests/fixture` is a small made-up OpenMW install (about 90 KB) that `examples/make_fixture.rs` writes
 with Wraithguard's own writers: a base master, a quest with three stages and a topic that sets two, two
 plugins that change the same guard, cup, leveled list and hall (one moves a cup placed in the hall, the other
 deletes the guard placed there and places a cup of its own), two that raise different corners of the
-same cell's land, and loose files one mod changes and another copies as is. Its data paths are relative,
+same cell's land, and loose files one mod changes and another copies as is (the cup's mesh, a real NIF
+written with the tes3 crate, and real DDS textures). Its data paths are relative,
 so the tests copy it anywhere and point the server at the copy: every kind of question answered, and
 Merge Lands writing after its dry run. Run the example again after changing it:
 

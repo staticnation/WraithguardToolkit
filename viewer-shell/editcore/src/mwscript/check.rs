@@ -608,7 +608,7 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
 }
 
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
-/// numbers 103, 141, 143, 164, 174, 175; cs-ghidra/r32.md, r33.md, r34.md). The script compiles and the CS is silent; the game then goes wrong
+/// numbers 103, 120, 132, 141, 143, 158, 164, 174, 175; cs-ghidra/r32.md, r33.md, r34.md, r37.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
 /// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
 fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
@@ -668,6 +668,20 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     // Code Patch's improved animations ask for all three; r37.md 1). Only where it can show: on an NPC's Biped skeleton.
     if matches!(name, "playgroup" | "loopgroup") {
         out.push(("info", format!("{name}: on an NPC the unpatched game plays the group on the lower body only (the legs and hips; the upper body and arms keep what they were doing) unless the player has the Morrowind Code Patch (fix 132); a creature or an object plays it whole")));
+    }
+    // GetWeaponType with a lockpick or a probe in hand: the unpatched game reads the weapon's type byte from a lockpick's
+    // or probe's record too, where it is the 25th character of the item's name (r37.md 1, r39_settle.md 9 c; patch 158).
+    static WEAPON_TYPE: OnceLock<Regex> = OnceLock::new();
+    if re(&WEAPON_TYPE, r"(?i)\bgetweapontype\b").is_match(&u) {
+        out.push(("info", "GetWeaponType: with a lockpick or a probe in hand, the unpatched game answers a byte of the item's name, not a weapon type: 0 (short blade) for any name of 24 characters or fewer, unless the player has the Morrowind Code Patch (fix 158)".to_string()));
+    }
+    // GetLevel on a door or a container: the unpatched game answers an actor's level only; the lock's level is the
+    // Code Patch's (r37.md 1; patch 120). Only where the line names the reference and it is a door or a container.
+    static ON_LOCK: OnceLock<Regex> = OnceLock::new();
+    if let Some(c) = re(&ON_LOCK, r#"(?i)("[^"]+"|[A-Za-z_]\w*)\s*->\s*getlevel\b"#).captures(code)
+        && let Some(kind) = kinds(c[1].trim_matches('"')).filter(|k| matches!(k, b"DOOR" | b"CONT"))
+    {
+        out.push(("info", format!("{}->GetLevel: {} is a {}; the unpatched game answers an actor's level only, and a lock's level needs the Morrowind Code Patch (fix 120)", &c[1], c[1].trim_matches('"'), if &kind == b"DOOR" { "door" } else { "container" })));
     }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
@@ -1943,6 +1957,17 @@ mod tests {
         // PlayGroup and LoopGroup: the lower body alone in the unpatched game (r37.md 1).
         assert_eq!(said("PlayGroup idle3 1").len(), 1);
         assert_eq!(said("\"fargoth\"->LoopGroup idle4 2").len(), 1);
+        // GetWeaponType: a lockpick's or probe's name read as its type (fix 158).
+        assert_eq!(said("set a to player->GetWeaponType").len(), 1);
+        // GetLevel on a door or a container: the lock's level is the patch's (fix 120); on anything else, nothing.
+        let lock = |body: &str| {
+            let kinds = |id: &str| match id.to_lowercase().as_str() { "ex_door" => Some(*b"DOOR"), "chest_a" => Some(*b"CONT"), "fargoth" => Some(*b"NPC_"), _ => None };
+            check_script_full(&format!("begin t\nshort a\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &kinds).into_iter().filter(|f| f.2.contains("fix 120")).count()
+        };
+        assert_eq!(lock("set a to ex_door->GetLevel"), 1);
+        assert_eq!(lock("set a to \"chest_a\"->GetLevel"), 1);
+        assert_eq!(lock("set a to fargoth->GetLevel"), 0);
+        assert_eq!(lock("set a to GetLevel"), 0);
         // A dialogue result: the same notes, numbered by the speaker's locals and on the result's own lines (r37.md 2).
         let floats: Vec<String> = (1..=66).map(|i| format!("f{i}")).collect();
         let locals = [Vec::new(), Vec::new(), floats];

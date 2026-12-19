@@ -674,6 +674,43 @@ impl Cache {
         Some(out.into_iter().map(|(_, _, h)| h).collect())
     }
 
+    /// The records of `plugins` that no record of `plugins` uses, from the use-report index
+    /// (`(plugin index, record type, key)`, load order): no string of another record names the
+    /// id and no script source names it as a word (a record's own strings, a script's own
+    /// `Begin` line, do not count). `types` are record type names (`Static`, `Npc`); empty,
+    /// every type. `None` when the index does not have every plugin as it now is.
+    pub fn unused(&self, plugins: &[PathBuf], types: &[&str]) -> Option<Vec<(usize, String, String)>> {
+        if !self.stale_of(plugins, USES_TAG)?.is_empty() {
+            return None;
+        }
+        let order: HashMap<String, usize> = Cache::stamped(plugins).into_iter().map(|(i, s)| (s.key, i)).collect();
+        let names: Vec<&str> = order.keys().map(String::as_str).collect();
+        let mut out = self.read(|c| {
+            let typed = if types.is_empty() { String::new() } else { format!(" AND r.rtype IN ({})", marks(types.len())) };
+            let q = format!(
+                "SELECT p.plugin, r.rtype, r.key FROM use_records r JOIN use_plugins p ON p.pid = r.pid
+                 WHERE p.plugin IN ({0}){typed} AND NOT EXISTS (
+                   SELECT 1 FROM uses u JOIN use_records r2 ON r2.rid = u.rid JOIN use_plugins p2 ON p2.pid = r2.pid
+                   WHERE u.value = lower(r.key) AND u.n > 0 AND p2.plugin IN ({0})
+                     AND NOT (r2.rtype = r.rtype AND lower(r2.key) = lower(r.key)))",
+                marks(names.len())
+            );
+            let mut st = c.prepare(&q).ok()?;
+            let args: Vec<&str> = names.iter().copied().chain(types.iter().copied()).chain(names.iter().copied()).collect();
+            let rows = st.query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))).ok()?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (plug, rtype, key) = row.ok()?;
+                if let Some(&i) = order.get(&plug) {
+                    out.push((i, rtype, key));
+                }
+            }
+            Some(out)
+        })?;
+        out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)).then_with(|| a.2.to_lowercase().cmp(&b.2.to_lowercase())));
+        Some(out)
+    }
+
     /// Which plugins (indices, load order) define each `(record type, lower-case key)`,
     /// from the use-report index; `None` when it cannot answer.
     pub fn definers(&self, plugins: &[PathBuf], records: &[(String, String)]) -> Option<HashMap<(String, String), Vec<usize>>> {

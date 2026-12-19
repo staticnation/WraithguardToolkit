@@ -542,6 +542,9 @@ local S = {
   anims = {}, vfx = {},
   gmst = {},
   controls = {}, aiOff = {}, ctlSent = {},
+  -- The clock's scales and pauses (world.setSimulationTimeScale, setGameTimeScale, pause), the
+  -- real frame's length, the install's difficulty, and the records world.createRecord made.
+  simScale = 1, gameScale = 30, rdt = 0, paused = {}, difficulty = 0, created = {},
 }
 local OUT, LOG = {}, {}
 local current          -- the script running now
@@ -661,6 +664,56 @@ util.transform = {
 }
 util.makeReadOnly = function(t) return setmetatable({}, { __index = t, __newindex = function() error('read-only table', 2) end }) end
 util.makeStrictReadOnly = util.makeReadOnly
+-- Bitwise operations as OpenMW's (`LuaUtil::initUtilPackage`): on unsigned 32-bit integers, any
+-- number of arguments for and/or/xor. Bit by bit, so the same on LuaJIT and on Lua 5.4.
+do
+local TWO32 = 4294967296
+local function u32(x) x = tonumber(x) or 0 x = x >= 0 and floor(x) or -floor(-x) return x % TWO32 end
+local function bitop(a, b, keep)
+  local r, p = 0, 1
+  for _ = 1, 32 do
+    local x, y = a % 2, b % 2
+    if keep(x, y) then r = r + p end
+    a, b, p = (a - x) / 2, (b - y) / 2, p * 2
+  end
+  return r
+end
+local function bitFold(keep)
+  return function(a, ...)
+    local r = u32(a)
+    for i = 1, select('#', ...) do r = bitop(r, u32((select(i, ...))), keep) end
+    return r
+  end
+end
+util.bitAnd = bitFold(function(x, y) return x == 1 and y == 1 end)
+util.bitOr = bitFold(function(x, y) return x == 1 or y == 1 end)
+util.bitXor = bitFold(function(x, y) return x ~= y end)
+util.bitNot = function(a) return TWO32 - 1 - u32(a) end
+-- util.box: an immutable box from a transform (its move the center, its scale the half sizes,
+-- its rotation the box's), or from a center and half sizes, as OpenMW's overloads take.
+local boxData = setmetatable({}, { __mode = 'k' })
+local Box = {}
+Box.__index = function(b, k) return boxData[b][k] end
+Box.__newindex = function() error('Box is immutable', 2) end
+Box.__tostring = function(b) local d = boxData[b] return 'Box{center=' .. tostring(d.center) .. ', halfSize=' .. tostring(d.halfSize) .. '}' end
+Box.__eq = function(a, b) return a.center == b.center and a.halfSize == b.halfSize end
+util.box = function(a, b)
+  local t
+  if getmetatable(a) == T then t = a
+  elseif type(a) == 'table' and type(b) == 'table' then t = util.transform.move(a) * util.transform.scale(b)
+  else error('util.box: a transform, or a center and half sizes', 2) end
+  local m = t.m
+  local hs = v3(math.sqrt(m[1] * m[1] + m[4] * m[4] + m[7] * m[7]), math.sqrt(m[2] * m[2] + m[5] * m[5] + m[8] * m[8]), math.sqrt(m[3] * m[3] + m[6] * m[6] + m[9] * m[9]))
+  local vs = {}
+  -- The eight corners, the box's rotation taken into account.
+  for _, c in ipairs({ { -1, -1, -1 }, { 1, -1, -1 }, { 1, 1, -1 }, { -1, 1, -1 }, { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } }) do
+    vs[#vs + 1] = t * v3(c[1], c[2], c[3])
+  end
+  local box = setmetatable({}, Box)
+  boxData[box] = { center = t.o, halfSize = hs, transform = t, vertices = vs }
+  return box
+end
+end
 -- Text only, as OpenMW compiles scripts (`load_mode::text`): a precompiled chunk starts with
 -- ESC (27), and LuaJIT runs its bytecode unverified - a crafted one reaches native code. The
 -- code runs in the table it is given (an empty one when none: never the host's globals).
@@ -789,7 +842,7 @@ function Obj:moveInto(inv)
 end
 local activate
 function Obj:activateBy(actor) activate(rawget(self, '__key'), keyOf(actor) or 'player') end
-local sendLocal
+local sendLocal, objectByFormId
 function Obj:sendEvent(name, d) sendLocal(rawget(self, '__key'), name, d) end
 local addScript, hasScript, removeScript
 function Obj:addScript(path, d) needGlobal('addScript') addScript(path, rawget(self, '__key'), d) end
@@ -885,6 +938,7 @@ end
 local function typeOf(name, tags)
   local t = { name = name }
   local kinds = table.concat(tags, ',')
+  local function hasTag(x) for _, y in ipairs(tags) do if y == x then return true end end return false end
   t.objectIsInstance = function(o)
     local k = keyOf(o)
     local tg = k == 'player' and 'PLAYER' or ((obj_of(k) or {}).tag or '')
@@ -897,18 +951,33 @@ local function typeOf(name, tags)
     local id = type(o) == 'string' and o or o.recordId
     if not id then return nil end
     local d = type(o) == 'table' and obj_of(keyOf(o)) or nil
+    local made = S.created[string.lower(id)]
+    if made and hasTag(made.recordType) then return made end
     local r = kinds ~= '' and kinds ~= 'PLAYER' and hostRecord(kinds, id)
     if r then return r end
     return { id = id, name = id, model = d and d.model or '', icon = '', mwscript = d and d.script or nil }
+  end
+  -- A draft for world.createRecord: a template's fields (a record, or a table), then the ones given.
+  if #tags == 1 and tags[1] ~= 'PLAYER' then
+    t.createRecordDraft = function(fields)
+      if type(fields) ~= 'table' then error(name .. '.createRecordDraft: a table of fields', 2) end
+      local d = { __tag = tags[1] }
+      local tpl = fields.template
+      if type(tpl) == 'table' then for k, v in pairs(tpl) do if k ~= 'id' and k ~= 'recordType' then d[k] = v end end end
+      for k, v in pairs(fields) do if k ~= 'template' and k ~= 'id' then d[k] = v end end
+      return d
+    end
   end
   -- By id as OpenMW's lists answer too (`self.type.records[self.recordId].mwscript`,
   -- FriendlierFire): a placed object's id is a record; a number or an id not placed, nil.
   t.records = setmetatable({}, { __index = function(_, k)
     if type(k) ~= 'string' then return nil end
+    local made = S.created[string.lower(k)]
+    if made and hasTag(made.recordType) then return made end
     local r = kinds ~= '' and kinds ~= 'PLAYER' and hostRecord(kinds, k)
     if r then return r end
     local lk = string.lower(k)
-    for key, d in pairs(S.objects) do if d.id and string.lower(d.id) == lk then return { id = k, name = k, model = d.model or '', icon = '', mwscript = d.script } end end
+    for key, d in pairs(S.objects) do if d.id and string.lower(d.id) == lk and (d.tag == nil or d.tag == '' or hasTag(d.tag)) then return { id = k, name = k, model = d.model or '', icon = '', mwscript = d.script } end end
     if lk == 'player' then return { id = 'player', name = 'player', model = '', icon = '' } end
     return nil
   end })
@@ -1015,10 +1084,7 @@ types.Player.setControlSwitch = function(_, k, v) switches[k] = v end
 types.Player.isCharGenFinished = function() return true end
 types.Player.isTeleportingEnabled = function() return true end
 types.Player.setTeleportingEnabled = function() end
-types.Player.getCrimeLevel = function() return 0 end
-types.Player.getBirthSign = function() return '' end
 types.Player.sendMenuEvent = function() end
-types.Player.isWerewolf = function() return false end
 types.Actor.isDead = function(o) return actor(o).dead or false end
 types.Actor.isDeathFinished = types.Actor.isDead
 types.Actor.isInActorsProcessingRange = function() return true end
@@ -1092,28 +1158,168 @@ do
   local signs, sign = recordsOf('BSGN')
   types.Player.birthSigns = { records = signs, record = sign }
 end
-types.NPC.getDisposition = function() return 50 end
-types.NPC.getBaseDisposition = function() return 50 end
-types.NPC.setBaseDisposition = function() end
-types.NPC.modifyBaseDisposition = function() end
-types.NPC.getFactions = function() return {} end
-types.NPC.getFactionRank = function() return 0 end
-types.NPC.setFactionRank = function() end
-types.NPC.modifyFactionRank = function() end
-types.NPC.getFactionReputation = function() return 0 end
-types.NPC.setFactionReputation = function() end
-types.NPC.modifyFactionReputation = function() end
-types.NPC.joinFaction = function() end
-types.NPC.leaveFaction = function() end
-types.NPC.expel = function() end
-types.NPC.clearExpelled = function() end
-types.NPC.isExpelled = function() return false end
-types.NPC.setWerewolf = function() end
-types.Item.isCarriable = function() return true end
-types.Item.isRestocking = function() return false end
-types.Item.itemData = function() return { condition = 1, enchantmentCharge = nil, soul = nil } end
-types.Item.getEnchantmentCharge = function() return nil end
-types.Item.setEnchantmentCharge = function() end
+--[[ The type tables' calls the preview answered only by type (TODO's Lua API, 2026-12-19): what
+   each object of the scene keeps (a lock, its key and trap, a door's state, a soul, a charge,
+   an NPC's factions and disposition) and what its record says (a container's capacity, a
+   door's destination, an item's condition). A change a global script makes that MWScript also
+   reads (a lock) goes to the page too. ]]
+do
+  local function stateOf(o) local d = data(o) if not d then return {} end d.lua = d.lua or {} return d.lua end
+  local function recOf(o)
+    local d = data(o)
+    if not d or not d.id then return nil end
+    return S.created[string.lower(d.id)] or hostRecord('', d.id)
+  end
+  local function weightOf(id) local r = S.created[string.lower(id)] or hostRecord('', id) return r and tonumber(r.weight) or 0 end
+  types.BodyPart = typeOf('BodyPart', { 'BODY' })
+  TYPES.BODY = types.BodyPart
+  types.LevelledCreature = typeOf('LevelledCreature', { 'LEVC' })
+  types.LevelledCreature.record = function() return nil end
+  -- Locks (types.Lockable, and Door and Container, which OpenMW's Lockable is the base of).
+  local Lockable = typeOf('Lockable', { 'DOOR', 'CONT' })
+  Lockable.getLockLevel = function(o) local d = data(o) return d and tonumber(d.lock) or 0 end
+  Lockable.isLocked = function(o) return Lockable.getLockLevel(o) > 0 end
+  local function setLock(o, lv)
+    needGlobal('lock')
+    local d = data(o)
+    if not d then return end
+    d.lock = lv
+    emit({ k = 'lock', key = keyOf(o), level = lv })
+  end
+  -- `lock(o)` with no level locks it again at the level it had (100 where it had none), as Lock.
+  Lockable.lock = function(o, lv) local d = data(o) or {} setLock(o, tonumber(lv) or (d.lockWas and d.lockWas > 0 and d.lockWas) or 100) end
+  Lockable.unlock = function(o) local d = data(o) if d and (tonumber(d.lock) or 0) > 0 then d.lockWas = d.lock end setLock(o, 0) end
+  Lockable.getKeyRecord = function(o) local id = stateOf(o).key if not id then return nil end return types.Miscellaneous.records[id] or { id = id, name = id } end
+  Lockable.setKeyRecord = function(o, r) needGlobal('setKeyRecord') stateOf(o).key = type(r) == 'table' and r.id or (r ~= nil and string.lower(tostring(r)) or nil) end
+  local spells = recordsOf('SPEL')
+  Lockable.getTrapSpell = function(o) local id = stateOf(o).trap if not id then return nil end return spells[id] or { id = id, name = id } end
+  Lockable.setTrapSpell = function(o, r) needGlobal('setTrapSpell') stateOf(o).trap = type(r) == 'table' and r.id or (r ~= nil and string.lower(tostring(r)) or nil) end
+  types.Lockable = Lockable
+  for _, t in ipairs({ types.Door, types.Container }) do
+    for _, k in ipairs({ 'getLockLevel', 'isLocked', 'lock', 'unlock', 'getKeyRecord', 'setKeyRecord', 'getTrapSpell', 'setTrapSpell' }) do rawset(t, k, Lockable[k]) end
+  end
+  -- Doors: where a teleport door leads (the reference's DODT, as the scene has it), and the
+  -- state a script opened or closed it to (OpenMW's DOOR_STATE: Idle, Opening, Closing).
+  types.Door.STATE = { Idle = 0, Opening = 1, Closing = 2 }
+  types.Door.isTeleport = function(o) local d = data(o) return d ~= nil and d.door ~= nil end
+  types.Door.destPosition = function(o) local d = data(o) local p = d and d.door and d.door.pos return p and v3(p[1], p[2], p[3]) or nil end
+  types.Door.destRotation = function(o)
+    local d = data(o) local r = d and d.door and d.door.rot
+    if not r then return nil end
+    return util.transform.rotateZ(r[3] or 0) * util.transform.rotateY(r[2] or 0) * util.transform.rotateX(r[1] or 0)
+  end
+  types.Door.destCell = function(o)
+    local d = data(o) local door = d and d.door
+    if not door then return nil end
+    local name = door.cell or ''
+    if name == '' then local p = door.pos or { 0, 0, 0 } return cellOf({ name = '', ext = true, gx = floor(p[1] / 8192), gy = floor(p[2] / 8192) }) end
+    return cellOf({ name = name, ext = false })
+  end
+  types.Door.getDoorState = function(o) return stateOf(o).doorState or 0 end
+  types.Door.isOpen = function(o) return stateOf(o).open == true end
+  types.Door.isClosed = function(o) return stateOf(o).open ~= true end
+  -- Opened or closed (`openState`), or the other way when none is given; the turn is the page's.
+  types.Door.activateDoor = function(o, open)
+    needGlobal('activateDoor')
+    local st = stateOf(o)
+    if open == nil then open = st.open ~= true end
+    st.open = open and true or false
+    st.doorState = 0
+    emit({ k = 'door', key = keyOf(o), open = st.open })
+  end
+  -- Containers: what the record holds (its capacity) and what is in it now.
+  types.Container.getCapacity = function(o) local r = recOf(o) return r and tonumber(r.weight) or 0 end
+  types.Container.getEncumbrance = function(o)
+    local a = S.actors[keyOf(o)]
+    local w = 0
+    for id, n in pairs(a and a.items or {}) do w = w + weightOf(id) * n end
+    return w
+  end
+  -- Items: their data (condition, charge, soul), kept per object over the record's.
+  types.Item.itemData = function(o)
+    local st, r = stateOf(o), recOf(o) or {}
+    return setmetatable({}, {
+      __index = function(_, k)
+        if k == 'condition' then return st.condition or tonumber(r.health) or nil end
+        if k == 'enchantmentCharge' then return st.charge end
+        if k == 'soul' then return st.soul end
+      end,
+      __newindex = function(_, k, v)
+        needGlobal('itemData')
+        if k == 'condition' then st.condition = v elseif k == 'enchantmentCharge' then st.charge = v elseif k == 'soul' then st.soul = v
+        else error('cannot set ' .. tostring(k) .. ' on ItemData', 2) end
+      end,
+    })
+  end
+  types.Item.getEnchantmentCharge = function(o) return stateOf(o).charge end
+  types.Item.setEnchantmentCharge = function(o, v) needGlobal('setEnchantmentCharge') stateOf(o).charge = tonumber(v) end
+  types.Item.isCarriable = function(o) local d = data(o) if d and d.tag == 'LIGH' then local r = recOf(o) return not r or r.isCarriable ~= false end return true end
+  types.Item.isRestocking = function(o) local d = data(o) return d ~= nil and (tonumber(d.count) or 1) < 0 end
+  types.Miscellaneous.getSoul = function(o) return stateOf(o).soul end
+  types.Miscellaneous.setSoul = function(o, id) needGlobal('setSoul') stateOf(o).soul = id ~= nil and string.lower(tostring(id)) or nil end
+  for _, t in ipairs({ types.Armor, types.Book, types.Clothing, types.Ingredient, types.Miscellaneous, types.Potion, types.Weapon, types.Apparatus, types.Lockpick, types.Probe, types.Repair, types.Light }) do
+    for _, k in ipairs({ 'itemData', 'getEnchantmentCharge', 'setEnchantmentCharge', 'isCarriable', 'isRestocking' }) do if rawget(t, k) == nil then rawset(t, k, types.Item[k]) end end
+  end
+  -- NPCs: their factions (the record's primary faction and rank to begin with), reputation,
+  -- expulsion, base disposition (the record's) and werewolf state, kept per actor.
+  local function npc(o)
+    local a = actor(o)
+    if not a.factions then
+      a.factions = {}
+      local r = recOf(o)
+      if r and r.primaryFaction then a.factions[string.lower(r.primaryFaction)] = { rank = tonumber(r.primaryFactionRank) or 1, rep = 0 } end
+      a.disp = r and tonumber(r.baseDisposition) or 50
+    end
+    return a
+  end
+  local function fid(f) return string.lower(type(f) == 'table' and f.id or tostring(f or '')) end
+  local function clampDisp(v) return math.max(0, math.min(100, v)) end
+  types.NPC.getFactions = function(o) local l = {} for id in pairs(npc(o).factions) do l[#l + 1] = id end table.sort(l) return l end
+  types.NPC.getFactionRank = function(o, f) local m = npc(o).factions[fid(f)] return m and m.rank or 0 end
+  types.NPC.setFactionRank = function(o, f, r)
+    local m = npc(o).factions[fid(f)]
+    if not m then error('the actor is not a member of ' .. fid(f), 2) end
+    m.rank = math.max(1, floor(tonumber(r) or 1))
+  end
+  types.NPC.modifyFactionRank = function(o, f, d) local m = npc(o).factions[fid(f)] if m then m.rank = math.max(1, m.rank + floor(tonumber(d) or 0)) end end
+  types.NPC.joinFaction = function(o, f) local a = npc(o) local id = fid(f) if not a.factions[id] then a.factions[id] = { rank = 1, rep = 0 } end end
+  types.NPC.leaveFaction = function(o, f) npc(o).factions[fid(f)] = nil end
+  types.NPC.getFactionReputation = function(o, f) local m = npc(o).factions[fid(f)] return m and m.rep or 0 end
+  types.NPC.setFactionReputation = function(o, f, v) local a = npc(o) local id = fid(f) a.factions[id] = a.factions[id] or { rank = 0, rep = 0 } a.factions[id].rep = floor(tonumber(v) or 0) end
+  types.NPC.modifyFactionReputation = function(o, f, d) types.NPC.setFactionReputation(o, f, types.NPC.getFactionReputation(o, f) + (tonumber(d) or 0)) end
+  types.NPC.expel = function(o, f) local m = npc(o).factions[fid(f)] if m then m.expelled = true end end
+  types.NPC.clearExpelled = function(o, f) local m = npc(o).factions[fid(f)] if m then m.expelled = nil end end
+  types.NPC.isExpelled = function(o, f) local m = npc(o).factions[fid(f)] return m ~= nil and m.expelled == true end
+  types.NPC.getBaseDisposition = function(o) return npc(o).disp end
+  types.NPC.setBaseDisposition = function(o, _, v) npc(o).disp = clampDisp(floor(tonumber(v) or 0)) end
+  types.NPC.modifyBaseDisposition = function(o, _, d) local a = npc(o) a.disp = clampDisp(a.disp + floor(tonumber(d) or 0)) end
+  -- The record's base and what scripts changed; the player's race, Personality and faction terms are not added (no player record).
+  types.NPC.getDisposition = function(o) return clampDisp(npc(o).disp) end
+  types.NPC.isWerewolf = function(o) return actor(o).werewolf == true end
+  types.NPC.setWerewolf = function(o, on) needGlobal('setWerewolf') actor(o).werewolf = on and true or false end
+  -- The player: their crime level, birthsign, the topics they know and the journal's entries.
+  local crime, sign, topics = 0, nil, {}
+  types.Player.getCrimeLevel = function() return crime end
+  types.Player.setCrimeLevel = function(_, v) needGlobal('setCrimeLevel') crime = math.max(0, floor(tonumber(v) or 0)) end
+  types.Player.getBirthSign = function() return sign or '' end
+  types.Player.setBirthSign = function(_, r) needGlobal('setBirthSign') sign = type(r) == 'table' and r.id or (r ~= nil and string.lower(tostring(r)) or nil) end
+  types.Player.addTopic = function(_, id) needGlobal('addTopic') topics[string.lower(tostring(id))] = true end
+  -- The journal as the Scripts panel keeps it: one entry a quest at its stage (the stage's text
+  -- is the INFO's, which the preview does not read), and the topics added.
+  types.Player.journal = function()
+    local e = {}
+    for id, stage in pairs(S.journal) do e[#e + 1] = { questId = id, stage = stage, text = '', day = S.day, month = S.month, dayOfMonth = S.day } end
+    table.sort(e, function(x, y) return x.questId < y.questId end)
+    local t = {}
+    for id in pairs(topics) do t[id] = { id = id, name = id, entries = {} } end
+    return { journalTextEntries = e, topics = t }
+  end
+  for _, k in ipairs({ 'getFactions', 'getFactionRank', 'setFactionRank', 'modifyFactionRank', 'joinFaction', 'leaveFaction', 'getFactionReputation',
+    'setFactionReputation', 'modifyFactionReputation', 'expel', 'clearExpelled', 'isExpelled', 'getBaseDisposition', 'setBaseDisposition',
+    'modifyBaseDisposition', 'getDisposition', 'isWerewolf', 'setWerewolf', 'races', 'classes', 'createRecordDraft' }) do
+    if rawget(types.Player, k) == nil then rawset(types.Player, k, types.NPC[k]) end
+  end
+end
 
 -------------------------------------------------------------------------- scripts
 local scripts = {}       -- the running instances, in start order
@@ -1195,6 +1401,8 @@ local function api_value(t, path, A)
   return nil
 end
 local function api_look(tname, k, path, fields, ctx, A)
+  -- A metamethod the definitions list (`interfaces.__index`) is how the table answers, not a call.
+  if type(k) == 'string' and k:sub(1, 2) == '__' then return nil end
   local ty, guard = tname, 0
   while ty and guard < 16 do
     guard = guard + 1
@@ -1350,13 +1558,20 @@ packages['openmw.core'] = function(inst)
     -- The install's (luarun.rs `api_revision`); scripts refuse an OpenMW older than they need.
     API_REVISION = S.apiRevision or 166,
     getSimulationTime = function() return S.sim end,
-    getSimulationTimeScale = function() return 1 end,
+    getSimulationTimeScale = function() return S.simScale end,
     getGameTime = function() return ((S.day - 1) + (S.month - 1) * 30) * 86400 + S.hour * 3600 end,
-    getGameTimeScale = function() return 30 end,
+    getGameTimeScale = function() return S.gameScale end,
     getRealTime = function() return S.real end,
-    getRealFrameDuration = function() return S.dt end,
+    getRealFrameDuration = function() return S.rdt end,
     getSimulationFrameDuration = function() return S.dt end,
-    isWorldPaused = function() return false end,
+    isWorldPaused = function() return next(S.paused) ~= nil end,
+    -- The install's `[Game] difficulty` (settings.cfg, luarun.rs `game_settings`), -100 to 100.
+    getGameDifficulty = function() return S.difficulty end,
+    -- OpenMW quits to the OS; the preview stops its Lua run (every script) and says so.
+    quit = function()
+      for _, i in ipairs(scripts) do i.dead = true end
+      emit({ k = 'quit', by = current and current.path or '' })
+    end,
     sendGlobalEvent = function(name, d) globalQueue[#globalQueue + 1] = { name, d } end,
     -- The game settings the built-ins read (the UI's colors, the vanity delay), as Morrowind ships them.
     getGMST = function(k)
@@ -1434,13 +1649,18 @@ packages['openmw.core'] = function(inst)
   return core
 end
 packages['openmw.async'] = function(inst)
-  local function at(delay, game) return S.sim + (game and delay / 30 or delay) end
+  -- A game timer is kept in simulation seconds at today's game time scale (world.advanceTime
+  -- brings the ones waiting nearer); a real-time one runs on the real clock, paused or not.
+  local function at(delay, game) return S.sim + (game and delay / S.gameScale or delay) end
+  local function realAt(delay) return S.real + (tonumber(delay) or 0) end
   return {
     registerTimerCallback = function(_, name, fn) named[inst.path .. '|' .. name] = fn return { name = name, fn = fn } end,
     newSimulationTimer = function(_, delay, cb, arg) timers[#timers + 1] = { at = at(delay), cb = cb, arg = arg, inst = inst } end,
-    newGameTimer = function(_, delay, cb, arg) timers[#timers + 1] = { at = at(delay, true), cb = cb, arg = arg, inst = inst } end,
+    newGameTimer = function(_, delay, cb, arg) timers[#timers + 1] = { at = at(delay, true), cb = cb, arg = arg, inst = inst, game = true } end,
+    newRealTimeTimer = function(_, delay, cb, arg) timers[#timers + 1] = { at = realAt(delay), cb = cb, arg = arg, inst = inst, real = true } end,
     newUnsavableSimulationTimer = function(_, delay, fn) timers[#timers + 1] = { at = at(delay), cb = fn, inst = inst } end,
-    newUnsavableGameTimer = function(_, delay, fn) timers[#timers + 1] = { at = at(delay, true), cb = fn, inst = inst } end,
+    newUnsavableGameTimer = function(_, delay, fn) timers[#timers + 1] = { at = at(delay, true), cb = fn, inst = inst, game = true } end,
+    newUnsavableRealTimeTimer = function(_, delay, fn) timers[#timers + 1] = { at = realAt(delay), cb = fn, inst = inst, real = true } end,
     callback = function(_, fn) return fn end,
   }
 end
@@ -1455,9 +1675,14 @@ packages['openmw.storage'] = function(inst)
     globalSection = function(n) return section('g:' .. n) end,
     playerSection = player and function(n) return section('p:' .. n) end or nil,
     allPlayers = ctx == 'global' and function() return {} end or nil,
+    -- Every section by its name (OpenMW's `allGlobalSections`, `allPlayerSections`).
+    allGlobalSections = function() local t = {} for k, sec in pairs(storage) do if k:sub(1, 2) == 'g:' then t[k:sub(3)] = sec end end return t end,
+    allPlayerSections = player and function() local t = {} for k, sec in pairs(storage) do if k:sub(1, 2) == 'p:' then t[k:sub(3)] = sec end end return t end or nil,
     LIFE_TIME = { Persistent = 0, GameSession = 1, Temporary = 2 },
   }
 end
+-- What vfs.type answers for a handle vfs.open gave: 'file', then 'closed file' once closed.
+local openFiles = setmetatable({}, { __mode = 'k' })
 local function vfsFile(text)
   local pos, f = 1, {}
   local function line(keep) if pos > #text then return nil end
@@ -1476,8 +1701,9 @@ local function vfsFile(text)
   function f:lines(fmt) return function() return one(fmt) end end
   function f:seek(whence, off) whence = whence or 'cur' off = off or 0
     if whence == 'set' then pos = off + 1 elseif whence == 'end' then pos = #text + off + 1 else pos = pos + off end return pos - 1 end
-  function f:close() return true end
+  function f:close() openFiles[f] = 'closed file' return true end
   f.fileName = ''
+  openFiles[f] = 'file'
   return f
 end
 packages['openmw.vfs'] = function()
@@ -1501,6 +1727,7 @@ packages['openmw.vfs'] = function()
         end
       end
     end,
+    type = function(h) return openFiles[h] end,
     fileExists = function(path)
       local p = string.lower(string.gsub(tostring(path), '\\', '/'))
       for _, f in ipairs(S.files) do if string.lower(f) == p then return true end end
@@ -1520,7 +1747,109 @@ packages['openmw.vfs'] = function()
       return vfsFile(t):lines() end,
   }
 end
-packages['openmw.debug'] = function() return { isAIEnabled = function() return true end, isCollisionEnabled = function() return true end, isGodMode = function() return false end, toggleAI = function() end, RENDER_MODE = {} } end
+-- openmw.debug as the console's toggles (OpenMW's `TAI`, `TCL`, `TGM`, `TM`, `TW`, `TCB`...): one
+-- state for every script. AI and MWScript are applied to the Preview's own (`debug` effect:
+-- every actor's AI, the Scripts panel's MWScript); god mode, collision, the render modes and the
+-- shaders are kept and answered, and said once applied (the Preview has no player body, and its
+-- view draws as its own settings say).
+do
+local DEBUG = { ai = true, collision = true, god = false, mwscript = true, render = {}, nav = 0, hot = false, shots = 0 }
+-- OpenMW's `MWRender::RenderMode` and `NavMeshMode` values.
+local RENDER_MODE = { CollisionDebug = 0, Wireframe = 1, Pathgrid = 2, Water = 3, Scene = 4, NavMesh = 5, ActorsPaths = 6, RecastMesh = 7 }
+local NAV_MESH_RENDER_MODE = { AreaType = 0, UpdateFrequency = 1 }
+packages['openmw.debug'] = function()
+  local function toggled(what, on) emit({ k = 'debug', what = what, on = on, by = current and current.path or '' }) end
+  return {
+    RENDER_MODE = RENDER_MODE, NAV_MESH_RENDER_MODE = NAV_MESH_RENDER_MODE,
+    isAIEnabled = function() return DEBUG.ai end,
+    isCollisionEnabled = function() return DEBUG.collision end,
+    isGodMode = function() return DEBUG.god end,
+    isMWScriptEnabled = function() return DEBUG.mwscript end,
+    toggleAI = function() DEBUG.ai = not DEBUG.ai toggled('ai', DEBUG.ai) end,
+    toggleCollision = function() DEBUG.collision = not DEBUG.collision toggled('collision', DEBUG.collision) end,
+    toggleGodMode = function() DEBUG.god = not DEBUG.god toggled('god', DEBUG.god) end,
+    toggleMWScript = function() DEBUG.mwscript = not DEBUG.mwscript toggled('mwscript', DEBUG.mwscript) end,
+    toggleRenderMode = function(m)
+      local name
+      for n, v in pairs(RENDER_MODE) do if v == m then name = n end end
+      if not name then error('Debug.toggleRenderMode: not a RENDER_MODE value: ' .. tostring(m), 2) end
+      DEBUG.render[name] = not DEBUG.render[name]
+      toggled('render:' .. name, DEBUG.render[name])
+    end,
+    setNavMeshRenderMode = function(m)
+      local ok = false
+      for _, v in pairs(NAV_MESH_RENDER_MODE) do if v == m then ok = true end end
+      if not ok then error('Debug.setNavMeshRenderMode: not a NAV_MESH_RENDER_MODE value: ' .. tostring(m), 2) end
+      DEBUG.nav = m
+    end,
+    setShaderHotReloadEnabled = function(on) DEBUG.hot = on and true or false end,
+    triggerShaderReload = function() toggled('shaders', true) end,
+    -- Counted and said in the Scripts panel; no picture is written (Views -> Screenshot saves one).
+    takeScreenshot = function() DEBUG.shots = DEBUG.shots + 1 toggled('screenshot', true) end,
+    -- Every Lua script started again from its files (OpenMW keeps their onSave data; the
+    -- Preview starts them as new).
+    reloadLua = function() toggled('reload', true) end,
+  }
+end
+end
+-- openmw.postprocessing (player scripts): a shader is the data folders' `shaders/<name>.omwfx`, its
+-- technique's description, version and author read from it; the chain is the ones enabled, in
+-- order, and the uniforms a script sets are kept. The Preview draws with its own effects, so the
+-- chain is said once, not drawn.
+do
+local shaders, chain = {}, {}
+local Shader = {}
+Shader.__index = Shader
+local function inChain(sh) for i, x in ipairs(chain) do if x == sh then return i end end return nil end
+function Shader:isEnabled() return inChain(self) ~= nil end
+function Shader:enable(pos)
+  if inChain(self) then return end
+  pos = tonumber(pos)
+  if pos and pos >= 1 and pos <= #chain + 1 then table.insert(chain, floor(pos), self) else chain[#chain + 1] = self end
+  once('pp:' .. self.name, 'skip', 'post-processing shader ' .. self.name .. ' is in the chain for the scripts; the Preview does not draw .omwfx shaders')
+end
+function Shader:disable() local i = inChain(self) if i then table.remove(chain, i) end end
+for _, k in ipairs({ 'Bool', 'Float', 'Int', 'Vector2', 'Vector3', 'Vector4', 'FloatArray', 'IntArray', 'Vector2Array', 'Vector3Array', 'Vector4Array' }) do
+  Shader['set' .. k] = function(self, name, v)
+    if type(name) ~= 'string' then error('Shader:set' .. k .. ': a uniform name', 2) end
+    self.uniforms[name] = v
+  end
+end
+packages['openmw.postprocessing'] = function()
+  return {
+    load = function(name)
+      name = tostring(name or '')
+      local sh = shaders[string.lower(name)]
+      if sh then return sh end
+      local path = 'shaders/' .. string.lower(name) .. '.omwfx'
+      local text = sources[path] or hostAsk('@file', path)
+      if type(text) ~= 'string' then error('Failed loading shader \'' .. name .. '\'', 2) end
+      local tech = text:match('technique%s*(%b{})') or ''
+      local function field(f) return tech:match(f .. '%s*=%s*"([^"]*)"') or '' end
+      sh = setmetatable({ name = name, description = field('description'), version = field('version'), author = field('author'), uniforms = {} }, Shader)
+      shaders[string.lower(name)] = sh
+      return sh
+    end,
+    getChain = function() local t = {} for i, sh in ipairs(chain) do t[i] = sh end return t end,
+  }
+end
+-- openmw.menu (menu scripts): the state is NoGame while the mods' menu scripts first run (as
+-- OpenMW runs them before a game) and Running after; the Preview plays no save, so it has none to
+-- list, load or write, and starts no new game.
+local MENU_STATE = { NoGame = 0, Ended = 1, Running = 2 }
+packages['openmw.menu'] = function()
+  local function none(what) return function() once('menu:' .. what, 'skip', 'menu.' .. what .. ' is not done in the preview: it plays no save') end end
+  return {
+    STATE = MENU_STATE,
+    getState = function() return S.gameStarted and MENU_STATE.Running or MENU_STATE.NoGame end,
+    getCurrentSaveDir = function() return nil end,
+    getSaves = function() return {} end,
+    getAllSaves = function() return {} end,
+    newGame = none('newGame'), loadGame = none('loadGame'), saveGame = none('saveGame'), deleteGame = none('deleteGame'),
+    quit = function() packages['openmw.core']({ ctx = 'menu' }).quit() end,
+  }
+end
+end
 -- YAML read by the program (`luafiles`, serde-saphyr), as OpenMW's markup gives it: a table, or
 -- an error for a file that is not there or not YAML.
 packages['openmw.markup'] = function() return {
@@ -1548,20 +1877,100 @@ packages['openmw.world'] = function(inst)
     getExteriorCell = function(x, y) return cellOf({ name = '', ext = true, gx = x, gy = y }) end,
     getCellById = function(n) return cellOf({ name = n, ext = false }) end,
     cells = {},
+    -- An object of a record, its type from the record (one world.createRecord made, or the load
+    -- order's), not placed until teleported or moved into an inventory, as OpenMW's.
     createObject = function(id, n)
       made = made + 1
       local key = 'lua:' .. made
-      S.objects[key] = { id = string.lower(id), count = n or 1, loose = true, enabled = true, tag = '' }
+      local lid = string.lower(tostring(id))
+      local r = S.created[lid] or hostRecord('', lid)
+      local tag = r and (r.recordType or r.__tag) or ''
+      S.objects[key] = { id = lid, count = n or 1, loose = true, enabled = true, tag = tag, model = r and r.model or nil, script = r and r.mwscript or nil }
       return handle(key)
     end,
-    getObjectByFormId = function() return nil end,
+    getObjectByFormId = function(id) return objectByFormId(id) end,
     getGameTime = function() return packages['openmw.core'](inst).getGameTime() end,
     getSimulationTime = function() return S.sim end,
-    getGameTimeScale = function() return 30 end,
-    setGameTimeScale = function() end,
-    setSimulationTimeScale = function() end,
-    isWorldPaused = function() return false end,
-    pause = function() end, unpause = function() end,
+    getGameTimeScale = function() return S.gameScale end,
+    -- The ratio of game time to simulation time (the game's `timescale`): game timers waiting
+    -- are kept at the time they were due in game time.
+    setGameTimeScale = function(r)
+      r = tonumber(r)
+      if not r or r < 0 then error('world.setGameTimeScale: a ratio of 0 or more', 2) end
+      for _, t in ipairs(timers) do
+        if t.game and S.gameScale > 0 and r > 0 then t.at = S.sim + (t.at - S.sim) * S.gameScale / r end
+      end
+      S.gameScale = r
+    end,
+    getSimulationTimeScale = function() return S.simScale end,
+    -- Simulation time runs this many times real time from the next frame (dt, timers, onUpdate).
+    setSimulationTimeScale = function(r)
+      r = tonumber(r)
+      if not r or r < 0 then error('world.setSimulationTimeScale: a scale of 0 or more', 2) end
+      S.simScale = r
+    end,
+    -- Paused while any tag is: simulation time and onUpdate stop, player scripts' onFrame and
+    -- real-time timers go on (OpenMW's `LuaManager::mPausedTags`).
+    isWorldPaused = function() return next(S.paused) ~= nil end,
+    pause = function(tag) S.paused[tostring(tag or '')] = true end,
+    unpause = function(tag) S.paused[tostring(tag or '')] = nil end,
+    getPausedTags = function() local t = {} for k in pairs(S.paused) do t[k] = k end return t end,
+    -- Game time forward by hours: the clock (the page's hour), the days, and the game timers
+    -- waiting. Regeneration and the like are not run, as OpenMW's.
+    advanceTime = function(hours)
+      hours = tonumber(hours)
+      if not hours or hours < 0 then error('world.advanceTime: hours, 0 or more', 2) end
+      local h = S.hour + hours
+      local days = floor(h / 24)
+      S.hour = h - days * 24
+      local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+      for _ = 1, days do
+        S.day = S.day + 1
+        if S.day > DAYS[S.month] then S.day, S.month = 1, S.month + 1 if S.month > 12 then S.month, S.year = 1, S.year + 1 end end
+      end
+      local back = S.gameScale > 0 and hours * 3600 / S.gameScale or 0
+      for _, t in ipairs(timers) do if t.game then t.at = t.at - back end end
+      emit({ k = 'hour', v = S.hour })
+    end,
+    -- A record of the scripts' own (OpenMW's `world.createRecord`): a draft's fields under a new id
+    -- (`generated:0x1`...), found by its type's `records` and `record` and placed by createObject.
+    createRecord = function(draft)
+      if type(draft) ~= 'table' or not rawget(draft, '__tag') then error('world.createRecord: a record draft (createRecordDraft) is needed', 2) end
+      S.createdN = (S.createdN or 0) + 1
+      local id = string.format('generated:0x%x', S.createdN)
+      local r = {}
+      for k, v in pairs(draft) do r[k] = v end
+      r.id = id
+      r.recordType = rawget(draft, '__tag')
+      r.__tag = nil
+      S.created[id] = r
+      return r
+    end,
+    -- Every placed object of a record (and the player for 'player'), in a world space if one is given.
+    getObjectsByRecordId = function(id, space)
+      local want, out = string.lower(tostring(id or '')), {}
+      if want == 'player' then return { handle('player') } end
+      local sp = space and string.lower(tostring(space)) or nil
+      for k, d in pairs(S.objects) do
+        if d.id and d.cell and string.lower(d.id) == want and not d.gone then
+          local c = d.cell
+          local ws = c and (c.ext ~= false and 'sys::default' or string.lower(c.name or '')) or nil
+          if not sp or ws == sp then out[#out + 1] = handle(k) end
+        end
+      end
+      table.sort(out, function(a, b) return tostring(keyOf(a)) < tostring(keyOf(b)) end)
+      return out
+    end,
+    -- Every object within range of a position (the player too).
+    getObjectsInRange = function(pos, range)
+      if type(pos) ~= 'table' then error('world.getObjectsInRange: a position', 2) end
+      local r2, out = (tonumber(range) or 0) ^ 2, {}
+      local function near(p) if not p then return false end local dx, dy, dz = p[1] - pos.x, p[2] - pos.y, p[3] - pos.z return dx * dx + dy * dy + dz * dz <= r2 end
+      for k, d in pairs(S.objects) do if not d.gone and d.cell and near(d.pos) then out[#out + 1] = handle(k) end end
+      table.sort(out, function(a, b) return tostring(keyOf(a)) < tostring(keyOf(b)) end)
+      if near(S.player.pos) then table.insert(out, 1, handle('player')) end
+      return out
+    end,
     -- A model drawn once at a place (world.vfx.spawn), by the page as addVfx's are.
     vfx = { spawn = function(model, pos, opt)
       if type(model) ~= 'string' or model == '' then error('world.vfx.spawn: a model path', 2) end
@@ -1663,6 +2072,8 @@ packages['openmw.self'] = function(inst)
   S.controls[inst.key] = S.controls[inst.key] or { movement = 0, sideMovement = 0, yawChange = 0, pitchChange = 0, run = false, jump = false, sneak = false, use = 0 }
   local s = setmetatable({ controls = S.controls[inst.key],
     object = o, ATTACK_TYPE = { NoAttack = 0, Any = 1, Chop = 2, Slash = 3, Thrust = 4 },
+    -- Whether the engine processes it: an object of the scene that is there and enabled.
+    isActive = function() local d = obj_of(inst.key) return d ~= nil and not d.gone and d.enabled ~= false end,
     enableAI = function(_, on)
       local off = on == false
       if (S.aiOff[inst.key] or false) ~= off then S.aiOff[inst.key] = off emit({ k = 'aiEnable', key = inst.key, on = not off }) end
@@ -1674,6 +2085,15 @@ packages['openmw.self'] = function(inst)
   })
   rawset(s, '__key', inst.key)
   return s
+end
+-- An object by its form id: the preview's object ids (`object.id`) are the scene's keys, so an
+-- id a script read from an object finds it again; nil for one not in the scene.
+objectByFormId = function(id)
+  local k = tostring(id or '')
+  if k == 'player' then return handle('player') end
+  local d = S.objects[k]
+  if not d or d.gone then return nil end
+  return handle(k)
 end
 -- nearby.castRay: the scene's collision shapes and the land; `ignore` an object (or a list).
 local function castRay(from, to, opt)
@@ -1696,6 +2116,7 @@ packages['openmw.nearby'] = function(inst)
     -- The async one answers at once: the preview's ray is the same cast.
     asyncCastRenderingRay = function(cb, from, to, opt) local r = castRay(from, to, opt) if type(cb) == 'function' then cb(r) elseif type(cb) == 'table' and cb.fn then cb.fn(r) end end,
     castNavigationRay = function(from, to) return to end,
+    getObjectByFormId = function(id) return objectByFormId(id) end,
     findNearestNavMeshPosition = function(p) return p end,
     findRandomPointAroundCircle = function(p, r) local a, d = math.random() * 2 * math.pi, math.random() * (r or 0) return v3(p.x + d * math.cos(a), p.y + d * math.sin(a), p.z) end,
     players = { handle('player') },
@@ -1987,7 +2408,36 @@ packages['openmw.ui'] = function(inst)
   local any = setmetatable({}, { __index = function(_, k) return k end })
   return {
     showMessage = function(t) emit({ k = 'msg', text = tostring(t) }) end,
-    getCursorPosition = function() return util.vector2(0, 0) end, setCursorPosition = function() end, setCursorVisible = function() end,
+    -- The cursor as a script sets it (the page's own pointer is not changed): its position,
+    -- whether it shows, its mode and its picture (`ui.cursor` makes one).
+    getCursorPosition = function() return S.cursorPos or util.vector2(0, 0) end,
+    setCursorPosition = function(p) S.cursorPos = p end,
+    getCursorVisible = function() return S.cursorVisible ~= false end,
+    setCursorVisible = function(v) S.cursorVisible = v ~= false end,
+    getCursorMode = function() return S.cursorMode or 0 end,
+    setCursorMode = function(m) S.cursorMode = m end,
+    cursor = function(opt)
+      if type(opt) ~= 'table' or type(opt.path) ~= 'string' then error('ui.cursor: options with a path', 2) end
+      return { path = opt.path, hotspot = opt.hotspot or util.vector2(0, 0), size = opt.size or util.vector2(32, 32), rotation = tonumber(opt.rotation) or 0 }
+    end,
+    getCursor = function() return S.cursor end,
+    setCursor = function(c) S.cursor = c end,
+    -- The elements made and not destroyed, in the order they were made.
+    getElements = function()
+      local ids, out = {}, {}
+      for id in pairs(uiElements) do ids[#ids + 1] = id end
+      table.sort(ids)
+      for i, id in ipairs(ids) do out[i] = uiElements[id] end
+      return out
+    end,
+    -- A page of the game's script settings (`I.Settings` registers its own): kept by key for
+    -- the scripts; the Scripts panel's settings list draws from the storage groups.
+    registerSettingsPage = function(page)
+      if type(page) ~= 'table' or page.key == nil then error('ui.registerSettingsPage: a page with a key', 2) end
+      S.settingsPages = S.settingsPages or {}
+      S.settingsPages[tostring(page.key)] = page
+    end,
+    removeSettingsPage = function(page) if S.settingsPages and type(page) == 'table' then S.settingsPages[tostring(page.key)] = nil end end,
     -- The console (OpenMW's console/*.lua): its lines go to the Scripts panel's console, which
     -- sends what is typed there back as onConsoleCommand with this mode and selected object.
     printToConsole = function(t, c)
@@ -2058,6 +2508,17 @@ packages['openmw.camera'] = function(inst)
     getMode = function() return C.mode end, getQueuedMode = function() return nil end,
     setMode = function(m, force) m = tonumber(m) if m and m ~= C.mode then C.mode = m said('setMode') end end,
     getPosition = function() return C.static or eye() end, getTrackedPosition = eye,
+    -- World to view, as OSG's view matrix: x to the right, y up, the view looking down -z, from
+    -- the camera's position along where the page's camera looks.
+    getViewTransform = function()
+      local f = forward()
+      local y = S.player.yaw or 0
+      local r = v3(math.cos(y), -math.sin(y), 0)
+      local u = r:cross(f)
+      local m = { r.x, r.y, r.z, u.x, u.y, u.z, -f.x, -f.y, -f.z }
+      local p = C.static or eye()
+      return setmetatable({ m = m, o = v3(-(m[1] * p.x + m[2] * p.y + m[3] * p.z), -(m[4] * p.x + m[5] * p.y + m[6] * p.z), -(m[7] * p.x + m[8] * p.y + m[9] * p.z)) }, T)
+    end,
     getYaw = function() return S.player.yaw or 0 end, getPitch = function() return S.player.pitch or 0 end, getRoll = function() return C.roll end,
     setYaw = function(v) num(v, 'setYaw') said('setYaw') end, setPitch = function(v) num(v, 'setPitch') said('setPitch') end,
     setRoll = function(v) C.roll = num(v, 'setRoll') said('setRoll') end,
@@ -2612,11 +3073,227 @@ local function mwse_enum(name)
     rawset(t, k, mwse_num[key]) return mwse_num[key]
   end })
 end
+-- MWSE's objects, inventories, mobiles and cells over the scene (TODO's Lua API, 2026-12-19).
+-- `MW`: one table, so the prelude's locals stay under Lua's 200.
+local MW = { refs = nil, combat = {}, made = 0 }
 local function mwse_cellOf(c)
   if not c then return nil end
   local ext = c.ext ~= false
-  return mwse_partial('tes3cell', { id = ext and (c.name ~= '' and c.name or 'Wilderness') or (c.name or ''), name = c.name or '', isInterior = not ext,
-    isOrBehavesAsExterior = ext, gridX = c.gx or 0, gridY = c.gy or 0 })
+  local key = ext and ('#' .. (c.gx or 0) .. ',' .. (c.gy or 0)) or string.lower(c.name or '')
+  local cell = { id = ext and (c.name ~= '' and c.name or 'Wilderness') or (c.name or ''), name = c.name or '', isInterior = not ext,
+    isOrBehavesAsExterior = ext, gridX = c.gx or 0, gridY = c.gy or 0, region = (c.region and c.region ~= '') and MW.object(c.region) or nil }
+  -- The cell's references (its placed objects that are there), of an object type or a list of
+  -- them when one is given, as MWSE's `cell:iterateReferences(filter)`.
+  cell.iterateReferences = function(_, filter)
+    local want
+    if type(filter) == 'number' then want = { [filter] = true } elseif type(filter) == 'table' then want = {} for _, f in ipairs(filter) do want[f] = true end end
+    local keys = {}
+    for k, d in pairs(S.objects) do
+      local dc = d.cell
+      if dc and not d.gone and ((ext and dc.ext ~= false and dc.gx == c.gx and dc.gy == c.gy) or (not ext and dc.ext == false and string.lower(dc.name or '') == key)) then
+        if not want or want[MW.tagNum(d.tag or '')] then keys[#keys + 1] = k end
+      end
+    end
+    table.sort(keys)
+    local i = 0
+    return function() i = i + 1 local k = keys[i] if k then return MW.ref(k) end end
+  end
+  return mwse_partial('tes3cell', cell)
+end
+do
+  -- A record's tag as MWSE's `objectType` (the four letters as a little-endian number).
+  function MW.tagNum(t) local n = 0 for i = #t, 1, -1 do n = n * 256 + string.byte(t, i) end return n end
+  local CLASS = { NPC_ = 'tes3npc', CREA = 'tes3creature', WEAP = 'tes3weapon', ARMO = 'tes3armor', CLOT = 'tes3clothing', MISC = 'tes3misc',
+    BOOK = 'tes3book', ALCH = 'tes3alchemy', INGR = 'tes3ingredient', LIGH = 'tes3light', APPA = 'tes3apparatus', LOCK = 'tes3lockpick',
+    PROB = 'tes3probe', REPA = 'tes3repairTool', CONT = 'tes3container', DOOR = 'tes3door', ACTI = 'tes3activator', STAT = 'tes3static',
+    BODY = 'tes3bodyPart', LEVC = 'tes3leveledCreature', LEVI = 'tes3leveledItem', SPEL = 'tes3spell', ENCH = 'tes3enchantment',
+    CLAS = 'tes3class', FACT = 'tes3faction', RACE = 'tes3race', BSGN = 'tes3birthsign', SOUN = 'tes3sound', REGN = 'tes3region',
+    SCPT = 'tes3script', GLOB = 'tes3globalVariable' }
+  local function strip(p, dir) if type(p) ~= 'string' or p == '' then return p end return (p:gsub('^' .. dir .. '/', '')) end
+  -- MWSE's names for what OpenMW's records call otherwise; links to other objects are objects.
+  local LINKS = { race = 'race', class = 'class', faction = 'primaryFaction', enchantment = 'enchant', leveledList = false }
+  local cache = {}
+  -- Any object of the load order by id (`luarec`), as MWSE's tes3.getObject gives it: the
+  -- record's fields, MWSE's names for them, its `objectType`, and its links as objects.
+  function MW.object(id)
+    if type(id) == 'table' then return id end
+    if type(id) ~= 'string' or id == '' then return nil end
+    local lid = string.lower(id)
+    local c = cache[lid]
+    if c ~= nil then return c or nil end
+    local r = hostRecord('', lid)
+    if not r then cache[lid] = false return nil end
+    local tag = r.recordType or ''
+    local o = {}
+    for k, v in pairs(r) do o[k] = v end
+    o.id, o.objectType = r.id or lid, MW.tagNum(tag)
+    o.mesh, o.icon = strip(r.model, 'meshes'), strip(r.icon, 'icons')
+    o.script = r.mwscript and mwse_partial('tes3script', { id = r.mwscript }) or nil
+    o.mwscript, o.model = nil, nil
+    if tag == 'NPC_' then o.female = r.isMale == false o.disposition = r.baseDisposition o.barterGold = r.baseGold o.factionRank = r.primaryFactionRank end
+    if tag == 'CREA' then o.soul = r.soulValue o.barterGold = r.baseGold end
+    if tag == 'CONT' then o.capacity = r.weight o.organic = r.isOrganic o.respawns = r.isRespawning end
+    if tag == 'LEVC' or tag == 'LEVI' then
+      o.chanceForNothing = floor((tonumber(r.chanceNone) or 0) * 100 + 0.5)
+      o.list = {}
+      for i, e in ipairs(r.creatures or r.items or {}) do
+        o.list[i] = { levelRequired = e.level, object = setmetatable({}, { __index = function(_, k) local x = MW.object(e.id) return x and x[k] end }) }
+      end
+      o.count = #o.list
+    end
+    if tag == 'SOUN' then o.filename = strip(r.fileName, 'sound') o.volume = floor((tonumber(r.volume) or 0) * 255 + 0.5) end
+    local links = {}
+    for mw, f in pairs(LINKS) do if f and type(r[f]) == 'string' then links[mw] = r[f] o[mw] = nil end end
+    if tag ~= 'NPC_' then links.faction = nil end
+    local obj = setmetatable(o, { __index = function(_, k) local l = links[k] if l then return MW.object(l) end end })
+    obj = mwse_partial(CLASS[tag] or 'tes3object', obj)
+    cache[lid] = obj
+    return obj
+  end
+  -- What a reference carries (the scene's inventory: the record's, as the page keeps it, and what
+  -- scripts gave or took), as MWSE's tes3inventory: stacks of {object, count}.
+  local Inv = {}
+  Inv.__index = Inv
+  function Inv:contains(item) return self:count(item) > 0 end
+  function Inv:count(item) local a = S.actors[self.__key] local id = string.lower(type(item) == 'table' and item.id or tostring(item or '')) return a and a.items and a.items[id] or 0 end
+  function Inv:findItemStack(item) local n = self:count(item) if n == 0 then return nil end return { object = MW.object(type(item) == 'table' and item.id or item), count = n } end
+  function MW.inventory(key)
+    local a = S.actors[key]
+    local inv = setmetatable({ __key = key }, Inv)
+    local ids = {}
+    for id, n in pairs(a and a.items or {}) do if n ~= 0 then ids[#ids + 1] = id end end
+    table.sort(ids)
+    for i, id in ipairs(ids) do
+      local stack = { count = a.items[id] }
+      stack.object = MW.object(id) or { id = id, name = id }
+      inv[i] = stack
+    end
+    return inv
+  end
+  -- Items given or taken (tes3.addItem, removeItem), as OpenMW's moveInto does: the page's count too.
+  function MW.give(key, item, n)
+    local id = string.lower(type(item) == 'table' and item.id or tostring(item or ''))
+    if id == '' or n == 0 then return 0 end
+    local a = S.actors[key] or { hp = 100, mp = 100, fp = 100, max = { 100, 100, 100 }, items = {} }
+    S.actors[key] = a
+    a.items = a.items or {}
+    local had = a.items[id] or 0
+    if n < 0 then n = -math.min(had, -n) end
+    if n == 0 then return 0 end
+    a.items[id] = had + n
+    if a.items[id] == 0 then a.items[id] = nil end
+    emit({ k = 'inv', key = key, id = id, n = n })
+    return math.abs(n)
+  end
+  -- A statistic (tes3statistic): base, current and normalized; a change goes to the page where it
+  -- has it (health, magicka, fatigue).
+  local DYN = { health = 1, magicka = 2, fatigue = 3 }
+  local ATTR = { 'strength', 'intelligence', 'willpower', 'agility', 'speed', 'endurance', 'personality', 'luck' }
+  -- MWSE's skill names, in the game's order (tes3.skill).
+  local SKILL = { 'block', 'armorer', 'mediumArmor', 'heavyArmor', 'bluntWeapon', 'longBlade', 'axe', 'spear', 'athletics', 'enchant',
+    'destruction', 'alteration', 'illusion', 'conjuration', 'mysticism', 'restoration', 'alchemy', 'unarmored', 'security', 'sneak',
+    'acrobatics', 'lightArmor', 'shortBlade', 'marksman', 'mercantile', 'speechcraft', 'handToHand' }
+  MW.ATTR, MW.SKILL = ATTR, SKILL
+  function MW.stat(key, name)
+    local a = S.actors[key] or { hp = 100, mp = 100, fp = 100, max = { 100, 100, 100 }, items = {} }
+    S.actors[key] = a
+    local i = DYN[name]
+    local function get(f)
+      if i then
+        local cur = ({ a.hp, a.mp, a.fp })[i] or 0
+        local base = (a.max or {})[i] or cur
+        if f == 'current' then return cur elseif f == 'base' then return base elseif f == 'normalized' then return base > 0 and cur / base or 0 end
+        return nil
+      end
+      a.stats = a.stats or {}
+      local s = a.stats[name]
+      local def = (name == 'level') and 1 or (DYN[name] and 100) or ((function() for _, n in ipairs(ATTR) do if n == name then return 50 end end return 30 end)())
+      if f == 'current' then return s and s.current or def elseif f == 'base' then return s and s.base or def elseif f == 'normalized' then local b = s and s.base or def return b > 0 and (s and s.current or def) / b or 0 end
+    end
+    local function set(f, v)
+      v = tonumber(v) or 0
+      if i then
+        local field = ({ 'hp', 'mp', 'fp' })[i]
+        if f == 'current' then a[field] = v emit({ k = 'dyn', key = key, which = i - 1, cur = v })
+        elseif f == 'base' then a.max = a.max or {} a.max[i] = v emit({ k = 'dyn', key = key, which = i - 1, base = v }) end
+        return
+      end
+      a.stats = a.stats or {}
+      local s = a.stats[name] or { base = get('base'), current = get('current') }
+      a.stats[name] = s
+      if f == 'current' then s.current = v elseif f == 'base' then s.base = v end
+    end
+    return mwse_partial('tes3statistic', setmetatable({}, { __index = function(_, f) return get(f) end, __newindex = function(_, f, v) set(f, v) end }))
+  end
+  -- A mobile (tes3mobileNPC, tes3mobileCreature, tes3mobilePlayer) over the scene's actor.
+  local mobiles = {}
+  function MW.mobile(key)
+    local m = mobiles[key]
+    if m then return m end
+    local d = obj_of(key)
+    local tag = key == 'player' and 'PLAYER' or (d and d.tag)
+    if tag ~= 'NPC_' and tag ~= 'CREA' and tag ~= 'PLAYER' then return nil end
+    local class = tag == 'CREA' and 'tes3mobileCreature' or tag == 'NPC_' and 'tes3mobileNPC' or 'tes3mobilePlayer'
+    local stats = {}
+    local function st(n) local s = stats[n] if not s then s = MW.stat(key, n) stats[n] = s end return s end
+    local named = {}
+    for _, n in ipairs({ 'health', 'magicka', 'fatigue' }) do named[n] = true end
+    for _, n in ipairs(ATTR) do named[n] = true end
+    if tag ~= 'CREA' then for _, n in ipairs(SKILL) do named[n] = true end end
+    local t = {
+      actorType = tag == 'CREA' and 0 or tag == 'NPC_' and 1 or 2,
+      getSkillStatistic = function(_, i) local n = SKILL[(tonumber(i) or -1) + 1] return n and st(n) or nil end,
+      getSkillValue = function(_, i) local n = SKILL[(tonumber(i) or -1) + 1] return n and st(n).current or 0 end,
+      startCombat = function(_, target) local a = S.actors[key] if a then local r = type(target) == 'table' and (target.reference or target) or nil a.combat = type(r) == 'table' and rawget(r, '__key') or nil end end,
+      stopCombat = function() local a = S.actors[key] if a then a.combat = nil end end,
+    }
+    m = setmetatable(t, { __index = function(_, k)
+      if named[k] then return st(k) end
+      local a = S.actors[key] or {}
+      if k == 'reference' then return MW.ref(key) end
+      if k == 'object' then return MW.ref(key).object end
+      if k == 'position' then return MW.ref(key).position end
+      if k == 'cell' then return MW.ref(key).cell end
+      if k == 'isDead' then return a.dead == true end
+      if k == 'inCombat' then return a.combat ~= nil end
+      if k == 'health' then return st('health') end
+      if k == 'encumbrance' then
+        local w = 0
+        for id, n in pairs(a.items or {}) do local o = MW.object(id) w = w + (o and tonumber(o.weight) or 0) * n end
+        return mwse_partial('tes3statistic', { base = 0, current = w, normalized = 0 })
+      end
+      if k == 'attributes' then local l = {} for i, n in ipairs(ATTR) do l[i] = st(n) end return l end
+      if k == 'skills' then if tag == 'CREA' then return nil end local l = {} for i, n in ipairs(SKILL) do l[i] = st(n) end return l end
+      if k == 'level' then local o = MW.ref(key).object return o and tonumber(rawget(o, 'level')) or 1 end
+      if k == 'actionData' then return { target = a.combat and MW.mobile(a.combat) or nil } end
+    end })
+    m = mwse_partial(class, m)
+    mobiles[key] = m
+    return m
+  end
+  function MW.statChange(t, add)
+    if type(t) ~= 'table' then error('tes3.setStatistic: a table', 3) end
+    local ref = t.reference or (t.mobile and t.mobile.reference)
+    local key = type(ref) == 'table' and rawget(ref, '__key') or (ref ~= nil and MW.find(ref)) or nil
+    if not key then return end
+    local name = t.name or (t.attribute and ATTR[t.attribute + 1]) or (t.skill and SKILL[t.skill + 1])
+    if not name then error('tes3.setStatistic: a name, attribute or skill', 3) end
+    local s = MW.stat(key, name)
+    local function put(f, v) if v ~= nil then s[f] = (add and s[f] or 0) + v end end
+    if t.value ~= nil then put('base', t.value) put('current', t.value) end
+    put('base', t.base)
+    put('current', t.current)
+  end
+  -- The page's SDL scan codes as MWSE's DirectInput ones (tes3.scanCode).
+  MW.DIK = { [41] = 1, [30] = 2, [31] = 3, [32] = 4, [33] = 5, [34] = 6, [35] = 7, [36] = 8, [37] = 9, [38] = 10, [39] = 11, [45] = 12, [46] = 13,
+    [42] = 14, [43] = 15, [20] = 16, [26] = 17, [8] = 18, [21] = 19, [23] = 20, [28] = 21, [24] = 22, [12] = 23, [18] = 24, [19] = 25,
+    [47] = 26, [48] = 27, [40] = 28, [224] = 29, [4] = 30, [22] = 31, [7] = 32, [9] = 33, [10] = 34, [11] = 35, [13] = 36, [14] = 37,
+    [15] = 38, [51] = 39, [52] = 40, [53] = 41, [225] = 42, [49] = 43, [29] = 44, [27] = 45, [6] = 46, [25] = 47, [5] = 48, [17] = 49,
+    [16] = 50, [54] = 51, [55] = 52, [56] = 53, [229] = 54, [85] = 55, [226] = 56, [44] = 57, [57] = 58, [58] = 59, [59] = 60, [60] = 61,
+    [61] = 62, [62] = 63, [63] = 64, [64] = 65, [65] = 66, [66] = 67, [67] = 68, [83] = 69, [71] = 70, [95] = 71, [96] = 72, [97] = 73,
+    [86] = 74, [92] = 75, [93] = 76, [94] = 77, [87] = 78, [89] = 79, [90] = 80, [91] = 81, [98] = 82, [99] = 83, [68] = 87, [69] = 88,
+    [88] = 156, [228] = 157, [84] = 181, [70] = 183, [230] = 184, [72] = 197, [74] = 199, [82] = 200, [75] = 201, [80] = 203, [79] = 205,
+    [77] = 207, [81] = 208, [78] = 209, [73] = 210, [76] = 211, [227] = 219, [231] = 220, [101] = 221 }
 end
 local mwse_refs = {}
 local tes3_mobilePlayer   -- set below, once the player's reference can be made
@@ -2630,11 +3307,21 @@ local function mwse_ref(key)
     if k == 'position' then local p = d and d.pos or { 0, 0, 0 } return v3(p[1], p[2], p[3]) end
     if k == 'orientation' then local o = d and d.rot or { 0, 0, d and d.yaw or 0 } return v3(o[1] or 0, o[2] or 0, o[3] or 0) end
     if k == 'id' then return key == 'player' and 'PlayerSaveGame' or (d and d.id) or key end
-    if k == 'baseObject' or k == 'object' then local id = key == 'player' and 'player' or (d and d.id) or key return mwse_partial('tes3object', { id = id, name = id }) end
+    -- Its object from the load order (`MW.object`), with what this reference carries; a stand-in
+    -- with the id where the load order has none.
+    if k == 'baseObject' or k == 'object' then
+      local id = key == 'player' and 'player' or (d and d.id) or key
+      local o = MW.object(id)
+      if not o then o = mwse_partial('tes3object', { id = id, name = id }) end
+      if k == 'object' and (d and (d.tag == 'NPC_' or d.tag == 'CREA' or d.tag == 'CONT') or key == 'player') then
+        return setmetatable({ inventory = MW.inventory(key) }, { __index = o })
+      end
+      return o
+    end
     if k == 'cell' then return mwse_cellOf(d and d.cell or S.player.cell) end
     if k == 'disabled' then return d ~= nil and d.enabled == false end
     if k == 'scale' then return d and d.scale or 1 end
-    if k == 'mobile' then return key == 'player' and tes3_mobilePlayer or nil end
+    if k == 'mobile' then return key == 'player' and tes3_mobilePlayer or MW.mobile(key) end
     -- A reference's own Lua tables, as MWSE gives each (`data` is kept in the save; here, the run).
     if k == 'data' or k == 'tempData' then local t = {} rawset(_, k, t) return t end
     -- The calls MWSE documents for references (and what they inherit): typed, said once.
@@ -2650,20 +3337,18 @@ local function mwse_ref(key)
   mwse_refs[key] = r
   return r
 end
-tes3_mobilePlayer = setmetatable({}, { __index = function(_, k)
-  if k == 'reference' then return mwse_ref('player') end
-  if k == 'position' then return mwse_ref('player').position end
-  once('mwse:mobile.' .. tostring(k), 'skip', 'tes3.mobilePlayer.' .. tostring(k) .. ' is not run in the preview')
-  return nil
-end })
+MW.ref = mwse_ref
+-- tes3.mobilePlayer: the player's mobile (`MW.mobile`), made once MWSE's surface is read.
 local function mwse_keyOf(ref) return type(ref) == 'table' and rawget(ref, '__key') or nil end
-local function mwse_find(id)
+local mwse_find
+mwse_find = function(id)
   if type(id) == 'table' then return mwse_keyOf(id) end
   local want = string.lower(tostring(id or ''))
   if want == 'player' or want == 'playersavegame' then return 'player' end
   for k, d in pairs(S.objects) do if d.id and string.lower(d.id) == want then return k end end
   return nil
 end
+MW.find = mwse_find
 
 local function mwse_fire(name, e, filter)
   local list = mwse_ev[name]
@@ -2894,6 +3579,7 @@ local function mwse_logger_lib(inst)
 end
 
 local function mwse_env(inst, root)
+  tes3_mobilePlayer = tes3_mobilePlayer or MW.mobile('player')
   local env = sandbox(inst)
   for k, v in pairs(MWSE_TABLE) do env.table[k] = v end
   for k, v in pairs(MWSE_STRING) do env.string[k] = v end
@@ -3057,23 +3743,81 @@ local function mwse_env(inst, root)
     getPlayerRef = function() return mwse_ref('player') end,
     -- The old getters MWSE still answers (deprecated, but in use).
     getMobilePlayer = function() return tes3_mobilePlayer end,
-    isKeyDown = function() return false end,
+    -- A key held over the Preview, by MWSE's scan code (the page's SDL codes, `MW.DIK`).
+    isKeyDown = function(code) for sdl, dik in pairs(MW.DIK) do if dik == code and S.keysDown[sdl] then return true end end return false end,
     getPlayerCell = function() return mwse_cellOf(S.player.cell) end,
     getReference = function(id) local k = mwse_find(id) return k and mwse_ref(k) or nil end,
+    -- Any object of the load order (`MW.object`, `luarec`: every kind tes3.getObject answers for,
+    -- levelled lists, body parts and sounds too), with MWSE's names and its links as objects.
     getObject = function(id)
+      local o = MW.object(type(id) == 'table' and id.id or id)
+      if o then return o end
       local k = mwse_find(id)
-      if k then return mwse_ref(k).object end
-      -- Anything else of the load order (`luarec`), with MWSE's names for what they share.
-      local r = hostRecord('', tostring(id or ''))
-      if r then
-        local t = r.recordType or ''
-        local ot = 0
-        for i = #t, 1, -1 do ot = ot * 256 + string.byte(t, i) end
-        return mwse_partial('tes3object', { id = r.id, name = r.name, value = r.value, weight = r.weight, mesh = r.model,
-          icon = r.icon, script = r.mwscript, objectType = ot, enchantment = r.enchant, quality = r.quality,
-          level = r.level, race = r.race, class = r.class })
-      end
+      if k then return mwse_ref(k).baseObject end
       return nil
+    end,
+    -- A new reference of an object (MWSE's createReference): placed by the page, its scripts
+    -- attached, `referenceActivated` sent.
+    createReference = function(t)
+      if type(t) ~= 'table' or t.object == nil then error('tes3.createReference: a table with an object', 2) end
+      local o = MW.object(type(t.object) == 'table' and t.object.id or t.object)
+      local id = o and o.id or string.lower(type(t.object) == 'table' and tostring(t.object.id) or tostring(t.object))
+      local p = t.position or S.player.pos
+      local x, y, z = p.x or p[1] or 0, p.y or p[2] or 0, p.z or p[3] or 0
+      local r = t.orientation
+      local rot = r and { r.x or r[1] or 0, r.y or r[2] or 0, r.z or r[3] or 0 } or { 0, 0, 0 }
+      local c = t.cell
+      local cell
+      if type(c) == 'table' and c.isInterior then cell = { name = c.id, ext = false }
+      elseif type(c) == 'string' then cell = { name = c, ext = false }
+      else cell = { name = '', ext = true, gx = floor(x / 8192), gy = floor(y / 8192) } end
+      MW.made = MW.made + 1
+      local key = 'mwse:' .. MW.made
+      local tag = ''
+      if o then for k4, v in pairs({ NPC_ = 1, CREA = 1, WEAP = 1, ARMO = 1, CLOT = 1, MISC = 1, BOOK = 1, ALCH = 1, INGR = 1, LIGH = 1, APPA = 1, LOCK = 1, PROB = 1, REPA = 1, CONT = 1, DOOR = 1, ACTI = 1, STAT = 1 }) do if MW.tagNum(k4) == o.objectType and v then tag = k4 end end end
+      S.objects[key] = { id = id, tag = tag, pos = { x, y, z }, rot = rot, start = { x, y, z }, scale = tonumber(t.scale) or 1, enabled = true, cell = cell,
+        model = o and o.mesh and ('meshes/' .. string.lower(o.mesh)) or nil }
+      emit({ k = 'create', key = key, id = id, cell = cell.ext and '' or cell.name, pos = { x, y, z }, rz = rot[3] })
+      attach(key)
+      local ref = mwse_ref(key)
+      mwse_fire('referenceActivated', { reference = ref }, ref)
+      return ref
+    end,
+    -- A cell by id (interior, or an exterior's name), by grid, or by a position in the exterior.
+    getCell = function(t)
+      if type(t) ~= 'table' then return nil end
+      if t.id then
+        local want = string.lower(tostring(t.id))
+        local pc = S.player.cell
+        if pc and string.lower(pc.name or '') == want then return mwse_cellOf(pc) end
+        for _, d in pairs(S.objects) do local c = d.cell if c and string.lower(c.name or '') == want then return mwse_cellOf(c) end end
+        return mwse_cellOf({ name = tostring(t.id), ext = false })
+      end
+      local x, y = t.x, t.y
+      if t.position then local p = t.position x, y = floor((p.x or p[1] or 0) / 8192), floor((p.y or p[2] or 0) / 8192) end
+      if x == nil or y == nil then return nil end
+      return mwse_cellOf({ name = '', ext = true, gx = x, gy = y })
+    end,
+    -- What a reference carries, and items given or taken (the page's inventory too).
+    getItemCount = function(t) local k = type(t) == 'table' and mwse_find(t.reference) return k and MW.inventory(k):count(t.item) or 0 end,
+    addItem = function(t)
+      local k = type(t) == 'table' and mwse_find(t.reference)
+      if not k then return 0 end
+      return MW.give(k, t.item, math.max(0, floor(tonumber(t.count) or 1)))
+    end,
+    removeItem = function(t)
+      local k = type(t) == 'table' and mwse_find(t.reference)
+      if not k then return 0 end
+      return MW.give(k, t.item, -math.max(0, floor(tonumber(t.count) or 1)))
+    end,
+    -- A mobile's statistic set or changed by name, attribute or skill (tes3.attribute, tes3.skill).
+    setStatistic = function(t) MW.statChange(t, false) end,
+    modStatistic = function(t) MW.statChange(t, true) end,
+    findGlobal = function(id)
+      local g = S.globals[string.lower(tostring(id or ''))]
+      local o = MW.object(id)
+      if g and o then return setmetatable({ value = g.v }, { __index = o }) end
+      return o
     end,
     messageBox = function(m, ...)
       local text = m
@@ -3180,6 +3924,9 @@ local function mwse_start(list)
   -- their menu up in it, some their settings too). The menu is not drawn here.
   mwse_fire('modConfigReady', {})
   mwse_fire('loaded', { newGame = false, filename = 'preview', quickload = false })
+  -- The HUD's menu, which the game makes as a save loads (mods add to it from uiActivated).
+  local multi = mwse_partial('tes3uiElement', { name = 'MenuMulti', id = 0, visible = true })
+  mwse_fire('uiActivated', { element = multi, newlyCreated = true }, 'MenuMulti')
   local c = S.player.cell
   mwse_cell = mwse_cellKey(c)
   mwse_cellObj = mwse_cellOf(c)
@@ -3198,9 +3945,27 @@ local function mwse_step(dt)
     mwse_cellObj = mwse_cellOf(c)
     mwse_fire('cellChanged', { cell = mwse_cellObj, previousCell = prev })
   end
+  -- An actor's fight begun or ended (the page's AI, or a script's): combatStarted, combatStopped.
+  for k, a in pairs(S.actors) do
+    local now, was = a.combat, MW.combat[k]
+    if now ~= was then
+      MW.combat[k] = now
+      if was ~= nil then mwse_fire('combatStopped', { actor = MW.mobile(k) }) end
+      if now ~= nil then mwse_fire('combatStarted', { actor = MW.mobile(k), target = MW.mobile(now) }) end
+    end
+  end
   mwse_fire('enterFrame', { delta = dt, menuMode = false, timestamp = (S.day or 1) * 24 + (S.hour or 0) })
   mwse_fire('simulate', { delta = dt, menuMode = false, timestamp = (S.day or 1) * 24 + (S.hour or 0) })
   mwse_timers_step(dt)
+end
+-- A key pressed or let go over the Preview: `keyDown` or `keyUp` (filtered by its scan code) and `key`.
+function MW.key(e, down)
+  if #mwse_on == 0 then return end
+  local code = MW.DIK[e.code]
+  if not code then return end
+  local ev = { keyCode = code, isShiftDown = e.shift == true, isControlDown = e.ctrl == true, isAltDown = e.alt == true, isSuperDown = false }
+  mwse_fire(down and 'keyDown' or 'keyUp', ev, code)
+  mwse_fire('key', { keyCode = code, pressed = down, isShiftDown = ev.isShiftDown, isControlDown = ev.isControlDown, isAltDown = ev.isAltDown, isSuperDown = false }, code)
 end
 local function mwse_activate(key, by)
   if #mwse_on == 0 then return false end
@@ -3250,6 +4015,8 @@ function __wg_start(arg)
     if S.contentIndex[k] == nil then S.contentIndex[k] = i end
   end
   S.apiRevision = a.apiRevision
+  -- settings.cfg's `[Game] difficulty` (core.getGameDifficulty); OpenMW's default is 0.
+  S.difficulty = tonumber(a.difficulty) or 0
   S.gmst = a.gmst or {}
   S.gmstText = a.gmstText or {}
   -- The settings the player saved in OpenMW (`luafiles::storage_json`), before any script: the
@@ -3273,6 +4040,7 @@ function __wg_start(arg)
       if i then i.dead = true end
     end
   end
+  S.gameStarted = true
   for _, r in ipairs(registered) do
     if has(r.flags, 'GLOBAL') then instantiate(r.path, nil, 'global') end
   end
@@ -3300,7 +4068,13 @@ function __wg_merge(a)
   if a.player then for f, v in pairs(a.player) do S.player[f] = v end end
   for _, f in ipairs({ 'hour', 'day', 'month', 'year', 'weather', 'musicPlaying', 'real' }) do if a[f] ~= nil then S[f] = a[f] end end
   for k, g in pairs(a.globals or {}) do S.globals[k] = g end
-  for k, x in pairs(a.actors or {}) do S.actors[k] = x end
+  -- An actor as the page has it now, keeping what only the scripts keep (its factions, base
+  -- disposition, werewolf state and the stats MWSE's mobiles set).
+  for k, x in pairs(a.actors or {}) do
+    local was = S.actors[k]
+    if was then for _, f in ipairs({ 'factions', 'disp', 'werewolf', 'stats' }) do if x[f] == nil then x[f] = was[f] end end end
+    S.actors[k] = x
+  end
   if a.sounds then S.sounds = {} for _, s in ipairs(a.sounds) do S.sounds[s] = true end end
   for k, m in pairs(a.mwlocals or {}) do S.mwlocals[k] = m end
   for k, v in pairs(a.journal or {}) do S.journal[k] = v end
@@ -3315,8 +4089,14 @@ function __wg_step(arg)
   __wg_merge(a)
   for k in pairs(a.objects or {}) do if S.objects[k] then attach(k) end end
   local dt = a.dt or 0
-  S.sim = S.sim + dt
-  S.dt = dt
+  -- Real time always runs (the page's clock when it sends one); simulation time at the scale a
+  -- global script set, and not at all while the world is paused (world.pause).
+  local paused = next(S.paused) ~= nil
+  local sdt = paused and 0 or dt * S.simScale
+  if a.real == nil then S.real = S.real + dt end
+  S.rdt = dt
+  S.sim = S.sim + sdt
+  S.dt = sdt
   for _, e in ipairs(a.activations or {}) do if not mwse_activate(e.key, e.by) then activate(e.key, e.by) end end
   if a.screen then S.screen = a.screen end
   for _, e in ipairs(a.ui or {}) do __wg_ui_event(e.id, e.path, e.event, e.x, e.y, e.text) end
@@ -3326,6 +4106,7 @@ function __wg_step(arg)
   for _, e in ipairs(a.keys or {}) do
     INPUT.events = INPUT.events + 1
     S.keysDown[e.code] = e.down and true or nil
+    MW.key(e, e.down == true)
     local key = { code = e.code, symbol = e.symbol or '', withShift = e.shift == true, withCtrl = e.ctrl == true, withAlt = e.alt == true, withSuper = false }
     local action = e.down and INPUT.keyAction[e.code]
     for _, i in ipairs(scripts) do
@@ -3365,13 +4146,13 @@ function __wg_step(arg)
   for _, e in ipairs(g) do deliver(globals, e[1], e[2]) end
   for _, e in ipairs(l) do deliver(byKey[e[1]] or {}, e[2], e[3]) end
   local due = {}
-  for n = #timers, 1, -1 do if timers[n].at <= S.sim then due[#due + 1] = timers[n] table.remove(timers, n) end end
+  for n = #timers, 1, -1 do if timers[n].at <= (timers[n].real and S.real or S.sim) then due[#due + 1] = timers[n] table.remove(timers, n) end end
   for n = #due, 1, -1 do local t = due[n] call(t.inst, type(t.cb) == 'table' and (named[t.inst.path .. '|' .. t.cb.name] or t.cb.fn) or t.cb, t.arg) end
   -- The input actions' values for this frame (OpenMW's bindings), before the player scripts read them.
   INPUT.frame(dt)
   for _, i in ipairs(scripts) do
     if not i.dead then
-      call(i, i.handlers.onUpdate, dt)
+      if not paused then call(i, i.handlers.onUpdate, sdt) end
       if i.ctx == 'player' then call(i, i.handlers.onFrame, dt) end
     end
   end

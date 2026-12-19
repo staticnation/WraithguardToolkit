@@ -215,7 +215,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
             Reply::Raw("null".into())
         }
         // Text, not JSON: the caller wants the file's bytes.
-        "texture_data" => Reply::Bytes(t::texture_data(s(a, "path"), Some(b(a, "bc")), a.get("maxSize").and_then(|v| v.as_i64()).map(|v| v.max(0) as u32), Some(strs(a, "bcx")), st())?.0),
+        "texture_data" => Reply::Bytes(t::texture_data(s(a, "path"), Some(b(a, "bc")), a.get("maxSize").and_then(|v| v.as_i64()).map(|v| v.max(0) as u32), Some(strs(a, "bcx")), a.get("icons").and_then(|v| v.as_str()).map(str::to_string), st())?.0),
         "assets_bundle" => Reply::Bytes(t::assets_bundle(strs(a, "meshes"), strs(a, "have"), Some(b(a, "bc")), a.get("maxSize").and_then(|v| v.as_i64()).map(|v| v.max(0) as u32), Some(strs(a, "bcx")), Some(strs(a, "maps")), bools(a, "still"), st())?.0),
         // Spelled by hand here, as every argument in this file is; renaming one is a
         // two-file edit and the symptom of forgetting is the engine insisting a value is

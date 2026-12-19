@@ -1,0 +1,78 @@
+diff --git a/crates/gardenfell-nif/src/nif.rs b/crates/gardenfell-nif/src/nif.rs
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -1328,6 +1328,20 @@
+     })
+ }
+ 
++/// Patch 0040: every node's place in the same depth-first walk as [`sort_adjust_map`]
++/// (children in file order), whatever its sorting rule. A NoSorter shape is drawn at once
++/// where the walk reaches it (Morrowind.exe's accumulator refuses it; Wraithguard
++/// `cs-ghidra/r28.md` 2, `r37.md` 4), so the renderer needs its tree order too, not only
++/// the order of a shape under an off or subsort node.
++fn tree_order_map(rec: &Records) -> std::collections::HashMap<i32, u32> {
++    // Every node under a rule of its own: `sort_rules` then records each one, and its
++    // counter is the same whatever the rules are.
++    sort_rules(rec.root, |idx| rec.nodes.get(idx as usize).and_then(|n| n.as_ref()).map(|n| (1, n.children.clone())))
++        .into_iter()
++        .map(|(idx, (_, _, order))| (idx, order))
++        .collect()
++}
++
+ /// The walk behind [`sort_adjust_map`], over `node(idx) -> (sort mode, children)`.
+ fn sort_rules(root: i32, node: impl Fn(i32) -> Option<(i32, Vec<i32>)>) -> std::collections::HashMap<i32, (u8, u32, u32)> {
+     let mut out = std::collections::HashMap::new();
+@@ -2451,7 +2465,8 @@
+     /// cs-ghidra r26): 0 the ordinary rule (no such node, or mode 0 inherit); 1 off, the
+     /// node's subtree drawn at once in tree order, unsorted; 2 subsort, the subtree sorted
+     /// among itself, as one unit. `sort_group` is that node's index (`u32::MAX` for none),
+-    /// and `sort_order` the shape's place in a depth-first walk, for mode 1's tree order.
++    /// and `sort_order` the shape's place in a depth-first walk, for mode 1's tree order
++    /// (patch 0040: on every shape, for a NoSorter shape's tree order too).
+     pub sort_mode: u8,
+     pub sort_group: u32,
+     pub sort_order: u32,
+@@ -2841,6 +2856,7 @@
+     };
+ 
+     let sort_of = sort_adjust_map(rec);
++    let tree_of = tree_order_map(rec);
+     let mut out: Vec<DrawPart> = Vec::new();
+     // Each entry carries the properties inherited from above it, the UV animation, which
+     // branch of a day/night switch it is under (round 17x; 0 for none), and (round 17y)
+@@ -3030,6 +3046,8 @@
+                 part.sort_mode = mode;
+                 part.sort_group = group;
+                 part.sort_order = order;
++            } else if let Some(&order) = tree_of.get(&idx) {
++                part.sort_order = order;
+             }
+             let mut base_uv_set = 0u32;
+             let mut bump_seen = false;
+@@ -4085,6 +4103,26 @@
+         assert!(!m.contains_key(&0) && !m.contains_key(&2), "no rule above them");
+         assert!(!m.contains_key(&8), "Grouped (64) is not one the game handles: inherit");
+     }
++
++    #[test]
++    fn every_node_has_its_tree_order() {
++        // Patch 0040: the same counter as the rules', for every node, ruled or not.
++        let tree = |i: i32| -> Option<(i32, Vec<i32>)> {
++            Some(match i {
++                0 => (0, vec![1, 2]),
++                1 => (1, vec![3]),
++                2 => (0, vec![4]),
++                3 | 4 => (0, vec![]),
++                _ => return None,
++            })
++        };
++        let ruled = sort_rules(0, tree);
++        let all: std::collections::HashMap<i32, u32> =
++            sort_rules(0, |i| tree(i).map(|(_, c)| (1, c))).into_iter().map(|(k, (_, _, o))| (k, o)).collect();
++        assert_eq!(all.len(), 5);
++        assert_eq!(all[&3], ruled[&3].2, "a ruled node keeps its order");
++        assert!(all[&0] < all[&1] && all[&1] < all[&3] && all[&3] < all[&2] && all[&2] < all[&4], "depth first, children in file order");
++    }
+ }
+ 
+ #[cfg(test)]

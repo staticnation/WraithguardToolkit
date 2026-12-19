@@ -360,7 +360,8 @@ Static ran the 5.0.7 server against a copy of `tests/fixture` with a small stdio
 - **Still not run against a confirmed write:** `merge_to_master`, `merge_objects`, `merge_lands`,
   `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task` on a live task,
   `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
-  tools on real data (the fixture's DDS and NIF files are placeholders). `tests/stdio.rs` covers
+  tools on real data (the fixture's DDS and NIF files were placeholders then; its cup is a real
+  tiny NIF and DDS now). `tests/stdio.rs` covers
   most of these on its own fixtures; Static's run did not. Also unchecked: what the patch writes for
   a `take_version` entry (`pending_edits` shows `data.value: null`).
 
@@ -400,6 +401,21 @@ Static ran the 5.0.7 server against a copy of `tests/fixture` with a small stdio
   When the program hosts the server (the merge-back), it passes its own transport in place of
   `Net`.
 
+- G-19: tools that put the others together (Static: "QoL tools"), in `mcp/src/qol.rs`, all
+  read-only. `setup_health` runs the masters, the sort and its warning rules, the lint, record and
+  loose-file conflicts, backups and the Editor's queue, and ranks what they found in one list
+  (errors, then warnings, then the rest; a check that cannot run is named, never dropped).
+  `compile_script` is Script Edit's check (`editScript`, `editResult`): the program's compiler and
+  its notes, by line, for a script or a response's result, on text the model gives, queuing
+  nothing. `search_dialogue` walks the topics as the Editor shows them (`editTopics`, `editTopic`)
+  and writes each match's conditions with the dialogue map's own wording
+  (`dialogue_graph::describe_filter`). `take_snapshot` keeps a load order (beside the journal or the
+  scan cache, else in memory; never in the setup) and `compare_snapshots` gives what was added,
+  removed and moved (the fewest moves, by a longest-increasing-subsequence) and which plugins were
+  written since; a cfg backup from `list_backups` can stand for the before. `unused_records` asks the
+  Use Report's index (the program's, beside the journal) with one new query,
+  `editcore::cache::Cache::unused`, after indexing what it lacks.
+
 ## Windows and CI notes (2026-12-18)
 
 The release workflow runs the server's tests on Windows (`build-app.yml`), where the first run found
@@ -438,6 +454,33 @@ The server has proved itself on its own; where it lives from here is Static's ca
    (TODO, "Reachable from the GUI"). To make 2 or 3 cheap whichever is chosen, the crate can become
    a library (`lib.rs` with the engine, the tools and both transports) that a binary, the CLI or the
    program each start.
+
+**Decided (Static, 2026-12-18 and -19): 4.** "Build it", with the program passing the server its
+token over loopback, and everything the list below has out of reach brought into reach through
+the program, a hidden window and loopback live control. The plan, a patch per step:
+
+1. **The library (G-20, done).** `src/lib.rs` holds the engine, the tools and the loopback
+   transport (`wraithguard_mcp::loopback`: `address`, `token`, `bind`, `serve_on` with a stop
+   future in place of Ctrl+C, so a host stops it with its switch); `main.rs` is the binary's
+   arguments only, and the binary behaves as before.
+2. **Hosting.** The program starts the server on its own runtime thread from Settings: off by
+   default, `127.0.0.1` only, a fresh token each start handed over in-process (never in a file),
+   read-only unless the person also allows writes, and each start (and allowing writes) confirmed
+   in the program's own message box, as Security F5 asks of any path the page names. The setup and
+   rule files are the ones the Load order page has, so no path comes from a model.
+3. **The bridge.** The server, when hosted, gets a `Gui` handle: requests go to the page as Tauri
+   events, a small module (`ui/src/9x_wg_mcp.js`) carries them out with the pages' own `enter()`
+   and answers through one command. Tools `gui_state` (setup open, page, cell, profiles,
+   settings) and `gui_navigate` (Load order, Conflicts, Tools, Editor, Help, Setup, a cell).
+4. **Pictures.** The Cell Preview and the map's heat modes read back from the page's own canvases
+   as PNG (`preview_render`, `map_heat`).
+5. **Sounds, music and regions** from `viewcore`, which need no window: in the binary too.
+6. **The Editor's rest:** Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run, then
+   the token: it starts OpenMW), script flowcharts and the Lua scan.
+7. **Program state:** profiles and settings read, and changed after a dry run and its token.
+
+`--mcp-headless` starts the program with its window hidden and the server on: renders without a
+desk (Xvfb on Linux), and how the steps are tested in the cloud.
 
 ## Not reachable through the server yet
 

@@ -21,6 +21,7 @@ use serde::Deserialize;
 use crate::editor;
 use crate::engine::{self, Cache, Config};
 use crate::prompts;
+use crate::qol;
 use crate::tasks::{self, Tasks};
 use crate::updates;
 use crate::write;
@@ -93,6 +94,81 @@ pub struct ListLoadOrderArgs {
     /// (data folders, lowest priority first), `missing_data` (named but not on disk) or `archives`.
     pub section: Option<String>,
     /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TakeSnapshotArgs {
+    /// Its name (1 to 64 letters, digits, spaces, _ - or .); one of that name is replaced.
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompareSnapshotsArgs {
+    /// A snapshot's name, `now`, or `backup:<path>` for an openmw.cfg backup as list_backups
+    /// lists it (compared with that file now).
+    pub before: String,
+    /// A snapshot's name or `now` (default).
+    pub after: Option<String>,
+    /// Where the page of changes starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UnusedRecordsArgs {
+    /// The record types to look at, four-letter tags (default: what cells, inventories, lists
+    /// and scripts place or name: STAT, MISC, NPC_, SCPT, LEVI ...).
+    pub types: Option<Vec<String>>,
+    /// Only records this plugin defines.
+    pub plugin: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchDialogueArgs {
+    /// The words to find in the responses' text (two characters or more; any case).
+    pub text: String,
+    /// Only topics whose id holds this.
+    pub topic: Option<String>,
+    /// Only one type of topic: Topic, Voice, Greeting, Persuasion or Journal.
+    pub kind: Option<String>,
+    /// Whole words only.
+    pub whole: Option<bool>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompileScriptArgs {
+    /// The script's id (a SCPT record of the load order, or one new_record made).
+    pub script: Option<String>,
+    /// Instead of script: a dialogue response's id, to check its result script.
+    pub response: Option<String>,
+    /// The text to check (at most 64 KB); left out: the Editor's queued text, else the load order's.
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetupHealthArgs {
+    /// Also compare the loose files of the data folders (reads every loose file the first
+    /// time, which can take a while; default true).
+    pub files: Option<bool>,
+    /// Where the page of issues starts (0-based; default 0).
     pub offset: Option<usize>,
     /// Page size (default 100, at most 500).
     pub limit: Option<usize>,
@@ -883,6 +959,54 @@ impl Wraithguard {
     )]
     async fn conflict_summary(&self, Parameters(a): Parameters<ConflictArgs>) -> Result<Json<engine::ConflictSummary>, Refusal> {
         self.blocking(move |c, cache| engine::conflict_summary(c, cache, a.plugin.as_deref(), a.record_type.as_deref(), a.offset, a.limit)).await
+    }
+
+    #[tool(
+        description = "Keep the load order as it is now under a name (plugins, groundcover and data folders in order, each plugin's size and time), to compare later with compare_snapshots: take one before an apply_sort, a merge or a change by hand. Kept beside the journal or the scan cache (this server's memory when there is neither, or with --read-only); the setup is not touched.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn take_snapshot(&self, Parameters(a): Parameters<TakeSnapshotArgs>) -> Result<Json<qol::SnapshotTaken>, Refusal> {
+        self.blocking(move |c, _| qol::take_snapshot(c, &a.name)).await
+    }
+
+    #[tool(
+        description = "What changed between two load orders: before and after are snapshot names (take_snapshot) or now, or before is backup:<path> for an openmw.cfg backup list_backups lists (apply_sort makes one), compared with that file now. Plugins and groundcover added, removed and moved (the fewest moves that explain the new order), data folders likewise, and plugins whose file was written since. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn compare_snapshots(&self, Parameters(a): Parameters<CompareSnapshotsArgs>) -> Result<Json<qol::Compared>, Refusal> {
+        self.blocking(move |c, _| qol::compare_snapshots(c, &a.before, a.after.as_deref(), a.offset, a.limit)).await
+    }
+
+    #[tool(
+        description = "The records nothing in the load order uses, from the Use Report's index (the one the program's Editor keeps): no other record names the id, no cell places it, and no script or dialogue result names it. types narrows the record types (default: what cells, inventories, lists and scripts place or name), plugin to one plugin's records. The first call reads every plugin the index lacks, which can take a while; later ones are a query. Ids the game or Lua use by name are not known here, so check before deleting one. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn unused_records(&self, Parameters(a): Parameters<UnusedRecordsArgs>) -> Result<Json<qol::UnusedRecords>, Refusal> {
+        self.blocking(move |c, _| qol::unused_records(c, a.types.as_deref(), a.plugin.as_deref(), a.offset, a.limit)).await
+    }
+
+    #[tool(
+        description = "Search the dialogue's responses by text, as the Editor's dialogue shows them: each match with its topic and type, the response's id, who may say it, its conditions written out, the disposition it needs and the plugin whose version is used. topic and kind narrow the topics searched; whole matches whole words. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn search_dialogue(&self, Parameters(a): Parameters<SearchDialogueArgs>) -> Result<Json<qol::DialogueFound>, Refusal> {
+        self.blocking(move |c, _| qol::search_dialogue(c, &a.text, a.topic.as_deref(), a.kind.as_deref(), a.whole.unwrap_or(false), a.offset, a.limit)).await
+    }
+
+    #[tool(
+        description = "Compile a script with the program's MWScript compiler and check it as Script Edit does (the game's own script bugs, unknown ids, other scripts' locals), queuing nothing: script names a script (one of the load order's, or one new_record made), or response a dialogue response for its result script; text is what to check, else the Editor's queued text, else the load order's. Answers the errors and warnings by line. Use it to write a script and check it before queue_edit sets its text. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn compile_script(&self, Parameters(a): Parameters<CompileScriptArgs>) -> Result<Json<qol::CompiledScript>, Refusal> {
+        self.blocking(move |c, _| qol::compile_script(c, a.script.as_deref(), a.response.as_deref(), a.text.as_deref())).await
+    }
+
+    #[tool(
+        description = "One look at the whole setup: the masters, the sort and the warning rules that fire, the lint, record conflicts, loose-file conflicts, backups and the Editor's queue, as one list ranked errors first, each with a count, a few examples and the tool that shows the rest or fixes it. A check that cannot run is named under skipped. Start here when the user asks what is wrong with their setup. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn setup_health(&self, Parameters(a): Parameters<SetupHealthArgs>) -> Result<Json<qol::Health>, Refusal> {
+        self.blocking(move |c, cache| qol::setup_health(c, cache, a.files.unwrap_or(true), a.offset, a.limit)).await
     }
     #[tool(
         description = "The saves in OpenMW's saves folder the server was started with (--saves), newest first, each named as save_check takes it, with its character folder, size and date. Read-only.",

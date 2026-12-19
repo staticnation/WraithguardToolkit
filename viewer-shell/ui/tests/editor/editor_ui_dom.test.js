@@ -199,4 +199,46 @@ module.exports = async (t) => {
   golden('editor_ui_drop_norec', G.sigOf(mk(), L));
   U.dropMarker(null);
   t.ok(mk().hidden, 'banner: hidden when the drag ends');
+
+  // ---- the column's panes popped out are never lost ----
+  // Both panes out leaves the column showing nothing (`allOut`); a window docked into it, hidden, or
+  // saved there by an older layout was gone with no way to click it back.
+  const lost = d.getElementById('edDock');
+  for (const id of ['edObjects', 'edCells']) {
+    const pn = d.createElement('div'); pn.id = id; pn.className = 'edPane';
+    pn.innerHTML = '<div class="edHead"><b>' + id + '</b></div>';
+    lost.insertBefore(pn, lost.querySelector('.edHSplit'));
+  }
+  const inCol = () => lost.querySelectorAll(':scope > .edPane').length;
+  const out = () => [...d.querySelectorAll('.edPopout')];
+  U.state().panels = {};
+  U.popPane(d.getElementById('edObjects'), true);
+  U.popPane(d.getElementById('edCells'), true);
+  t.ok(inCol() === 0 && lost.classList.contains('allOut') && out().length === 2, 'lost: both panes out, the column shows nothing');
+  const wObj = d.getElementById('edPop_edObjects');
+  // Docking a popped-out pane "under the Object Window" is refused: the window floats, in view.
+  U.place(wObj, 'left');
+  t.ok(!lost.contains(wObj) && U.state().panels.edPop_edObjects.dock === 'float' && !wObj.hidden, 'lost: a popped pane\'s window does not dock into its own column');
+  U.dockMenu(wObj, wObj);
+  const dockItem = [...d.querySelectorAll('.edFly .edFlyItem, .edFly [role="menuitemradio"], .edFly > *')].find((n) => /Docked under the Object Window/.test(n.textContent));
+  t.ok(dockItem && (dockItem.disabled || dockItem.getAttribute('aria-disabled') === 'true' || /off|disabled/.test(dockItem.className)), 'lost: the dock menu does not offer it for a popped pane');
+  U.closeMenus();
+  // A layout saved with one in the column is healed when the window is made again.
+  const wCells = d.getElementById('edPop_edCells');
+  U.popPane(d.getElementById('edCells'), false); wCells.remove();
+  U.state().panels.edPop_edCells = { dock: 'left' };
+  U.popPane(d.getElementById('edCells'), true);
+  t.ok(!lost.contains(d.getElementById('edPop_edCells')), 'lost: a saved "left" for a popped pane floats');
+  // A window that is hidden or inside the column is found and its pane put back.
+  d.getElementById('edPop_edCells').hidden = true;
+  lost.appendChild(wObj);
+  U.healPanes();
+  t.ok(inCol() === 2 && !lost.classList.contains('allOut'), 'lost: healPanes puts the panes back in the column');
+  // Close every panel: the popped panes go home, not away. Put the panels back: the same, and forgotten.
+  U.popPane(d.getElementById('edObjects'), true);
+  U.viewItems().find((i) => i.label === 'Close every panel').act();
+  t.ok(inCol() === 2 && !lost.classList.contains('allOut'), 'lost: "Close every panel" puts the popped panes back in the column');
+  U.popPane(d.getElementById('edCells'), true); U.popPane(d.getElementById('edObjects'), true);
+  U.resetLayout();
+  t.ok(inCol() === 2 && U.state().popped === undefined && !lost.classList.contains('allOut'), 'lost: "Put the panels back" brings the panes home and forgets they were out');
 };
