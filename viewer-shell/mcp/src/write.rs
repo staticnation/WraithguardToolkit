@@ -882,8 +882,7 @@ pub fn append_user_rule(config: &Config, keyword: &str, names: &[String], commen
         ..ordercore::authoring::Rule::default()
     };
     let args = serde_json::json!({"keyword": keyword, "names": names, "comment": comment}).to_string();
-    let ending = ordercore::export::LineEnding::platform();
-    append_rule(config, "append_user_rule", &args, &rule, token, |path| ordercore::authoring::append_user_rule(path, keyword, names, comment, ending))
+    append_rule(config, "append_user_rule", &args, &rule, token, |path| ordercore::authoring::append_user_rule(path, keyword, names, comment, rule_file_ending(path)))
 }
 
 /// A warning rule (`[Note]`, `[Requires]`, `[Conflict]` or `[Patch]`, the rule maker's) appended to
@@ -908,8 +907,7 @@ pub fn append_warning_rule(config: &Config, rule: &WarningRule, token: Option<&s
         plugins: Vec::new(),
     };
     let args = serde_json::to_string(rule).map_err(|e| e.to_string())?;
-    let ending = ordercore::export::LineEnding::platform();
-    append_rule(config, "append_warning_rule", &args, &made, token, |path| authoring::append_authored_rule(path, &made, ending))
+    append_rule(config, "append_warning_rule", &args, &made, token, |path| authoring::append_authored_rule(path, &made, rule_file_ending(path)))
 }
 
 /// A warning rule as `append_warning_rule` takes it.
@@ -922,6 +920,25 @@ pub struct WarningRule {
     pub priority: Option<i64>,
     pub section: Option<String>,
     pub comment: Option<String>,
+}
+
+/// How the rule file already ends its lines: the one most of them have, and the platform's for a file
+/// that is not there yet or has no line break. The writer re-ends every line of the file it rewrites,
+/// so passing it the platform's ending converted a file with the other one whole (an LF file to CRLF
+/// on Windows, a CRLF file to LF elsewhere). The dry run reads its scratch copy, the same bytes, so
+/// its diff is what the write makes.
+fn rule_file_ending(path: &Path) -> ordercore::export::LineEnding {
+    use ordercore::export::LineEnding;
+    let Ok(bytes) = std::fs::read(path) else { return LineEnding::platform() };
+    let breaks = bytes.iter().filter(|b| **b == b'\n').count();
+    let crlf = bytes.windows(2).filter(|w| *w == b"\r\n").count();
+    if breaks == 0 {
+        LineEnding::platform()
+    } else if crlf > breaks - crlf {
+        LineEnding::Crlf
+    } else {
+        LineEnding::Lf
+    }
 }
 
 /// The two calls of a rule appended to the user's rule file (`--user-rules`): `write` appends it to

@@ -153,7 +153,7 @@ const Tfh={
     if(rd.owner) own.push(row('Owner', [id('NPC_', rd.owner), rd.ownerName? ' '+rd.ownerName : null]));
     if(rd.faction) own.push(row('Faction owner', [id('FACT', rd.faction), rd.rank!=null && rd.rank>=0? [' ',wgEl('span',{class:'from'},'rank '+rd.rank+' and up may take it')] : null]));
     if(rd.ownerGlobal) own.push(row('Owned while', [id('GLOB', rd.ownerGlobal), ' ', wgEl('span',{class:'from'},'is 0 (a rented bed, a gift)')]));
-    if(rd.lock!=null) own.push(row('Lock', rd.lock>0? 'locked (level '+rd.lock+')' : 'unlocked (level '+Math.abs(rd.lock)+')'));
+    if(rd.lock!=null){ const lk=+rd.lock||0; own.push(row('Lock', lk>0? 'locked (level '+lk+')' : 'unlocked (level '+Math.abs(lk)+')')); } // a lock that is not a number reads as level 0, never NaN
     if(rd.key) own.push(row('Key', id('MISC', rd.key)));
     if(rd.trap) own.push(row('Trap', id('SPEL', rd.trap)));
     if(rd.soul) own.push(row('Soul', id('CREA', rd.soul)));

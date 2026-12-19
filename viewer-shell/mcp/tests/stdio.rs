@@ -2202,8 +2202,9 @@ fn two_writes_within_one_second_both_go_through() {
         let r = srv.call("append_user_rule", json!({"keyword": "order", "names": names, "confirm_token": dry["confirm_token"]}));
         assert_eq!(structured(&r)["applied"], true, "{r}");
     }
-    let text = fs::read_to_string(&rules).unwrap();
-    assert!(text.contains("A.esp\nB.esp") && text.contains("Morrowind.esm\nA.esp"), "{text}");
+    // The writer ends its lines the way the platform does (CRLF on Windows), so compare with LF.
+    let text = fs::read_to_string(&rules).unwrap().replace("\r\n", "\n");
+    assert!(text.contains("A.esp\nB.esp") && text.contains("Morrowind.esm\nA.esp"), "{text:?}");
     // Each write kept the file as it was, under a name the Backups list reads.
     assert!(d.join("mlox_user.txt.bak-20261217-120000").is_file());
     assert!(d.join("mlox_user.txt.bak-20261217-120001").is_file());
@@ -2305,5 +2306,43 @@ fn a_new_object_is_placed_in_a_cell_and_written_by_the_patch() {
     let placed: Vec<&Value> = c["page"]["items"].as_array().unwrap().iter().filter(|r| r["plugin"] == "Wraithguard Patch.esp").collect();
     assert_eq!(placed.len(), 1, "{c}");
     assert_eq!(placed[0]["position"], json!([64.0, 0.0, 16.0]), "{c}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn an_appended_rule_keeps_the_rule_files_own_line_endings() {
+    // The writer re-ends every line of the file it rewrites. It was given the platform's ending, so
+    // a file with the other one was converted whole: an LF file to CRLF on Windows, a CRLF file to
+    // LF elsewhere. Both are checked on every platform.
+    for (name, crlf) in [("keep_lf", false), ("keep_crlf", true)] {
+        let (d, cfg, rules) = setup(name);
+        let eol = if crlf { "\r\n" } else { "\n" };
+        fs::write(&rules, format!("[Order]{eol}B.esp{eol}A.esp{eol}")).unwrap();
+        let mut srv = Server::start(&["--setup", s(&cfg), "--rules", s(&rules), "--user-rules", s(&rules)]);
+        let names = json!(["Morrowind.esm", "A.esp"]);
+        let dry = structured(&srv.call("append_user_rule", json!({"keyword": "order", "names": names}))).clone();
+        let r = srv.call("append_user_rule", json!({"keyword": "order", "names": names, "confirm_token": dry["confirm_token"]}));
+        assert_eq!(structured(&r)["applied"], true, "{r}");
+        let text = fs::read_to_string(&rules).unwrap();
+        assert!(text.contains(&format!("Morrowind.esm{eol}A.esp")), "{text:?}");
+        let breaks = text.matches('\n').count();
+        assert_eq!(text.matches("\r\n").count(), if crlf { breaks } else { 0 }, "{name}: {text:?}");
+        let _ = fs::remove_dir_all(d);
+    }
+}
+
+#[test]
+fn a_new_rule_file_gets_the_platforms_line_ending() {
+    let (d, cfg, _) = setup("new_rules");
+    let fresh = d.join("mine.txt");
+    let mut srv = Server::start(&["--setup", s(&cfg), "--user-rules", s(&fresh)]);
+    let names = json!(["Morrowind.esm", "A.esp"]);
+    let dry = structured(&srv.call("append_user_rule", json!({"keyword": "order", "names": names}))).clone();
+    let r = srv.call("append_user_rule", json!({"keyword": "order", "names": names, "confirm_token": dry["confirm_token"]}));
+    assert_eq!(structured(&r)["applied"], true, "{r}");
+    let text = fs::read_to_string(&fresh).unwrap();
+    let breaks = text.matches('\n').count();
+    assert!(breaks > 1, "{text:?}");
+    assert_eq!(text.matches("\r\n").count(), if cfg!(windows) { breaks } else { 0 }, "{text:?}");
     let _ = fs::remove_dir_all(d);
 }
