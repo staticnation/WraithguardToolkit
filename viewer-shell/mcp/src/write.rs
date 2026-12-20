@@ -173,9 +173,13 @@ fn secret() -> &'static [u8; 32] {
 /// A bearer token for `--http` (64 hex digits), from the same draw as the confirm tokens.
 #[cfg_attr(not(feature = "http"), allow(dead_code))]
 pub(crate) fn fresh_token() -> String {
+    // One per call: a program that hosts the server starts and stops it in one process, and a
+    // token that was shown for one run must not be the next run's.
+    static DRAWN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let mut h = Sha256::new();
     h.update(b"wraithguard-mcp http bearer");
     h.update(secret());
+    h.update(DRAWN.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_le_bytes());
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 

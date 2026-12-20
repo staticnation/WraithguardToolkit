@@ -14,14 +14,18 @@ const WgCodePatch={
      actually models are here; a switch that changed nothing would mislead. */
   FIXES:[
     [20,  'mcp_magnitude',  'Spell magnitude', 'A variable magnitude reaches its top value as often as any other (unpatched: the top value needs one draw in 32768).'],
+    [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],
     [40,  'mcp_fist_str',   'Strength-based hand to hand', 'Hand to hand damage is scaled by Strength / 40 (unpatched: the skill alone).'],
     [73,  'mcp_race_speed', 'Racial variation in speed', 'An NPC\'s walk and run speed no longer carry its race\'s weight (unpatched: a heavier race covers more ground).'],
     [95,  'mcp_stopsound',  'Voiceover script functions', 'StopSound stops only the sound named (unpatched: every sound and voice on the object).'],
+    [96,  'mcp_reach',      'Weapon reach issues', 'A weapon\'s reach under 1 counts as it is (unpatched: as 1).'],
     [132, 'mcp_playgroup',  'Improved animation support', 'PlayGroup and LoopGroup play on the whole body (unpatched: an NPC\'s lower body only).'],
+    [134, 'mcp_npc_minor',  'NPC minor behavior fixes', 'A fleeing actor stands once fFleeDistance from its foe, whatever the foe fights with, and an AIActivate package ends once it has activated (unpatched: it stands just out of the foe\'s melee reach and never from a bow or a spell, and AIActivate never ends).'],
     [143, 'mcp_getangle',   'Get/SetAngle enhancement', 'GetAngle on an actor reads the way it faces now (unpatched: its placed rotation).'],
     [164, 'mcp_global_var', 'Reading vars from a global script', 'id.var on a running global script reads that script\'s local (unpatched: the reading script\'s own local in its place).'],
     [190, 'mcp_const_ench', 'Constant effects after combat', 'An NPC\'s worn constant-effect enchantments stay on once its first fight starts (unpatched: they come off as each fight ends).'],
     [175, 'mcp_moveworld',  'MoveWorld Z fix', 'MoveWorld Z moves its speed per second (unpatched: speed plus the frame time, every frame).'],
+    [192, 'mcp_area_down',  'Spell area hit detection', 'A spell\'s area also reaches actors knocked down or out (unpatched: only those that can act).'],
   ],
   /** Tests (and a caller with no page) set a fix here; it wins over the checkbox. */
   forced:{},
@@ -44,19 +48,41 @@ const WgCodePatch={
     return msg+(this.on(+m[1])? ' The Preview shows the patched game (fix '+m[1]+' switched on).'
                               : ' The Preview shows the unpatched game; switch fix '+m[1]+' on under Preview > Code Patch to see it patched.');
   },
-  /** The settings' rows: [setting, selector, kind] and [viewport key, selector, kind]. */
-  settingKeys(){ return this.FIXES.map(([n])=>['mcp'+n, '#'+this.id(n), 'bool']); },
-  nativeKeys(){ return this.FIXES.map(([n, key])=>[key, '#'+this.id(n), 'bool']); },
+  /** The settings' rows: [setting, selector, kind] and [viewport key, selector, kind]. The first is the opt-in "Follow
+   *  the Code Patch's record" (`fromRecord`). */
+  settingKeys(){ return [['mcpFollow', '#p_mcp_follow', 'bool']].concat(this.FIXES.map(([n])=>['mcp'+n, '#'+this.id(n), 'bool'])); },
+  nativeKeys(){ return [['mcp_follow', '#p_mcp_follow', 'bool']].concat(this.FIXES.map(([n, key])=>[key, '#'+this.id(n), 'bool'])); },
+  /** At a connect (13_mo2.js): when "Follow the Code Patch's record" is on and the setup's game folder has the Code
+   *  Patch's record (`mcpatch\installed`, `viewcore::mge::mcp_features`), each switch is set to whether the record says
+   *  that feature was applied. The switches' numbers are the Code Patch's own feature numbers, the ones its record
+   *  keeps, so the match is by number. Never read from the exe's bytes: every set of fixes makes a different exe. Off,
+   *  or with no record, the switches stay as the person set them. Returns how many switches changed, or null when it
+   *  did nothing. */
+  fromRecord(applied){
+    if(!Array.isArray(applied)) return null;
+    const f=typeof document!=='undefined' && typeof document.getElementById==='function' && document.getElementById('p_mcp_follow');
+    if(!(f && f.checked)) return null;
+    const have=new Set(applied.map(Number));
+    let changed=0;
+    for(const [n] of this.FIXES){
+      const box=document.getElementById(this.id(n)); if(!box) continue;
+      const want=have.has(n);
+      if(box.checked!==want){ box.checked=want; changed++; box.dispatchEvent(new Event('change', {bubbles:true})); }
+    }
+    return changed;
+  },
   /** The rows of the Preview's Code Patch section, built once into `#mcpRows`. */
   build(){
     const host=typeof document!=='undefined' && typeof document.getElementById==='function' && document.getElementById('mcpRows');
     if(!host || host.childElementCount) return;
-    for(const [n, , label, what] of this.FIXES){
+    const rows=[['p_mcp_follow', 'Follow the Code Patch\'s record', 'At each connect, set every switch below to what the Code Patch\'s own record beside Morrowind.exe says it applied (mcpatch\\installed). Off: the switches stay as you set them.']]
+      .concat(this.FIXES.map(([n, , label, what])=>[this.id(n), label+' ('+n+')', what]));
+    for(const [id, label, what] of rows){
       const row=document.createElement('div'); row.className='row';
-      const l=document.createElement('label'); l.textContent=label+' ('+n+')'; l.title=what;
+      const l=document.createElement('label'); l.textContent=label; l.title=what;
       const ctl=document.createElement('div'); ctl.className='ctl';
       const sw=document.createElement('label'); sw.className='sw';
-      const box=document.createElement('input'); box.type='checkbox'; box.id=this.id(n);
+      const box=document.createElement('input'); box.type='checkbox'; box.id=id;
       const tr=document.createElement('span'); tr.className='tr';
       sw.append(box, tr); ctl.append(sw); row.append(l, ctl); host.append(row);
     }

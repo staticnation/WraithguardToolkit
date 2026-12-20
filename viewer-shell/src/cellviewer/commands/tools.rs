@@ -499,6 +499,78 @@ pub(super) fn tools_merge_objects(
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
+/* ---- Claude: the MCP server the program hosts (TODO.md, "Reachable from the GUI") ----------
+
+   `wraithguard-mcp` started from the program, on a loopback port behind a fresh bearer token, on
+   the setup the Setup page keeps (the settings file's fields, with the install the page has open
+   in place of the saved one when it names one): the same scan cache and Editor journal the
+   program keeps, so what Claude reads and queues is what the pages show. It starts read-only; the
+   person's switch allows the tools that write, each of which is a dry run first and then a token.
+   One server at a time, stopped by `mcp_stop` or when the program ends. `wraithguard_mcp::host`
+   decides what a field means and runs the server; this only keeps the one that is running. */
+
+static MCP: Mutex<Option<wraithguard_mcp::host::Running>> = Mutex::new(None);
+
+/// What the card shows: whether it runs, and if so the address, the token, whether it may write,
+/// the setup it serves and the two lines Claude Code and a `.mcp.json` take.
+fn mcp_report(running: Option<&wraithguard_mcp::host::Running>) -> String {
+    match running {
+        Some(r) if r.running() => {
+            let (add, json) = wraithguard_mcp::host::client_lines(&r.url, &r.token);
+            serde_json::json!({"running": true, "url": r.url, "token": r.token, "readOnly": r.read_only, "setup": r.setup, "claudeCode": add, "mcpJson": json}).to_string()
+        }
+        _ => serde_json::json!({"running": false}).to_string(),
+    }
+}
+
+/// Whether the hosted server runs, and how to reach it. A server that has ended on its own is
+/// forgotten here.
+#[tauri::command(async)]
+pub(super) fn mcp_status() -> Result<String, String> {
+    let mut slot = MCP.lock().map_err(|_| "the server's state is unavailable".to_string())?;
+    if slot.as_ref().is_some_and(|r| !r.running()) {
+        *slot = None;
+    }
+    Ok(mcp_report(slot.as_ref()))
+}
+
+/// Starts the server on the Setup page's setup. `cfg`: the install the page has open (empty: the
+/// saved one); `port` 0 picks a free one; `allow_write` lets the tools that write run (each a dry
+/// run and a token first).
+#[tauri::command(async)]
+pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16) -> Result<String, String> {
+    let mut slot = MCP.lock().map_err(|_| "the server's state is unavailable".to_string())?;
+    if slot.as_ref().is_some_and(|r| r.running()) {
+        return Err("the server is already running: stop it first".into());
+    }
+    *slot = None;
+    let mut fields = toolscore::settings::all_fields(&toolscore::settings::read(&settings_path("")?));
+    if !cfg.trim().is_empty() {
+        fields.insert("cfg".into(), serde_json::Value::String(cfg.trim().to_string()));
+    }
+    let config = wraithguard_mcp::host::config_from_fields(&fields, wraithguard_mcp::default_cache(), wraithguard_mcp::default_journal())?;
+    let running = wraithguard_mcp::host::start_blocking(config, port, allow_write)?;
+    // Started from a terminal (`--serve-mcp`, which sets this): the address and token there too,
+    // where whoever started it reads them (the card shows them in the window).
+    if std::env::var_os("WRAITHGUARD_MCP_ANNOUNCE").is_some() {
+        eprintln!("wraithguard-toolkit: serving {} to MCP clients at {} ({})", running.setup, running.url, if running.read_only { "read-only" } else { "writes allowed" });
+        eprintln!("wraithguard-toolkit: bearer token for this run: {}", running.token);
+    }
+    let out = mcp_report(Some(&running));
+    *slot = Some(running);
+    Ok(out)
+}
+
+/// Stops the server; its listener is closed when this returns and its token stops working.
+#[tauri::command(async)]
+pub(super) fn mcp_stop() -> Result<String, String> {
+    let mut slot = MCP.lock().map_err(|_| "the server's state is unavailable".to_string())?;
+    if let Some(r) = slot.take() {
+        r.stop();
+    }
+    Ok(mcp_report(None))
+}
+
 #[cfg(test)]
 mod merge_name_tests {
     #[test]

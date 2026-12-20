@@ -509,6 +509,9 @@ fn open_install(
            under it keeps its scripted banners still - for the connect log's line. */
         .int("mcpFeatures", mcp.as_ref().map(|f| f.len() as u64).unwrap_or(0))
         .bool("mcpFound", mcp.is_some())
+        /* Wraithguard: the features the Code Patch's record says it applied, by their own numbers (the Preview's
+           Code Patch switches use the same ones), for the opt-in "Follow the Code Patch's record". */
+        .raw("mcpApplied", &format!("[{}]", mcp.as_deref().unwrap_or(&[]).iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")))
         .bool("mcpStillBanners", mcp_still)
         /* What the mod manager said was switched on, and what it skipped. The overlay is
            built from the first alone — this is that claim, as a number a person can check
@@ -3041,6 +3044,9 @@ fn ori(key: String, model: Option<String>, state: State) -> Result<String, Strin
             opt(&mut j, "uses", d.uses.map(f64::from));
             opt(&mut j, "count", d.count.map(f64::from));
             opt(&mut j, "lock", d.lock.map(f64::from));
+            // A key that names a record locks the lock in the game whatever its level, when it is
+            // read from a plugin (this is): cs-ghidra/r44_cells.md, KNAM.
+            j.bool("keyFound", !d.key.is_empty() && w.record_where.contains_key(&d.key.to_ascii_lowercase()));
             j.bool("blocked", d.blocked);
             o.raw("refData", &j.done());
         }
@@ -3708,7 +3714,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 53] = [
+const AI_GMSTS: [&str; 57] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3734,6 +3740,11 @@ const AI_GMSTS: [&str; 53] = [
     "fMaxFlySpeed",
     "fEncumbranceStrMult",
     "iWereWolfFightMod",
+    // A low-level NPC's flee from a werewolf and the guards' bounty confront (cs-ghidra/r42_fight.md 1.2, 2.1).
+    "iWereWolfFleeMod",
+    "iWereWolfLevelToAttack",
+    "iCrimeThreshold",
+    "iCrimeThresholdMultiplier",
     // A werewolf's run's animation rate (r9.md 1, r44_anim.md 1e).
     "fWereWolfRunMult",
     // Head tracking and the AI's swim depth (r9.md; the unpatched exe's defaults 400, 0.5, 0.9, r36.md).
@@ -3929,8 +3940,8 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_armor` `uudi`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
 ///   condition, and its condition at its best (wear, r39.md 4);
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
-/// - `spells` `siii` and `spell_all` `siiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
-///   attribute, range, area, duration, least, most);
+/// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
+///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
 /// - `mgef_info` `iiidd`: each effect those spells have: id, school, flags, base cost, bolt speed (r39.md 3).
 fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let rows: Vec<(usize, &viewcore::world::FightDef)> = actors.iter().enumerate().filter_map(|(i, a)| w.actor_fight.get(&a.0).map(|f| (i, f))).collect();
@@ -4034,11 +4045,11 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
         tb.s(k).i(d.kind as i64).i(d.cost as i64).i(d.flags as i64);
     }
     let n: usize = defs.iter().map(|(_, d)| d.effects.len()).sum();
-    tb.table("spell_all", "siiiiiii", n);
+    tb.table("spell_all", "siiiiiiii", n);
     let mut fx: Vec<i32> = Vec::new();
     for (k, d) in &defs {
-        for [id, _skill, attr, range, area, dur, lo, hi] in &d.effects {
-            tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64);
+        for [id, skill, attr, range, area, dur, lo, hi] in &d.effects {
+            tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64).i(*skill as i64);
             fx.push(*id);
         }
     }
@@ -4105,7 +4116,10 @@ fn magic_ids(w: &World) -> Vec<(u32, String)> {
 ///   item a Bound effect gives;
 /// - `actor_beast` `u`: the NPC rows whose race is a beast race (Bound Helm and Bound Boots are refused them);
 /// - `actor_afflictions` `usuu`: an actor's row, a blight (2), common disease (3) or curse (4) in its own spell list
-///   (an NPC's or a creature's), that type, and 1 when it has a Corprus effect (132; Cure Blight Disease spares it).
+///   (an NPC's or a creature's), that type, and 1 when it has a Corprus effect (132; Cure Blight Disease spares it);
+/// - `potions` `si` and `potion_all` `siiiiiiii`: each potion (ALCH) an actor carries, its value, and every effect of it
+///   (id, attribute, range, area, duration, least, most, skill), as `spells` and `spell_all` (what the AI drinks in a fight:
+///   cs-ghidra/r40_combat.md 2.6).
 fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let ids = magic_ids(w);
     tb.table("magic_ids", "us", ids.len());
@@ -4143,6 +4157,20 @@ fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_afflictions", "usuu", ill.len());
     for (row, k, kind, corprus) in &ill {
         tb.u(*row as u64).s(k).u(*kind as u64).u(*corprus as u64);
+    }
+    let mut carried: Vec<String> = actors.iter().filter(|a| a.1 != "CONT").flat_map(|a| a.3.iter().map(|(item, _)| item.to_ascii_lowercase())).collect();
+    carried.sort();
+    carried.dedup();
+    let potions: Vec<(&String, &viewcore::npc::PotionDef)> = carried.iter().filter_map(|k| w.npc.potions.get(k).map(|d| (k, d))).collect();
+    tb.table("potions", "si", potions.len());
+    for (k, d) in &potions {
+        tb.s(k).i(d.value as i64);
+    }
+    tb.table("potion_all", "siiiiiiii", potions.iter().map(|(_, d)| d.effects.len()).sum());
+    for (k, d) in &potions {
+        for [id, skill, attr, range, area, dur, lo, hi] in &d.effects {
+            tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64).i(*skill as i64);
+        }
     }
 }
 
@@ -4467,12 +4495,46 @@ fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
             }
         }
     }
-    for item in worn {
-        if let Some(d) = w.npc.wear.get(&item.to_ascii_lowercase()).filter(|d| !d.enchant.is_empty()) {
-            add(&mut en, w.npc.enchants.get(&d.enchant.to_ascii_lowercase()).map(|v| v.as_slice()).unwrap_or(&[]));
-        }
+    for fx in worn_enchant_fx(w, worn) {
+        let fx: Vec<[i32; 4]> = fx.iter().map(|e| [e[0], e[2], e[6], e[7]]).collect();
+        add(&mut en, &fx);
     }
     (ab, en)
+}
+
+/// The effects of each constant-effect enchantment on what an NPC wears, one list per item, each effect as
+/// `SpellDef::effects` has it: every effect from the whole record (`enchant_fx`), else `enchants`' few (the skill then
+/// -1).
+fn worn_enchant_fx(w: &World, worn: &[&str]) -> Vec<Vec<[i32; 8]>> {
+    worn.iter()
+        .filter_map(|item| w.npc.wear.get(&item.to_ascii_lowercase()).filter(|d| !d.enchant.is_empty()))
+        .map(|d| {
+            let k = d.enchant.to_ascii_lowercase();
+            match w.npc.enchant_fx.get(&k) {
+                Some(fx) => fx.clone(),
+                None => w.npc.enchants.get(&k).map(|v| v.iter().map(|[id, attr, lo, hi]| [*id, -1, *attr, 0, 0, 0, *lo, *hi]).collect()).unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+/// The effects of an NPC's worn constant enchantments the Preview puts on while it fights (r40_combat.md 1.2) beyond
+/// `actor_consts` (Burden, Feather, Strength: always on) and its effect slots (`actor_resists`): Fortify and Drain
+/// Attribute on any attribute but Strength (79, 17), Fortify and Drain Skill (83, 21), Fortify and Drain Health, Magicka,
+/// Fatigue (80-82, 18-20), and the magnitudes 93_wg_magic.js keeps (Swift Swim 1, Water Walking 2, Jump 9, Levitate 10,
+/// Slow Fall 11, Invisibility 39, Chameleon 40, Sanctuary 42, Paralyze 45, Silence 46). `[effect, attribute, skill,
+/// magnitude (the low end)]`.
+fn fight_enchant_fx(w: &World, worn: &[&str]) -> Vec<[i32; 4]> {
+    worn_enchant_fx(w, worn)
+        .iter()
+        .flatten()
+        .filter(|e| match e[0] {
+            17 | 79 => (1..8).contains(&e[2]),
+            18..=21 | 80..=83 | 1 | 2 | 9 | 10 | 11 | 39 | 40 | 42 | 45 | 46 => true,
+            _ => false,
+        })
+        .map(|e| [e[0], e[2], e[1], e[6]])
+        .collect()
 }
 
 /// An actor's constant effects: `(Burden, Feather, change to Strength, Resist Magicka less Weakness to Magicka)` summed, and the abilities
@@ -4526,7 +4588,8 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
 /// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
 /// abilities (`constant_effects`), `actor_resists` `uuii` (row, slot, the abilities' part, the worn enchantments'
-/// part: `constant_resists`, one row per slot not 0), `actor_abils` `us` (row, ability id) the abilities among
+/// part: `constant_resists`, one row per slot not 0), `actor_ench_fx` `uiiii` (row, effect, attribute, skill,
+/// magnitude: `fight_enchant_fx`), `actor_abils` `us` (row, ability id) the abilities among
 /// them and `ability_consts` `siiii` (ability id, Burden, Feather, change to Strength, Resist Magicka less
 /// Weakness to Magicka) every
 /// ability with such an effect (for AddSpell and RemoveSpell at run time). `spell_effects`
@@ -4617,6 +4680,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut consts: Vec<(usize, (i32, i32, i32, i32))> = Vec::new();
     let mut abils: Vec<(usize, String)> = Vec::new();
     let mut resists: Vec<(usize, usize, i32, i32)> = Vec::new();
+    let mut ench_fx: Vec<(usize, [i32; 4])> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         let ((sum, ab), res) = match a.1.as_str() {
             "NPC_" => match w.npc.npcs.get(&a.0) {
@@ -4624,6 +4688,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
                     let race = w.npc.races.get(&n.race.to_ascii_lowercase());
                     let spells = || n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter()));
                     let worn = worn_items(w, &rules, n, a.3);
+                    ench_fx.extend(fight_enchant_fx(w, &worn).into_iter().map(|e| (row, e)));
                     (constant_effects(w, spells(), &worn), constant_resists(w, spells(), &worn))
                 }
                 None => continue,
@@ -4648,6 +4713,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_resists", "uuii", resists.len());
     for (row, slot, ab, en) in &resists {
         tb.u(*row as u64).u(*slot as u64).i(*ab as i64).i(*en as i64);
+    }
+    // The worn constant enchantments' other effects, on while it fights (`fight_enchant_fx`).
+    tb.table("actor_ench_fx", "uiiii", ench_fx.len());
+    for (row, [e, attr, skill, m]) in &ench_fx {
+        tb.u(*row as u64).i(*e as i64).i(*attr as i64).i(*skill as i64).i(*m as i64);
     }
     // The abilities in each actor's constant effects, and every ability's own sums, for a script's
     // AddSpell / RemoveSpell at run time.
@@ -6260,6 +6330,28 @@ mod actor_body_tests {
         assert_eq!(ill, vec![(0.0, "rust rot", 3.0, 0.0), (0.0, "corprus", 2.0, 1.0), (1.0, "hex", 4.0, 0.0), (2.0, "ash woe", 2.0, 0.0)]);
     }
 
+    /* The potions the scene's actors carry (cs-ghidra/r40_combat.md 2.6): each once, its value and every effect; an item
+       that is no potion, and a container's potion, left out. */
+    #[test]
+    fn potions_the_actors_carry_are_sent() {
+        use viewcore::npc::PotionDef;
+        let mut w = World::default();
+        w.npc.potions.insert("p_heal".into(), PotionDef { value: 35, effects: vec![[75, -1, -1, 0, 0, 0, 10, 20], [89, 8, -1, 0, 0, 5, 2, 2]] });
+        w.npc.potions.insert("p_fire".into(), PotionDef { value: 60, effects: vec![[90, -1, -1, 0, 0, 30, 20, 20]] });
+        w.npc.potions.insert("p_shelf".into(), PotionDef { value: 5, effects: vec![[8, -1, -1, 0, 0, 10, 5, 5]] });
+        let a: &'static [(String, i32)] = Box::leak(Box::new([("P_Heal".to_string(), 2), ("iron dagger".to_string(), 1)]));
+        let b: &'static [(String, i32)] = Box::leak(Box::new([("p_heal".to_string(), 1), ("p_fire".to_string(), -1)]));
+        let c: &'static [(String, i32)] = Box::leak(Box::new([("p_shelf".to_string(), 3)]));
+        let actors = vec![("ulf".to_string(), "NPC_".to_string(), None, a), ("rat".to_string(), "CREA".to_string(), None, b), ("chest".to_string(), "CONT".to_string(), None, c)];
+        let mut tb = Tables::new();
+        actor_magic_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let p: Vec<(&str, f64)> = table(&t, "potions").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
+        assert_eq!(p, vec![("p_fire", 60.0), ("p_heal", 35.0)]);
+        let fx: Vec<(&str, f64, f64, f64, f64, f64)> = table(&t, "potion_all").rows.iter().map(|r| (r[0].str(), r[1].num(), r[5].num(), r[6].num(), r[7].num(), r[8].num())).collect();
+        assert_eq!(fx, vec![("p_fire", 90.0, 30.0, 20.0, 20.0, -1.0), ("p_heal", 75.0, 0.0, 10.0, 20.0, -1.0), ("p_heal", 89.0, 5.0, 2.0, 2.0, 8.0)], "the skill last (Absorb Skill's)");
+    }
+
     /// A world with the NPC "ulf", a Nord with these skills (Light 21, Medium 2, Heavy 3,
     /// Unarmored 17), and some pieces: each (id, record, weight; 0 for none). Boots limits: Light
     /// to 12, Medium to 18.
@@ -6576,6 +6668,19 @@ mod actor_body_tests {
         let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
         assert_eq!(k, vec![("weight_a", 12.0)]);
         assert!(table(&t, "spell_effects").rows.is_empty(), "nothing timed in this world");
+        // The glove's Fortify Agility 90 (not its Strength) is on while it fights; Feather is in `actor_consts`.
+        let fx: Vec<Vec<f64>> = table(&t, "actor_ench_fx").rows.iter().map(|r| r.iter().map(|v| v.num()).collect()).collect();
+        assert_eq!(fx, vec![vec![0.0, 79.0, 3.0, -1.0, 90.0]]);
+        // A whole record (`enchant_fx`) over `enchants`' few: the boots' Resist Fire, Chameleon and Fortify Long Blade too.
+        w.npc.enchant_fx.insert("feather_ench".into(), vec![[8, -1, -1, 0, 0, 0, 50, 60], [90, -1, -1, 0, 0, 0, 25, 25], [40, -1, -1, 0, 0, 0, 15, 15], [83, 5, -1, 0, 0, 0, 10, 10], [14, -1, -1, 0, 0, 0, 5, 5]]);
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let r: Vec<(f64, f64, f64, f64)> = table(&t, "actor_resists").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
+        assert_eq!(r, vec![(0.0, 3.0, 0.0, 25.0), (0.0, 11.0, 0.0, 15.0)], "Resist Fire and Chameleon in their slots, the worn part");
+        let mut fx: Vec<Vec<f64>> = table(&t, "actor_ench_fx").rows.iter().map(|r| r.iter().map(|v| v.num()).collect()).collect();
+        fx.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(fx, vec![vec![0.0, 40.0, -1.0, -1.0, 15.0], vec![0.0, 79.0, 3.0, -1.0, 90.0], vec![0.0, 83.0, -1.0, 5.0, 10.0]], "Chameleon and the skill; not Fire Damage");
         // No skills, no pass: nothing is known to be worn.
         let w2 = {
             let mut x = equip_world(None, false);
@@ -7006,6 +7111,9 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             land_merge_cancel,
             tools_lint,
             tools_backups,
+            mcp_status,
+            mcp_start,
+            mcp_stop,
             tools_backups_restore,
             tools_backups_delete,
             tools_masters,

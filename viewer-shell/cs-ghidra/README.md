@@ -103,6 +103,10 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   inventory, and the record loaders Ghidra had no function for.
 - `r46_tables.md` (R46): the pointer-table search (the game and the CS keep no name-to-function tables; their pairings
   are call sites): the game's 1228 UI element id stubs, the CS's dialog procs by template and its menu commands.
+- `r47_mwse_ida.md` (R47, no Ghidra): TODO's open questions against the IDA export of MWSE's database: the animation
+  reference speeds' writer (`calcRootMovement`, from the NIF's root travel), the blink and talk times as head-mesh text
+  keys, the head tracking's targets, the unread magic effects and weather updates by name, the jump's G, and names that
+  differ from these notes.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

@@ -52,9 +52,10 @@ module.exports = async (t) => {
   t.ok(near(W.fightScore(30, 100, null, true), 30 + 20 - 0.5), 'unchanged without extras');
   t.ok(near(W.fightScore(30, 100, null, true, { werewolf: true }), 130 + 20 - 0.5), 'an NPC against a werewolf: + iWereWolfFightMod');
   t.ok(near(W.fightScore(30, 100, null, false, { werewolf: true }), 30 + 20 - 0.5), 'a creature gets no mod');
-  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true }) === 100, 'a guard against a werewolf: 100');
-  t.ok(W.fightScore(0, 5000, null, true, { guard: true, creatureVsNpc: true }) === 100, 'a guard against a creature fighting an NPC: 100');
-  t.ok(W.fightScore(0, 5000, null, true, { creatureVsNpc: true }) < 100, 'not a guard: no rule');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, fighting: true }) === 100, 'a guard against a werewolf in combat: 100');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true }) < 100, 'a werewolf not in combat: no rule (r42_fight.md 1.3 rule 4)');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, aggressor: true, fighting: true }) === 100, 'a guard against a lone aggressor creature in combat: 100');
+  t.ok(W.fightScore(0, 5000, null, true, { aggressor: true, fighting: true }) < 100, 'not a guard: no rule');
   t.ok(W.fightScore(0, 5000, null, true, { guard: true }) < 100, 'a guard with neither: no rule');
   t.ok(near(W.fightScore(50, 4000, null, false, { vertical: -3000 }), 50 + 20 - 0.005 * 1000), 'the vertical separation comes off the distance');
   t.ok(near(W.fightScore(50, 100, null, false, { vertical: 500 }), 50 + 20), 'never below distance 0');

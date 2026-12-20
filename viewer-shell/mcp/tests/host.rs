@@ -1,0 +1,147 @@
+//! The server as the program hosts it (`wraithguard_mcp::host`): started in-process on a loopback
+//! port from a setup's fields, behind a fresh token, read-only unless allowed, and stopped. Spoken
+//! to in plain HTTP/1.1, on the fixture install (`tests/fixture`), which is only read.
+#![cfg(feature = "http")]
+
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use serde_json::{Map, Value, json};
+use wraithguard_mcp::host;
+
+fn fields() -> Map<String, Value> {
+    let cfg = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixture/openmw.cfg");
+    json!({"cfg": cfg.to_string_lossy()}).as_object().unwrap().clone()
+}
+
+fn port_of(url: &str) -> u16 {
+    url.trim_start_matches("http://127.0.0.1:").split('/').next().unwrap().parse().unwrap()
+}
+
+/// One request to `url`'s port: the status, the lower-cased headers and the body.
+fn send(url: &str, headers: &[(&str, &str)], body: &str) -> (u16, Vec<(String, String)>, String) {
+    let port = port_of(url);
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    let mut req = format!("POST /mcp HTTP/1.1\r\nConnection: close\r\nHost: 127.0.0.1:{port}\r\nContent-Length: {}\r\n", body.len());
+    for (k, v) in headers {
+        req.push_str(&format!("{k}: {v}\r\n"));
+    }
+    req.push_str("\r\n");
+    req.push_str(body);
+    s.write_all(req.as_bytes()).unwrap();
+    let mut raw = Vec::new();
+    s.read_to_end(&mut raw).unwrap();
+    let raw = String::from_utf8_lossy(&raw).into_owned();
+    let (head, rest) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+    let mut lines = head.lines();
+    let status = lines.next().unwrap().split(' ').nth(1).unwrap().parse().unwrap();
+    let headers = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect();
+    (status, headers, rest.to_string())
+}
+
+fn init() -> String {
+    json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}})
+    .to_string()
+}
+
+const ACCEPT: (&str, &str) = ("Accept", "application/json, text/event-stream");
+const JSON: (&str, &str) = ("Content-Type", "application/json");
+
+/// Blocking socket work, off the runtime's threads (the server runs on them).
+async fn off<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tokio::task::spawn_blocking(f).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_hosted_server_answers_only_to_its_token_and_stops() {
+    let config = host::config_from_fields(&fields(), None, None).unwrap();
+    let server = host::start(config, 0, false).await.unwrap();
+    assert!(server.url.starts_with("http://127.0.0.1:") && server.url.ends_with("/mcp"), "{}", server.url);
+    assert!(server.token.len() >= 32 && server.read_only && server.running());
+    assert!(server.setup.ends_with("openmw.cfg"), "{}", server.setup);
+
+    let (url, token) = (server.url.clone(), server.token.clone());
+    let auth = format!("Bearer {token}");
+    // No token, and a wrong one: refused before anything is read.
+    let u = url.clone();
+    assert_eq!(off(move || send(&u, &[JSON, ACCEPT], &init()).0).await, 401);
+    let u = url.clone();
+    assert_eq!(off(move || send(&u, &[("Authorization", "Bearer not-the-token"), JSON, ACCEPT], &init()).0).await, 401);
+    // The right token from a browser's page (it sends an Origin): refused.
+    let (u, a) = (url.clone(), auth.clone());
+    let (status, _, _) = off(move || send(&u, &[("Authorization", &a), ("Origin", "http://evil.example"), JSON, ACCEPT], &init())).await;
+    assert!((400..500).contains(&status), "{status}");
+    // The right token: a session, and the setup the fields named is the one it reads.
+    let (u, a) = (url.clone(), auth.clone());
+    let (status, headers, body) = off(move || send(&u, &[("Authorization", &a), JSON, ACCEPT], &init())).await;
+    assert_eq!(status, 200, "{body}");
+    let session = headers.iter().find(|(k, _)| k == "mcp-session-id").map(|(_, v)| v.clone()).expect("a session id");
+    let (u, a, sid) = (url.clone(), auth.clone(), session.clone());
+    let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string();
+    let (status, _, _) = off(move || send(&u, &[("Authorization", &a), ("Mcp-Session-Id", &sid), JSON, ACCEPT], &note)).await;
+    assert!(status == 200 || status == 202, "{status}");
+    let (u, a, sid) = (url.clone(), auth.clone(), session.clone());
+    let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_load_order", "arguments": {}}}).to_string();
+    let (status, _, body) = off(move || send(&u, &[("Authorization", &a), ("Mcp-Session-Id", &sid), JSON, ACCEPT], &call)).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("WG_Base.esm"), "the fixture's load order: {body}");
+    // A tool that writes refuses, as the person did not allow them.
+    let (u, a, sid) = (url.clone(), auth.clone(), session.clone());
+    let write = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "apply_sort", "arguments": {}}}).to_string();
+    let (_, _, body) = off(move || send(&u, &[("Authorization", &a), ("Mcp-Session-Id", &sid), JSON, ACCEPT], &write)).await;
+    assert!(body.contains("read-only"), "{body}");
+
+    server.stop().await;
+    // The listener is gone: nothing answers, token or no token.
+    let port = port_of(&url);
+    assert!(off(move || TcpStream::connect(("127.0.0.1", port))).await.is_err(), "still listening after stop");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_start_has_its_own_port_and_token_and_writes_only_when_allowed() {
+    let make = || host::config_from_fields(&fields(), None, None).unwrap();
+    let a = host::start(make(), 0, false).await.unwrap();
+    let b = host::start(make(), 0, true).await.unwrap();
+    assert_ne!(a.url, b.url);
+    assert_ne!(a.token, b.token);
+    assert!(a.read_only && !b.read_only);
+    // Not a port someone else holds: a second server on a's own port is refused, not shared.
+    assert!(host::start(make(), port_of(&a.url), false).await.is_err());
+    a.stop().await;
+    b.stop().await;
+}
+
+/// The blocking form, as a Tauri command calls it: no runtime of the caller's, a plain `#[test]`.
+#[test]
+fn a_caller_that_is_not_async_starts_and_stops_the_server() {
+    let config = host::config_from_fields(&fields(), None, None).unwrap();
+    let running = host::start_blocking(config, 0, false).unwrap();
+    assert!(running.running() && running.read_only && running.token.len() >= 32);
+    let url = running.url.clone();
+    // Alive: it answers, and asks for the token.
+    assert_eq!(send(&url, &[JSON, ACCEPT], &init()).0, 401);
+    let port = port_of(&url);
+    running.stop();
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "still listening after stop");
+    // Dropped without a stop: the same.
+    let again = host::start_blocking(host::config_from_fields(&fields(), None, None).unwrap(), 0, true).unwrap();
+    let port = port_of(&again.url);
+    drop(again);
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "still listening after a drop");
+}
+
+/// From inside another runtime, as a Tauri command calls it (`#[tauri::command(async)]` runs on
+/// Tauri's): starting and stopping must not block on that runtime's threads.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_command_on_another_runtime_starts_and_stops_the_server() {
+    let config = host::config_from_fields(&fields(), None, None).unwrap();
+    let running = host::start_blocking(config, 0, false).unwrap();
+    assert!(running.running());
+    let port = port_of(&running.url);
+    running.stop();
+    assert!(off(move || TcpStream::connect(("127.0.0.1", port))).await.is_err(), "still listening after stop");
+}

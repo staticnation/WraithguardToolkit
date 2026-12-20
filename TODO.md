@@ -14,26 +14,31 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: whether RaiseRank / LowerRank is saved in the unpatched game (r37.md 1,
   `r39_settle.md` 9 g: needs the NPC reference's save writer in Ghidra before Script Edit says either way); torch and shield shown only
   with the off hand free (`r29.md`, once the Preview's NPCs draw weapons).
-- **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows, spells, wear,
-  strafing, draw and sheathe are in; StopCombat ends the actor's and its target's ally groups and a hit makes the two
-  groups hostile (followers and the one followed; the player's friendly-fire count and OnPCHitMe are not modeled); the
-  target pick gives the player the fCombatDistance bonus; resistances, Absorb (Health, Magicka, Fatigue) and the heal and
-  buff choice are in. Next: the arrow lead (`r40_combat.md` 3); the heal choice's cures, potions, summons and bound items
-  (2.1-2.6); Absorb Attribute and Skill; NPC-vs-NPC fight
-  start; OnMurder/OnKnockout flags (r39_settle 7); the constant enchantments' other effects (only their resistances
-  are modeled).
-- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 40, 73, 95, 132,
-  143, 164, 175 and 190 have a switch, off by default. Candidates once the Preview models them: 134 (flee distance, AIActivate
-  ends), 119 (creatures' attack voice), 96 (reach clamp), 24 (NPC potion cooldown), 192 (area spells hit the knocked
-  down). Later, as an option the user switches on, not a default: set the
-  switches from the Code Patch's own record of what it applied (`viewcore::mge::mcp_features`, already read for the
-  connect log), never from the exe's bytes (every set of fixes makes a different exe). `r40_mcp_b.md` read about 88 of
-  its 158 functions by inference only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66
-  (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
-- **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look, joining an ally's fight, flee against the weapon and
-  spell scores and the 3 s pulse are in. Left: the guards' exact rules and the bounty path (1.4), a bystander moving
-  away from a fight within 640 (mode 4), the werewolf-player flee rule, a hunted actor with no foe fleeing the player
-  (2.4 c), and the pulse's situational buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility: r40_combat.md 2.4).
+- **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows with the arrow lead,
+  spells, wear, strafing, draw and sheathe are in; a blow or harmful spell makes the two groups hostile through the
+  game's gate (r40_combat 4.3); resistances, Absorb (all five), the heal and buff choice with cures, potions, summons and
+  Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: the
+  player's friendly-fire count and OnPCHitMe (4.3), the crime alert state (r39_settle 7: 2), bound armor's rating; and
+  whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
+  only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always). A fight's
+  damage reads Strength without the abilities' and enchantments' Fortify/Drain (`attr` ignores `strengthMod`).
+  `npc.rs` `NpcTables::merge`: deleting a CREA record removes `spells[k]` and deleting a SPEL does not (the line likely
+  belongs under SPEL).
+- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95, 96,
+  132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets them
+  from `mcpatch\installed` at each connect (opt-in). Left: 119 (creatures' attack voice: the Preview speaks no attack
+  lines yet); 134's NPC light pick and enchantment recharge (not modeled); fix 24's gap unit (its clock byte is not
+  read: the Preview takes 6 seconds). `r40_mcp_b.md` read about 88 of its 158 functions by inference only;
+  `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66 (mostly menus and the spellmaker)
+  need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
+- **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look as the game's chooser (joining, the guards' rule,
+  the bounty confront and arrest walk, stepping away within 640), the werewolf flee rules, the hunted actor's flee from
+  the player and the pulse's situational buffs are in. Left: the guard rule's crime-pursuit branch (rule 4 d: the
+  player's +0x668 byte and pursuit float; no arrest or resist-arrest flow); the package vetoes of the confront and the
+  step-away (0x52d770, 0x564df0, not read); what clears the idle flag +0xc0; a save's bounty (`dialogue_state_from_save`
+  does not send it); the situational buffs sharing `utilityPick`'s one roll and one best (the pulse rolls its own: have
+  `utilityPick` take the mode and add `situationalPick`'s effects to its list), and the potion twin's buffs (0x538850).
+  Not modeled: the look's same-cell gate for interiors and the sneak roll in its notice test.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
   are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so
   they wait on Ghidra: Interior Doors (0x43a6f0 / 0x43ab80) lists interiors "none of whose references are a teleport
@@ -122,21 +127,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 (Checked against the source 2026-12-19, an audit of F-01 to F-06; `r43_script.md` 5's items 5, 9 and 18's SetDelete 0
 are done and marked so.)
 
-- **PositionCell's cell** (F-03, `73_wg_scripts.js` `position`/`positioncell`): the Preview moves the object whatever
-  name is given and only logs it. The game uses the reference's own cell when the name matches (any case), else the
-  interior of that name (`RecordsHandler::getCellByID` 0x4ba9b0), else does nothing; in an exterior the grid square of
-  the new coordinates picks the cell. Do nothing and log "the game ignores this: no cell named X" for an unknown name,
-  move as now in the reference's own cell, take the object out of the scene and log "moved to X" for another interior
-  (the Preview cannot show it). Tests: the same cell, another interior, an unknown name, an exterior.
-- **RotateWorld and Rotate** (F-04, same file, the `rotate`/`rotateworld` case, r43 line 501-502): RotateWorld turns the
-  drawn orientation about the world axis and leaves the stored angles GetAngle reads unchanged (`op_RotateWorld`
-  0x506ac4; SetAngle rebuilds through `Reference::calculateSceneMatrix` 0x4e8450); Rotate wraps into 0 to 2π. Today both
-  add to the stored angle. Test: Rotate Z then RotateWorld X, with GetAngle read after it.
-- **SkipAnim** (F-05, `skipanim` is a no-op, low value): `op_SkipAnim` 0x507237 calls `ActorAnimationData::setSkipAnim`
-  (0xffff, `skipAnimBitfield` +0x54), which `ActorAnimController::movementAnimAndUpdate` 0x540a90 reads; UESP says it
-  skips the actor's animation update for one frame (a script moving the object itself), so r43's "skips the running
-  groups ahead" is probably a misreading. Mark the reference so the next tick does not advance its groups, then clear
-  the mark. One Ghidra look at 0x540f1e first.
+- F-03 to F-05 are in (see the CHANGELOG). Left of them: PositionCell into another interior takes the object out of the
+  scene only (the Preview shows one cell); an exterior's grid square picking the cell is not modeled; SkipAnim holds only
+  an actor drawn from its animation pool, and the one Ghidra look at 0x540f1e is still worth making.
 - Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
   has no values for them (stand-ins and 0, logged).
 - The fight's hit roll reads the effect slots (abilities, diseases, script sets) while `93_wg_magic.js` keeps the
@@ -144,15 +137,21 @@ are done and marked so.)
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
-- Playback rate: what writes the game's per-direction reference speeds (anim +0x3aa), the AI's speed scale (+0x34) and
-  a weapon group's rate (anim +0x4dc) is not found; the Preview takes the clip's own speed as the reference and 1 for
-  the other two.
-- Idles: the exe's AI tick rate is not found (the Preview rolls on its actors' step); IdleSneak is never chosen because
+- Playback rate: the reference speeds (anim +0x3aa, one per group) are written by `calcRootMovement` 0x46fd80 from the
+  NIF's root travel between two of the group's text-key times (`cs-ghidra/r47_mwse_ida.md` 1: which two keys, and its
+  run-group branch, need a Ghidra look); the Preview takes the clip's own speed, likely the same number. The AI's speed
+  scale (+0x34, probably `slowMovementNearTarget` 0x53ec70) and a weapon group's rate (anim +0x4dc, probably from
+  `MACT::getWeaponSpeed` 0x556580) are still 1 in the Preview.
+- Idles: the exe's AI tick rate is not found, not in MWSE's IDA names either (r47 2; the Preview rolls on its actors'
+  step); IdleSneak is never chosen because
   nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked by nothing read.
-- Head tracking: the Preview's 0.2 s ease is its own (the head controller's smoothing is not traced).
+- Head tracking: the game eases from target angles (+0x24, +0x28) to current ones (+0x2c, +0x30), likely a per-frame
+  blend in `proceduralAnimation` 0x46e970 at the constants the Code Patch's fix 30 replaces (r47 4: needs a Ghidra look
+  for which axis takes 0.75 / 0.25 and which 0.5 / 0.5); the Preview's 0.2 s ease is its own.
 - Text keys: `anim.rs` `released_at` and `bad_notes` are not used yet by playback or Verify; a creature attack's
-  release keys were not read. The blink's three times (+0x2f8, +0x300, +0x304) are not tied to the morph controller's
-  keys (medium-low confidence).
+  release keys were not read. The blink: +0x300 / +0x304 are the head mesh's "Blink Start" / "Blink Stop" text keys and
+  +0x2f8 / +0x2fc "Talk Start" / "Talk Stop" (r47 3, `setHead` 0x4704b0): `WgBlink` should read those keys from the
+  head mesh; the lip-sync level (+0x2ec) driving the talk morph is not modeled.
 
 ## Cells against the game (`cs-ghidra/r44_cells.md`, ranked at its end)
 
@@ -182,12 +181,15 @@ are done and marked so.)
   (`r40_combat.md` 2: modes 6 and 8); Bound armor's rating; where a summon appears (the Preview: 128 units ahead).
   Remove Curse's chance (taken as the magnitude, M in r45). A script's `Cast`/`ExplodeSpell` still works out only
   Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others). Unread in the game: Light's radius,
-  Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage.
-- The player: the jump's G ([[world+0x5c]+0xc]) is unresolved; the body takes G = -627.2, the world's gravity, which
-  OpenMW's (x + 627.2) / 3 agrees with. The jump's fatigue cost (fFatigueJumpBase + fFatigueJumpMult x burden /
-  capacity) and Acrobatics/Athletics skill use are not applied (the body's fatigue is a percent with no maximum). A
-  knockdown from a fall is only reported. NPCs neither jump nor take fall damage. Slow Fall past 200 is held at 0
-  gravity (the game's sign was not traced).
+  Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage. MWSE's IDA
+  names place most of them (`cs-ghidra/r47_mwse_ida.md` 5: Night Eye writes the player's vision bonus,
+  Calm/Frenzy/Demoralize/Rally write fight and flee, Soultrap fills the gem itself, Vampirism `setVampire`), formulas
+  still unread.
+- The player: the jump's G ([[world+0x5c]+0xc]) is the MobManager's gravity Z (r47 7), its value not exported; the body
+  takes G = -627.2, the world's gravity, which OpenMW's (x + 627.2) / 3 agrees with. The jump's fatigue cost
+  (fFatigueJumpBase + fFatigueJumpMult x burden / capacity) and Acrobatics/Athletics skill use are not applied (the
+  body's fatigue is a percent with no maximum). A knockdown from a fall is only reported. NPCs neither jump nor take
+  fall damage. Slow Fall past 200 is held at 0 gravity (the game's sign was not traced).
 
 ## Decomp coverage next (`cs-ghidra/r42_game.md`, `r45_classes.md`)
 
@@ -213,7 +215,9 @@ are done and marked so.)
   Preview does not simulate. Storm Threshold's and Transition Delta's code defaults are not in the notes (0.7 and 0.015
   stand in).
 - The glare occlusion's ray does not test the land.
-- Unread: Snow (0x4502a0) and Blizzard (0x451380) updates, Cloud Speed's consumer.
+- Unread: Snow (0x4502a0) and Blizzard (0x451380) updates, Cloud Speed's consumer. Their structure is now named
+  (`cs-ghidra/r47_mwse_ida.md` 6: snow is rain's scheme with flakes, the blizzard a storm-cloud node past its threshold,
+  Cloud Speed feeds `updateCloudLayer` 0x43ed00 for both layers); the arithmetic needs Ghidra.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
@@ -255,17 +259,10 @@ are done and marked so.)
   (G-14) and `apply_sort` (G-15), the downloads (`update_rules`, `update_plugin_order_yml`, `fetch_data_paths`, G-18:
   they reach the network, so try them live) and the QoL tools (G-19). (The fixture's cup is a real NIF and DDS now, so
   `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)
-- **Reachable from the GUI (Static, 2026-12-19: "an MCP tool that launches the MCP from inside the GUI and sets it up
-  to use the GUI's setup"; the program is a Tauri app on a loopback already, so passing auth is not hard).** Nothing in
-  the program starts the server yet: the only references to it outside `mcp/` are the CI and release scripts and the
-  scan-cache comment. The library is ready for it (`wraithguard_mcp::Config`, `Wraithguard`, `default_cache`,
-  `default_journal`, and with the `http` feature `loopback::{bind, serve_on, token}`; the listener is loopback only,
-  needs the bearer token and refuses a browser's `Origin`). Left: Tauri commands to start, stop and report the server
-  (`mcp_start`, `mcp_stop`, `mcp_status`) building a `Config` from the setup and Setup's fields the page has open
-  (the cfg or install, the rule files and `--user-rules`, the MOMW inputs, `--saves`, the journal and cache the program
-  already keeps), a card on the Setup or Tools page showing the address, the token and the line to paste into Claude
-  Code or Claude Desktop, and stopping it with the program; whether it starts read-only (`--allow-write` is the
-  person's switch); handing the server the program's own transport for the downloads in place of `updates::Net`.
+- **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
+  and `--serve-mcp`). The program's own message box before a start, or before allowing writes, if Static wants one
+  (the card starts it on a click now); handing the server the program's own transport for the downloads in place of
+  `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
 - **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
   virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
   what the GUI has open: the setup and page, the profiles and settings (a `program_state` read, `open_page`,

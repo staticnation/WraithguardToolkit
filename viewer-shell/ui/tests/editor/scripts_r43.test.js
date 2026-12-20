@@ -96,4 +96,40 @@ module.exports = async (t) => {
   learn('sd', 'short n\nif ( SayDone )\nset n to 1\nendif');
   run('sd', box);
   t.ok(S.dead.has('sd') && /SayDone needs to have animation/.test(S.dead.get('sd')), 'SayDone on a chest: the script is dead');
+
+  // F-04: Rotate wraps into 0..2 pi; RotateWorld turns the drawn orientation and leaves GetAngle's stored angles.
+  const lamp = { id: 'lamp_01', key: 'l1', ref: { id: 'lamp_01', key: 'l1', pos: [0, 0, 0], rot: [0, 0, 6.2], scale: 1 } };
+  S._dt = 1;
+  S.call({ fn: 'rotate', args: [{ k: 'word', v: 'z' }, { k: 'num', v: 10 }], ref: null }, { run: { script: 'rot', locals: new Map() }, self: lamp });
+  const rz = S.rotOf(lamp)[2];
+  t.ok(Math.abs(rz - (6.2 + 10 * Math.PI / 180 - 2 * Math.PI)) < 1e-9, 'Rotate Z: wrapped into 0..2 pi (' + rz + ')');
+  const angZ = () => S.fn({ name: 'getangle', args: [{ k: 'word', v: 'z' }] }, { run: { script: 'rot', locals: new Map() }, self: lamp });
+  const before = angZ();
+  S.call({ fn: 'rotateworld', args: [{ k: 'word', v: 'x' }, { k: 'num', v: 30 }], ref: null }, { run: { script: 'rot', locals: new Map() }, self: lamp });
+  const drawn = S.rotOf(lamp);
+  t.ok(Math.abs(angZ() - before) < 1e-9 && Math.abs(drawn[0]) > 0.1, 'RotateWorld X: drawn turned, GetAngle Z unchanged (' + drawn.map(x => x.toFixed(3)) + ')');
+  S.call({ fn: 'rotate', args: [{ k: 'word', v: 'z' }, { k: 'num', v: 0 }], ref: null }, { run: { script: 'rot', locals: new Map() }, self: lamp });
+  t.ok(Math.abs(S.rotOf(lamp)[0]) < 1e-9, 'Rotate after RotateWorld: drawn again from the stored angles');
+  S._dt = 0;
+
+  // F-03: PositionCell to an unknown cell does nothing; to another interior the object leaves the scene.
+  ctx.GameData = { interiors: [{ name: 'Caldera, Guild of Mages' }] };
+  const vase = { id: 'vase_01', key: 'v1', ref: { id: 'vase_01', key: 'v1', pos: [5, 5, 5], rot: [0, 0, 0], scale: 1 } };
+  learn('pcx', 'PositionCell 100 200 300 0 "Nowhere At All"');
+  run('pcx', vase);
+  t.ok(S.posOf(vase)[0] === 5 && said('warn', /does nothing/), 'PositionCell to no such cell: nothing, a warning');
+  learn('pci', 'PositionCell 100 200 300 0 "Caldera, Guild of Mages"');
+  run('pci', vase);
+  learn('pcd', 'short d\nset d to GetDisabled');
+  const gd = run('pcd', vase);
+  t.ok(S.disabled.has('v1') && S._away.get('v1') === 'Caldera, Guild of Mages' && L(gd, 'd') === 0, 'PositionCell to another interior: out of this scene, not disabled');
+
+  // F-05: SkipAnim holds a pooled actor's animation one frame.
+  const link = { name: 'Bip01', freq: 1, phase: 0 };
+  ctx.App._liveRefs = new Map([['g1', { pool: { lib: {} } }]]);
+  ctx.WgAnimPool = { links: () => [link] };
+  S._dt = 0.25;
+  S.call({ fn: 'skipanim', args: [], ref: null }, { run: { script: 'sk', locals: new Map() }, self: guard });
+  S._dt = 0;
+  t.ok(Math.abs(link.phase + 0.25) < 1e-9, 'SkipAnim: the link\'s clock put back by the frame (' + link.phase + ')');
 };

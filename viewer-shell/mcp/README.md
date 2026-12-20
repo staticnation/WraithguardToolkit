@@ -71,6 +71,16 @@ Claude Code's subagents already share their session's stdio server.
 - Writes are one at a time per setup across servers: a stdio and an HTTP server on the same cfg
   never write it at once (a lock file in the temp folder).
 
+### From the program
+
+The program serves the same server itself: the Tools page's **Claude** card starts it on
+`127.0.0.1` at the port you give, for the setup the Setup page has, with a fresh token each start
+(never written to a file), and copies the `claude mcp add --transport http` line, a `.mcp.json`
+entry or the token for you. It is read-only unless you tick **Allow the tools that write** before
+starting; Stop, or closing the program, ends it. `wraithguard-toolkit --serve-mcp 8765` starts it
+with the program (add `--mcp-allow-write` for writes) and prints the address and token on stderr.
+The code is `wraithguard_mcp::host`; `tests/host.rs` starts and stops it, from another runtime too.
+
 ## Tools
 
 Thirty-two read; thirty-three write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.

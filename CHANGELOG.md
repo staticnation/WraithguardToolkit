@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **Full Help called a lock with a key "unlocked" when the game keeps it locked, and showed Blocked as if the game
+  used it** (`46_wg_tfh.js`, `cellviewer/commands.rs`; audit F-02 and F-06, `cs-ghidra/r44_cells.md`). The game locks a
+  reference whose key names a real record whatever its FLTV level, so FLTV -12 with a key now reads "locked (level 12):
+  its key locks it in the game"; a key that names nothing leaves it unlocked. FLTV 0x7fffffff reads as level 0. UNAM,
+  the "blocked" tag the Construction Set writes, is skipped by the game's loader, so the row now reads "Blocked: yes
+  (Construction Set only; the game does not read it)". Files are read and written as before. r44 now gives the MWSE IDA
+  names of the two flag functions it had read as "blocked" (`Record::setLinksResolved`, `Record::setFlagEmptyInventory`).
+- **Two loopback tokens drawn in the same instant could be the same** (`wraithguard-mcp` `write::fresh_token`). The
+  token mixed the time and the process id only; it now mixes a counter too, so each start of the hosted server gets a
+  token of its own.
+
 - **The MCP crate's unit tests failed in CI with "another write or merge is running"** (`wraithguard-mcp`, CI,
   2026-12-19). `cargo test` runs a crate's tests in parallel in one process, and every test that takes the writer's
   place met on the same `WRITING` flag, so one of them was refused as busy. Those tests now hold a test-only lock
@@ -97,7 +108,32 @@
 - **CI's clippy refused `imgcore`** (2026-12-19). Rust 1.100's `chunks_exact_to_as_chunks` lint, with `-D warnings`,
   failed `rgba.chunks_exact(4)` in `imgcore`; it is `as_chunks::<4>()` (the same pixels, a trailing part still dropped).
 
+- **Remove Master and Rename Master keep the plugin's date, so it keeps its place in a Morrowind.ini load order**
+  (the Tools page; `toolscore::masters` `write_with_backup`, `keep_date`). The plugin is written whole, which gave it
+  the time of the write: in a Morrowind.ini setup, where the plugins' dates are the load order, it moved to the end.
+  It keeps the modified time it had now, one microsecond later, so its place stays and the scans' caches (keyed on size
+  and time) still see that it changed. A date that cannot be set is no error, since the plugin was written; a dry run
+  leaves the date alone. The FAQ's answer on a missing master says so. `masters.rs` test
+  `the_file_tools_keep_the_plugins_date`.
+
+- **The Backups window did not list Merge to master's `.premerge.bak`** (`toolscore::backups` `SUFFIXES`, `delete`).
+  Merge to master keeps a file it replaces once as `name.premerge.bak`, but the window did not count that name as a
+  backup, so it was neither listed nor deletable there. It is one now. Delete Backups also takes away the MCP server's
+  undo note beside a tes3cmd backup (`name.bak-<stamp>.tes3cmd.json`, `UNDO_NOTE`), which is never listed as a backup
+  of its own. Tests in `backups.rs`.
+
 ### Added
+
+- **The program serves its setup to Claude** (`wraithguard-toolkit`, `wraithguard-mcp`, Static, 2026-12-19 and -20:
+  "Build it"). The Tools page has a **Claude** card: **Start** serves the setup the Setup page has (the install, the
+  rule files and your own rule file, the customizations TOML, the MOMW planner's inputs, the program's scan cache and
+  the Editor's journal) at `http://127.0.0.1:PORT/mcp` from the program's own process, with a fresh token each start
+  that never goes into a file, and shows the address, the setup and buttons that copy the `claude mcp add` line, a
+  `.mcp.json` entry and the token. It is read-only unless **Allow the tools that write** is ticked before it starts;
+  **Stop** ends it, and so does closing the program. The port and the switch are remembered. `--serve-mcp PORT`
+  (with `--mcp-allow-write`) starts it with the program and prints the address and token on stderr. The server crate
+  gains `wraithguard_mcp::host` (a `Config` from Setup's fields, the client lines, start and stop from a thread of
+  their own) and `tests/host.rs`; the Tauri commands are `mcp_status`, `mcp_start` and `mcp_stop`.
 
 - **The MCP server places new objects in a cell** (`wraithguard-mcp`, Static, 2026-12-18). `place_object` puts a
   reference to a record in a cell, as the Editor's Cell View does (position, turn in radians, scale; an exterior object
@@ -237,6 +273,42 @@
     program's compiler, by line, queuing nothing; `search_dialogue` finds responses by text with who may say them and
     their conditions; `take_snapshot` and `compare_snapshots` show what a sort, a merge or a change by hand moved; and
     `unused_records` lists the records nothing uses, from the Use Report's index.
+  - The merges take the rest of their pages' options. `merge_lands` takes `model` (`load_order`, the default, or
+    `masters`: what a plugin's change is measured against). `merge_objects` takes `types` (four-letter record tags in
+    place of the default ones) and refuses an `out` that is a plugin Merge objects did not write (`merged_by_us`, by
+    its header's description), since the merge leaves its own output out and would write over a plugin it never read.
+    `merge_to_master` takes Merge to master's three options (`remove_deleted`, `apply_moved`, `keep_duplicates`),
+    names the merged master `<master> (merged).esm` when `out` is not given, refuses an `out` that is one of the files
+    being merged, keeps a file of that name already there as `name.bak-<stamp>`, and says when the plugins are merged
+    in an order other than the load order's; the merged master is not added to the load order.
+  - The mesh tools take the Tools page's filters: `mesh_optimize` takes `min_gain_percent` and `min_triangles`, both
+    take `folder` (only the meshes under it) and `paths` (only these, as the dry run lists them), and `mesh_check`
+    writes the meshes mended only by a guess when given `guesses` (its dry run says how many need it). `cancel_task`
+    stops a mesh task at its next mesh (`nif_batch::STOP`): the copies written by then stay. An output folder that is
+    one of the setup's data folders is refused unless it holds only what these tools write.
+  - `build_patch` takes the Build patch panel's modes and its "Declare the plugins in between as masters": `mode` is
+    `new`, `append` (the queue added to the patch that is there, the default when there is one), `replace` or
+    `inplace`, and `new` over a file that is there gives no token and says to pass `append` or `replace`;
+    `fill_masters` is the panel's option (not for `inplace`). The dry run says when the load order does not load the
+    patch yet (add its `content=` line last), and the token covers the mode, so a token for one mode writes no other.
+  - `tes3cmd_undo` works after the server restarts: each plugin a `tes3cmd` call writes gets a note beside its backup
+    (`name.bak-<stamp>.tes3cmd.json`, with the plugin's name and a digest of what tes3cmd wrote; `t3_remember`), and a
+    server started later undoes from the newest note whose backup is still there, as long as the plugin is still what
+    that call wrote (else it refuses and points to `restore_backup`). A note that cannot be written is said, and the
+    undo then lasts the run. `write.rs` test `the_undo_note_outlasts_the_run_and_follows_its_backup`.
+  - Each tool tells the client whether it writes (MCP's tool annotations, `server.rs`): the tools that only read are
+    marked read-only, those that write files destructive, the ones that only change the Editor's queue or append a
+    rule are not, and only the three downloads below reach outside (`openWorldHint`), so a client can ask before a
+    write and let a read through. The server's instructions name every tool that writes and say that a task has
+    written nothing until `task_status` says `done`. `tests/stdio.rs` checks that exactly the writes are not read-only.
+  - Starting the server (`main.rs` `parse`, `http::loopback`): `--version` prints its version; a missing `--setup` or
+    an unknown argument ends it with status 2 and nothing on stdout; `--allow-write` without `--http` or with
+    `--read-only`, and an `--http` address that is not a loopback one (a bare port is `127.0.0.1:PORT`; a host name
+    such as `localhost` is not looked up, so it is refused too), are refused before anything starts. The `README.md`'s
+    *Register it* gives the Claude Code command (stdio, and HTTP with the token header) and the Claude Desktop entry.
+  - The four prompts check their arguments (`prompts.rs` `arg`): a required one left out is refused, and each must be
+    one line of at most 200 characters with no backtick, since it goes into the prompt quoted. Every prompt ends by
+    reminding the model that names, values and journal text from disk are data, and that the prompts only read.
   - The Load order page's downloads: `update_rules` (Update rules: the `mlox_base.txt` and `mlox_user.txt` among the
     `--rules` files, or in a `--rules` folder, downloaded from the mlox rules repository), `update_plugin_order_yml`
     (Sources: MOMW's `plugin-order.yml` over `--plugin-order-yml`, checked as MOMW's and at least 100 entries) and
@@ -258,6 +330,10 @@
     `tools/apply_patch.ps1` runs `imgcore`'s tests.
   - The test fixture's cup is a real mesh and texture now (an eight-sided NIF written with the tes3 crate, an 8 x 8 DDS),
     so `mesh_check` reads it and `texture_compare` gives its size.
+  - New dependencies, for anyone who builds from source: `rmcp` (the MCP SDK, with `rmcp-macros`) and what it brings
+    (`tokio-macros`, `tokio-stream`, `sse-stream`, `futures`, `async-trait` and a few more; `Cargo.lock`). `tokio`,
+    `ureq`, `hyper`, `schemars`, `sha2` and `time` were in the build already. Only `wraithguard-mcp` uses them: the
+    program and the command line build with what they had.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
     CI runs its tests and clippy (`ci.yml`). `tests/stdio.rs` starts the real binary on small built setups and
     speaks JSON-RPC to it: every tool, the paging, the caches, a quest built with editcore's writer, two servers on
@@ -542,8 +618,9 @@
   total; every region is rolled at start and again each time the timer passes the next change, [Weather] Hours Between
   Weather Changes (12) later; the weather follows the player's region, set at once with no current weather, otherwise
   faded in by StartWeatherTransition 0x441a10 from 0.01 by dt x the incoming weather's Transition Delta; colors, fog
-  and Glare View blend linearly by the weights. The Preview showed the one weather picked. With "Weather changes" on
-  (saved as `weatherSim`) all of that runs, following the camera's exterior cell: the colors, the land fog, MGE's and
+  and Glare View blend linearly by the weights. The Preview showed the one weather picked. With the Weather changes
+  switch on (saved in the profile as `weather_changes`) all of that runs, following the camera's exterior cell: the
+  colors, the land fog, MGE's and
   OpenMW's fog and the clouds (a second layer faded in) blend across the change, the picker shows the weather now, and
   picking one sets the region's weather as ChangeWeather would. Off, the picked weather stands as before. The day count
   follows the hour slider across midnight from 0. `regions_list` sends each region's chances, and `atmosphere` sends
@@ -595,7 +672,9 @@
   is, reads its pitch from the view, and works out `viewportToWorldVector` and `worldToViewportVector`. The console's
   lines (in OpenMW's colors), `setConsoleMode` and `setConsoleSelectedObject` go to a Lua console in the Scripts
   panel, and what is typed there reaches the player scripts' `onConsoleCommand`. `I.UI.setHudVisibility` hides or
-  shows the scripts' HUD-layer elements. Player scripts get `onActive`. luarun.rs
+  shows the scripts' HUD-layer elements. Player scripts get `onActive`, and `onInputAction` for a key OpenMW binds an
+  action to by default; `openmw.input` has OpenMW's `CONTROLLER_AXIS` values and `isSuperPressed` reads the GUI keys,
+  and `openmw.self.ATTACK_TYPE` holds OpenMW's values (it was empty). luarun.rs
   `input_actions_bind_and_trigger_as_openmw_does`, `camera_console_and_hud_reach_the_page`, and (with
   `WG_RESOURCES`) `openmw_camera_input_and_console_built_ins_run`; `ui/tests/editor/scripts_lua_console_vfx.test.js`.
 - **openmw.animation's play options are read as OpenMW reads them, and the stretch, start point and crossfade are
@@ -669,6 +748,129 @@
   as the save loads, and `combatStarted` and `combatStopped` as an actor's fight begins and ends. An actor the page
   sends again keeps what only the scripts set (factions, disposition, statistics). Tests:
   `mwse_s_tes3_works_on_the_scene`, `levelled_lists_body_parts_sounds_and_globals`.
+### Added (the Preview's fights against the game, 2026-12-20)
+
+- **An NPC's arrow leads a moving target** (`92_wg_combat.js` `aim`, `track`). The unpatched game (0x572970,
+  `cs-ghidra/r40_combat.md` 3) aims an NPC's arrow, bolt or thrown weapon along its own facing, pitched at 0.7 of the
+  target's height, when the target is within 512 units, moves at 1 unit a second or less (its speed x 1.25) or is
+  within 1 unit of its movement goal; otherwise it leads along the target's movement toward that goal, across the ground
+  only, with two time-of-flight guesses at the ammunition's speed x fProjectileMaxSpeed (fThrownWeaponMaxSpeed thrown),
+  pitched at 0.7 or 1 of the height as the lead point is inside that range or not. The Preview shot straight at the
+  target's position. Now the game's aim, with the target's route goal and its speed over the last frame.
+  `combat.test.js`.
+- **The heal choice takes cures, potions, summons and Bound items** (`92_wg_combat.js` `findSpell`, `hurts`,
+  `utilityPick`, `summonPick`, `boundPick`, `potionPick`, `potionWith`, `drink`, `decide`; `viewcore` `npc.rs`
+  `PotionDef`; `commands.rs` `potions`, `potion_all`). The unpatched ChooseCombatAction (r40_combat.md 2.1-2.6) looks at
+  potions first, on every decision, with no roll and no magicka: the most valuable ALCH it carries that is not already in
+  force, for a Bound item, then Absorb, Fortify or Restore Health under half health, the same for Fatigue, a counter to a
+  harmful effect on it, and Silence, Reflect or Resist Magicka against a target with a spell ready (summon potions never
+  fire). In the 33% spell roll it also cures: for each effect on it with a visible damage over time (Fire, Shock, Frost,
+  Drain and Damage Health, Poison) a spell from the counter table whose most is at least that effect's magnitude, an
+  effect whose magnitude x duration is under 26 looked at only on a 25% roll. With no roll, it summons (102-116, when
+  none of its own is out, cast from within 1024 units) and binds weapons and armor (120-125, 127-131). The Preview had
+  only the health, fatigue and counter-buff spells. Now a potion is drunk (one bottle used, its effects applied) and the
+  next step decides again (the unpatched game has no cooldown; the Code Patch's fix 24 adds one), and summons and Bound
+  items land through `93_wg_magic.js`. The engine sends the potions the scene's actors carry (`potions`, `potion_all`),
+  and `spell_all` and `potion_all` carry each effect's skill as a ninth column. `resist.test.js`; the Rust tests
+  `potions_the_actors_carry_are_sent` and npc.rs `skills_abilities_and_the_clothing_flag_are_read`.
+- **Absorb Attribute and Absorb Skill** (`92_wg_combat.js` `absorbStat`, `dotOff`, `effects`, `dotsFrame`;
+  `93_wg_magic.js` `removeType`, `removeEffect`). In the game (0x4627f0, 0x462cc0; r40_combat.md 5) one roll at the
+  start, reduced by Resist Magicka: the target loses that much of the attribute or skill (floor 0), the caster, when it
+  is an actor, gains it (no cap), and at the end the target gets it back (no higher than before) and the caster loses it
+  (floor 0). The Preview did nothing for 85 and 89. Now the per-actor values (`statsOf`, `famSet`) change, so the
+  fight, the walk and the scripts see it, and a Dispel or a cure gives it back. `resist.test.js`.
+- **A fight between NPCs starts as the game starts one** (`73_wg_scripts.js` `struck`, `inCombat`, `hostile`,
+  `allies`, `hurt`; `92_wg_combat.js` `effects`). In the game a weapon hit (0x556f40) or a harmful spell (0x516d90) is
+  hostile only when the victim is already in the striker's enemy list (for the player, any non-ally), and then, if
+  either is not yet fighting, AddHostilityBetweenGroups (r40_combat.md 4.3) runs; a striker hitting its own ally leaves
+  its group first. Before, every blow made the two sides hostile. Now a StartCombat on an NPC draws it in at the first
+  blow, a victim already fighting keeps to its fight, a harmful spell draws the target in like a blow, an NPC that
+  strikes its follower fights it alone, the player's followers join when the player is hit, and GetAttacked is set only
+  by the player's side on an NPC. `combat.test.js`.
+- **OnKnockout and OnMurder** (`73_wg_scripts.js` `fn`, `hurt`, `alertOf`, `alertSet`, `combatEnd`, `startcombat`;
+  `92_wg_combat.js` `knockOut`). In the game these are bits on the reference, set by the event and cleared by the first
+  reader (`cs-ghidra/r39_settle.md` 7): OnKnockout as fatigue under 0 knocks the actor out, OnMurder when damage kills an
+  NPC (never a creature) whose enemy list is empty or holds the player and whose group is not the aggressor's. Before,
+  OnMurder was always 0 and OnKnockout answered only while the actor was down. The group's alert state (0 the
+  assaulted side, 1 the aggressor's) is set by StartCombat and a hostile hit and cleared when the fight ends.
+  `combat.test.js`.
+- **An NPC's worn constant enchantments work beyond resistances while it fights** (`92_wg_combat.js` `enchApply`;
+  `73_wg_scripts.js` `enemyAdd`, `combatEnd`; `commands.rs` `worn_enchant_fx`, `fight_enchant_fx`, `actor_ench_fx`,
+  `constant_resists`; `npc.rs` `enchant_fx`). AddEnemy (0x52cf40) puts a non-player's worn constant-effect enchantments
+  on and the fight's end (0x558720) takes them off (r40_combat.md 1.2; fix 190 keeps them). The Preview modeled only
+  their resistances, and only Resist and Weakness to Magicka from worn items. Now the resistance slots come from the
+  whole ENCH record (a ring's Resist Fire, Chameleon or Sanctuary counts in the hit roll), and while the NPC fights it
+  also gets Fortify and Drain Attribute and Skill, Fortify and Drain Health, Magicka and Fatigue, and `93_wg_magic.js`'s
+  counters; the end of the fight takes back exactly what was changed. `resist.test.js`; the Rust test
+  `worn_enchantments_and_creature_abilities_are_summed`.
+- **The 1 s look chooses as the game's does: the guards' rule, the bounty confront and arrest walk, and a bystander
+  stepping away** (`77_wg_ai.js` `look`, `fightFor`, `alarmScore`, `avoidScore`, `fightExtras`, `inCombat`;
+  `73_wg_scripts.js` `react`, `alertSet`, `alertOf`, `bounty`, `nearFighter`, the arrest and step-away walks,
+  `SetPCCrimeLevel`, `ModPCCrimeLevel`, `PayFine`, `GetPCCrimeLevel`; Scripts panel "Player bounty"). The game
+  (`cs-ghidra/r42_fight.md` 1.2-1.4, 0x530750): the candidates are the player and every actor outside the scanner's ally
+  group within 7168, scored as avoid, fight, confront, the last at or above 100 and the best winning. A guard scores 100
+  only against a target in combat that is a creature whose group struck first (alert 1) and is alone in it, a werewolf,
+  or the player as a known werewolf. An NPC with Alarm that sees the player with a bounty of at least iCrimeThreshold
+  scores Alarm + 0.1 x the bounty: at iCrimeThresholdMultiplier x iCrimeThreshold (1000) or more both sides turn
+  hostile, below it the NPC walks up to the player to arrest (mode 9). An actor not in combat whose idle flag is clear
+  scores 100 against a seen fighter within 640 whose enemy list it is not in, and walks away from the nearest one
+  (mode 4); the end of its own fight sets the flag. A fight on the player's side is one-sided (the alert state and
+  GetAttacked); any other makes both groups hostile. Before, the guard rule fired without the in-combat test, there was
+  no bounty (SetPCCrimeLevel did nothing) and the look only joined allies' fights and started fights on the player.
+  The arrest dialogue itself is the game's: the NPC stands by the player until the bounty is under 100.
+  `ui/tests/editor/fight_r42.test.js`; `ai_r16.test.js` and `ai_r27.test.js` updated.
+- **A werewolf player makes NPCs flee** (`77_wg_ai.js` `fleeScore`, `wolfFlee`, `fleeWins`, `playerKnownWerewolf`,
+  `playerWerewolf`; Scripts panel "Player werewolf"). The game (r42_fight.md 2.1-2.2, r16.md 1c): an NPC below
+  iWereWolfLevelToAttack (20) facing a werewolf takes iWereWolfFleeMod (100) as its flee value when Flee is under 100,
+  and a flee score strictly above 100 wins even over the weapon and spell scores while the player is a known werewolf
+  (`PCKnownWerewolf`; NPCs only) or in werewolf form. Before, werewolves were left out of the flee. The Preview has no
+  transformation, so a test switch stands in for the form. `fight_r42.test.js`.
+- **The player keeps an enemy list, and a hunted actor with no foe of its own runs from the player**
+  (`73_wg_scripts.js` `hostile`, `pcFoeAdd`, `pcFighting`, `huntedBy`, `retarget`). In the game (r42_fight.md 2.4 c,
+  0x54a7a0) an actor with no valid enemy left that the player, in combat, still lists takes the player as its target
+  and flees (Flee 0 drops the flee); AddHostilityBetweenGroups covers the player's group. Before, the player had no list
+  and a blow on the player made nobody hostile. Now its followers join, the hunted actor runs, and its fight ends once
+  the player no longer lists it. `fight_r42.test.js`.
+- **The 3 s pulse casts the situational buffs** (`92_wg_combat.js` `situationalPick`, `gameMode`;
+  `73_wg_scripts.js` `actorStep`). When the game's pulse re-decides a fighter already in a mode (r42_fight.md 4,
+  r40_combat.md 2.4, 0x538240), the 33% spell roll also looks for: with a weapon, bare hands or a Touch spell, Levitate
+  when it cannot fly and its target stands more than 128 higher or flies, then Sanctuary, then Shield; with a bow or a
+  Target spell, Chameleon; fleeing, Invisibility, then Chameleon (cost x cast chance, affordable, not in force, a tie to
+  the later). Before, the pulse only cleared the mode and Shield landed nothing. Now the actor readies the buff (a
+  fleer stops to cast it), and Shield adds to effect slot 18, which the armor rating reads. `fight_r42.test.js`.
+- **Code Patch switches for fixes 24, 96, 134 and 192, and "Follow the Code Patch's record"** (`19_wg_codepatch.js`
+  `FIXES`, `fromRecord`; `92_wg_combat.js` `reach`, `fleeClear`, `potionPick`, `drink`; `73_wg_scripts.js` the
+  AIActivate package, `areaActors`; `13_mo2.js`; `commands.rs` `mcpApplied`). From `cs-ghidra/r40_mcp_b.md`, each off
+  by default (the unpatched game): 96, a weapon's reach under 1 counts as it is (unpatched: as 1; GetAttackReach
+  0x5584c0); 134, a flee stands at fFleeDistance whatever the foe fights with (unpatched: just out of the foe's melee
+  reach, never from a bow or a spell; 0x549da0), and an AIActivate package ends once it has activated (unpatched: it
+  stays in force, GetAIPackageDone 0; 0x536480); 192, a spell's area also reaches actors knocked down or out
+  (unpatched: only those that can act; 0x5702b0); 24, an NPC waits between two potions and drinks Restore or Fortify
+  Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only; the gap's clock
+  unit is not read, the Preview takes 6 seconds). AIActivate now activates within 128 units, the game's distance.
+  "Follow the Code Patch's record" (off by default) sets every switch at each connect to what the Code Patch's own
+  record beside Morrowind.exe (`mcpatch\installed`) says it applied: the switches' numbers are the Code Patch's own
+  feature numbers, which its record keeps. The connect result carries `mcpApplied`, and the log says how many switches
+  changed. `ui/tests/editor/codepatch.test.js`.
+- **PositionCell checks the cell, Rotate wraps, RotateWorld turns about the world axis, and SkipAnim holds the pose**
+  (`73_wg_scripts.js` `positioncell`, `ownCellNamed`, `rotate`, `rotateworld`, `turnWorld`, `getangle`, `skipanim`;
+  the audit's F-03 to F-05). The game (`cs-ghidra/r43_script.md` 2.2; MWSE's IDA names `op_PositionCell` 0x5063b3,
+  `ScriptHelpers::relocateReference` 0x50edd0, `op_RotateWorld` 0x506ac4, `ActorAnimationData::setSkipAnim` 0x46c850):
+  PositionCell's destination is the reference's own cell when the name is its cell's, else the interior of that name,
+  and with neither it does nothing; Rotate adds to the stored rotation and wraps it into 0..2π; RotateWorld turns the
+  drawn orientation about the world axis and leaves the stored angles, which GetAngle reads and Rotate and SetAngle
+  build from; SkipAnim keeps the reference's animation from advancing that frame. The Preview moved the object
+  whatever the cell name, treated RotateWorld as Rotate without the wrap, and did nothing for SkipAnim. Now an unknown
+  cell name only warns, another interior takes the object out of the scene (GetDisabled stays 0), the two rotations
+  follow the game, and SkipAnim puts a pooled actor's animation clocks back by the frame's time.
+  `ui/tests/editor/scripts_r43.test.js`.
+- **TODO's open animation, magic and weather questions checked against MWSE's IDA names** (`cs-ghidra/r47_mwse_ida.md`,
+  from the IDA export of MWSE's Morrowind.exe database). The animation reference speeds (+0x3aa, one table per group,
+  which r44's separate walk and swim fields are entries of) are written by `calcRootMovement` 0x46fd80 from the NIF's
+  root travel between two text-key times; the blink and talk times are the head mesh's "Blink Start"/"Blink Stop" and
+  "Talk Start"/"Talk Stop" keys (r44 had +0x2f8 as a blink time); head tracking eases from target to current angles;
+  the unread magic effects, the snow and blizzard updates, Cloud Speed's consumer and the jump's G are placed by name.
+  The AI tick rate is not in the export. TODO's items point to the note.
 
 ## 5.0.9
 

@@ -354,6 +354,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "help_docs" => Reply::Json(t::help_docs(strs(a, "dirs"))?),
         "help_doc" => Reply::Json(t::help_doc(s(a, "name"), strs(a, "dirs"))?),
         "tools_lint" => Reply::Bytes(t::tools_lint(s(a, "cfg"), strs(a, "subset"))?.0),
+        "mcp_status" => Reply::Json(t::mcp_status()?),
         "tools_backups" => Reply::Json(t::tools_backups(s(a, "cfg"), strs(a, "dirs"))?),
         "tools_backups_restore" => Reply::Json(t::tools_backups_restore(
             a.get("pairs")
@@ -715,9 +716,10 @@ mod registry {
     }
 
     /// The commands serve's dispatch does not reach, on purpose: each starts another program
-    /// (a second viewer, the system's browser) or ends this one, which a test server must not.
+    /// (a second viewer, the system's browser), ends this one, or opens a listener on a port
+    /// (`mcp_start`, `mcp_stop`), which a test server must not.
     /// A new command goes into the dispatch, not onto this list.
-    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart"];
+    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop"];
 
     #[test]
     fn every_command_is_reachable_through_serve_as_well() {

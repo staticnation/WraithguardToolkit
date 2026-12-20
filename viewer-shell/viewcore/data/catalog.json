@@ -1,6 +1,6 @@
 {
  "version": 1,
- "count": 433,
+ "count": 434,
  "strings": {
   "browse.fav_failed": {
    "en": "Could not save that favourite: {err}",
@@ -2612,6 +2612,14 @@
    "en": "Minimise",
    "note": "",
    "in": "markup"
+  },
+  "connect.log_mcp_follow": {
+   "en": "The Preview's Code Patch switches follow its record: {n} changed",
+   "note": "The connect log: \"Follow the Code Patch's record\" is on and set the switches from it.",
+   "in": "script",
+   "placeholders": [
+    "n"
+   ]
   }
  }
 }

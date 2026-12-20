@@ -2042,6 +2042,8 @@ async function openWraithguardSetup(){
   if(typeof WgToolsPage==='object'){ WgToolsPage.button(); if(want.tools) WgToolsPage.enter(); }
   // The Help page (62_wg_help.js): its button always, the page itself on `--docs`.
   if(typeof WgHelp==='object'){ WgHelp.button(); if(want.docs) WgHelp.enter(); }
+  // `--serve-mcp PORT`: the MCP server started on this setup (94_wg_mcp.js).
+  if(want.serveMcp && typeof WgMcp==='object') WgMcp.boot(want.serveMcp);
 }
 
 async function start(){

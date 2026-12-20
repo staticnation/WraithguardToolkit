@@ -52,7 +52,14 @@ struct Start {
     http: Option<String>,
 }
 
-fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
+/// What the arguments ask for: to serve, or only the help or the version.
+enum Asked {
+    Serve(Box<Start>),
+    Help,
+    Version,
+}
+
+fn parse(args: impl Iterator<Item = String>) -> Result<Asked, String> {
     let mut config = Config::default();
     let (mut http, mut allow_write) = (None, false);
     let (mut cache, mut journal) = (Some(None), Some(None));
@@ -60,11 +67,8 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
     while let Some(a) = args.next() {
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "-h" | "--help" => return Ok(None),
-            "-V" | "--version" => {
-                println!("wraithguard-mcp {}", env!("CARGO_PKG_VERSION"));
-                return Ok(None);
-            }
+            "-h" | "--help" => return Ok(Asked::Help),
+            "-V" | "--version" => return Ok(Asked::Version),
             "--setup" => config.setup = value("--setup")?,
             "--rules" => config.rules.push(value("--rules")?),
             "--exclude" => config.exclude.push(value("--exclude")?),
@@ -106,7 +110,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Option<Start>, String> {
         // Over HTTP every client that has the token could write: only when asked.
         config.read_only = true;
     }
-    Ok(Some(Start { config, http }))
+    Ok(Asked::Serve(Box::new(Start { config, http })))
 }
 
 fn main() -> std::process::ExitCode {
@@ -125,9 +129,14 @@ fn main() -> std::process::ExitCode {
 
 async fn serve() -> std::process::ExitCode {
     let Start { config, http } = match parse(std::env::args().skip(1)) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
+        Ok(Asked::Serve(c)) => *c,
+        Ok(Asked::Help) => {
             eprint!("{HELP}");
+            return std::process::ExitCode::SUCCESS;
+        }
+        // The version alone, on stdout (it printed the help after it too).
+        Ok(Asked::Version) => {
+            println!("wraithguard-mcp {}", env!("CARGO_PKG_VERSION"));
             return std::process::ExitCode::SUCCESS;
         }
         Err(e) => {

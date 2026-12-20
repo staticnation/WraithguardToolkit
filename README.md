@@ -706,6 +706,9 @@ add rules, and `--toml` for the customizations TOML it may write. The MOMW plann
 (`--customizations`, `--plugin-order-yml`, `--list-name` ...) make it sort as the Load order
 page does with a curated list. Kept beside the program, it shares the program's scan cache, so a
 scan on the Conflicts page is already there for it, and the Editor's patch journal.
+The program can serve it too, with no separate server to start: the Tools page's **Claude** card
+serves the setup the Setup page has on this machine only, read-only unless you tick its write switch,
+and copies the line to paste into Claude Code (`claude mcp add --transport http ...`) with its token.
 A build with the `http` feature can also serve it over HTTP on this machine only (`--http 8765`),
 with a token, so several sessions share one warm server; it is read-only there unless
 `--allow-write`.

@@ -26,7 +26,7 @@
    NonRecastable (flag 0x4000): the one running stays and the recast lands nothing.
    Not modeled: the fade of an invisible or chameleon model (`alpha` gives the game's numbers, nothing draws them),
    Invisibility ending on the actor's own action (not read), Levitate refused by DisableLevitation (no such switch in the
-   Preview), a summon's or bound item's place in the AI's choice of spells, bound armor's rating, and the effects the
+   Preview), bound armor's rating, and the effects the
    game itself was not read for (Light's radius, Night Eye, Calm, Frenzy, Demoralize, Rally, Turn Undead, Soultrap,
    Corprus, Vampirism, Sun Damage). Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
 'use strict';
@@ -243,7 +243,7 @@ const WgMagic={
     for(const g of groups.values()){
       if(!(C.r100()<=chance)) continue;
       n++;
-      for(const x of g.dots){ if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v; D.dots.splice(D.dots.indexOf(x), 1); }
+      for(const x of g.dots){ C.dotOff(S, D, x); D.dots.splice(D.dots.indexOf(x), 1); }
       for(const x of g.mg) this.end(S, D, x, this.label(e));
     }
     const gone=[];
@@ -256,7 +256,7 @@ const WgMagic={
   /** Cure Poison and Cure Paralyzation (0x455880): every running effect `id` on `D` ends. */
   removeEffect(S, D, id, e){
     let n=0;
-    if(D.dots){ const keep=[]; for(const x of D.dots){ if(x.e===id){ n++; if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v; } else keep.push(x); } D.dots=keep; }
+    if(D.dots){ const keep=[]; for(const x of D.dots){ if(x.e===id){ n++; this.C().dotOff(S, D, x); } else keep.push(x); } D.dots=keep; }
     for(const x of (D._mg||[]).slice()) if(x.e===id){ n++; this.end(S, D, x, this.label(e)); }
     if(n) S.say(D.id, 'do', this.label(e)+': '+n+' effect'+(n>1? 's' : '')+' off '+this.name(D));
   },

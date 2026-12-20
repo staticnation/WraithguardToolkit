@@ -64,6 +64,23 @@ module.exports = async (t) => {
   t.ok(C.resist(B, 12) === 50, 'fix 190 on: it stays after the fight');
   ctx.WgCodePatch.forced = {}; B._enchOn = false;
 
+  // ---- the worn constant enchantments' other effects (r40_combat.md 1.2): on with the fight, off at its end.
+  B.fight.enchFx = [[79, 3, -1, 20], [83, -1, 5, 10], [80, -1, -1, 25], [40, -1, -1, 30], [45, -1, -1, 5], [17, 6, -1, 50]];
+  const agi0 = C.attr(B, 3), lb0 = B.fight.skills[5], hp0 = B.hp, per0 = C.attr(B, 6);
+  t.ok(ctx.WgMagic.chameleon(B) === 0, 'outside a fight: none of it');
+  S.enemyAdd(B, ta);
+  t.ok(C.attr(B, 3) === agi0 + 20 && B.fight.skills[5] === lb0 + 10 && B.hp === hp0 + 25 && ctx.WgMagic.chameleon(B) === 30 && ctx.WgMagic.paralyzed(B) && C.attr(B, 6) === Math.max(0, per0 - 50),
+    'in a fight: Agility +20, Long Blade +10, health +25 (no cap), Chameleon 30, Paralyze, Personality drained: ' + [C.attr(B, 3), B.fight.skills[5], B.hp, ctx.WgMagic.chameleon(B), C.attr(B, 6)]);
+  S.enemyAdd(B, tc); t.ok(C.attr(B, 3) === agi0 + 20, 'a second enemy puts nothing on again');
+  S.combatEnd(B);
+  t.ok(C.attr(B, 3) === agi0 && B.fight.skills[5] === lb0 && B.hp === hp0 && ctx.WgMagic.chameleon(B) === 0 && !ctx.WgMagic.paralyzed(B) && C.attr(B, 6) === per0,
+    'the fight over: all of it off, exactly: ' + [C.attr(B, 3), B.fight.skills[5], B.hp, C.attr(B, 6)]);
+  ctx.WgCodePatch.forced[190] = true; S.enemyAdd(B, ta); S.combatEnd(B);
+  t.ok(C.attr(B, 3) === agi0 + 20, 'fix 190: kept after the fight');
+  ctx.WgCodePatch.forced = {}; S.enemyAdd(B, ta); B._enchOn = true; ctx.WgCombat.enchApply(S, B, false); B._enchOn = false; S.combatEnd(B);
+  t.ok(C.attr(B, 3) === agi0, 'taken off');
+  B.fight.enchFx = null;
+
   // ---- an effect's roll: the slot plus a saving throw under one point (Fire Damage on B, a spell-less source).
   rolls = [0.99]; const r = C.resistRoll(A, B, 14, null);
   t.ok(r >= 30 && r < 31, 'Fire Damage on B: its 30 plus under one point: ' + r);
@@ -94,6 +111,26 @@ module.exports = async (t) => {
   C.dotsFrame(S, B, 1); C.dotsFrame(S, B, 1);
   t.ok(Math.abs(B.fp - 80) < 1e-9 && Math.abs(A.fp - 70) < 1e-9, 'Absorb Fatigue 10 for 2 s: 20 each way: ' + [B.fp, A.fp]);
 
+  // ---- Absorb Attribute and Skill (85, 89; r40_combat.md 5): once at the start, back at the end.
+  rolls = [0, 0.5]; C.effects(S, A, B, [[85, 0, 1, 0, 2, 10, 10, -1]], null);
+  t.ok(C.attr(B, 0) === 30 && C.attr(A, 0) === 70 && S.statsOf(B).attr[0] === 30, 'Absorb Strength 10: B 40 to 30, A 60 to 70: ' + [C.attr(B, 0), C.attr(A, 0)]);
+  C.dotsFrame(S, B, 1); t.ok(C.attr(B, 0) === 30, 'still absorbed after 1 s (no change per frame)');
+  C.dotsFrame(S, B, 1.5); t.ok(C.attr(B, 0) === 40 && C.attr(A, 0) === 60 && !B.dots.some(x => x.fam), 'ended: both back');
+  // Long Blade (skill 5): B's 20 to 10, A's 60 to 70 (its sword's skill); its hit chance follows.
+  const hc = C.hitChance(A, B);
+  S.spellDefs.set('absorb_blade', { kind: 0, cost: 5, flags: 0, effects: [[89, -1, 1, 0, 2, 10, 10, 5]] });
+  rolls = [0, 0.5]; C.effects(S, A, B, [[89, -1, 1, 0, 2, 10, 10, 5]], 'absorb_blade');
+  t.ok(B.fight.skills[5] === 10 && C.skill(A) === 70 && C.hitChance(A, B) === Math.round(hc + 10 * C.ft(A)), 'Absorb Long Blade 10: A fights at 70: ' + [B.fight.skills[5], C.skill(A)]);
+  // Floored at 0, given back no higher than before; a Dispel ends it early and gives it back.
+  S.spellDefs.set('drain_str', { kind: 0, cost: 5, flags: 0, effects: [[85, 0, 1, 0, 30, 50, 50, -1]] });
+  S.statsOf(B).attr[0] = 5;
+  rolls = [0.99, 0.5]; C.effects(S, A, B, [[85, 0, 1, 0, 30, 50, 50, -1]], 'drain_str');
+  const got85 = B.dots.find(x => x.e === 85);
+  t.ok(C.attr(B, 0) === 0 && Math.abs(C.attr(A, 0) - (60 + got85.v)) < 1e-9, 'B floored at 0; A gains the whole roll (' + got85.v + ')');
+  rolls = [0, 0.5, 0]; C.effects(S, A, B, [[57, 0, 1, 0, 0, 100, 100]], null);
+  t.ok(C.attr(B, 0) === 5 && C.attr(A, 0) === 60 && B.fight.skills[5] === 20 && C.skill(A) === 60 && !B.dots.some(x => x.fam), 'Dispel 100: Strength back to 5 (not past it), both Absorbs undone: ' + [C.attr(B, 0), C.attr(A, 0), B.fight.skills[5], C.skill(A)]);
+  S.statsOf(B).attr[0] = 40;
+
   // ---- the heal and buff choice (r40_combat.md 2): a 33% roll; health under half: Absorb, Fortify or Restore Health.
   S.spellDefs.set('heal_small', { kind: 0, cost: 5, flags: 0, effects: [[75, 0, 0, 0, 0, 10, 10]] });
   S.spellDefs.set('heal_big', { kind: 0, cost: 12, flags: 0, effects: [[75, 0, 0, 0, 0, 30, 30]] });
@@ -108,6 +145,57 @@ module.exports = async (t) => {
   A.mp = 4; A.hp = A.max[0] * 0.4; rolls = [0.1]; t.ok(C.utilityPick(S, A, B) === null, 'magicka 4: neither heal is affordable');
   A.mp = 50; A._cb = { timer: 0, th: 0, mode: null, drawn: false }; rolls = [0.1]; C.decide(S, A, B);
   t.ok(A._cb.mode === 'util' && C.reachFor(A) === Infinity, 'decided: a heal, cast at any distance');
+
+  // ---- cures (r40_combat.md 2.3): a Fire Damage running on A (10 for 5 s: 50, no roll) is countered by Resist Fire;
+  // a Dispel whose most (5) is under the effect's magnitude is passed over.
+  A.hp = A.max[0];
+  S.spellDefs.set('resist_fire', { kind: 0, cost: 8, flags: 0, effects: [[90, 0, 0, 0, 30, 20, 20]] });
+  S.spellDefs.set('dispel_weak', { kind: 0, cost: 30, flags: 0, effects: [[57, 0, 0, 0, 0, 5, 5]] });
+  A.fight.spells = ['resist_fire', 'dispel_weak']; A.dots = [];
+  rolls = [0, 0.5]; C.effects(S, B, A, [[14, 0, 1, 0, 5, 10, 10]], null);
+  t.ok(A.dots.length === 1 && A.dots[0].dur === 5, 'a Fire Damage for 5 s running on A');
+  rolls = [0.1]; t.ok(C.utilityPick(S, A, B) === 'resist_fire', 'a fire on it: Resist Fire, not the weak Dispel');
+  A.dots[0].mag = 4; A.dots[0].lo = A.dots[0].hi = 4;
+  rolls = [0.1, 0.5]; t.ok(C.utilityPick(S, A, B) === null, 'a small one (4 x 5 under 26): only on rand % 100 < 25');
+  rolls = [0.1, 0.2]; t.ok(C.utilityPick(S, A, B) === 'dispel_weak', 'on the 25% roll: Dispel 5 now holds it (cost 30 beats 8)');
+  A.dots = []; A._rs = new Array(13).fill(0);
+
+  // ---- summons and Bound items (2.1): no roll, after the heal choice; a summon comes within 1024 to cast.
+  S.spellDefs.set('summon_scamp', { kind: 0, cost: 20, flags: 0, effects: [[102, 0, 0, 0, 60, 1, 1]] });
+  S.spellDefs.set('bound_dagger', { kind: 0, cost: 10, flags: 0, effects: [[120, 0, 0, 0, 60, 1, 1]] });
+  A.fight.spells = ['bound_dagger', 'summon_scamp'];
+  t.ok(C.summonPick(S, A) === 'summon_scamp' && C.boundPick(S, A) === 'bound_dagger', 'a summon and a Bound Dagger known');
+  A._cb = { timer: 0, th: 0, mode: null, drawn: false }; rolls = [0.5]; C.decide(S, A, B);
+  t.ok(A._cb.mode === 'util' && A._cb.spell === 'summon_scamp' && C.reachFor(A) === 1024, 'the 33% roll failed: the summon, cast within 1024');
+  A._mg = [{ e: 102, ref: { key: 'scr:1' }, left: 60 }];
+  A._cb = { timer: 0, th: 0, mode: null, drawn: false }; rolls = [0.5]; C.decide(S, A, B);
+  t.ok(A._cb.spell === 'bound_dagger' && C.reachFor(A) === Infinity, 'its scamp already out: the Bound Dagger, at any distance');
+  A._mg = []; A.mp = 5; t.ok(C.summonPick(S, A) === null && C.boundPick(S, A) === null, 'magicka 5: neither affordable');
+  A.mp = 50;
+
+  // ---- potions (2.6): before the spells, no roll, no magicka; the highest value; one drunk, then decided again.
+  S.potionDefs.set('p_heal', { value: 35, effects: [[75, 0, 0, 0, 0, 20, 20]] });
+  S.potionDefs.set('p_heal_big', { value: 60, effects: [[75, 0, 0, 0, 0, 40, 40]] });
+  S.potionDefs.set('p_fire_ward', { value: 10, effects: [[90, 0, 0, 0, 30, 50, 50]] });
+  S.potionDefs.set('p_bound', { value: 5, effects: [[121, 0, 0, 0, 30, 1, 1]] });
+  A.items.set('p_heal', 2); A.items.set('p_heal_big', 1); A.items.set('p_fire_ward', 1);
+  A.hp = A.max[0];
+  t.ok(C.potionPick(S, A, B) === null, 'healthy, nothing on it: no potion');
+  A.hp = A.max[0] * 0.4;
+  t.ok(C.potionPick(S, A, B) === 'p_heal_big', 'under half health: the dearer Restore Health');
+  A.items.set('p_bound', 1); t.ok(C.potionPick(S, A, B) === 'p_bound', 'a Bound item\'s potion is looked for first'); A.items.delete('p_bound');
+  A._cb = { timer: 0, th: 0, mode: null, drawn: false }; C.decide(S, A, B);
+  t.ok(A._cb.mode === 'drink' && A._cb.potion === 'p_heal_big', 'decided: drink it');
+  const hp1 = A.hp; rolls = [0, 0.5]; C.step(S, A, tb, B, 0.05, 100, 200);
+  t.ok(Math.abs(A.hp - (hp1 + 40)) < 1e-9 && !A.items.has('p_heal_big') && A._cb.mode === null, 'drunk: health +40, the bottle gone, the mode cleared: ' + A.hp);
+  A.hp = A.max[0];
+  rolls = [0, 0.5]; C.effects(S, B, A, [[14, 0, 1, 0, 5, 10, 10]], null);
+  t.ok(C.potionPick(S, A, B) === 'p_fire_ward', 'a fire on it: the Resist Fire potion');
+  A._inForce = new Map([['p_fire_ward', C.clock() + 30]]);
+  t.ok(C.potionPick(S, A, B) === null, 'one already in force is passed over');
+  A._inForce = new Map(); A.dots = []; A._rs = new Array(13).fill(0);
+  for (const k of ['p_heal', 'p_fire_ward']) A.items.delete(k);
+  A._cb = null; A.fight.spells = ['heal_small', 'heal_big', 'fire_bite'];
 
   // ---- Dispel and Cure Poison (r45_magic.md 2).
   B.dots = []; B._rs = new Array(13).fill(0); B.fight.resist[3] = 0; B.fight.resist[9] = 0;

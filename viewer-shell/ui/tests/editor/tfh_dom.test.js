@@ -61,6 +61,16 @@ module.exports = async (t) => {
   const negativeLock = await show(R({}, { tag: 'DOOR', name: '' }, { lock: -12 }), null);
   t.ok(negativeLock.textContent.includes('unlocked (level 12)'), 'a negative FLTV keeps its level but clears the locked state');
   golden('tfh_lock_negative', G.sigOf(negativeLock, L));
+  // A key that names a record locks the lock in the game whatever its level (r44 KNAM); one that names nothing does not.
+  const lockRow = async (rd) => [...(await show(R({}, { tag: 'DOOR', name: '' }, rd), null)).querySelectorAll('.orirow')].find((x) => x.querySelector('.k').textContent === 'Lock').querySelector('.v').textContent;
+  t.ok((await lockRow({ lock: -12, key: 'key_a', keyFound: true })).startsWith('locked (level 12)'), 'a found key locks a negative FLTV');
+  t.ok((await lockRow({ lock: 0, key: 'key_a', keyFound: true })).startsWith('locked (level 0)'), 'a found key locks an FLTV of 0');
+  t.ok((await lockRow({ lock: -12, key: 'gone', keyFound: false })) === 'unlocked (level 12)', 'a key that names nothing leaves it unlocked');
+  t.ok((await lockRow({ lock: 30, key: 'key_a', keyFound: true })) === 'locked (level 30)', 'a positive FLTV with a key: locked, no note');
+  t.ok((await lockRow({ lock: 0x7fffffff })) === 'unlocked (level 0)', '0x7fffffff reads as level 0');
+  t.ok((await lockRow({ lock: -0x7fffffff })) === 'unlocked (level 2147483647)', 'only the positive one is special');
+  const blockedRow = [...(await show(R({}, { tag: 'DOOR', name: '' }, { blocked: true }), null)).querySelectorAll('.orirow')].find((x) => x.querySelector('.k').textContent === 'Blocked');
+  t.ok(blockedRow && blockedRow.querySelector('.v').textContent === 'yes (Construction Set only; the game does not read it)', 'Blocked says it is the Construction Set\'s alone');
   Tfh.show({ id: 'x', refData: {}, base: { tag: 'STAT' } }, null);
   t.ok(d.getElementById('tfhPanel').hidden === true, 'nothing to say hides the panel');
 

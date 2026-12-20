@@ -814,6 +814,9 @@ const TX_STRINGS = {
   "connect.log_mcp_banners":
     ["\"Improved animation support\" is on, so the game's scripted banners hang still. Here they wave outdoors all the same",
      "The connect log: appended when that Code Patch feature is on."],
+  "connect.log_mcp_follow":
+    ["The Preview's Code Patch switches follow its record: {n} changed",
+     "The connect log: \"Follow the Code Patch's record\" is on and set the switches from it."],
   "connect.log_missing":
     ["plugin not found in the overlay: {list}",
      "The connect log: plugins in the load order that were not found."],

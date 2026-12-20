@@ -153,14 +153,22 @@ const Tfh={
     if(rd.owner) own.push(row('Owner', [id('NPC_', rd.owner), rd.ownerName? ' '+rd.ownerName : null]));
     if(rd.faction) own.push(row('Faction owner', [id('FACT', rd.faction), rd.rank!=null && rd.rank>=0? [' ',wgEl('span',{class:'from'},'rank '+rd.rank+' and up may take it')] : null]));
     if(rd.ownerGlobal) own.push(row('Owned while', [id('GLOB', rd.ownerGlobal), ' ', wgEl('span',{class:'from'},'is 0 (a rented bed, a gift)')]));
-    if(rd.lock!=null){ const lk=+rd.lock||0; own.push(row('Lock', lk>0? 'locked (level '+lk+')' : 'unlocked (level '+Math.abs(lk)+')')); } // a lock that is not a number reads as level 0, never NaN
+    // The game's rule (cs-ghidra/r44_cells.md, FLTV and KNAM): above 0 is locked at that level; 0 or below is unlocked
+    // with the level kept as its size; 0x7fffffff is read as 0; and a key that names a record locks it whatever the
+    // level. A lock that is not a number reads as level 0, never NaN.
+    if(rd.lock!=null){
+      const raw=+rd.lock||0, lk=raw===0x7fffffff? 0 : raw, lv=Math.abs(lk);
+      const v=lk>0? 'locked (level '+lv+')' : rd.keyFound? ['locked (level '+lv+') ', wgEl('span',{class:'from'},'its key locks it in the game')] : 'unlocked (level '+lv+')';
+      own.push(row('Lock', v));
+    }
     if(rd.key) own.push(row('Key', id('MISC', rd.key)));
     if(rd.trap) own.push(row('Trap', id('SPEL', rd.trap)));
     if(rd.soul) own.push(row('Soul', id('CREA', rd.soul)));
     if(rd.charge!=null) own.push(row('Charge', String(rd.charge)));
     if(rd.uses!=null) own.push(row('Health / uses', String(rd.uses)));
     if(rd.count!=null && rd.count!==1) own.push(row('Count', String(rd.count)));
-    if(rd.blocked) own.push(row('Blocked', 'yes'));
+    // UNAM, which the Construction Set writes and honors; the game's loader skips it (cs-ghidra/r44_cells.md).
+    if(rd.blocked) own.push(row('Blocked', ['yes ', wgEl('span',{class:'from'},'(Construction Set only; the game does not read it)')]));
     const actor=b.tag==='NPC_'||b.tag==='CREA';
     const base=[];
     if(b.name) base.push(row('Name', b.name));

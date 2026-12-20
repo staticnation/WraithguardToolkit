@@ -318,6 +318,20 @@ fn it_starts_only_with_a_setup() {
     assert!(out.stdout.is_empty(), "stdout must stay protocol-only");
 }
 
+#[test]
+fn the_version_is_all_that_version_prints() {
+    // `--version` and `-V`: the version on stdout, and no help after it (it once printed both).
+    for flag in ["--version", "-V"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_wraithguard-mcp")).arg(flag).output().unwrap();
+        assert_eq!(out.status.code(), Some(0), "{flag}");
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), format!("wraithguard-mcp {}", env!("CARGO_PKG_VERSION")), "{flag}");
+        assert!(out.stderr.is_empty(), "{flag}: no help: {}", String::from_utf8_lossy(&out.stderr));
+    }
+    // `--help` still gives the help, on stderr.
+    let out = Command::new(env!("CARGO_BIN_EXE_wraithguard-mcp")).arg("--help").output().unwrap();
+    assert!(out.stdout.is_empty() && String::from_utf8_lossy(&out.stderr).contains("--setup"));
+}
+
 /// A header-only plugin with these masters (as `cli/tests/cli_cases.rs` writes them): no `DATA`
 /// sizes, so the master-size note stays out of the way.
 fn plugin_bytes(masters: &[&str], master_flag: bool) -> Vec<u8> {

@@ -413,7 +413,16 @@
        "class": "v"
       },
       "c": [
-       "yes"
+       "yes ",
+       {
+        "t": "span",
+        "a": {
+         "class": "from"
+        },
+        "c": [
+         "(Construction Set only; the game does not read it)"
+        ]
+       }
       ]
      }
     ]

@@ -1,7 +1,8 @@
 /* The Preview's Code Patch switches (19_wg_codepatch.js): every one off by default (the unpatched game), and each,
    switched on, changes only its own behavior - fix 20 (magnitude), 40 (a fist's Strength), 73 (race weight in the
-   walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z) -
-   and a Script Edit note names which game the Preview is showing. */
+   walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z),
+   96 (reach), 134 (the flee's stand), 24 (potions) - the record-following switch, and a Script Edit note names which
+   game the Preview is showing. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -32,8 +33,20 @@ module.exports = async (t) => {
   boxes.set('p_mcp175', { checked: true });
   t.ok(P.on(175) && !P.on(73), 'a ticked box switches its own fix on, and no other');
   boxes.clear();
-  t.ok(P.settingKeys().length === P.FIXES.length && P.nativeKeys().every(([k, sel, kind]) => /^mcp_/.test(k) && /^#p_mcp\d+$/.test(sel) && kind === 'bool'), 'one setting and one viewport key per switch');
-  t.ok(new Set(P.nativeKeys().map(r => r[0])).size === P.FIXES.length, 'the viewport keys are distinct');
+  t.ok(P.settingKeys().length === P.FIXES.length + 1 && P.nativeKeys().every(([k, sel, kind]) => /^mcp_/.test(k) && /^#p_mcp(\d+|_follow)$/.test(sel) && kind === 'bool'), 'one setting and one viewport key per switch, and the follow switch');
+  t.ok(new Set(P.nativeKeys().map(r => r[0])).size === P.FIXES.length + 1, 'the viewport keys are distinct');
+
+  // ---- "Follow the Code Patch's record": off, nothing changes; on, each switch is what the record applied.
+  const ev = []; const mk = id => { const b = { checked: false, dispatchEvent: e => ev.push(id) }; boxes.set(id, b); return b; };
+  for (const [n] of P.FIXES) mk(P.id(n));
+  boxes.get('p_mcp175').checked = true;
+  const follow = mk('p_mcp_follow');
+  t.ok(P.fromRecord([20, 132]) === null && P.on(175) && !P.on(20), 'follow off: the record changes nothing');
+  follow.checked = true;
+  const changed = P.fromRecord([20, 132, 999]);
+  t.ok(changed === 3 && P.on(20) && P.on(132) && !P.on(175) && ev.length === 3, 'follow on: 20 and 132 on, 175 off, a change event each (' + changed + ')');
+  t.ok(P.fromRecord(undefined) === null, 'no record: nothing');
+  boxes.clear();
 
   // ---- Script Edit's note: which game the Preview shows; a fix with no switch is left as it is.
   const note = 'MoveWorld Z: ... unless the player has the Morrowind Code Patch (fix 175)';
@@ -110,4 +123,41 @@ module.exports = async (t) => {
   const strong = C.damage(fighter(100), D, sw, 1).fatigue, even = C.damage(fighter(40), D, sw, 1).fatigue;
   P.forced = {};
   t.ok(plainHit === 10 && near(strong, 25) && near(even, 10), 'a fist: 10 unpatched; with fix 40, 25 at Strength 100 and 10 at 40 (' + [plainHit, strong, even] + ')');
+
+  // ---- fix 96: a weapon's reach under 1 counts as 1 unpatched, as it is patched.
+  const C2 = C.weapon; C.weapon = () => ({ reach: 0.5 });
+  const d0 = C.g('fCombatDistance');
+  const rOff = C.reach({}); P.forced[96] = true; const rOn = C.reach({}); P.forced = {};
+  C.weapon = C2;
+  t.ok(near(rOff, d0) && near(rOn, 0.5 * d0), 'fix 96: reach 0.5 counts as 1 unpatched, as 0.5 patched (' + [rOff, rOn] + ')');
+
+  // ---- fix 134: a flee stands at fFleeDistance whatever the foe fights with (unpatched: never from a bow or a spell).
+  const archer = { _cb: { mode: 'ranged' } };
+  t.ok(C.fleeClear(archer) === Infinity, 'unpatched: a flee from an archer never stands');
+  P.forced[134] = true; const fd = C.fleeClear(archer); P.forced = {};
+  t.ok(fd === (C.g('fFleeDistance') || 3000), 'fix 134 on: it stands at fFleeDistance (' + fd + ')');
+
+  // ---- fix 24: a gap between potions and the magicka kinds.
+  const pot = (id, e) => { S.potionDefs.set(id, { value: 10, effects: [[e, -1, 0, 0, 10, 20, 20, -1]] }); };
+  pot('p_mag', 76);
+  const drinker = { id: 'd', key: 'd1', hp: 100, mp: 10, fp: 100, max: [100, 100, 100], items: new Map([['p_mag', 2]]), fight: {} };
+  C.potions = (S2, A) => [...A.items.keys()].filter(k => S.potionDefs.has(k));
+  t.ok(C.potionPick(S, drinker, null) === null, 'unpatched: no magicka potions');
+  P.forced[24] = true;
+  t.ok(C.potionPick(S, drinker, null) === 'p_mag', 'fix 24 on: Restore Magicka under half magicka');
+  drinker._drankAt = C.clock();
+  t.ok(C.potionPick(S, drinker, null) === null, 'fix 24 on: none again within the gap');
+  P.forced = {};
+
+  // ---- fix 192: a spell's area reaches an actor knocked down only with the fix.
+  S.actorDefs.set('mud_mcp', { tag: 'CREA' });
+  const downRef = { id: 'mud_mcp', key: 'm1', pos: [100, 0, 0], rot: [0, 0, 0], scale: 1 };
+  scene.cells[0].refs.push(downRef);
+  const downA = { id: 'mud_mcp', key: 'm1', move: {}, dead: false, down: 1.2, hp: 10 };
+  const aO = S.actorOf; S.actorOf = (x) => (x && x.key === 'm1' ? downA : null);
+  const hit = { point: [0, 0, 0] };
+  const offList = S.areaActors(hit, 10, null);
+  P.forced[192] = true; const onList = S.areaActors(hit, 10, null); P.forced = {};
+  S.actorOf = aO; scene.cells[0].refs.pop();
+  t.ok(offList.length === 0 && onList.length === 1, 'fix 192: the area leaves out a knocked-down actor unpatched, takes it patched (' + [offList.length, onList.length] + ')');
 };

@@ -58,7 +58,9 @@ const WgToolsPage={
     // Wraithguard (Static 2026-11-23): 81_wg_luasettings.js.
     ['luasettings','Lua settings','The settings OpenMW keeps for your Lua mods: read and change them outside the game'],
     // Wraithguard (Static 2026-11-23): 82_wg_htn.js.
-    ['htn','HTN AI','An actor\'s behaviour built from game blocks, tried in the Preview and exported for FluadHTN (OpenMW and MWSE)']],
+    ['htn','HTN AI','An actor\'s behaviour built from game blocks, tried in the Preview and exported for FluadHTN (OpenMW and MWSE)'],
+    // Wraithguard (Static 2026-12-19): 94_wg_mcp.js.
+    ['mcp','Claude','This setup served to Claude (MCP) on this computer, read-only unless you allow writes']],
   t3:{files:[], res:null},
   m2:{plugin:'', master:'', files:[]},
   jr:{data:null, quest:null},
@@ -276,6 +278,7 @@ const WgToolsPage={
     if(typeof WgLuaCheck==='object' && !$('#tlLua')){ el.appendChild(WgLuaCheck.pane()); WgLuaCheck.wire(); }
     if(typeof WgLuaSettings==='object' && !$('#tlLuaSet')){ el.appendChild(WgLuaSettings.pane()); WgLuaSettings.wire(); }
     if(typeof WgHtn==='object' && !$('#tlHtn')){ el.appendChild(WgHtn.pane()); WgHtn.wire(); }
+    if(typeof WgMcp==='object' && !$('#tlMcp')){ el.appendChild(WgMcp.pane()); WgMcp.wire(); }
     $('#tlBkScan').onclick=()=>this.scanBackups();
     $('#tlMsPick').onclick=()=>this.pickPlugin();
     $('#tlSvPick').onclick=()=>this.saveCheck(1);
@@ -437,6 +440,7 @@ const WgToolsPage={
     $('#tlMo').hidden=tool!=='meshopt';
     $('#tlMc').hidden=tool!=='meshcheck';
     $('#tlM2m').hidden=tool!=='m2m';
+    { const m=$('#tlMcp'); if(m){ m.hidden=tool!=='mcp'; if(tool==='mcp' && typeof WgMcp==='object') WgMcp.refresh(); } }
     { const lua=$('#tlLua'); if(lua) lua.hidden=tool!=='luacheck'; }
     { const ls=$('#tlLuaSet'); if(ls) ls.hidden=tool!=='luasettings'; if(tool==='luasettings' && typeof WgLuaSettings==='object' && !WgLuaSettings.data) WgLuaSettings.load(); }
     { const h=$('#tlHtn'); if(h){ h.hidden=tool!=='htn'; h.style.display=tool==='htn'? 'flex' : ''; } if(tool==='htn' && typeof WgHtn==='object') WgHtn.show(); }

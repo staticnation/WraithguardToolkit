@@ -38,7 +38,7 @@ module.exports = async (t) => {
   t.ok(W.fightScore(90, 100, null, true, { chameleon: 75 }) === 0, 'Chameleon 75: 0');
   t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, invisible: 1 }) === 0, 'before the guard rule: an invisible werewolf is not fought');
   t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, chameleon: 80 }) === 0, 'nor one in Chameleon');
-  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, chameleon: 50 }) === 100, 'a low Chameleon does not hide it');
+  t.ok(W.fightScore(0, 5000, null, true, { guard: true, werewolf: true, fighting: true, chameleon: 50 }) === 100, 'a low Chameleon does not hide it (a werewolf in combat)');
 
   // ---- 2. The player-status switches: kept, clamped.
   t.ok(W.playerInvisible === false && W.playerChameleon === 0 && !W.playerUnseen(), 'off by default');
@@ -232,15 +232,19 @@ module.exports = async (t) => {
   W.setPlayerChameleon(0);
   P().get('pcknownwerewolf').v = 0;
 
-  // ---- 5. A creature's current enemy: the Preview knows it (`combat`), so a guard fights a creature that fights an NPC.
+  // ---- 5. The guard rule against a creature (r42_fight.md 1.3 rule 4, which replaced r27/r16's "its enemy an NPC"): the
+  // creature in combat, its group's alert state 1 (it struck first) and a group of one.
   const R = S.actorOf({ key: 'c1', id: 'rat' }, true);
   R.tag = 'CREA';
-  t.ok(!W.fightExtras(G, R).creatureVsNpc, 'a creature with no enemy: no');
-  R.combat = { player: true };
-  t.ok(!W.fightExtras(G, R).creatureVsNpc, 'its enemy the player: no (the player is not an NPC)');
-  R.combat = { key: 'n2', id: 'porter' };
-  t.ok(W.fightExtras(G, R).creatureVsNpc === true, 'its enemy an NPC: yes');
+  t.ok(!W.fightExtras(G, R).aggressor && !W.fightExtras(G, R).fighting, 'a creature with no enemy and no alert state: neither');
+  R.combat = { key: 'n2', id: 'porter' }; R.enemies = [R.combat];
+  t.ok(W.fightExtras(G, R).fighting === true && !W.fightExtras(G, R).aggressor, 'fighting, but it did not strike first: not an aggressor');
+  t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(G, R)) < 100, 'so no 100');
+  S.alertSet(R.t, 1);
+  t.ok(W.fightExtras(G, R).aggressor === true, 'alert state 1 and alone: an aggressor');
   t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(G, R)) === 100, 'so the guard scores 100 against it');
+  R.combat = null; R.enemies = [];
+  t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(G, R)) < 100, 'no longer in combat: the rule does not fire');
   t.ok(W.fightScore(0, 5000, null, true, W.fightExtras(N, R)) < 100, 'a plain NPC does not');
   R.combat = null;
 

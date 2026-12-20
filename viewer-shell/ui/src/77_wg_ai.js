@@ -26,7 +26,9 @@
    - fleeing: the exe's flee score against its fight score (`fleeScore`, `fightScore`), at 100
      it runs - to a random pathgrid node, else straight away - until fFleeDistance from its foe;
    - fight start: `fightScore` / `fightStarts` (Fight, the distance and, for an NPC, its
-     disposition), at 100 within 7168 units; flee wins when its score is higher;
+     disposition), at 100 within 7168 units; flee wins when its score is higher; the look once a
+     second (`look`, cs-ghidra/r42_fight.md 1): joining an ally's fight, the guards' rule, the Fight
+     score against the player's side, the bounty confront and stepping away from a fight within 640;
    - room: a moving actor keeps out of another's;
    - wander: a grid point within the package's distance of where it began, walked to; there,
      each AI tick while no idle plays, each of the 8 idle slots rolls rand%100 against
@@ -56,6 +58,8 @@ const AI_GMSTS={
   fSneakSpeedMultiplier:0.5, fMinFlySpeed:5, fMaxFlySpeed:300,
   // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
+  // A low-level NPC's flee from a werewolf (r16.md 1c, r42_fight.md 2.1) and the bounty confront (r42_fight.md 1.2).
+  iWereWolfFleeMod:100, iWereWolfLevelToAttack:20, iCrimeThreshold:100, iCrimeThresholdMultiplier:10,
   // A werewolf's run plays faster by this (the animation rate only, r9.md 1; the Preview has no werewolf actors yet).
   fWereWolfRunMult:1.5,
   // Head tracking's range and its factor indoors, and how deep an actor stands to swim (r9.md; the unpatched exe's
@@ -342,30 +346,41 @@ const WgAI={
   },
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
-   *  100 up, else fAIFleeFleeMult x Flee + (1 - health fraction) x fAIFleeHealthMult. (Left out:
-   *  an NPC fleeing a werewolf - the Preview has none.) */
-  fleeScore(flee, hpFrac, dist){
+   *  100 up, else fAIFleeFleeMult x Flee + (1 - health fraction) x fAIFleeHealthMult, or iWereWolfFleeMod
+   *  for `wolf` (an NPC below iWereWolfLevelToAttack whose foe is a werewolf: r42_fight.md 2.1, `wolfFlee`). (A fleer
+   *  with Flee 0 drops the flee at once, 2.4 b: the callers test the stat.) */
+  fleeScore(flee, hpFrac, dist, wolf){
     const g=this.gs.ai, f=+flee||0;
-    const v=f>=100? f : g.fAIFleeFleeMult*f+(1-Math.min(1, Math.max(0, hpFrac)))*g.fAIFleeHealthMult;
+    const v=f>=100? f : wolf? g.iWereWolfFleeMod : g.fAIFleeFleeMult*f+(1-Math.min(1, Math.max(0, hpFrac)))*g.fAIFleeHealthMult;
     return v===0? 0 : g.iFightDistanceBase-g.fFightDistanceMultiplier*dist+v;
+  },
+  /** Whether the werewolf term replaces A's flee value against `foe` (r42_fight.md 2.1): A is an NPC whose level is below
+   *  iWereWolfLevelToAttack and the foe has the werewolf flag (+0x10 bit 10). The Preview's actors are never werewolves;
+   *  the player has the flag when its werewolf form is on (`playerWerewolf`, the Scripts panel's test switch: the
+   *  Preview has no transformation). */
+  wolfFlee(A, foe){
+    if(!A || A.tag!=='NPC_' || !foe || !(foe.player || foe.key==='player') || !this.playerWerewolf) return false;
+    const lvl=+A.level || (A.fight && +A.fight.level) || 1;
+    return lvl<this.gs.ai.iWereWolfLevelToAttack;
   },
   /** The exe's fight score against a target `dist` away (FUN_00530a20, r16.md 1c): Fight, plus
    *  iWereWolfFightMod for an NPC against a werewolf, plus the distance term when that is above 0
    *  (the distance less the vertical separation for a flying or swimming actor), plus
    *  fFightDispMult x (50 - disposition) for an NPC (`disp`: the live disposition, else its base;
    *  unknown is 50, no term). Attacks at 100 (`fightStarts`).
-   *  `x` (all optional, all off unless a caller knows them; `fightExtras` makes it for the player as the target):
+   *  `x` (all optional, all off unless a caller knows them; `fightExtras` makes it):
    *  `invisible` (the target's Invisibility, nonzero) or `chameleon` (its Chameleon, above 74): 0 at once, before the guard
    *  rule (r27.md 6; the exe's early 100s for an enemy already listed are not modeled, so nothing comes before it);
-   *  `guard` (the actor's class id is "guard") with `werewolf` (the target is a known werewolf: the Global
-   *  `PCKnownWerewolf` is nonzero) or `creatureVsNpc` (the target is a creature whose current enemy is an NPC):
+   *  the guard rule (r42_fight.md 1.3 rule 4): `guard` (the actor's class id is "guard") against a target in combat
+   *  (`fighting`, its flag bit 16) that is a werewolf (`werewolf`: the player a known werewolf, the Global
+   *  `PCKnownWerewolf` nonzero) or a lone aggressor creature (`aggressor`: its group's alert state 1 and a group of one):
    *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
    *  two, for a flying or swimming actor).
-   *  (Left out: crime and witnesses, the wanted-player guard branch.) */
+   *  (Left out: the guard rule's crime-pursuit branch, a player state the Preview does not have.) */
   fightScore(fight, dist, disp, npc, x){
     const g=this.gs.ai, f=+fight||0; x=x||{};
     if(+x.invisible || +x.chameleon>74) return 0;
-    if(npc && x.guard && (x.werewolf || x.creatureVsNpc)) return 100;
+    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor)) return 100;
     let v=f;
     if(npc && x.werewolf) v+=g.iWereWolfFightMod;
     let s=v;
@@ -376,27 +391,128 @@ const WgAI={
   /** What `fightScore` is told about a target, for the actor `A` (`actorOf`'s state): `target` is
    *  `{player:true}` (the default) or another actor's state.
    *  - `guard`: A's class id is "guard" (`A.guard`, from the engine: its record's class, case-insensitive).
+   *  - `fighting`: the target is in combat (`inCombat`: the player's own enemy list, 73_wg_scripts.js `pcFighting`).
    *  - Against the player: `werewolf` when the Global `PCKnownWerewolf` is nonzero (a known werewolf: that
    *    global, not the form flag), and the player's Invisibility and Chameleon (`playerStatus`).
-   *  - Against a creature: `creatureVsNpc` when its current enemy (`combat`) is an NPC; the player
-   *    does not count (the exe tells the player's kind from an NPC's). Nothing in the Preview yet scores
-   *    an actor against a creature, so only a caller that does makes use of this.
+   *  - Against a creature: `aggressor` when its group's alert state is 1 (it struck first: 73_wg_scripts.js `alertOf`)
+   *    and its group is itself alone (r42_fight.md 1.3 rule 4; r16.md 1c read "its first enemy an NPC and fewer than
+   *    2 enemies" there, r42 is the later reading and is followed). An actor's Invisibility and Chameleon (`hiddenFrom`).
    *  - `vertical`, when given. */
   fightExtras(A, target, vertical){
     const x={}, S=typeof WgScripts==='object'? WgScripts : null;
     if(A && A.guard) x.guard=true;
     if(vertical) x.vertical=vertical;
     if(!target || target.player || target.key==='player'){
-      const k=S && S.state && S.state.globals && S.state.globals.get('pcknownwerewolf');
-      if(k && +k.v!==0) x.werewolf=true;
+      if(this.playerKnownWerewolf()) x.werewolf=true;
       const ps=this.playerStatus();
       if(ps.invisible) x.invisible=1;
       if(ps.chameleon>0) x.chameleon=ps.chameleon;
-    }else if(target.tag==='CREA' && target.combat && !target.combat.player && S && S.actorOf){
-      const foe=S.actorOf(target.combat, true);
-      if(foe && foe.tag==='NPC_') x.creatureVsNpc=true;
+      if(S && this.inCombat(S, {key:'player'})) x.fighting=true;
+    }else{
+      if(this.inCombat(S, target)) x.fighting=true;
+      if(target.key && this.hiddenFrom(target)) x.invisible=1;
+      if(target.tag==='CREA' && S && S.alertOf && S.allies && target.t && S.alertOf(target.t)===1 && S.allies(target.t).length<2) x.aggressor=true;
     }
     return x;
+  },
+  /** Whether B (an actor's state, or `{key:'player'}`) is in combat as the scores test it (its flag bit 16): the player
+   *  by its own enemy list (73_wg_scripts.js `pcFighting`), an actor by a target or an enemy list. */
+  inCombat(S, B){
+    if(!B) return false;
+    if(B.player || B.key==='player') return !!(S && S.pcFighting && S.pcFighting());
+    return !!(B.combat || (B.enemies && B.enemies.length));
+  },
+
+  /* ---- the look (cs-ghidra/r42_fight.md 1: the scan 0x558bc0 and the reaction chooser 0x530750) ---- */
+  /** What an actor not engaged does on its look, once a second (73_wg_scripts.js `actorStep`): {kind, T, score} or null.
+   *  Candidates: the player, then every other living, enabled actor not in its ally group, within 7168 units (the same-cell
+   *  test for an interior is left out: the Preview's loaded cells are the scene). For each, in the game's order of
+   *  assignment, avoid (`avoidScore`), fight (`fightFor`) and, against the player, the bounty confront (`alarmScore`); a
+   *  score counts at 100 and at least the best so far, so the last such wins. Then it must see the target (the notice
+   *  test's line of sight; its sneak roll is the player's, which the Preview has not). The greeting is the Preview's own
+   *  step (`greet`). An actor in a fight or walking up to arrest the player (mode 9) does not look. */
+  look(S, A){
+    if(!S || !A || A.dead || A.combat || A._arrest) return null;
+    const group=S.allies(A.t), mine=new Set(group), P=S.actorOf({player:true}, true), pcSide=S.allies({player:true}), lists={group, pcSide};
+    const cands=[];
+    if(P && !P.dead && !pcSide.includes(A)) cands.push({player:true});
+    for(const B of S.actors.values()){
+      if(B===A || B.key==='player' || !B.t || B.dead || mine.has(B) || (B.tag!=='NPC_' && B.tag!=='CREA')) continue;
+      if(B.t.key && S.disabled && S.disabled.has(B.t.key)) continue;
+      cands.push(B.t);
+    }
+    let best=0, pick=null;
+    const offer=(kind, T, sc)=>{ if(sc>=100 && sc>=best){ best=sc; pick={kind, T, score:sc}; } };
+    for(const T of cands){
+      const B=T.player? P : S.actorOf(T, true), d=S.dist(A.t, T);
+      if(!B || !(d<=this.FIGHT_RANGE)) continue;
+      offer('avoid', T, this.avoidScore(S, A, B, T, d));
+      offer('fight', T, this.fightFor(S, A, B, T, d, lists));
+      if(T.player) offer('confront', T, this.alarmScore(S, A));
+    }
+    if(pick && S.los && !S.los(A.t, pick.T)) return null;
+    return pick;
+  },
+  /** The fight's score against T (0x530a20 `MACT::aiActionFightWeighting`, r42_fight.md 1.3), B its state: a hidden
+   *  target 0; an ally of A's in combat with T in its enemy list: 100 (it joins, at any distance); the guard rule
+   *  (`fightScore`); then only a target on the player's side (the player, its followers and escorts) is scored, by Fight,
+   *  distance and disposition, and only with "fight on sight" on (`fightNear`), and not when its flee would win (the
+   *  Preview's, as `startsFight`). `lists`: A's ally group and the player's side, when the caller has them. */
+  fightFor(S, A, B, T, d, lists){
+    if(this.hiddenFrom(T.player? T : B)) return 0;
+    const L=lists||{group:S.allies(A.t), pcSide:S.allies({player:true})};
+    for(const M of L.group){
+      if(M===A) continue;
+      if(M.t && S.sameRef(M.t, T)) return 0;
+      if(this.inCombat(S, M) && (M.enemies||[]).some(e=>S.sameRef(e, T))) return 100;
+    }
+    const npc=A.tag==='NPC_';
+    let vertical=0;
+    if(A.t && (A.flies || this.swimming(A))) vertical=S.posOf(A.t)[2]-S.posOf(T)[2];
+    const x=this.fightExtras(A, T.player? null : B, vertical);
+    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor)) return 100;
+    if(!T.player && !L.pcSide.includes(B)) return 0;
+    if(!this.fightNear) return 0;
+    const sc=this.fightScore((A.rates && A.rates[1])||0, d, this.dispOf(A), npc, x);
+    return sc>=100 && !this.flees(A, d, x)? sc : 0;
+  },
+  /** The step-away score (0x531d70, `MACT::aiActionLookAtWeighting` in MWSE's IDA names; r42_fight.md 1.4): 100 when A is
+   *  not in combat and its idle flag (+0xc0, set as its own fight ended: 73_wg_scripts.js `combatEnd`) is clear, T is seen,
+   *  in combat and within 640 units, and A is not in T's enemy list. (Left out: the package's own veto, 0x564df0, not read.) */
+  avoidScore(S, A, B, T, d){
+    if(A.combat || A._idleFlag || !(d<=640)) return 0;
+    if(this.hiddenFrom(T.player? T : B) || !this.inCombat(S, T.player? T : B)) return 0;
+    if((B.enemies||[]).some(e=>S.sameRef(e, A.t))) return 0;
+    return 100;
+  },
+  /** The bounty confront's score against the player (0x531870, `MACT::aiActionAlarmWeighting`; r42_fight.md 1.2): an NPC
+   *  with Alarm, the player seen (Invisibility off, Chameleon under 75), the bounty (73_wg_scripts.js `bounty`) at
+   *  iCrimeThreshold or more: Alarm + 0.1 x bounty, counted at 100. (Left out: a package condition, 0x52d770, not read;
+   *  the player's byte +0x668, which the Preview does not have and takes as 0.) */
+  alarmScore(S, A){
+    if(!A || A.tag!=='NPC_') return 0;
+    const alarm=(A.rates && A.rates[3])||0, b=S && S.bounty? +S.bounty()||0 : 0;
+    if(!alarm || this.playerUnseen() || !(b>=this.gs.ai.iCrimeThreshold)) return 0;
+    const sc=alarm+0.1*b;
+    return sc>=100? sc : 0;
+  },
+  /** Whether the player is a known werewolf as the AI reads it (`GUESS_IsPlayerWerewolfState` 0x56dd20,
+   *  `MACP::getIsKnownWerewolf` in MWSE's IDA names; r27.md 4): the Global `PCKnownWerewolf` nonzero. */
+  playerKnownWerewolf(){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    const k=S && S.state && S.state.globals && S.state.globals.get('pcknownwerewolf');
+    return !!(k && +k.v!==0);
+  },
+  /** The player's werewolf form (its flag word's bit 10, r42_fight.md 2.1-2.2): the Preview has no transformation, so a
+   *  test switch in the Scripts panel's game state stands in. Kept in `wg.aiPlayerWerewolf`. */
+  _pWolf:null,
+  get playerWerewolf(){
+    if(this._pWolf==null){ let v=''; try{ v=localStorage.getItem('wg.aiPlayerWerewolf')||''; }catch(_){ } this._pWolf=v==='1'; }
+    return this._pWolf;
+  },
+  setPlayerWerewolf(on){
+    this._pWolf=!!on;
+    try{ localStorage.setItem('wg.aiPlayerWerewolf', on? '1' : '0'); }catch(_){ }
   },
   /** The player's Invisibility (on or off) and Chameleon (a percent): its active effects when 93_wg_magic.js is on
    *  the page (`WgMagic.invisible`, `WgMagic.chameleon` on WgScripts' actor 'player'), each joined with the Preview's
@@ -579,14 +695,18 @@ const WgAI={
     return fs>this.fightScore((A.rates && A.rates[1])||0, dist, this.dispOf(A), A.tag==='NPC_', x);
   },
   /** Whether a fighter flees, decided with its mode (cs-ghidra/r42_fight.md 2.2): the flee score counts at 100 and wins
-   *  only above both its weapon's score and its best attack spell's (`C`: 92_wg_combat.js). */
-  fleeWins(A, dist, C){
+   *  only above both its weapon's score and its best attack spell's (`C`: 92_wg_combat.js). Against `foe` (its target)
+   *  the werewolf term may stand in for the value (`wolfFlee`). And a score strictly above 100 flees even when it does
+   *  not win, while the player is a known werewolf (the Global `PCKnownWerewolf`, `playerKnownWerewolf`) and A is not a
+   *  creature, or the player is in werewolf form (`playerWerewolf`): with any foe, as the branch reads. */
+  fleeWins(A, dist, C, foe){
     const flee=(A.rates && A.rates[2])||0, max=(A.max && A.max[0])||100;
     if(!flee || !(max>0)) return false;
-    const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist);
+    const fs=this.fleeScore(flee, Math.max(0, A.hp)/max, dist, this.wolfFlee(A, foe));
     if(fs<100) return false;
     const sp=C.spellPick(A);
-    return fs>C.weaponScore(A) && fs>(sp? sp.score : 0);
+    if(fs>C.weaponScore(A) && fs>(sp? sp.score : 0)) return true;
+    return fs>100 && ((this.playerKnownWerewolf() && A.tag!=='CREA') || this.playerWerewolf);
   },
   /** Where a fleeing actor runs first: a random pathgrid node (the exe takes rand % count of
    *  its cell's; here the loaded grid's within a cell's reach of it), or null with none. */

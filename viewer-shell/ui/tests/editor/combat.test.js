@@ -117,11 +117,59 @@ module.exports = async (t) => {
   t.ok(!A.combat && !B.combat && !A.enemies.length && !B.enemies.length, 'StopCombat ends A and its target');
   // Ally groups (r40_combat.md Q4): the crab follows B; A strikes B and the crab joins; StopCombat from A ends all three.
   const crabHp = M.hp; M.dead = false; M.hp = 30; M.ai = { kind: 'follow', who: tb, done: false };
+  // A blow is hostile only on one already among the striker's enemies (r40_combat.md 4.3, the gate 0x556ed0).
   S.hurt(B, 1, A, null);
-  t.ok(B.combat && B.combat.key === 'a1' && M.combat && M.combat.key === 'a1' && A.enemies.some(e => e.key === 'c1'), 'a hit on B: its follower joins, and A takes both as enemies');
+  t.ok(!B.combat && !M.combat && !(A.enemies || []).length, 'a blow from A with B not its enemy: no fight');
+  S.enemyAdd(A, tb); S.hurt(B, 1, A, null);
+  t.ok(B.combat && B.combat.key === 'a1' && M.combat && M.combat.key === 'a1' && A.enemies.some(e => e.key === 'c1'), 'StartCombat then a hit on B: its follower joins, and A takes both as enemies');
   t.ok(S.allies(tb).length === 2 && S.allies(ta).length === 1, 'B\'s group is B and its follower; A is alone');
   S.call({ fn: 'stopcombat', args: [], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
   t.ok(!A.combat && !B.combat && !M.combat, 'StopCombat from A: A, its target B and B\'s follower stop');
+  // NPC against NPC (r40_combat.md 4.3): both already fighting, a blow joins no one; A striking its own follower (made
+  // its enemy by a StartCombat) leaves the group first, so the follower fights it alone.
+  const D2 = { key: 'x1', id: 'duelist_a', ref: { pos: [0, 3000, 0], rot: [0, 0, 0] } }, X = S.actorOf(D2, true);
+  S.enemyAdd(A, tb); S.enemyAdd(B, D2);
+  t.ok(S.inCombat(A) && S.inCombat(B) && B.combat.key === 'x1', 'A fights B, B fights X');
+  S.hurt(B, 1, A, null);
+  t.ok(B.combat.key === 'x1' && !B.enemies.some(e => e.key === 'a1'), 'both in a fight: B keeps to X and does not take A on');
+  S.combatEnd(A); S.combatEnd(B); S.combatEnd(M); S.combatEnd(X); X.dead = true;
+  S.enemyAdd(B, tc); S.hurt(M, 1, B, null);
+  t.ok(B._alone && S.allies(tb).length === 1 && S.allies(tc).length === 1 && M.combat && M.combat.key === 'b1' && B.combat.key === 'c1', 'B strikes its follower: it leaves the group, the crab fights it');
+  S.combatEnd(B); S.combatEnd(M);
+  S.ai(tc, 'follow', ['duelist_b', 0], { run: { script: 'x', locals: new Map() }, self: tc }, true);
+  t.ok(!B._alone && S.allies(tb).length === 2, 'a new follow package joins them again');
+  // GetAttacked (r39_settle.md 7): only a blow from the player's side sets it.
+  t.ok(!B.attacked && !M.attacked, 'NPC blows set no GetAttacked');
+  // A harmful spell is a hit too (0x516d90): a Paralyze from A on B, its enemy, draws B in; a harmless one does not.
+  ctx.WgScripts.mgefInfo.set(45, { school: 1, flags: 0x10, base: 1, speed: 1 });
+  S.combatEnd(B); S.combatEnd(M); C.effects(S, M, B, [[75, 0, 1, 0, 0, 5, 5]], null);
+  t.ok(!B.combat, 'a heal from the crab: nothing');
+  S.enemyAdd(A, tb); C.effects(S, A, B, [[45, 0, 1, 0, 5, 1, 1]], null);
+  t.ok(B.combat && B.combat.key === 'a1', 'a Paralyze from A, B its enemy: B fights A');
+  S.combatEnd(A); S.combatEnd(B);
+  // ---- OnKnockout and OnMurder (r39_settle.md 7): bits the event sets and the reader clears (one shot).
+  const ctxB = { run: { script: 'x', locals: new Map() }, self: tb }, ask = (name, c) => S.fn({ name, args: [], ref: null }, c || ctxB);
+  t.ok(ask('onknockout') === 1 && ask('onknockout') === 0, 'B\'s knockout above, never read until now: 1, then 0');
+  C.knockOut(S, B); B.out = false; B.down = 0;
+  t.ok(ask('onknockout') === 1 && ask('onknockout') === 0, 'knocked out: 1 once, though it is up again before the script asks');
+  const hpB = B.hp;
+  S.hurt(B, 999, null, null);
+  t.ok(B.dead && ask('onmurder') === 1 && ask('onmurder') === 0, 'a peaceful NPC (no enemies) dying of damage: a murder, read once');
+  S.call({ fn: 'resurrect', args: [], ref: null }, ctxB); B.hp = hpB;
+  // StartCombat from A (r39_settle.md 7: B the assaulted side, GetAttacked; A the aggressor's); A's first blow puts A
+  // in B's list, so B's death is no murder.
+  S.call({ fn: 'startcombat', args: [{ k: 'str', v: 'duelist_b' }], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
+  t.ok(A.combat && A.combat.key === 'b1' && B.attacked && B._alert === 0 && A._alert === 1, 'StartCombat: GetAttacked on B, the alert bytes 0 and 1');
+  S.hurt(B, 999, A, null);
+  t.ok(B.dead && ask('onmurder') === 0, 'killed by A after it struck: no murder');
+  S.call({ fn: 'resurrect', args: [], ref: null }, ctxB); B.hp = hpB; S.combatEnd(A); B.attacked = false;
+  // An NPC whose only enemy is the player: a murder; a creature never.
+  B.enemies = [{ player: true }]; S.hurt(B, 999, null, null);
+  t.ok(ask('onmurder') === 1, 'its list holds the player: a murder');
+  S.call({ fn: 'resurrect', args: [], ref: null }, ctxB); B.hp = hpB; S.combatEnd(B);
+  const crabCtx = { run: { script: 'x', locals: new Map() }, self: tc };
+  M.dead = false; M.hp = 5; S.hurt(M, 99, null, null);
+  t.ok(M.dead && ask('onmurder', crabCtx) === 0, 'a creature: no murder');
   M.ai = null; M.hp = crabHp; M.dead = true;
 
   // ---- animation on an adopted actor (r38.md 2): the legs the stance's idle, the torso and arms the swing's stretch by its
@@ -147,6 +195,41 @@ module.exports = async (t) => {
   t.ok(C.die(S, A) && LA.hold && sets[sets.length - 1][1].startsWith('react:Death2'), 'a death: Death2, held');
   const n1 = sets.length; C.anim(S, A, true); t.ok(sets.length === n1, 'nothing plays over a body');
   delete ctx.WgAnimPool; ctx.App._liveRefs = new Map(); A._cb = null; A._reactUntil = 0;
+
+  // ---- the arrow lead (r40_combat.md 3, 0x572970): A at the origin facing +y shoots at B.
+  {
+    const bp = cells[0].refs[1].pos.slice(), arrow = { speed: 1 }, H = C.HEIGHT, s = [0, 0, 0.9 * H];
+    const close = (u, w) => u.every((x, i) => Math.abs(x - w[i]) < 1e-9);
+    const level = (yaw, el) => [Math.sin(yaw) * Math.cos(el), Math.cos(yaw) * Math.cos(el), Math.sin(el)];
+    // Within 512 units: the plain aim even on a moving target (the shooter's facing, pitched at 0.7 of B's height).
+    cells[0].refs[1].pos = [0, 400, 0]; B._spd = 200; B._route = { to: [400, 400, 0] };
+    t.ok(close(C.aim(S, A, B, tb, false, arrow), level(0, Math.atan2(0.7 * H - s[2], 400))), 'within 512: the plain aim');
+    // A still target 2000 away: plain too.
+    cells[0].refs[1].pos = [0, 2000, 0]; B._spd = 0;
+    const still = C.aim(S, A, B, tb, false, arrow);
+    t.ok(close(still, level(0, Math.atan2(0.7 * H - s[2], 2000))), 'a still target: the plain aim: ' + still);
+    // Moving at 200 a second toward its route's goal (+x): v 250, R = 1 x fProjectileMaxSpeed 1000; two guesses.
+    B._spd = 200; B._route = { to: [1000, 2000, 0] };
+    const lead = (R) => {
+      const v = 250, T = [0, 2000, 0], d3 = Math.hypot(T[0] - s[0], T[1] - s[1], T[2] - s[2]);
+      const L1 = d3 / R * v, d1 = Math.hypot(T[0] + L1 - s[0], T[1] - s[1], T[2] - s[2]), hf = d1 < R ? 0.7 : 1;
+      const L2 = d1 / R * v, P2 = [T[0] + L2, T[1]];
+      return level(Math.atan2(P2[0] - s[0], P2[1] - s[1]), Math.atan2(T[2] + hf * H - s[2], Math.hypot(P2[0] - s[0], P2[1] - s[1], T[2] - s[2])));
+    };
+    const led = C.aim(S, A, B, tb, false, arrow);
+    t.ok(close(led, lead(1000)) && led[0] > 0.2, 'moving toward its goal: led along +x (' + led.map(x => x.toFixed(3)) + ')');
+    // A thrown weapon: R = 1 x fThrownWeaponMaxSpeed 500, the longer flight leads further.
+    const thrown = C.aim(S, A, B, tb, true, arrow);
+    t.ok(close(thrown, lead(500)) && thrown[0] > led[0], 'thrown: R 500, a longer lead');
+    // At its goal (the movement under 1 unit): plain; a dead target: the facing, level.
+    B._route = { to: [0, 2000.5, 0] }; t.ok(close(C.aim(S, A, B, tb, false, arrow), still), 'at its goal: plain');
+    B.dead = true; t.ok(close(C.aim(S, A, B, tb, false, arrow), [0, 1, 0]), 'a dead target: the facing, level');
+    B.dead = false; B._spd = 0; B._route = null; cells[0].refs[1].pos = bp;
+    // `track`: the speed over the last frame, units a second.
+    const tA = { key: 'trk', id: 'x', ref: { pos: [0, 0, 0] } }, T0 = { t: tA };
+    C.track(S, T0, 0.1); tA.ref.pos = [30, 40, 0]; C.track(S, T0, 0.1);
+    t.ok(Math.abs(T0._spd - 500) < 1e-9, 'track: 50 units in 0.1 s is 500 a second: ' + T0._spd);
+  }
 
   // ---- a fight: from 1000 apart they close, swing and one falls; the AI moves them, no pool (no animation).
   rolls = []; let n = 0; C.rng = () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };

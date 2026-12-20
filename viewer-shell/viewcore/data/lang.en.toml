@@ -496,6 +496,10 @@ notes    = ""
 # en: Morrowind Code Patch: {n} features applied
 "connect.log_mcp" = ""
 
+# The connect log: "Follow the Code Patch's record" is on and set the switches from it.
+# en: The Preview's Code Patch switches follow its record: {n} changed
+"connect.log_mcp_follow" = ""
+
 # The connect log: appended when that Code Patch feature is on.
 # en: "Improved animation support" is on, under which the game's scripted banners hang
 # still; here they wave outdoors all the same

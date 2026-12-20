@@ -56,6 +56,8 @@ serde_json = "1"
 # Update rules and Sources on the Load order page (commands.rs): HTTPS in plain Rust
 # (rustls, Mozilla's roots via webpki-roots), no OpenSSL to ship.
 ureq = "3"
+# The MCP server the program hosts for Claude (`mcp_start` and its siblings, the Tools page's "Claude" tool).
+wraithguard-mcp = { path = "mcp", features = ["http"] }
 
 # tes3 from our fork, for every crate of the workspace (a [patch] counts only here, at its
 # root): the crates name greatness7's repository, and build ours.

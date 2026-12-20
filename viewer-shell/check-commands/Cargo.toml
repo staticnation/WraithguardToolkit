@@ -21,6 +21,8 @@ landcore = { path = "../landcore" }
 serde_json = "1"
 # The Load order page's downloads, as the shell has them.
 ureq = "3"
+# The MCP server the program hosts for Claude (`mcp_start` and its siblings, the Tools page's "Claude" tool).
+wraithguard-mcp = { path = "../mcp", features = ["http"] }
 
 # Clippy, as viewcore has it (see viewcore/Cargo.toml for why).
 [lints.clippy]

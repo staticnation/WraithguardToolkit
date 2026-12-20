@@ -40,7 +40,9 @@ const WgCombat={
       fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000,
       // r10.md 3: the hit roll's Chameleon and Invisibility terms.
       fCombatInvisoMult:0.2},
+  HEIGHT:128,           // an actor's height (the Preview has none per actor: the launch point and the aim take it)
   BODY:30,              // half an actor's width, as the reach test takes it off each body (the Preview has no size per actor)
+  POTION_GAP:6,         // the Code Patch's fix 24: the gap between two potions (unit not read; seconds here)
   KNOCKED:1.5,          // seconds down for an actor whose KnockDown group is not in the pool (the game's is that clip's length)
   rng:Math.random,
   g(k){ const a=typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai; const v=a && a[k]; return v!=null && isFinite(+v)? +v : this.GS[k]; },
@@ -58,6 +60,8 @@ const WgCombat={
    *  fCombatDistance, bare hands' share of it); a bow, a thrown weapon or a spell (1000 or more): it never stands. */
   fleeClear(F){
     if(!F) return Infinity;
+    // The Code Patch's fix 134: fFleeDistance alone, whatever the foe fights with (cs-ghidra/r40_mcp_b.md, 0x549da0).
+    if(typeof WgCodePatch==='object' && WgCodePatch.on(134)) return this.g('fFleeDistance')||3000;
     const m=F._cb && F._cb.mode;
     if(m==='ranged' || m==='spell') return Infinity;
     const r=this.reach(F);
@@ -102,11 +106,13 @@ const WgCombat={
   },
   /** fatigueTerm (r10.md): max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
   ft(A){ const mx=(A.max && +A.max[2])||0; const f=mx>0? (+A.fp||0)/mx : 1; return Math.max(0, this.g('fFatigueBase')-this.g('fFatigueMult')*(1-f)); },
-  /** How far it reaches (r38.md 1). */
+  /** How far it reaches (r38.md 1). A weapon's reach under 1 counts as 1 (0x5584c0); the Code Patch's fix 96 takes it as
+   *  it is (cs-ghidra/r40_mcp_b.md). */
   reach(A){
     const w=this.weapon(A), d=this.g('fCombatDistance');
     if(!w) return this.g('fHandToHandReach')*d;
-    return Math.max(1, +w.reach||1)*d;
+    const r=+w.reach||1;
+    return (typeof WgCodePatch==='object' && WgCodePatch.on(96)? r : Math.max(1, r))*d;
   },
   /** The weapon group it fights with, and its stance suffix (r38.md 2): bare hands HandToHand (hh); a creature with no
    *  weapon its own Attack1-3. */
@@ -208,6 +214,7 @@ const WgCombat={
    *  most; fatigue under 0 knocks it out (`knockOut`), and one knocked out stands once its fatigue is above 0. A knockdown
    *  lies for its KnockDown group's length. */
   tick(S, A, dt){
+    this.track(S, A, dt);
     this.dotsFrame(S, A, dt);
     if(A.dead) return;
     const mx=(A.max && +A.max[2])||0;
@@ -221,6 +228,7 @@ const WgCombat={
   knockOut(S, A){
     if(A.out || A.dead) return;
     A.out=true; A.down=Infinity; if(A._cb) A._cb.swing=null;
+    A._ev=(A._ev|0)|0x20;   // OnKnockout (cs-ghidra/r39_settle.md 7: set as fatigue under 0 puts it in state 0xf)
     S.say(A.id, 'do', A.id+' is knocked out');
     this.react(S, A, 'KnockOut', true);
   },
@@ -407,6 +415,7 @@ const WgCombat={
     const sees=!S.los || S.los(A.t, foe);
     if(st.swing) return this.swingStep(S, A, fa, foe, dt, inReach);
     if(st.cast) return this.castStep(S, A, fa, foe, dt);
+    if(st.mode==='drink' && sees){ this.drink(S, A, st.potion); st.mode=null; st.potion=null; this.anim(S, A); return true; }
     if(sees && !st.drawn && !st.draw) this.drawStart(S, A);
     if(st.draw) this.drawStep(S, A, dt);
     if(!inReach || !sees){
@@ -440,7 +449,7 @@ const WgCombat={
   reachFor(A){
     const st=A._cb||{};
     if(st.mode==='ranged'){ const am=this.ammo(A); return Math.max(this.g('fProjectileMaxSpeed'), 1000)*(am? +am.speed||1 : 1); }
-    if(st.mode==='util') return Infinity;   // a heal or buff: at any distance, once it sees the target
+    if(st.mode==='util') return st.reach||Infinity;   // a heal or buff: at any distance, once it sees the target; a summon within 1024
     if(st.mode==='spell' && st.spell){
       const r=this.spellRange(st.spell);
       if(r===2) return Math.max(this.g('fTargetSpellMaxSpeed'), 1000)*this.boltSpeed(st.spell);
@@ -484,21 +493,159 @@ const WgCombat={
     }
     return best? {k:best, score:bestS} : null;
   },
+  /** The effects that counter a harmful effect running on it (r40_combat.md 2.3: the table at 0x787950, up to five a
+   *  row), for the ones the AI looks at: Fire, Shock and Frost Damage by Dispel, their Resist and their Shield; Drain and
+   *  Damage Health by Dispel, Restore, Fortify and Absorb Health; Poison by Cure Poison, Resist Poison and Dispel. */
+  COUNTERS:{14:[57, 90, 4], 15:[57, 92, 5], 16:[57, 91, 6], 18:[57, 75, 80, 86], 23:[57, 75, 80, 86], 27:[72, 97, 57]},
+  BOUND:[120, 121, 122, 123, 124, 125, 127, 128, 129, 130, 131],   // the Bound effects the AI casts (126 skipped: 0x538f00)
+  /** Its stat over its most (0 health, 1 magicka, 2 fatigue); 1 with no most. */
+  ratio(A, i){ const v=[A.hp, A.mp, A.fp][i], m=A.max && +A.max[i]; return m>0? (+v||0)/m : 1; },
+  /** The harmful effects running on it that the AI tries to cure (r40_combat.md 2.3, 0x538140): each effect node with a
+   *  visible damage over time (the node's byte +0x10: medium confidence that these are Fire, Shock and Frost Damage,
+   *  Drain and Damage Health and Poison), one whose magnitude x duration is under 26 only on rand % 100 < 25. Its
+   *  magnitude is the last rolled (a damage over time is rolled again each frame). [[effect, magnitude], ...] */
+  hurts(A){
+    const out=[];
+    for(const x of A.dots||[]){
+      if(x.slot!=null || !this.COUNTERS[x.e] || !(x.left>0)) continue;
+      const m=x.mag!=null? x.mag : +x.lo||0;
+      if(m*(+x.dur||0)<26 && !(this.r100()<25)) continue;
+      out.push([x.e, m]);
+    }
+    return out;
+  },
+  /** FindSpellWithEffect (r40_combat.md 2.2, 0x537d40): of its spells (type 0) and powers (5), one with effect `e` in a
+   *  slot (the first such slot; `mag`: that slot's most at least it), not already in force on it, that it can pay for;
+   *  the best cost x cast chance so far wins, a tie to the later. `best` {k, s} is shared across the calls. */
+  findSpell(S, A, e, best, mag){
+    const now=this.clock();
+    for(const k of (A.fight && A.fight.spells)||[]){
+      const sp=S.spellDefs.get(k); if(!sp || (sp.kind!==0 && sp.kind!==5)) continue;
+      const x=sp.effects.find(f=>f[0]===e); if(!x) continue;
+      if(mag && !(+x[6]>=mag)) continue;
+      if(A._inForce && A._inForce.get(k)>now) continue;
+      if(sp.cost>(+A.mp||0)) continue;
+      const sc=sp.cost*this.castChance(A, k);
+      if(best.s<=sc){ best.s=sc; best.k=k; }
+    }
+    return best;
+  },
+  /** Whether its target holds a spell ready (the target's flag +0x10 bit 14): the counter-buffs' test (2.4). */
+  casting(fa){ const B=fa && fa.combat!==undefined? fa : null; return !!(B && B._cb && (B._cb.mode==='spell' || B._cb.mode==='util') && B._cb.drawn); },
   /** The AI's heal and buff choice (r40_combat.md 2.1-2.4, the unpatched ChooseCombatAction): with spells and any
    *  magicka, on rand % 100 < 33, a spell (type 0 or power 5) holding, in this order, Absorb, Fortify or Restore Health
-   *  (86, 80, 75) when health is under half, the same for Fatigue (88, 82, 77) under half, and Silence, Reflect or Resist
-   *  Magicka (46, 68, 93) when the target has a spell ready. One best over them all: cost x cast chance, affordable, not
-   *  already in force on it, a tie to the later. Null: nothing. (Cures for effects on it, summons and bound items: not
-   *  modeled.) */
+   *  (86, 80, 75) when health is under half, the same for Fatigue (88, 82, 77) under half, a counter to each harmful
+   *  effect running on it (`hurts`, `COUNTERS`: its most at least that effect's magnitude), and Silence, Reflect or
+   *  Resist Magicka (46, 68, 93) when the target has a spell ready. One best over them all (`findSpell`). Null: nothing.
+   *  (The most damaged attribute or skill's Restore never fires in the game: 0.1.) */
   utilityPick(S, A, fa){
     const list=(A.fight && A.fight.spells)||[];
     if(!list.length || !((+A.mp||0)>0) || !(this.r100()<33)) return null;
-    const ratio=(v, i)=>{ const m=A.max && +A.max[i]; return m>0? (+v||0)/m : 1; };
+    const best={k:null, s:0};
+    if(this.ratio(A, 0)<0.5) for(const e of [86, 80, 75]) this.findSpell(S, A, e, best);
+    if(this.ratio(A, 2)<0.5) for(const e of [88, 82, 77]) this.findSpell(S, A, e, best);
+    for(const [h, m] of this.hurts(A)) for(const e of this.COUNTERS[h]) this.findSpell(S, A, e, best, m);
+    if(this.casting(fa)) for(const e of [46, 68, 93]) this.findSpell(S, A, e, best);
+    return best.k && best.s>0? best.k : null;
+  },
+  /** With no roll, after the heal and buff choice (2.1): a summon (102-116; FindSpellWithEffect's rules) when none of its
+   *  own is out (an effect node with byte +0x11: a summon 93_wg_magic.js keeps on it), else a Bound weapon or armor piece
+   *  (`BOUND`). Null: neither. */
+  summonPick(S, A){
+    if(!((A.fight && A.fight.spells)||[]).length || (A._mg||[]).some(x=>x.ref)) return null;
+    const best={k:null, s:0};
+    for(let e=102;e<=116;e++) this.findSpell(S, A, e, best);
+    return best.k && best.s>0? best.k : null;
+  },
+  boundPick(S, A){
+    if(!((A.fight && A.fight.spells)||[]).length) return null;
+    const best={k:null, s:0};
+    for(const e of this.BOUND) this.findSpell(S, A, e, best);
+    return best.k && best.s>0? best.k : null;
+  },
+  /** The potions it carries (r40_combat.md 2.6): the ids in its inventory the scene has an ALCH record for. */
+  potions(S, A){ return [...((A.items && A.items.entries())||[])].filter(([k, n])=>n>0 && S.potionDefs && S.potionDefs.has(k)).map(([k])=>k); },
+  /** The potion pick (0x538330): of `list` the one holding any of `effects` in a slot (`mag`: that slot's most at least
+   *  it), not in force on it, the highest value (ALDT), the first of equal value. */
+  potionWith(S, A, list, effects, mag){
+    const now=this.clock();
+    let best=null, bv=-Infinity;
+    for(const k of list){
+      const d=S.potionDefs.get(k), x=d.effects.find(f=>effects.includes(f[0])); if(!x) continue;
+      if(mag && !(+x[6]>=mag)) continue;
+      if(A._inForce && A._inForce.get(k)>now) continue;
+      if(d.value>bv){ bv=d.value; best=k; }
+    }
+    return best;
+  },
+  /** The potion block (r40_combat.md 2.6), before the spells on every decision, with no roll and no magicka: a Bound
+   *  item's potion; under half health, Absorb, Fortify or Restore Health; under half fatigue, the same for Fatigue; a
+   *  counter to a harmful effect running on it (`hurts`); against a target with a spell ready, Silence, Reflect or
+   *  Resist Magicka. The first step that finds one ends it. Summon potions never do in the game (0.2: the pick is wiped):
+   *  none here. Null: none. */
+  potionPick(S, A, fa){
+    const list=this.potions(S, A); if(!list.length) return null;
+    // The Code Patch's fix 24 (cs-ghidra/r40_mcp_b.md, caves 0x736d60, 0x736d88, 0x736da0): a gap of 6 between two
+    // potions (its clock's unit is not read: the Preview takes seconds), and Fortify or Restore Magicka (81, 76) under
+    // half magicka after the health kinds.
+    const mcp24=typeof WgCodePatch==='object' && WgCodePatch.on(24);
+    if(mcp24 && A._drankAt!=null && this.clock()-A._drankAt<this.POTION_GAP) return null;
+    let p=this.potionWith(S, A, list, this.BOUND);
+    if(!p && this.ratio(A, 0)<0.5) p=this.potionWith(S, A, list, [86, 80, 75]);
+    if(!p && mcp24 && this.ratio(A, 1)<0.5) p=this.potionWith(S, A, list, [81, 76]);
+    if(!p && this.ratio(A, 2)<0.5) p=this.potionWith(S, A, list, [88, 82, 77]);
+    if(!p) for(const [h, m] of this.hurts(A)){ p=this.potionWith(S, A, list, this.COUNTERS[h], m); if(p) break; }
+    if(!p && this.casting(fa)) p=this.potionWith(S, A, list, [46, 68, 93]);
+    return p;
+  },
+  /** Mode 9 (0x54a120): one of the potion drunk, its effects on itself as an alchemy source (no caster's chance in the
+   *  saving throw: `effects` with no spell), in force until its longest effect ends. The next step decides again (the
+   *  unpatched game has no cooldown between potions: the Code Patch's fix 24 adds one). */
+  drink(S, A, k){
+    const d=S.potionDefs.get(k), n=(A.items.get(k)||0)-1;
+    if(n>0) A.items.set(k, n); else A.items.delete(k);
+    if(!d) return;
+    S.say(A.id, 'do', A.id+' drinks '+k); A._drankAt=this.clock();
+    const dur=Math.max(0, ...d.effects.map(e=>+e[4]||0));
+    if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
+    this.effects(S, A, A, d.effects, null);
+  },
+  /** The game's controller mode (+0x28, cs-ghidra/r42_fight.md) for the Preview's: 1 a weapon in hand, 2 a bow or thrown
+   *  weapon, 3 bare hands (a creature's own attacks too), 4 / 5 a Touch / Target attack spell, 7 fleeing, 8 a heal or
+   *  buff; 0 none yet. */
+  gameMode(A){
+    if(A._fleeing) return 7;
+    const st=A._cb, m=st && st.mode;
+    if(m==='melee') return this.weapon(A)? 1 : 3;
+    if(m==='ranged') return 2;
+    if(m==='util') return 8;
+    if(m==='spell'){ const r=this.spellRange(st.spell); return r===1? 4 : r===2? 5 : 0; }
+    return 0;
+  },
+  /** The situational buffs (cs-ghidra/r40_combat.md 2.4: 0x538240, `CombatSession::selectSpellDefensive` in MWSE's IDA
+   *  names), which the game reaches only when the 3-second pulse re-decides a fighter that is in a mode (r42_fight.md 4).
+   *  On the spell roll (spells, any magicka, rand % 100 < 33), by the mode it is in (`gameMode`): 1, 3, 4 (a weapon, bare
+   *  hands, a Touch spell): Levitate (10) when it cannot fly itself (`flies`, the base record's predicate, M) and the
+   *  target stands more than 128 higher or flies (77_wg_ai.js `flying`), then Sanctuary (42), then Shield (3); 2, 5 (a bow,
+   *  a Target spell): Chameleon (40); 7 (fleeing): Invisibility (39), then Chameleon (40). Mode 0 and the rest take the
+   *  switch's default, Silence, Reflect, Resist Magicka against a target with a spell ready, which `utilityPick` has.
+   *  A spell is found as there (type 0 or power, holding the effect, not in force on it, affordable, cost x cast chance,
+   *  one best, a tie to the later). Null: none.
+   *  For now the pulse calls this apart from `utilityPick`: the game draws ONE roll and keeps ONE best over the heals,
+   *  the cures and these buffs. Joined, `utilityPick` would take the mode and, after its own lists, add these ids to the
+   *  same `want` (the same loop and best), and the pulse would hand `decide` the mode instead of calling this. */
+  situationalPick(S, A, fa, mode){
+    const list=(A.fight && A.fight.spells)||[];
+    if(!(mode===1 || mode===2 || mode===3 || mode===4 || mode===5 || mode===7)) return null;
+    if(!list.length || !((+A.mp||0)>0) || !(this.r100()<33)) return null;
     const want=[];
-    if(ratio(A.hp, 0)<0.5) want.push(86, 80, 75);
-    if(ratio(A.fp, 2)<0.5) want.push(88, 82, 77);
-    const B=fa && fa.combat!==undefined? fa : null;
-    if(B && B._cb && B._cb.mode==='spell' && B._cb.drawn) want.push(46, 68, 93);
+    if(mode===2 || mode===5) want.push(40);
+    else if(mode===7) want.push(39, 40);
+    else{
+      const W=typeof WgAI==='object'? WgAI : null, p=S.posOf(A.t), q=fa && fa.t? S.posOf(fa.t) : null;
+      if(!A.flies && q && (p[2]+128<q[2] || (W && W.flying(fa)))) want.push(10);
+      want.push(42, 3);
+    }
     const now=this.clock();
     let best=null, bestS=0;
     for(const e of want) for(const k of list){
@@ -514,10 +661,18 @@ const WgCombat={
    *  else its weapon or bare hands. It keeps it until its magicka is 0 or its spell or weapon is gone. */
   decide(S, A, fa){
     const st=A._cb;
-    // A heal or a buff first (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its
-    // magicka runs out.
-    const u=this.utilityPick(S, A, fa);
-    if(u){ st.mode='util'; st._was='util'; st.spell=u; st.drawn=true; S.say(A.id, 'do', A.id+' readies '+u); return; }
+    st.reach=0;
+    // A potion first (r40_combat.md 2.6): drunk at its next step (`step`), and decided again.
+    const pot=this.potionPick(S, A, fa);
+    if(pot){ st.mode='drink'; st.potion=pot; return; }
+    // A heal or a buff (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its magicka
+    // runs out. With no roll a summon (mode 6: it comes within 1024 of the target to cast), else a Bound item (mode 8).
+    const u=this.utilityPick(S, A, fa), sm=u? null : this.summonPick(S, A), bd=u || sm? null : this.boundPick(S, A);
+    if(u || sm || bd){
+      st.mode='util'; st._was='util'; st.spell=u || sm || bd; st.drawn=true; if(sm) st.reach=1024;
+      S.say(A.id, 'do', A.id+' readies '+st.spell);
+      return;
+    }
     const sp=this.spellPick(A), ws=this.weaponScore(A), was=st._was, drawnWas=st.drawn;
     if(sp && sp.score>ws){ st.mode='spell'; st.spell=sp.k; }
     else if(this.shoots(A)) st.mode='ranged';
@@ -607,28 +762,66 @@ const WgCombat={
   /** The release of a shot: the swing's fatigue, the ammunition spent, the damage fixed now (the bow's chop range plus its
    *  ammunition's - a thrown weapon is its own, so twice its own - by the strength, the Strength factor and the bow's
    *  condition), the bow worn (max(1, trunc(0.1 x the damage))), and the arrow launched: from 0.9 of the body's height and
-   *  0.7 of its width ahead, at the target's position plus 0.7 of its height, at Min + (Max - Min) x s x the ammunition's
+   *  0.7 of its width ahead, aimed by `aim` (the lead on a moving target), at Min + (Max - Min) x s x the ammunition's
    *  speed, falling 22.5 units a second each second. It lands only on the shooter's enemies; the hit roll is made then. */
   shoot(S, A, fa, foe, sw){
     const w=this.weapon(A), am=this.ammo(A), gr=A.fight.gear;
     if(!w || !am) return;
+    const dir=this.aim(S, A, fa, foe, w.kind===11, am);
     A.fp=Math.max(0, (+A.fp||0)-this.swingCost(A));
     gr.ammoCount--;
     const thrown=w.kind===11, lo=(+w.attack[0]||0)+(+am.attack[0]||0), hi=(+w.attack[1]||0)+(+am.attack[1]||0);
     const dmg=(lo+(hi-lo)*sw.s)*(0.5+this.attr(A, 0)*0.01)*this.condOf(A);
     if(!thrown) this.wear(S, A, Math.max(1, Math.trunc(this.g('fWeaponDamageMult')*dmg)));
     if(thrown && gr.ammoCount<=0){ gr.weapon=''; gr.cond=null; A._cb.mode=null; A._cb.drawn=false; }
-    const p=S.posOf(A.t), q=S.posOf(foe), yaw=S.rotOf(A.t)[2]||0, h=128, wide=2*this.BODY;
-    const from=[p[0]+Math.sin(yaw)*0.7*wide, p[1]+Math.cos(yaw)*0.7*wide, p[2]+0.9*h], to=[q[0], q[1], q[2]+0.7*h];
-    const d=[to[0]-from[0], to[1]-from[1], to[2]-from[2]], len=Math.hypot(...d)||1;
+    const p=S.posOf(A.t), yaw=S.rotOf(A.t)[2]||0, wide=2*this.BODY;
+    const from=[p[0]+Math.sin(yaw)*0.7*wide, p[1]+Math.cos(yaw)*0.7*wide, p[2]+0.9*this.HEIGHT];
     const lo2=this.g(thrown? 'fThrownWeaponMinSpeed' : 'fProjectileMinSpeed'), hi2=this.g(thrown? 'fThrownWeaponMaxSpeed' : 'fProjectileMaxSpeed');
     const speed=(lo2+(hi2-lo2)*sw.s)*(+am.speed||1);
-    this.arrows.push({p:from, v:d.map(x=>x/len*speed), shooter:A, dmg, ammo:gr.ammo, trail:[from.slice()], flown:0});
+    this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, ammo:gr.ammo, trail:[from.slice()], flown:0});
     S.say(A.id, 'do', A.id+' shoots ('+Math.round(speed)+' units a second, '+gr.ammoCount+' left)');
+  },
+  /** Where a shot is aimed (r40_combat.md 3, the unpatched 0x572970): a unit vector. From S, the shooter's position
+   *  0.9 of its height up, at T, the target's position. The plain aim, when the target is within 512 units of the
+   *  shooter's feet, its speed x 1.25 (v) is at most 1 a second, or its movement (D, its route's goal less T; with no
+   *  goal T itself, the game's quirk) is at most 1 long: the shooter's own facing, pitched at 0.7 of the target's
+   *  height. Else the lead, two guesses of the time of flight at R = max(the ammunition's speed, 1) x
+   *  fProjectileMaxSpeed (a thrown weapon fThrownWeaponMaxSpeed; under 1: 1000), along D across the ground only: L1 =
+   *  |T - S| / R x v, P1 = T + L1 x n; L2 = |P1 - S| / R x v, P2 = T + L2 x n; turned to P2, pitched at the target's
+   *  height x 0.7 when |P1 - S| is under R, else x 1, over the distance to P2 with the height between S and T in it (as
+   *  the game writes it). A target gone or dead: the facing, level. */
+  aim(S, A, D, foe, thrown, am){
+    const p=S.posOf(A.t), yaw0=S.rotOf(A.t)[2]||0, H=this.HEIGHT;
+    const dirOf=(yaw, el)=>[Math.sin(yaw)*Math.cos(el), Math.cos(yaw)*Math.cos(el), Math.sin(el)];
+    if(!foe || !D || D.dead) return dirOf(yaw0, 0);
+    const s=[p[0], p[1], p[2]+0.9*H], T=S.posOf(foe), Ht=H;
+    let G=this.g(thrown? 'fThrownWeaponMaxSpeed' : 'fProjectileMaxSpeed'); if(G<1) G=1000;
+    const R=Math.max(+am.speed||0, 1)*G, v=(+D._spd||0)*1.25;
+    const goal=D._route && D._route.to, zero=!goal || (!goal[0] && !goal[1] && !goal[2]);
+    const Dv=zero? T.slice() : [goal[0]-T[0], goal[1]-T[1], goal[2]-T[2]];
+    const plain=Math.hypot(T[0]-p[0], T[1]-p[1], T[2]-p[2])<=512 || v<=1 || Dv[0]*Dv[0]+Dv[1]*Dv[1]+Dv[2]*Dv[2]<=1;
+    if(plain) return dirOf(yaw0, Math.atan2(T[2]+0.7*Ht-s[2], Math.hypot(T[0]-s[0], T[1]-s[1])));
+    const hl=Math.hypot(Dv[0], Dv[1]), n=hl<=1e-6? [0, 0] : [Dv[0]/hl, Dv[1]/hl];
+    const d3=Math.hypot(T[0]-s[0], T[1]-s[1], T[2]-s[2]);
+    const L1=d3/R*v, P1=[T[0]+L1*n[0], T[1]+L1*n[1], T[2]];
+    const d1=Math.hypot(P1[0]-s[0], P1[1]-s[1], P1[2]-s[2]), hf=d1<R? 0.7 : 1;
+    const L2=d1/R*v, P2=[T[0]+L2*n[0], T[1]+L2*n[1]];
+    const yaw=Math.atan2(P2[0]-s[0], P2[1]-s[1]);
+    return dirOf(yaw, Math.atan2(T[2]+hf*Ht-s[2], Math.hypot(P2[0]-s[0], P2[1]-s[1], T[2]-s[2])));
+  },
+  /** An actor's speed over its last frame, units a second (the game's +0x64, its last displacement, x what makes it a
+   *  rate: r40_combat.md 3), for the arrow lead. */
+  track(S, A, dt){
+    if(!A || !A.t || !(dt>0)) return;
+    const p=S.posOf(A.t), o=A._lastP;
+    A._spd=o? Math.hypot(p[0]-o[0], p[1]-o[1], p[2]-o[2])/dt : 0;
+    A._lastP=p.slice();
   },
   /** The arrows' flight each frame: falling, the first enemy of the shooter whose body it enters is hit (another actor: it
    *  is gone), the ground ends it. */
   arrowsFrame(S, dt){
+    // The player's speed (the actors' is taken at their tick), for the lead of a shot at it.
+    const P=S.actors && S.actors.get('player'); if(P) this.track(S, P, dt);
     if(!this.arrows.length) return;
     const R=App.R, o=(App._scene && App._scene.origin)||[0, 0];
     for(const a of this.arrows.slice()){
@@ -764,9 +957,10 @@ const WgCombat={
     if(e===7 || (e>=17 && e<=26) || (e>=28 && e<=36) || e===44 || (e>=46 && e<=56) || (e>=85 && e<=89) || e===101) return 2;
     return -1;
   },
-  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. */
+  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. Shield (3) adds to slot 18, the
+   *  armor bonus `armorRating` reads (MWSE's IDA names: EffectAttribute_Shield = 0x12; not resisted). */
   resistOf(e){
-    const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
+    const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12, 3:18}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
     return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
   },
   /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
@@ -777,6 +971,43 @@ const WgCombat={
     if(slot<0) return 0;
     const f=D && D.fight, run=D && D._rs, ss=D && D._ss;
     return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0);
+  },
+  /** A worn constant enchantment's other effects on (`on`) or off (r40_combat.md 1.2: AddEnemy 0x52cf40 puts them on as a
+   *  non-player enters a fight, 0x558720 takes them off as it ends, unless the Code Patch's fix 190 keeps them), beyond
+   *  its effect slots (`resist`'s `resistEn`) and its Burden, Feather and Strength (73_wg_scripts.js `move`, always on):
+   *  Fortify and Drain Attribute and Skill (73_wg_scripts.js `famSet`'s Mod), Fortify and Drain Health, Magicka and
+   *  Fatigue on the current value (an enchantment is no ability: no cap on a Fortify), and the magnitudes 93_wg_magic.js
+   *  keeps (Chameleon, Sanctuary, Invisibility, Levitate, Paralyze and the rest; a NoMagnitude one counts 1). Not
+   *  resisted, the low end of each (the base game's are fixed). Off takes back exactly what on changed; a health it
+   *  takes under 1 is a death. */
+  enchApply(S, A, on){
+    if(!on){
+      for(const [k, i, d] of A._enchDid||[]){
+        if(k==='attr' || k==='skill') S.famSet({kind:k, i, op:'mod'}, A.t, -d);
+        else if(k==='mg' && typeof WgMagic==='object') WgMagic.add(A, i, -d);
+        else if(!A.dead){ A[k]=(+A[k]||0)-d; if(k==='hp' && A.hp<1) S.hurt(A, 0, null, null); }
+      }
+      A._enchDid=null;
+      return;
+    }
+    const did=A._enchDid=[], fx=(A.fight && A.fight.enchFx)||[], M=typeof WgMagic==='object'? WgMagic : null;
+    for(const [e, attr, skill, m] of fx){
+      if(!(m>0) || A.dead) continue;
+      const fam=(e===79 || e===17) && attr>0 && attr<8? {kind:'attr', i:attr} : (e===83 || e===21) && skill>=0 && skill<27? {kind:'skill', i:skill} : null;
+      if(fam){
+        const arr=fam.kind==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=arr[fam.i];
+        S.famSet({kind:fam.kind, i:fam.i, op:'mod'}, A.t, e===79 || e===83? m : -m);
+        did.push([fam.kind, fam.i, arr[fam.i]-was]);
+      }else if((e>=80 && e<=82) || (e>=18 && e<=20)){
+        const k=['hp', 'mp', 'fp'][e>=80? e-80 : e-18], was=+A[k]||0;
+        A[k]=e>=80? was+m : Math.max(0, was-m);
+        did.push([k, 0, A[k]-was]);
+        if(k==='hp' && A.hp<1) S.hurt(A, 0, null, null);
+      }else if(M && M.COUNTER[e]!=null){
+        const v=M.NOMAG.has(e)? 1 : m;
+        M.add(A, M.COUNTER[e], v); did.push(['mg', M.COUNTER[e], v]);
+      }
+    }
   },
   /** The resistance an effect lands with (r40_combat.md 1.4), rolled once as it starts: the target's slot plus a saving
    *  throw of (Willpower + Luck / 10) x fatigueTerm, over the caster's cast chance x 50 for a spell; under 1 point for an
@@ -795,13 +1026,16 @@ const WgCombat={
   },
   /** The health, magicka and fatigue effects (r39.md 3): Damage Health (23), Fire (14), Shock (15), Frost (16), Poison
    *  (27), Damage Magicka (24) and Fatigue (25), and Restore Health, Magicka and Fatigue (75-77); and Resist and Weakness
-   *  (r40_combat.md 1.2), which add to the target's slot for their duration. One with no duration rolls once
+   *  (r40_combat.md 1.2), which add to the target's slot for their duration, and Absorb Attribute and Skill (85, 89:
+   *  `absorbStat`). One with no duration rolls once
    *  (min + trunc(rand / 32767 x (max - min))); one with a duration is rolled again every frame and applied x the frame's
    *  seconds for its duration (`dotsFrame`). Each is resisted by the share it rolled as it started (`resistRoll`); one
    *  resisted whole does not land. `k`: the spell, when it is one (its caster's cast chance enters the saving throw). */
   effects(S, A, D, list, k){
     if(!D || D.dead) return;
-    for(const [e, , , , dur, lo, hi] of list){
+    // A harmful effect from another actor is a hit for the fight's sides (the spell hit 0x516d90: 73_wg_scripts.js `struck`).
+    if(A && A!==D && S.struck && list.some(e=>((S.mgefInfo.get(e[0])||{}).flags|0)&0x10)) S.struck(D, A);
+    for(const [e, attr, , , dur, lo, hi, skill] of list){
       const res=this.resistOf(e);
       const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp'
         : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
@@ -810,20 +1044,22 @@ const WgCombat={
       // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
       // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/r45_magic.md 2, 3).
       if(typeof WgMagic==='object' && WgMagic.handles(e)){ WgMagic.land(S, A, D, e, lo, hi, dur, k); continue; }
-      if(!stat && !res) continue;
+      const fam=e===85? {kind:'attr', i:+attr, op:'mod'} : e===89? {kind:'skill', i:skill==null? -1 : +skill, op:'mod'} : null;
+      if(!stat && !res && !fam) continue;
       const r=this.resistRoll(A, D, e, k);
       if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
       const keep=1-r/100;
+      if(fam){ this.absorbStat(S, A, D, e, fam, this.roll(lo, hi)*keep, dur, k); continue; }
       if(res){
         if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
         const v=res[1]*this.roll(lo, hi)*keep;
-        (D._rs=D._rs||new Array(13).fill(0))[res[0]]+=v;
+        const rs=(D._rs=D._rs||new Array(24).fill(0)); rs[res[0]]=(+rs[res[0]]||0)+v;   // 24 slots: Shield's is 18
         (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A, e, spell:!!k, k});
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
       if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, by:A, keep, absorb, e, spell:!!k, k});
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, dur, by:A, keep, absorb, e, spell:!!k, k});
     }
   },
   roll(lo, hi){
@@ -844,15 +1080,40 @@ const WgCombat={
     const i=stat==='hp'? 0 : stat==='mp'? 1 : 2, key=stat==='hp'? 'hp' : stat==='mp'? 'mp' : 'fp';
     C[key]=Math.min(C.max && C.max[i]!=null? +C.max[i] : Infinity, (+C[key]||0)+v);
   },
+  /** Absorb Attribute (85) and Absorb Skill (89; r40_combat.md 5, the handlers 0x4627f0 and 0x462cc0): applied once at
+   *  the start, `v` (the one roll less its resistance) off the target's attribute or skill (floored at 0, 73_wg_scripts.js
+   *  `famSet`'s Mod) and onto the caster's when the caster is another actor (no cap); at the end (`dotOff`) the target
+   *  gets `v` back, no higher than it was before, and the caster loses it (floored at 0). With no duration it starts and
+   *  ends at once: nothing. */
+  absorbStat(S, A, D, e, fam, v, dur, k){
+    if(!(dur>=1) || !(v>=0.001) || !S.famSet || !S.statsOf || !(fam.i>=0 && fam.i<(fam.kind==='attr'? 8 : 27))) return;
+    const arr=fam.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, pre=arr[fam.i];
+    if(!S.famSet(fam, D.t, -v)) return;
+    const gain=A && A!==D && !A.dead && A.t && S.famSet(fam, A.t, v)? A : null;
+    (D.dots=D.dots||[]).push({fam, v, pre, gain, left:dur, by:A, e, spell:!!k, k});
+    S.say(D.id, 'do', (gain? gain.id+' absorbs ' : D.id+' loses ')+(Math.round(v*10)/10)+' '+(fam.kind==='attr'? S.ATTRS[fam.i] : S.SKILLS[fam.i])+(gain? ' from '+D.id : '')+' for '+dur+' s');
+  },
+  /** An effect in force on D ends (its time up, a Dispel or a cure): a Resist or Weakness's share taken out of its slot,
+   *  an Absorb Attribute or Skill given back (`absorbStat`). The caller takes it off the list. */
+  dotOff(S, D, x){
+    if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v;
+    if(x.fam && S.famSet){
+      const arr=x.fam.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, cur=arr[x.fam.i];
+      S.famSet({kind:x.fam.kind, i:x.fam.i, op:'mod'}, D.t, Math.max(cur, Math.min(cur+x.v, x.pre))-cur);
+      if(x.gain && !x.gain.dead) S.famSet({kind:x.fam.kind, i:x.fam.i, op:'mod'}, x.gain.t, -x.v);
+    }
+  },
   /** Each frame, each effect in force: rolled again and applied x the frame's seconds, the last frame cut to what is left. */
   dotsFrame(S, A, dt){
     if(!A.dots || !A.dots.length) return;
     for(const x of A.dots.slice()){
       const t=Math.min(dt, x.left); x.left-=t;
-      // A Resist or Weakness: in the slot while it runs, taken back exactly at its end.
-      if(x.slot!=null){ if(x.left<=0){ A._rs[x.slot]-=x.v; A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      // A Resist or Weakness: in the slot while it runs, taken back exactly at its end; an Absorb Attribute or Skill
+      // given back at its end.
+      if(x.slot!=null || x.fam){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
       if(t>0 && !A.dead){
-        const v=x.sign*this.roll(x.lo, x.hi)*(x.keep==null? 1 : x.keep)*t;
+        x.mag=this.roll(x.lo, x.hi);
+        const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t;
         if(Math.abs(v)>=0.001){ this.statChange(S, x.by, A, x.stat, v); if(x.absorb) this.gain(x.absorb, x.stat, -v); }
       }
       if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);

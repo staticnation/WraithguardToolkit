@@ -10,7 +10,7 @@ description = "wraithguard-mcp: an MCP server (stdio, or streamable HTTP with th
 [features]
 # `--http 127.0.0.1:PORT`: one warm server for several clients over streamable HTTP (Phase 4).
 # Off by default: the stdio server needs none of it.
-http = ["rmcp/transport-streamable-http-server", "tokio/net", "tokio/signal", "dep:hyper", "dep:hyper-util", "dep:http-body-util"]
+http = ["rmcp/transport-streamable-http-server", "tokio/net", "tokio/signal", "tokio/sync", "dep:hyper", "dep:hyper-util", "dep:http-body-util"]
 
 [lib]
 name = "wraithguard_mcp"

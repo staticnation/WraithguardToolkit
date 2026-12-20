@@ -463,11 +463,13 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    transport (`wraithguard_mcp::loopback`: `address`, `token`, `bind`, `serve_on` with a stop
    future in place of Ctrl+C, so a host stops it with its switch); `main.rs` is the binary's
    arguments only, and the binary behaves as before.
-2. **Hosting.** The program starts the server on its own runtime thread from Settings: off by
+2. **Hosting (G-21, done).** The Tools page's Claude card (and `--serve-mcp PORT`) starts the
+   server in the program's process on a runtime of its own (`wraithguard_mcp::host`): off by
    default, `127.0.0.1` only, a fresh token each start handed over in-process (never in a file),
-   read-only unless the person also allows writes, and each start (and allowing writes) confirmed
-   in the program's own message box, as Security F5 asks of any path the page names. The setup and
-   rule files are the ones the Load order page has, so no path comes from a model.
+   read-only unless the person ticks the write switch first. The setup and rule files are Setup's
+   own fields, so no path comes from a model. Starting and stopping run on a thread of their own,
+   since a Tauri command already runs on Tauri's runtime and may not block on another. Left open:
+   the program's own message box before a start or before allowing writes, if Static wants it.
 3. **The bridge.** The server, when hosted, gets a `Gui` handle: requests go to the page as Tauri
    events, a small module (`ui/src/9x_wg_mcp.js`) carries them out with the pages' own `enter()`
    and answers through one command. Tools `gui_state` (setup open, page, cell, profiles,
@@ -509,5 +511,5 @@ next phases from (Static: Claude should drive the program and read all its data)
   repair, world maps, strict steps and OpenMWMergedLands' settings are `merge_lands`' options, G-14.)
 - **Tools:** nothing left. (Merge objects with its filters and patch switches is `merge_objects`; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
   removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`.)
-- **Program state:** the setup and page the GUI has open, its profiles and settings; reachable
-  only once the GUI hosts a server (TODO, "Reachable from the GUI").
+- **Program state:** the setup and page the GUI has open, its profiles and settings. The program
+  hosts the server now (G-21); the tools that read and drive it are steps 3 and 7 above.

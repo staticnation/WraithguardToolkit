@@ -231,6 +231,11 @@ pub struct NpcTables {
     pub creature_spells: HashMap<String, Vec<String>>,
     /// SPEL: every spell whole (type, cost, flags, effects), by lowercased id: what an actor can cast in a fight.
     pub spells: HashMap<String, SpellDef>,
+    /// ALCH: every potion's value and effects, by lowercased id: what an actor drinks in a fight (cs-ghidra/r40_combat.md 2.6).
+    pub potions: HashMap<String, PotionDef>,
+    /// ENCH: a constant-effect enchantment's (ENDT type 3) every effect whole, as `SpellDef::effects` has them; an
+    /// enchantment of any other type has none. By lowercased id.
+    pub enchant_fx: HashMap<String, Vec<[i32; 8]>>,
     /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
     /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
     pub models: crate::models::Models,
@@ -258,6 +263,13 @@ pub struct SpellDef {
     pub kind: i32,
     pub cost: i32,
     pub flags: i32,
+    pub effects: Vec<[i32; 8]>,
+}
+
+/// ALCH: ALDT's value (what the AI ranks potions by) and every effect as ENAM has it, as `SpellDef::effects`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PotionDef {
+    pub value: i32,
     pub effects: Vec<[i32; 8]>,
 }
 
@@ -294,6 +306,10 @@ impl NpcTables {
                 }
                 b"ENCH" => {
                     self.enchants.remove(&k);
+                    self.enchant_fx.remove(&k);
+                }
+                b"ALCH" => {
+                    self.potions.remove(&k);
                 }
                 b"CREA" => {
                     self.creature_spells.remove(&k);
@@ -317,6 +333,8 @@ impl NpcTables {
         self.enchants.extend(raw.tables.enchants);
         self.creature_spells.extend(raw.tables.creature_spells);
         self.spells.extend(raw.tables.spells);
+        self.potions.extend(raw.tables.potions);
+        self.enchant_fx.extend(raw.tables.enchant_fx);
     }
 }
 
@@ -329,7 +347,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH")
 }
 
 /// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
@@ -391,6 +409,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut spell = SpellDef::default();
     // ENCH: whether it is a constant-effect one (ENDT type 3).
     let mut constant = false;
+    // ALCH: its value.
+    let mut potion_value = 0;
     for s in Subs::new(body) {
         match &s.tag {
             b"NAME" => id = cstring(s.data),
@@ -450,8 +470,10 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                 }
             }
             b"ENDT" if &tag == b"ENCH" && s.data.len() >= 4 => constant = i32le(s.data, 0) == 3,
+            // ALCH: weight, value, auto-calculate.
+            b"ALDT" if &tag == b"ALCH" && s.data.len() >= 8 => potion_value = i32le(s.data, 4),
             b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP") => w.enchant = cstring(s.data),
-            b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH") && s.data.len() >= 24 => {
+            b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH" | b"ALCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
                 effect_count += 1;
                 fx_ids.push(id);
@@ -555,7 +577,11 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
         b"ENCH" => {
+            raw.tables.enchant_fx.insert(k.clone(), if constant { spell.effects } else { Vec::new() });
             raw.tables.enchants.insert(k, if constant { effects } else { Vec::new() });
+        }
+        b"ALCH" => {
+            raw.tables.potions.insert(k, PotionDef { value: potion_value, effects: spell.effects });
         }
         b"CREA" => {
             raw.tables.creature_spells.insert(k, n.spells);
@@ -1258,6 +1284,15 @@ mod tests {
         collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"cast_ench\0".to_vec()), (b"ENDT", endt(2)), (b"ENAM", effect(8, -1, 50, 50))]));
         assert_eq!(raw.tables.enchants["feather_ench"], vec![[8, -1, 50, 50]]);
         assert!(raw.tables.enchants["cast_ench"].is_empty(), "a cast-when-used enchantment is not a constant effect");
+        // Every effect of a constant enchantment whole (Resist Fire is not among `enchants`' few).
+        collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"fire_ring\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(90, -1, 30, 30)), (b"ENAM", effect(8, -1, 5, 5))]));
+        assert!(raw.tables.enchants["fire_ring"] == vec![[8, -1, 5, 5]] && raw.tables.enchant_fx["fire_ring"] == vec![[90, 0, -1, 0, 0, 0, 30, 30], [8, 0, -1, 0, 0, 0, 5, 5]]);
+        assert!(raw.tables.enchant_fx["cast_ench"].is_empty());
+        // A potion: ALDT's value and its effects (cs-ghidra/r40_combat.md 2.6); not an item to wear.
+        let aldt = [0f32.to_le_bytes(), 35i32.to_le_bytes(), 0i32.to_le_bytes()].concat();
+        collect(&mut raw, *b"ALCH", &rec(&[(b"NAME", b"P_Restore_Health_S\0".to_vec()), (b"ALDT", aldt), (b"ENAM", effect(75, -1, 10, 20))]));
+        assert_eq!(raw.tables.potions["p_restore_health_s"], PotionDef { value: 35, effects: vec![[75, 0, -1, 0, 0, 0, 10, 20]] });
+        assert!(!raw.tables.wear.contains_key("p_restore_health_s"));
         collect(&mut raw, *b"ARMO", &rec(&[(b"NAME", b"boot_a\0".to_vec()), (b"ENAM", b"feather_ench\0".to_vec())]));
         assert_eq!(raw.tables.wear["boot_a"].enchant, "feather_ench");
         // A creature's spell list.

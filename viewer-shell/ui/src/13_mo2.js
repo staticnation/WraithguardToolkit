@@ -350,6 +350,11 @@ async function openInstallRun(kind, path, profile, plugins, cfgOverride){
     ...(r.mcpFound? [{k:'ok', t:T('connect.log_mcp',{n:r.mcpFeatures})+
         (r.mcpStillBanners? ' — '+T('connect.log_mcp_banners') : '')}] : []),
   ];
+  // Wraithguard: "Follow the Code Patch's record" sets the Preview's Code Patch switches from it (19_wg_codepatch.js).
+  if(r.mcpFound && typeof WgCodePatch==='object'){
+    const n=WgCodePatch.fromRecord(r.mcpApplied);
+    if(n!=null) App.loadLog.push({k:'ok', t:T('connect.log_mcp_follow',{n})});
+  }
   (r.warnings||[]).forEach(w=>App.loadLog.push({k:'warn', t:Text.word(w)}));
   if(r.missing.length)
     App.loadLog.push({k:'err', t:T('connect.log_missing',{list:r.missing.join(', ')})});
