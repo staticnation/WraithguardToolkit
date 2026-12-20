@@ -105,4 +105,90 @@ const WgMcp={
     if(!text) return;
     try{ navigator.clipboard.writeText(String(text)); toast('Copied','ok',1500); }catch(_){ toast('Could not copy: select the text instead','warn',4000); }
   },
+
+  /* The hosted server's bridge to this window (PLAN, merge-back step 3): `gui_state` and
+     `gui_navigate` arrive as the `wg-mcp-gui` event, {id, op, args}, and each is answered
+     through `mcp_gui_answer` with the window's state, or the reason it was refused. Navigation
+     goes through the command palette's own page, tool, cell and record openers, so the window
+     does exactly what a click there would. The server has checked every argument already;
+     this checks them again against what the page offers. */
+  GUI_PAGES:{preview:null, editor:'btnEditor', land:'btnLand', load_order:'btnLoadOrder', conflicts:'btnConflicts',
+    tools:'btnTools', help:'btnHelp', report:'btnReport', setup:'btnSetup'},
+
+  listen(){
+    const E=window.__TAURI__ && window.__TAURI__.event;
+    if(!E || this._listening) return;
+    this._listening=true;
+    E.listen('wg-mcp-gui', e=>this.request(e && e.payload || {}));
+  },
+
+  async request(p){
+    const id=Number(p.id);
+    if(!Number.isFinite(id)) return;
+    let ok=true, out;
+    try{
+      if(p.op==='state') out=this.state();
+      else if(p.op==='navigate') out=await this.navigate(p.args||{});
+      else throw new Error('the window does not know "'+String(p.op)+'"');
+    }catch(e){ ok=false; out=String(e && e.message || e); }
+    try{ await Engine.call('mcp_gui_answer', {id, ok, text: ok? JSON.stringify(out) : out}); }catch(_){ }
+  },
+
+  isOn(o){ return typeof o==='object' && o && !!o.on; },
+  /** The page open, as the bridge names it. */
+  page(){
+    if(typeof WgSetup==='object' && this.isOn(WgSetup)) return 'setup';
+    if(typeof WgHelp==='object' && this.isOn(WgHelp)) return 'help';
+    if(typeof WgToolsPage==='object' && this.isOn(WgToolsPage)) return 'tools';
+    if(typeof WgConflicts==='object' && this.isOn(WgConflicts)) return 'conflicts';
+    if(typeof WgLoadOrder==='object' && this.isOn(WgLoadOrder)) return 'load_order';
+    if(typeof WgLand==='object' && this.isOn(WgLand)) return 'land';
+    if(document.body.classList.contains('wgEditMode')) return 'editor';
+    return 'preview';
+  },
+  cellNow(){
+    const c=(typeof App==='object' && App)? App.cellSel : null;
+    if(!c) return null;
+    if(c.kind==='int') return String(c.name||'');
+    return (c.x+','+c.y)+(c.name? ' ('+c.name+')' : '');
+  },
+  state(){
+    const page=this.page(), tools=(typeof WgToolsPage==='object' && WgToolsPage.TOOLS||[]).map(t=>t[0]);
+    const bz=document.getElementById('busy');
+    return {
+      page,
+      pages: Object.keys(this.GUI_PAGES).filter(k=>k==='preview' || document.getElementById(this.GUI_PAGES[k])),
+      tool: page==='tools' && typeof WgToolsPage==='object'? String(WgToolsPage.tool||'') : null,
+      tools,
+      cell: this.cellNow(),
+      setup: this.cfg() || null,
+      title: String(document.title||''),
+      loading: !!(bz && bz.offsetParent!==null),
+    };
+  },
+  async navigate(a){
+    if(typeof WgPalette!=='object') throw new Error('this window has no navigation');
+    let page=a.page==null? null : String(a.page);
+    if(page!==null && !(page in this.GUI_PAGES)) throw new Error('no page "'+page+'"');
+    if(a.cell!=null){
+      const spec=String(a.cell);
+      if(!/^-?\d+,-?\d+$/.test(spec) && !spec.startsWith('int:')) throw new Error('not a cell: '+spec);
+      if(page===null) page='preview';
+    }
+    if(page!==null){
+      const id=this.GUI_PAGES[page];
+      if(id && !document.getElementById(id)) throw new Error('the '+page+' page is not in this window');
+      WgPalette.page(id);
+    }
+    if(a.tool!=null){
+      const k=String(a.tool), keys=(typeof WgToolsPage==='object' && WgToolsPage.TOOLS||[]).map(t=>t[0]);
+      if(!keys.includes(k)) throw new Error('no tool "'+k+'": gui_state lists them under tools');
+      WgPalette.tool(k);
+    }
+    if(a.cell!=null) await WgNav.go(String(a.cell));
+    if(a.record!=null) await WgPalette.record(String(a.record.tag||''), String(a.record.id||''));
+    await new Promise(r=>setTimeout(r, 60));
+    return this.state();
+  },
 };
+WgMcp.listen();

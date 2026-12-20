@@ -7,6 +7,7 @@
 
 mod editor;
 mod engine;
+pub mod gui;
 pub mod host;
 mod png;
 #[cfg(feature = "http")]

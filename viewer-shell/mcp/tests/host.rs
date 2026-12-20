@@ -59,7 +59,7 @@ async fn off<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_hosted_server_answers_only_to_its_token_and_stops() {
     let config = host::config_from_fields(&fields(), None, None).unwrap();
-    let server = host::start(config, 0, false).await.unwrap();
+    let server = host::start(config, 0, false, None).await.unwrap();
     assert!(server.url.starts_with("http://127.0.0.1:") && server.url.ends_with("/mcp"), "{}", server.url);
     assert!(server.token.len() >= 32 && server.read_only && server.running());
     assert!(server.setup.ends_with("openmw.cfg"), "{}", server.setup);
@@ -104,13 +104,13 @@ async fn the_hosted_server_answers_only_to_its_token_and_stops() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn each_start_has_its_own_port_and_token_and_writes_only_when_allowed() {
     let make = || host::config_from_fields(&fields(), None, None).unwrap();
-    let a = host::start(make(), 0, false).await.unwrap();
-    let b = host::start(make(), 0, true).await.unwrap();
+    let a = host::start(make(), 0, false, None).await.unwrap();
+    let b = host::start(make(), 0, true, None).await.unwrap();
     assert_ne!(a.url, b.url);
     assert_ne!(a.token, b.token);
     assert!(a.read_only && !b.read_only);
     // Not a port someone else holds: a second server on a's own port is refused, not shared.
-    assert!(host::start(make(), port_of(&a.url), false).await.is_err());
+    assert!(host::start(make(), port_of(&a.url), false, None).await.is_err());
     a.stop().await;
     b.stop().await;
 }
@@ -119,7 +119,7 @@ async fn each_start_has_its_own_port_and_token_and_writes_only_when_allowed() {
 #[test]
 fn a_caller_that_is_not_async_starts_and_stops_the_server() {
     let config = host::config_from_fields(&fields(), None, None).unwrap();
-    let running = host::start_blocking(config, 0, false).unwrap();
+    let running = host::start_blocking(config, 0, false, None).unwrap();
     assert!(running.running() && running.read_only && running.token.len() >= 32);
     let url = running.url.clone();
     // Alive: it answers, and asks for the token.
@@ -128,7 +128,7 @@ fn a_caller_that_is_not_async_starts_and_stops_the_server() {
     running.stop();
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "still listening after stop");
     // Dropped without a stop: the same.
-    let again = host::start_blocking(host::config_from_fields(&fields(), None, None).unwrap(), 0, true).unwrap();
+    let again = host::start_blocking(host::config_from_fields(&fields(), None, None).unwrap(), 0, true, None).unwrap();
     let port = port_of(&again.url);
     drop(again);
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "still listening after a drop");
@@ -139,9 +139,91 @@ fn a_caller_that_is_not_async_starts_and_stops_the_server() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_command_on_another_runtime_starts_and_stops_the_server() {
     let config = host::config_from_fields(&fields(), None, None).unwrap();
-    let running = host::start_blocking(config, 0, false).unwrap();
+    let running = host::start_blocking(config, 0, false, None).unwrap();
     assert!(running.running());
     let port = port_of(&running.url);
     running.stop();
     assert!(off(move || TcpStream::connect(("127.0.0.1", port))).await.is_err(), "still listening after stop");
+}
+
+/// A session on `url`: its id, after initialize and the initialized note.
+async fn session(url: &str, auth: &str) -> String {
+    let (u, a) = (url.to_string(), auth.to_string());
+    let (status, headers, body) = off(move || send(&u, &[("Authorization", &a), JSON, ACCEPT], &init())).await;
+    assert_eq!(status, 200, "{body}");
+    let sid = headers.iter().find(|(k, _)| k == "mcp-session-id").map(|(_, v)| v.clone()).expect("a session id");
+    let (u, a, s) = (url.to_string(), auth.to_string(), sid.clone());
+    let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string();
+    off(move || send(&u, &[("Authorization", &a), ("Mcp-Session-Id", &s), JSON, ACCEPT], &note)).await;
+    sid
+}
+
+/// One tool call's answer, the body as it came (an event stream's data line holds the JSON).
+async fn call(url: &str, auth: &str, sid: &str, name: &str, args: Value) -> String {
+    let (u, a, s) = (url.to_string(), auth.to_string(), sid.to_string());
+    let body = json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": name, "arguments": args}}).to_string();
+    off(move || send(&u, &[("Authorization", &a), ("Mcp-Session-Id", &s), JSON, ACCEPT], &body).2).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_one() {
+    use std::sync::{Arc, Mutex, OnceLock};
+    use wraithguard_mcp::gui::Bridge;
+    // A stand-in for the page: it answers each request on a thread of its own, as the program's
+    // window answers through its command, and keeps what it was asked.
+    let slot: Arc<OnceLock<Arc<Bridge>>> = Arc::new(OnceLock::new());
+    let asked: Arc<Mutex<Vec<(String, Value)>>> = Arc::new(Mutex::new(Vec::new()));
+    let (s, k) = (slot.clone(), asked.clone());
+    let bridge = Bridge::new(
+        Box::new(move |id, op, args| {
+            k.lock().unwrap().push((op.to_string(), args.clone()));
+            let (s, op, args) = (s.clone(), op.to_string(), args.clone());
+            std::thread::spawn(move || {
+                let b = s.get().unwrap();
+                match op.as_str() {
+                    "state" => b.answer(id, true, r#"{"page":"tools","tool":"mcp","pages":["preview","tools"],"title":"Wraithguard - Tools"}"#),
+                    _ if args["page"] == "nowhere" => b.answer(id, false, "no such page"),
+                    _ => b.answer(id, true, &json!({"page": args["page"], "cell": args["cell"]}).to_string()),
+                }
+            });
+            Ok(())
+        }),
+        Duration::from_secs(5),
+    );
+    slot.set(bridge.clone()).ok().unwrap();
+    let server = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, Some(bridge)).await.unwrap();
+    let auth = format!("Bearer {}", server.token);
+    let sid = session(&server.url, &auth).await;
+
+    let body = call(&server.url, &auth, &sid, "gui_state", json!({})).await;
+    assert!(body.contains(r#""page":"tools""#) && body.contains("Wraithguard - Tools"), "{body}");
+    // Read-only does not stop it: it changes what the window shows, no file.
+    let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "load_order", "cell": "WG Test Hall"})).await;
+    assert!(body.contains(r#""page":"load_order""#) && !body.contains(r#""isError":true"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"cell": " -2, 7 "})).await;
+    assert!(!body.contains(r#""isError":true"#), "{body}");
+    {
+        let a = asked.lock().unwrap();
+        assert_eq!(a[1].1["cell"], "int:WG Test Hall", "{a:?}");
+        assert_eq!(a[2].1["cell"], "-2,7", "{a:?}");
+    }
+    // Checked before the window is asked: nothing to open, a made-up tool key, a bad record type.
+    let n = asked.lock().unwrap().len();
+    for bad in [json!({}), json!({"tool": "../x"}), json!({"record": {"tag": "npc", "id": "x"}})] {
+        let body = call(&server.url, &auth, &sid, "gui_navigate", bad.clone()).await;
+        assert!(body.contains(r#""isError":true"#), "{bad}: {body}");
+    }
+    assert_eq!(asked.lock().unwrap().len(), n, "a refused call never reached the window");
+    // A page name the server does not know is the protocol's error; one the window refuses, its reason.
+    let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "nowhere"})).await;
+    assert!(body.contains("error") || body.contains(r#""isError":true"#), "{body}");
+    server.stop().await;
+
+    // The server with no window: the two tools refuse and say where the window's server is.
+    let plain = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, None).await.unwrap();
+    let auth = format!("Bearer {}", plain.token);
+    let sid = session(&plain.url, &auth).await;
+    let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
+    plain.stop().await;
 }

@@ -570,6 +570,92 @@
      "class": "k"
     },
     "c": [
+     "Player werewolf"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Test switch: the player is in werewolf form. Models the AI's werewolf rules (cs-ghidra/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "id": "wgScrPWolf",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " in werewolf form"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
+     "Player bounty"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-st": "pcBounty",
+       "min": "0",
+       "step": "1",
+       "style": "width: 70px;",
+       "title": "The player's bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. A save's bounty is not read.",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
      "Topics added"
     ]
    },

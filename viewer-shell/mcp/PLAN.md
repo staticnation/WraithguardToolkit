@@ -470,10 +470,11 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    own fields, so no path comes from a model. Starting and stopping run on a thread of their own,
    since a Tauri command already runs on Tauri's runtime and may not block on another. Left open:
    the program's own message box before a start or before allowing writes, if Static wants it.
-3. **The bridge.** The server, when hosted, gets a `Gui` handle: requests go to the page as Tauri
-   events, a small module (`ui/src/9x_wg_mcp.js`) carries them out with the pages' own `enter()`
-   and answers through one command. Tools `gui_state` (setup open, page, cell, profiles,
-   settings) and `gui_navigate` (Load order, Conflicts, Tools, Editor, Help, Setup, a cell).
+3. **The bridge (G-22, done).** The hosted server has a `gui::Bridge`: requests go to the page as
+   the `wg-mcp-gui` event, `94_wg_mcp.js` carries them out with the command palette's own page,
+   tool, cell and record openers and answers through `mcp_gui_answer`. Tools `gui_state` (page,
+   tool, cell, setup, loading) and `gui_navigate` (a page, a tool, a cell, a record in the
+   Editor). Profiles and settings are step 7.
 4. **Pictures.** The Cell Preview and the map's heat modes read back from the page's own canvases
    as PNG (`preview_render`, `map_heat`).
 5. **Sounds, music and regions** from `viewcore`, which need no window: in the binary too.

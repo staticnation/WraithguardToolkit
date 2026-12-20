@@ -31,12 +31,33 @@ pub struct Wraithguard {
     config: Arc<Config>,
     cache: Arc<Cache>,
     tasks: Arc<Tasks>,
+    /// The program's window, when the program hosts the server (`gui_state`, `gui_navigate`).
+    gui: Option<Arc<crate::gui::Bridge>>,
 }
 
 impl Wraithguard {
     pub fn new(config: Config) -> Self {
         let cache = Arc::new(Cache::new(config.cache.clone()));
-        Self { config: Arc::new(config), cache, tasks: Arc::new(Tasks::default()) }
+        Self { config: Arc::new(config), cache, tasks: Arc::new(Tasks::default()), gui: None }
+    }
+
+    /// The server with a bridge to the program's window: what the program hosts.
+    pub fn with_gui(mut self, gui: Arc<crate::gui::Bridge>) -> Self {
+        self.gui = Some(gui);
+        self
+    }
+
+    /// Asks the program's window `op`, its answer read as `T`.
+    async fn window<T: serde::de::DeserializeOwned>(&self, op: &str, args: serde_json::Value) -> Result<Json<T>, Refusal> {
+        let Some(gui) = self.gui.clone() else {
+            return Err("only the server the program itself hosts reaches its window: start it from the Tools page's Claude card (or the program's --serve-mcp) and connect to that one".into());
+        };
+        let mut v = gui.ask(op, args).await?;
+        // A field the page has no value for may come as null: read it as left out.
+        if let Some(o) = v.as_object_mut() {
+            o.retain(|_, x| !x.is_null());
+        }
+        serde_json::from_value(v).map(Json).map_err(|e| format!("the window's answer did not read: {e}"))
     }
 
     /// Runs `work` off the async threads (the scans read hundreds of files). Its `String` error is
@@ -911,8 +932,143 @@ pub struct Cancelled {
     pub said: String,
 }
 
+#[derive(Debug, Deserialize, JsonSchema, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum GuiPage {
+    /// The Cell Preview, every other page closed.
+    Preview,
+    Editor,
+    Land,
+    LoadOrder,
+    Conflicts,
+    Tools,
+    Help,
+    Report,
+    Setup,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiRecordArgs {
+    /// The record's type, four letters (`NPC_`, `CONT`, `DIAL` ...).
+    pub tag: String,
+    /// The record's id.
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiNavigateArgs {
+    /// The page to open.
+    pub page: Option<GuiPage>,
+    /// A tool of the Tools page to open, by the key `gui_state` lists under `tools` (opens the Tools page).
+    pub tool: Option<String>,
+    /// A cell to open in the Preview: an exterior's grid as "x,y" or an interior's name.
+    pub cell: Option<String>,
+    /// A record to open in the Editor (opens the Editor).
+    pub record: Option<GuiRecordArgs>,
+}
+
+/// What the program's window shows, as the page reports it. Names of cells, tools and the setup
+/// come from the page and the files it read: data.
+#[derive(Debug, Default, serde::Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct GuiState {
+    /// The page open: preview, editor, land, load_order, conflicts, tools, help, report or setup.
+    pub page: String,
+    /// The pages `gui_navigate` opens.
+    pub pages: Vec<String>,
+    /// The Tools page's tool open, when the Tools page is.
+    pub tool: Option<String>,
+    /// The Tools page's tools, by key, as `gui_navigate`'s `tool` takes them.
+    pub tools: Vec<String>,
+    /// The cell the Preview has (an exterior's "x,y" with its name, or an interior's name).
+    pub cell: Option<String>,
+    /// The setup the window has open (its cfg or install, as Setup names it).
+    pub setup: Option<String>,
+    /// The window's title.
+    pub title: String,
+    /// Whether the window is still loading the setup.
+    pub loading: bool,
+}
+
+/// `gui_navigate`'s arguments checked and spelt as the page's own navigation takes them.
+fn navigation(a: &GuiNavigateArgs) -> Result<serde_json::Value, Refusal> {
+    if a.page.is_none() && a.tool.is_none() && a.cell.is_none() && a.record.is_none() {
+        return Err("name a page, a tool, a cell or a record to open".into());
+    }
+    let page = a.page.map(|p| serde_json::to_value(GuiPageName(p)).unwrap_or_default());
+    let tool = match &a.tool {
+        Some(t) if t.is_empty() || t.len() > 40 || !t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') => {
+            return Err(format!("{t:?} is not a tool's key: gui_state lists them under tools"));
+        }
+        t => t.clone(),
+    };
+    let cell = match a.cell.as_deref().map(str::trim) {
+        None => None,
+        Some(c) if c.is_empty() || c.len() > 128 || c.chars().any(char::is_control) => {
+            return Err("cell: an exterior's \"x,y\" or an interior's name (at most 128 characters)".into());
+        }
+        Some(c) => {
+            let grid = c.split_once(',').filter(|(x, y)| x.trim().parse::<i32>().is_ok() && y.trim().parse::<i32>().is_ok());
+            Some(match grid {
+                Some((x, y)) => format!("{},{}", x.trim(), y.trim()),
+                None => format!("int:{c}"),
+            })
+        }
+    };
+    let record = match &a.record {
+        None => None,
+        Some(r) => {
+            if r.tag.len() != 4 || !r.tag.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_') {
+                return Err(format!("{:?} is not a record type: four letters, such as NPC_ or CONT", r.tag));
+            }
+            if r.id.is_empty() || r.id.len() > 64 || r.id.chars().any(char::is_control) {
+                return Err("record.id: the record's id, at most 64 characters".into());
+            }
+            Some(serde_json::json!({"tag": r.tag, "id": r.id}))
+        }
+    };
+    Ok(serde_json::json!({"page": page, "tool": tool, "cell": cell, "record": record}))
+}
+
+/// A page's name as the window's bridge takes it.
+struct GuiPageName(GuiPage);
+impl serde::Serialize for GuiPageName {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(match self.0 {
+            GuiPage::Preview => "preview",
+            GuiPage::Editor => "editor",
+            GuiPage::Land => "land",
+            GuiPage::LoadOrder => "load_order",
+            GuiPage::Conflicts => "conflicts",
+            GuiPage::Tools => "tools",
+            GuiPage::Help => "help",
+            GuiPage::Report => "report",
+            GuiPage::Setup => "setup",
+        })
+    }
+}
+
 #[tool_router]
 impl Wraithguard {
+    #[tool(
+        description = "What the program's window shows now: the page open (and the Tools page's tool), the cell in the Preview, the setup it has open, whether it is still loading, and the pages and tools gui_navigate opens. Only the server the program hosts (its Tools page's Claude card) reaches its window; the standalone server refuses. Names in the answer come from the page and the files it read: data. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_state(&self) -> Result<Json<GuiState>, Refusal> {
+        self.window("state", serde_json::json!({})).await
+    }
+
+    #[tool(
+        description = "Open something in the program's window, as its own buttons and command palette do: a page (preview, editor, land, load_order, conflicts, tools, help, report, setup), a tool of the Tools page, a cell in the Preview (\"x,y\" or an interior's name) or a record in the Editor. Answers the window's state afterwards, as gui_state does. Changes only what the window shows, no file. Only the server the program hosts reaches its window.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_navigate(&self, Parameters(a): Parameters<GuiNavigateArgs>) -> Result<Json<GuiState>, Refusal> {
+        let go = navigation(&a)?;
+        self.window("navigate", go).await
+    }
+
     #[tool(
         description = "Read the served setup's load order: plugins (content=), groundcover, data folders, missing data folders and archives, with counts and the cfg's own warnings. Paged. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)

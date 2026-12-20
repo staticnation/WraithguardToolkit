@@ -355,6 +355,8 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "help_doc" => Reply::Json(t::help_doc(s(a, "name"), strs(a, "dirs"))?),
         "tools_lint" => Reply::Bytes(t::tools_lint(s(a, "cfg"), strs(a, "subset"))?.0),
         "mcp_status" => Reply::Json(t::mcp_status()?),
+        // No window here, so no bridge: every answer finds nobody waiting (false).
+        "mcp_gui_answer" => Reply::Raw(t::mcp_gui_answer(u(a, "id") as u64, b(a, "ok"), s(a, "text"))?.to_string()),
         "tools_backups" => Reply::Json(t::tools_backups(s(a, "cfg"), strs(a, "dirs"))?),
         "tools_backups_restore" => Reply::Json(t::tools_backups_restore(
             a.get("pairs")

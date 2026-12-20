@@ -159,9 +159,15 @@ impl Hosted {
 
 /// Serves `config` on a loopback port (`0`: any free one) behind a fresh bearer token, from the
 /// runtime the caller is in. Read-only unless `allow_write`, as `--http` is without
-/// `--allow-write`: every client that holds the token could write otherwise.
+/// `--allow-write`: every client that holds the token could write otherwise. With `gui`, the
+/// program's window, `gui_state` and `gui_navigate` reach it.
 #[cfg(feature = "http")]
-pub async fn start(mut config: Config, port: u16, allow_write: bool) -> Result<Hosted, String> {
+pub async fn start(
+    mut config: Config,
+    port: u16,
+    allow_write: bool,
+    gui: Option<std::sync::Arc<crate::gui::Bridge>>,
+) -> Result<Hosted, String> {
     use crate::http;
     config.read_only = !allow_write;
     let addr = http::loopback(&format!("127.0.0.1:{port}"))?;
@@ -171,6 +177,10 @@ pub async fn start(mut config: Config, port: u16, allow_write: bool) -> Result<H
     let (setup, read_only) = (config.setup.clone(), config.read_only);
     let (tx, rx) = tokio::sync::oneshot::channel::<()>();
     let server = crate::Wraithguard::new(config);
+    let server = match gui {
+        Some(g) => server.with_gui(g),
+        None => server,
+    };
     let task = tokio::spawn(http::serve_on(listener, server, token.clone(), async move {
         let _ = rx.await;
     }));
@@ -231,7 +241,12 @@ impl Drop for Running {
 /// [`start`] for a caller that is not async: the server gets a runtime of its own (two worker
 /// threads). Read-only unless `allow_write`.
 #[cfg(feature = "http")]
-pub fn start_blocking(config: Config, port: u16, allow_write: bool) -> Result<Running, String> {
+pub fn start_blocking(
+    config: Config,
+    port: u16,
+    allow_write: bool,
+    gui: Option<std::sync::Arc<crate::gui::Bridge>>,
+) -> Result<Running, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("wraithguard-mcp")
@@ -241,7 +256,7 @@ pub fn start_blocking(config: Config, port: u16, allow_write: bool) -> Result<Ru
     // Started on a thread of its own, for the same reason as `shut`: a Tauri command runs on
     // Tauri's runtime, and blocking on another runtime there panics.
     let (runtime, hosted) = std::thread::spawn(move || {
-        let hosted = runtime.block_on(start(config, port, allow_write));
+        let hosted = runtime.block_on(start(config, port, allow_write, gui));
         (runtime, hosted)
     })
     .join()

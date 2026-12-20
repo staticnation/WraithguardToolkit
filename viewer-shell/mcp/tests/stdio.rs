@@ -192,6 +192,8 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "fetch_data_paths",
             "file_conflicts",
             "find_records",
+            "gui_navigate",
+            "gui_state",
             "journal_chains",
             "land_merge_settings",
             "land_meta",
@@ -242,7 +244,8 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
         ]
     );
     for t in tools {
-        let writes = WRITES.contains(&t["name"].as_str().unwrap());
+        // gui_navigate writes no file but changes what the program's window shows.
+        let writes = WRITES.contains(&t["name"].as_str().unwrap()) || t["name"] == "gui_navigate";
         assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
     }
     let _ = fs::remove_dir_all(d);

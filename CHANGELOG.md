@@ -137,6 +137,16 @@
 
 ### Added
 
+- **Claude sees and moves the program's window** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN merge-back step 3).
+  The server the program hosts has two more tools: `gui_state` (the page open and the Tools page's tool, the cell in
+  the Preview, the setup open, whether it is still loading, and the pages and tools it can open) and `gui_navigate`
+  (open a page, a tool of the Tools page, a cell in the Preview or a record in the Editor, as the command palette
+  does). Each request goes to the page as an event and is answered through one command, `mcp_gui_answer`; the server
+  checks every argument first, the page checks them again, and a window that does not answer in 20 seconds is
+  reported, not waited on. Only what the window shows changes, never a file, so read-only allows it. The standalone
+  server lists both tools and refuses them, naming the Claude card. `wraithguard_mcp::gui::Bridge` is the server's
+  end; `tests/host.rs` drives both tools through a stand-in window. 68 tools.
+
 - **The program serves its setup to Claude** (`wraithguard-toolkit`, `wraithguard-mcp`, Static, 2026-12-19 and -20:
   "Build it"). The Tools page has a **Claude** card: **Start** serves the setup the Setup page has (the install, the
   rule files and your own rule file, the customizations TOML, the MOMW planner's inputs, the program's scan cache and

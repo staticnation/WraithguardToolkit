@@ -142,6 +142,18 @@ pub fn run(args: &[String], context: tauri::Context<tauri::Wry>) -> i32 {
                 .build()?;
             restore_window(&win);
             let _ = win.show();
+            // The window's end of the hosted MCP server's bridge (`gui_state`, `gui_navigate`):
+            // each request goes to the page as an event, which answers through `mcp_gui_answer`.
+            let handle = app.handle().clone();
+            commands::mcp_gui(wraithguard_mcp::gui::Bridge::new(
+                Box::new(move |id, op, args| {
+                    use tauri::Emitter;
+                    handle
+                        .emit_to("cellviewer", "wg-mcp-gui", serde_json::json!({"id": id, "op": op, "args": args}))
+                        .map_err(|e| e.to_string())
+                }),
+                std::time::Duration::from_secs(20),
+            ));
             Ok(())
         })
         .run(context);

@@ -15,6 +15,7 @@ module.exports = async (t) => {
   w.eval(source('src/80_wg_luacheck.js').replace(/^const WgLuaCheck=/m, 'var WgLuaCheck='));
   w.eval(source('src/81_wg_luasettings.js').replace(/^const WgLuaSettings=/m, 'var WgLuaSettings='));
   w.eval(source('src/82_wg_htn.js').replace(/^const WgHtn=/m, 'var WgHtn='));
+  w.eval(source('src/94_wg_mcp.js').replace(/^const WgMcp=/m, 'var WgMcp='));
   const T = w.WgToolsPage;
   T.build();
   const root = w.document.getElementById('wgTL');

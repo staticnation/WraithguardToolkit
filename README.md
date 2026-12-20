@@ -709,6 +709,8 @@ scan on the Conflicts page is already there for it, and the Editor's patch journ
 The program can serve it too, with no separate server to start: the Tools page's **Claude** card
 serves the setup the Setup page has on this machine only, read-only unless you tick its write switch,
 and copies the line to paste into Claude Code (`claude mcp add --transport http ...`) with its token.
+Served that way, Claude can also see which page the program shows and open a page, a tool, a cell or a
+record there.
 A build with the `http` feature can also serve it over HTTP on this machine only (`--http 8765`),
 with a token, so several sessions share one warm server; it is read-only there unless
 `--allow-write`.

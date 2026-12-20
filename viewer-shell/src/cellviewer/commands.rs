@@ -75,6 +75,13 @@ use editor::*;
 #[allow(unused_imports)]
 use sound::*;
 
+/// The program's window to the MCP server it hosts: `run` hands the bridge over once, and each
+/// server the Tools page starts reaches the window through it (`tools::mcp_gui_set`).
+#[allow(dead_code)]
+pub(crate) fn mcp_gui(bridge: std::sync::Arc<wraithguard_mcp::gui::Bridge>) {
+    tools::mcp_gui_set(bridge);
+}
+
 #[derive(Default)]
 struct App {
     /// The overlay, shared for the same reason the world is: a cell load asks for a
@@ -7114,6 +7121,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             mcp_status,
             mcp_start,
             mcp_stop,
+            mcp_gui_answer,
             tools_backups_restore,
             tools_backups_delete,
             tools_masters,

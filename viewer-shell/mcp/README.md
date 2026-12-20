@@ -81,6 +81,10 @@ starting; Stop, or closing the program, ends it. `wraithguard-toolkit --serve-mc
 with the program (add `--mcp-allow-write` for writes) and prints the address and token on stderr.
 The code is `wraithguard_mcp::host`; `tests/host.rs` starts and stops it, from another runtime too.
 
+The program's server also reaches its window: `gui_state` says what it shows and `gui_navigate`
+opens a page, a tool, a cell or a record there, as the command palette would. They change what the
+window shows, never a file, so they work read-only too. The standalone server lists them and refuses.
+
 ## Tools
 
 Thirty-two read; thirty-three write and one stops a task. Each is annotated as one or the other. Lists are paged: pass a result's `next_offset` as `offset`. `texture_compare` and `land_surfaces` add PNG pictures after their JSON.
@@ -112,6 +116,8 @@ Thirty-two read; thirty-three write and one stops a task. Each is annotated as o
 | `unused_records` | The records nothing in the load order uses (no record names the id, no cell places it, no script names it), from the Use Report's index; `types` and `plugin` narrow it. The first call indexes what the index lacks |
 | `take_snapshot` | The load order as it is now kept under a `name` (plugins, groundcover, data folders, each plugin's size and time), beside the journal or the scan cache; the setup is not touched |
 | `compare_snapshots` | What changed from `before` (a snapshot, `now`, or `backup:<path>` for an openmw.cfg backup) to `after` (default `now`): plugins and folders added, removed and moved, and plugins written since |
+| `gui_state` | The program's window, when the program hosts the server: the page open (and the Tools page's tool), the cell in the Preview, the setup, whether it is loading, and the pages and tools `gui_navigate` opens |
+| `gui_navigate` | Opens in the program's window a page (`preview`, `editor`, `land`, `load_order`, `conflicts`, `tools`, `help`, `report`, `setup`), a Tools page tool, a cell in the Preview (`"x,y"` or an interior's name) or a record in the Editor (`tag`, `id`); answers the window's state |
 | `find_records` | Records by id or field value, as the Editor's searches find them: of one type (`tag`, such as `NPC_`) or across every type, `whole` for whole words. Each hit says its type, id and what matched |
 | `record_view` | One record (`id`, and `tag` when its id names more than one type) as the Editor shows it: the winning plugin, every plugin that has it, and a page of fields, each with its path, winning value and the value the queue gives it (`queued`, with its `source`), kind, whether it can be edited and its choices |
 | `pending_edits` | The Editor's queue as it stands: each record and its changed fields, and how many records and placed objects a patch would hold |

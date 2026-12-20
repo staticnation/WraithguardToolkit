@@ -45,7 +45,7 @@ time = { version = "0.3", default-features = false, features = ["std", "formatti
 # reaches no other site and fetches nothing else (an agent fetches any other file itself).
 ureq = "3"
 rmcp = { version = "3.15", features = ["server", "transport-io", "macros"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "sync", "time"] }
 # Streamable HTTP (the `http` feature): rmcp's server side, served by hyper on 127.0.0.1. hyper,
 # hyper-util and http-body-util are already in the build (through the program's HTTP clients).
 hyper = { version = "1", features = ["server", "http1"], optional = true }

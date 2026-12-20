@@ -263,8 +263,8 @@ are done and marked so.)
   `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
 - **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
   virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
-  what the GUI has open: the setup and page, the profiles and settings (a `program_state` read, `open_page`,
-  `set_option`), and the Preview itself, which no tool reaches (`PLAN.md`, "Not reachable through the server yet"):
+  what the GUI has open (the page, tool, cell and setup are `gui_state` and `gui_navigate`, G-22): the profiles and
+  settings (step 7), and the Preview itself, which no tool reaches (`PLAN.md`, "Not reachable through the server yet"):
   the cell rendered to an image through a window-less (virtual) render target, the map's reference-heat modes
   (`viewcore::World`), and sounds, music and regions (`sound_*`, `region_sounds`). Plan it from that list; the writes
   keep the dry run and token.

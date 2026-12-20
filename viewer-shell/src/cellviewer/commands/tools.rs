@@ -511,6 +511,25 @@ pub(super) fn tools_merge_objects(
 
 static MCP: Mutex<Option<wraithguard_mcp::host::Running>> = Mutex::new(None);
 
+/* The page's end of the bridge (PLAN, merge-back step 3): `run` sets it once with a function that
+   emits each request to the window as the `wg-mcp-gui` event; the page (94_wg_mcp.js) carries it
+   out with the pages' own navigation and answers through `mcp_gui_answer`. Every server started
+   here gets it, so `gui_state` and `gui_navigate` reach this window. None where nothing set it (the
+   headless caller), and the two tools refuse there. */
+static MCP_GUI: std::sync::OnceLock<std::sync::Arc<wraithguard_mcp::gui::Bridge>> = std::sync::OnceLock::new();
+
+/// Sets the bridge to the window, once (`commands::mcp_gui`).
+pub(super) fn mcp_gui_set(bridge: std::sync::Arc<wraithguard_mcp::gui::Bridge>) {
+    let _ = MCP_GUI.set(bridge);
+}
+
+/// The page's answer to the hosted server's request `id`: `text` is its JSON when `ok`, else the
+/// reason it refused. False when nothing waits for that id (answered, timed out, or never asked).
+#[tauri::command(async)]
+pub(super) fn mcp_gui_answer(id: u64, ok: bool, text: String) -> Result<bool, String> {
+    Ok(MCP_GUI.get().is_some_and(|b| b.answer(id, ok, &text)))
+}
+
 /// What the card shows: whether it runs, and if so the address, the token, whether it may write,
 /// the setup it serves and the two lines Claude Code and a `.mcp.json` take.
 fn mcp_report(running: Option<&wraithguard_mcp::host::Running>) -> String {
@@ -549,7 +568,7 @@ pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16) -> Result<Str
         fields.insert("cfg".into(), serde_json::Value::String(cfg.trim().to_string()));
     }
     let config = wraithguard_mcp::host::config_from_fields(&fields, wraithguard_mcp::default_cache(), wraithguard_mcp::default_journal())?;
-    let running = wraithguard_mcp::host::start_blocking(config, port, allow_write)?;
+    let running = wraithguard_mcp::host::start_blocking(config, port, allow_write, MCP_GUI.get().cloned())?;
     // Started from a terminal (`--serve-mcp`, which sets this): the address and token there too,
     // where whoever started it reads them (the card shows them in the window).
     if std::env::var_os("WRAITHGUARD_MCP_ANNOUNCE").is_some() {
