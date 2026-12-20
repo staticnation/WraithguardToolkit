@@ -156,7 +156,8 @@ see, never a plugin.
     Morrowind.exe does) and **Hide initially disabled** (on by default: a reference the
     Construction Set marked initially disabled is not drawn until a script enables it, as in
     the game).
-  - **Water**, and **Effects**: MGE XE's water, ambient occlusion, bloom, depth of field,
+  - **Water**, and **Effects**: MGE XE's water (with **Shore foam**, on by default: the surf
+    where the water is shallow; off, the caustics stay), ambient occlusion, bloom, depth of field,
     shadows and rain ripples.
   - **Code Patch**: the Preview shows the game without the Morrowind Code Patch. Each fix it
     models (spell magnitude, Strength in hand to hand damage, race weight in the walk,
@@ -673,6 +674,10 @@ loose-file conflicts (also as CSV), two copies of a texture side by side, a cell
 quest stages and what sets them, the backups beside your files, any record as the Editor shows
 it, where a record is used, what Verify finds in the Editor's queue, and what a save was made with
 (or how two saves differ) against your load order, from a saves folder you name when it starts (`--saves`).
+It can also put those together: one ranked list of what the checks find (`setup_health`), a script
+checked with the program's compiler by line (`compile_script`), dialogue searched by text with who may
+say it and its conditions (`search_dialogue`), what a sort, a merge or a change by hand moved between two
+snapshots of the load order (`take_snapshot`, `compare_snapshots`), and the records nothing uses.
 
 It can also make changes: write the sorted order (or the customizations TOML), restore or
 delete backups, put a Morrowind.ini install's plugin dates back, fix a plugin's master sizes, run tes3cmd's commands on the plugins you name (and undo what they changed), add an ordering or warning rule to your own rule file, remove or rename a plugin's master, check a whole setup in one call, compile and check a script, search the dialogue, compare load orders before and after a change, find the records nothing uses, read and write a plugin's Merge Lands settings, run Merge Lands, Merge objects and Merge to master, build the Editor's
@@ -682,6 +687,10 @@ shows, so you can look them over (or undo them) there before the patch is built.
 run first that shows exactly what would change and gives the assistant a token; only a second
 call with that token writes, and it refuses if any file changed in between. The files keep the
 same `.bak` copies the program makes. `--read-only` turns every write off.
+The one thing it fetches is what the Load order page's buttons fetch: **Update rules** and MOMW's
+`plugin-order.yml` and a list's data paths, from the sources the program uses (https only, the same dry run
+first and token; `--data-paths-cache` names where a list's data paths are kept). Any other file an assistant
+fetches itself.
 
 The setup is named once, when the server starts; no request can point it at another file. With
 Claude Code:

@@ -58,6 +58,45 @@
   before the next folder, so the pack's own `Readmes` wins over a `README.md` in a folder above it and a checkout or
   a release archive reads as before. A unit test in `docs.rs` holds the names and the order.
 
+- **A finished task still held the writer's place** (`wraithguard-mcp`, Windows CI, 2026-12-19). `Tasks::spawn`
+  marked a merge or a write `done` first and let go of the writer's place only when its thread ended, so a client that
+  saw `done` and started the next write or merge at once could be refused with "another write or merge is running"
+  (the lock file is slower to release on Windows, where the Merge Lands options test met it). The place is released
+  before the task says it is done.
+
+- **On Windows a backup was listed twice, and a path with `/` was not found** (`toolscore::backups`, the MCP server,
+  CI, 2026-12-18). A cfg's `data=` line is `dir/mods/20 Tweaks` and a folder walk adds `\`, so one backup was reached
+  through two spellings of its folder and `list_backups` showed it twice. `backups::same_file_key` (lowercase, and on
+  Windows `/` and `\` alike) now decides what is the same file in the scan and in the server's folder list, and
+  `restore_backup` and `delete_backups` take a path in either spelling. Three tests that compared printed paths and
+  rule files byte for byte now compare them as the platform writes them.
+
+- **Appending a rule changed the rule file's line endings** (`append_user_rule`, `append_warning_rule`, 2026-12-19).
+  The writer re-ends every line of the file it rewrites, so giving it the platform's ending turned an LF file into CRLF
+  on Windows and a CRLF file into LF elsewhere. The file's own ending is kept (the one most of its lines have); a new
+  file, or one with no line break yet, gets the platform's. The dry run's diff is what the write makes.
+
+- **The Editor's Object Window and Cell View could be lost** (the Editor, 2026-12-19). A pane popped out of the column
+  could be docked "under the Object Window", which moved its window into a column that shows nothing while both its
+  panes are out, and the layout was saved that way; "Close every panel" hid the popped-out windows too, leaving nothing
+  to click. A popped-out pane is no longer offered the dock (its ✕ puts it back), a saved layout with one in the
+  column is healed on the next start (`healPanes`), "Close every panel" sends them back to the column, and "Put the
+  panels and toolbar back" brings every pane home and forgets it was out.
+
+- **Full Help read a lock of zero or less as locked.** A reference's Lock row said "level N" for a positive lock and
+  "locked (level 0)" for anything else; the game locks above zero and a zero or negative level is unlocked. It says
+  "locked (level N)" and "unlocked (level N)" now (a key and the 0x7fffffff level are still to do, `TODO.md`).
+
+- **Blur reflections never came on** (the Preview). The line that sets the blur-reflections uniform sat inside the
+  comment on the line above it, so the shader never got it. It is set every frame now.
+
+- **The version metadata said 5.0.7 and 0.1.0.** The program's, the command line's and the MCP server's versions and
+  `tauri.conf.json` said 5.0.7 and the other crates 0.1.0; every crate, the Tauri config and `Cargo.lock` say 5.0.10
+  now, and the MCP server reports its own (`CARGO_PKG_VERSION`). The walk tests' mode count and the goldens follow.
+
+- **CI's clippy refused `imgcore`** (2026-12-19). Rust 1.100's `chunks_exact_to_as_chunks` lint, with `-D warnings`,
+  failed `rgba.chunks_exact(4)` in `imgcore`; it is `as_chunks::<4>()` (the same pixels, a trailing part still dropped).
+
 ### Added
 
 - **The MCP server places new objects in a cell** (`wraithguard-mcp`, Static, 2026-12-18). `place_object` puts a
@@ -198,7 +237,25 @@
     program's compiler, by line, queuing nothing; `search_dialogue` finds responses by text with who may say them and
     their conditions; `take_snapshot` and `compare_snapshots` show what a sort, a merge or a change by hand moved; and
     `unused_records` lists the records nothing uses, from the Use Report's index.
+  - The Load order page's downloads: `update_rules` (Update rules: the `mlox_base.txt` and `mlox_user.txt` among the
+    `--rules` files, or in a `--rules` folder, downloaded from the mlox rules repository), `update_plugin_order_yml`
+    (Sources: MOMW's `plugin-order.yml` over `--plugin-order-yml`, checked as MOMW's and at least 100 entries) and
+    `fetch_data_paths` (a curated list's data paths from MOMW's cfg generator into `--data-paths-cache`, which the
+    planner reads too; `list_name` or `--list-name`). **This is the one place the server reaches out**, and only to
+    the sources the program uses (the same `MLOX_RULES_URL_TEMPLATE`, `MLOX_PLUGIN_ORDER_URL` and `MOMW_API_HOST`
+    repoint them): https only, redirects held to it, 32 MB at most, and a download that is not the file it should be is
+    said and never offered. The model names no URL and no path, and a list name must be a plain name. Each is two
+    calls: the program's own flows (`ordercore::updates`) run on throwaway copies, the dry run shows the diff or "already
+    up to date" and a token, and the call with the token downloads again and writes, keeping `.bak-<stamp>`, only if
+    the bytes are the same.
   - The server is a library as well as a binary (`wraithguard_mcp`), the first step to the program hosting it.
+    The program's choice of its own folder (beside the program, else the per-user Gardenfell folder) moved from
+    `viewcore::profiles` to `ordercore::appdir`, so the server and the program choose the same folder for the scan cache
+    and the journal; the library also offers the loopback listener, the token and the server (`loopback::bind`,
+    `serve_on`, `token`) for the program to host it, which it does not do yet (`TODO.md`).
+  - The local checks run the server as CI does: `tools/build_and_check_rust.ps1` has an `mcp` step (the tests, plain and
+    with `--features http`, and the release build) and runs clippy on `imgcore` and `mcp` (also with the feature), and
+    `tools/apply_patch.ps1` runs `imgcore`'s tests.
   - The test fixture's cup is a real mesh and texture now (an eight-sided NIF written with the tes3 crate, an 8 x 8 DDS),
     so `mesh_check` reads it and `texture_compare` gives its size.
   - Built and tested on every platform and put in each release package beside `wraithguard` (`build-app.yml`);
@@ -557,6 +614,13 @@
   model id of its own and drawn live by the scene's mesh, particle and controller code; one on an object moves with it,
   and none is sent back to the Lua as a scene object. A one-shot effect is taken down after 2 seconds, since the page
   cannot read how long its controllers run. `scripts_lua_console_vfx.test.js`.
+
+### Added (the Preview's water, 2026-12-19)
+
+- **Shore foam is a switch.** Scene's Water group has **Shore foam** (on by default, kept with the rest of a profile):
+  the surf that washes up where the water is shallow, from the OpenMW Water Shader Extension. Off, the foam is not
+  drawn and the shallows keep their caustics (one `uShoreFoam` uniform gates the foam block, and the caustics are not
+  part of it).
 
 ### Added (the Preview's Lua API: TODO's Lua API section, 2026-12-19)
 

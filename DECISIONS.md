@@ -78,3 +78,14 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
 
 - The window keeps the program's own themes (dark by default on a light system; 2026-11-17), so the AppImage
   catalog's warning about it stands.
+
+## The MCP server (Static, 2026-12-19)
+
+- The server may download what the Load order page's buttons download (the mlox rules, MOMW's `plugin-order.yml` and a
+  curated list's data paths), from the program's own sources, through the same dry run and token; any other file an
+  assistant needs, it fetches itself. The model names no URL and no path.
+- The way on is for the program to host the server on its loopback with a token and to start it from the GUI with the
+  GUI's own setup, so the assistant can read and drive what the GUI has open; the standalone `wraithguard-mcp` stays
+  for scripts and headless machines.
+- The QoL tools (`setup_health`, `compile_script`, `search_dialogue`, snapshots and `unused_records`) are in; all of
+  the "not reachable" list is to be brought into reach.

@@ -13,8 +13,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: whether RaiseRank / LowerRank is saved in the unpatched game (r37.md 1,
   `r39_settle.md` 9 g: needs the NPC reference's save writer in Ghidra before Script Edit says either way); torch and shield shown only
-  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons); NoSorter shapes draw after the solids, not
-  among them in tree order (`r28.md`; the page's own choice, kept: they go in tree order among themselves since r37 4).
+  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons).
 - **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows, spells, wear,
   strafing, draw and sheathe are in; StopCombat ends the actor's and its target's ally groups and a hit makes the two
   groups hostile (followers and the one followed; the player's friendly-fire count and OnPCHitMe are not modeled); the
@@ -120,6 +119,24 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Scripts against the game (`cs-ghidra/r43_script.md` 5)
 
+(Checked against the source 2026-12-19, an audit of F-01 to F-06; `r43_script.md` 5's items 5, 9 and 18's SetDelete 0
+are done and marked so.)
+
+- **PositionCell's cell** (F-03, `73_wg_scripts.js` `position`/`positioncell`): the Preview moves the object whatever
+  name is given and only logs it. The game uses the reference's own cell when the name matches (any case), else the
+  interior of that name (`RecordsHandler::getCellByID` 0x4ba9b0), else does nothing; in an exterior the grid square of
+  the new coordinates picks the cell. Do nothing and log "the game ignores this: no cell named X" for an unknown name,
+  move as now in the reference's own cell, take the object out of the scene and log "moved to X" for another interior
+  (the Preview cannot show it). Tests: the same cell, another interior, an unknown name, an exterior.
+- **RotateWorld and Rotate** (F-04, same file, the `rotate`/`rotateworld` case, r43 line 501-502): RotateWorld turns the
+  drawn orientation about the world axis and leaves the stored angles GetAngle reads unchanged (`op_RotateWorld`
+  0x506ac4; SetAngle rebuilds through `Reference::calculateSceneMatrix` 0x4e8450); Rotate wraps into 0 to 2π. Today both
+  add to the stored angle. Test: Rotate Z then RotateWorld X, with GetAngle read after it.
+- **SkipAnim** (F-05, `skipanim` is a no-op, low value): `op_SkipAnim` 0x507237 calls `ActorAnimationData::setSkipAnim`
+  (0xffff, `skipAnimBitfield` +0x54), which `ActorAnimController::movementAnimAndUpdate` 0x540a90 reads; UESP says it
+  skips the actor's animation update for one frame (a script moving the object itself), so r43's "skips the running
+  groups ahead" is probably a misreading. Mark the reference so the next tick does not advance its groups, then clear
+  the mark. One Ghidra look at 0x540f1e first.
 - Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
   has no values for them (stand-ins and 0, logged).
 - The fight's hit roll reads the effect slots (abilities, diseases, script sets) while `93_wg_magic.js` keeps the
@@ -144,6 +161,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
   Preview's cell cache does not copy that. Which corner bit of the game's ring mask is which is not in the note.
 - Gardenfell patches 0038 and 0039 (`NOTES-FOR-ROBIN.md`): Static's approval.
+- **The lock row's two missing parts** (F-02, `46_wg_tfh.js` 156, `r44_cells.md` 81-82): a KNAM key that resolves to
+  a real record forces the locked bit on when the file is a plugin, not a save (so FLTV -50 plus a key is locked, and
+  Full Help says "unlocked (level 50)"), and FLTV 0x7fffffff is level 0. `locked = lk > 0 || key resolves`,
+  `level = lk == 0x7fffffff ? 0 : |lk|`, a test for each sign and for the key (`Cell_static::loadReference` 0x4de380,
+  `Reference::getOrCreateSecurityAttachment` 0x4e7df0).
+- **Decision (Static): how Blocked shows** (F-06, `46_wg_tfh.js`, `viewcore/src/inspect.rs` 109, `cs-ghidra/r44_cells.md`).
+  The CS writes UNAM and Wraithguard shows it as "Blocked: yes"; r44 says the game reads MNAM through
+  "SetReferenceBlockedFlag 0x4eecc0", but MWSE's IDA names those two functions `Record::setFlagEmptyInventory`
+  (bit 0x2000) and `Record::setLinksResolved`, so the "clears blocked" call is not about blocked and MNAM is most
+  likely a saved-game marker. Recommended: label the UNAM row "Blocked (Construction Set only; the game does not read
+  it)" and leave serialization alone; the other choice shows the game's effective MNAM state (almost always empty
+  in plugins). Either way correct `r44_cells.md` lines 65, 87, 103 and 128 with the IDA names.
 
 ## Magic and the player against the game (`cs-ghidra/r45_magic.md`, section 6)
 
@@ -219,20 +248,36 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## MCP server (`viewer-shell/mcp`, `PLAN.md`)
 
-- **Toward driving the whole program (Static, 2026-12-17):** `PLAN.md`, "Not reachable through the server yet",
-  lists by page what the program shows or does that the server does not reach yet; plan the next phases from it.
 - **Run the confirmed writes Static's test left out (2026-12-18, `PLAN.md` "Static's test"):** `merge_to_master`,
   `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task`
   on a live task, `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
-  tools on real data: on his setup, through a client, as he ran the rest. (The fixture's cup is a real NIF and DDS
-  now, so `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)
-- **The Editor's links Phase 5 left out:** Test in OpenMW, and in the server's Verify the sound decoding and the original engine's
-  archive-date notes (they need `viewcore`).
-- **The options Phase 3 left out:** none now. (Merge objects' options came in G-13, Merge Lands' in G-14 and the
-  export's in G-15.)
-- **Reachable from the GUI:** the same server in the program. The scans' cache is already shared (`--cache`), and
-  the HTTP transport (phase 4) is what the program would serve; what is left is serving it from the program's own
-  process, so the server can read the setup and page the GUI has open.
+  tools on real data: on his setup, through a client, as he ran the rest. Since then: the options of `merge_lands`
+  (G-14) and `apply_sort` (G-15), the downloads (`update_rules`, `update_plugin_order_yml`, `fetch_data_paths`, G-18:
+  they reach the network, so try them live) and the QoL tools (G-19). (The fixture's cup is a real NIF and DDS now, so
+  `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)
+- **Reachable from the GUI (Static, 2026-12-19: "an MCP tool that launches the MCP from inside the GUI and sets it up
+  to use the GUI's setup"; the program is a Tauri app on a loopback already, so passing auth is not hard).** Nothing in
+  the program starts the server yet: the only references to it outside `mcp/` are the CI and release scripts and the
+  scan-cache comment. The library is ready for it (`wraithguard_mcp::Config`, `Wraithguard`, `default_cache`,
+  `default_journal`, and with the `http` feature `loopback::{bind, serve_on, token}`; the listener is loopback only,
+  needs the bearer token and refuses a browser's `Origin`). Left: Tauri commands to start, stop and report the server
+  (`mcp_start`, `mcp_stop`, `mcp_status`) building a `Config` from the setup and Setup's fields the page has open
+  (the cfg or install, the rule files and `--user-rules`, the MOMW inputs, `--saves`, the journal and cache the program
+  already keeps), a card on the Setup or Tools page showing the address, the token and the line to paste into Claude
+  Code or Claude Desktop, and stopping it with the program; whether it starts read-only (`--allow-write` is the
+  person's switch); handing the server the program's own transport for the downloads in place of `updates::Net`.
+- **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
+  virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
+  what the GUI has open: the setup and page, the profiles and settings (a `program_state` read, `open_page`,
+  `set_option`), and the Preview itself, which no tool reaches (`PLAN.md`, "Not reachable through the server yet"):
+  the cell rendered to an image through a window-less (virtual) render target, the map's reference-heat modes
+  (`viewcore::World`), and sounds, music and regions (`sound_*`, `region_sounds`). Plan it from that list; the writes
+  keep the dry run and token.
+- **The Editor's links the server still lacks:** Test in OpenMW, script flowcharts and the Lua scan, and in Verify the
+  sound decoding and the original engine's archive-date notes (they need `viewcore`, which the server does not link;
+  the program-hosted server has it).
+- **The Load order's MOMW data options:** `sort_data_paths` and `disabled_data` are refused on a MOMW plan (its
+  `data=` lines come from the planner; naming them needs a listing the server does not give yet).
 
 ## Release and CI
 
