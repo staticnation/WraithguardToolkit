@@ -1382,7 +1382,7 @@ const WgScripts={
     if(!P.enemies.some(e=>this.sameRef(e, foe))) P.enemies.push(foe);
   },
   /** The player's bounty (the game's crime level; GetPCCrimeLevel): SetPCCrimeLevel, ModPCCrimeLevel, PayFine and the
-   *  Scripts panel set it. A save's is not read (`dialogue_state_from_save` does not send it). */
+   *  Scripts panel set it; Scripts → From a save reads the save's (`dialogue_state_from_save`'s `bounty`). */
   bounty(){ return Math.max(0, +this.state.pcBounty||0); },
   /** A group's alert state (r39_settle.md 7: the actor's +0x224, `startCombatReason` in MWSE's IDA names: 0 it was
    *  attacked, 1 it struck first, 2 the crime/arrest state, 3 a marked victim; null none): written for every living
@@ -2300,13 +2300,14 @@ const WgScripts={
     catch(e){ toast(String(e.message||e),'err',6000); return null; }
     const S=this.state;
     if(+g.level>0) S.pcLevel=+g.level|0;   // GetLevel on the player
+    if(g.bounty!=null) S.pcBounty=Math.max(0, +g.bounty|0);   // GetPCCrimeLevel, the guards' confront and the arrest
     for(const x of g.globals||[]) S.globals.set(x.name.toLowerCase(), {name:x.name, kind:x.kind, v:x.value});
     S.journal.clear();
     for(const [q, i] of g.journal||[]) S.journal.set(String(q).toLowerCase(), i);
     const A=this.actorOf({player:true});
     if(A && g.inventory){ A.items.clear(); for(const [id, n] of g.inventory) A.items.set(String(id).toLowerCase(), n); }
     this.drawState(); this.drawPlayer && this.drawPlayer();
-    this.say('', 'do', 'from '+(g.name||'a save')+': '+(g.globals||[]).length+' globals, '+(g.journal||[]).length+' quests, '+(g.inventory||[]).length+' kinds of item');
+    this.say('', 'do', 'from '+(g.name||'a save')+': '+(g.globals||[]).length+' globals, '+(g.journal||[]).length+' quests, '+(g.inventory||[]).length+' kinds of item'+(g.bounty? ', a bounty of '+g.bounty : ''));
     return g;
   },
   async loadGlobals(){
@@ -2669,7 +2670,8 @@ const WgScripts={
   readSave(tb){
     const [name,sex,race,cls,level]=(tb.save||[])[0]||['','','','',0];
     return {name, sex, race, class:cls, level, factions:tb.factions||[],
-            globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), journal:tb.journal||[], inventory:tb.inventory||[]};
+            globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), journal:tb.journal||[], inventory:tb.inventory||[],
+            bounty:tb.bounty && tb.bounty[0]? +tb.bounty[0][0]||0 : null};
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:
@@ -3212,7 +3214,7 @@ const WgScripts={
     // werewolf state is the Global PCKnownWerewolf, in the list above.
     h.push(row('Player werewolf',wgEl('label',{title:'Test switch: the player is in werewolf form. Models the AI\'s werewolf rules (cs-ghidra/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf.'},wgEl('input',{type:'checkbox',id:'wgScrPWolf',checked:typeof WgAI==='object' && WgAI.playerWerewolf}),' in werewolf form')));
     // The bounty (GetPCCrimeLevel): what the guards' confront reads (r42_fight.md 1.2; 77_wg_ai.js `alarmScore`).
-    h.push(row('Player bounty',wgEl('input',{class:'fld',type:'number','data-st':'pcBounty',min:'0',step:'1',value:String(this.bounty()),style:'width:70px',title:'The player\'s bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. A save\'s bounty is not read.'})));
+    h.push(row('Player bounty',wgEl('input',{class:'fld',type:'number','data-st':'pcBounty',min:'0',step:'1',value:String(this.bounty()),style:'width:70px',title:'The player\'s bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. Scripts → From a save reads the save\'s.'})));
     if(this.topics.size) h.push(row('Topics added',wgEl('span',{class:'hint'},[...this.topics].join(', '))));
     wgSet(box, h);
     this.drawPlayer();

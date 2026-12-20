@@ -132,4 +132,7 @@ module.exports = async (t) => {
   S.call({ fn: 'skipanim', args: [], ref: null }, { run: { script: 'sk', locals: new Map() }, self: guard });
   S._dt = 0;
   t.ok(Math.abs(link.phase + 0.25) < 1e-9, 'SkipAnim: the link\'s clock put back by the frame (' + link.phase + ')');
+
+  // A save's bounty (`dialogue_state_from_save`'s `bounty` table): read when there, null from an engine that sends none.
+  t.ok(S.readSave({ save: [['N', 'Male', 'r', 'c', 3]], bounty: [[1250]] }).bounty === 1250 && S.readSave({ save: [] }).bounty === null, 'readSave: the bounty, or null with no table');
 };

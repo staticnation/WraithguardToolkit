@@ -1230,10 +1230,13 @@ pub struct GameState {
     pub journal: Vec<(String, i32)>,
     /// What the player carries: (item id, count), one entry an item.
     pub inventory: Vec<(String, i32)>,
+    /// The player's bounty (the game's crime level: GetPCCrimeLevel): the NPC stats' `BOUN` in `PLAY`, 0 when absent.
+    pub bounty: i32,
 }
 
 /// The player's record (`NPC_` named `player`: FNAM, RNAM, CNAM, FLAG, NPDT's level), the
-/// player's factions (PLAY's NPC stats: FACT, then FARA its rank), the `GLOB` records and
+/// player's factions (PLAY's NPC stats: FACT, then FARA its rank) and bounty (`BOUN`, after the
+/// skills and `WOLF`, as OpenMW's `ESM::NpcStats` writes it), the `GLOB` records and
 /// the `QUES` records (YETO the quest, QSTA its index).
 pub fn game_state(data: &[u8]) -> Result<GameState, String> {
     if data.get(..4) != Some(b"TES3") {
@@ -1301,6 +1304,7 @@ pub fn game_state(data: &[u8]) -> Result<GameState, String> {
                                 f.1 = r;
                             }
                         }
+                        b"BOUN" => g.bounty = i32_at(b, 0).unwrap_or(0),
                         _ => {}
                     }
                 }
@@ -2213,7 +2217,7 @@ mod tests {
             rec(b"TES3", vec![]),
             rec(b"NPC_", vec![sub(b"NAME", &id("player")), sub(b"FNAM", b"Nerevar\0"), sub(b"RNAM", &id("Dark Elf")), sub(b"CNAM", &id("Mage")), sub(b"NPDT", &[12, 0, 0]), sub(b"FLAG", &1u32.to_le_bytes())]),
             rec(b"NPC_", vec![sub(b"NAME", &id("fargoth")), sub(b"FNAM", b"Fargoth\0")]),
-            rec(b"PLAY", vec![sub(b"FACT", &id("Mages Guild")), sub(b"FARA", &3i32.to_le_bytes()), sub(b"FACT", &id("Telvanni"))]),
+            rec(b"PLAY", vec![sub(b"FACT", &id("Mages Guild")), sub(b"FARA", &3i32.to_le_bytes()), sub(b"FACT", &id("Telvanni")), sub(b"DISP", &50i32.to_le_bytes()), sub(b"WOLF", &[0]), sub(b"BOUN", &1250i32.to_le_bytes()), sub(b"REPU", &4i32.to_le_bytes())]),
             rec(b"GLOB", vec![sub(b"NAME", &id("PCRace")), sub(b"FNAM", b"s"), sub(b"FLTV", &4.0f32.to_le_bytes())]),
             rec(b"QUES", vec![sub(b"YETO", &id("A1_1_FindSpymaster")), sub(b"QSTA", &10i32.to_le_bytes())]),
         ].concat();
@@ -2222,6 +2226,7 @@ mod tests {
         assert_eq!(g.factions, vec![("Mages Guild".to_string(), 3), ("Telvanni".to_string(), -1)]);
         assert_eq!(g.globals, vec![("PCRace".to_string(), 's', 4.0)]);
         assert_eq!(g.journal, vec![("A1_1_FindSpymaster".to_string(), 10)]);
+        assert_eq!(g.bounty, 1250, "the bounty from PLAY's BOUN");
     }
 
     #[test]
@@ -2229,7 +2234,7 @@ mod tests {
     fn a_real_save_s_game_state() {
         let Ok(path) = std::env::var("WG_PLAYER_SAVE") else { return };
         let g = game_state(&std::fs::read(path).unwrap()).unwrap();
-        eprintln!("{} {} {} {} level {}; {} globals; journal {:?}; factions {:?}; carries {:?}", g.name, g.sex, g.race, g.class, g.level, g.globals.len(), g.journal.len(), g.factions, g.inventory);
+        eprintln!("{} {} {} {} level {}, bounty {}; {} globals; journal {:?}; factions {:?}; carries {:?}", g.name, g.sex, g.race, g.class, g.level, g.bounty, g.globals.len(), g.journal.len(), g.factions, g.inventory);
         assert!(!g.race.is_empty() && g.level >= 1 && !g.globals.is_empty());
     }
 

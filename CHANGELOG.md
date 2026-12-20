@@ -905,6 +905,13 @@
   (0x516d90), so the player's `Cast` on an NPC that is no ally starts its fight, and these blows follow both rules.
   `combat.test.js`, `ai_r27.test.js`.
 
+- **Scripts → From a save reads the player's bounty** (`toolscore/src/save.rs` `game_state`, `GameState::bounty`;
+  `commands.rs` `dialogue_state_from_save`'s `bounty` table; `73_wg_scripts.js` `readSave`, `fromSave`). OpenMW keeps
+  the player's bounty in the save's `PLAY` record, in the NPC stats after the skills and `WOLF` (`BOUN`, an int:
+  `ESM::NpcStats`). Before, a save's bounty was not read, so GetPCCrimeLevel, the guards' bounty confront and the arrest
+  walk started from 0 or the Scripts panel's field. Now the save's bounty fills the "Player bounty" field. save.rs
+  `the_game_state_a_save_holds`; `scripts_r43.test.js`.
+
 ### Fixed (the Preview's fights, 2026-12-20)
 
 - **A later plugin deleting a spell takes it out of the fights' spell table, and deleting a creature no longer does**

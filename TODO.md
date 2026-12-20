@@ -33,10 +33,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   the bounty confront and arrest walk, stepping away within 640), the werewolf flee rules, the hunted actor's flee from
   the player and the pulse's situational buffs are in. Left: the guard rule's crime-pursuit branch (rule 4 d: the
   player's +0x668 byte and pursuit float; no arrest or resist-arrest flow); the package vetoes of the confront and the
-  step-away (0x52d770, 0x564df0, not read); what clears the idle flag +0xc0; a save's bounty (`dialogue_state_from_save`
-  does not send it); the situational buffs sharing `utilityPick`'s one roll and one best (the pulse rolls its own: have
-  `utilityPick` take the mode and add `situationalPick`'s effects to its list), and the potion twin's buffs (0x538850).
-  Not modeled: the look's same-cell gate for interiors and the sneak roll in its notice test.
+  step-away (0x52d770, 0x564df0, not read); what clears the idle flag +0xc0; the situational buffs sharing
+  `utilityPick`'s one roll and one best (the pulse rolls its own: have `utilityPick` take the mode and add
+  `situationalPick`'s effects to its list), and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
+  gate for interiors and the sneak roll in its notice test.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
   are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so
   they wait on Ghidra: Interior Doors (0x43a6f0 / 0x43ab80) lists interiors "none of whose references are a teleport

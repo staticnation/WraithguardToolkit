@@ -6025,7 +6025,7 @@ fn lua_run_stop() -> Result<String, String> {
 /// globals: [{name, kind, value}], journal: [[quest, index]]}`.
 /* Wraithguard: as bytes (`WGTB`, Static 2026-11-17: JSON only where it is needed): `save` `ssssi`
    (name, sex, race, class, level), `factions` `si`, `globals` `ssd` (name, kind, value),
-   `journal` `si` and `inventory` `si`. Read by `WgScripts.readSave` (73_wg_scripts.js). */
+   `journal` `si`, `inventory` `si` and `bounty` `i`. Read by `WgScripts.readSave` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String> {
     let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -6043,6 +6043,9 @@ fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String
     for (n, k, v) in &g.globals {
         tb.s(n).s(&k.to_string()).d(*v as f64);
     }
+    // Wraithguard: the player's bounty (GetPCCrimeLevel; the Preview's guards and arrest read it).
+    tb.table("bounty", "i", 1);
+    tb.i(g.bounty as i64);
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
