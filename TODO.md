@@ -22,8 +22,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
   only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always). A fight's
   damage reads Strength without the abilities' and enchantments' Fortify/Drain (`attr` ignores `strengthMod`).
-  `npc.rs` `NpcTables::merge`: deleting a CREA record removes `spells[k]` and deleting a SPEL does not (the line likely
-  belongs under SPEL).
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95, 96,
   132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets them
   from `mcpatch\installed` at each connect (opt-in). Left: 119 (creatures' attack voice: the Preview speaks no attack

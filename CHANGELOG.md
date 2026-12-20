@@ -885,6 +885,14 @@
   the unread magic effects, the snow and blizzard updates, Cloud Speed's consumer and the jump's G are placed by name.
   The AI tick rate is not in the export. TODO's items point to the note.
 
+### Fixed (the Preview's fights, 2026-12-20)
+
+- **A later plugin deleting a spell takes it out of the fights' spell table, and deleting a creature no longer does**
+  (`viewcore/src/npc.rs` `NpcTables::merge`). `spells` (what actors cast in a fight) is keyed by SPEL id, but the
+  deletion was filed under CREA: a deleted SPEL stayed castable, and a deleted creature took away any spell that
+  happened to share its id. The npc.rs test `skills_abilities_and_the_clothing_flag_are_read` now checks both (it fails
+  on the old code).
+
 ## 5.0.9
 
 ### Fixed

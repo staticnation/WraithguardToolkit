@@ -303,6 +303,7 @@ impl NpcTables {
                     self.spell_effects.remove(&k);
                     self.spell_target.remove(&k);
                     self.spell_fx.remove(&k);
+                    self.spells.remove(&k);
                 }
                 b"ENCH" => {
                     self.enchants.remove(&k);
@@ -311,9 +312,9 @@ impl NpcTables {
                 b"ALCH" => {
                     self.potions.remove(&k);
                 }
+                // `spells` is keyed by SPEL id: a deleted creature leaves a spell of the same id alone.
                 b"CREA" => {
                     self.creature_spells.remove(&k);
-                    self.spells.remove(&k);
                 }
                 _ => {
                     self.wear.remove(&k);
@@ -1305,6 +1306,14 @@ mod tests {
         gone.deleted.push((*b"SPEL", "weight_a".into()));
         t.merge(gone);
         assert!(!t.abilities.contains_key("weight_a") && t.abilities.contains_key("fire_bolt"));
+        // The fight's spell table goes with it (it stayed before), and a deleted creature named like a spell leaves
+        // that spell where it is (it took it before).
+        assert!(!t.spells.contains_key("weight_a"), "a deleted SPEL leaves no fight spell");
+        t.spells.insert("ox".into(), SpellDef::default());
+        let mut ox = NpcRaw::default();
+        ox.deleted.push((*b"CREA", "ox".into()));
+        t.merge(ox);
+        assert!(!t.creature_spells.contains_key("ox") && t.spells.contains_key("ox"), "a deleted CREA keeps a spell of its id");
     }
 
     fn sub(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
