@@ -617,6 +617,7 @@ function boot(){
   { const e=$('#p_wsim'); if(e){ const f=()=>{ if(typeof Sky==='object' && Sky.setSimulate) Sky.setSimulate(e.checked); if(App.R) App.R.dirty=true; }; e.onchange=f; f(); } }   // Wraithguard: the game's weather rules (25_sky.js)
   { const e=$('#p_wdepth'); if(e){ const f=()=>{ if(App.R){ App.R.opts.waterDepth=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }   // Wonders of Water
   { const e=$('#p_wblur'); if(e){ const f=()=>{ if(App.R){ App.R.opts.reflBlur=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }
+  { const e=$('#p_wfoam'); if(e){ const f=()=>{ if(App.R){ App.R.opts.shoreFoam=e.checked; App.R.dirty=true; } }; e.onchange=f; f(); } }
   /* Round 17h, Robin: "Add a reset fog to install density button by the fog density
      slider, that sets the fog to what the install says." The slider is a multiplier on
      the distances the install gives, so the install's own answer is 100; the button puts

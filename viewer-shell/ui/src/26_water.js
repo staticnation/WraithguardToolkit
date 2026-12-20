@@ -118,6 +118,7 @@ uniform vec2  uNearFar;
 uniform vec3  uViewF;          // the camera's forward, for MGE's depth slant
 uniform float uTime, uWindLen, uSunVis;
 uniform int   uReflBlur;       // the install's blur_reflections: MGE's FILTER_WATER_REFLECTION
+uniform int   uShoreFoam;      // the shore foam (the preview's switch; the caustics are not part of it)
 uniform sampler2D uRain;       // Wraithguard: MGE's rain/snow ripple simulation (43_wg_rain.js)
 uniform int   uRainOn;
 uniform vec3  uFogCol; uniform float uFogK;   // the plain fog, when the sky is off
@@ -435,7 +436,7 @@ void main(){
     vec3 sunDir = normalize(uSunPos);
     float realWaterDepth = wdepth;
     float foamFactor = 0.0, foamHeight = 0.0, foamLightScale = 0.0;
-    if(realWaterDepth < FOAM_DEPTH_THRESHOLD){
+    if(uShoreFoam==1 && realWaterDepth < FOAM_DEPTH_THRESHOLD){
       float waveHeight = (normal.z + 1.0) * 0.5;
       float tideFactor = sin(waterTimer * FOAM_TIDE_SPEED * 0.3 + vW.x * 0.002 * FOAM_TIDE_SCALE + vW.y * 0.003 * FOAM_TIDE_SCALE);
       float tideVariation = sin(vW.x * 0.003 * FOAM_TIDE_SCALE + vW.y * 0.002 * FOAM_TIDE_SCALE) * 0.5 + 0.5;
@@ -853,6 +854,7 @@ Object.assign(Renderer.prototype,{
     return (m && isFinite(m[which]))? +m[which] : 1;
   },
   reflBlurOn(){ return !!this.opts.reflBlur; },
+  shoreFoamOn(){ return this.opts.shoreFoam!==false; },
   /** MGE's radial water mesh with dynamic ripples (distantinit.cpp initWater): a centre
    *  vertex, then 120 rings of 150 spokes whose radius runs 9600 * (0.9 r^3 + 0.1 r) - dense
    *  by the eye, wide further out - and a last ring past the horizon. Relative to the eye;
@@ -1108,7 +1110,9 @@ Object.assign(Renderer.prototype,{
     // Wraithguard: the colour over the water - its hue, and 0 (none) .. 1 (opaque).
     gl.uniform1f(wp.u.uTintHue, this.opts.waterHue!=null? +this.opts.waterHue : 190);
     gl.uniform1f(wp.u.uTintAmt, Math.min(1, Math.max(0, +this.opts.waterTint||0)));
-    gl.uniform1i(wp.u.uSewers, this.opts.sewerWaves===false? 0 : 1);   // on unless switched off    gl.uniform1i(wp.u.uReflBlur, this.reflBlurOn()? 1 : 0);
+    gl.uniform1i(wp.u.uSewers, this.opts.sewerWaves===false? 0 : 1);   // on unless switched off
+    gl.uniform1i(wp.u.uReflBlur, this.reflBlurOn()? 1 : 0);   // (was written on the line above, inside its comment, so the blur never came on)
+    gl.uniform1i(wp.u.uShoreFoam, this.shoreFoamOn()? 1 : 0);   // on unless switched off
     // Wraithguard: the rain ripples (43_wg_rain.js), stepped above, on unit 10.
     const rainT=this.rainTexture? this.rainTexture() : null;
     gl.uniform1i(wp.u.uRain,10); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D,rainT); gl.activeTexture(gl.TEXTURE0);
