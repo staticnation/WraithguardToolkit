@@ -1176,6 +1176,29 @@ pub struct ScriptFlowchartArgs {
     pub text: Option<String>,
 }
 
+#[derive(Debug, Deserialize, JsonSchema, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum LuaChartKind {
+    /// Each function's name and line, to chart one of them.
+    Functions,
+    /// The control flow: the whole script, or the function at `line`.
+    Flow,
+    /// Which functions call which.
+    Calls,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LuaChartArgs {
+    /// The script's file name (`.lua`, or `.tl` for Teal), as its mod names it.
+    pub name: String,
+    /// The script's text (at most 256 KB).
+    pub text: String,
+    pub kind: LuaChartKind,
+    /// With flow: the line of the function to chart.
+    pub line: Option<usize>,
+}
+
 /// A page's name as the window's bridge takes it.
 struct GuiPageName(GuiPage);
 impl serde::Serialize for GuiPageName {
@@ -1219,6 +1242,31 @@ impl Wraithguard {
     )]
     async fn script_flowchart(&self, Parameters(a): Parameters<ScriptFlowchartArgs>) -> Result<Json<qol::ScriptFlowchart>, Refusal> {
         self.blocking(move |c, _| qol::script_flowchart(c, &a.script, a.text.as_deref())).await
+    }
+
+    #[tool(
+        description = "An OpenMW Lua (or Teal) script's charts as the Editor's Lua panel draws them: its functions (name and line), its control flow as Mermaid flowchart text (the whole script, or the function at `line`), or its call graph. `text` is the script's text, `name` its file name. Only the server the program hosts reaches the program's Lua reader. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn lua_chart(&self, Parameters(a): Parameters<LuaChartArgs>) -> Result<Json<serde_json::Value>, Refusal> {
+        let name = crate::sounds::plain("name", &a.name)?;
+        let lower = name.to_ascii_lowercase();
+        if name.contains(['/', '\\']) || !(lower.ends_with(".lua") || lower.ends_with(".tl")) {
+            return Err(format!("name {name:?}: the script's file name, ending .lua or .tl"));
+        }
+        if a.text.len() > 256 * 1024 || a.text.contains('\0') {
+            return Err("text: at most 256 KB, with no NUL".into());
+        }
+        let kind = match a.kind {
+            LuaChartKind::Functions => "functions",
+            LuaChartKind::Flow => "flow",
+            LuaChartKind::Calls => "calls",
+        };
+        let mut args = serde_json::json!({"path": name, "text": a.text, "kind": kind});
+        if let Some(l) = a.line {
+            args["line"] = l.into();
+        }
+        self.window_within("world", serde_json::json!({"cmd": "lua_chart", "args": args}), None).await
     }
 
     #[tool(

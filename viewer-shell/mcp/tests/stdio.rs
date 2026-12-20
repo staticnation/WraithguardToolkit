@@ -203,6 +203,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "list_backups",
             "list_load_order",
             "list_saves",
+            "lua_chart",
             "map_heat",
             "merge_lands",
             "merge_objects",

@@ -126,6 +126,8 @@ Thirty-two read; thirty-three write and one stops a task. Each is annotated as o
 | `music` | A folder of the data's Music/ (`kind`: `explore` by default, `battle`, or a mod's), every track by data path, paged |
 | `sound_file` | A sound or a track by data path (`Sound/...` or `Music/...`), decoded: who supplies it, format, rate, channels, length, peak, loudness, and `peaks` buckets of its waveform |
 | `sound_records` | Sound records by id (`ids`, at most 100) with their file, gain and distances as OpenMW plays them, the ones not found named; `weather` adds the load order's weather sound settings |
+| `script_flowchart` | A script's control flow as the Editor's Flowchart draws it, as Mermaid text: the load order's, the Editor's queued change, or `text` |
+| `lua_chart` | An OpenMW Lua or Teal script's functions, flowchart (whole, or the function at `line`) or call graph, from its `text` (the program's own server) |
 | `find_records` | Records by id or field value, as the Editor's searches find them: of one type (`tag`, such as `NPC_`) or across every type, `whole` for whole words. Each hit says its type, id and what matched |
 | `record_view` | One record (`id`, and `tag` when its id names more than one type) as the Editor shows it: the winning plugin, every plugin that has it, and a page of fields, each with its path, winning value and the value the queue gives it (`queued`, with its `source`), kind, whether it can be edited and its choices |
 | `pending_edits` | The Editor's queue as it stands: each record and its changed fields, and how many records and placed objects a patch would hold |

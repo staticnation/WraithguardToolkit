@@ -221,7 +221,7 @@ const WgMcp={
 
   /* The world's sounds, music and regions (PLAN, merge-back step 5): the commands the Preview
      plays from, asked for the server and answered as they are. Only these, read-only. */
-  WORLD:new Set(['regions_list', 'region_sounds', 'music_list', 'sound_info', 'sound_records', 'sound_fallbacks']),
+  WORLD:new Set(['regions_list', 'region_sounds', 'music_list', 'sound_info', 'sound_records', 'sound_fallbacks', 'lua_chart']),
   async world(a){
     const cmd=String(a.cmd||'');
     if(!this.WORLD.has(cmd)) throw new Error('the window does not answer "'+cmd+'" for the server');

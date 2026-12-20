@@ -137,6 +137,11 @@
 
 ### Added
 
+- **Script and Lua charts through the MCP server** (`wraithguard-mcp`, PLAN merge-back step 6). `script_flowchart`: a
+  script's control flow as the Editor's Flowchart draws it (Mermaid text), from the load order, the Editor's queued
+  change or `text` given, in the standalone server too. `lua_chart`: an OpenMW Lua or Teal script's functions, its
+  flowchart or its call graph, as the Editor's Lua panel draws them, from the program's own server. 76 tools.
+
 - **Claude hears what the world plays** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN merge-back step 5). Four more
   tools for the server the program hosts, answered by the same commands the Preview plays from: `regions` (each
   region's name, map color and weather chances, or one region and the ambient sounds it plays, with their chances),
