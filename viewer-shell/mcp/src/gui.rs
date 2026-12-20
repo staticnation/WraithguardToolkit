@@ -18,8 +18,8 @@ use tokio::sync::oneshot;
 /// arguments. An error means the request never left (no window).
 pub type Send = Box<dyn Fn(u64, &str, &Value) -> Result<(), String> + std::marker::Send + Sync>;
 
-/// The largest answer the page may give, in bytes of JSON.
-pub const ANSWER_MAX: usize = 64 * 1024;
+/// The largest answer the page may give, in bytes of JSON (a picture comes as base64 PNG).
+pub const ANSWER_MAX: usize = 16 * 1024 * 1024;
 
 pub struct Bridge {
     send: Send,
@@ -34,8 +34,13 @@ impl Bridge {
         Arc::new(Self { send, next: AtomicU64::new(1), waiting: Mutex::new(HashMap::new()), wait })
     }
 
-    /// Asks the page `op` and waits for its answer.
+    /// Asks the page `op` and waits for its answer, as long as the bridge was made to wait.
     pub async fn ask(&self, op: &str, args: Value) -> Result<Value, String> {
+        self.ask_within(op, args, self.wait).await
+    }
+
+    /// [`Self::ask`], waiting up to `wait` (a picture that loads a cell first takes longer).
+    pub async fn ask_within(&self, op: &str, args: Value, wait: Duration) -> Result<Value, String> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.waiting.lock().map_err(|_| "the bridge to the window failed".to_string())?.insert(id, tx);
@@ -43,14 +48,14 @@ impl Bridge {
             self.forget(id);
             return Err(format!("the program's window could not be asked: {e}"));
         }
-        match tokio::time::timeout(self.wait, rx).await {
+        match tokio::time::timeout(wait, rx).await {
             Ok(Ok(answer)) => answer,
             Ok(Err(_)) => Err("the program's window went away before it answered".into()),
             Err(_) => {
                 self.forget(id);
                 Err(format!(
                     "the program's window did not answer within {} seconds (is the program still open, and done loading?)",
-                    self.wait.as_secs()
+                    wait.as_secs()
                 ))
             }
         }
@@ -139,7 +144,7 @@ mod tests {
     #[tokio::test]
     async fn a_long_or_broken_answer_is_refused() {
         let (b, seen) = echo();
-        for (text, want) in [("x".repeat(ANSWER_MAX + 1), "too long"), ("{nope".to_string(), "not JSON")] {
+        for (text, want) in [(format!("\"{}\"", "x".repeat(ANSWER_MAX)), "too long"), ("{nope".to_string(), "not JSON")] {
             let b2 = b.clone();
             let ask = tokio::spawn(async move { b2.ask("state", json!({})).await });
             let id = loop {

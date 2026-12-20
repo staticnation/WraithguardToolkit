@@ -182,6 +182,17 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
                 let b = s.get().unwrap();
                 match op.as_str() {
                     "state" => b.answer(id, true, r#"{"page":"tools","tool":"mcp","pages":["preview","tools"],"title":"Wraithguard - Tools"}"#),
+                    // A picture: a PNG's header is all the server reads of it. A cell named "liar"
+                    // says another size than its PNG has; "gif" sends something else.
+                    "render" | "map" => {
+                        let (w, h, png) = match args["cell"].as_str() {
+                            Some("int:liar") => (99, 9, png_head(64, 48)),
+                            Some("int:gif") => (64, 48, b"GIF89a and the rest of a gif".to_vec()),
+                            _ => (64, 48, png_head(64, 48)),
+                        };
+                        let a = json!({"width": w, "height": h, "png": b64(&png), "cell": args["cell"], "mode": args["mode"], "plugin": args["plugin"], "cells": 2, "most": 3});
+                        b.answer(id, true, &a.to_string())
+                    }
                     _ if args["page"] == "nowhere" => b.answer(id, false, "no such page"),
                     _ => b.answer(id, true, &json!({"page": args["page"], "cell": args["cell"]}).to_string()),
                 }
@@ -214,6 +225,31 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
         assert!(body.contains(r#""isError":true"#), "{bad}: {body}");
     }
     assert_eq!(asked.lock().unwrap().len(), n, "a refused call never reached the window");
+    // Pictures: the structured answer, then the PNG as an image; a lying or foreign picture refused.
+    let body = call(&server.url, &auth, &sid, "preview_render", json!({"cell": "0,0", "width": 800})).await;
+    assert!(body.contains(r#""type":"image""#) && body.contains(r#""mimeType":"image/png""#) && body.contains(r#""width":64"#), "{body}");
+    assert!(!body.contains(r#""png":"#), "the base64 is the image, not a field too: {body}");
+    let body = call(&server.url, &auth, &sid, "map_heat", json!({"mode": "plugin", "plugin": "WG_Tweaks.esp"})).await;
+    assert!(body.contains(r#""type":"image""#) && body.contains(r#""mode":"plugin""#) && body.contains("WG_Tweaks.esp"), "{body}");
+    for (args, want) in [
+        (json!({"cell": "liar"}), "not the 99x9"),
+        (json!({"cell": "gif"}), "not a PNG"),
+        (json!({"width": 4000}), "from 64 to 1920"),
+    ] {
+        let body = call(&server.url, &auth, &sid, "preview_render", args.clone()).await;
+        assert!(body.contains(r#""isError":true"#) && body.contains(want), "{args}: {body}");
+    }
+    for args in [json!({"mode": "plugin"}), json!({"mode": "mods", "plugin": "A.esp"})] {
+        let body = call(&server.url, &auth, &sid, "map_heat", args.clone()).await;
+        assert!(body.contains(r#""isError":true"#), "{args}: {body}");
+    }
+    {
+        let a = asked.lock().unwrap();
+        let render = a.iter().find(|(op, _)| op == "render").unwrap();
+        assert_eq!(render.1, json!({"cell": "0,0", "clean": true, "width": 800}));
+        let map = a.iter().find(|(op, _)| op == "map").unwrap();
+        assert_eq!(map.1, json!({"mode": "plugin", "plugin": "WG_Tweaks.esp", "width": 1024}));
+    }
     // A page name the server does not know is the protocol's error; one the window refuses, its reason.
     let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "nowhere"})).await;
     assert!(body.contains("error") || body.contains(r#""isError":true"#), "{body}");
@@ -226,4 +262,25 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
     plain.stop().await;
+}
+
+/// A PNG's first 24 bytes (its signature and the start of its header), all the server reads.
+fn png_head(w: u32, h: u32) -> Vec<u8> {
+    let mut p = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    p.extend_from_slice(&w.to_be_bytes());
+    p.extend_from_slice(&h.to_be_bytes());
+    p.extend_from_slice(&[8, 6, 0, 0, 0]);
+    p
+}
+
+fn b64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            out.push(if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
 }

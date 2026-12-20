@@ -475,8 +475,9 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    tool, cell and record openers and answers through `mcp_gui_answer`. Tools `gui_state` (page,
    tool, cell, setup, loading) and `gui_navigate` (a page, a tool, a cell, a record in the
    Editor). Profiles and settings are step 7.
-4. **Pictures.** The Cell Preview and the map's heat modes read back from the page's own canvases
-   as PNG (`preview_render`, `map_heat`).
+4. **Pictures (G-23, done).** The Cell Preview and the map's heat modes read back from the page's
+   own canvases as PNG (`preview_render`, `map_heat`), through the bridge, checked by the server
+   (a PNG of the size the window said) and answered as images.
 5. **Sounds, music and regions** from `viewcore`, which need no window: in the binary too.
 6. **The Editor's rest:** Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run, then
    the token: it starts OpenMW), script flowcharts and the Lua scan.
@@ -490,8 +491,8 @@ desk (Xvfb on Linux), and how the steps are tested in the cloud.
 What the program shows or does that no tool, resource or prompt reaches, by page, to plan the
 next phases from (Static: Claude should drive the program and read all its data):
 
-- **Cell Preview:** the 3D cell itself (no render or screenshot), the map's reference-heat modes (viewcore's `World`), sounds, music and
-  regions (`sound_*`, `region_sounds`).
+- **Cell Preview:** sounds, music and regions (`sound_*`, `region_sounds`). (The 3D cell and the
+  map's heat modes are `preview_render` and `map_heat`, G-23, from the program's own server.)
 - **Load order:** the export's data= options for a MOMW plan (`sort_data_paths` and `disabled_data`
   are refused there). (The rule maker's warning rules are `append_warning_rule`; the export's other
   options are `apply_sort`'s, G-15; MOMW's online rule and list updates are `update_rules`,

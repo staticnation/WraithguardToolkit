@@ -137,6 +137,15 @@
 
 ### Added
 
+- **Claude sees the Cell Preview and the world map's heat** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN
+  merge-back step 4). Two more tools for the server the program hosts: `preview_render` (the 3D view as the Preview
+  draws it, of the cell open or one named first, without the selection's highlight unless asked) and `map_heat` (the
+  cell picker's map of the whole world with its heat: mods, reference conflicts, land edits or one plugin's cells).
+  Each answers as a PNG picture, read back from the page's own canvas (the saved views' capture and the map's own
+  canvas) and scaled to `width` (at most 1920). The server checks the picture is a PNG of the size the window says
+  before passing it on, and the map is left as it was, its heat and view not saved. The standalone server lists both
+  and refuses them. 70 tools.
+
 - **Claude sees and moves the program's window** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN merge-back step 3).
   The server the program hosts has two more tools: `gui_state` (the page open and the Tools page's tool, the cell in
   the Preview, the setup open, whether it is still loading, and the pages and tools it can open) and `gui_navigate`

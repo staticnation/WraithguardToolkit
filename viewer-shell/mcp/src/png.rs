@@ -92,3 +92,64 @@ mod tests {
         assert!(png.ends_with(&[0xAE, 0x42, 0x60, 0x82]));
     }
 }
+
+/// Standard base64 (padding optional) back to bytes; `None` for anything else.
+pub fn unbase64(text: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let t = text.trim_end_matches('=').as_bytes();
+    if t.len() % 4 == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(t.len() * 3 / 4);
+    for c in t.chunks(4) {
+        let mut n = 0u32;
+        for (i, &b) in c.iter().enumerate() {
+            n |= val(b)? << (18 - 6 * i);
+        }
+        out.push((n >> 16) as u8);
+        if c.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if c.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    Some(out)
+}
+
+/// A PNG's width and height from its header, or `None` when `bytes` is not a PNG.
+pub fn size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let be = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+    Some((be(16), be(20)))
+}
+
+#[cfg(test)]
+mod unbase64_tests {
+    use super::*;
+
+    #[test]
+    fn base64_goes_there_and_back_and_a_png_is_known_by_its_header() {
+        for n in 0..10 {
+            let b: Vec<u8> = (0..n as u8).map(|i| i.wrapping_mul(37)).collect();
+            assert_eq!(unbase64(&base64(&b)).unwrap(), b);
+        }
+        assert!(unbase64("a$bc").is_none() && unbase64("abcde").is_none());
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend_from_slice(&640u32.to_be_bytes());
+        png.extend_from_slice(&480u32.to_be_bytes());
+        assert_eq!(size(&png), Some((640, 480)));
+        assert_eq!(size(b"GIF89a, nothing like a PNG"), None);
+    }
+}

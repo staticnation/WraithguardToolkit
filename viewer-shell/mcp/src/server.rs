@@ -49,10 +49,23 @@ impl Wraithguard {
 
     /// Asks the program's window `op`, its answer read as `T`.
     async fn window<T: serde::de::DeserializeOwned>(&self, op: &str, args: serde_json::Value) -> Result<Json<T>, Refusal> {
+        self.window_within(op, args, None).await
+    }
+
+    /// [`Self::window`], waiting up to `wait` instead of the bridge's own time.
+    async fn window_within<T: serde::de::DeserializeOwned>(
+        &self,
+        op: &str,
+        args: serde_json::Value,
+        wait: Option<std::time::Duration>,
+    ) -> Result<Json<T>, Refusal> {
         let Some(gui) = self.gui.clone() else {
             return Err("only the server the program itself hosts reaches its window: start it from the Tools page's Claude card (or the program's --serve-mcp) and connect to that one".into());
         };
-        let mut v = gui.ask(op, args).await?;
+        let mut v = match wait {
+            Some(w) => gui.ask_within(op, args, w).await?,
+            None => gui.ask(op, args).await?,
+        };
         // A field the page has no value for may come as null: read it as left out.
         if let Some(o) = v.as_object_mut() {
             o.retain(|_, x| !x.is_null());
@@ -1004,19 +1017,7 @@ fn navigation(a: &GuiNavigateArgs) -> Result<serde_json::Value, Refusal> {
         }
         t => t.clone(),
     };
-    let cell = match a.cell.as_deref().map(str::trim) {
-        None => None,
-        Some(c) if c.is_empty() || c.len() > 128 || c.chars().any(char::is_control) => {
-            return Err("cell: an exterior's \"x,y\" or an interior's name (at most 128 characters)".into());
-        }
-        Some(c) => {
-            let grid = c.split_once(',').filter(|(x, y)| x.trim().parse::<i32>().is_ok() && y.trim().parse::<i32>().is_ok());
-            Some(match grid {
-                Some((x, y)) => format!("{},{}", x.trim(), y.trim()),
-                None => format!("int:{c}"),
-            })
-        }
-    };
+    let cell = a.cell.as_deref().map(cell_spec).transpose()?;
     let record = match &a.record {
         None => None,
         Some(r) => {
@@ -1030,6 +1031,95 @@ fn navigation(a: &GuiNavigateArgs) -> Result<serde_json::Value, Refusal> {
         }
     };
     Ok(serde_json::json!({"page": page, "tool": tool, "cell": cell, "record": record}))
+}
+
+/// A cell as the page's navigation takes it: an exterior's "x,y", else `int:` and an interior's name.
+fn cell_spec(c: &str) -> Result<String, Refusal> {
+    let c = c.trim();
+    if c.is_empty() || c.len() > 128 || c.chars().any(char::is_control) {
+        return Err("cell: an exterior's \"x,y\" or an interior's name (at most 128 characters)".into());
+    }
+    let grid = c.split_once(',').filter(|(x, y)| x.trim().parse::<i32>().is_ok() && y.trim().parse::<i32>().is_ok());
+    Ok(match grid {
+        Some((x, y)) => format!("{},{}", x.trim(), y.trim()),
+        None => format!("int:{c}"),
+    })
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewRenderArgs {
+    /// A cell to open first, as gui_navigate takes it ("x,y" or an interior's name); left out: the cell open now.
+    pub cell: Option<String>,
+    /// Leave the selection's highlight and the stepping arrows out of the picture (default true).
+    pub clean: Option<bool>,
+    /// The picture's longest side in pixels (64 to 1920, default 1024); never larger than the view.
+    pub width: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum HeatMode {
+    /// How many plugins touch each cell.
+    Mods,
+    /// How many of each cell's references two or more plugins changed, deleted or moved.
+    Conflicts,
+    /// How many plugins edit each cell's ground.
+    Land,
+    /// The cells one plugin touches (`plugin`).
+    Plugin,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapHeatArgs {
+    /// What the heat shows (default mods).
+    pub mode: Option<HeatMode>,
+    /// With mode plugin: the plugin, by its file name as list_load_order gives it.
+    pub plugin: Option<String>,
+    /// The picture's longest side in pixels (64 to 1920, default 1024).
+    pub width: Option<u32>,
+}
+
+/// What a picture of the window shows, beside the picture itself (a PNG image after this).
+#[derive(Debug, Default, serde::Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct WindowPicture {
+    /// The picture's width and height in pixels.
+    pub width: u32,
+    pub height: u32,
+    /// preview_render: the cell shown (as gui_state names it).
+    pub cell: Option<String>,
+    /// map_heat: what the heat shows, and the plugin for mode plugin.
+    pub mode: Option<String>,
+    pub plugin: Option<String>,
+    /// map_heat: the exterior cells on the map, and the most plugins any one of them has.
+    pub cells: Option<u32>,
+    pub most: Option<u32>,
+    /// What the window said about the picture (a cell still loading, a heat with nothing to show).
+    pub note: Option<String>,
+    /// The PNG as base64, as the window sent it; taken out of the answer and sent as the image.
+    #[serde(skip_serializing)]
+    #[schemars(skip)]
+    pub png: String,
+}
+
+/// The longest side a picture may have, from the caller's `width`.
+fn picture_side(width: Option<u32>) -> Result<u32, Refusal> {
+    match width.unwrap_or(1024) {
+        w @ 64..=1920 => Ok(w),
+        w => Err(format!("width {w}: from 64 to 1920 pixels")),
+    }
+}
+
+/// The window's picture checked (a PNG, of the size it says) and answered as an image.
+fn window_picture(answer: WindowPicture, label: &str) -> Result<CallToolResult, Refusal> {
+    let png = crate::png::unbase64(&answer.png).ok_or("the window's picture was not base64")?;
+    let (w, h) = crate::png::size(&png).ok_or("the window's picture was not a PNG")?;
+    if (w, h) != (answer.width, answer.height) {
+        return Err(format!("the window's picture is {w}x{h}, not the {}x{} it said", answer.width, answer.height));
+    }
+    with_pictures(&answer, vec![engine::Picture { label: label.into(), png }])
 }
 
 /// A page's name as the window's bridge takes it.
@@ -1067,6 +1157,41 @@ impl Wraithguard {
     async fn gui_navigate(&self, Parameters(a): Parameters<GuiNavigateArgs>) -> Result<Json<GuiState>, Refusal> {
         let go = navigation(&a)?;
         self.window("navigate", go).await
+    }
+
+    #[tool(
+        description = "A picture of the program's Cell Preview, the 3D view as it draws it: the cell open now, or `cell` opened first (\"x,y\" or an interior's name, waiting for it to load). Without the selection's highlight and arrows unless clean is false; `width` caps the longest side. Answers the cell and the size, then the picture as a PNG. Only the server the program hosts (its Tools page's Claude card) reaches its window. Changes no file.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn preview_render(&self, Parameters(a): Parameters<PreviewRenderArgs>) -> Result<CallToolResult, Refusal> {
+        let cell = a.cell.as_deref().map(cell_spec).transpose()?;
+        let side = picture_side(a.width)?;
+        let args = serde_json::json!({"cell": cell, "clean": a.clean.unwrap_or(true), "width": side});
+        let Json(answer) = self.window_within::<WindowPicture>("render", args, Some(std::time::Duration::from_secs(120))).await?;
+        window_picture(answer, "Cell Preview")
+    }
+
+    #[tool(
+        description = "A picture of the program's world map with its heat, as the cell picker's Map shows it: how many plugins touch each cell (mods), how many of its references two or more plugins changed (conflicts), how many edit its ground (land), or one plugin's cells (plugin, with `plugin`); the cells of your own mods ringed. The whole world framed; `width` caps the longest side. Answers the mode, the cell count and the most plugins one cell has (cell_coverage has the numbers by cell), then the picture as a PNG. Only the server the program hosts reaches its window. Changes no file; the picker is left as it was.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn map_heat(&self, Parameters(a): Parameters<MapHeatArgs>) -> Result<CallToolResult, Refusal> {
+        let mode = a.mode.unwrap_or(HeatMode::Mods);
+        let plugin = match (mode, a.plugin.as_deref().map(str::trim)) {
+            (HeatMode::Plugin, Some(p)) if !p.is_empty() && p.len() <= 256 && !p.chars().any(char::is_control) => Some(p.to_string()),
+            (HeatMode::Plugin, _) => return Err("mode plugin needs `plugin`: a plugin's file name, as list_load_order gives it".into()),
+            (_, Some(_)) => return Err("`plugin` goes with mode plugin only".into()),
+            (_, None) => None,
+        };
+        let name = match mode {
+            HeatMode::Mods => "mods",
+            HeatMode::Conflicts => "conflicts",
+            HeatMode::Land => "land",
+            HeatMode::Plugin => "plugin",
+        };
+        let args = serde_json::json!({"mode": name, "plugin": plugin, "width": picture_side(a.width)?});
+        let Json(answer) = self.window_within::<WindowPicture>("map", args, Some(std::time::Duration::from_secs(120))).await?;
+        window_picture(answer, "World map heat")
     }
 
     #[tool(

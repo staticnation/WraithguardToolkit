@@ -129,6 +129,8 @@ const WgMcp={
     try{
       if(p.op==='state') out=this.state();
       else if(p.op==='navigate') out=await this.navigate(p.args||{});
+      else if(p.op==='render') out=await this.render(p.args||{});
+      else if(p.op==='map') out=await this.mapShot(p.args||{});
       else throw new Error('the window does not know "'+String(p.op)+'"');
     }catch(e){ ok=false; out=String(e && e.message || e); }
     try{ await Engine.call('mcp_gui_answer', {id, ok, text: ok? JSON.stringify(out) : out}); }catch(_){ }
@@ -189,6 +191,93 @@ const WgMcp={
     if(a.record!=null) await WgPalette.record(String(a.record.tag||''), String(a.record.id||''));
     await new Promise(r=>setTimeout(r, 60));
     return this.state();
+  },
+
+  /* Pictures (PLAN, merge-back step 4): the Cell Preview through the saved views' own
+     capture (84_wg_views.js, the frame drawn and read back at once), and the cell picker's
+     map with its heat (31_cellmap.js, 39_wg_coverage.js), framed on the whole world. Both
+     are scaled to `width` at most and sent as base64 PNG with their size; the server checks
+     the header says the same. */
+  /** PNG bytes, their longest side at most `side`: {w, h, b64}. */
+  async scaled(bytes, side){
+    const bmp=await createImageBitmap(new Blob([bytes], {type:'image/png'}));
+    const s=Math.min(1, side/Math.max(bmp.width, bmp.height));
+    const w=Math.max(1, Math.round(bmp.width*s)), h=Math.max(1, Math.round(bmp.height*s));
+    let out=bytes;
+    if(s<1){
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      const cx=cv.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(bmp, 0, 0, w, h);
+      const blob=await new Promise(res=>cv.toBlob(res, 'image/png'));
+      if(!blob) throw new Error('the picture could not be scaled');
+      out=new Uint8Array(await blob.arrayBuffer());
+    }
+    if(bmp.close) bmp.close();
+    let bin=''; for(let i=0; i<out.length; i+=0x8000) bin+=String.fromCharCode.apply(null, out.subarray(i, i+0x8000));
+    return {w, h, b64:btoa(bin)};
+  },
+  side(a){ const n=Number(a.width)||1024; return Math.max(64, Math.min(1920, n)); },
+  frames(n){ return new Promise(res=>{ const step=k=>k<=0? res() : requestAnimationFrame(()=>step(k-1)); step(n||2); }); },
+
+  async render(a){
+    if(typeof WgViews!=='object' || typeof App!=='object') throw new Error('this window has no Cell Preview');
+    if(a.cell!=null){
+      const spec=String(a.cell);
+      if(!/^-?\d+,-?\d+$/.test(spec) && !spec.startsWith('int:')) throw new Error('not a cell: '+spec);
+      await WgNav.go(spec);
+      if(typeof previewNow==='function') await previewNow();
+    }
+    if(!App.R || !App._scene) throw new Error('no cell is open in the Cell Preview yet: name one with cell, or open one first');
+    await this.frames(3);
+    const png=await WgViews.capture(a.clean!==false);
+    if(!png || png.length<30) throw new Error('the Cell Preview gave no picture');
+    const pic=await this.scaled(png, this.side(a));
+    return {width:pic.w, height:pic.h, png:pic.b64, cell:this.cellNow()};
+  },
+
+  async mapShot(a){
+    if(typeof CellMap!=='object' || typeof WgCoverage!=='object' || typeof openCellPicker!=='function') throw new Error('this window has no world map');
+    if(typeof GameData!=='object' || !GameData.scanned) throw new Error('no setup is open yet');
+    const mode=String(a.mode||'mods');
+    if(!['mods','conflicts','land','plugin'].includes(mode)) throw new Error('no heat "'+mode+'"');
+    await WgCoverage.load();
+    let plugin=null;
+    if(mode==='plugin'){
+      const want=String(a.plugin||'').toLowerCase();
+      plugin=WgCoverage.plugins.find(p=>String(p).toLowerCase()===want)||null;
+      if(!plugin) throw new Error('no plugin "'+String(a.plugin)+'" among the cells\' plugins');
+    }
+    // As it was, to put back: the heat, the picker's view (not saved), and whether it was open.
+    const m0=document.getElementById('mCell'), was={on:WgCoverage.on, mode:WgCoverage.mode, focus:WgCoverage.focus,
+      pick:App.cellPick, open:!!(m0 && !m0.hidden), view:CellMap.view && Object.assign({}, CellMap.view)};
+    try{
+      WgCoverage.on=true; WgCoverage.mode=mode; if(plugin) WgCoverage.focus=plugin;
+      App.cellPick='map';
+      openCellPicker();
+      WgCoverage.bindPicker();
+      await this.frames(2);
+      CellMap.resize();
+      await CellMap.load();
+      const w=CellMap.world;
+      if(!w || !w.min) throw new Error('the map has no exterior cells');
+      // The whole world, a cell of sea around it.
+      const U=w.max[0]-w.min[0]+1, V=w.max[1]-w.min[1]+1;
+      const z=Math.max(1, Math.min(CellMap.ZMAX, CellMap.W/(U+2), CellMap.H/(V+2)));
+      CellMap.view={sig:w.sig, z, cx0:U/2-CellMap.W/(2*z), cy0:V/2-CellMap.H/(2*z)};
+      CellMap.hover=null;
+      CellMap.draw();
+      const blob=await new Promise(res=>CellMap.canvas.toBlob(res, 'image/png'));
+      if(!blob) throw new Error('the map gave no picture');
+      const pic=await this.scaled(new Uint8Array(await blob.arrayBuffer()), this.side(a));
+      return {width:pic.w, height:pic.h, png:pic.b64, mode, plugin, cells:(w.cells||[]).length, most:WgCoverage.worst|0,
+        note:z<CellMap.ZMIN? 'the world is drawn smaller than the map lets you zoom out, to fit it whole' : null};
+    }finally{
+      WgCoverage.on=was.on; WgCoverage.mode=was.mode; WgCoverage.focus=was.focus;
+      App.cellPick=was.pick;
+      if(was.view) CellMap.view=was.view;
+      const m=document.getElementById('mCell');
+      if(m && !was.open) m.hidden=true;
+      else if(m) openCellPicker();
+    }
   },
 };
 WgMcp.listen();

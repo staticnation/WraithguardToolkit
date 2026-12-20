@@ -203,6 +203,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "list_backups",
             "list_load_order",
             "list_saves",
+            "map_heat",
             "merge_lands",
             "merge_objects",
             "merge_to_master",
@@ -212,6 +213,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "pending_edits",
             "place_object",
             "plugin_conflicts",
+            "preview_render",
             "queue_edit",
             "queue_reference_edit",
             "queue_reference_edits",
@@ -244,8 +246,9 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
         ]
     );
     for t in tools {
-        // gui_navigate writes no file but changes what the program's window shows.
-        let writes = WRITES.contains(&t["name"].as_str().unwrap()) || t["name"] == "gui_navigate";
+        // The window's tools write no file but change what the program's window shows.
+        let window = ["gui_navigate", "preview_render", "map_heat"].contains(&t["name"].as_str().unwrap());
+        let writes = WRITES.contains(&t["name"].as_str().unwrap()) || window;
         assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
     }
     let _ = fs::remove_dir_all(d);
