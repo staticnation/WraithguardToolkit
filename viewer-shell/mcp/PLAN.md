@@ -358,10 +358,16 @@ Static ran the 5.0.7 server against a copy of `tests/fixture` with a small stdio
   folder and a file picker beside that; the server offers only the suggestion. Adding the patch to
   the cfg stays the user's (the dry run says how).
 - **Still not run against a confirmed write:** `merge_to_master`, `merge_objects`, `merge_lands`,
-  `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task` on a live task,
+  `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`,
   `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
   tools on real data (the fixture's DDS and NIF files were placeholders then; its cup is a real
-  tiny NIF and DDS now). `tests/stdio.rs` covers
+  tiny NIF and DDS now). `cancel_task` is covered now (`cancel_task_names_a_task_it_does_not_know_and_one_that_has_ended`
+  and `a_cancel_stops_merge_lands_and_cannot_stop_a_merge_to_master`, which hold the answer and the end to each other
+  whether the cancel landed while the task ran or after it ended), and so is a standalone-game install, a total
+  conversion with no Morrowind and an `.omwgame` as its game file in a data folder of its own
+  (`a_standalone_game_install_loads_with_its_game_file_first_and_no_morrowind`: the game file first, the masters check
+  naming each dependent of the old master until `rename_master` points them at it, then conflicts, the sort and a
+  record's winner as on any install). `tests/stdio.rs` covers
   most of these on its own fixtures; Static's run did not. Also unchecked: what the patch writes for
   a `take_version` entry (`pending_edits` shows `data.value: null`).
 

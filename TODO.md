@@ -251,9 +251,11 @@ are done and marked so.)
 ## MCP server (`viewer-shell/mcp`, `PLAN.md`)
 
 - **Run the confirmed writes Static's test left out (2026-12-18, `PLAN.md` "Static's test"):** `merge_to_master`,
-  `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`, `cancel_task`
-  on a live task, `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
-  tools on real data: on his setup, through a client, as he ran the rest. Since then: the options of `merge_lands`
+  `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`,
+  `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
+  tools on real data: on his setup, through a client, as he ran the rest. (`cancel_task` on a running Merge Lands and
+  on a Merge to master that cannot stop, and an install with no Morrowind whose game is an `.omwgame` in a data folder
+  of its own, are tested on the fixture now.) Since then: the options of `merge_lands`
   (G-14) and `apply_sort` (G-15), the downloads (`update_rules`, `update_plugin_order_yml`, `fetch_data_paths`, G-18:
   they reach the network, so try them live) and the QoL tools (G-19). (The fixture's cup is a real NIF and DDS now, so
   `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)

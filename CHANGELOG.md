@@ -366,6 +366,11 @@
     calls: the program's own flows (`ordercore::updates`) run on throwaway copies, the dry run shows the diff or "already
     up to date" and a token, and the call with the token downloads again and writes, keeping `.bak-<stamp>`, only if
     the bytes are the same.
+  - Tests for the cases Static's test left out: `cancel_task` on a running Merge Lands (it stops at its next step and
+    writes nothing, or the task had ended: the answer and the end agree whichever it was), on a Merge to master (it
+    cannot stop part way and writes), and on a task that is unknown or has ended; and a total-conversion install with no
+    Morrowind and an `.omwgame` as its game file, which loads first, has its dependents' masters pointed at it by
+    `rename_master` and then answers the conflicts, the sort and a record's winner as any install does.
   - The server is a library as well as a binary (`wraithguard_mcp`), the first step to the program hosting it.
     The program's choice of its own folder (beside the program, else the per-user Gardenfell folder) moved from
     `viewcore::profiles` to `ordercore::appdir`, so the server and the program choose the same folder for the scan cache

@@ -2578,3 +2578,98 @@ fn a_script_is_charted_from_its_text() {
     assert!(tool_error(&srv.call("script_flowchart", json!({"script": "wg_none"}))).contains("not a record"));
     assert!(tool_error(&srv.call("script_flowchart", json!({"script": " "}))).contains("id"));
 }
+
+#[test]
+fn cancel_task_names_a_task_it_does_not_know_and_one_that_has_ended() {
+    let d = fixture("cancel_ended");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg"))]);
+    assert!(tool_error(&srv.call("cancel_task", json!({"task": 999}))).contains("no task 999"));
+    let started = structured(&srv.call("merge_lands", json!({}))).clone();
+    assert_eq!(wait(&mut srv, &started["task"])["state"], "done");
+    let said = structured(&srv.call("cancel_task", json!({"task": started["task"]}))).clone();
+    assert!(said["said"].as_str().unwrap().contains("has already ended (done)"), "{said}");
+    // It stays done, and the writer's place is free: the next run is taken.
+    assert_eq!(structured(&srv.call("task_status", json!({"task": started["task"]})))["state"], "done");
+    let next = structured(&srv.call("merge_lands", json!({}))).clone();
+    assert_eq!(wait(&mut srv, &next["task"])["state"], "done");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_cancel_stops_merge_lands_and_cannot_stop_a_merge_to_master() {
+    // Whether the cancel lands while the task runs or after it ended depends on the machine, so each
+    // outcome is held to what the answer said at the time: the answers and the end agree, whichever it was.
+    let d = fixture("cancel_running");
+    let data = d.join("Data Files");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg"))]);
+    let started = structured(&srv.call("merge_lands", json!({}))).clone();
+    let said = structured(&srv.call("cancel_task", json!({"task": started["task"]})))["said"].as_str().unwrap().to_string();
+    let end = wait(&mut srv, &started["task"]);
+    match end["state"].as_str().unwrap() {
+        "cancelled" => assert!(said.contains("will stop at its next step and write nothing"), "{said}"),
+        "done" => assert!(said.contains("will stop at its next step") || said.contains("has already ended (done)"), "{said}"),
+        other => panic!("merge_lands ended {other}: {end}"),
+    }
+    assert!(!data.join("Merged Lands.esp").exists(), "a cancelled or empty Merge Lands wrote");
+    // A run that writes: Merge to master cannot be stopped, so it ends done and the file is there.
+    let args = json!({"plugin": "WG_Tweaks.esp", "master": "WG_Base.esm"});
+    let dry = structured(&srv.call("merge_to_master", args.clone())).clone();
+    let dry = wait(&mut srv, &dry["task"]);
+    assert_eq!(dry["state"], "done", "{dry}");
+    let mut with = args;
+    with["confirm_token"] = dry["confirm_token"].clone();
+    let go = structured(&srv.call("merge_to_master", with)).clone();
+    let said = structured(&srv.call("cancel_task", json!({"task": go["task"]})))["said"].as_str().unwrap().to_string();
+    assert!(said.contains("cannot stop part way") || said.contains("has already ended (done)"), "{said}");
+    let end = wait(&mut srv, &go["task"]);
+    assert_eq!(end["state"], "done", "{end}");
+    assert!(fs::read(data.join("WG_Base (merged).esm")).unwrap().starts_with(b"TES3"), "the cancel did not stop it, so it wrote");
+    // A cancelled or finished task let go of the writer's place.
+    let again = structured(&srv.call("merge_lands", json!({}))).clone();
+    assert_eq!(wait(&mut srv, &again["task"])["state"], "done");
+    let _ = fs::remove_dir_all(d);
+}
+
+/// A total-conversion style install: no Morrowind, no `fallback-archive`, the game an `.omwgame` in a
+/// data folder of its own. Made from the fixture: its base plugin becomes the game file, and the
+/// plugins that named it as a master are pointed at it by the server's own `rename_master`.
+fn tc_install(name: &str) -> (PathBuf, Server) {
+    let d = fixture(name);
+    fs::rename(d.join("Data Files"), d.join("tc_data")).unwrap();
+    fs::rename(d.join("tc_data/WG_Base.esm"), d.join("tc_data/WG_Game.omwgame")).unwrap();
+    let cfg = fs::read_to_string(d.join("openmw.cfg")).unwrap();
+    let cfg = cfg.replace("data=\"Data Files\"", "data=\"tc_data\"").replace("content=WG_Base.esm", "content=WG_Game.omwgame");
+    fs::write(d.join("openmw.cfg"), cfg).unwrap();
+    let srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--rules", s(&d.join("mlox_user.txt"))]);
+    (d, srv)
+}
+
+#[test]
+fn a_standalone_game_install_loads_with_its_game_file_first_and_no_morrowind() {
+    let (d, mut srv) = tc_install("tc");
+    let cfg = fs::read_to_string(d.join("openmw.cfg")).unwrap();
+    assert!(!cfg.contains("fallback-archive") && !cfg.to_ascii_lowercase().contains("morrowind"), "{cfg}");
+    // The game file is a plugin like any other, and the first one.
+    let lo = structured(&srv.call("list_load_order", json!({}))).to_string();
+    let (game, quest) = (lo.find("WG_Game.omwgame"), lo.find("WG_Quest.esp"));
+    assert!(game.is_some() && quest.is_some() && game < quest, "{lo}");
+    // Its dependents still name the old master: the masters check says so, for each of them.
+    let before = structured(&srv.call("check_masters", json!({}))).to_string();
+    assert!(before.contains("WG_Base.esm"), "{before}");
+    for plugin in ["WG_Quest.esp", "WG_Tweaks.esp", "WG_Tweaks2.esp", "WG_Land_A.esp", "WG_Land_B.esp"] {
+        let args = json!({"plugin": plugin, "old": "WG_Base.esm", "new": "WG_Game.omwgame"});
+        let dry = structured(&srv.call("rename_master", args.clone())).clone();
+        let mut with = args;
+        with["confirm_token"] = dry["confirm_token"].clone();
+        assert_eq!(structured(&srv.call("rename_master", with))["applied"], true, "{plugin}");
+    }
+    let after = structured(&srv.call("check_masters", json!({}))).to_string();
+    assert!(!after.contains("WG_Base.esm"), "a master is still missing: {after}");
+    // The tools work on it as on any install: the conflicts, the sort and a record's winner.
+    let cs = structured(&srv.call("conflict_summary", json!({}))).to_string();
+    assert!(cs.contains("wg_cup"), "{cs}");
+    structured(&srv.call("sort_plan", json!({})));
+    let rec = structured(&srv.call("record_view", json!({"tag": "MISC", "id": "wg_cup"}))).to_string();
+    assert!(rec.contains("wg_cup"), "{rec}");
+    let _ = fs::remove_dir_all(d);
+}
