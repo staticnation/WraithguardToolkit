@@ -1167,6 +1167,15 @@ pub struct SoundRecordsArgs {
     pub weather: Option<bool>,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptFlowchartArgs {
+    /// The script's id (a SCPT record of the load order, or one new_record made).
+    pub script: String,
+    /// The text to chart (at most 64 KB); left out: the Editor's queued text, else the load order's.
+    pub text: Option<String>,
+}
+
 /// A page's name as the window's bridge takes it.
 struct GuiPageName(GuiPage);
 impl serde::Serialize for GuiPageName {
@@ -1202,6 +1211,14 @@ impl Wraithguard {
     async fn gui_navigate(&self, Parameters(a): Parameters<GuiNavigateArgs>) -> Result<Json<GuiState>, Refusal> {
         let go = navigation(&a)?;
         self.window("navigate", go).await
+    }
+
+    #[tool(
+        description = "A script's control flow as the Editor's Flowchart draws it, as Mermaid flowchart text: the load order's script, the change queued for it in the Editor, or `text`. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn script_flowchart(&self, Parameters(a): Parameters<ScriptFlowchartArgs>) -> Result<Json<qol::ScriptFlowchart>, Refusal> {
+        self.blocking(move |c, _| qol::script_flowchart(c, &a.script, a.text.as_deref())).await
     }
 
     #[tool(

@@ -777,3 +777,35 @@ pub fn compare_snapshots(config: &Config, before: &str, after: Option<&str>, off
     let label = |s: &Snapshot| if s.taken.is_empty() { s.name.clone() } else { format!("{} ({})", s.name, s.taken) };
     Ok(Compared { before: label(&b), after: label(&a), counts, notes, changes: page(&changes, offset, limit) })
 }
+
+/// A script's control flow as the Editor's Flowchart draws it (`editcore::mwscript::flowchart`).
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ScriptFlowchart {
+    pub id: String,
+    /// The chart as Mermaid flowchart text (render it, or read it: one node a statement or a branch).
+    pub chart: String,
+    /// Whether the text charted is a change queued in the Editor, not the load order's.
+    pub queued: bool,
+}
+
+/// `script`'s flowchart: `text` when given, else the Editor's queued text, else the load order's.
+pub fn script_flowchart(config: &Config, script: &str, text: Option<&str>) -> Result<ScriptFlowchart, String> {
+    let id = script.trim();
+    if id.is_empty() {
+        return Err("name the script by its id".into());
+    }
+    // Text given: charted as it is (a chart needs no record), so a script not yet made charts too.
+    if let Some(t) = text {
+        if t.len() > MAX_SCRIPT_TEXT || t.contains('\0') {
+            return Err(format!("text: at most {MAX_SCRIPT_TEXT} bytes, with no NUL"));
+        }
+        return Ok(ScriptFlowchart { id: id.to_string(), chart: editcore::mwscript::flowchart::flowchart(t), queued: false });
+    }
+    let v = crate::editor::call(config, "editScript", &serde_json::json!({"tag": "SCPT", "id": id}))?;
+    let source = v["text"].as_str().ok_or("the script has no text")?;
+    Ok(ScriptFlowchart {
+        id: v["id"].as_str().unwrap_or(id).to_string(),
+        chart: editcore::mwscript::flowchart::flowchart(source),
+        queued: v["queued"].as_bool().unwrap_or(false),
+    })
+}

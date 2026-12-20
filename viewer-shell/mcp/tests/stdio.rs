@@ -229,6 +229,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "restore_plugin_dates",
             "revert_edit",
             "save_check",
+            "script_flowchart",
             "search_dialogue",
             "setup_health",
             "sort_plan",
@@ -2563,4 +2564,16 @@ fn a_new_rule_file_gets_the_platforms_line_ending() {
     assert!(breaks > 1, "{text:?}");
     assert_eq!(text.matches("\r\n").count(), if cfg!(windows) { breaks } else { 0 }, "{text:?}");
     let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn a_script_is_charted_from_its_text() {
+    let fx = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixture/openmw.cfg");
+    let mut srv = Server::start(&["--setup", s(&fx)]);
+    let text = "Begin wg_chart\nshort n\nif ( n == 1 )\n  set n to 2\nelse\n  set n to 3\nendif\nEnd";
+    let r = srv.call("script_flowchart", json!({"script": "wg_chart", "text": text}));
+    let v = structured(&r);
+    assert!(v["chart"].as_str().unwrap().contains("flowchart") && v["queued"] == json!(false), "{v}");
+    assert!(tool_error(&srv.call("script_flowchart", json!({"script": "wg_none"}))).contains("not a record"));
+    assert!(tool_error(&srv.call("script_flowchart", json!({"script": " "}))).contains("id"));
 }
