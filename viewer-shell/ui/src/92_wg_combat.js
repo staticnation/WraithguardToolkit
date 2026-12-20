@@ -267,6 +267,8 @@ const WgCombat={
     sw.hold=Math.min(sw.s*sp, Math.max(0, sw.T.max-sw.T.start));
     sw.t=0; sw.phase='wind'; sw.target=fa;
     A._cb.swing=sw;
+    // The swing's attack voice (BeginAttackSwing 0x5411c0; 77_wg_ai.js `attackVoice`).
+    if(typeof WgAI==='object' && WgAI.attackVoice) WgAI.attackVoice(A, A.combat, 'swing');
   },
   swingStep(S, A, fa, foe, dt, inReach){
     const sw=A._cb.swing, T=sw.T;

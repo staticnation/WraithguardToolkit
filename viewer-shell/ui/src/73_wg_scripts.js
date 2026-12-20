@@ -1453,7 +1453,11 @@ const WgScripts={
   enemyAdd(A, foe){
     if(!A || !foe || A.dead || this.sameRef(A.t, foe)) return;
     A.enemies=A.enemies||[];
-    if(!A.enemies.some(e=>this.sameRef(e, foe))) A.enemies.push(foe);
+    if(!A.enemies.some(e=>this.sameRef(e, foe))){
+      A.enemies.push(foe);
+      // The attack voice line (AddEnemy 0x530470: an NPC's; creatures' too with the Code Patch's fix 119).
+      if(typeof WgAI==='object' && WgAI.attackVoice) WgAI.attackVoice(A, foe, 'enemy');
+    }
     // Its worn constant enchantments go on as it enters the fight (AddEnemy, r40_combat.md 1.2): the slots (`resist`)
     // and the other effects (92_wg_combat.js `enchApply`).
     if(!A._enchOn){ A._enchOn=true; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, true); }

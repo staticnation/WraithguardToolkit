@@ -912,6 +912,15 @@
   walk started from 0 or the Scripts panel's field. Now the save's bounty fills the "Player bounty" field. save.rs
   `the_game_state_a_save_holds`; `scripts_r43.test.js`.
 
+- **The Attack voice, and Code Patch fix 119 for creatures** (`77_wg_ai.js` `attackVoice`, `voiceLine`; `73_wg_scripts.js`
+  `enemyAdd`; `92_wg_combat.js` `swingStart`; `19_wg_codepatch.js`). In the game (`cs-ghidra/r40_mcp_b.md` fix 119)
+  AddEnemy (0x530470) and the swing's start (0x5411c0, at a target that is no creature) have an NPC say a line of the
+  Voice topic Attack; the Code Patch's fix 119 lets every actor but the player speak them. The Preview spoke no attack
+  lines. Now an NPC says the first Attack line that passes its filters (read through the Editor's links, as the Hello
+  voice is) as it takes a new enemy and as it swings, and with the new switch "Creature voiceover (119)" on, a creature
+  says a line made for it by id. How often the game picks a line (0x528f80) is not read: the Preview speaks when the
+  actor is not already speaking. `hello_voice.test.js`.
+
 ### Fixed (the Preview's fights, 2026-12-20)
 
 - **A later plugin deleting a spell takes it out of the fights' spell table, and deleting a creature no longer does**

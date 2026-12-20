@@ -22,13 +22,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
   only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always). A fight's
   damage reads Strength without the abilities' and enchantments' Fortify/Drain (`attr` ignores `strengthMod`).
-- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95, 96,
-  132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets them
-  from `mcpatch\installed` at each connect (opt-in). Left: 119 (creatures' attack voice: the Preview speaks no attack
-  lines yet); 134's NPC light pick and enchantment recharge (not modeled); fix 24's gap unit (its clock byte is not
-  read: the Preview takes 6 seconds). `r40_mcp_b.md` read about 88 of its 158 functions by inference only;
-  `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66 (mostly menus and the spellmaker)
-  need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
+- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95,
+  96, 119, 132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets
+  them from `mcpatch\installed` at each connect (opt-in). Left: 119's line frequency (0x528f80 not read: the Preview
+  speaks when the actor is silent); 134's NPC light pick and enchantment recharge (not modeled); fix 24's gap unit (its
+  clock byte is not read: the Preview takes 6 seconds). `r40_mcp_b.md` read about 88 of its 158 functions by inference
+  only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66 (mostly menus and the
+  spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
 - **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look as the game's chooser (joining, the guards' rule,
   the bounty confront and arrest walk, stepping away within 640), the werewolf flee rules, the hunted actor's flee from
   the player and the pulse's situational buffs are in. Left: the guard rule's crime-pursuit branch (rule 4 d: the

@@ -816,28 +816,37 @@ const WgAI={
    *  `editRecord`: the same the Dialogue window uses), the INFOs fetched one by one in the
    *  topic's order until one passes. {info, file} (the Sound-relative path), null when none
    *  passes, or {missing} naming what the Preview lacks (no Editor on an OpenMW setup). */
-  async helloLine(A){
+  async helloLine(A){ return this.voiceLine(A, 'hello'); },
+  /** The line of a Voice topic (`hello`, `attack`) for an actor, as `helloLine` describes. A creature (Code Patch fix 119)
+   *  is matched by its id alone: the NPC filters have nothing to read on it. */
+  async voiceLine(A, name){
     const E=typeof WgEditor==='object'? WgEditor : null;
     if(!E || !E.canEdit || !E.canEdit()) return {missing:'the Editor open on an OpenMW setup (the Preview reads dialogue through its links)'};
     const sig=typeof GameData==='object'? String(GameData.sig) : '';
-    const C=(this._hello && this._hello.sig===sig)? this._hello : (this._hello={sig, topic:null, infos:new Map(), npcs:new Map()});
-    if(!C.topic){
+    const C=(this._hello && this._hello.sig===sig)? this._hello : (this._hello={sig, topics:new Map(), infos:new Map(), npcs:new Map()});
+    let topic=C.topics.get(name);
+    if(!topic){
       const list=await E.ask('editTopics', {});
       const voice=(list||[]).filter(t=>String(t.type).toLowerCase()==='voice');
-      const top=voice.find(t=>String(t.id).toLowerCase()==='hello') || voice.find(t=>/^hello/i.test(t.id));
-      if(!top) return {missing:'a Voice topic named Hello in the load order'};
-      C.topic=await E.ask('editTopic', {topic:top.id});
+      const re=new RegExp('^'+name, 'i');
+      const top=voice.find(t=>String(t.id).toLowerCase()===name) || voice.find(t=>re.test(t.id));
+      if(!top) return {missing:'a Voice topic named '+name[0].toUpperCase()+name.slice(1)+' in the load order'};
+      topic=await E.ask('editTopic', {topic:top.id}); C.topics.set(name, topic);
     }
     const key=String(A.id).toLowerCase();
     let npc=C.npcs.get(key);
-    if(!npc){ npc=this.helloNpc(A.id, await E.ask('editRecord', {tag:'NPC_', id:A.id})); C.npcs.set(key, npc); }
+    if(!npc){
+      npc=A.tag==='CREA'? {id:A.id, race:'', class:'', faction:'', rank:null, sex:'', disp:null, creature:true}
+                        : this.helloNpc(A.id, await E.ask('editRecord', {tag:'NPC_', id:A.id}));
+      C.npcs.set(key, npc);
+    }
     // The live disposition when something set it, else the record's (`dispOf`) when the Editor's view gave none.
     const dp=this.dispOf(A);
     if((A.disp!=null && A.disp!=='') || (npc.disp==null && dp!=null)) npc=Object.assign({}, npc, {disp:dp});
     const cells=((App._scene && App._scene.cells)||[]).map(c=>c.name).filter(Boolean);
     const ctx={cells};
     const lo=v=>String(v||'').toLowerCase();
-    for(const r of (C.topic && C.topic.responses)||[]){
+    for(const r of (topic && topic.responses)||[]){
       if(r.deleted) continue;
       // The row's summary names who and what it is for ("who: x, race: y"): a plain mismatch there
       // is skipped without reading the record.
@@ -845,9 +854,31 @@ const WgAI={
       if(who && lo(who[1])!==lo(npc.id)) continue;
       let info=C.infos.get(r.id);
       if(!info){ info=this.helloInfo(r.id, await E.ask('editRecord', {tag:'INFO', id:r.id})); C.infos.set(r.id, info); }
+      // A creature takes only a line made for it by id (the race, class and sex filters are an NPC's).
+      if(npc.creature && lo(info.speaker_id)!==lo(npc.id)) continue;
       if(this.helloMatch(info, npc, ctx)) return info.sound? {info, file:info.sound} : {info, file:''};
     }
     return null;
+  },
+  /** The Attack voice (cs-ghidra/r40_mcp_b.md fix 119; r40_combat.md 4.3): AddEnemy (0x530470) and the swing's start
+   *  (0x5411c0, a target that is no creature) have an NPC say a line of the Voice topic Attack; the Code Patch's fix 119
+   *  lets creatures speak too (never the player). How often the game picks a line (0x528f80) is not read: the Preview
+   *  speaks when the actor is not already speaking. `why`: 'enemy' or 'swing'. */
+  async attackVoice(A, target, why){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(!S || !A || A.dead || A.key==='player' || A._helloBusy) return null;
+    const creature=A.tag==='CREA', patched=typeof WgCodePatch==='object' && WgCodePatch.on(119);
+    if(creature && !patched) return null;
+    if(A.tag!=='NPC_' && !creature) return null;
+    if(why==='swing'){ const T=target && S.actorOf(target, true); if(T && T.tag==='CREA') return null; }
+    if(S.soundOn && A.t && S.soundOn(A.t, '\x23say')) return null;
+    A._helloBusy=true;
+    try{
+      const r=await this.voiceLine(A, 'attack');
+      if(r && r.file){ S.say(A.id, 'do', A.id+' says '+r.info.id+' ('+r.file+')'); S.voice(r.file, A.t); }
+      return r;
+    }catch(e){ return null; }
+    finally{ A._helloBusy=false; }
   },
   /** Plays an actor's Hello line (the greeting's `onHello`): once at a time per actor, at the
    *  actor, through the Preview's sounds (`WgScripts.voice`). Silent when it cannot be read;

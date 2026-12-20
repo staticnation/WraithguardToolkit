@@ -15,6 +15,9 @@ module.exports = async (t) => {
     d1: { sound_path: 'Vo\\d\\m\\Hlo_DM001.wav', speaker_race: 'Dark Elf', 'data.speaker_sex': 'Male' },
     d2: { sound_path: 'Vo\\d\\f\\Hlo_DF001.wav', speaker_race: 'Dark Elf', 'data.speaker_sex': 'Female' },
     gone: { sound_path: 'Vo\\x\\gone.wav', flags: 'DELETED' },
+    atk_mud: { sound_path: 'Cr\\mud_atk.wav', speaker_id: 'mudcrab' },
+    atk_dm: { sound_path: 'Vo\\d\\m\\Atk_DM001.wav', speaker_race: 'Dark Elf' },
+    atk_any: { sound_path: 'Vo\\atk.wav' },
     fg: { sound_path: 'Vo\\fg.wav', speaker_id: 'fargoth' },
     cls: { sound_path: 'Vo\\cls.wav', speaker_class: 'Guard', 'data.disposition': 30 },
     rank: { sound_path: 'Vo\\rank.wav', speaker_faction: 'Fighters Guild', 'data.speaker_rank': 3 },
@@ -33,12 +36,13 @@ module.exports = async (t) => {
     console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite, RegExp,
     App: { _scene: { cells: [{ name: '' }] }, R: null }, localStorage: { getItem: () => null },
     GameData: { get sig() { return sig; } },
-    WgScripts: { say: (id, k, txt) => said.push(txt), voice: (f, at) => voiced.push([f, at.id]), soundOn: () => false },
+    WgScripts: { say: (id, k, txt) => said.push(txt), voice: (f, at) => voiced.push([f, at.id]), soundOn: () => false, actorOf: x => (x && x.tag ? x : null) },
     WgEditor: {
       canEdit: () => can,
       async ask(link, b) {
         asked.push(link + (b.id ? ':' + b.tag + ':' + b.id : ''));
-        if (link === 'editTopics') return [{ id: 'Hello', type: 'Voice', plugins: ['m.esm'] }, { id: 'Idle', type: 'Voice', plugins: ['m.esm'] }, { id: 'Hello', type: 'Topic', plugins: [] }];
+        if (link === 'editTopics') return [{ id: 'Hello', type: 'Voice', plugins: ['m.esm'] }, { id: 'Idle', type: 'Voice', plugins: ['m.esm'] }, { id: 'Attack', type: 'Voice', plugins: ['m.esm'] }, { id: 'Hello', type: 'Topic', plugins: [] }];
+        if (link === 'editTopic' && b.topic === 'Attack') return { id: 'Attack', type: 'Voice', responses: ['atk_mud', 'atk_dm', 'atk_any'].map(id => ({ id, speaker: '', deleted: false })) };
         if (link === 'editTopic') return { id: 'Hello', type: 'Voice', responses: order.map(id => ({ id, speaker: id === 'fg' ? 'who: fargoth' : id === 'd1' ? 'race: Dark Elf' : '', deleted: false })) };
         if (b.tag === 'NPC_') return fields(npcs[b.id]);
         return fields(infos[b.id]);
@@ -94,4 +98,20 @@ module.exports = async (t) => {
   t.ok(await W.hello(busy) === null && !voiced.length, 'not while one is being fetched');
   // The greeting's hook is this by default.
   t.ok(typeof W.onHello === 'function', 'the greeting\'s hook plays it');
+
+  // The Attack voice (fix 119): an NPC's first line that passes; a creature only with the fix, and only a line made for it
+  // by id; never at the swing on a creature; never the player.
+  voiced.length = 0;
+  const npcA = Object.assign(act('fargoth'), { tag: 'NPC_' }), crab = Object.assign(act('mudcrab'), { tag: 'CREA' });
+  await W.attackVoice(npcA, null, 'enemy');
+  t.ok(voiced.length === 1 && voiced[0][0] === 'Vo\\atk.wav', 'an NPC entering a fight says its Attack line (' + (voiced[0] || []).join() + ')');
+  voiced.length = 0;
+  t.ok(await W.attackVoice(crab, null, 'enemy') === null && !voiced.length, 'unpatched: a creature says nothing');
+  ctx.WgCodePatch = { on: n => n === 119 };
+  await W.attackVoice(crab, null, 'enemy');
+  t.ok(voiced.length === 1 && voiced[0][0] === 'Cr\\mud_atk.wav', 'fix 119: the creature says the line made for it by id');
+  voiced.length = 0;
+  t.ok(await W.attackVoice(npcA, { tag: 'CREA', id: 'rat' }, 'swing') === null && !voiced.length, 'no line at a swing on a creature');
+  t.ok(await W.attackVoice(Object.assign(act('player'), { key: 'player', tag: 'NPC_' }), null, 'enemy') === null, 'never the player');
+  delete ctx.WgCodePatch;
 };
