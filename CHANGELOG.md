@@ -14,6 +14,19 @@
 - **Two loopback tokens drawn in the same instant could be the same** (`wraithguard-mcp` `write::fresh_token`). The
   token mixed the time and the process id only; it now mixes a counter too, so each start of the hosted server gets a
   token of its own.
+- **Two tests of the bonelord's hood had gone stale, and one of them had the robe wrong** (Static, 2026-12-20: "look
+  into it"). What the game does with a creature's own visibility controllers is decided before the page sees them
+  (Gardenfell 0021 and 0022): they have no clock of their own, so the animation drives them, the `.kf`'s idle clip
+  where there is one and time 0 where there is none. A controller that does free-run and clamps holds its last key
+  past its stop, as OpenMW's controller function clamps the time (Constant extrapolation). The Preview was right on
+  both counts. `ui/tests/vis_controller.test.js` still fed the page the raw clamped keys of the fallback that
+  `ed8f852` replaced, so it failed, and it had been dropped from `npm run preview`. It now checks what the page is given
+  (the still instant, the idle clip looping) and the clamp holding its last key, and it is back in the run. The
+  bonelord's robe shares its hood's keys (on from 0.07 to 18.5 s): what comes on in `Death1` (18.4-20.6 s) is its two
+  death sprays. `with_no_kf_the_controllers_stand_at_time_zero` (`wraithguard_kf_clock.rs`, patch 0022) expected the
+  robe hidden and failed. It now expects it shown, with the comments in `nif.rs`, the test and patches 0021 and 0022
+  corrected to match (`check_series.sh`: the series reproduces the tree, the hashes match). CI now runs
+  `wraithguard_kf_clock`, so this test can't go stale unnoticed again.
 
 - **The MCP crate's unit tests failed in CI with "another write or merge is running"** (`wraithguard-mcp`, CI,
   2026-12-19). `cargo test` runs a crate's tests in parallel in one process, and every test that takes the writer's

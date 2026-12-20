@@ -2137,7 +2137,7 @@ fn ctrl_time(freq: f32, phase: f32, start: f32, stop: f32, flags: u16, secs: f32
 /// (`free_running`).
 ///
 /// A bonelord's hood and robe are shown and hidden by `NiVisController`s inside the model; their
-/// keys are on the animation's timeline (the hood on from 0.07 to 18.5 s, the robe on from 18.4
+/// keys are on the animation's timeline (the hood and robe on from 0.07 to 18.5 s, its death sprays from 18.4
 /// to 20.6 s: `Death1: Start`/`Stop` in the `.kf` read 18.417 and 20.667), not on a clock of
 /// their own, and the game plays them by the time of the group that is running - Greatness7:
 /// "the `.kf` has the animation timings ... things that are supposed to be hidden during
@@ -2180,7 +2180,7 @@ fn follow_clip(rec: &mut Records, start: f32, stop: f32) {
 /// Wraithguard (0022): a visibility controller with no clock of its own and no `.kf` to drive it.
 /// The game's animation system hands such a controller the animation's time, which with no clip
 /// playing is 0 (`Animation::AnimationTime::getValue`), so it is where its own function puts
-/// time 0 - for a bonelord's hood, its first key, shown, and for its robe, hidden. It does not
+/// time 0 - for a bonelord's hood and robe, their first key, shown, and for its death sprays, hidden. It does not
 /// run on a clock that only counts up and leaves it on its last key. Visibility only: a shown
 /// or hidden part is not a thing that can be nearly right.
 fn rest_vis(rec: &mut Records) {

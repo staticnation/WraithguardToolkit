@@ -193,7 +193,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   files, `git apply`, not `patch`): `bind_kf` also re-times the file's
   own `NiVisController`s and `NiGeomMorpherController`s that span the idle clip (`follow_clip`):
   the clip's window, looping, or the still instant when nothing loops - what the `.kf`'s timings
-  say, for every creature (TR's bonelord: hood on 0.07-18.5 s, robe 18.4-20.6 s, idle 0.083-3.333 s,
+  say, for every creature (TR's bonelord: hood and robe on 0.07-18.5 s, its death sprays 18.4-20.6 s, idle 0.083-3.333 s,
   death 18.417-20.667 s). Test: `crates/gardenfell-nif/tests/wraithguard_kf_clock.rs` with
   `tests/fixtures/xtr_cr_bonelord_grt_01.nif` and `.kf`.
 
@@ -528,7 +528,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-367ca93f6277153e539050f995572665caf43060efd03d3e1937a55d748497ba  ./crates/gardenfell-nif/src/nif.rs
+d8980efc7ad0c1b359386a111d90c0b36fcec12fcbd75de40946eb194d3adbcd  ./crates/gardenfell-nif/src/nif.rs
 52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
@@ -543,7 +543,7 @@ e30c116ff6bd7cb1f4618a3da8110e70e0c62a5518fddef28fc31ea2fef57f80  ./crates/garde
 fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/gardenfell-nif/tests/round18r.rs
 29d43a0c27579ca3d68ec8c5f8b4c4eeb38ac50c24a700918aa0a84867609a5b  ./crates/gardenfell-nif/tests/triorder.rs
 1791007233a0f0cfa2d0f8d1ec2548d9c0e305c61328d1ca528d09b7e0f73312  ./crates/gardenfell-nif/tests/wraithguard_glam_face.rs
-1e5d2a5689516eee7b633f9b02669eda13465a380dc9649e947bbf5a9bb8b1d7  ./crates/gardenfell-nif/tests/wraithguard_kf_clock.rs
+9b264fd0f079c7fd6589275da1d9e5a1f693d4253171cd7400747b1f52ed1967  ./crates/gardenfell-nif/tests/wraithguard_kf_clock.rs
 711d1d314803dbb535a93155134531947e7da0eb8d4bc3931686b96bed396efb  ./crates/gardenfell-nif/tests/wraithguard_nif4000.rs
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs

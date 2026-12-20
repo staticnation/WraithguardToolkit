@@ -82,6 +82,7 @@ jobs:
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-install --test wraithguard_providers
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-nif --lib
           cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-nif --test wraithguard_nif4000
+          cargo test --manifest-path viewer-shell/gardenfell/Cargo.toml -p gardenfell-nif --test wraithguard_kf_clock
       # meshoptimizer's vertex fetch order and analysers, ported (beside Gardenfell's
       # triorder), against the C++'s own values (tests/oracle_values.tsv).
       - name: meshopt-port tests

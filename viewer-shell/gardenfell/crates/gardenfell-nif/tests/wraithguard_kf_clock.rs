@@ -1,7 +1,7 @@
 //! A creature's own visibility and morph controllers follow the `.kf`'s clip (patch 0021).
 //! `xtr_cr_bonelord_grt_01.nif` (Tamriel Rebuilt's bonelord) keeps `Hood Node`'s and `Robe
-//! Node`'s `NiVisController`s on the animation's timeline: hood on 0.07-18.5 s, robe on
-//! 18.4-20.6 s, of a 22.7 s file; its `.kf` puts `Idle` at 0.083-3.333 s and `Death1` at
+//! Node`'s `NiVisController`s on the animation's timeline: both on 0.07-18.5 s, its death sprays
+//! on 18.4-20.6 s, of a 22.7 s file; its `.kf` puts `Idle` at 0.083-3.333 s and `Death1` at
 //! 18.417-20.667 s.
 
 use gardenfell_nif::nif::{parse_draw, parse_draw_lit_kf, parse_kf, DrawPart};
@@ -46,12 +46,12 @@ fn the_hood_and_robe_run_on_the_idle_clip_with_the_kf_and_on_their_own_without()
 
 /// No `.kf`, and the controllers have no clock of their own (the root is a plain NiNode, no
 /// AutoPlay): the animation system gives them time 0, so each stands where its function puts
-/// it - the hood at its first key (shown), the robe at its first (hidden) - not on a clock that
+/// it - the hood and the robe at their first key (shown), its death sprays at theirs (hidden) - not on a clock that
 /// counts up and ends on the last key (both off).
 #[test]
 fn with_no_kf_the_controllers_stand_at_time_zero() {
     let alone = parse_draw(MESH).expect("the mesh reads alone");
-    for (what, shown_at_zero) in [("hood", true), ("robe", false)] {
+    for (what, shown_at_zero) in [("hood", true), ("robe", true)] {
         let v = &part(&alone, what).anim.as_ref().unwrap().vis[0];
         assert!((v.stop - v.start).abs() < 1e-6, "{what}: a still instant, {}..{}", v.start, v.stop);
         let at = v.start;

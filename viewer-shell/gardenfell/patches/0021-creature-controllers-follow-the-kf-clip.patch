@@ -8,7 +8,7 @@
 +/// same clock as the skeleton - the `.kf`'s, the clip being played.
 +///
 +/// A bonelord's hood and robe are shown and hidden by `NiVisController`s inside the model; their
-+/// keys are on the animation's timeline (the hood on from 0.07 to 18.5 s, the robe on from 18.4
++/// keys are on the animation's timeline (the hood and robe on from 0.07 to 18.5 s, its death sprays from 18.4
 +/// to 20.6 s: `Death1: Start`/`Stop` in the `.kf` read 18.417 and 20.667), not on a clock of
 +/// their own, and the game plays them by the time of the group that is running - Greatness7:
 +/// "the `.kf` has the animation timings ... things that are supposed to be hidden during
@@ -65,8 +65,8 @@
 @@ -0,0 +1,50 @@
 +//! A creature's own visibility and morph controllers follow the `.kf`'s clip (patch 0021).
 +//! `xtr_cr_bonelord_grt_01.nif` (Tamriel Rebuilt's bonelord) keeps `Hood Node`'s and `Robe
-+//! Node`'s `NiVisController`s on the animation's timeline: hood on 0.07-18.5 s, robe on
-+//! 18.4-20.6 s, of a 22.7 s file; its `.kf` puts `Idle` at 0.083-3.333 s and `Death1` at
++//! Node`'s `NiVisController`s on the animation's timeline: both on 0.07-18.5 s, its death sprays
++//! on 18.4-20.6 s, of a 22.7 s file; its `.kf` puts `Idle` at 0.083-3.333 s and `Death1` at
 +//! 18.417-20.667 s.
 +
 +use gardenfell_nif::nif::{parse_draw, parse_draw_lit_kf, parse_kf, DrawPart};

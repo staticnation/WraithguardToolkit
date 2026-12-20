@@ -64,7 +64,7 @@
 +/// (`free_running`).
  ///
  /// A bonelord's hood and robe are shown and hidden by `NiVisController`s inside the model; their
- /// keys are on the animation's timeline (the hood on from 0.07 to 18.5 s, the robe on from 18.4
+ /// keys are on the animation's timeline (the hood and robe on from 0.07 to 18.5 s, its death sprays from 18.4
 @@ -2022,16 +2069,22 @@
  /// their own, and the game plays them by the time of the group that is running - Greatness7:
  /// "the `.kf` has the animation timings ... things that are supposed to be hidden during
@@ -115,7 +115,7 @@
 +/// Wraithguard (0022): a visibility controller with no clock of its own and no `.kf` to drive it.
 +/// The game's animation system hands such a controller the animation's time, which with no clip
 +/// playing is 0 (`Animation::AnimationTime::getValue`), so it is where its own function puts
-+/// time 0 - for a bonelord's hood, its first key, shown, and for its robe, hidden. It does not
++/// time 0 - for a bonelord's hood and robe, their first key, shown, and for its death sprays, hidden. It does not
 +/// run on a clock that only counts up and leaves it on its last key. Visibility only: a shown
 +/// or hidden part is not a thing that can be nearly right.
 +fn rest_vis(rec: &mut Records) {
@@ -193,7 +193,7 @@
 +
 +/// No `.kf`, and the controllers have no clock of their own (the root is a plain NiNode, no
 +/// AutoPlay): the animation system gives them time 0, so each stands where its function puts
-+/// it - the hood at its first key (shown), the robe at its first (hidden) - not on a clock that
++/// it - the hood and the robe at their first key (shown), its death sprays at theirs (hidden) - not on a clock that
 +/// counts up and ends on the last key (both off).
 +#[test]
 +fn with_no_kf_the_controllers_stand_at_time_zero() {
@@ -201,7 +201,7 @@
 -    let hood = part(&alone, "hood");
 -    let v = &hood.anim.as_ref().unwrap().vis[0];
 -    assert!(v.start < 0.1 && v.stop > 22.0, "alone: {}..{}", v.start, v.stop);
-+    for (what, shown_at_zero) in [("hood", true), ("robe", false)] {
++    for (what, shown_at_zero) in [("hood", true), ("robe", true)] {
 +        let v = &part(&alone, what).anim.as_ref().unwrap().vis[0];
 +        assert!((v.stop - v.start).abs() < 1e-6, "{what}: a still instant, {}..{}", v.start, v.stop);
 +        let at = v.start;
