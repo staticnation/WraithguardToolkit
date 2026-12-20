@@ -18,7 +18,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   spells, wear, strafing, draw and sheathe are in; a blow or harmful spell makes the two groups hostile through the
   game's gate (r40_combat 4.3); resistances, Absorb (all five), the heal and buff choice with cures, potions, summons and
   Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: the
-  player's friendly-fire count and OnPCHitMe (4.3), the crime alert state (r39_settle 7: 2), bound armor's rating; and
+  crime alert state (r39_settle 7: 2), bound armor's rating; and
   whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
   only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always). A fight's
   damage reads Strength without the abilities' and enchantments' Fortify/Drain (`attr` ignores `strengthMod`).

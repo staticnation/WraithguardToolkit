@@ -885,6 +885,16 @@
   the unread magic effects, the snow and blizzard updates, Cloud Speed's consumer and the jump's G are placed by name.
   The AI tick rate is not in the export. TODO's items point to the note.
 
+- **OnPCHitMe and the player's friendly-fire count** (`73_wg_scripts.js` `struck`, `hostile`, `pcHitMe`, `combatEnd`).
+  In the game (`cs-ghidra/r40_combat.md` 4.3, `r39_settle.md`, 0x556320 and the gate 0x556ed0) a member of either side
+  whose script has a local short OnPCHitMe, when the other side is the player, has it set to 1 instead of joining the
+  fight; and the player striking a member of its own group is let off three times (the victim's +0x36e count) and
+  turns it hostile on the fourth, the count cleared when the victim's fight ends. The Preview had neither. The
+  Preview's player strikes only through a script's Cast or ExplodeSpell: a harmful effect a script's spell lands
+  (Burden, Drain Strength, the ones `castSpell` works out) is now a hit through the same gate as a fight's spell
+  (0x516d90), so the player's `Cast` on an NPC that is no ally starts its fight, and these blows follow both rules.
+  `combat.test.js`, `ai_r27.test.js`.
+
 ### Fixed (the Preview's fights, 2026-12-20)
 
 - **A later plugin deleting a spell takes it out of the fights' spell table, and deleting a creature no longer does**

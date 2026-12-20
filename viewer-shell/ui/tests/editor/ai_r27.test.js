@@ -109,6 +109,7 @@ module.exports = async (t) => {
   cast('Cast', 'sap', 'porter', P3.t);
   t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === 0, 'Cast: Burden 40 and Drain Strength 15 (low end) on the target only: ' + N3.move.burdenMod + '/' + N3.move.strengthMod);
   t.ok(logged.some(l => /Burden 40, Drain Strength 15 for 60 s; its other effects are not worked out/.test(l)), 'logged what was applied, and that the rest is not worked out: ' + logged.join(' | '));
+  t.ok((N3.enemies || []).some(e => e.player), 'the player\'s harmful spell is a hit: the porter, no ally of the player, turns on it (r40_combat.md 4.3)');
   // Recast restarts the duration, not added twice.
   S.spellsFrame(50); cast('Cast', 'sap', 'porter', P3.t);
   t.ok(N3.move.burdenMod === 40 && N3.fx.get('sap|player').left === 60, 'recast: the duration restarts, the sums are not doubled');
@@ -207,6 +208,9 @@ module.exports = async (t) => {
   S.abilityChange(B4, 'magic_skin', true); t.ok(B4.move.resistMagicka === 75, 'AddSpell adds an ability\'s');
   S.abilityChange(B4, 'magic_skin', false); t.ok(B4.move.resistMagicka === 50, 'RemoveSpell takes it off');
 
+  // The fights the casts above started (the player's `sap` on the porter, the porter's on the player) are over.
+  for (const X of S.actors.values()) S.combatEnd(X);
+  { const PP = S.actorOf({ player: true }, true); if (PP) PP.enemies = []; }
   // ---- 4. fightExtras and a fight start by proximity: the guard against a known werewolf.
   G.tag = 'NPC_'; G.rates = [0, 0, 0, 0];     // Fight 0: only the guard rule can make it fight
   W.setFightNear(true);

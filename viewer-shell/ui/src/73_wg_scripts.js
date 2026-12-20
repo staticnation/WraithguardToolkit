@@ -1322,8 +1322,8 @@ const WgScripts={
   inCombat(A){ return !!A && !!(A.combat || (A.enemies && A.enemies.length)); },
   /** A blow or a harmful spell from `by` lands on A (cs-ghidra/r40_combat.md 4.3, r39_settle.md 3: the weapon hit
    *  0x556f40 and the spell hit 0x516d90 through the gate 0x556ed0). It is hostile when A is already among the striker's
-   *  enemies (an NPC or creature striking; a blow of the player's, which the Preview's player does not deal, when A is
-   *  not of the player's group: its friendly-fire count is not modeled); then, when either of the two is not yet in a
+   *  enemies (an NPC or creature striking; a blow of the player's, a script's `player->Cast` here, when A is not of the
+   *  player's group, or from the fourth such blow on a follower: the friendly-fire count); then, when either of the two is not yet in a
    *  fight, the two sides are made hostile (`hostile`). So a StartCombat on an NPC draws it in at the first blow, and a
    *  victim already fighting someone else keeps to its fight. GetAttacked is set on a victim that is no creature when
    *  the striker is the player or of its group (r39_settle.md 7). */
@@ -1331,7 +1331,14 @@ const WgScripts={
     if(!A || !by || !by.t || A===by || A.dead) return;
     const mine=this.allies({player:true}), none=this.alertOf(A.t)==null;
     if(none && (by.key==='player' || mine.includes(by)) && A.tag!=='CREA' && A.key!=='player') A.attacked=true;
-    const foe=by.key==='player'? !mine.includes(A) : (by.enemies||[]).some(e=>this.sameRef(e, A.t));
+    // The gate (0x556ed0): the player striking a member of its own group is hostile only from the fourth blow (the
+    // victim's counter +0x36e takes the first three; r39_settle.md, r39_down.md), else any non-ally; anyone else's blow
+    // when the victim is already in its enemy list.
+    let foe;
+    if(by.key==='player'){
+      foe=!mine.includes(A);
+      if(!foe){ A._ff=(A._ff|0)+1; foe=A._ff>3; if(!foe) this.say(A.id, 'do', A.id+' lets the player\'s blow pass ('+A._ff+' of 3)'); }
+    }else foe=(by.enemies||[]).some(e=>this.sameRef(e, A.t));
     if(!foe || (this.inCombat(by) && this.inCombat(A))) return;
     // The victim's group the assaulted side and the striker's the aggressor's, when the victim's has none yet (the hit
     // blocks write the alert byte: r39_settle.md 7; the values as StartCombat's).
@@ -1350,10 +1357,21 @@ const WgScripts={
     const ga=this.allies(a), gb=this.allies(b);
     const foesOf=(t, g)=>[t].concat(g.map(B=>B.t)).filter((x, i, l)=>x && l.findIndex(y=>this.sameRef(y, x))===i);
     const fa=foesOf(a, ga), fb=foesOf(b, gb);
-    for(const M of ga) if(!M.dead) for(const f of fb) this.enemyAdd(M, f);
-    for(const M of gb) if(!M.dead) for(const f of fa) this.enemyAdd(M, f);
+    // Against the player, a member whose script has a local short OnPCHitMe has it set to 1 instead of fighting: the
+    // script decides (cs-ghidra/r40_combat.md 4.3, r39_settle.md: 0x556320).
+    for(const M of ga) if(!M.dead && !(b.player && this.pcHitMe(M))) for(const f of fb) this.enemyAdd(M, f);
+    for(const M of gb) if(!M.dead && !(a.player && this.pcHitMe(M))) for(const f of fa) this.enemyAdd(M, f);
     if(a.player) for(const f of fb) this.pcFoeAdd(f);
     if(b.player) for(const f of fa) this.pcFoeAdd(f);
+  },
+  /** OnPCHitMe (0x556320): when the actor's script has a local short of that name, it is set to 1 and true is returned
+   *  (the actor does not join the fight); false otherwise. The player itself never. */
+  pcHitMe(M){
+    if(!M || M.key==='player' || !M.t || !M.t.key) return false;
+    const it=this.inst.get(M.t.key); if(!it || !it.script) return false;
+    if(!it.locals){ const sc=this.script(it.script); if(!sc || sc.error) return false; it.locals=new Map(); for(const l of sc.locals) it.locals.set(l.name, {kind:l.kind, v:0}); }
+    const l=it.locals.get('onpchitme'); if(!l || l.kind!=='short') return false;
+    l.v=1; this.say(M.id, 'do', M.id+': OnPCHitMe set (its script decides, it does not fight)'); return true;
   },
   /** `foe` in the player's enemy list (no target, no fight: the Preview's player has no AI). What reads it: whether the
    *  player is in combat (`pcFighting`), and an actor with no foe of its own that the player hunts (`huntedBy`). */
@@ -1475,6 +1493,7 @@ const WgScripts={
     // (EndActorCombat, r40_combat.md 4.4): that flag keeps it from stepping away from later fights (`WgAI.avoidScore`).
     if(this.alertOf(A.t)!==2) A._alert=null;
     if(!A.dead) A._idleFlag=true;
+    if(A.key!=='player') A._ff=0;   // the friendly-fire count cleared (0x558720, non-players)
     if(A._cb){ A._cb.swing=null; A._cb.cast=null; A._cb.draw=null; A._cb.strafe=0; }
     // A fight over: its weapon put away (r39.md 4), unless it died.
     if(!A.dead && typeof WgCombat==='object') WgCombat.sheathe(this, A);
@@ -2361,6 +2380,7 @@ const WgScripts={
         const v=m*(1-res/100), say=(Math.round(v*10)/10)+(res? ' ('+m+', '+res+'% resisted)' : '');
         if(v<=0){ r.parts.push((e===7? 'Burden' : 'Drain Strength')+' resisted'); continue; }
         r.left=Math.max(r.left, dur);
+        if(e===7 || e===17) r.harm=true;
         if(e===7){ r.b+=v; r.parts.push('Burden '+say); } else if(e===8){ r.b-=v; r.parts.push('Feather '+say); }
         else if(e===79){ r.st+=v; r.parts.push('Fortify Strength '+say); } else { r.st-=v; r.parts.push('Drain Strength '+say); }
       }
@@ -2368,6 +2388,10 @@ const WgScripts={
     if(!mine.size && pt) return any? 'no one within its area' : '';
     if(!mine.size) return any? 'its Burden, Feather and Strength effects have nothing to land on' : 'its Burden, Feather and Strength effects last no time; other effects are not worked out';
     const out=[];
+    // A harmful effect that lands (Burden, Drain Strength) is a hit through the hostility gate, as a fight's spell is
+    // (0x516d90, r40_combat.md 4.3): the player's `player->Cast` included, with its friendly-fire count and OnPCHitMe.
+    const by=caster && this.actorOf(caster, true);
+    for(const [A, r] of mine) if(r.left && r.harm && by && A!==by && !A.dead) this.struck(A, by);
     for(const [A, r] of mine){
       // All of it resisted: nothing lands, and nothing it had from this caster's spell is touched.
       if(!r.left){ out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')); continue; }

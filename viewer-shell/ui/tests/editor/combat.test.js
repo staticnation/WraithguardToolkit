@@ -133,6 +133,25 @@ module.exports = async (t) => {
   S.hurt(B, 1, A, null);
   t.ok(B.combat.key === 'x1' && !B.enemies.some(e => e.key === 'a1'), 'both in a fight: B keeps to X and does not take A on');
   S.combatEnd(A); S.combatEnd(B); S.combatEnd(M); S.combatEnd(X); X.dead = true;
+  // The player's blows (cs-ghidra/r39_settle.md, r40_combat.md 4.3): a follower lets the first three pass (+0x36e), the
+  // fourth turns it hostile; an NPC whose script has a local short OnPCHitMe has it set instead of fighting.
+  const P = S.actorOf({ player: true }, true), mAi = M.ai;
+  M.ai = { kind: 'follow', who: { player: true }, done: false };
+  for (let i = 0; i < 3; i++) S.hurt(M, 0, P, null);
+  t.ok(!M.combat && M._ff === 3, 'a follower struck three times by the player: no fight (' + M._ff + ')');
+  S.hurt(M, 0, P, null);
+  t.ok(M.enemies.some(e => e.player), 'the fourth blow: the follower turns on the player');
+  S.combatEnd(M);
+  t.ok(M._ff === 0, 'its fight over: the count cleared');
+  M.ai = mAi;
+  S.learn('pchit', { id: 'pchit', text: 'begin pchit\nshort OnPCHitMe\nend' });
+  S.inst.set('b1', { id: 'duelist_b', key: 'b1', script: 'pchit', locals: null });
+  S.hurt(B, 0, P, null);
+  const lv = S.inst.get('b1').locals.get('onpchitme');
+  t.ok(lv && lv.v === 1 && !(B.enemies || []).some(e => e.player), 'OnPCHitMe: set to 1, and B does not fight the player');
+  t.ok((M.enemies || []).some(e => e.player), 'B\'s follower, with no OnPCHitMe, turns on the player all the same');
+  S.inst.delete('b1'); S.combatEnd(B); S.combatEnd(M);
+  for (const X2 of [M, B, P]) { X2._alone = false; X2._alert = null; X2.attacked = false; X2._idleFlag = false; } P.enemies = [];
   S.enemyAdd(B, tc); S.hurt(M, 1, B, null);
   t.ok(B._alone && S.allies(tb).length === 1 && S.allies(tc).length === 1 && M.combat && M.combat.key === 'b1' && B.combat.key === 'c1', 'B strikes its follower: it leaves the group, the crab fights it');
   S.combatEnd(B); S.combatEnd(M);
