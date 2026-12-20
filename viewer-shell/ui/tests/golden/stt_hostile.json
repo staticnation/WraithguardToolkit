@@ -872,7 +872,7 @@
        "min": "0",
        "step": "1",
        "style": "width: 70px;",
-       "title": "The player's bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. A save's bounty is not read.",
+       "title": "The player's bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. Scripts → From a save reads the save's.",
        "type": "number"
       },
       "p": {

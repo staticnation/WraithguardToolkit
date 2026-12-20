@@ -137,7 +137,7 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
                     c.deleted = true;
                 }
             }
-            // The Construction Set's "initially disabled" (cs-ghidra/r41_cs.md 4).
+            // A save's disabled flag; the Construction Set cannot set it (cs-ghidra/r41_cs.md 2, corrected).
             b"ZNAM" => {
                 if let Some(c) = cur.as_mut() {
                     c.disabled = true;
@@ -348,7 +348,7 @@ mod znam_tests {
         assert_eq!(out[0].scale, 2.0);
     }
 
-    /// The Construction Set's "initially disabled" (`ZNAM`, cs-ghidra/r41_cs.md 4) marks only its own reference.
+    /// A save's disabled flag (`ZNAM`, cs-ghidra/r41_cs.md 2, corrected) marks only its own reference.
     #[test]
     fn a_znam_marks_its_reference_disabled() {
         let mut body = Vec::new();

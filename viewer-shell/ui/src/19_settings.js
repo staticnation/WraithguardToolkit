@@ -136,7 +136,7 @@ const PrevSettings={
       ['underwater',!!+o.underwater],   // round 18dt
       ['pause_still',!!+o.pauseStill],  // round 18fh
       ['occlusion_culling',o.occlusion==null? true : !!+o.occlusion],   // Wraithguard: on unless switched off
-      ['hide_initially_disabled',o.hideStartsDisabled==null? true : !!+o.hideStartsDisabled],
+      ['hide_initially_disabled',o.hideStartsDisabled==null? true : !!+o.hideStartsDisabled],   // the ZNAM switch; the profile key stays
       ['anim_blend',o.animBlend==null? true : !!+o.animBlend],   // Wraithguard: on unless switched off
       ['ltex_fallback',!!+o.ltexFallback],   // Wraithguard: off unless switched on   // Wraithguard: on unless switched off
       ['light_gpu',!!+o.lightGpu],      // Wraithguard: off unless switched on

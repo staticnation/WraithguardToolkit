@@ -131,6 +131,7 @@ const WgMcp={
       else if(p.op==='navigate') out=await this.navigate(p.args||{});
       else if(p.op==='render') out=await this.render(p.args||{});
       else if(p.op==='map') out=await this.mapShot(p.args||{});
+      else if(p.op==='world') out=await this.world(p.args||{});
       else throw new Error('the window does not know "'+String(p.op)+'"');
     }catch(e){ ok=false; out=String(e && e.message || e); }
     try{ await Engine.call('mcp_gui_answer', {id, ok, text: ok? JSON.stringify(out) : out}); }catch(_){ }
@@ -217,6 +218,15 @@ const WgMcp={
   },
   side(a){ const n=Number(a.width)||1024; return Math.max(64, Math.min(1920, n)); },
   frames(n){ return new Promise(res=>{ const step=k=>k<=0? res() : requestAnimationFrame(()=>step(k-1)); step(n||2); }); },
+
+  /* The world's sounds, music and regions (PLAN, merge-back step 5): the commands the Preview
+     plays from, asked for the server and answered as they are. Only these, read-only. */
+  WORLD:new Set(['regions_list', 'region_sounds', 'music_list', 'sound_info', 'sound_records', 'sound_fallbacks']),
+  async world(a){
+    const cmd=String(a.cmd||'');
+    if(!this.WORLD.has(cmd)) throw new Error('the window does not answer "'+cmd+'" for the server');
+    return await Engine.call(cmd, a.args||{});
+  },
 
   async render(a){
     if(typeof WgViews!=='object' || typeof App!=='object') throw new Error('this window has no Cell Preview');

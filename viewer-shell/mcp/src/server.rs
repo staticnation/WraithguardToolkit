@@ -1112,6 +1112,11 @@ fn picture_side(width: Option<u32>) -> Result<u32, Refusal> {
     }
 }
 
+/// An answer as structured JSON (and its text), for a tool whose answer type varies.
+fn json_result<T: serde::Serialize>(answer: &T) -> Result<CallToolResult, Refusal> {
+    Ok(CallToolResult::structured(serde_json::to_value(answer).map_err(|e| e.to_string())?))
+}
+
 /// The window's picture checked (a PNG, of the size it says) and answered as an image.
 fn window_picture(answer: WindowPicture, label: &str) -> Result<CallToolResult, Refusal> {
     let png = crate::png::unbase64(&answer.png).ok_or("the window's picture was not base64")?;
@@ -1120,6 +1125,46 @@ fn window_picture(answer: WindowPicture, label: &str) -> Result<CallToolResult, 
         return Err(format!("the window's picture is {w}x{h}, not the {}x{} it said", answer.width, answer.height));
     }
     with_pictures(&answer, vec![engine::Picture { label: label.into(), png }])
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegionsArgs {
+    /// A region, by its id or its name: that region and the ambient sounds it plays. Left out: the list.
+    pub region: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MusicArgs {
+    /// The folder under the data's Music/: explore (default), battle, or another a mod adds.
+    pub kind: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SoundFileArgs {
+    /// The sound's data path, Sound/... or Music/... (as sound_records and music name them).
+    pub path: String,
+    /// Buckets of the waveform to send, [lowest, highest] each (0 to 200, default 0).
+    pub peaks: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SoundRecordsArgs {
+    /// Sound record ids (at most 100).
+    pub ids: Option<Vec<String>>,
+    /// Also the load order's weather sound settings (rain, thunder, wind, ash ...).
+    pub weather: Option<bool>,
 }
 
 /// A page's name as the window's bridge takes it.
@@ -1157,6 +1202,94 @@ impl Wraithguard {
     async fn gui_navigate(&self, Parameters(a): Parameters<GuiNavigateArgs>) -> Result<Json<GuiState>, Refusal> {
         let go = navigation(&a)?;
         self.window("navigate", go).await
+    }
+
+    #[tool(
+        description = "The load order's regions as the program reads them: each region's id, name, map color and weather chances; or, with `region` (its id or name), that region and the ambient sounds it plays, each with its file, the chance it plays and the gain and distances OpenMW plays it at. Paged. Only the server the program hosts reaches the world its window has open. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn regions(&self, Parameters(a): Parameters<RegionsArgs>) -> Result<CallToolResult, Refusal> {
+        let Json(list) = self.window_within::<Vec<crate::sounds::Region>>("world", serde_json::json!({"cmd": "regions_list", "args": {}}), None).await?;
+        let Some(want) = a.region.as_deref() else {
+            return json_result(&engine::page(&list, a.offset, a.limit));
+        };
+        let want = crate::sounds::plain("region", want)?.to_ascii_lowercase();
+        let region = list
+            .into_iter()
+            .find(|r| r.id.to_ascii_lowercase() == want || r.name.to_ascii_lowercase() == want)
+            .ok_or_else(|| format!("no region {want:?}: regions without `region` lists them"))?;
+        let Json(sounds) = self
+            .window_within::<Vec<crate::sounds::PlayedSound>>("world", serde_json::json!({"cmd": "region_sounds", "args": {"region": region.id}}), None)
+            .await?;
+        let sounds = sounds.into_iter().map(crate::sounds::PlayedSound::with_path).collect();
+        json_result(&crate::sounds::RegionSounds { region, sounds })
+    }
+
+    #[tool(
+        description = "The music in a folder of the data's Music/ (explore, battle, or another a mod adds), as OpenMW's playlists find it: every MP3, WAV, OGG and FLAC under it, loose or in an archive, by data path (sound_file reads one). Paged. Only the server the program hosts reaches its window's setup. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn music(&self, Parameters(a): Parameters<MusicArgs>) -> Result<CallToolResult, Refusal> {
+        let kind = crate::sounds::plain("kind", a.kind.as_deref().unwrap_or("explore"))?;
+        if !kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ') {
+            return Err(format!("kind {kind:?}: a folder's name under Music/, such as explore or battle"));
+        }
+        let Json(files) = self.window_within::<Vec<String>>("world", serde_json::json!({"cmd": "music_list", "args": {"kind": kind}}), None).await?;
+        json_result(&engine::page(&files, a.offset, a.limit))
+    }
+
+    #[tool(
+        description = "A sound or music file as the program decodes it: the path as found (a .wav nothing supplies is looked for as .mp3, as the game does), which data folders or archives supply it, its format, rate, channels, length, peak and loudness, and with `peaks` its waveform. `path` is a data path under Sound/ or Music/, as sound_records and music name them. Only the server the program hosts reaches its window's setup. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn sound_file(&self, Parameters(a): Parameters<SoundFileArgs>) -> Result<CallToolResult, Refusal> {
+        let path = crate::sounds::sound_path(&a.path)?;
+        let n = a.peaks.unwrap_or(0).min(200);
+        let Json(mut f) = self
+            .window_within::<crate::sounds::SoundFile>("world", serde_json::json!({"cmd": "sound_info", "args": {"path": path, "n": n.max(1)}}), Some(std::time::Duration::from_secs(60)))
+            .await?;
+        f.peaks.truncate(n);
+        json_result(&f)
+    }
+
+    #[tool(
+        description = "Sound records by id as OpenMW plays them: each one's file, its gain and the distances it is heard at full and fades out by (the record's volume and ranges with the audio settings applied); ids that are not Sound records with a file are listed as missing. With weather, also the load order's weather sound settings (the rain, thunder, wind and ash sounds and the thunder's timing, from openmw.cfg or Morrowind.ini). Only the server the program hosts reaches its window's setup. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn sound_records(&self, Parameters(a): Parameters<SoundRecordsArgs>) -> Result<CallToolResult, Refusal> {
+        let ids = a.ids.unwrap_or_default();
+        let weather = a.weather.unwrap_or(false);
+        if ids.is_empty() && !weather {
+            return Err("name Sound record ids, or ask for weather".into());
+        }
+        if ids.len() > 100 {
+            return Err(format!("{} ids: at most 100 at a time", ids.len()));
+        }
+        let ids = ids.iter().map(|i| crate::sounds::plain("id", i)).collect::<Result<Vec<_>, _>>()?;
+        let sounds = if ids.is_empty() {
+            Vec::new()
+        } else {
+            let Json(s) = self
+                .window_within::<Vec<crate::sounds::PlayedSound>>("world", serde_json::json!({"cmd": "sound_records", "args": {"ids": ids}}), None)
+                .await?;
+            s
+        };
+        let sounds: Vec<crate::sounds::PlayedSound> = sounds.into_iter().map(crate::sounds::PlayedSound::with_path).collect();
+        let found: std::collections::HashSet<String> = sounds.iter().filter_map(|s| s.id.as_ref().map(|i| i.to_ascii_lowercase())).collect();
+        let missing = ids.iter().filter(|i| !found.contains(&i.to_ascii_lowercase())).cloned().collect();
+        let weather = if weather {
+            let Json(map) = self
+                .window_within::<serde_json::Map<String, serde_json::Value>>("world", serde_json::json!({"cmd": "sound_fallbacks", "args": {}}), None)
+                .await?;
+            let mut pairs: Vec<(String, String)> =
+                map.into_iter().map(|(k, v)| (k, v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect();
+            pairs.sort();
+            pairs.truncate(500);
+            Some(pairs)
+        } else {
+            None
+        };
+        json_result(&crate::sounds::SoundRecords { sounds, missing, weather })
     }
 
     #[tool(

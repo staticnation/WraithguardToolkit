@@ -1,6 +1,6 @@
-/* Initially disabled references (a reference's ZNAM, cs-ghidra/r41_cs.md 4): the engine's flag 8 reaches the page as
-   `startsDisabled`; with no scripts running the cell leaves them out unless Preview > Scene > "Hide initially disabled"
-   is off; with scripts running they start in the disabled set once (GetDisabled 1), Enable shows them, and switching
+/* References with ZNAM (a save's disabled flag, cs-ghidra/r41_cs.md 2, corrected): the engine's flag 8 reaches the
+   page as `startsDisabled`; with no scripts running the cell leaves them out unless Preview > Scene > "Hide ZNAM
+   references" is off; with scripts running they start in the disabled set once (GetDisabled 1), Enable shows them, and switching
    the setting off shows them again but keeps a script's own Disable. */
 'use strict';
 const vm = require('vm');
@@ -29,7 +29,7 @@ module.exports = async (t) => {
   t.ok(!d.refs[0].startsDisabled && d.refs[1].startsDisabled === true, 'flag 8: startsDisabled');
   const rec = { kind: 'ext', gx: 0, gy: 0, refs: d.refs };
   S.on = false;
-  t.ok(CD.live(rec).refs.map(r => r.id).join() === 'lamp', 'no scripts: the initially disabled one is left out');
+  t.ok(CD.live(rec).refs.map(r => r.id).join() === 'lamp', 'no scripts: the ZNAM one is left out');
   box.checked = false;
   t.ok(CD.live(rec).refs.length === 2, 'the setting off: drawn');
   box.checked = true; S.on = true;

@@ -108,7 +108,7 @@ module.exports = async (t) => {
   t.ok(refs().querySelector('tbody') && refs().querySelectorAll('tr[data-i]').length === 3 && refs().querySelector('.edIco'), 'the table, an icon');
   t.ok(refs().querySelectorAll('.edIco').length === 2, 'an icon only for a type that has one');
 
-  // An initially disabled reference (its ZNAM): greyed, marked, and said in its hint.
+  // A reference with ZNAM (a save's disabled flag): greyed, marked, and said in its hint.
   refRows = [
     ['Morrowind.esm:101', 'door_ex', 'DOOR', [1, 2, 3], 'Morrowind.esm', '', false],
     ['Morrowind.esm:104', 'ghost', 'STAT', [4, 5, 6], 'Morrowind.esm', '', true],
@@ -116,9 +116,9 @@ module.exports = async (t) => {
   await E.loadRefs('int:Balmora, Temple');
   {
     const rows = refs().querySelectorAll('tr[data-i]');
-    t.ok(!rows[0].classList.contains('edRefOff') && rows[1].classList.contains('edRefOff'), 'the disabled one greyed');
-    t.ok(/\(disabled\)/.test(rows[1].textContent) && !/disabled/.test(rows[0].textContent), 'and marked: ' + rows[1].textContent);
-    t.ok(rows[1].title.startsWith('Initially disabled.') && rows[0].title.startsWith('Double-click'), 'its hint says so');
+    t.ok(!rows[0].classList.contains('edRefOff') && rows[1].classList.contains('edRefOff'), 'the ZNAM one greyed');
+    t.ok(/\(ZNAM\)/.test(rows[1].textContent) && !/ZNAM/.test(rows[0].textContent), 'and marked: ' + rows[1].textContent);
+    t.ok(rows[1].title.startsWith('ZNAM (a save\'s disabled flag).') && rows[0].title.startsWith('Double-click'), 'its hint says so');
   }
 
   // Nothing in the cell.
@@ -148,11 +148,11 @@ module.exports = async (t) => {
   await E.loadRefs('int:Patch Room');
   golden('cells_refs_patch', G.sigOf(refs(), L));
   t.ok(refs().querySelectorAll('tr[data-i]').length === 2, 'the deleted one is left out');
-  // A new one the patch places disabled is marked too.
+  // The patch cannot give its own references ZNAM, so a stray `disabled` on one marks nothing.
   E.liveNew.get('patch room')[2].fields.disabled = true;
   await E.loadRefs('int:Patch Room');
-  t.ok([...refs().querySelectorAll('tr[data-i]')].map((r) => r.classList.contains('edRefOff')).join() === 'false,true', 'the patch\'s own disabled one marked');
-  E.liveNew.get('patch room')[2].fields.disabled = false;
+  t.ok([...refs().querySelectorAll('tr[data-i]')].every((r) => !r.classList.contains('edRefOff')), 'the patch\'s own never marked');
+  delete E.liveNew.get('patch room')[2].fields.disabled;
 
   // Object ids, types, owners and the plugin are text.
   const ids = H.HOSTILE.map((h) => h.text);

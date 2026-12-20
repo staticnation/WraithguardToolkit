@@ -83,7 +83,8 @@ The code is `wraithguard_mcp::host`; `tests/host.rs` starts and stops it, from a
 
 The program's server also reaches its window: `gui_state` says what it shows and `gui_navigate`
 opens a page, a tool, a cell or a record there, as the command palette would; `preview_render` and
-`map_heat` answer pictures of the Cell Preview and of the world map's heat. They change what the
+`map_heat` answer pictures of the Cell Preview and of the world map's heat; `regions`, `music`,
+`sound_file` and `sound_records` read the world's sounds as the Preview plays them. They change what the
 window shows, never a file, so they work read-only too. The standalone server lists them and refuses.
 
 ## Tools
@@ -121,6 +122,10 @@ Thirty-two read; thirty-three write and one stops a task. Each is annotated as o
 | `gui_navigate` | Opens in the program's window a page (`preview`, `editor`, `land`, `load_order`, `conflicts`, `tools`, `help`, `report`, `setup`), a Tools page tool, a cell in the Preview (`"x,y"` or an interior's name) or a record in the Editor (`tag`, `id`); answers the window's state |
 | `preview_render` | A picture of the program's Cell Preview (PNG): the cell open, or `cell` opened first; `clean` (default true) leaves the selection's highlight out; `width` caps the longest side (64 to 1920, default 1024) |
 | `map_heat` | A picture of the program's world map with its heat (PNG): `mode` `mods`, `conflicts`, `land` or `plugin` (with `plugin`), the whole world framed; answers the cell count and the most plugins one cell has |
+| `regions` | The load order's regions (name, map color, weather chances), paged; with `region` (id or name), that region and its ambient sounds with their chances, gains and distances |
+| `music` | A folder of the data's Music/ (`kind`: `explore` by default, `battle`, or a mod's), every track by data path, paged |
+| `sound_file` | A sound or a track by data path (`Sound/...` or `Music/...`), decoded: who supplies it, format, rate, channels, length, peak, loudness, and `peaks` buckets of its waveform |
+| `sound_records` | Sound records by id (`ids`, at most 100) with their file, gain and distances as OpenMW plays them, the ones not found named; `weather` adds the load order's weather sound settings |
 | `find_records` | Records by id or field value, as the Editor's searches find them: of one type (`tag`, such as `NPC_`) or across every type, `whole` for whole words. Each hit says its type, id and what matched |
 | `record_view` | One record (`id`, and `tag` when its id names more than one type) as the Editor shows it: the winning plugin, every plugin that has it, and a page of fields, each with its path, winning value and the value the queue gives it (`queued`, with its `source`), kind, whether it can be edited and its choices |
 | `pending_edits` | The Editor's queue as it stands: each record and its changed fields, and how many records and placed objects a patch would hold |

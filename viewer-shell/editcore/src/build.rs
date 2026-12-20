@@ -33,10 +33,11 @@ pub const DEFAULT_NAME: &str = "Wraithguard Patch.esp";
 pub const DESCRIPTION: &str = "Record patch built by Wraithguard Toolkit. Load last.";
 /// Fields that say which record this is (a merge may not take or type them).
 pub const IDENTITY: [&str; 4] = ["type", "id", "grid", "data.grid"];
-/// A reference's fields (what a change or a new reference may set), `id` aside.
-pub const REF_FIELDS: [&str; 20] = [
+/// A reference's fields (what a change or a new reference may set), `id` aside. Not `disabled` (a save's
+/// `ZNAM`, `places::REF_FIELDS`): a change keeps the winning version's as it is.
+pub const REF_FIELDS: [&str; 19] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction", "owner_faction_rank", "lock_level", "key", "trap",
-    "soul", "charge_left", "health_left", "object_count", "blocked", "temporary", "destination", "disabled",
+    "soul", "charge_left", "health_left", "object_count", "blocked", "temporary", "destination",
 ];
 const LUAL: &str = "ScriptConfigList";
 

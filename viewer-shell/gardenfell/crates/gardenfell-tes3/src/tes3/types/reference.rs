@@ -44,9 +44,9 @@ pub struct Reference {
     pub trap: Option<String>,
     pub soul: Option<String>,
     pub blocked: Option<u8>,
-    /// Patch 0035: `ZNAM`, the reference starts disabled. The Construction Set writes it (one byte, 0) for a reference
-    /// it marks "initially disabled", and both the CS and Morrowind.exe disable the reference when they read it; its
-    /// byte is not used.
+    /// Patch 0035: `ZNAM`, a save's disabled flag (one byte, 0) that a plugin can still carry; the Construction Set has no
+    /// control that sets it (Wraithguard `cs-ghidra/r41_cs.md` 2, corrected). Both the CS and Morrowind.exe disable the
+    /// reference when they read it; its byte is not used.
     pub disabled: bool,
     pub deleted: Option<bool>,
 }

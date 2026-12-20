@@ -15,6 +15,7 @@ mod http;
 mod prompts;
 mod qol;
 mod server;
+mod sounds;
 mod tasks;
 mod updates;
 mod write;

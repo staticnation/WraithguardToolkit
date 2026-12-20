@@ -184,6 +184,26 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
                     "state" => b.answer(id, true, r#"{"page":"tools","tool":"mcp","pages":["preview","tools"],"title":"Wraithguard - Tools"}"#),
                     // A picture: a PNG's header is all the server reads of it. A cell named "liar"
                     // says another size than its PNG has; "gif" sends something else.
+                    "world" => {
+                        let a = match args["cmd"].as_str().unwrap() {
+                            "regions_list" => json!([
+                                {"id": "WG Region", "name": "WG Region", "color": [10, 20, 30], "weather": [50, 50, 0, 0, 0, 0, 0, 0]},
+                                {"id": "wg_ash", "name": "Ashlands", "color": [90, 40, 10], "weather": [0, 0, 0, 0, 0, 0, 100, 0]}
+                            ]),
+                            "region_sounds" if args["args"]["region"] == "wg_ash" => {
+                                json!([{"sound": "ash wind", "file": "Fx/envrn/ashwind.wav", "gain": 0.5, "min": 100.0, "max": 2000.0, "chance": 10.0}])
+                            }
+                            "region_sounds" => json!([]),
+                            "music_list" => json!(["Music/Explore/a.mp3", "Music/Explore/b.mp3", "Music/Explore/c.mp3"]),
+                            "sound_info" => json!({"path": args["args"]["path"], "from": ["Data Files"], "container": "wav", "codec": "pcm",
+                                "bits": 16, "rate": 22050, "channels": 1, "seconds": 1.5, "peak": 0.9, "rms": 0.2,
+                                "peaks": [[-0.5, 0.5], [-0.9, 0.9], [-0.1, 0.1]]}),
+                            "sound_records" => json!([{"id": "WG_Rain", "sound": "wg_rain", "file": "Fx/envrn/rain.wav", "gain": 1.0, "min": 100.0, "max": 2000.0}]),
+                            "sound_fallbacks" => json!({"Weather_Rain_Rain_Loop_Sound_ID": "rain", "Weather_Thunderstorm_Thunder_Sound_ID_0": "thunder0"}),
+                            other => panic!("the window was asked {other}"),
+                        };
+                        b.answer(id, true, &a.to_string())
+                    }
                     "render" | "map" => {
                         let (w, h, png) = match args["cell"].as_str() {
                             Some("int:liar") => (99, 9, png_head(64, 48)),
@@ -225,6 +245,30 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
         assert!(body.contains(r#""isError":true"#), "{bad}: {body}");
     }
     assert_eq!(asked.lock().unwrap().len(), n, "a refused call never reached the window");
+    // The world's regions, music and sounds, through the window and paged here.
+    let body = call(&server.url, &auth, &sid, "regions", json!({"limit": 1})).await;
+    assert!(body.contains(r#""total":2"#) && body.contains(r#""next_offset":1"#) && body.contains("WG Region"), "{body}");
+    let body = call(&server.url, &auth, &sid, "regions", json!({"region": "ashlands"})).await;
+    assert!(body.contains("ash wind") && body.contains(r#""chance":10.0"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "regions", json!({"region": "nowhere"})).await;
+    assert!(body.contains(r#""isError":true"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "music", json!({"offset": 2})).await;
+    assert!(body.contains("c.mp3") && !body.contains("a.mp3") && body.contains(r#""total":3"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "sound_file", json!({"path": r"Sound\Fx\envrn\rain.wav", "peaks": 2})).await;
+    assert!(body.contains(r#""rate":22050"#) && body.contains("Sound/Fx/envrn/rain.wav") && !body.contains("-0.1"), "two peaks of three: {body}");
+    for bad in [json!({"path": "../../etc/passwd.wav"}), json!({"path": "Textures/a.dds"}), json!({"path": "C:/Sound/a.wav"})] {
+        let body = call(&server.url, &auth, &sid, "sound_file", bad.clone()).await;
+        assert!(body.contains(r#""isError":true"#), "{bad}: {body}");
+    }
+    let body = call(&server.url, &auth, &sid, "sound_records", json!({"ids": ["WG_Rain", "nope"], "weather": true})).await;
+    assert!(body.contains(r#""missing":["nope"]"#) && body.contains("Weather_Rain_Rain_Loop_Sound_ID"), "{body}");
+    let body = call(&server.url, &auth, &sid, "sound_records", json!({})).await;
+    assert!(body.contains(r#""isError":true"#), "{body}");
+    {
+        let a = asked.lock().unwrap();
+        assert!(a.iter().all(|(op, args)| op != "world" || args["cmd"] != "sound_info" || args["args"]["path"] == "Sound/Fx/envrn/rain.wav"), "only the checked path reached the window");
+        assert!(!a.iter().any(|(_, args)| args["args"]["path"].as_str().is_some_and(|p| p.contains(".."))));
+    }
     // Pictures: the structured answer, then the PNG as an image; a lying or foreign picture refused.
     let body = call(&server.url, &auth, &sid, "preview_render", json!({"cell": "0,0", "width": 800})).await;
     assert!(body.contains(r#""type":"image""#) && body.contains(r#""mimeType":"image/png""#) && body.contains(r#""width":64"#), "{body}");

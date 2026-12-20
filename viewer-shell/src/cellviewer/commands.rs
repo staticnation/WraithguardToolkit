@@ -1290,7 +1290,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             .map(|k| viewcore::refkey::key_text(&k))
             .unwrap_or_default();
         let row = refs.len();
-        // 8: the reference starts disabled (its ZNAM; the page hides it unless that is switched off).
+        // 8: the reference has ZNAM, a save's disabled flag (the page hides it, as Morrowind.exe, unless that is switched off).
         let mut flags = if r.disabled { 8u64 } else { 0 };
         let mut moved = 0.0;
         /* Wraithguard: for reviewing a cell's conflicts - how this reference relates to the

@@ -93,7 +93,7 @@ const CellWire={
       if(f&1) r.still=true;
       if(f&2) r.gc=1;
       if(f&4) r.door={pos:[x[13],x[14],x[15]], rot:[x[16],x[17],x[18]], cell:x[19]};
-      if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, the CS's "initially disabled" (cs-ghidra/r41_cs.md 4)
+      if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/r41_cs.md 2, corrected)
       return r;
     });
     d.models={};
@@ -306,8 +306,8 @@ const CellData={
     const r=(typeof WgEditor==='object' && rec)? WgEditor.overlay(rec) : rec;
     // Wraithguard: and as the running scripts leave it (73_wg_scripts.js).
     if(typeof WgScripts==='object' && WgScripts.on){ WgScripts.seedDisabled(r); return WgScripts.overlay(r); }
-    // Wraithguard: with no scripts running, an initially disabled reference is left out as the game leaves it, unless
-    // Preview > Scene > "Hide initially disabled" is off.
+    // Wraithguard: with no scripts running, a reference with ZNAM (a save's disabled flag) is left out as Morrowind.exe
+    // leaves it, unless Preview > Scene > "Hide ZNAM references" is off.
     return (r && r.refs && hideStartsDisabled() && r.refs.some(x=>x.startsDisabled))? Object.assign({}, r, {refs:r.refs.filter(x=>!x.startsDisabled)}) : r;
   },
 
@@ -346,8 +346,9 @@ const CellData={
      any of that has been asked for. */
 };
 
-/** Wraithguard: whether a reference the Construction Set marked initially disabled (its ZNAM) is left undrawn, as
- *  the game leaves it until a script enables it: Preview > Scene > "Hide initially disabled", on unless switched off. */
+/** Wraithguard: whether a reference with ZNAM (a save's disabled flag, which the Construction Set cannot set) is left
+ *  undrawn, as Morrowind.exe leaves it until a script enables it: Preview > Scene > "Hide ZNAM references", on unless
+ *  switched off. */
 function hideStartsDisabled(){
   const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_startdis') : null;
   return e? !!e.checked : true;

@@ -454,12 +454,6 @@
         "editable": true
        },
        {
-        "path": "disabled",
-        "value": null,
-        "kind": "bool",
-        "editable": true
-       },
-       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -644,12 +638,6 @@
        },
        {
         "path": "temporary",
-        "value": null,
-        "kind": "bool",
-        "editable": true
-       },
-       {
-        "path": "disabled",
         "value": null,
         "kind": "bool",
         "editable": true
@@ -1200,12 +1188,6 @@
         "editable": true
        },
        {
-        "path": "disabled",
-        "value": null,
-        "kind": "bool",
-        "editable": true
-       },
-       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -1341,12 +1323,6 @@
        {
         "path": "temporary",
         "value": true,
-        "kind": "bool",
-        "editable": true
-       },
-       {
-        "path": "disabled",
-        "value": null,
         "kind": "bool",
         "editable": true
        },
@@ -3826,12 +3802,6 @@
         "editable": true
        },
        {
-        "path": "disabled",
-        "value": null,
-        "kind": "bool",
-        "editable": true
-       },
-       {
         "path": "moved_cell",
         "value": null,
         "kind": "grid",
@@ -3965,12 +3935,6 @@
        },
        {
         "path": "temporary",
-        "value": null,
-        "kind": "bool",
-        "editable": true
-       },
-       {
-        "path": "disabled",
         "value": null,
         "kind": "bool",
         "editable": true

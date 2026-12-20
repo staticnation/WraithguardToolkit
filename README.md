@@ -153,9 +153,9 @@ see, never a plugin.
     distant objects half as far) **Land textures from earlier plugins** (off by default; the game draws its default land
     texture where a plugin painted land with no land texture record of its own),
     **Smooth animation changes (OpenMW)** (on by default; off, an actor snaps to a new animation as
-    Morrowind.exe does) and **Hide initially disabled** (on by default: a reference the
-    Construction Set marked initially disabled is not drawn until a script enables it, as in
-    the game).
+    Morrowind.exe does) and **Hide ZNAM references (a save's disabled flag)** (on by default: a
+    reference that carries ZNAM, which the Construction Set cannot set, is not drawn until a script enables it,
+    as Morrowind.exe starts it disabled; OpenMW stops reading the cell's references at it).
   - **Water**, and **Effects**: MGE XE's water (with **Shore foam**, on by default: the surf
     where the water is shallow; off, the caustics stay), ambient occlusion, bloom, depth of field,
     shadows and rain ripples.
@@ -710,7 +710,8 @@ The program can serve it too, with no separate server to start: the Tools page's
 serves the setup the Setup page has on this machine only, read-only unless you tick its write switch,
 and copies the line to paste into Claude Code (`claude mcp add --transport http ...`) with its token.
 Served that way, Claude can also see which page the program shows and open a page, a tool, a cell or a
-record there, and look at the Cell Preview and the world map's heat as pictures.
+record there, look at the Cell Preview and the world map's heat as pictures, and read the regions,
+music and sounds as the Preview plays them.
 A build with the `http` feature can also serve it over HTTP on this machine only (`--http 8765`),
 with a token, so several sessions share one warm server; it is read-only there unless
 `--allow-write`.

@@ -478,7 +478,12 @@ the program, a hidden window and loopback live control. The plan, a patch per st
 4. **Pictures (G-23, done).** The Cell Preview and the map's heat modes read back from the page's
    own canvases as PNG (`preview_render`, `map_heat`), through the bridge, checked by the server
    (a PNG of the size the window said) and answered as images.
-5. **Sounds, music and regions** from `viewcore`, which need no window: in the binary too.
+5. **Sounds, music and regions (G-24, done)**: `regions`, `music`, `sound_file` and
+   `sound_records`, answered by the program's own commands (`commands/sound.rs`, over the world
+   `viewcore` loaded) through the bridge, so there is one copy of how OpenMW plays a sound. The
+   standalone server refuses them: linking `viewcore` into it would bring the viewer's engine
+   (Lua, SQLite, physics, the decoders) into a binary that was kept free of it (`imgcore` was
+   split out for that). Static's call if the binary should have them too.
 6. **The Editor's rest:** Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run, then
    the token: it starts OpenMW), script flowcharts and the Lua scan.
 7. **Program state:** profiles and settings read, and changed after a dry run and its token.
@@ -491,8 +496,9 @@ desk (Xvfb on Linux), and how the steps are tested in the cloud.
 What the program shows or does that no tool, resource or prompt reaches, by page, to plan the
 next phases from (Static: Claude should drive the program and read all its data):
 
-- **Cell Preview:** sounds, music and regions (`sound_*`, `region_sounds`). (The 3D cell and the
-  map's heat modes are `preview_render` and `map_heat`, G-23, from the program's own server.)
+- **Cell Preview:** nothing left from the program's own server. (The 3D cell and the map's heat
+  modes are `preview_render` and `map_heat`, G-23; sounds, music and regions are `regions`,
+  `music`, `sound_file` and `sound_records`, G-24.)
 - **Load order:** the export's data= options for a MOMW plan (`sort_data_paths` and `disabled_data`
   are refused there). (The rule maker's warning rules are `append_warning_rule`; the export's other
   options are `apply_sort`'s, G-15; MOMW's online rule and list updates are `update_rules`,

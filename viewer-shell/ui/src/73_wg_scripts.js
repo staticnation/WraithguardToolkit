@@ -2064,8 +2064,8 @@ const WgScripts={
 
   /* ---- what the scene shows ------------------------------------------------------------ */
 
-  /** A cell's initially disabled references (their ZNAM) start disabled, once each: GetDisabled says 1 and Enable
-   *  shows them, as in the game. Not when Preview > Scene > "Hide initially disabled" is off. */
+  /** A cell's references with ZNAM (a save's disabled flag) start disabled, once each: GetDisabled says 1 and Enable
+   *  shows them, as in Morrowind.exe. Not when Preview > Scene > "Hide ZNAM references" is off. */
   seedDisabled(rec){
     if(!rec || !rec.refs || (typeof hideStartsDisabled==='function' && !hideStartsDisabled())) return;
     for(const r of rec.refs) if(r.startsDisabled && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }

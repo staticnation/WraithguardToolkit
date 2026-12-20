@@ -75,6 +75,16 @@ Ranked by how much code or doc rests on the answer. Rows 1-4 settle a DECISIONS.
     - Ask: how the game sums a body's burden and its capacity (the encumbrance object at actor+0x2cc, fEncumbranceStrMult).
       Anchors: `r9.md` 1. Changes: `ui/src/71_wg_walk.js`. Effort: small.
 12. **Verify's game settings** (TODO, The Editor): timing only, see section 3.
+13. **ZNAM: who sets a reference's flag 0x800** (added 2026-12-20; `r41_cs.md` 2, correction). Two checks:
+    - Ask: does anything in the CS call 0x547bb0 (`setFlag_bit11`, MWSE IDA) other than the loader 0x5369f0, and is
+      any caller reached from a dialog (the reference dialog `ReferenceData::DialogProc` 0x41ef80 first)? None means
+      the CS cannot set `ZNAM` and the plugins that carry one got it another way.
+    - Ask: does Morrowind.exe's reference loader 0x4de380 (case `ZNAM`, 0x4eee10) run for plugins as well as saves,
+      or only on a save's path? If only for saves, a plugin's `ZNAM` is not read by the game and the Preview's
+      "Hide ZNAM references" (on by default) should be off by default.
+    - Anchors: `r41_cs.md` 2, MWSE's IDA database (0x547bb0 `setFlag_bit11`, enum value 0x800 `RecordFlags_Disabled`; not yet in `r47_mwse_ida.md`), `r13.md` (the readers clear
+      the flag first). Changes: `ui/src/17_cell.js` `hideStartsDisabled`, `ui/src/02_body.html` `#p_startdis`'s
+      default, `editcore/src/verify.rs` `save_flag`'s wording. Effort: small.
 
 ## 2. Code that copies the CS or the game with no note behind it
 

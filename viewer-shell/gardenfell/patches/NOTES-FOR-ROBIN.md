@@ -666,10 +666,14 @@ Gamebryo) keep the ordinary rule. The page does the sorting.
 
 ## 0035 tes3: a reference's ZNAM, initially disabled
 
-The Construction Set writes a one-byte ZNAM (value 0) in a reference it marks "initially disabled", after TNAM and
-before DATA or DELE. Its own loader and Morrowind.exe's both disable the reference when they meet the tag (the byte
-is read and not used). The reader refused it as unexpected, so a cell the CS saved with such a reference failed to
-load. It is now `Reference::disabled`, read and written back in the CS's place.
+ZNAM is a one-byte (value 0) subrecord of a reference, after TNAM and before DATA or DELE. The Construction Set's
+writer puts it out when the reference's flag 0x800 is set, and its loader and Morrowind.exe's both disable the
+reference when they meet the tag (the byte is read and not used). The reader refused it as unexpected, so a cell with
+such a reference failed to load. It is now `Reference::disabled`, read and written back in the CS's place.
+
+Corrected 2026-12-20: this note first called ZNAM the Construction Set's "initially disabled". No CS control is known
+to set flag 0x800; ZNAM is a save's disabled flag (G7, tes3's maintainer: ".ess only"), which a plugin can still carry,
+so the read stays. OpenMW's reader does not know it and stops reading the cell's references there.
 
 ## 0036 tes3: a cell reference says it starts disabled
 

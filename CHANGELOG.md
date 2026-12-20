@@ -137,6 +137,15 @@
 
 ### Added
 
+- **Claude hears what the world plays** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN merge-back step 5). Four more
+  tools for the server the program hosts, answered by the same commands the Preview plays from: `regions` (each
+  region's name, map color and weather chances, or one region and the ambient sounds it plays, with their chances),
+  `music` (a Music/ folder's tracks as OpenMW's playlists find them), `sound_file` (a sound or a track decoded: who
+  supplies it, its format, length, peak and loudness, its waveform if asked) and `sound_records` (Sound records with
+  the gain and distances OpenMW plays them at, and the load order's weather sound settings). A sound's path must be a
+  data path under Sound/ or Music/ before the window sees it; lists are paged. The standalone server lists them and
+  refuses, since the world they read is the one the program has loaded. 74 tools.
+
 - **Claude sees the Cell Preview and the world map's heat** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN
   merge-back step 4). Two more tools for the server the program hosts: `preview_render` (the 3D view as the Preview
   draws it, of the cell open or one named first, without the selection's highlight unless asked) and `map_heat` (the
@@ -402,20 +411,30 @@
   record dialog's) does the same through `editDuplicate`, and then also moves the uses to the copy (Search &
   Replace), which the CS does not; the old record stays in both. Nothing changed.
 
-- **Fixed: a plugin with an initially disabled reference could not be opened in the Editor, and now shows and keeps
-  the mark** (`cs-ghidra/r41_cs.md` 2, 4). The Construction Set writes a reference it marks "initially disabled" with
-  a one-byte `ZNAM` (0) after its `TNAM` and before its `DATA` or `DELE`; the CS and the game take the subrecord's
-  presence as the whole signal. greatness7's `tes3`, which `editcore` reads with, did not know the tag, so a strict
-  read refused the cell (`Unexpected Tag: REFR::ZNAM`) and with it the plugin, and a lenient one dropped the mark.
-  The Preview never had the problem: `gardenfell-g7` hands such a cell to Gardenfell's own reader (patches 0035,
-  0036). The fix is in our `tes3` fork (`Reference::disabled`, read from `ZNAM` and written back in the CS's place;
-  `tes3-znam.patch`, to offer upstream), so every crate that reads through the fork keeps the mark, merges included.
-  The Editor's Cell View greys an initially disabled reference and says "(disabled)" by its id (`editor_cell_refs`
-  carries it as a flags column: rows `sssdddssu`), and the reference dialog has an "Initially disabled" checkbox
-  (`places::REF_FIELDS` and `REF_KINDS`, and `build::REF_FIELDS`, gain `disabled` after `temporary`: 20 fields). An
-  edit that writes only some of a cell's references keeps the mark on each. Test `editcore/tests/disabled_refs.rs`
-  (byte-identical write-back, a partial edit, clearing the mark, a deleted reference), `cells_dom.test.js`;
-  `tests/fixtures/place_cases.json` and `link_cases.json` list the new field.
+- **Fixed: a plugin with a reference that has `ZNAM` could not be opened in the Editor, and now opens and keeps it
+  as it is** (`cs-ghidra/r41_cs.md` 2, corrected). `ZNAM` is a one-byte (0) subrecord after a reference's `TNAM` and
+  before its `DATA` or `DELE`, and both the Construction Set and Morrowind.exe disable the reference when they read it.
+  It is a save's disabled flag: no CS control is known to set it (UESP: "may only be possible via scripting"), and
+  greatness7, `tes3`'s maintainer, calls it .ess only. A plugin can still carry one. `tes3`, which `editcore` reads
+  with, did not know the tag, so a strict read refused the cell (`Unexpected Tag: REFR::ZNAM`) and with it the plugin,
+  and a lenient one dropped it. The Preview never had the problem: `gardenfell-g7` hands such a cell to Gardenfell's
+  own reader (patches 0035, 0036). The fix is in our `tes3` fork (`Reference::disabled`, read from `ZNAM` and written
+  back in the CS's place), so every crate that reads through the fork keeps the byte, merges included. Neither the
+  Editor nor the MCP can set or clear it (`places::REF_FIELDS`, `REF_KINDS` and `build::REF_FIELDS` have 19 fields,
+  without `disabled`; a change keeps the winning version's, and Make a copy as… places the copy's references
+  without it). The Cell View greys such a reference and says "(ZNAM)" by its id, with a hint that it is a save's
+  disabled flag (`editor_cell_refs` carries it as a flags column: rows `sssdddssu`). Verify warns of each reference the patch writes back with one: Morrowind.exe starts it disabled, and
+  OpenMW's reader does not know the tag and stops reading the cell's references there (`verify::save_flag`). Tests
+  `editcore/tests/disabled_refs.rs` (byte-identical write-back, a partial edit, a deleted reference), `verify.rs`
+  `a_save_flag_on_a_reference_is_warned_of`, `cells_dom.test.js`.
+- **Corrected: `ZNAM` is a save's disabled flag, not the Construction Set's "initially disabled"** (5.0.9's
+  "Initially disabled references are left out" and "A cell the Construction Set saved with an "initially disabled"
+  reference loads", below; `cs-ghidra/r41_cs.md` 2). Both said the CS marks a reference initially disabled with
+  `ZNAM`; no CS control is known to set it. What they did stands: the Preview still leaves such a reference out, as
+  Morrowind.exe starts it disabled, and Gardenfell still reads and keeps it. Preview > Scene's switch is now **Hide
+  ZNAM references (a save's disabled flag)** (the profile key stays `hide_initially_disabled`). The `tes3` fork keeps
+  its read and write; the proposal to offer it upstream (`tes3-znam-for-g7.md`) is withdrawn, since `tes3` is meant
+  for plugins, not saves.
 
 - **A record dragged from the Object Window can be dropped on an edit dialog's list, as in the Construction Set**
   (`r42_cs.md` 1, drag; `50_wg_editor_record.js` `dropList`, `dropOnList`; `51_wg_editor_ui.js` `fieldAt`). The CS

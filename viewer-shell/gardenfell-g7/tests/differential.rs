@@ -97,8 +97,8 @@ fn g7_and_the_conversion_type_every_record_as_robins_reader_does() {
     assert_eq!(bad, 0, "\n{report}");
 }
 
-/// A cell with an initially disabled reference (`ZNAM`, Gardenfell patch 0035): G7's reader refuses the tag, so the
-/// conversion hands the cell to Robin's reader, which keeps the state.
+/// A cell with a reference that has `ZNAM` (a save's disabled flag a plugin can still carry, Gardenfell patch 0035):
+/// G7's reader refuses the tag, so the conversion hands the cell to Robin's reader, which keeps the byte.
 #[test]
 fn a_cell_with_an_initially_disabled_reference_is_typed_and_keeps_it() {
     let sub = |out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]| {
@@ -126,6 +126,6 @@ fn a_cell_with_an_initially_disabled_reference_is_typed_and_keeps_it() {
     let ours = gardenfell_g7::records::type_record(&recs[0]).expect("typed").expect("a cell");
     let Object::Cell(c) = ours else { panic!("not a cell") };
     let r = c.references.iter().find(|r| r.id == "crate_01").expect("the reference");
-    assert!(r.disabled, "ZNAM: initially disabled");
+    assert!(r.disabled, "ZNAM: starts disabled");
     assert_eq!(r.translation, [1.0, 2.0, 3.0]);
 }

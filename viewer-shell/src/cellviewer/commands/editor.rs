@@ -414,7 +414,7 @@ pub(super) fn editor_ref_names(keys: Vec<String>, state: State) -> Result<tauri:
 /// The Cell View's object list for one cell (`x,y`, or `int:<name>`) - every reference not
 /// deleted, sorted by id - as bytes (`WGTB`): `meta` (`ss`: name, refCell, one row),
 /// `plugins` (`s`) and `rows` (`sssdddssu`: key, id, tag, x, y, z, plugin, owner, flags; the
-/// position to a tenth; flags bit 0: the reference starts disabled, its `ZNAM`). `key` is the viewport's reference key, `plugin` the file whose version of it
+/// position to a tenth; flags bit 0: the reference has `ZNAM`, a save's disabled flag). `key` is the viewport's reference key, `plugin` the file whose version of it
 /// wins.
 /// The JSON command of the same list was retired 2026-11-17 (Static): the bytes are the one way.
 #[tauri::command(async)]
@@ -438,7 +438,7 @@ pub(super) struct RefRow {
     pub(super) pos: [f32; 3],
     pub(super) plugin: String,
     pub(super) owner: String,
-    /// The Construction Set's "initially disabled" (its `ZNAM`, `cs-ghidra/r41_cs.md` 2).
+    /// Its `ZNAM`: a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/r41_cs.md` 2, corrected).
     pub(super) disabled: bool,
 }
 

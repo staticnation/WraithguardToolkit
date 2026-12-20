@@ -363,6 +363,24 @@ pub fn scale_outside(cell: &str, at: &str, scale: Option<f64>) -> Option<Value> 
     ))
 }
 
+/// A plugin's reference that carries `ZNAM`: a save's disabled flag, not something the Construction Set sets
+/// (`cs-ghidra/r41_cs.md` 2, corrected; the tes3 library reads it from plugins only so the cell is not refused).
+/// Morrowind.exe starts the reference disabled; OpenMW's reader does not know the subrecord and stops reading the
+/// cell's references there. The patch writes it back as it is, so it is said here. `None` when it has none.
+pub fn save_flag(cell: &str, at: &str, reference: &Value) -> Option<Value> {
+    if !reference.get("disabled").is_some_and(truthy) {
+        return None;
+    }
+    Some(finding(
+        "warning",
+        "Reference",
+        "CELL",
+        cell,
+        at,
+        "has ZNAM, a save's disabled flag the Construction Set cannot set: Morrowind.exe starts it disabled, and OpenMW stops reading this cell's references here".into(),
+    ))
+}
+
 /// A LAND record that does not hold heights, where an earlier plugin's does: the game reads
 /// a square's heights, normals and colors from the last record alone and only where that
 /// record's own flags say it has them, so the square gets none (flat at -2048) though the
@@ -1871,6 +1889,12 @@ impl Editor {
             {
                 findings.push(w);
             }
+            // A save's disabled flag the patch writes back with the reference.
+            if let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None)
+                && let Some(w) = save_flag(&edit.cell, &format!("{}#{}", edit.origin, edit.refr_index), &found.reference)
+            {
+                findings.push(w);
+            }
             // A deletion sticks (`ordercore::refs`): the patch's record edits a hidden object.
             if !edit.changes.get(&"deleted".to_string()).is_some_and(truthy)
                 && let Some(found) = self.session.find_ref(&edit.cell, &edit.origin, edit.refr_index, None)
@@ -2628,6 +2652,15 @@ mod land_scale_tests {
         assert!(str_of(&high["message"]).contains("clamp it to 2 on load"), "{high}");
         let low = scale_outside("(1, 1)", "A.esm#5", Some(0.25)).unwrap();
         assert!(str_of(&low["message"]).contains("clamp it to 0.5 on load"), "{low}");
+    }
+
+    #[test]
+    fn a_save_flag_on_a_reference_is_warned_of() {
+        assert!(save_flag("Hall", "A.esp#2", &json!({"id": "ghost"})).is_none());
+        assert!(save_flag("Hall", "A.esp#2", &json!({"id": "ghost", "disabled": false})).is_none());
+        let w = save_flag("Hall", "A.esp#2", &json!({"id": "ghost", "disabled": true})).unwrap();
+        assert_eq!((w["level"].as_str(), w["id"].as_str(), w["path"].as_str()), (Some("warning"), Some("Hall"), Some("A.esp#2")), "{w}");
+        assert!(str_of(&w["message"]).contains("a save's disabled flag") && str_of(&w["message"]).contains("OpenMW"), "{w}");
     }
 
     #[test]

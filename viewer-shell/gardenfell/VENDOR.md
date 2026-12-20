@@ -303,13 +303,16 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   other value (Grouped, 64) leave the ordinary rule. `sort_rules`, with the test
   `the_nearest_off_or_subsort_node_rules_its_subtree`. The page sorts by them (Wraithguard's side). Static
   approved this vendored change on 2026-12-07.
-- `patches/0035-reference-znam-initially-disabled.patch`: a reference's ZNAM, the Construction Set's "initially
-  disabled" (one byte, 0), is read into `Reference::disabled` and written back where the CS puts it, after TNAM and
-  before DATA or DELE; both the CS and Morrowind.exe disable the reference when they read it (Wraithguard
-  `cs-ghidra/r41_cs.md` 4). It was refused as unexpected, so a cell holding one failed to load. Static approved it
-  (2026-12-14). Test: `an_initially_disabled_reference_round_trips`.
+- `patches/0035-reference-znam-initially-disabled.patch`: a reference's ZNAM (one byte, 0) is read into
+  `Reference::disabled` and written back where the CS puts it, after TNAM and before DATA or DELE; both the CS and
+  Morrowind.exe disable the reference when they read it (Wraithguard `cs-ghidra/r41_cs.md` 2). It was refused as
+  unexpected, so a cell holding one failed to load. Static approved it (2026-12-14). Test:
+  `an_initially_disabled_reference_round_trips`. Corrected 2026-12-20: ZNAM is a save's disabled flag, not a
+  Construction Set "initially disabled" setting (no CS control sets it; G7, tes3's maintainer, calls it .ess only);
+  the patch's name and test keep the old words, its doc comment says so now. A plugin can still carry one, so the
+  read stays.
 - `patches/0036-cellref-disabled.patch`: `CellRef::disabled`, from the reference's ZNAM (patch 0035), so the world's
-  reference says it starts disabled and a viewer can leave it undrawn as the game does. Static approved it
+  reference says it starts disabled and a viewer can leave it undrawn as Morrowind.exe does. Static approved it
   (2026-12-14).
 - `patches/0037-ltex-same-plugin-only.patch`: a LAND's VTEX matches only the LTEX of the plugin that wrote it, as
   Morrowind.exe does (it clears every LTEX's index after each plugin; OpenMW the same), and an index the plugin has no
@@ -597,7 +600,7 @@ aea4d6d4364e6ebb41a0862fab8d6f149eea75e7885c5f53155ccf72e9b1a29c  ./crates/garde
 7eb758e6d055491317481637242525c952eaca88e65c71fa5c159fb4aa50992c  ./crates/gardenfell-tes3/src/tes3/types/pathgrid.rs
 101862b10949ce7aac8777a7b6f1be6cc71b3d8505a81fb404881127f7b3212c  ./crates/gardenfell-tes3/src/tes3/types/probe.rs
 ee926edc7572d8139b6128e6921cc19002fe66e3ff0e5c1eab9be2cb6887dd4c  ./crates/gardenfell-tes3/src/tes3/types/race.rs
-5f308ff3e3f4ed79f31c3c40e5121606656489a64d016eccf3045fd162a863b2  ./crates/gardenfell-tes3/src/tes3/types/reference.rs
+685101c0e6dc893e3ec077a16a9faaa185ccb81f9bc2fb2b3ab26a589a2ba7bb  ./crates/gardenfell-tes3/src/tes3/types/reference.rs
 3e4b386231f16bf17469e8483548438d37a3b3d572564016378e44f0fcd1574a  ./crates/gardenfell-tes3/src/tes3/types/region.rs
 ae648594a2ad5aef88275e81ebaed541b180595ae56939a7f6f7aa2cf2b08395  ./crates/gardenfell-tes3/src/tes3/types/repairitem.rs
 aac1d762a89d3dfa9c1949fc0ec0540372eddc6a430e424bd85588bf0683f77c  ./crates/gardenfell-tes3/src/tes3/types/script.rs

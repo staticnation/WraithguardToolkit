@@ -1,8 +1,10 @@
-//! Initially disabled references (`ZNAM`, `cs-ghidra/r41_cs.md` 2): the Construction Set writes
-//! one byte, 0, after the reference's `TNAM` and before its `DATA` or `DELE`, and both the CS
-//! and the game read the subrecord's presence as "starts disabled". Our tes3 fork reads it into
-//! the reference's `disabled` (`true`) and writes it back there; before that, a strict read
-//! refused the cell, and with it the plugin.
+//! References with `ZNAM` (`cs-ghidra/r41_cs.md` 2, corrected): a save's disabled flag, one byte,
+//! 0, after the reference's `TNAM` and before its `DATA` or `DELE`. The Construction Set has no
+//! control that sets it, but a plugin can carry one, and both the CS and the game read the
+//! subrecord's presence as "starts disabled". Our tes3 fork reads it into the reference's
+//! `disabled` (`true`) and writes it back there; before that, a strict read refused the cell, and
+//! with it the plugin. The Editor and the MCP cannot set it (`places::REF_FIELDS`); the raw
+//! record round trip below can, as any record's JSON can.
 
 use editcore::plugin;
 
@@ -29,7 +31,7 @@ fn reference(index: u32, id: &str, disabled: bool) -> Vec<u8> {
     b
 }
 
-/// An interior `Hall` with three references, the second initially disabled.
+/// An interior `Hall` with three references, the second with `ZNAM`.
 fn hall(disabled: bool) -> Vec<u8> {
     let mut body = sub(b"NAME", b"Hall\0");
     body.extend(sub(b"DATA", &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
@@ -82,7 +84,7 @@ fn refs(v: &serde_json::Value) -> Vec<(String, bool)> {
 }
 
 #[test]
-fn an_initially_disabled_reference_reads_writes_back_and_survives_an_edit() {
+fn a_reference_with_znam_reads_writes_back_and_survives_an_edit() {
     // Strict reading (the default) no longer refuses the cell, or the plugin.
     assert!(!plugin::lenient());
     let bytes = hall(true);
@@ -112,13 +114,13 @@ fn an_initially_disabled_reference_reads_writes_back_and_survives_an_edit() {
         assert_eq!(refs(&back[0]), [(keep.to_string(), want)]);
     }
 
-    // Unmarked, it is written with none: clearing the mark enables the reference.
+    // Unmarked (only the record's JSON can do it), it is written with none.
     let mut clear = v[0].clone();
     clear["references"][1]["disabled"] = serde_json::Value::Bool(false);
     let b = plugin::records_bytes(&serde_json::Value::Array(vec![clear]).to_string()).unwrap();
     assert_eq!(b, hall(false));
 
-    // A deleted disabled reference: ZNAM before its DELE, as the CS writes it.
+    // A deleted reference with it: ZNAM before its DELE, as the CS writes it.
     let mut gone = v[0].clone();
     gone["references"][1]["deleted"] = serde_json::Value::Bool(true);
     let b = plugin::records_bytes(&serde_json::Value::Array(vec![gone]).to_string()).unwrap();

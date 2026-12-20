@@ -182,7 +182,7 @@ function listAssets(){
 
 /** One cell's references for the Cell View, `{name, refCell, plugins, rows:[[key, id, tag,
  *  [x, y, z], plugin, owner, disabled]...]}` (`editor_cell_refs_bytes`); `disabled`: the
- *  reference starts disabled (its ZNAM, the Construction Set's "Initially Disabled"). */
+ *  reference has ZNAM (a save's disabled flag; the Construction Set cannot set it). */
 function listCellRefs(cell){
   return listBytes('references of '+cell, 'editor_cell_refs_bytes', {cell},
     t=>({name:t.meta[0][0], refCell:t.meta[0][1], plugins:t.plugins.map(p=>p[0]),

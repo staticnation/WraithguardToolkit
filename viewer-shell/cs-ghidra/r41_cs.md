@@ -27,6 +27,15 @@ Reference block (WriteCellReferenceBlock 0x5386e0, high): FRMR, NAME, UNAM (if f
 
 ## 2. Initially disabled references (item 4). High.
 
+> **Correction (2026-12-20).** The reading below holds (the writer, both loaders, presence as the whole signal), but
+> its name was wrong: nothing here shows a Construction Set control that sets flag 0x800, and calling `ZNAM` the CS's
+> "initially disabled" went beyond the note. MWSE's IDA names 0x800 `RecordFlags_Disabled`; the reference dialog
+> (`ReferenceData::DialogProc` 0x41ef80) has no such box that anyone has found; UESP says it "may only be possible via
+> scripting"; greatness7 (`tes3`'s maintainer) calls `ZNAM` .ess only, a save's disabled flag. OpenMW's `CellRef`
+> loader has no `ZNAM` case: it ends the reference before `DATA`, and `Cell::getNextRef` then stops reading the
+> cell's references. So Wraithguard reads and keeps `ZNAM`, never sets it, and Verify warns of it. Two checks are
+> open: `PLAN.md` section 1, row 13. Section 5 item 1's "Fix" is done as reading and keeping only.
+
 - Disabled is stored only as the subrecord ZNAM inside the reference block, not in any header: references have no record header, they are subrecords of the CELL.
 - CS writer (0x538d15, bytes read): when form flag 0x800 is set it writes ZNAM with 1 byte whose value is 0 (the byte is explicitly cleared). Placement: after the trap/key block (TNAM) and before DATA/DELE.
 - CS loader 0x5369f0: a ZNAM chunk calls SetReferenceDisabledFlag(ref, true) (0x547bb0) and reads the single byte into a scratch variable that is not used.

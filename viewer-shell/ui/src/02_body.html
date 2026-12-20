@@ -246,8 +246,8 @@
               <!-- Wraithguard: OpenMW's animation blending (78_wg_animblend.js); the game snaps. On by default. -->
               <div class="row"><label title="An actor's change of animation eased over a moment, as OpenMW does. Off: it snaps to the new group at once, as Morrowind.exe does.">Smooth animation changes (OpenMW)</label><div class="ctl">
                 <label class="sw"><input type="checkbox" id="p_animblend" checked><span class="tr"></span></label></div></div>
-              <!-- Wraithguard: initially disabled references (their ZNAM; 17_cell.js `live`). On by default, as the game. -->
-              <div class="row"><label title="A reference the Construction Set marked initially disabled is not drawn until a script enables it, as in the game. Off: drawn like any other.">Hide initially disabled</label><div class="ctl">
+              <!-- Wraithguard: references with ZNAM, a save's disabled flag (17_cell.js `live`). On by default, as Morrowind.exe. -->
+              <div class="row"><label title="A reference that carries ZNAM, a save's disabled flag the Construction Set cannot set, is not drawn until a script enables it, as Morrowind.exe starts it disabled (OpenMW stops reading the cell's references at it). Off: drawn like any other.">Hide ZNAM references (a save's disabled flag)</label><div class="ctl">
                 <label class="sw"><input type="checkbox" id="p_startdis" checked><span class="tr"></span></label></div></div>
               <!-- Wraithguard: one switch for a weak GPU (26_water.js, 06_gl.js LIGHT_REFL_MIN). Off by default. -->
               <div class="row"><label data-tx="preview.light_gpu" data-txt="preview.light_gpu_title" title="For a weak or built-in GPU: the water's reflection at a quarter of the screen and without small objects, 2x multisampling instead of 4x, and distant objects half as far. The rest of the picture is unchanged.">Light GPU</label><div class="ctl">

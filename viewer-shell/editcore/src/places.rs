@@ -25,7 +25,7 @@ use crate::session::{Found, FoundRef};
 /// What each changeable field of a reference holds, in the order the dialog shows them:
 /// `vec3` three numbers (rotation in radians), `grid` an exterior's `[x, y]`, `door` a
 /// teleport door's destination `{translation, rotation, cell}`.
-pub const REF_KINDS: [(&str, &str); 20] = [
+pub const REF_KINDS: [(&str, &str); 19] = [
     ("translation", "vec3"),
     ("rotation", "vec3"),
     ("scale", "float"),
@@ -43,17 +43,17 @@ pub const REF_KINDS: [(&str, &str); 20] = [
     ("object_count", "int"),
     ("blocked", "int"),
     ("temporary", "bool"),
-    // The Construction Set's "Initially Disabled" (`ZNAM`, `plugin::DISABLED`).
-    ("disabled", "bool"),
     ("moved_cell", "grid"),
     ("destination", "door"),
 ];
 
-/// The fields of a reference the patch may change (`refedit.REF_FIELDS`).
-pub const REF_FIELDS: [&str; 20] = [
+/// The fields of a reference the patch may change (`refedit.REF_FIELDS`). A reference's `disabled` (its
+/// `ZNAM`) is not one: that is a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/r41_cs.md`
+/// 2, corrected); a plugin that has one keeps it as it is, and Verify warns of it.
+pub const REF_FIELDS: [&str; 19] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction",
     "owner_faction_rank", "lock_level", "key", "trap", "soul", "charge_left", "health_left", "object_count", "blocked",
-    "temporary", "destination", "disabled",
+    "temporary", "destination",
 ];
 
 /// An exterior cell's side, in units.

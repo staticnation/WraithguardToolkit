@@ -31,7 +31,7 @@ Object.assign(WgEditor, {
   REF_LABELS:{translation:'Position', rotation:'Rotation (°)', scale:'Scale', deleted:'Deleted',
     owner:'Owner', owner_global:'Global variable', owner_faction:'Faction', owner_faction_rank:'Faction rank',
     lock_level:'Lock level', key:'Key', trap:'Trap', soul:'Soul', charge_left:'Charge', health_left:'Health',
-    object_count:'Count', blocked:'Blocked', temporary:'Temporary', disabled:'Initially disabled', moved_cell:'Moved to cell', destination:'Door to'},
+    object_count:'Count', blocked:'Blocked', temporary:'Temporary', moved_cell:'Moved to cell', destination:'Door to'},
 
   /** Whether an engine answer is about the reference the dialog is on now. */
   refIsCurrent(v){

@@ -264,8 +264,8 @@ are done and marked so.)
 - **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
   virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
   what the GUI has open (the page, tool, cell and setup are `gui_state` and `gui_navigate`, G-22): the profiles and
-  settings (step 7), and of the Preview (the cell and the map's heat are `preview_render` and `map_heat`, G-23)
-  sounds, music and regions (`sound_*`, `region_sounds`). Plan it from that list; the writes
+  settings (step 7); the Preview is reached (`preview_render`, `map_heat`, G-23; sounds, music and regions, G-24, from
+  the program's own server only: whether the standalone server should link `viewcore` for them is Static's call) (`sound_*`, `region_sounds`). Plan it from that list; the writes
   keep the dry run and token.
 - **The Editor's links the server still lacks:** Test in OpenMW, script flowcharts and the Lua scan, and in Verify the
   sound decoding and the original engine's archive-date notes (they need `viewcore`, which the server does not link;

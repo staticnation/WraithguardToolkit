@@ -23,8 +23,9 @@ use tes3::esp::{self as g7, TES3Object};
 
 /// The engine's record hook: G7's crate types the record, this converts it.
 pub fn type_record(rec: &RawRecord) -> Result<Option<gf::Object>, String> {
-    // A cell with an initially disabled reference (`ZNAM`): G7's reader refuses the tag, so Robin's types it, which keeps
-    // the state (Gardenfell patch 0035; the Construction Set and the game both read it: cs-ghidra/r41_cs.md 4).
+    // A cell with a reference that has `ZNAM` (a save's disabled flag; the Construction Set cannot set it, but a plugin can
+    // carry one): G7's reader refuses the tag, as G7 meant it for plugins, so Robin's types it, which keeps the byte
+    // (Gardenfell patch 0035; cs-ghidra/r41_cs.md 2, corrected).
     if !covered(&rec.tag) || (&rec.tag == b"CELL" && rec.subs.iter().any(|s| &s.tag == b"ZNAM")) {
         return gf::Object::from_raw(rec).map_err(|e| e.to_string());
     }
