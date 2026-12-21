@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- **A fighter in the Preview picks its potion as the game does** (`92_wg_combat.js`, `73_wg_scripts.js`,
+  `cs-ghidra/r50_stealth.md`; read in Morrowind.exe). One best runs through the whole potion choice, so the dearest potion
+  any step finds is drunk (the Preview stopped at the first step that found one), a potion of value 0 never is, the
+  situational buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility by what the fighter is doing) are asked for, and
+  the 3-second pulse asks for potions before spells.
+- **Sneaking and hiding work against the Preview's actors** (`77_wg_ai.js`, `73_wg_scripts.js`, `06_gl.js`, `commands.rs`,
+  `cs-ghidra/r50_stealth.md`; read in Morrowind.exe). The game's sneak roll is in: an actor's look at the player and the
+  sight test of an attack or killing now weigh the player's Sneak, Agility, Luck, fatigue, boots, distance, Chameleon and
+  Invisibility against the observer's Sneak, Agility, Luck, Blind, fatigue and facing, with the load order's `fSneak*`
+  settings; an arrest walk to a hidden player rolls too, and an actor no longer picks a target it cannot attack. Ctrl in
+  the walking body sneaks, and the Scripts panel's "Player stealth" sets the numbers. Not sneaking and not hidden, every
+  look is noticed as before. A player more than fFallDamageDistanceMin above any floor cannot be reached.
 - **Code Patch fix 40's fist damage is confirmed against the patched exe** (`cs-ghidra/r48_combat_stats.md`, `r40_mcp_b.md`,
   `r48_guards.md`; read in the patched Morrowind.exe, no code change). The patch's cave multiplies the fist range by
   Strength's current value, then by 0.25 and 0.1, so the factor is Strength over 40, the Preview's formula; the cave reads the
@@ -168,6 +180,13 @@
   of its own. Tests in `backups.rs`.
 
 ### Added
+
+- **The standalone MCP server has the Preview's read tools** (Static, 2026-12-21): `regions`, `music`, `sound_file`,
+  `sound_records` and `lua_scan` are answered by `wraithguard-mcp` itself, from the setup it was started on, instead of
+  being refused. It links `viewcore`, and the code is shared with the program: opening an install and building its world
+  moved to `viewcore::openinstall`, the sound, music and region answers to `viewcore::soundlist`, and the program's
+  commands call them. The program's server still asks its window. The binary grew from 27.8 MB to 32.1 MB (Linux
+  release). Tests: `mcp/tests/stdio.rs`, `tests/host.rs`.
 
 - **Morrowind saves (`.ess`) are read, and the bounty-suspended byte has a source** (`toolscore/src/save_ess.rs`,
   `mcp/src/engine.rs`, `commands.rs`, `commands/tools.rs`, the fork's `esp::save` and its `SAVES.md`). The Save Check

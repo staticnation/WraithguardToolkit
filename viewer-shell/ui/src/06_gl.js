@@ -8227,6 +8227,7 @@ class Renderer{
     const onWater=!lev && !!(B && B.waterWalking && B.waterWalking()) && water!=null && isFinite(water) && feet>=water-50;
     const swim=!lev && !onWater && water!=null && isFinite(water) && water-feet>swimDepth;
     const walking=!!this._walkShift, sneak=!!k.C;
+    this._sneaking=sneak;   // the sneak roll's player term (77_wg_ai.js `playerStealth`, r50_stealth.md 1)
     let mode=lev? 'fly' : swim? 'swim' : 'walk';
     let dx=0, dy=0, dz=0;
     if(mode!=='walk'){

@@ -6526,6 +6526,7 @@ dependencies = [
  "tokio",
  "toolscore",
  "ureq",
+ "viewcore",
 ]
 
 [[package]]

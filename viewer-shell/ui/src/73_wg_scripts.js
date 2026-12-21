@@ -1447,7 +1447,7 @@ const WgScripts={
    *  goods' value. The witnesses are those the game's report collects. An Attack (the weapon hit, 0x556f40): the victim is
    *  always one (an NPC reacts through `crimeSeen`; a creature fights back by the hit's own hostility), and when any actor
    *  outside the player's group within fAlarmRadius sees the player (`detectAttack` 0x570c60: its line of sight, the same cell
-   *  indoors; the sneak roll is not modeled; a creature counts) every NPC within fAlarmRadius of the player is one too
+   *  indoors; then its sneak roll, `WgAI.sneakNoticed`; a creature counts) every NPC within fAlarmRadius of the player is one too
    *  (`checkAlarmRadius` 0x5704b0: the same cell indoors, no sight needed, no creatures). A Killing (the kill branch
    *  0x557840): only the second kind, and the dying victim is not one. With no witness there is no crime. The game files the
    *  crime and reports it on the criminal's or victim's next decision (`crimeReport` 0x521eb0, then each witness's
@@ -1459,7 +1459,7 @@ const WgScripts={
     const V=o.victim? this.actorOf(o.victim, true) : null;
     const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)));
     const near=B=>this.dist(B.t, P)<=rad;
-    const seen=live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)));
+    const seen=live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);
@@ -1572,28 +1572,33 @@ const WgScripts={
         this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game (not in the Preview; Resist arrest in the Scripts panel, or a bounty of 0, stands for its choices)');
       }
       st.pcBountySuspended=true;
-    }else if(!this.targetAttackable(A, {player:true})){
+    }else if(!this.targetAttackable(A, {player:true}, true)){
       // `isTargetAttackable` false (0x531a00 sets its behavior state to 3, combat): the guard fights instead of walking.
       this.arrestEnd(A, false); this.hostile(A.t, {player:true});
       this.say(A.id, 'do', A.id+' cannot get at the player: it fights instead (the arrest walk needs a target it can attack)'); return;
     }else{ A._running=true; this.go(A, this.posOf({player:true}), run, 150, dt, true); }
     A._state='arresting';
   },
-  /** Whether `A` (a guard walking up to the player) can attack `T` as `MACT::isTargetAttackable` 0x5588f0 asks it with the sneak
-   *  test on (r48_crimes.md 8). False for no target, a dead or dying one, one that is not active or is disabled, the actor
-   *  itself. Then, when the actor and target are within reach and in sight (the limit 0, the walk's 128 is the arrest's own)
-   *  it is true; a walker (an NPC) cannot follow a target that is swimming (movement bit 11) and gets none that levitates
-   *  higher than its reach above the ground (bit 13: the Preview's player does not levitate); else true when a path to it exists
-   *  (`canReachPosition`, not read: the Preview takes it that there is). The sneak test (a target with Invisibility or Chameleon
-   *  must also fail the observer's detection roll) is not modeled: it is detected. */
-  targetAttackable(A, T){
+  /** Whether `A` can attack `T` as `MACT::isTargetAttackable` 0x5588f0 asks it (r48_crimes.md 8.1, r50_stealth.md 2): the arrest walk
+   *  with the sneak test on, the look's last test without it. False for no target, a dead or dying one, one that is not
+   *  active or is disabled, the actor itself. With `useSneak`, a player who is invisible or has Chameleon must also fail the
+   *  observer's detection roll (`WgAI.sneakNoticed`: false when it is not noticed). Then, when the actor and target are within
+   *  reach and in sight (the limit 0, the walk's 128 is the arrest's own) it is true; a walker (an NPC) cannot follow a target
+   *  that is swimming (movement bit 11) and gets none that levitates higher than its reach above the ground (bit 13: the
+   *  Preview's player does not levitate); else true when a path to the target's position exists (`WgAI.canReach`: a floor
+   *  within fFallDamageDistanceMin under it). */
+  targetAttackable(A, T, useSneak){
     const W=typeof WgAI==='object'? WgAI : null, B=T && !T.player? this.actorOf(T, true) : null;
     if(!A || !T || (B && (B.dead || B===A))) return false;
     if(B && B.t && B.t.key && this.disabled && this.disabled.has(B.t.key)) return false;
+    if(useSneak && T.player && W){
+      const ps=W.playerStatus();
+      if((ps.invisible || ps.chameleon>0) && !W.sneakNoticed(this, A, T)) return false;
+    }
     const H=(typeof WgCombat==='object' && WgCombat.HEIGHT)||128;
     if(this.dist(A.t, T)-H<0 && (!this.los || this.los(A.t, T))) return true;
     if(W && A.tag!=='CREA' && !A.flies && W.swimming({t:T})) return false;
-    return true;
+    return !W || !W.canReach || W.canReach(this, A, T);
   },
   /** An arrest over for A (`MACT::aiCancelArrest` 0x531c30 and `stopCombatAfterArrest` 0x531b60, r48_guards.md 2): its flag
    *  bit 20 off, its alert state cleared, its idle flag set, and with `peace` the player's list and A's own let go. */
@@ -1714,8 +1719,13 @@ const WgScripts={
         // (r40_combat.md 2.1, 2.4, 92_wg_combat.js `utilityPick`, the buffs by the mode it was in); one found, it casts that
         // (mode 8), a fleer too. A roll with nothing found is the choice's roll: the rest of the choice does not roll again.
         const again=!!(C && !busy && !pulse.first);
-        const buff=again && C.utilityPick? C.utilityPick(this, A, fa, C.gameMode(A)) : null;
-        if(buff){
+        // The potions come first, with no roll, by the same mode (0x538f00; r50_stealth.md 5).
+        const pot=again && C.potionPick? C.potionPick(this, A, fa, C.gameMode(A)) : null;
+        const buff=!pot && again && C.utilityPick? C.utilityPick(this, A, fa, C.gameMode(A)) : null;
+        if(pot){
+          const st=A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0});
+          st.mode='drink'; st.potion=pot; A._fleeing=false;
+        }else if(buff){
           const st=A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0});
           st.mode='util'; st._was='util'; st.spell=buff; st.drawn=true; A._fleeing=false;
           this.say(A.id, 'do', A.id+' readies '+buff+(was? ' (stops fleeing)' : ''));
@@ -3407,6 +3417,9 @@ const WgScripts={
     // The Preview has no player effects: two switches stand in for them in the game's greeting and fight tests (77_wg_ai.js `playerUnseen`).
     h.push(row('Player invisible',wgEl('label',{title:'Test switch: the player has Invisibility. Models the game\'s greeting and fight tests, which fail for an invisible player: no actor greets it, and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player\'s own effects count too.'},wgEl('input',{type:'checkbox',id:'wgScrPInvis',checked:typeof WgAI==='object' && WgAI.playerInvisible}),' Invisibility on')));
     h.push(row('Player Chameleon %',wgEl('input',{class:'fld',type:'number',id:'wgScrPCham',min:'0',max:'100',step:'1',value:typeof WgAI==='object'? WgAI.playerChameleon : 0,style:'width:60px',title:'Test switch: the player\'s Chameleon magnitude, 0 to 100. Models the game\'s greeting and fight tests: above 74 no actor greets the player and no fight starts on sight. With the magic layer (93_wg_magic.js) on the page, the player\'s own effects count too.'})));
+    // The player's stealth for the sneak roll (77_wg_ai.js `sneakNoticed`, r50_stealth.md 1): Ctrl in the walking body sneaks too.
+    const ps=typeof WgAI==='object'? WgAI.playerStealth : null, sf=(k, w, tip)=>wgEl('input',{class:'fld',type:'number','data-pst':k,min:'0',max:k==='fatigue'? '1' : '1000',step:k==='fatigue'? '0.05' : '1',value:ps? ps[k] : 0,style:'width:'+w+'px',title:tip});
+    h.push(row('Player stealth',wgEl('label',{title:'Test switch: the player sneaks (the walking body does with Ctrl held). The game\'s sneak roll (a look at the player, an arrest walk to a hidden one) is the player\'s term less the observer\'s: Sneak x fSneakSkillMult + 0.2 Agility + 0.1 Luck, the boots\' weight x fSneakBootMult, the fatigue term, the distance, Chameleon and Invisibility, against the observer\'s Sneak, Agility, Luck, Blind and facing. Not sneaking, with no Chameleon, the roll never hides the player.'},wgEl('input',{type:'checkbox','data-pst':'sneaking',checked:!!(ps && ps.sneaking)}),' sneaking'),' ',sf('sneak', 52, 'Sneak skill'),' ',sf('agility', 52, 'Agility'),' ',sf('luck', 52, 'Luck'),' ',sf('boots', 52, 'Weight of the boots'),' ',sf('fatigue', 52, 'Fatigue as a fraction of its most, 0 to 1')));
     // The player's werewolf form (its flag bit 10): the Preview has no transformation (77_wg_ai.js `playerWerewolf`). The known
     // werewolf state is the Global PCKnownWerewolf, in the list above.
     h.push(row('Player werewolf',wgEl('label',{title:'Test switch: the player is in werewolf form. Models the AI\'s werewolf rules (cs-ghidra/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf.'},wgEl('input',{type:'checkbox',id:'wgScrPWolf',checked:typeof WgAI==='object' && WgAI.playerWerewolf}),' in werewolf form')));
@@ -3424,6 +3437,7 @@ const WgScripts={
     box.querySelector('#wgScrHeadTrack').onchange=e=>{ if(typeof WgAI==='object') WgAI.setHeadTrack(e.target.checked); };
     box.querySelector('#wgScrFightNear').onchange=e=>{ if(typeof WgAI==='object') WgAI.setFightNear(e.target.checked); };
     box.querySelector('#wgScrPInvis').onchange=e=>{ if(typeof WgAI==='object') WgAI.setPlayerInvisible(e.target.checked); };
+    box.querySelectorAll('[data-pst]').forEach(i=>i.onchange=()=>{ if(typeof WgAI==='object'){ const o={}; o[i.dataset.pst]=i.type==='checkbox'? i.checked : +i.value; WgAI.setPlayerStealth(o); i.value=i.type==='checkbox'? i.value : WgAI.playerStealth[i.dataset.pst]; } });
     box.querySelector('#wgScrPWolf').onchange=e=>{ if(typeof WgAI==='object') WgAI.setPlayerWerewolf(e.target.checked); };
     box.querySelector('#wgScrPCham').onchange=e=>{ if(typeof WgAI==='object'){ WgAI.setPlayerChameleon(e.target.value); e.target.value=WgAI.playerChameleon; } };
     const drawG=()=>{

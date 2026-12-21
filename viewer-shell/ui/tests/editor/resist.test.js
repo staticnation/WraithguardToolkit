@@ -183,7 +183,13 @@ module.exports = async (t) => {
   t.ok(C.potionPick(S, A, B) === null, 'healthy, nothing on it: no potion');
   A.hp = A.max[0] * 0.4;
   t.ok(C.potionPick(S, A, B) === 'p_heal_big', 'under half health: the dearer Restore Health');
-  A.items.set('p_bound', 1); t.ok(C.potionPick(S, A, B) === 'p_bound', 'a Bound item\'s potion is looked for first'); A.items.delete('p_bound');
+  A.items.set('p_bound', 1); t.ok(C.potionPick(S, A, B) === 'p_heal_big', 'one best runs through every search: the dearer potion, not the Bound item\'s');
+  S.potionDefs.get('p_bound').value = 60; t.ok(C.potionPick(S, A, B) === 'p_bound', 'a tie: the earlier search (the Bound items\')');
+  S.potionDefs.get('p_bound').value = 0; A.hp = A.max[0]; t.ok(C.potionPick(S, A, B) === null, 'a potion of value 0 is never taken');
+  A.hp = A.max[0] * 0.4; S.potionDefs.get('p_bound').value = 5; A.items.delete('p_bound');
+  S.potionDefs.set('p_shield', { value: 90, effects: [[3, 0, 0, 0, 30, 10, 10]] }); A.items.set('p_shield', 1);
+  t.ok(C.potionPick(S, A, B, 0) === 'p_heal_big' && C.potionPick(S, A, B, 1) === 'p_shield', 'a situational buff only in its mode: Shield with a weapon in hand');
+  A.items.delete('p_shield');
   A._cb = { timer: 0, th: 0, mode: null, drawn: false }; C.decide(S, A, B);
   t.ok(A._cb.mode === 'drink' && A._cb.potion === 'p_heal_big', 'decided: drink it');
   const hp1 = A.hp; rolls = [0, 0.5]; C.step(S, A, tb, B, 0.05, 100, 200);

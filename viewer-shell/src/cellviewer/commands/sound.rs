@@ -23,14 +23,8 @@ pub(super) fn sound_of(path: &str, state: &State) -> Result<(std::sync::Arc<view
             return Ok((d.clone(), found.clone(), from.clone()));
         }
     }
-    let v = vfs_of(state)?;
-    let (found, loc) = viewcore::audio::candidates(path)
-        .into_iter()
-        .find_map(|c| v.resolve(&c).map(|l| (c, l)))
-        .ok_or_else(|| viewcore::msg!("eng.not_in_load_order", path = path))?;
-    let from: Vec<String> = v.providers(&found, &[]).into_iter().map(|(label, _)| label).collect();
-    let bytes = v.load(&loc).ok_or_else(|| viewcore::msg!("eng.could_not_read", path = path))?;
-    let d = std::sync::Arc::new(viewcore::audio::decode(&bytes).map_err(|e| format!("{found}: {e}"))?);
+    let vfs = vfs_of(state)?;
+    let (d, found, from) = viewcore::soundlist::decode(&vfs, path)?;
     *SOUND.lock().unwrap_or_else(|p| p.into_inner()) = Some((key, d.clone(), found.clone(), from.clone()));
     Ok((d, found, from))
 }
@@ -59,11 +53,7 @@ pub(super) fn sound_info(path: String, n: usize, state: State) -> Result<String,
         return Ok(serde_json::Value::Object(o).to_string());
     }
     let (d, found, from) = sound_of(&path, &state)?;
-    let peaks: Vec<[f32; 2]> = viewcore::audio::peaks(&d, n).into_iter().map(|(a, b)| [a, b]).collect();
-    let facts = serde_json::json!({
-        "container": d.container, "codec": d.codec, "bits": d.bits, "rate": d.rate,
-        "channels": d.channels, "seconds": d.seconds(), "peak": d.peak(), "rms": d.rms(), "peaks": peaks,
-    });
+    let facts = viewcore::soundlist::facts(&d, n);
     if let (Some((_, _, key, stamp)), Some(c)) = (&kept, cache) {
         c.put_fact("sound_info", key, stamp, facts.to_string().as_bytes());
     }
@@ -88,33 +78,7 @@ fn sound_file(path: &str, state: &State) -> Option<(String, Vec<String>, String,
     Some((found, from, loc.ident(&v), stamp))
 }
 
-/// A Sound record as OpenMW plays it (`mwsound/soundbuffer.cpp`, `insertSound`): the gain
-/// `10^((volume/255*3348 - 3348)/2000)`, the ranges (both 0: `fAudioDefaultMin/MaxDistance`)
-/// times `fAudioMin/MaxDistanceMult`, the minimum at least 1 and the maximum at least it.
-pub(super) fn sound_played(w: &viewcore::world::World, d: &viewcore::world::SoundDef) -> (f64, f64, f64) {
-    let g = |k: &str, def: f32| *w.gmst.get(k).unwrap_or(&def) as f64;
-    let gain = 10f64.powf((d.volume as f64 / 255.0 * 3348.0 - 3348.0) / 2000.0);
-    let (mut min, mut max) = (d.min as f64, d.max as f64);
-    if min == 0.0 && max == 0.0 {
-        min = g("faudiodefaultmindistance", 5.0);
-        max = g("faudiodefaultmaxdistance", 40.0);
-    }
-    min *= g("faudiomindistancemult", 20.0);
-    max *= g("faudiomaxdistancemult", 50.0);
-    let min = min.max(1.0);
-    (gain, min, max.max(min))
-}
-
-pub(super) fn sound_json(w: &viewcore::world::World, id: &str) -> Option<J> {
-    let d = w.sounds.get(id)?;
-    if d.file.is_empty() {
-        return None;
-    }
-    let (gain, min, max) = sound_played(w, d);
-    let mut o = J::obj();
-    o.str("sound", id).str("file", &d.file).num("gain", gain).num("min", min).num("max", max);
-    Some(o)
-}
+pub(super) use viewcore::soundlist::played as sound_played;
 
 /// The sounds placed objects loop (SOUND.md step 2): for each object id asked about that
 /// is a light with a sound, or an activator, door or container whose script loops one on
@@ -159,19 +123,7 @@ pub(super) fn sound_emitters(ids: Vec<String>, state: State) -> Result<tauri::ip
 #[tauri::command(async)]
 pub(super) fn sound_fallbacks(state: State) -> Result<String, String> {
     let order = { state.app().order_file.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install_is"))?;
-    let pairs = viewcore::weather::fallbacks(&order);
-    let mut o = J::obj();
-    for (k, v) in pairs {
-        if wanted_sound_fallback(&k) {
-            o.str(&k, &v);
-        }
-    }
-    Ok(o.done())
-}
-
-pub(super) fn wanted_sound_fallback(k: &str) -> bool {
-    let l = k.to_ascii_lowercase();
-    l.starts_with("weather_") && (l.contains("sound") || l.contains("thunder") || l.contains("using_precip"))
+    Ok(viewcore::soundlist::fallbacks(&order))
 }
 
 /// Sound records by id (a weather's loop, SOUND.md step 3): `[{id, sound, file, gain, min,
@@ -179,16 +131,7 @@ pub(super) fn wanted_sound_fallback(k: &str) -> bool {
 #[tauri::command(async)]
 pub(super) fn sound_records(ids: Vec<String>, state: State) -> Result<String, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
-    let rows: Vec<String> = ids
-        .iter()
-        .filter_map(|id| {
-            let k = id.to_ascii_lowercase();
-            let mut o = sound_json(&w, &k)?;
-            o.str("id", id);
-            Some(o.done())
-        })
-        .collect();
-    Ok(format!("[{}]", rows.join(",")))
+    Ok(viewcore::soundlist::records(&w, &ids))
 }
 
 /// Wraithguard: a creature's sound for each SNDG type (`viewcore::anim::SOUND_GEN_NAMES`: Left,
@@ -211,9 +154,7 @@ pub(super) fn sound_gens(ids: Vec<String>, state: State) -> Result<String, Strin
 #[tauri::command(async)]
 pub(super) fn music_list(kind: String, state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
-    let k: String = kind.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-    let files = v.list(&format!("music/{k}/"), &[".mp3", ".wav", ".ogg", ".flac"]);
-    Ok(string_array(&files))
+    Ok(viewcore::soundlist::music(&v, &kind))
 }
 
 /// The load order's regions for the cell map (TODO, "The world"): `[{id, name, color:
@@ -222,39 +163,14 @@ pub(super) fn music_list(kind: String, state: State) -> Result<String, String> {
 #[tauri::command(async)]
 pub(super) fn regions_list(state: State) -> Result<String, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
-    let mut list: Vec<&viewcore::world::RegionDef> = w.region_defs.values().collect();
-    list.sort_by_key(|r| (if r.name.is_empty() { r.id.to_ascii_lowercase() } else { r.name.to_ascii_lowercase() }, r.id.to_ascii_lowercase()));
-    let rows: Vec<String> = list
-        .iter()
-        .map(|r| {
-            let mut o = J::obj();
-            o.str("id", &r.id).str("name", &r.name).raw("color", &format!("[{},{},{}]", r.color[0], r.color[1], r.color[2]));
-            let chances: Vec<String> = r.weather.iter().map(|b| (*b as i8).to_string()).collect();
-            o.raw("weather", &format!("[{}]", chances.join(",")));
-            o.done()
-        })
-        .collect();
-    Ok(format!("[{}]", rows.join(",")))
+    Ok(viewcore::soundlist::regions(&w))
 }
 
 /// A region's ambient sounds (SOUND.md step 3): `[{sound, file, gain, min, max, chance}]`.
 #[tauri::command(async)]
 pub(super) fn region_sounds(region: String, state: State) -> Result<String, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
-    let rows: Vec<String> = w
-        .region_sounds
-        .get(&region.to_ascii_lowercase())
-        .map(|l| {
-            l.iter()
-                .filter_map(|(snd, chance)| {
-                    let mut o = sound_json(&w, snd)?;
-                    o.num("chance", *chance as f64);
-                    Some(o.done())
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    Ok(format!("[{}]", rows.join(",")))
+    Ok(viewcore::soundlist::region_sounds(&w, &region))
 }
 
 /// A sound's samples for the page to play (`viewcore::audio::pcm_bytes`: `WGS1`, the header,

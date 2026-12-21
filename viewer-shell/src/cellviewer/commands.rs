@@ -45,7 +45,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use viewcore::json::{string_array, J};
-use viewcore::world::{read_load_order, World};
+use viewcore::world::World;
 use viewcore::layout;
 use viewcore::land::{VERTS, VERT_STEP};
 use viewcore::vfs::Vfs;
@@ -194,28 +194,7 @@ impl LockApp for Mutex<App> {
    mod, and Robin has hundreds — is far too expensive to do twice per connect. So the
    probe does it, hands the result to `App.pending`, and the `open_install` that follows
    takes it rather than repeating it. */
-struct Opened {
-    l: layout::Layout,
-    vfs: Vfs,
-    /// What the install has switched **on**, in load order. This is what a run parses when
-    /// nobody has chosen otherwise.
-    order: Vec<String>,
-    /// Round 18bl: every plugin file the overlay holds, with where each is on disk.
-    ///
-    /// Kept raw rather than arranged. Working out the display order means reading a header
-    /// per plugin for OpenMW's dependency walk, and a connect that never opens the chooser
-    /// — the command line, a scripted run, every browser suite — would be paying for a list
-    /// nothing reads. `plugins::arrange` is called where the answer is wanted.
-    on_disk: Vec<(String, PathBuf)>,
-    order_file: String,
-    dirs: Vec<(String, PathBuf)>,
-    warnings: Vec<String>,
-    /// Round 18cr: what the overlay cost, for the connect log - the layout, the index
-    /// walk over every root, the archives, the plugin listing; milliseconds each.
-    ms: [u64; 4],
-    /// Wraithguard: how many roots came from the saved index and how many were walked.
-    index_stats: viewcore::vfsindex::Stats,
-}
+use viewcore::openinstall::Opened;
 
 /// The install identity a pending overlay belongs to. A connect to anything else rebuilds.
 type InstallId = (String, String, Option<String>);
@@ -252,86 +231,8 @@ fn connect_stage() -> String {
 }
 
 fn open_overlay(kind: &str, path: &str, profile: Option<&str>) -> Result<Opened, String> {
-    let p = PathBuf::from(path);
-    let clock = std::time::Instant::now();
-    let lap = |since: &mut u128| { let now = clock.elapsed().as_millis(); let d = now - *since; *since = now; d as u64 };
-    let mut since = 0u128;
-    let l = match kind {
-        // Wraithguard: the plugin list from the Morrowind.ini MO2 itself reads (profile-specific INIs
-        // on: the profile's, off: the game folder's), not whichever copy lists plugins.
-        "mo2" => viewcore::ordercore::install::mo2_layout(&p, profile)?,
-        "openmw" => layout::openmw(&p)?,
-        _ => layout::vanilla(&p)?,
-    };
-
-    let dirs: Vec<(String, PathBuf)> = l
-        .roots
-        .iter()
-        .map(|p| {
-            let label = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            (label, p.clone())
-        })
-        .collect();
-
-    let order_file = l.order_file.to_string_lossy().to_string();
-    let mut order = read_load_order(&l.order_file);
-    /* Wraithguard: a plain Morrowind install loads its plugins by the dates of the files, masters
-       first; its ini says which load, not in what order, and `read_load_order` gives the ini's
-       `GameFileN` order. Every other page reads the setup through `ordercore::install`, which
-       sorts it by date (`by_date`); the world has to be built in the same order or it draws
-       what the game does not load. MO2's list and an OpenMW cfg are the order as written. */
-    if l.mo2_base.is_none() && !viewcore::luascan::is_openmw_cfg(&l.order_file) {
-        let data: Vec<PathBuf> = l.roots.iter().rev().filter(|d| d.is_dir()).cloned().collect();
-        order = viewcore::ordercore::install::by_date(&order, &data);
-    }
-    /* Wraithguard: and the `groundcover=` plugins after them, as OpenMW loads them - their
-       references are the grass the viewer draws (`World::groundcover`, addGroundcoverRuns).
-       Gardenfell's `read_load_order` reads `content=` only (it makes its own grass), and
-       since the 18hu rebase no grass was drawn at all (Static, 2026-10-13). */
-    if viewcore::luascan::is_openmw_cfg(&l.order_file) {
-        for g in viewcore::world::read_groundcover(&l.order_file) {
-            if !order.iter().any(|o| o.eq_ignore_ascii_case(&g)) {
-                order.push(g);
-            }
-        }
-    }
-    if order.is_empty() {
-        /* Round 18ab. A config can name every directory in a setup and still not say what
-           to load. Robin's does: 912 `data=` lines, the vanilla Data Files among them, and
-           not one `content=` line naming a plugin — the shape a mod manager's OpenMW export
-           leaves when it writes the directories but not the enabled plugin list, and the
-           shape the launcher leaves before anything has been ticked in its Data Files tab.
-           A data directory is only a place to look; a plugin is loaded because a `content=`
-           line names it, and the order those lines are in *is* the load order. So the
-           program had nothing to open and said so far too quietly. This says what is
-           missing, proves the file was read by counting what it did find, and names the two
-           ways the list gets written. */
-        if kind == "openmw" {
-            return Err(viewcore::msg!(
-                if dirs.len() == 1 { "eng.openmw_no_content.one" } else { "eng.openmw_no_content.other" },
-                file = order_file,
-                n = dirs.len()
-            ));
-        }
-        return Err(viewcore::msg!("eng.order_no_plugins", file = order_file));
-    }
-
-    let ms_layout = lap(&mut since);
-    /* Wraithguard: the index from the last connect where its folders are unchanged
-       (`vfsindex`): walking every file of every root was about 4 s on a large install. */
     let cache = app_dir().ok().map(|d| d.join(viewcore::vfsindex::FILE));
-    connect_step("index", dirs.len() as u64);
-    let (mut vfs, index_stats) = viewcore::vfsindex::overlay(&dirs, cache.as_deref());
-    let ms_index = lap(&mut since);
-    // The archives (round 11 item 10), opened by the overlay itself since round 18bo so
-    // that `gdn_cli` cannot end up with a different one — see `Vfs::add_archives_named_by`.
-    let mut warnings = l.warnings.clone();
-    connect_step("archives", 0);
-    warnings.extend(vfs.add_archives_named_by(&l.order_file));
-    let ms_archives = lap(&mut since);
-    let on_disk = vfs.plugin_files();
-    let ms_plugins = lap(&mut since);
-    Ok(Opened { l, vfs, order, on_disk, order_file, dirs, warnings, ms: [ms_layout, ms_index, ms_archives, ms_plugins], index_stats })
+    viewcore::openinstall::open_overlay(kind, path, profile, cache.as_deref(), &connect_step)
 }
 
 /// Every plugin an install has, read and put in the order that install would show them.
@@ -454,40 +355,7 @@ fn open_install(
     /* Wraithguard: the engine the setup runs decides how a malformed MVRF reads (an
        openmw.cfg: OpenMW's positional rule); `World::load_with` adds OpenMW's rule for an
        id defined as two kinds. */
-    connect_step("load", paths.len() as u64);
-    /* Wraithguard (0026): the base animation files OpenMW's settings.cfg names (`[Models]`), read
-       before the load: the hook that poses a mesh's collision hull needs them, so a Biped
-       creature's hull is posed as its picture is (the base's idle, its own `.kf` over it). */
-    let models = viewcore::models::Models::read(&l.order_file);
-    let pose_models = models.clone();
-    let world = World::load_with(
-        &paths,
-        &vfs,
-        true,
-        &viewcore::world::LoadOpts {
-            script_plays: true,
-            pose_kf: Some(viewcore::world::PoseKf(std::sync::Arc::new(move |v, mesh, biped| pose_models.pose_kf(v, mesh, biped)))),
-            ..viewcore::world::LoadOpts::for_order_file(&l.order_file)
-        },
-    );
-    let mut world = world;
-    connect_step("finish", 0);
-    // Wraithguard: which plugins are grass (`groundcover=`), so their references go to
-    // the grass renderer.
-    let gc = if viewcore::luascan::is_openmw_cfg(&l.order_file) {
-        viewcore::world::read_groundcover(&l.order_file)
-    } else {
-        Vec::new() // a Morrowind.ini has no groundcover
-    };
-    world.groundcover = world
-        .plugins
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| gc.iter().any(|g| g.eq_ignore_ascii_case(p)))
-        .map(|(i, _)| i)
-        .collect();
-    // The base animation files (`[Models]`), read above.
-    world.npc.models = models;
+    let world = viewcore::openinstall::load_world(&l, &vfs, &paths, &connect_step);
     let s = world.stats;
     /* Round 18bc (B8): a plugin that resolved and then could not be read used to load as
        an empty file and be listed as loaded. It is a warning on the connect report now,
@@ -3721,7 +3589,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 57] = [
+const AI_GMSTS: [&str; 64] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3784,6 +3652,14 @@ const AI_GMSTS: [&str; 57] = [
     "fFatigueReturnBase",
     "fFatigueReturnMult",
     "fEndFatigueMult",
+    // The sneak roll (cs-ghidra/r50_stealth.md) and the fall distance a position is reached within.
+    "fSneakDistanceBase",
+    "fSneakDistanceMultiplier",
+    "fSneakViewMult",
+    "fSneakNoViewMult",
+    "fSneakSkillMult",
+    "fSneakBootMult",
+    "fFallDamageDistanceMin",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.

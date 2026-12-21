@@ -195,8 +195,8 @@ snapshot, scans and tasks.
   (`wraithguard_use_index.sqlite3`) and the record cache (`wraithguard_record_cache.sqlite3`) beside
   the journal, so both are shared with the program. Verify's file check is the setup's data folders
   walked and its archives' entries read (`gardenfell-bsa`, already in the build); it does not open
-  sound files (the program decodes them with `viewcore::audio`, which the server does not link) or
-  add the original engine's older-loose-file notes (`viewcore::vfs`).
+  sound files (the program decodes them with `viewcore::audio`) or add the original engine's
+  older-loose-file notes (`viewcore::vfs`).
 - G-03: `take_version` is the Conflicts page's Use this record / Use this field (`conflicts_patch`)
   and `take_plugin_fields` the plugin view's Merge fields (`conflicts_plugin_bulk` and `_apply`, over
   `conflictcore::summary::bulk_candidates` and `bulk_takes`). Both write the journal through
@@ -324,7 +324,7 @@ snapshot, scans and tasks.
 
 - G-28: the last two gaps. **Verify's sound decoding and archive-date notes:** the program's own Verify
   (`editor_link` for `editVerify`) opens the sounds records name with `viewcore::audio` and adds the original
-  engine's older-loose-file notes, which the standalone server cannot (no `viewcore`). The bridge's new `verify`
+  engine's older-loose-file notes, which the standalone server did not link `viewcore` to make. The bridge's new `verify`
   op asks the page's Editor for `editVerify` and sends back only the findings the server cannot make: the sound
   ones (on `sound_path`) and the `Archive` notes. On the hosted server `verify_edits` gains `program`
   (`sound` errors first, `archive_dates`, their totals, capped at 200 each; a note when the window could not
@@ -507,20 +507,24 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    (a PNG of the size the window said) and answered as images.
 5. **Sounds, music and regions (G-24, done)**: `regions`, `music`, `sound_file` and
    `sound_records`, answered by the program's own commands (`commands/sound.rs`, over the world
-   `viewcore` loaded) through the bridge, so there is one copy of how OpenMW plays a sound. The
-   standalone server refuses them: linking `viewcore` into it would bring the viewer's engine
-   (Lua, SQLite, physics, the decoders) into a binary that was kept free of it (`imgcore` was
-   split out for that). Static's call if the binary should have them too.
+   `viewcore` loaded) through the bridge, so there is one copy of how OpenMW plays a sound.
+   **The standalone server answers them too (Static, 2026-12-21):** it links `viewcore` and calls
+   the same functions the commands call (`viewcore::soundlist`, `viewcore::luascan`,
+   `viewcore::openinstall`, the last two also opening the install and building its world), from
+   the setup it was started on (`src/preview.rs`). The install is opened when first needed, the
+   world only for the tools that read records, and both again when the setup's file or a plugin
+   changes, or after ten minutes. The binary grew from 27.8 MB to 32.1 MB (Linux release, default
+   features): the engine's Lua, physics and decoders are now in it.
 6. **The Editor's rest (G-25, done):** script flowcharts are `script_flowchart` (the standalone
    server too) and a Lua or Teal script's charts `lua_chart` (the program's own server), from the text
    given or the Editor's. `lua_scan` lists the load order's OpenMW Lua scripts (which `lua_chart` does
-   not) or the scan's findings, through the bridge's `lua` op (the Lua panel's own `readLuaScan`).
+   not) or the scan's findings, through the bridge's `lua` op (the Lua panel's own `readLuaScan`),
+   or on the standalone server from `viewcore::luascan` itself (2026-12-21, step 5).
    Test in OpenMW is `test_setups` (read) and `test_in_openmw` (a write: a dry run through the Editor's
    new `editTestPlan` link says what would start and gives a token over that plan; the token starts
    OpenMW through the Test button's own `testRun`, answered once the game has started). No path comes
-   from the model, so where OpenMW is stays the Test button's question. Open for Static: whether the
-   tool should exist as a write at all beyond the token (a program started on the person's
-   computer); it is refused when writes are off, its dry run too.
+   from the model, so where OpenMW is stays the Test button's question. It is refused when writes
+   are off, its dry run too (Static, 2026-12-21: the token is enough).
 7. **Program state (G-26, done):** `program_settings` reads the viewer profile (the cell viewer has one, Wraithguard's)
    and, with `area` setup, the Setup page's fields (read only: no path comes from a model); `change_program_settings`
    changes the settings the Preview's controls hold, after a dry run that shows each change as from and to and gives

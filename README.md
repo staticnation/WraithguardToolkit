@@ -711,7 +711,8 @@ serves the setup the Setup page has on this machine only, read-only unless you t
 and copies the line to paste into Claude Code (`claude mcp add --transport http ...`) with its token.
 Served that way, Claude can also see which page the program shows and open a page, a tool, a cell or a
 record there, look at the Cell Preview and the world map's heat as pictures, and read the regions,
-music and sounds as the Preview plays them.
+music and sounds as the Preview plays them. (The separate `wraithguard-mcp` answers the regions, music,
+sounds and the Lua scan too, from the setup it was started on.)
 A build with the `http` feature can also serve it over HTTP on this machine only (`--http 8765`),
 with a token, so several sessions share one warm server; it is read-only there unless
 `--allow-write`.

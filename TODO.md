@@ -12,7 +12,7 @@ A Play tab beside Editor (character creation from the prison ship, walk, talk, f
 menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. Nothing is built yet.
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
 and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); next is playing it in the Play mode.
-What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2).
+What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
 
 ## The Editor beside the Construction Set
 
@@ -43,10 +43,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them) and the crime GMSTs from
   the load order (`WgAI.gs.crime` holds the exe's defaults; the engine's `AI_GMSTS` in `commands.rs` lists none of them, so
   forwarding them (adding the names to that list and moving `CRIME_GMSTS` into `AI_GMSTS`, which `speed.test.js` compares) is
-  Static's call); the sneak roll behind `isTargetAttackable`'s test and `canReachPosition` (`r48_crimes.md` 8: the arrest
-  walk takes every path as there); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
-  in the tes3 fork); and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
-  gate for interiors and the sneak roll in its notice test.
+  Static's call); the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
+  in the tes3 fork). Not modeled: the look's same-cell
+  gate for interiors.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
   are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so
   they wait on Ghidra: Interior Doors (0x43a6f0 / 0x43ab80) lists interiors "none of whose references are a teleport
@@ -246,8 +245,8 @@ The server is complete (PLAN step 9, G-28): it reaches everything but what is re
 - **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
   and `--serve-mcp`; no extra message box: Static, 2026-12-21, the card's switch is enough): handing the server the program's own transport for the downloads in place of
   `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
-- **Decision (Static):** whether the standalone server links `viewcore` for the Preview tools (sounds, music, regions,
-  `lua_scan`); today only the program's own server has them.
+- **The standalone server's Verify:** now that it links `viewcore`, `verify_edits` there could add the sound decoding
+  and archive-date notes it leaves to the program's server (PLAN, G-28).
 - **Demo driving (PLAN step 8):** open: a
   native window screenshot in place of the page-side drawing (three platform calls), and which free buttons the
   word list refuses by mistake (mark them, or give them an allow mark).

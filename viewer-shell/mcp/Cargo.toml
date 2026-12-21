@@ -33,6 +33,10 @@ landcore = { path = "../landcore" }
 # The texture reader the viewer uses (DDS with its BC blocks, TGA), for `texture_compare`; a
 # crate of its own with no dependencies, so the viewer's engine stays out of the server.
 imgcore = { path = "../imgcore" }
+# The Preview's engine, for the tools that read the world as the program's Preview does (`regions`,
+# `music`, `sound_file`, `sound_records`, `lua_scan`): the install opened and the plugins parsed by
+# the same functions the program calls (`viewcore::openinstall`, `soundlist`, `luascan`).
+viewcore = { path = "../viewcore" }
 # The archives' file lists (Verify looks for the files records name in them); already in the
 # build through conflictcore.
 gardenfell-bsa = { path = "../gardenfell/crates/gardenfell-bsa" }

@@ -56,6 +56,8 @@ const AI_GMSTS={
   fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
   // An NPC's sneak (its walk, and so its run and swim, times this) and the fly pace's range (r9.md 1: 0x4af, 0x3cf, 0x3d0).
   fSneakSpeedMultiplier:0.5, fMinFlySpeed:5, fMaxFlySpeed:300,
+  // The sneak roll (r50_stealth.md 1, `sneakNoticed`) and the fall distance `canReach` stands within: the exe's own defaults.
+  fSneakDistanceBase:0.5, fSneakDistanceMultiplier:0.0005, fSneakViewMult:1.5, fSneakNoViewMult:0.5, fSneakSkillMult:1, fSneakBootMult:-0.5, fFallDamageDistanceMin:300,
   // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
   // A low-level NPC's flee from a werewolf (r16.md 1c, r42_fight.md 2.1) and the bounty confront (r42_fight.md 1.2).
@@ -441,7 +443,7 @@ const WgAI={
    *  test for an interior is left out: the Preview's loaded cells are the scene). For each, in the game's order of
    *  assignment, avoid (`avoidScore`), fight (`fightFor`) and, against the player, the bounty confront (`alarmScore`); a
    *  score counts at 100 and at least the best so far, so the last such wins. Then it must see the target (the notice
-   *  test's line of sight; its sneak roll is the player's, which the Preview has not). The greeting is the Preview's own
+   *  test's line of sight, then the sneak roll `sneakNoticed` when the target is the player). The greeting is the Preview's own
    *  step (`greet`). An actor in a fight or walking up to arrest the player (mode 9) does not look. */
   look(S, A){
     if(!S || !A || A.dead || A.combat || A._arrest) return null;
@@ -462,7 +464,12 @@ const WgAI={
       offer('fight', T, this.fightFor(S, A, B, T, d, lists));
       if(T.player) offer('confront', T, this.alarmScore(S, A));
     }
-    if(pick && S.los && !S.los(A.t, pick.T)) return null;
+    if(!pick) return null;
+    // What it picked it must be able to attack (`isTargetAttackable` with no sneak test, 0x5309d2), see (the same line of sight)
+    // and, a player who sneaks or is hidden, notice: the sneak roll (`checkIfDetectedByActor`, 0x5309e9; r50_stealth.md 1).
+    if(typeof S.targetAttackable==='function' && !S.targetAttackable(A, pick.T, false)) return null;
+    if(S.los && !S.los(A.t, pick.T)) return null;
+    if(pick.T.player && !this.sneakNoticed(S, A, pick.T)) return null;
     return pick;
   },
   /** The fight's score against T (0x530a20 `MACT::aiActionFightWeighting`, r42_fight.md 1.3), B its state: a hidden
@@ -575,6 +582,68 @@ const WgAI={
   setPlayerChameleon(n){
     this._pCham=Math.max(0, Math.min(100, Math.trunc(+n)||0));
     try{ localStorage.setItem('wg.aiPlayerChameleon', String(this._pCham)); }catch(_){ }
+  },
+  /* The player's stealth for the sneak roll (the Preview has no player sheet): whether it sneaks (movement flag bit 10), its
+     Sneak skill, Agility and Luck, the weight of its boots and its fatigue as a fraction of its most. Kept as JSON in
+     `wg.aiPlayerStealth`, set in the Scripts panel's game state. Off by default: not sneaking, no boots and no Chameleon
+     or Invisibility, the roll cannot beat anyone, so every look is noticed as before. */
+  _pStealth:null,
+  get playerStealth(){
+    if(!this._pStealth){
+      let o={}; try{ o=JSON.parse(localStorage.getItem('wg.aiPlayerStealth')||'{}')||{}; }catch(_){ o={}; }
+      this._pStealth=this.stealthOf(o);
+    }
+    return this._pStealth;
+  },
+  /** A stealth record with every field a number in its range (what a stored or typed value may be anything). */
+  stealthOf(o){
+    o=o||{};
+    const n=(v, d, lo, hi)=>{ v=Number(v); return o && isFinite(v) && v===v? Math.max(lo, Math.min(hi, v)) : d; };
+    return {sneaking:!!o.sneaking, sneak:n(o.sneak, 50, 0, 1000), agility:n(o.agility, 50, 0, 1000), luck:n(o.luck, 50, 0, 1000), boots:n(o.boots, 0, 0, 1000), fatigue:n(o.fatigue, 1, 0, 1)};
+  },
+  setPlayerStealth(o){
+    this._pStealth=this.stealthOf(Object.assign({}, this.playerStealth, o||{}));
+    try{ localStorage.setItem('wg.aiPlayerStealth', JSON.stringify(this._pStealth)); }catch(_){ }
+    return this._pStealth;
+  },
+  /** The sneak roll (`ProcessManager::detectSneak` 0x570600, r50_stealth.md 1): whether `A` notices `T` once it sees it. Only
+   *  the player is ever hidden (any other target: noticed). The player's term is
+   *    fatigue term x (Sneak x fSneakSkillMult + 0.2 Agility + 0.1 Luck, only while it sneaks, + boots' weight x fSneakBootMult)
+   *    x (fSneakDistanceBase + distance x fSneakDistanceMultiplier) + its Chameleon (+ 100 with Invisibility);
+   *  the observer's is (its Sneak + 0.2 Agility + 0.1 Luck - its Blind) x its fatigue term x fSneakViewMult when the player is
+   *  within 90 degrees of where it faces, else fSneakNoViewMult. The player is unnoticed when a roll of 0 to 99 is under
+   *  the first less the second. The player sneaks when its switch (`playerStealth`) says so or Ctrl is held in the walking body.
+   *  `roll`: that roll, for a test (else a random one). */
+  sneakNoticed(S, A, T, roll){
+    if(!T || !T.player || !S || !A) return true;
+    const g=this.gs.ai, ps=this.playerStealth, st=this.playerStatus(), R=typeof App==='object'? App.R : null, sneaking=ps.sneaking || !!(R && R.walk && R._sneaking);
+    const p=S.posOf(A.t), q=S.posOf(T), rot=S.rotOf? S.rotOf(A.t) : [0, 0, 0];
+    const diff=Math.abs(S.angleTo? S.angleTo(+rot[2]||0, Math.atan2(q[0]-p[0], q[1]-p[1])) : 0)*180/Math.PI;
+    const view=diff<90? +g.fSneakViewMult : +g.fSneakNoViewMult;
+    const ft=(r)=>Math.max(0, (+g.fFatigueBase)-(+g.fFatigueMult)*(1-r));
+    const sk=(sneaking? ps.sneak*(+g.fSneakSkillMult)+0.2*ps.agility+0.1*ps.luck : 0)+ps.boots*(+g.fSneakBootMult);
+    const dist=Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
+    const mine=ft(ps.fatigue)*sk*((+g.fSneakDistanceBase)+dist*(+g.fSneakDistanceMultiplier))+Math.trunc(st.chameleon||0)+(st.invisible? 100 : 0);
+    const C=typeof WgCombat==='object'? WgCombat : null, stats=typeof S.statsOf==='function'? S.statsOf(A) : null;
+    const sneak=stats? +stats.skill[19]||0 : 0, agi=stats? +stats.attr[3]||0 : 50, luck=stats? +stats.attr[7]||0 : 50;
+    const blind=C && C.resist? Math.trunc(+C.resist(A, 21)||0) : 0;
+    const mx=A.max && +A.max[2], fr=mx>0? (+A.fp||0)/mx : 1;
+    const theirs=(sneak+0.2*agi+0.1*luck-blind)*view*ft(fr);
+    const r=roll!=null? roll : Math.floor(Math.random()*100);
+    return !(r<mine-theirs);
+  },
+  /** Whether `A` can get to a point (`MACT::canReachPosition` 0x528630, r50_stealth.md 2), as `targetAttackable` asks it: the
+   *  game's last test is `canStandAtPosition`: a floor within fFallDamageDistanceMin under the point (the land's, or an object's
+   *  surface). The earlier shortcuts (an actor on a path package, one fleeing) are the Preview's own walk, taken as reaching.
+   *  A point on the actor, or with no floor known: reachable. */
+  canReach(S, A, T){
+    if(!S || !T) return true;
+    const q=S.posOf(T), p=S.posOf(A.t);
+    if(Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])+Math.abs(q[2]-p[2])===0) return true;
+    if(typeof S.floorAt!=='function' || (T.player && !(typeof App==='object' && App.R && App.R.walk))) return true;   // the player's point is a floor's only in the walking body
+    let z=null; try{ z=S.floorAt(q, null, 0); }catch(_){ z=null; }
+    if(z==null || !isFinite(z)) return true;
+    return q[2]-z<(+this.gs.ai.fFallDamageDistanceMin||300);
   },
   /** Whether an actor starts a fight: score at 100 and the other within 7168 units. */
   fightStarts(fight, dist, disp, npc, x){

@@ -58,8 +58,7 @@ and 1.2 are driven; Theft, Pickpocket and Trespass are ready for a layer that ha
 `detectAttack(attacker)`: true when **any** active (flag bit 2, not disabled) actor other than the attacker, **not in the
 attacker's friendly list** (creatures count), within fAlarmRadius (in the same cell when the data handler's interior flag
 at +0xac is set), with the attacker neither dead nor dying, passes: the observer's flags 0x60000000 cleared, a line of
-sight between the two (`game_getLineOfSight`, the two heights) and `sneakDetection(observer, attacker, 0)` (not read: the
-Preview takes every line of sight as noticed, as TODO.md already says of its notice test).
+sight between the two (`game_getLineOfSight`, the two heights) and `sneakDetection(observer, attacker, 0)` (r50_stealth.md 1).
 `checkAlarmRadius(center, list)`: adds every active actor's planner that is **not a creature**, not the center, within
 fAlarmRadius **of the center** (the player), in the same cell when the interior flag is set. No sight, no knocked-down or
 dead test. fAlarmRadius 4096 by default.
@@ -151,7 +150,7 @@ something sees); 1.2's gate, blame and witnesses for any kill by a blow or spell
 werewolf rule (the Preview's werewolf switch); 4 whole but the faction expulsion, the thief voice, the vampire skips and
 the before-combat state; 5. The same exact gate now also sets OnMurder (it had been "not 1").
 Not modeled: 1.3 (theft, pickpocket, trespass, werewolf, harmful spells' own crime: a layer for them can call
-`commitCrime`), the sneak roll of `detectAttack`, the report's delay (a frame; the Preview acts at once),
+`commitCrime`), the report's delay (a frame; the Preview acts at once),
 and flag bit 17 of the victim. (A follower's blow is no Attack crime: 1.1 is the player's alone; its kill is blamed on the
 player by 1.2.) **The crime GMSTs are not forwarded from the load order** (commands.rs `AI_GMSTS` lists
 none of them; sending them is Static's call, and `WgAI.gs.crime` takes any that the engine sends in `ai`).
@@ -167,18 +166,12 @@ only walk (an NPC) is **false when the target is swimming** (movement bit 11); a
 that is flying or levitating (bit 13) is false when the target is higher above the ground than its attack reach allows
 (exteriors only, the reach read from the actor and fCombatDistance; the exact arithmetic is not read: M); then true when
 the actor cannot walk or is itself swimming or flying, else true when its melee reach (`game_getEffectiveMeleeDistance`) is
-over 0 and `canReachPosition` (a path to the target's position; not read) holds; else false. On false the arrest walk
+over 0 and `canReachPosition` (the target's position can be stood at: r50_stealth.md 2) holds; else false. On false the arrest walk
 sets the guard's behavior state to 3 (combat) and does not walk.
-### 8.2 `sneakDetection(observer, target, 0)` 0x570600 (H on what it reads, L on the arithmetic)
-True at once when the target is not the player. For the player it takes: fSneakNoViewMult (0x4b1) and, when the observer
-faces the player (the angle between its facing and the direction to the player under 90 or over 270 degrees)
-fSneakViewMult (0x4b0); with the player sneaking (movement bit 10) its Sneak skill (0x13) x fSneakSkillMult (0x4b2) +
-0.2 x Agility + 0.1 x Luck (current values); its boots' weight x fSneakBootMult (0x4b3); fSneakDistanceBase (0x4ad) and
-fSneakDistanceMultiplier (0x4ae) with the distance (a multiplier of 1 or more is logged as an error); the fatigue terms of
-both; the observer's Sneak skill, Agility, Luck and Blind (slot 0x15), the player's Chameleon (slot 0xb, +100 with a nonzero
-+0x34c: Invisibility); a roll rand % 100 against the difference. A success writes the observer's flag bits 29 / 30 (0x20000000
-set, 0x40000000 cleared) and answers false (not seen); a failure sets bit 30 and answers true. The Preview has no player
-stats, so every look is "noticed" (TODO.md's sneak roll).
+### 8.2 `sneakDetection(observer, target, 0)` 0x570600 (H; the arithmetic read in r50_stealth.md 1)
+True at once when the target is not the player. The player's fatigue term times its stealth and distance terms, plus
+Chameleon and Invisibility, less the observer's term, is the percent chance to go unnoticed. `canReachPosition` (8.1) is
+read too: a standing test under the point, no path search (r50_stealth.md 2).
 ### 8.3 The bounty-suspended byte and a save (H)
 The byte is +0x668 of the player (`MACP`). Its writers are all of them: the constructor (0x565d09, to the value of a register
 set to 0), `crimeWitnessed` (0x531065, to 0), `aiStopInTheNameOfTheLaw` (0x531a67 and 0x531b23, to 1), and `MACP::load`

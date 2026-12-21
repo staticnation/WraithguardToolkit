@@ -478,7 +478,7 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     }
     rw.stop().await;
 
-    // The server with no window: the two tools refuse and say where the window's server is.
+    // The server with no window: the window's tools refuse and say where the window's server is.
     let plain = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, None).await.unwrap();
     let auth = format!("Bearer {}", plain.token);
     let sid = session(&plain.url, &auth).await;
@@ -487,10 +487,15 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     // verify_edits works there and says what is not available, naming the Claude card.
     let body = call(&plain.url, &auth, &sid, "verify_edits", json!({})).await;
     assert!(!body.contains(r#""program":"#) && body.contains("not available here") && body.contains("Claude card"), "{body}");
-    for tool in ["lua_scan", "test_setups", "program_settings", "gui_controls", "gui_capture"] {
+    for tool in ["test_setups", "program_settings", "gui_controls", "gui_capture"] {
         let body = call(&plain.url, &auth, &sid, tool, json!({})).await;
         assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{tool}: {body}");
     }
+    // The Preview's read tools do not need the window: the engine answers from the setup (here an OpenMW one with no scripts).
+    let body = call(&plain.url, &auth, &sid, "lua_scan", json!({})).await;
+    assert!(!body.contains(r#""isError":true"#) && body.contains(r#""counts":{"scripts":0"#), "{body}");
+    let body = call(&plain.url, &auth, &sid, "music", json!({})).await;
+    assert!(!body.contains(r#""isError":true"#) && body.contains(r#""total":0"#), "{body}");
     plain.stop().await;
 }
 

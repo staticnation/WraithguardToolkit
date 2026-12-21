@@ -184,6 +184,8 @@ Order: (summon potions: dead, 0.2); bound-item potions (0x538620, ids 120-125, 1
 active-effect counters (0x538750 using 0x538400); situational buffs (0x538850, same as 2.4). The pick (0x538330) is the ALCH item in the inventory with the highest potion value (ushort +0x58,
 first wins ties) holding the effect in any of its slots (slot array at +0x5c) and not already in force. No roll, no magicka; found -> mode 9. Runs BEFORE the spell roll on every decision.
 
+(r50_stealth.md 5: the pick keeps one best by value across all of these steps, so the order only settles ties.)
+
 Confidence: structure and order H; the 33% H; the repeat-casting consequence M-H; byte +0x10 M; vfunc +0x170 M; the global byte L-M.
 
 ## 3. The arrow/bolt lead (Q3). H on the formula, M on the unit of one factor

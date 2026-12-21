@@ -175,3 +175,156 @@ The 5-second cycle matters only for the long loads.
 - Which `sLoadingMessage1` caller exists and the precise texts per step of a save load.
 - The splash's aspect handling on non-4:3 screens (the quad is full-screen by its vertex data; a widescreen-patch
   could change it).
+
+## 3. Character creation
+
+### 3.1 The order (H for the script calls, read from Morrowind.esm; a mod in the served order, `nopopup-chargen.esp`,
+### comments out the message boxes in some of these, so the box texts and waits were not checked against vanilla)
+
+| Step | Script | What happens | Function opened |
+|---|---|---|---|
+| 0 | `Main` then `CharGen` | when `CharGenState` is 1, `Main` starts `Startup`, `VampireCheck` and `CharGen`. `CharGen` disables player controls, jumping, view switch, vanity, fighting and magic, moves the player to `Imperial Prison Ship` at 61, -135, 24 facing 340, forces weather 1 in the Bitter Coast Region, sets `CharGenState` to 10 and stops | |
+| 1 | `CharGenNameNPC` | after at least 1 s the prisoner speaks | `EnableNameMenu` |
+| 2 | `CharGenWalkNPC` | the guard waits 8 s, walks to the player, speaks, `EnablePlayerControls`, escorts up to the stairs | |
+| 3 | `CharGenBoatNPC`, `CharGenBoatWomen` | barks within 180 units | |
+| 4 | `CharGenRaceNPC` | the dock guard walks to the plank; player within 108: controls off, speaks | `EnableRaceMenu`; 1.5 s later speaks, controls on |
+| 5 | `CharGenClassNPC` | within 100 (or on activate): disables the ship and dock objects, controls off | `EnableClassMenu`, 1 s, `EnableBirthMenu`, 1 s, `EnableStatReviewMenu`, then `EnableStatsMenu`, controls on, `StartScript RaceCheck`, enables the papers object, then view switch and vanity |
+| 6 | `CharGenStatsSheet` | picking up the papers | `EnableInventoryMenu`, fighting, magic |
+| 7 | `CharGenStuffRoom`, `CharGenDagger`, `CharGen_ring_keley` | tutorial items; the ring enables the magic menu | `EnableMagicMenu` |
+| 8 | `CharGenDoorExit` | the door out of the first part of the office | enables stats, inventory, magic, map, fighting, magic |
+| 9 | `CharGenFatigueBarrel` | courtyard, within 400 | `EnableMapMenu`, jumping, fighting, magic |
+| 10 | `CharGenDoorExitCaptain` | exit only with the Caius package (`bk_a1_1_caiuspackage`) in the inventory: sets `CharGenState` to -1, enables every menu | |
+
+- The writers of `CharGenState` found are the engine (1), `CharGen` (10) and the captain's door (-1) (M:
+  `CharGenDisable` and dialogue results were not read). The chain between the steps is each script's own local `state`
+  and the player's distance, not `CharGenState` (H).
+- The main menu shows the Save buttons only when `CharGenState` is -1, the Return button only when it is not 0, and hides
+  Credits when it is not 0 (`ui_mainMenu` 0x5fc540, H).
+
+The menu functions (opcodes 0x1126-0x1129 and 0x1160): name 0x5f8490, race 0x60bcb0, class choice 0x5b0870,
+birthsign 0x5aaa20, stat review 0x62ce60 (H).
+
+### 3.2 What each menu sets
+
+- **Name** (`ui_MenuName_onOK` 0x5f8090): an empty name is not accepted; the menu closes only with text and shows
+  `sNotifyMessage37` (M: which branch shows it was not followed).
+- **Race** (`ui_MenuRaceSex_changeRace` 0x60bb60, `changeSex` 0x60b9b0, `changeFace`, `changeHair`, `onClickOK`
+  0x60b750): each change writes the player's base NPC record at once (`setRaceById` 0x4d7750, the female flag, head,
+  hair). OK rebuilds the player's body, unequips and re-equips, sets up the cameras and adds the player to collision. No
+  attribute or skill is computed here (H). Height and weight come from the race record by sex (`Race::getHeight` 0x4a7ea0,
+  `getWeight` 0x4a7ec0), used for the model scale, the collision shape, the camera height and the actor size (H).
+- **Class** (`ui_showClassChoiceMenu`): three routes, quiz (3.4), pick from a list, or create (3.5); each ends in
+  `setClassById` 0x4d77d0 on the base NPC. No stats yet (H). The pick list shows the classes with a set flag, which is
+  taken to be the record's playable flag (M: the decompiler mistypes the field).
+- **Birthsign** (`ui_MenuBirthSign_onOK` 0x5a9150): **this is where the character is computed** (H). In order: retire and
+  process running magic; set level to 1; `calcActorAutoSpells` 0x4d78f0 (despite the name it computes attributes, skills,
+  health, magicka, fatigue and the starting spells into the base NPC record); copy them to the mobile player
+  (`setupDataFromNPC` 0x54ccc0); apply permanent abilities (`activatePermanentAbilitiesDiseases`: race and birthsign
+  abilities); process magic. The birthsign record only contributes spells; it changes no base stat directly.
+- **Stat review** (`ui_showStatReviewMenu` 0x62ce60): runs `calcDerivedStats` and shows the result; its race, class and
+  birthsign entries reopen those menus, and OK on the birthsign recomputes (`ui_MenuBirthSign_onOKWithStatReview`
+  0x5a9300) (M for the edit buttons: the handlers were listed, not read).
+- There is a second path in the birthsign OK: a flag byte moves the player to Seyda Neen (-10198.9, -71534.2, 232,
+  heading 0.785). What sets it was not read; it looks like a quick-start aid (L).
+
+### 3.3 The numbers (`calcActorAutoSpells` 0x4d78f0; the same routine builds auto-calculated NPCs) (H)
+
+Level `L` = level - 1, so 0 at creation. Attribute order: Str, Int, Wil, Agi, Spd, End, Per, Luck.
+
+- **Attribute** = the race's value for the sex, + 10 if it is one of the class's two favored attributes, + for each skill
+  governed by it: `L` if a major skill, `L x 0.5` if minor, `L x 0.2` otherwise; capped at 100, rounded.
+- **Skill** = major `L + 30`; minor `L + 15`; other `L x 0.1 + 5`; + `L x 0.5 + 5` if the skill's specialization is the
+  class's; + the race's bonus for that skill (up to 7 pairs); capped at 100, rounded. So at creation: 30 / 15 / 5, +5 for
+  specialization, + race.
+- **Health** = (Strength + Endurance) / 2, rounded down, + `L x k`; `k` = 4, or 5 if Endurance is favored, then + 1 for a
+  Combat class, - 1 for a Magic class. At creation: (Str + End) / 2.
+- **Magicka** = Intelligence x `fPCbaseMagickaMult` (the record with id `player`; `fNPCbaseMagickaMult` otherwise),
+  truncated. Afterwards `calcDerivedStats` 0x527bc0 keeps the maximum at Intelligence x the actor's magicka multiplier,
+  which the Fortify Maximum Magicka effect changes (M: the multiplier's base value was not read).
+- **Fatigue** = Strength + Willpower + Agility + Endurance.
+- **Encumbrance limit** = Strength x `fEncumbranceStrMult`.
+- **Starting spells** (the player): from spell records of type Spell flagged as a player start spell; cost no more than
+  the magicka; not already a race ability; every effect's governing skill or attribute at least `iAutoSpellAttSkillMin`;
+  chance to cast at least `fAutoPCSpellChance`; at most `iAutoPCSpellMax` of them: once full, a dearer spell replaces the
+  cheapest one.
+- (NPCs, for reference: per-school limits `iAutoSpell<School>Max`, `fAutoSpellChance`, `iAutoSpellTimesCanCast`, and
+  faction reputation from `iAutoRepFacMod` and `iAutoRepLevMod`.)
+
+### 3.4 The class quiz
+
+**Where the data is (H):** `.\Morrowind.ini`, not GMSTs. Sections `[Question 1]` to `[Question 10]` (format `%s %d`),
+keys `Question`, `AnswerOne`, `AnswerTwo`, `AnswerThree`, `Sound`. `ui_showQuestionAnswerMenu` 0x6049c0 reads them with
+`GetPrivateProfileString`; `Sound` is played on the player at voice volume x master volume. The retail values were not
+read (the install was not reachable); Play reads them from the user's ini at runtime.
+
+**Flow (H):** `ui_openGenerateClassQAMenu` 0x605220 shows question 1. Each question shows its three answers in one of
+six orders (random number modulo 6). The category is fixed by the ini key, not by the position: `AnswerOne` = combat,
+`AnswerTwo` = magic, `AnswerThree` = stealth (`ui_MenuQuestionAnswer_onClickAnswer` 0x605240). Ten answers, one point
+each, so combat + magic + stealth = 10.
+
+**Result (H; `ui_resolveClassImageAndGetClassID` 0x605390, branches checked against its three jump tables).** Take the
+first rule that matches (C, M, S = the points):
+
+| Test | Class |
+|---|---|
+| C >= 8 | Warrior |
+| M >= 8 | Mage |
+| S >= 8 | Thief |
+| C = 7 | Warrior |
+| C = 6 | S = 1 Barbarian; S = 3 Crusader; else Knight |
+| C = 5 | S = 3 Scout; else Archer |
+| C = 4 | Rogue |
+| C <= 3, M = 7 | Mage |
+| C <= 3, M = 6 | C = 2 Sorcerer; C = 3 Healer; else Battlemage |
+| C <= 3, M = 5 | Witchhunter |
+| C <= 3, M = 4 | Spellsword |
+| C <= 3, M <= 3, S = 7 | Thief |
+| C <= 3, M <= 3, S = 6 | M = 1 Agent; M = 3 Assassin; else Acrobat |
+| C <= 3, M <= 3, S = 5 | M = 3 Monk; else Pilgrim |
+| C <= 3, M <= 3, S = 4 (that is 3 / 3 / 4) | Warrior |
+
+- There is no tie rule beyond this order. **Bard cannot come out**: its branch asks for S = 3 and M = 3 inside C <= 3,
+  which ten points cannot give, and 3 / 3 / 4 falls to the Warrior default. Play should copy this.
+- The class id is the text of the GMST for the class name (`sWarrior`, `sMage`, ..., `sSorceror`), so it is looked up in
+  the class records by that text; a localized install carries matching ids. The result is applied with `setClassById`,
+  then shown with `sMessageQuestionAnswer1` and the class name in `MenuClassMessage`.
+
+### 3.5 Custom class (M unless noted)
+
+`ui_buildCreateClassMenu` 0x5b8d40: name, specialization, two favored attributes, five major and five minor skills.
+`charGen_validateCustomClass` 0x5baf70 (H): the two favored attributes must differ (`sNotifyMessage25`); no skill may
+appear twice among the ten (`sNotifyMessage24`). OK (`ui_MenuCreateClass_onOK1` 0x5b9f50) also guards with
+`sNotifyMessage26` and `sNotifyMessage10` (which fields they check was not followed), takes `sUserDefinedClass` as the
+description when none is typed, adds the class to the class list and sets it on the player.
+
+## 4. Starting a new game
+
+`game_startNewGame` 0x5faea0 (H): creates the player and starts the scripts if there is none yet; holds `CharGenState`
+at 0 while it disables the inventory, magic, stats and map menus, then restores it; clears the UI. When a game was already
+going (the restored `CharGenState` not 0, or the player dead) it also clears the journal, resets cells, the map and every
+altered record, reopens the masters, creates the player, the global variables and script ids again, and starts `Main` and
+every StartScript record as global scripts. In all cases it then shows a random splash, runs the `[PreLoad]` loop with
+the intro movie (1.6), sets `CharGenState` to 1 and runs the global scripts once.
+
+- **Where:** not set by the engine. `CharGen` moves the player to `Imperial Prison Ship` (61, -135, 24, rotation 340)
+  (H).
+- **Time and date** (Morrowind.esm global defaults, H for the values): `GameHour` 9, `Day` 16, `Month` 7 (month index 7 is
+  Last Seed, `sMonthLastseed`), `Year` 427, `TimeScale` 30. `DaysPassed` 0 (as the served order gives it: it is declared
+  by Tribunal.esm and overridden by a mod there; M for retail). That the engine resets globals to these values on a new
+  game is M (the record reset was not read through).
+- **Globals set by the start itself:** `CharGenState` 0, then 1, then 10 by `CharGen`. `RaceCheck` sets the race global
+  after the stat review.
+- **Inventory and gold** (the `player` NPC record as Tribunal.esm gives it; M that nothing else adds at start): `common_shirt_01`,
+  `common_pants_01`, `common_shoes_01`; gold 0. The record's race, class, attributes (30) and skills are placeholders that
+  chargen overwrites. Everything else comes from the rooms (the captain's gold was not traced: it is a dialogue result).
+
+## Unread (topics 3 and 4)
+
+- The retail `Morrowind.ini` `[Question N]`, `[Movies]`, `[PreLoad]` sections: read the install's ini.
+- The race and birthsign list filters (playable flags) and their sort order: read `ui_buildRaceMenu`'s list loop and
+  `ui_buildBirthsignMenu` 0x5a8b10.
+- Whether changing race or class from the stat review recomputes the numbers without the birthsign OK.
+- The custom class guards `sNotifyMessage26` / `10` and the edit buttons of the stat review.
+- The magicka multiplier's base value, and what resets globals on a new game.
+- The vanilla (unmodded) texts of the chargen scripts with message boxes: read Morrowind.esm alone.
+- The dialogue result that pays the release fee.

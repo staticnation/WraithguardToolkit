@@ -603,38 +603,40 @@ const WgCombat={
   },
   /** The potions it carries (r40_combat.md 2.6): the ids in its inventory the scene has an ALCH record for. */
   potions(S, A){ return [...((A.items && A.items.entries())||[])].filter(([k, n])=>n>0 && S.potionDefs && S.potionDefs.has(k)).map(([k])=>k); },
-  /** The potion pick (0x538330): of `list` the one holding any of `effects` in a slot (`mag`: that slot's most at least
-   *  it), not in force on it, the highest value (ALDT), the first of equal value. */
-  potionWith(S, A, list, effects, mag){
+  /** One search for a potion (`CombatSession::selectAlchWithEffect` 0x538330, a counter's `selectCounterAlchemy` 0x538400):
+   *  of `list` those holding any of `effects` in a slot (`mag`: that slot's most at least it) and not in force on it; one
+   *  takes `best` ({k, v}) when its value (ALDT) is above it. One `best` runs through every search of a choice. */
+  potionWith(S, A, list, effects, mag, best){
     const now=this.clock();
-    let best=null, bv=-Infinity;
     for(const k of list){
       const d=S.potionDefs.get(k), x=d.effects.find(f=>effects.includes(f[0])); if(!x) continue;
       if(mag && !(+x[6]>=mag)) continue;
       if(A._inForce && A._inForce.get(k)>now) continue;
-      if(d.value>bv){ bv=d.value; best=k; }
+      if(d.value>best.v){ best.v=d.value; best.k=k; }
     }
-    return best;
   },
-  /** The potion block (r40_combat.md 2.6), before the spells on every decision, with no roll and no magicka: a Bound
-   *  item's potion; under half health, Absorb, Fortify or Restore Health; under half fatigue, the same for Fatigue; a
-   *  counter to a harmful effect running on it (`hurts`); against a target with a spell ready, Silence, Reflect or
-   *  Resist Magicka. The first step that finds one ends it. Summon potions never do in the game (0.2: the pick is wiped):
-   *  none here. Null: none. */
-  potionPick(S, A, fa){
+  /** The potion block (r40_combat.md 2.6, r50_stealth.md 5), before the spells on every decision, with no roll and no
+   *  magicka: the Bound items' potions; under half health, Absorb, Fortify or Restore Health; under half fatigue, the same
+   *  for Fatigue; the counters to each harmful effect running on it (`hurts`); the situational buffs of the mode it is in
+   *  (`situationalWant`, the potion's twin 0x538850; `mode` the game's, `gameMode`); against a target with a spell ready,
+   *  Silence, Reflect or Resist Magicka. All share one best: the dearest potion any of them finds (a tie: the first; a
+   *  value of 0 never). Summon potions never do in the game (0.2: the pick is wiped): none here. Null: none. */
+  potionPick(S, A, fa, mode){
     const list=this.potions(S, A); if(!list.length) return null;
     // The Code Patch's fix 24 (cs-ghidra/r40_mcp_b.md, caves 0x736d60, 0x736d88, 0x736da0): a gap of 6 between two
     // potions (its clock's unit is not read: the Preview takes seconds), and Fortify or Restore Magicka (81, 76) under
     // half magicka after the health kinds.
     const mcp24=typeof WgCodePatch==='object' && WgCodePatch.on(24);
     if(mcp24 && A._drankAt!=null && this.clock()-A._drankAt<this.POTION_GAP) return null;
-    let p=this.potionWith(S, A, list, this.BOUND);
-    if(!p && this.ratio(A, 0)<0.5) p=this.potionWith(S, A, list, [86, 80, 75]);
-    if(!p && mcp24 && this.ratio(A, 1)<0.5) p=this.potionWith(S, A, list, [81, 76]);
-    if(!p && this.ratio(A, 2)<0.5) p=this.potionWith(S, A, list, [88, 82, 77]);
-    if(!p) for(const [h, m] of this.hurts(A)){ p=this.potionWith(S, A, list, this.COUNTERS[h], m); if(p) break; }
-    if(!p && this.casting(fa)) p=this.potionWith(S, A, list, [46, 68, 93]);
-    return p;
+    const best={k:null, v:0}, find=(effects, mag)=>this.potionWith(S, A, list, effects, mag, best);
+    for(const e of this.BOUND) find([e]);
+    if(this.ratio(A, 0)<0.5) for(const e of [86, 80, 75]) find([e]);
+    if(mcp24 && this.ratio(A, 1)<0.5) for(const e of [81, 76]) find([e]);
+    if(this.ratio(A, 2)<0.5) for(const e of [88, 82, 77]) find([e]);
+    for(const [h, m] of this.hurts(A)) find(this.COUNTERS[h], m);
+    for(const e of this.situationalWant(S, A, fa, mode|0, true)) find([e]);
+    if(this.casting(fa)) for(const e of [46, 68, 93]) find([e]);
+    return best.k;
   },
   /** Mode 9 (0x54a120): one of the potion drunk, its effects on itself as an alchemy source (no caster's chance in the
    *  saving throw: `effects` with no spell), in force until its longest effect ends. The next step decides again (the
@@ -666,14 +668,17 @@ const WgCombat={
    *  weapon, bare hands, a Touch spell): Levitate (10) when it cannot fly itself (`flies`, the base record's predicate, M) and
    *  the target stands more than 128 higher or flies (77_wg_ai.js `flying`), then Sanctuary (42), then Shield (3); 2, 5 (a bow,
    *  a Target spell): Chameleon (40); 7 (fleeing): Invisibility (39), then Chameleon (40). Other modes: none. With no target
-   *  the game asks for nothing. `utilityPick` takes these into its one roll and one best. */
-  situationalWant(S, A, fa, mode){
+   *  the game asks for nothing. `utilityPick` takes these into its one roll and one best; `potionPick` asks for the potion's
+   *  twin (`potion`: its Levitate rule). */
+  situationalWant(S, A, fa, mode, potion){
     if(!fa) return [];
     if(mode===2 || mode===5) return [40];
     if(mode===7) return [39, 40];
     if(mode!==1 && mode!==3 && mode!==4) return [];
     const W=typeof WgAI==='object'? WgAI : null, p=S.posOf(A.t), q=fa.t? S.posOf(fa.t) : null, want=[];
-    if(!A.flies && q && (p[2]+128<q[2] || (W && W.flying(fa)))) want.push(10);
+    // The potion's twin (0x538850) wants it for a flying target even when the drinker flies itself.
+    const up=!!(W && W.flying(fa));
+    if(q && (!A.flies? (p[2]+128<q[2] || up) : (!!potion && up))) want.push(10);
     want.push(42, 3);
     return want;
   },
@@ -683,7 +688,7 @@ const WgCombat={
     const st=A._cb;
     st.reach=0;
     // A potion first (r40_combat.md 2.6): drunk at its next step (`step`), and decided again.
-    const pot=this.potionPick(S, A, fa);
+    const pot=this.potionPick(S, A, fa, 0);
     if(pot){ st.mode='drink'; st.potion=pot; return; }
     // A heal or a buff (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its magicka
     // runs out. With no roll a summon (mode 6: it comes within 1024 of the target to cast), else a Bound item (mode 8).

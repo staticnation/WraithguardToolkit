@@ -74,6 +74,32 @@ impl Wraithguard {
         serde_json::from_value(v).map(Json).map_err(|e| format!("the window's answer did not read: {e}"))
     }
 
+    /// One of the program's world commands (`regions_list`, `sound_info` ...), read as `T`: asked of
+    /// the window when the program hosts the server, otherwise answered here from `viewcore` over
+    /// the setup (the same functions the program's commands call; see `preview`).
+    async fn world_cmd<T: serde::de::DeserializeOwned + std::marker::Send + 'static>(
+        &self,
+        cmd: &str,
+        args: serde_json::Value,
+        wait: Option<std::time::Duration>,
+    ) -> Result<Json<T>, Refusal> {
+        if self.gui.is_some() {
+            return self.window_within("world", serde_json::json!({"cmd": cmd, "args": args}), wait).await;
+        }
+        let cmd = cmd.to_string();
+        let answer = self
+            .run(move |config, cache| {
+                let install = crate::preview::install(&cache.preview, config)?;
+                crate::preview::command(&install, &cmd, &args)
+            })
+            .await?;
+        let mut v: serde_json::Value = serde_json::from_str(&answer).map_err(|e| format!("the answer did not read: {e}"))?;
+        if let Some(o) = v.as_object_mut() {
+            o.retain(|_, x| !x.is_null());
+        }
+        serde_json::from_value(v).map(Json).map_err(|e| format!("the answer did not read: {e}"))
+    }
+
     /// Runs `work` off the async threads (the scans read hundreds of files). Its `String` error is
     /// the tool's own answer, a [`Refusal`]: see there.
     async fn run<T, F>(&self, work: F) -> Result<T, Refusal>
@@ -1393,11 +1419,19 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The load order's OpenMW Lua scripts as the Editor's Lua scan lists them (the engine's reader over the load order, packed scripts included): each script's path, flags, winning file, providers, interface and handlers; or with `what` findings, its errors, warnings and notes, most serious first. `severity` and `path` filter. Paged; the counts are of the whole scan. A Morrowind.ini setup has none and the note says so. Only the server the program hosts has the program's Lua reader: the standalone server refuses, naming the Tools page's Claude card. Read-only.",
+        description = "The load order's OpenMW Lua scripts as the Editor's Lua scan lists them (the engine's reader over the load order, packed scripts included): each script's path, flags, winning file, providers, interface and handlers; or with `what` findings, its errors, warnings and notes, most serious first. `severity` and `path` filter. Paged; the counts are of the whole scan. A Morrowind.ini setup has none and the note says so. The standalone server reads it with the same engine; the one the program hosts asks its window. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn lua_scan(&self, Parameters(a): Parameters<LuaScanArgs>) -> Result<Json<program::LuaScanAnswer>, Refusal> {
-        let Json(scan) = self.window_within::<program::LuaScan>("lua", serde_json::json!({}), Some(std::time::Duration::from_secs(120))).await?;
+        let scan = if self.gui.is_some() {
+            self.window_within::<program::LuaScan>("lua", serde_json::json!({}), Some(std::time::Duration::from_secs(120))).await?.0
+        } else {
+            self.run(|config, cache| {
+                let install = crate::preview::install(&cache.preview, config)?;
+                crate::preview::lua_scan(&install)
+            })
+            .await?
+        };
         Ok(Json(program::lua_answer(scan, a.what.unwrap_or_default(), a.severity, a.path.as_deref(), a.offset, a.limit)))
     }
 
@@ -1466,11 +1500,11 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The load order's regions as the program reads them: each region's id, name, map color and weather chances; or, with `region` (its id or name), that region and the ambient sounds it plays, each with its file, the chance it plays and the gain and distances OpenMW plays it at. Paged. Only the server the program hosts reaches the world its window has open. Read-only.",
+        description = "The load order's regions as the program reads them: each region's id, name, map color and weather chances; or, with `region` (its id or name), that region and the ambient sounds it plays, each with its file, the chance it plays and the gain and distances OpenMW plays it at. Paged. The server the program hosts answers from the world its window has open, the standalone one from the setup it was started on. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn regions(&self, Parameters(a): Parameters<RegionsArgs>) -> Result<CallToolResult, Refusal> {
-        let Json(list) = self.window_within::<Vec<crate::sounds::Region>>("world", serde_json::json!({"cmd": "regions_list", "args": {}}), None).await?;
+        let Json(list) = self.world_cmd::<Vec<crate::sounds::Region>>("regions_list", serde_json::json!({}), None).await?;
         let Some(want) = a.region.as_deref() else {
             return json_result(&engine::page(&list, a.offset, a.limit));
         };
@@ -1479,15 +1513,14 @@ impl Wraithguard {
             .into_iter()
             .find(|r| r.id.to_ascii_lowercase() == want || r.name.to_ascii_lowercase() == want)
             .ok_or_else(|| format!("no region {want:?}: regions without `region` lists them"))?;
-        let Json(sounds) = self
-            .window_within::<Vec<crate::sounds::PlayedSound>>("world", serde_json::json!({"cmd": "region_sounds", "args": {"region": region.id}}), None)
+        let Json(sounds) = self.world_cmd::<Vec<crate::sounds::PlayedSound>>("region_sounds", serde_json::json!({"region": region.id}), None)
             .await?;
         let sounds = sounds.into_iter().map(crate::sounds::PlayedSound::with_path).collect();
         json_result(&crate::sounds::RegionSounds { region, sounds })
     }
 
     #[tool(
-        description = "The music in a folder of the data's Music/ (explore, battle, or another a mod adds), as OpenMW's playlists find it: every MP3, WAV, OGG and FLAC under it, loose or in an archive, by data path (sound_file reads one). Paged. Only the server the program hosts reaches its window's setup. Read-only.",
+        description = "The music in a folder of the data's Music/ (explore, battle, or another a mod adds), as OpenMW's playlists find it: every MP3, WAV, OGG and FLAC under it, loose or in an archive, by data path (sound_file reads one). Paged. The server the program hosts answers from its window's setup, the standalone one from the setup it was started on. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn music(&self, Parameters(a): Parameters<MusicArgs>) -> Result<CallToolResult, Refusal> {
@@ -1495,26 +1528,25 @@ impl Wraithguard {
         if !kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ' ') {
             return Err(format!("kind {kind:?}: a folder's name under Music/, such as explore or battle"));
         }
-        let Json(files) = self.window_within::<Vec<String>>("world", serde_json::json!({"cmd": "music_list", "args": {"kind": kind}}), None).await?;
+        let Json(files) = self.world_cmd::<Vec<String>>("music_list", serde_json::json!({"kind": kind}), None).await?;
         json_result(&engine::page(&files, a.offset, a.limit))
     }
 
     #[tool(
-        description = "A sound or music file as the program decodes it: the path as found (a .wav nothing supplies is looked for as .mp3, as the game does), which data folders or archives supply it, its format, rate, channels, length, peak and loudness, and with `peaks` its waveform. `path` is a data path under Sound/ or Music/, as sound_records and music name them. Only the server the program hosts reaches its window's setup. Read-only.",
+        description = "A sound or music file as the program decodes it: the path as found (a .wav nothing supplies is looked for as .mp3, as the game does), which data folders or archives supply it, its format, rate, channels, length, peak and loudness, and with `peaks` its waveform. `path` is a data path under Sound/ or Music/, as sound_records and music name them. The server the program hosts answers from its window's setup, the standalone one from the setup it was started on. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn sound_file(&self, Parameters(a): Parameters<SoundFileArgs>) -> Result<CallToolResult, Refusal> {
         let path = crate::sounds::sound_path(&a.path)?;
         let n = a.peaks.unwrap_or(0).min(200);
-        let Json(mut f) = self
-            .window_within::<crate::sounds::SoundFile>("world", serde_json::json!({"cmd": "sound_info", "args": {"path": path, "n": n.max(1)}}), Some(std::time::Duration::from_secs(60)))
+        let Json(mut f) = self.world_cmd::<crate::sounds::SoundFile>("sound_info", serde_json::json!({"path": path, "n": n.max(1)}), Some(std::time::Duration::from_secs(60)))
             .await?;
         f.peaks.truncate(n);
         json_result(&f)
     }
 
     #[tool(
-        description = "Sound records by id as OpenMW plays them: each one's file, its gain and the distances it is heard at full and fades out by (the record's volume and ranges with the audio settings applied); ids that are not Sound records with a file are listed as missing. With weather, also the load order's weather sound settings (the rain, thunder, wind and ash sounds and the thunder's timing, from openmw.cfg or Morrowind.ini). Only the server the program hosts reaches its window's setup. Read-only.",
+        description = "Sound records by id as OpenMW plays them: each one's file, its gain and the distances it is heard at full and fades out by (the record's volume and ranges with the audio settings applied); ids that are not Sound records with a file are listed as missing. With weather, also the load order's weather sound settings (the rain, thunder, wind and ash sounds and the thunder's timing, from openmw.cfg or Morrowind.ini). The server the program hosts answers from its window's setup, the standalone one from the setup it was started on. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn sound_records(&self, Parameters(a): Parameters<SoundRecordsArgs>) -> Result<CallToolResult, Refusal> {
@@ -1530,8 +1562,7 @@ impl Wraithguard {
         let sounds = if ids.is_empty() {
             Vec::new()
         } else {
-            let Json(s) = self
-                .window_within::<Vec<crate::sounds::PlayedSound>>("world", serde_json::json!({"cmd": "sound_records", "args": {"ids": ids}}), None)
+            let Json(s) = self.world_cmd::<Vec<crate::sounds::PlayedSound>>("sound_records", serde_json::json!({"ids": ids}), None)
                 .await?;
             s
         };
@@ -1539,8 +1570,7 @@ impl Wraithguard {
         let found: std::collections::HashSet<String> = sounds.iter().filter_map(|s| s.id.as_ref().map(|i| i.to_ascii_lowercase())).collect();
         let missing = ids.iter().filter(|i| !found.contains(&i.to_ascii_lowercase())).cloned().collect();
         let weather = if weather {
-            let Json(map) = self
-                .window_within::<serde_json::Map<String, serde_json::Value>>("world", serde_json::json!({"cmd": "sound_fallbacks", "args": {}}), None)
+            let Json(map) = self.world_cmd::<serde_json::Map<String, serde_json::Value>>("sound_fallbacks", serde_json::json!({}), None)
                 .await?;
             let mut pairs: Vec<(String, String)> =
                 map.into_iter().map(|(k, v)| (k, v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect();

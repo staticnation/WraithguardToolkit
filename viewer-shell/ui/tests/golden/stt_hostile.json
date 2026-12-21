@@ -810,6 +810,141 @@
      "class": "k"
     },
     "c": [
+     "Player stealth"
+    ]
+   },
+   {
+    "t": "span",
+    "a": {
+     "class": "v"
+    },
+    "c": [
+     {
+      "t": "label",
+      "a": {
+       "title": "Test switch: the player sneaks (the walking body does with Ctrl held). The game's sneak roll (a look at the player, an arrest walk to a hidden one) is the player's term less the observer's: Sneak x fSneakSkillMult + 0.2 Agility + 0.1 Luck, the boots' weight x fSneakBootMult, the fatigue term, the distance, Chameleon and Invisibility, against the observer's Sneak, Agility, Luck, Blind and facing. Not sneaking, with no Chameleon, the roll never hides the player."
+      },
+      "c": [
+       {
+        "t": "input",
+        "a": {
+         "data-pst": "sneaking",
+         "type": "checkbox"
+        },
+        "p": {
+         "value": "on",
+         "checked": false
+        }
+       },
+       " sneaking"
+      ]
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pst": "sneak",
+       "max": "1000",
+       "min": "0",
+       "step": "1",
+       "style": "width: 52px;",
+       "title": "Sneak skill",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pst": "agility",
+       "max": "1000",
+       "min": "0",
+       "step": "1",
+       "style": "width: 52px;",
+       "title": "Agility",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pst": "luck",
+       "max": "1000",
+       "min": "0",
+       "step": "1",
+       "style": "width: 52px;",
+       "title": "Luck",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pst": "boots",
+       "max": "1000",
+       "min": "0",
+       "step": "1",
+       "style": "width: 52px;",
+       "title": "Weight of the boots",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     },
+     " ",
+     {
+      "t": "input",
+      "a": {
+       "class": "fld",
+       "data-pst": "fatigue",
+       "max": "1",
+       "min": "0",
+       "step": "0.05",
+       "style": "width: 52px;",
+       "title": "Fatigue as a fraction of its most, 0 to 1",
+       "type": "number"
+      },
+      "p": {
+       "value": "0",
+       "checked": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "t": "div",
+  "a": {
+   "class": "orirow"
+  },
+  "c": [
+   {
+    "t": "span",
+    "a": {
+     "class": "k"
+    },
+    "c": [
      "Player werewolf"
     ]
    },

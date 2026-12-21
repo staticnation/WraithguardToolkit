@@ -91,7 +91,10 @@ The program's server also reaches its window: `gui_state` says what it shows and
 opens a page, a tool, a cell or a record there, as the command palette would; `preview_render` and
 `map_heat` answer pictures of the Cell Preview and of the world map's heat; `regions`, `music`,
 `sound_file` and `sound_records` read the world's sounds as the Preview plays them. They change what the
-window shows, never a file, so they work read-only too. The standalone server lists them and refuses.
+window shows, never a file, so they work read-only too. The standalone server has no window, but
+answers `regions`, `music`, `sound_file`, `sound_records` and `lua_scan` itself, with the same
+engine reading the setup it was started on (the first call that needs the world loads every plugin,
+which takes as long as a connect does in the program).
 
 ## Tools
 

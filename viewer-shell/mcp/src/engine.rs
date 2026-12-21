@@ -495,6 +495,8 @@ pub struct Cache {
     records: Mutex<Option<Arc<Scanned>>>,
     files: Mutex<Option<Arc<FilesScanned>>>,
     journal: Mutex<Option<Arc<JournalScanned>>>,
+    /// The opened install the Preview tools read (`preview`).
+    pub(crate) preview: Mutex<Option<Arc<crate::preview::Install>>>,
     shared: Option<editcore::cache::Cache>,
 }
 

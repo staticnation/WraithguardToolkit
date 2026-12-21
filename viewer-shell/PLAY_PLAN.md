@@ -458,7 +458,9 @@ Static's answers (2026-12-21):
   `EnableStatReviewMenu`), and the class quiz's questions and scoring as data the install holds.
 - **Bink video and load screens:** Play uses the game's own videos from the install's `Video` folder, read at runtime
   and never shipped: the intro before the prison ship, `PlayBink` from scripts (with its skippable flag), and the
-  ending. Morrowind's own load screens (the `Splash` art) show at cell changes. Decoding (Static, 2026-12-21): the app's own Bink 1
+  ending. Load screens as the game does them (`cs-ghidra/r50_play_research.md` 2): a random
+  `Splash\*.tga` during long loads (new game, loading a save), swapped every 5 seconds; a door or cell change shows only
+  the fade and the loading bar. Decoding (Static, 2026-12-21): the app's own Bink 1
   decoder (video and audio) in plain Rust, std only, no new crates and no FFmpeg; written from the format's facts, no
   copied code (FFmpeg's and others' decoders are LGPL/GPL: facts only). Research task for P1: the game's video player (what `PlayBink` does to
   the game clock and input while it plays) and which load-screen image is picked.

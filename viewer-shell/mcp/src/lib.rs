@@ -10,6 +10,7 @@ mod engine;
 pub mod gui;
 pub mod host;
 mod png;
+mod preview;
 #[cfg(feature = "http")]
 mod http;
 mod program;

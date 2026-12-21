@@ -2750,13 +2750,11 @@ fn a_standalone_game_install_loads_with_its_game_file_first_and_no_morrowind() {
 }
 
 #[test]
-fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_says_so() {
+fn test_in_openmw_and_the_window_are_the_programs_and_the_standalone_server_says_so() {
     let (d, cfg, _) = setup("programs");
     let mut srv = Server::start(&["--setup", s(&cfg)]);
-    // Both reach the program's Editor and its Lua reader: refused here, naming the card that has them.
+    // These reach the program's Editor and its window: refused here, naming the card that has them.
     for (tool, args) in [
-        ("lua_scan", json!({})),
-        ("lua_scan", json!({"what": "findings", "severity": "error", "path": "scripts/", "limit": 5})),
         ("test_setups", json!({})),
         ("test_in_openmw", json!({})),
         ("test_in_openmw", json!({"confirm_token": "0123456789abcdef"})),
@@ -2772,7 +2770,7 @@ fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_sa
         let e = refused(&srv.call(tool, args));
         assert!(e.contains("Claude card"), "{tool}: {e}");
     }
-    // A malformed call is the protocol's error, before anything else.
+    // A malformed call is the protocol's error, before anything else (the Lua scan is answered here).
     assert!(refused(&srv.call("lua_scan", json!({"what": "everything"}))).contains("everything"));
     assert!(refused(&srv.call("test_in_openmw", json!({"exe": "/bin/sh"}))).contains("exe"), "no path comes from a model");
     // The driving tools check their arguments before the window is asked.
@@ -2792,5 +2790,97 @@ fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_sa
         let e = refused(&srv.call("change_program_settings", bad.clone()));
         assert!(!e.contains("Claude card"), "{bad}: {e}");
     }
+    let _ = fs::remove_dir_all(d);
+}
+
+/// A WAV of `n` 16-bit mono samples at 8000 Hz, a square wave (the decoder's own check reads it).
+fn wav(n: usize) -> Vec<u8> {
+    let data: Vec<u8> = (0..n).flat_map(|i| (if (i / 20) % 2 == 0 { 12000i16 } else { -12000i16 }).to_le_bytes()).collect();
+    let mut w = Vec::new();
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&[1, 0, 1, 0]);
+    w.extend_from_slice(&8000u32.to_le_bytes());
+    w.extend_from_slice(&16000u32.to_le_bytes());
+    w.extend_from_slice(&[2, 0, 16, 0]);
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    w.extend_from_slice(&data);
+    w
+}
+
+/// The JSON a tool answered as text (the tools that answer a page of a list send no structured part).
+fn answer(r: &Value) -> Value {
+    assert!(r["error"].is_null() && r["result"]["isError"] != json!(true), "{r}");
+    serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+fn the_preview_tools_are_answered_by_the_standalone_server_from_the_engine() {
+    let d = fixture("preview");
+    // A plugin with a Sound and two regions, loose sound and music files, and a Lua script.
+    let mut sound = editcore::blank::blank("Sound").unwrap();
+    sound["id"] = json!("wg_rain");
+    sound["sound_path"] = json!("Fx\\wg_rain.wav");
+    sound["data"] = json!({"volume": 255, "range": [0, 0]});
+    let mut ash = editcore::blank::blank("Region").unwrap();
+    ash["id"] = json!("wg_ash");
+    ash["name"] = json!("Ashlands");
+    ash["map_color"] = json!([90, 40, 10, 0]);
+    ash["weather_chances"]["ash"] = json!(100);
+    ash["sounds"] = json!([["wg_rain", 10]]);
+    let mut calm = editcore::blank::blank("Region").unwrap();
+    calm["id"] = json!("wg_calm");
+    calm["name"] = json!("Calm");
+    let header = json!({"type": "Header", "flags": "", "version": 1.3, "file_type": "Esp", "author": "test", "description": "", "num_objects": 0, "masters": []});
+    let plugin = editcore::plugin::records_bytes(&json!([header, sound, ash, calm]).to_string()).unwrap();
+    let m = d.join("mods/60 Sound");
+    for (rel, bytes) in [
+        ("WG_Sound.esp", plugin),
+        ("Sound/Fx/wg_rain.wav", wav(800)),
+        ("Music/Explore/wg_theme.wav", wav(400)),
+        ("scripts/wg/a.lua", b"return {}\n".to_vec()),
+        ("WG_Sound.omwscripts", b"GLOBAL: scripts/wg/a.lua\n".to_vec()),
+    ] {
+        fs::create_dir_all(m.join(rel).parent().unwrap()).unwrap();
+        fs::write(m.join(rel), bytes).unwrap();
+    }
+    let mut cfg = fs::read_to_string(d.join("openmw.cfg")).unwrap();
+    cfg.push_str("data=\"mods/60 Sound\"\ncontent=WG_Sound.esp\ncontent=WG_Sound.omwscripts\n");
+    fs::write(d.join("openmw.cfg"), cfg).unwrap();
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg"))]);
+
+    // Regions, by name, then one with its ambient sounds as OpenMW plays them (gain 1, the default
+    // distances times their multipliers).
+    let v = answer(&srv.call("regions", json!({})));
+    assert_eq!(v["total"], 2, "{v}");
+    assert_eq!(v["items"][0]["name"], "Ashlands", "{v}");
+    assert_eq!(v["items"][0]["weather"][6], 100, "{v}");
+    let v = answer(&srv.call("regions", json!({"region": "Ashlands"})));
+    assert_eq!(v["sounds"][0]["path"], "Sound/Fx/wg_rain.wav", "{v}");
+    assert_eq!((v["sounds"][0]["chance"].clone(), v["sounds"][0]["min"].clone(), v["sounds"][0]["max"].clone()), (json!(10.0), json!(100.0), json!(2000.0)), "{v}");
+    assert!(tool_error(&srv.call("regions", json!({"region": "nowhere"}))).contains("no region"));
+    // Sound records and the sound file the record names.
+    let v = answer(&srv.call("sound_records", json!({"ids": ["WG_Rain", "nope"]})));
+    assert_eq!(v["sounds"][0]["id"], "WG_Rain", "{v}");
+    assert_eq!(v["missing"], json!(["nope"]), "{v}");
+    let v = answer(&srv.call("sound_file", json!({"path": "Sound/Fx/wg_rain.wav", "peaks": 4})));
+    assert_eq!((v["rate"].clone(), v["channels"].clone(), v["codec"].clone()), (json!(8000), json!(1), json!("pcm_s16le")), "{v}");
+    assert_eq!(v["peaks"].as_array().unwrap().len(), 4, "{v}");
+    assert!(v["seconds"].as_f64().unwrap() > 0.09, "{v}");
+    assert!(slashes(&v["from"].to_string()).contains("60 Sound"), "{v}");
+    assert!(tool_error(&srv.call("sound_file", json!({"path": "Sound/Fx/none.wav"}))).contains("none.wav"));
+    assert!(refused(&srv.call("sound_file", json!({"path": "../x.wav"}))).contains("path"));
+    // Music, listed by folder as OpenMW's playlists find it.
+    let v = answer(&srv.call("music", json!({})));
+    assert_eq!(v["total"], 1, "{v}");
+    assert!(v["items"][0].as_str().unwrap().to_lowercase().ends_with("wg_theme.wav"), "{v}");
+    // The Lua scan lists the script the load order registers.
+    let v = structured(&srv.call("lua_scan", json!({}))).clone();
+    assert_eq!(v["counts"]["scripts"], 1, "{v}");
+    assert_eq!(v["scripts"]["items"][0]["path"], "scripts/wg/a.lua", "{v}");
+    assert_eq!(v["scripts"]["items"][0]["flags"], json!(["GLOBAL"]), "{v}");
     let _ = fs::remove_dir_all(d);
 }
