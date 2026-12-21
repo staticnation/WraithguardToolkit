@@ -10,8 +10,8 @@ not kept here, unless it is the only way an item gets closed.
 
 A Play tab beside Editor (character creation from the prison ship, walk, talk, fight with the game's controls and
 menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. Nothing is built yet.
-The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container and the
-header tool are in; the video and the audio decoding are the next two steps.
+The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
+and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); next is playing it in the Play mode.
 
 ## The Editor beside the Construction Set
 

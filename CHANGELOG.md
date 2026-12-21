@@ -169,6 +169,28 @@
 
 ### Added
 
+- **A Bink 1 decoder crate, step 3: the audio** (`viewer-shell/bink`, `FORMAT.md` 4). Each `Frame` now carries its
+  audio, one float buffer per track (interleaved, around -1 to 1), for both transforms Morrowind's files use: the real
+  DFT (`bethesda logo`, stereo coded as one interleaved stream) and the DCT (the Bloodmoon `bm_*` files), with the band
+  layout, the run-length coefficient coder and the cross-fade between blocks, all on small radix-2 FFTs that are tested
+  against the direct sums. The two audio tables (run lengths and critical frequencies) were read from `binkw32.dll`
+  in Ghidra (addresses in `FORMAT.md`). Checked against another decoder's floating-point output on `bm_werewolf2` (DCT,
+  266880 samples per channel) and `bethesda logo` (real DFT, 706560): every sample within 8e-7. `wg-bink decode` now also
+  reports the audio and can write the first track with `--wav FILE` (16-bit) or `--f32 FILE` (raw floats). Damaged
+  audio returns errors, not panics. This completes the decoder; hooking it into the Play mode is next.
+
+- **A Bink 1 decoder crate, step 2: the video** (`viewer-shell/bink`, `FORMAT.md` 3 and 4). `Bink::next_frame()` now
+  returns each frame as RGBA: the nine bundles with their Huffman trees, all ten block types (skip, scaled, motion, run,
+  residue, intra, fill, inter, pattern, raw), the coefficient and residue coders, the quantizer matrices and the inverse
+  transform, the planes in the order revision `i` sends them (V before U), then studio-swing BT.601 to RGB. The
+  tables (scan, patterns, the 16 Huffman trees, the quantizer matrices) were read from Morrowind's own `binkw32.dll` in
+  Ghidra (addresses in `FORMAT.md`) and each has a checksum test over the DLL's bytes. Checked against another decoder's
+  output on `bethesda logo` (481 frames), `bm_werewolf2` (181) and `mw_menu` (885): every Y, U and V byte equal, with every
+  block and sub-block type occurring; about 400 to 700 frames a second at 640 x 480 in a release build.
+  `wg-bink decode <file.bik> [--frames N] [--png DIR[:EVERY]] [--yuv FILE]` decodes a file with timing and can write
+  frames as PNG. Garbled and truncated input returns errors (tests on synthetic and, with `WG_BINK_SAMPLE`, real files).
+  The audio is the next step.
+
 - **The MCP server is complete: Verify's sound and archive-date notes, and a MOMW plan's data= options** (`wraithguard-mcp`,
   `94_wg_mcp.js`, PLAN G-28 and step 9). On the server the program hosts, `verify_edits` also answers `program`: the
   sound files records name, opened as the program plays them (will not decode, silent or clipped, only OpenMW plays), and

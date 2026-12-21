@@ -462,8 +462,8 @@ Static's answers (2026-12-21):
   decoder (video and audio) in plain Rust, std only, no new crates and no FFmpeg; written from the format's facts, no
   copied code (FFmpeg's and others' decoders are LGPL/GPL: facts only). Research task for P1: the game's video player (what `PlayBink` does to
   the game clock and input while it plays) and which load-screen image is picked.
-  Status (2026-12-21): the decoder is `viewer-shell/bink` (crate `wg-bink`, format notes in its `FORMAT.md`); step 1 (container, header
-  tool) is in, video and audio follow.
+  Status (2026-12-21): the decoder is `viewer-shell/bink` (crate `wg-bink`, format notes in its `FORMAT.md`); container, header tool and video
+  (RGBA frames, checked byte for byte on three of the game's videos) and audio (both transforms, within 8e-7 of another decoder's floats) are in; playing it in the Play mode is next.
 
 ### 5.1 UI fidelity: the game's layouts or the app's own style
 
