@@ -128,7 +128,8 @@ glue. Numbers in parentheses are read from the notes.
   call is `editDialoguePlay` (Rust, `cellviewer/commands.rs`) with `{speaker, topic, choice, cell, disposition, strict,
   state}`. `forActor(tag, id)` and `greetFrom(id)` open it for one actor, and `ForceGreeting` already routes there
   (`73_wg_scripts.js:975`). `ori_dialogue` and `dialogue_state_from_save` exist on the Rust side.
-- The Preview itself has none: a guard's arrest "opens" the dialogue and the Scripts panel has a Resist Arrest button
+- The Preview itself has none: a guard's arrest "opens" the dialogue, which counts as dismissed without a choice (the
+  guard attacks on the next frame); the Scripts panel's Resist Arrest and a bounty of 0 act while the guard walks up,
   as a stand-in (CHANGELOG 5.0.10, `73_wg_scripts.js:1477`).
 - Missing in Play:
   1. The window as a game menu inside the scene (not an Editor dock): the speaker's name and portrait line, the topic

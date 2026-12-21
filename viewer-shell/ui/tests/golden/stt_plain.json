@@ -651,7 +651,7 @@
       "a": {
        "class": "btn sm",
        "id": "wgScrResist",
-       "title": "The game opens a dialogue when a guard reaches the player to arrest it; the Preview has none, and the guard stands while it is \"open\". Resist arrest is that dialogue's choice: the bounty stays, the guard attacks on its next frame. Paying the fine or going to jail is a bounty of 0 (PayFine, or the field above)."
+       "title": "The game opens a dialogue when a guard reaches the player to arrest it; the Preview has no window for it yet, so it counts as dismissed and the guard attacks. Resist arrest is that dialogue's choice, taken early: the bounty stays and a guard walking up attacks on its next frame. Paying the fine or going to jail is a bounty of 0 (PayFine, or the field above) before the guard reaches the player."
       },
       "c": [
        "Resist arrest"

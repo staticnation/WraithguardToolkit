@@ -17,6 +17,12 @@
 
 ### Fixed
 
+- **A guard that reaches the player attacks, as the game does when the arrest dialogue is dismissed** (Static,
+  2026-12-21; `73_wg_scripts.js`, `cs-ghidra/r48_guards.md`). The Preview's guard used to stand there waiting. Until Play
+  has a dialogue window the dialogue counts as dismissed without a choice; the Scripts panel's **Resist arrest** acts on
+  a guard walking up, and a bounty of 0 before it arrives ends the arrest. Tests: `fight_r42.test.js`, the `stt_*`
+  goldens.
+
 - **The crime settings come from the load order** (Static, 2026-12-21; `commands.rs` `AI_GMSTS`, `77_wg_ai.js`,
   `cs-ghidra/r48_crimes.md`). `fAlarmRadius`, the `iCrime*`, `iDisp*` and `iFight*` amounts and `iWereWolfBounty` were
   the exe's defaults in the Preview whatever a plugin set; the load order's values are used now, and a default only for

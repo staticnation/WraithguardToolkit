@@ -109,8 +109,11 @@ the player. After one step away the actor does not step away again until one of 
 ## 4. The Preview now (viewer-shell/ui/src)
 - `WgAI.alarmScore`: guards only, not knocked down, byte clear (`WgScripts.state.pcBountySuspended`).
 - Guard rule 4 d (`WgAI.fightExtras` `pursuit`, `fightScore`, `fightFor`).
-- `WgScripts.arrestStep` is the mode-9 walk (branches 1 to 5; the dialogue is the Scripts panel's "Resist arrest" button
-  and a bounty of 0), `arrestEnd` the cancel; the bounty field of the panel counts as a new crime (clears the byte).
+- `WgScripts.arrestStep` is the mode-9 walk (branches 1 to 5), `arrestEnd` the cancel; the bounty field of the panel
+  counts as a new crime (clears the byte). **Until Play has a dialogue window the arrest dialogue counts as dismissed
+  without a choice** (Static, 2026-12-21): step 4 sets the byte, so branch 1 makes the guard attack on the next frame.
+  The choices can only be taken while the guard is walking up: the panel's "Resist arrest" (the byte set at once) and a
+  bounty of 0.
 - `WgScripts.react` clears the idle flag for any scan result; a step away's end sets it; `WgAI.avoidScore` has the
   active-package veto (`packageHolds`) and the ally-group test; its distance is "under 640".
 - Crimes are in since `r48_crimes.md` (the player's Attack and Killing: witnesses, alert reason 2, the Fight and

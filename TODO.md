@@ -44,7 +44,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   guards' rule with its crime-pursuit branch, the bounty confront and the arrest walk as guards only, stepping away
   within 640 with the idle flag's writers and the package veto), the werewolf flee rules, the hunted actor's flee from
   the player and the pulse's situational buffs are in. Left: the crimes the Preview has no layer for (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's
-  transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them); the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
+  transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them); the arrest dialogue's
+  window (Pay fine, Go to jail, Resist arrest: PLAY_PLAN's P2), until then counted as dismissed, so the guard attacks; the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
   in the tes3 fork). Not modeled: the look's same-cell
   gate for interiors.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)

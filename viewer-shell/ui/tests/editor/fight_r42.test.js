@@ -173,10 +173,14 @@ module.exports = async (t) => {
   t.ok(S.posOf(tg)[0] < p0, 'it walks toward the player: ' + p0 + ' -> ' + S.posOf(tg)[0]);
   cells[0].refs[3].pos = [0, -1900, 0]; S.moved.delete('g1');
   S.actorStep(G, 0.1, 100, 200, W);
-  t.ok(logged.some(l => /arrest dialogue opens here in the game/.test(l)), 'beside the player: it stands (the dialogue is the game\'s)');
-  t.ok(G._arrestBit && S.state.pcBountySuspended && S.state.arrestTalk === 'guard_g', 'the dialogue is open: its byte set, the guard\'s flag bit 20, the talk held');
-  for (let i = 0; i < 5; i++) S.actorStep(G, 0.1, 100, 200, W);
-  t.ok(G._arrest && !G.combat, 'the world stands still in the dialogue: no attack');
+  t.ok(logged.some(l => /arrest dialogue opens here in the game.*dismissed without a choice/.test(l)), 'beside the player: the dialogue (no window here) is dismissed');
+  t.ok(G._arrestBit && S.state.pcBountySuspended && !G.combat, 'its byte set and the guard\'s flag bit 20, no attack in that frame');
+  S.actorStep(G, 0.1, 100, 200, W);
+  t.ok(!G._arrest && G.combat && G.combat.player && logged.some(l => /arrest was refused/.test(l)), 'the next frame the guard attacks, as the game does');
+  // PayFine before the guard arrives: the walk ends without a fight.
+  reset(); P.enemies = []; S.state.pcBountySuspended = false; cells[0].refs[3].pos = [0, 0, 0]; S.moved.delete('g1');
+  S.react(G, look(G));
+  t.ok(G._arrest, 'coming again');
   // PayFine clears it; the walk ends and the player's list lets it go.
   const stmt = text => { const e = S.parse('begin x\n' + text + '\nend'); return e.body ? e.body[0] : (e.stmts || e.list || [])[0]; };
   S.call(stmt('PayFine'), { run: { script: 'x' }, self: null });
@@ -195,11 +199,11 @@ module.exports = async (t) => {
   { const Q2 = Q; Q2.guard = false; Q2.rates = [0, 0, 0, 90]; t.ok(W.alarmScore(S, Q2) === 0, 'an NPC that is no guard never confronts'); Q2.rates = [0, 0, 0, 0]; }
   G.down = 1; t.ok(W.alarmScore(S, G) === 0, 'a guard knocked down: none'); G.down = 0;
   S.state.pcBountySuspended = true; t.ok(W.alarmScore(S, G) === 0, 'the bounty suspended: no confront'); S.state.pcBountySuspended = false;
-  // The arrest ends in the attack when the dialogue's Resist arrest is chosen.
-  reset(); P.enemies = []; cells[0].refs[3].pos = [0, -1900, 0]; S.moved.delete('g1');
-  S.react(G, look(G)); S.actorStep(G, 0.1, 100, 200, W);
-  t.ok(S.state.arrestTalk === 'guard_g', 'the dialogue opens at 500 (under 1000)');
-  t.ok(S.resistArrest() && !S.state.arrestTalk, 'Resist arrest closes it');
+  // Resist arrest (the dialogue's choice) makes a guard that is walking up attack on its next frame.
+  reset(); P.enemies = []; cells[0].refs[3].pos = [0, 0, 0]; S.moved.delete('g1');
+  t.ok(!S.resistArrest() && !S.state.pcBountySuspended, 'no guard coming: nothing to resist');
+  S.react(G, look(G));
+  t.ok(G._arrest && !G.combat && S.resistArrest() && S.state.pcBountySuspended, 'a guard walking up: Resist arrest sets the byte');
   S.actorStep(G, 0.1, 100, 200, W);
   t.ok(!G._arrest && G.combat && G.combat.player && logged.some(l => /arrest was refused/.test(l)), 'then the guard attacks (the byte is set and the bounty stays)');
   // The pursuit branch: a guard (not arresting) against a player in combat with the suspended byte and a bounty: 100.
