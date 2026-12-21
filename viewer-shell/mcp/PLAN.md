@@ -490,8 +490,11 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    standalone server refuses them: linking `viewcore` into it would bring the viewer's engine
    (Lua, SQLite, physics, the decoders) into a binary that was kept free of it (`imgcore` was
    split out for that). Static's call if the binary should have them too.
-6. **The Editor's rest:** Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run, then
-   the token: it starts OpenMW), script flowcharts and the Lua scan.
+6. **The Editor's rest (G-25, in part):** script flowcharts are `script_flowchart` (the standalone
+   server too) and a Lua or Teal script's charts `lua_chart` (the program's own server), from the text
+   given or the Editor's. Left: the Lua scan (`lua_scan`: the load order's OpenMW Lua scripts, which
+   `lua_chart` does not list) and Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run,
+   then the token: it starts OpenMW).
 7. **Program state:** profiles and settings read, and changed after a dry run and its token.
 
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
@@ -513,8 +516,8 @@ next phases from (Static: Claude should drive the program and read all its data)
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
-- **Editor:** Test in OpenMW,
-  scripts' flowcharts and the Lua scan; Verify's sound decoding and archive-date notes. (Finding and
+- **Editor:** Test in OpenMW and the Lua scan; Verify's sound decoding and archive-date notes. (A
+  script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, G-25.) (Finding and
   reading records, queuing field changes, new, copied and deleted records, a cell's placed objects and
   changes to them, new objects placed in a cell, the plugin being edited, undo/redo, the Use Report, Verify
   and building the patch (in place too) are `find_records` .. `build_patch`, `place_object`, `edit_new_object`, `edit_plugin`, `new_record`, `delete_record`, `cell_references`, `reference_view`,

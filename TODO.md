@@ -269,9 +269,10 @@ are done and marked so.)
   settings (step 7); the Preview is reached (`preview_render`, `map_heat`, G-23; sounds, music and regions, G-24, from
   the program's own server only: whether the standalone server should link `viewcore` for them is Static's call) (`sound_*`, `region_sounds`). Plan it from that list; the writes
   keep the dry run and token.
-- **The Editor's links the server still lacks:** Test in OpenMW, script flowcharts and the Lua scan, and in Verify the
-  sound decoding and the original engine's archive-date notes (they need `viewcore`, which the server does not link;
-  the program-hosted server has it).
+- **The Editor's links the server still lacks:** Test in OpenMW and the Lua scan (the load order's OpenMW Lua scripts;
+  `lua_chart` charts one script from its text), and in Verify the sound decoding and the original engine's archive-date
+  notes (they need `viewcore`, which the standalone server does not link; the program-hosted server has it). Script
+  flowcharts and Lua charts are in (`script_flowchart`, `lua_chart`, PLAN step 6).
 - **The Load order's MOMW data options:** `sort_data_paths` and `disabled_data` are refused on a MOMW plan (its
   `data=` lines come from the planner; naming them needs a listing the server does not give yet).
 
