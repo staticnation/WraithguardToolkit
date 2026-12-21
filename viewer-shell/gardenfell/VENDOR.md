@@ -326,19 +326,19 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   reference that is not in the cell edits the one there with the same number. A reference a move put in the cell is
   not found (the game moves references only after every plugin is read). `LoadOpts::ref_low_index` (on by default,
   off for an `openmw.cfg` install by `for_order_file`, as OpenMW keys by the full id) and the count
-  `LoadStats::refs_low_index`. Test: `tests/wraithguard_cells.rs`. Not yet approved by Static.
+  `LoadStats::refs_low_index`. Test: `tests/wraithguard_cells.rs`. Static approved it (2026-12-21).
 - `patches/0039-interior-water-as-the-game-reads-it.patch`: an interior's water level as Morrowind.exe reads it
   (0x4dcbb0, 0x4bd670; Wraithguard `cs-ghidra/r44_cells.md` 1.2 and 3). `CellHeader::of`: `WHGT` and `INTV` are one
   field, the last of them read wins (it was `WHGT` wherever a record had both), and only a plain interior has a level
   (none for a cell that behaves like an exterior, 0x80). The merge: a room that behaves like an exterior has water at
   0 (the loader forces its water bit on), and a record that makes a room behave like an exterior drops the level it
-  had. Tests: `tests/wraithguard_cells.rs`. Not yet approved by Static.
+  had. Tests: `tests/wraithguard_cells.rs`. Static approved it (2026-12-21).
 - `patches/0040-every-shape-has-its-tree-order.patch`: `DrawPart::sort_order` filled on every shape, not only one
   under an off or subsort NiSortAdjustNode (patch 0034): its place in the same depth-first walk (`tree_order_map`,
   the walk of `sort_rules` with every node ruled). Morrowind.exe draws a blended NoSorter shape at once where the walk
   reaches it (Wraithguard `cs-ghidra/r28.md` 2, `r37.md` 4), so the renderer needs that order for those shapes too.
-  The sort mode and group are unchanged (0 and none outside such a node). Test `every_node_has_its_tree_order`. Not
-  yet approved by Static.
+  The sort mode and group are unchanged (0 and none outside such a node). Test `every_node_has_its_tree_order`. Static approved
+  it (2026-12-21).
 
 ## File hashes (SHA-256)
 

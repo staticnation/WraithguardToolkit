@@ -160,7 +160,6 @@ are done and marked so.)
   how many Tribunal and Bloodmoon tiles change (the masters were not reachable from the session).
 - Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
   Preview's cell cache does not copy that. Which corner bit of the game's ring mask is which is not in the note.
-- Gardenfell patches 0038 and 0039 (`NOTES-FOR-ROBIN.md`): Static's approval.
 
 ## Magic and the player against the game (`cs-ghidra/r45_magic.md`, section 6)
 
