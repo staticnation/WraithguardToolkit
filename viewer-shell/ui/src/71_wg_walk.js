@@ -483,9 +483,10 @@ const WgWalk={
   /** The speeds line again, without rebuilding the sliders under the pointer. */
   hint(){ clearTimeout(this._hintT); this._hintT=setTimeout(()=>this.draw(), 400); },
 
-  async fromSave(){
-    let p;
-    try{ p=await Engine.pick('open',{filters:[{name:'OpenMW saves', extensions:['omwsave']}]}); }catch(_){ return; }
+  /** The stats from a save (OpenMW or Morrowind `.ess`): the one at `path`, else one picked. */
+  async fromSave(path){
+    let p=path;
+    if(!p){ try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return; } }
     if(!p) return;
     try{
       let r=await Engine.call('walk_player_from_save',{path:String(p)});

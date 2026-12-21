@@ -2494,9 +2494,9 @@ const WgScripts={
   /** The player's bounty-suspended byte (+0x668) from a Morrowind save's player flag word: bit 0x400 (`MACP::save` 0x566944 writes it
    *  when the byte is not 0, `MACP::load` 0x56754d sets it when the bit is; r48_crimes.md 8). */
   suspendedOf(flags){ return ((flags|0)&0x400)!==0; },
-  async fromSave(){
-    let p;
-    try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return null; }
+  async fromSave(path){
+    let p=path;   // Play's start form picks once and passes the path
+    if(!p){ try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return null; } }
     if(!p) return null;
     let g;
     try{ g=this.readSave(unpackTables(await Engine.bytes('dialogue_state_from_save',{path:String(p)}))); }
@@ -2510,9 +2510,28 @@ const WgScripts={
     for(const [q, i] of g.journal||[]) S.journal.set(String(q).toLowerCase(), i);
     const A=this.actorOf({player:true});
     if(A && g.inventory){ A.items.clear(); for(const [id, n] of g.inventory) A.items.set(String(id).toLowerCase(), n); }
+    if(A && g.equipped && g.equipped.length) this.wear(A, g.equipped);
     this.drawState(); this.drawPlayer && this.drawPlayer();
-    this.say('', 'do', 'from '+(g.name||'a save')+': '+(g.globals||[]).length+' globals, '+(g.journal||[]).length+' quests, '+(g.inventory||[]).length+' kinds of item'+(g.bounty? ', a bounty of '+g.bounty : ''));
+    this.say('', 'do', 'from '+(g.name||'a save')+': '+(g.globals||[]).length+' globals, '+(g.journal||[]).length+' quests, '+(g.inventory||[]).length+' kinds of item'+
+      (g.equipped && g.equipped.length? ', '+g.equipped.length+' equipped' : '')+(g.bounty? ', a bounty of '+g.bounty : ''));
     return g;
+  },
+  /** What a save says an actor has equipped (a Morrowind save's `WIDX` list, `equipped`): the ids in `A.equipped`; of them, the
+   *  weapon the scene's weapon table knows goes in hand and an arrow or bolt in the quiver (`fight.gear`, 92_wg_combat.js; weapon
+   *  types 12 and 13 are ammunition). An id the table does not know stays in `A.equipped` only. */
+  wear(A, ids){
+    if(!A) return A;
+    A.equipped=new Set((ids||[]).map(x=>String(x).toLowerCase()));
+    if(!A.fight) return A;
+    const W=this.weapons||new Map(), known=[...A.equipped].filter(k=>W.has(k)), ammo=k=>{ const x=W.get(k); return x && (x.kind===12 || x.kind===13); };
+    const hand=known.find(k=>!ammo(k)), quiver=known.find(ammo);
+    if(hand || quiver){
+      const gr=A.fight.gear||{weapon:'', ar:0, shield:false, ammo:'', ammoCount:0};
+      if(hand) gr.weapon=hand;
+      if(quiver){ gr.ammo=quiver; gr.ammoCount=(A.items && A.items.get(quiver))|0; }
+      A.fight.gear=gr;
+    }
+    return A;
   },
   async loadGlobals(){
     if(this.state.globals.size) return;
@@ -2870,14 +2889,18 @@ const WgScripts={
     }
   },
   /** `dialogue_state_from_save`'s tables (WGTB, commands) as the object its JSON was: {name,
-   *  sex, race, class, level, factions, globals:[{name, kind, value}], journal, inventory}. */
+   *  sex, race, class, level, factions, globals:[{name, kind, value}], journal, inventory}, and from a Morrowind save `equipped`
+   *  (item ids) and `place` {cell, pos:[x,y,z], rot:[x,y,z] radians, interior: true, false or null when the save does not say}. */
   readSave(tb){
     const [name,sex,race,cls,level]=(tb.save||[])[0]||['','','','',0];
     return {name, sex, race, class:cls, level, factions:tb.factions||[],
             globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), journal:tb.journal||[], inventory:tb.inventory||[],
             bounty:tb.bounty && tb.bounty[0]? +tb.bounty[0][0]||0 : null,
             // The player's flag word of a Morrowind save, when the engine sends one (an OpenMW save has none: `pcflags`, one row of one int, sent from an `.ess`'s `PCDT`).
-            pcFlags:tb.pcflags && tb.pcflags[0]? tb.pcflags[0][0]|0 : null};
+            pcFlags:tb.pcflags && tb.pcflags[0]? tb.pcflags[0][0]|0 : null,
+            equipped:(tb.equipped||[]).map(r=>String(r[0])),
+            place:tb.place && tb.place[0]? (([cell, x, y, z, rx, ry, rz, inn])=>({cell:String(cell||''), pos:[+x||0, +y||0, +z||0], rot:[+rx||0, +ry||0, +rz||0],
+              interior:inn==null || inn<0? null : !!inn}))(tb.place[0]) : null};
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:

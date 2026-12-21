@@ -9,6 +9,13 @@
   from Morrowind.ini the logo and intro names and whether `[PreLoad]` has a first cell (without one the game plays no
   intro), and hand over a video's frames (RGBA) and first sound track a few at a time. The decoder is built optimized
   in development builds too.
+- **Play mode: start from a Morrowind save** (`toolscore` `save_ess.rs`, `95_wg_play.js`, `73_wg_scripts.js`). The start
+  form's **From a save…** takes an `.ess` as well as an OpenMW save, picked once: the player stands where the save left
+  them (an interior by its name, an exterior in the grid cell under the saved position, the saved facing), with the
+  save's stats (skills, attributes, fatigue), what the player carries and what the player has equipped. An equipped
+  weapon the scene knows goes in hand and equipped arrows or bolts in the quiver. The Scripts panel's From a save and
+  the walking body's take an `.ess` too, and now get its inventory. Read with the tes3 fork's `esp::save` (the player's
+  `REFR`, `NPCC`, `GAME` and `CELL` records); the cells and references a save changed are not read yet.
 
 - **MCP: the standalone server's `verify_edits` opens sounds and reads archive dates** (`program` in its answer, the
   same shape as on the program's own server). It asks the functions the program's Verify uses, now in `viewcore`

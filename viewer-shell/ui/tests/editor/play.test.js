@@ -52,6 +52,22 @@ module.exports = async (t) => {
   t.ok(plan.vitals.hp === 50 && plan.vitals.mp === 60 && plan.vitals.fp === 200, 'health, magicka, fatigue: ' + J(plan.vitals));
   t.ok(P.startPlan({ cell: 'Seyda Neen' }).target === 'name:Seyda Neen' && P.startPlan({}).target === null, 'a name, or the cell that is open');
 
+  // ---- a save's start: an interior by name, an exterior by the grid cell under the position, the facing, the save's things.
+  const inside = P.saveStart({ cell: 'Seyda Neen, Census and Excise Office', pos: [10.5, -20, 30], rot: [0, 0, 1.5], interior: true });
+  t.ok(J(inside) === J({ cell: 'Seyda Neen, Census and Excise Office', spot: 'xyz', x: 10.5, y: -20, z: 30, rot: 1.5 }), 'a saved interior: ' + J(inside));
+  const outside = P.saveStart({ cell: 'Bitter Coast Region', pos: [-8100, 8193, 64], rot: [0, 0, 0], interior: null }, () => false);
+  t.ok(outside.cell === '-1,1' && outside.spot === 'xyz', 'a region\'s name is not a cell: the grid under the position');
+  t.ok(P.saveStart({ cell: 'Vivec, Arena', pos: [0, 0, 0], interior: null }, n => n === 'Vivec, Arena').cell === 'Vivec, Arena' && P.saveStart(null) === null, 'the load order says interior when the save does not');
+  const fromSave = P.startPlan({ spot: 'xyz', x: 1, y: 2, z: 3, rot: 1.5, carry: { inventory: [['gold_001', 27]], equipped: ['iron dagger'] } });
+  t.ok(fromSave.rot === 1.5 && J(fromSave.carry) === J({ inventory: [['gold_001', 27]], equipped: ['iron dagger'] }), 'the plan keeps the facing and the save\'s things');
+  t.ok(P.startPlan({ spot: 'view', rot: 1.5 }).rot === null && P.startPlan({}).carry === null, 'no facing without the spot, nothing carried without a save');
+  w.WgScripts = { weapons: new Map([['iron dagger', { kind: 1 }], ['iron arrow', { kind: 12 }]]), actor: null,
+    actorOf(t, make) { if (!this.actor && make) this.actor = { items: new Map([['old', 1]]), fight: {} }; return this.actor; } };
+  w.WgScripts.wear = function (A, ids) { A.equipped = new Set(ids); A.fight.gear = { weapon: ids[0] }; return A; };
+  const PA = P.carry({ inventory: [['Gold_001', 27], ['iron dagger', 1]], equipped: ['iron dagger'] });
+  t.ok(J([...PA.items]) === J([["gold_001", 27], ["iron dagger", 1]]) && PA.equipped.has("iron dagger") && PA.fight.gear.weapon === 'iron dagger', 'the save\'s things on the player');
+  delete w.WgScripts;
+
   // ---- HUD.
   const cols = P.parseColors('[Fonts]\ncolor_health=1,1,1\n[FontColor]\r\ncolor_health=200,60,30\r\n;color_magic=9,9,9\r\ncolor_fatigue=0,150,60\r\n');
   t.ok(J(cols) === J({ health: [200, 60, 30], fatigue: [0, 150, 60] }), 'the INI\'s [FontColor] only: ' + J(cols));

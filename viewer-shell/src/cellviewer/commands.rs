@@ -5924,7 +5924,9 @@ fn lua_run_stop() -> Result<String, String> {
 /// globals: [{name, kind, value}], journal: [[quest, index]]}`.
 /* Wraithguard: as bytes (`WGTB`, Static 2026-11-17: JSON only where it is needed): `save` `ssssi`
    (name, sex, race, class, level), `factions` `si`, `globals` `ssd` (name, kind, value),
-   `journal` `si`, `inventory` `si` and `bounty` `i` and, from a Morrowind save, `pcflags` `i` (the player's flag word). Read by `WgScripts.readSave` (73_wg_scripts.js). */
+   `journal` `si`, `inventory` `si` and `bounty` `i` and, from a Morrowind save, `pcflags` `i` (the player's flag word), `equipped`
+   `s` (the ids of what the player has equipped) and `place` `sddddddi` (the cell's name, x y z, the rotation's x y z in radians,
+   and 1 interior, 0 exterior, -1 when the save does not say). Read by `WgScripts.readSave` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String> {
     let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -5950,10 +5952,25 @@ fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String
         tb.table("pcflags", "i", 1);
         tb.i(i64::from(flags));
     }
+    // What the player has equipped and where the player stands (a Morrowind save; Play's "From a save" starts there).
+    if !g.equipped.is_empty() {
+        tb.table("equipped", "s", g.equipped.len());
+        for id in &g.equipped {
+            tb.s(id);
+        }
+    }
+    if let Some(p) = &g.place {
+        tb.table("place", "sddddddi", 1);
+        tb.s(&p.cell);
+        for v in p.pos.iter().chain(&p.rot) {
+            tb.d(f64::from(*v));
+        }
+        tb.i(p.interior.map_or(-1, i64::from));
+    }
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
-/// Wraithguard: the player's stats from an OpenMW save, for the first-person body
+/// Wraithguard: the player's stats from an OpenMW save or a Morrowind `.ess`, for the first-person body
 /// (`toolscore::save::player_stats`): `{name, skills: [27], attributes: [8], fatigue: [cur, max]}`.
 #[tauri::command(async)]
 fn walk_player_from_save(path: String) -> Result<String, String> {

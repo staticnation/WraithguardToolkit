@@ -125,6 +125,15 @@ module.exports = async (t) => {
   t.ok(S.targetAttackable(G, tp) && !S.targetAttackable(G, tg) && !S.targetAttackable(G, tb), 'a target is never itself, nor a dead one');
   t.ok(S.suspendedOf(0x400) && S.suspendedOf(0x1400) && !S.suspendedOf(0x800) && !S.suspendedOf(0), 'bit 0x400 of the player flag word is the bounty-suspended byte');
   t.ok(S.readSave({ save: [], pcflags: [[0x400]] }).pcFlags === 0x400 && S.readSave({ save: [] }).pcFlags === null, 'readSave carries the flag word when the engine sends it');
+  // A Morrowind save's equipped items and place; nothing of them from a save that has none.
+  const ess = S.readSave({ save: [], equipped: [['iron dagger'], ['common_shirt_01']], place: [['Balmora', 1, 2, 3, 0, 0, 1.5, -1]] });
+  t.ok(JSON.stringify(ess.equipped) === '["iron dagger","common_shirt_01"]' && ess.place.cell === 'Balmora' && JSON.stringify(ess.place.pos) === '[1,2,3]' && ess.place.rot[2] === 1.5 && ess.place.interior === null, 'readSave: equipped and place');
+  t.ok(S.readSave({ save: [], place: [['In', 0, 0, 0, 0, 0, 0, 1]] }).place.interior === true && S.readSave({ save: [] }).place === null && S.readSave({ save: [] }).equipped.length === 0, 'readSave: interior, or no place');
+  // Worn: the weapon in hand, the arrows in the quiver with their count, an unknown id kept in the list only.
+  const keepW = S.weapons; S.weapons = new Map([['iron dagger', { kind: 1 }], ['iron arrow', { kind: 12 }]]);
+  const worn = S.wear({ items: new Map([['iron arrow', 40]]), fight: {} }, ['Iron Arrow', 'iron dagger', 'common_shirt_01']);
+  t.ok(worn.fight.gear.weapon === 'iron dagger' && worn.fight.gear.ammo === 'iron arrow' && worn.fight.gear.ammoCount === 40 && worn.equipped.has('common_shirt_01'), 'wear: hand, quiver, the rest listed');
+  S.weapons = keepW;
 
   // ---- the crime GMSTs from the load order (`game_settings`' `ai`): a setting it has replaces the exe's default, one it
   // lacks (null) keeps it; the AI's settings come the same way.

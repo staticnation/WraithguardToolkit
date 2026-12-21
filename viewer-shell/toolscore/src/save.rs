@@ -1235,6 +1235,23 @@ pub struct GameState {
     /// The player's flag word of a Morrowind save (`PCDT`'s `PNAM`); `None` from an OpenMW save, which has none.
     /// Bit 0x400 is the guards' bounty-suspended byte (`cs-ghidra/r48_crimes.md` 8.3).
     pub pc_flags: Option<u32>,
+    /// What the player has equipped, by item id, in the inventory's order (a Morrowind save's
+    /// `WIDX` list); empty from an OpenMW save, whose equipped slots are not read yet.
+    pub equipped: Vec<String>,
+    /// Where the player stands, from a Morrowind save; `None` from an OpenMW save (not read yet).
+    pub place: Option<PlayerPlace>,
+}
+
+/// Where a save's player stands: the cell's name as the save gives it (an exterior's is its
+/// region's or town's name, so `pos` places it), whether the save's own record of that cell
+/// says it is an interior (`None` when the save holds no record of it), and the position and
+/// rotation (radians) in world units.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlayerPlace {
+    pub cell: String,
+    pub interior: Option<bool>,
+    pub pos: [f32; 3],
+    pub rot: [f32; 3],
 }
 
 /// The player's record (`NPC_` named `player`: FNAM, RNAM, CNAM, FLAG, NPDT's level), the
@@ -1350,6 +1367,9 @@ const ATTRIBUTE_IDS: [&str; 8] = ["strength", "intelligence", "willpower", "agil
 /// has 27 stats where 38 were expected" - a format 37 save's `DRTI` between the skills and
 /// the attributes; "has 4" - a format 40 save's `SKIL` before each skill).
 pub fn player_stats(data: &[u8]) -> Result<PlayerStats, String> {
+    if let Some(ess) = crate::save_ess::read(data) {
+        return crate::save_ess::player_stats(&ess);
+    }
     if data.get(..4) != Some(b"TES3") {
         return Err("not an OpenMW save (no TES3 header)".into());
     }

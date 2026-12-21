@@ -46,7 +46,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   the player and the pulse's situational buffs are in. Left: the crimes the Preview has no layer for (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's
   transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them); the arrest dialogue's
   window (Pay fine, Go to jail, Resist arrest: PLAY_PLAN's P2), until then counted as dismissed, so the guard attacks; the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
-  in the tes3 fork). Not modeled: the look's same-cell
+  in the tes3 fork). Play from a save: a Morrowind save's place, stats, inventory and equipped items are in (untested on a
+  real save); left are the save's changed cells and references (moved, deleted, dead, containers' contents), the player's
+  race, class, level, factions and spells from an `.ess` (`PNAM` and `NPDT` not decoded in the fork), an OpenMW save's place
+  and equipped slots, and equipped armor and clothing on the player's body and armor rating (the page keeps their ids only). Not modeled: the look's same-cell
   gate for interiors.
 - **The CS's Object Window** (`cs-ghidra/r52_cs.md`, `r49_cs_compare.md` 4). For the Editor to do:
   - Leveled lists (r52 1): a Leveled Item list refuses NPCs, creatures, leveled creature lists, body parts, statics,

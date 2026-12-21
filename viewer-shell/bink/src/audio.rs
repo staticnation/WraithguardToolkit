@@ -55,8 +55,8 @@ impl Fft {
 
     fn run(&self, re: &mut [f64], im: &mut [f64]) {
         let n = self.size;
-        for i in 0..n {
-            let j = self.rev[i] as usize;
+        for (i, &r) in self.rev.iter().enumerate().take(n) {
+            let j = r as usize;
             if j > i {
                 re.swap(i, j);
                 im.swap(i, j);

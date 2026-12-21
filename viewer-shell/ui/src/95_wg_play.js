@@ -252,7 +252,10 @@ const WgPlay={
     if(/^-?\d+\s*,\s*-?\d+$/.test(spec)) target=spec.replace(/\s+/g, '');
     else if(spec) target='name:'+spec;
     const pos=f.spot==='xyz'? [+f.x||0, +f.y||0, +f.z||0] : null;
-    return {target, pos, third:f.person==='third', name:String(f.name||'Player'), race:String(f.race||''), sex:f.sex==='m'? 'm' : 'f', cls:String(f.cls||''),
+    // A save's facing (its z rotation, radians) and what its player carries and has equipped (`fromSave`).
+    const rot=pos && f.rot!=null && isFinite(+f.rot)? +f.rot : null;
+    const carry=f.carry && (f.carry.inventory || f.carry.equipped)? {inventory:f.carry.inventory||[], equipped:f.carry.equipped||[]} : null;
+    return {target, pos, rot, carry, third:f.person==='third', name:String(f.name||'Player'), race:String(f.race||''), sex:f.sex==='m'? 'm' : 'f', cls:String(f.cls||''),
       level:Math.max(1, f.level|0), attr, skills:{athletics:+f.athletics||0, acrobatics:+f.acrobatics||0, sneak:+f.sneak||0}, vitals:v};
   },
   /** The player as the Scripts' actor: stats, vitals and the walk body's sliders. */
@@ -398,10 +401,37 @@ const WgPlay={
       await this.sceneReady();
     }
     this.place(plan);
+    this.carry(plan.carry);
     if(this._card) this._card.hidden=true;
     this.hud();
     this.begin();
     return plan;
+  },
+  /** What a save's player carries and has equipped, on the player once the cell is up (loading a cell starts the Scripts' actors
+   *  afresh). Null without a save's things. */
+  carry(c){
+    const S=(typeof WgScripts==='object')? WgScripts : null; if(!c || !S || !S.actorOf) return null;
+    const A=S.actorOf({player:true}, true); if(!A) return null;
+    if(!A.items) A.items=new Map();
+    A.items.clear();
+    for(const [id, n] of c.inventory||[]) A.items.set(String(id).toLowerCase(), n|0);
+    if(S.wear) S.wear(A, c.equipped||[]); else A.equipped=new Set((c.equipped||[]).map(x=>String(x).toLowerCase()));
+    return A;
+  },
+  /** Where a save's player stands, as the start form's fields: an interior by its name, an exterior as the grid cell under the
+   *  position (the save names an exterior by its region or town, which is not a cell), the spot the saved x y z and the facing its z
+   *  rotation. `interior(name)` answers when the save itself does not say. Pure; null without a place. */
+  saveStart(place, interior){
+    if(!place || !Array.isArray(place.pos)) return null;
+    const [x, y, z]=place.pos.map(v=>Math.round((+v||0)*100)/100), name=String(place.cell||'').trim();
+    const inside=place.interior!=null? !!place.interior : !!(name && interior && interior(name));
+    const cell=inside? name : Math.floor(x/8192)+','+Math.floor(y/8192);
+    return {cell, spot:'xyz', x, y, z, rot:Array.isArray(place.rot)? +place.rot[2]||0 : 0};
+  },
+  /** An interior of the load order by its exact name (no case). */
+  isInterior(name){
+    const q=String(name||'').trim().toLowerCase(); if(!q || typeof GameData!=='object' || !GameData.cellList) return false;
+    return (GameData.cellList(true)||[]).some(c=>c.kind==='int' && String(c.name||c.label||'').toLowerCase()===q);
   },
   /** A cell name to a load spec, from the install's cell list ("Balmora, Council Club" -> "int:Balmora, Council Club"). */
   resolveName(name){
@@ -549,7 +579,8 @@ const WgPlay={
       row('Camera', wgEl('select', {id:'plPerson', class:'fld'}, opt('first', 'First person', f.person==='first'), opt('third', 'Third person', f.person==='third'))),
       wgEl('div', {class:'att'}, attrs),
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
-      wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Take the stats from an OpenMW save'}, 'From a save…'), wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
+      f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped.') : null,
+      wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
       wgEl('div', {class:'hint'}, 'The game starts on the prison ship and walks through character creation; that comes later. This form is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
       this.fidelityCard()]);
     d.querySelector('#plGo').onclick=()=>this.start(this.readForm(d));
@@ -557,16 +588,35 @@ const WgPlay={
   },
   readForm(d){
     const g=id=>d.querySelector('#'+id), n=id=>+g(id).value||0;
-    return {cell:g('plCell').value.trim(), spot:g('plSpot').value, x:n('pl_x'), y:n('pl_y'), z:n('pl_z'), name:g('plName').value, race:g('plRace').value, cls:g('plCls').value,
+    const f={cell:g('plCell').value.trim(), spot:g('plSpot').value, x:n('pl_x'), y:n('pl_y'), z:n('pl_z'), name:g('plName').value, race:g('plRace').value, cls:g('plCls').value,
       sex:g('plSex').value, person:g('plPerson').value, attr:[...d.querySelectorAll('[data-a]')].map(i=>+i.value||0),
       athletics:n('pl_athletics'), acrobatics:n('pl_acrobatics'), sneak:n('pl_sneak')};
+    // A save's things stay with the character; its facing only while the spot is still the save's.
+    const was=(this.session && this.session.form)||{};
+    if(was.carry) f.carry=was.carry;
+    if(was.rot!=null && f.spot==='xyz' && f.x===was.x && f.y===was.y && f.z===was.z) f.rot=was.rot;
+    return f;
   },
+  /** Start from a save, picked once: the stats (`WgWalk.fromSave`), the game state (`WgScripts.fromSave`: globals, journal,
+   *  bounty, what the player carries and has equipped) and, from a Morrowind save, where the player stands. */
   async fromSave(d){
-    if(typeof WgWalk!=='object') return;
-    await WgWalk.fromSave();
-    const s=WgWalk.st;
-    this.session=Object.assign(this.session||{started:false}, {form:Object.assign({}, this.readForm(d), {athletics:s.athletics, acrobatics:s.acrobatics,
-      attr:this.readForm(d).attr.map((v, i)=>i===4? s.speed : v)})});
+    let p;
+    try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return; }
+    if(!p) return;
+    const base=this.readForm(d), form=Object.assign({}, base);
+    if(typeof WgWalk==='object'){
+      await WgWalk.fromSave(p);
+      const s=WgWalk.st;
+      Object.assign(form, {athletics:s.athletics, acrobatics:s.acrobatics, attr:base.attr.map((v, i)=>i===4? s.speed : v)});
+    }
+    const g=(typeof WgScripts==='object' && WgScripts.fromSave)? await WgScripts.fromSave(p) : null;
+    if(g){
+      if(g.name) form.name=g.name;
+      const at=this.saveStart(g.place, n=>this.isInterior(n));
+      if(at) Object.assign(form, at);
+      form.carry={inventory:g.inventory||[], equipped:g.equipped||[]};
+    }
+    this.session=Object.assign(this.session||{started:false}, {form});
     this.card();
   },
   /** The Fidelity card: what Play does not do as the game does. Hidden until opened. */
@@ -576,7 +626,7 @@ const WgPlay={
     'Activate works on teleport doors only; the tooltip shows where a door leads. Locks set by plugins are not checked yet (scripts\' locks are), swinging doors, items and people come in P2.',
     'Menus and the dialogue window come in later phases (P2, P4).',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
-    'Character creation, the prison ship and saves are not in P1 (the start form is the shortcut).',
+    'Character creation and the prison ship are not in P1 (the start form is the shortcut). From a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; the cells and references a save changed are not read yet.',
     'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));

@@ -272,9 +272,13 @@ glue. Numbers in parentheses are read from the notes.
 
 - Exists: `list_saves` / `save_check` in the MCP server, `walk_player_from_save`, `dialogue_state_from_save`, and
   `73_wg_scripts.js:2338` ("A save's game: its globals, its journal and what the player carries"), the CS notes q1_save.
-- Missing: reading the save's cell, position and the changed references (a save holds the changed state of each cell:
-  moved, deleted, owner, inventory, dead actors), the player's skills and spells, active effects, the factions
-  and ranks (partly there), the time and weather. Writing is out of scope (2, "Out of scope").
+- Done (2026-12-21): a Morrowind save's cell and position (the player's `REFR` `DATA`, the cell's name from `GAME`, an
+  exterior placed by the grid under the position), skills, attributes and fatigue (`REFR` `CHRD`, `ACDT`), what the player
+  carries and has equipped (`NPCC` `PlayerSaveGame`: `NPCO`, `WIDX`), on the start form's From a save
+  (`toolscore::save_ess`; the fork's `SAVES.md` has the layouts).
+- Missing: the changed references (a save holds the changed state of each cell: moved, deleted, owner, inventory, dead
+  actors), the player's spells, active effects, the factions and ranks (partly there), the time and weather, and an
+  OpenMW save's place and equipped slots. Writing is out of scope (2, "Out of scope").
 - Research: `q1_save.md` first; which record types a save carries for a cell's changes (the notes' r44 2.x
   reference loader "also reads savegame subrecords").
 - Confidence: medium; saves are the long pole (see P5).

@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use tes3::esp::GlobalValue;
 use tes3::esp::save::{PlayerData, SaveFile, SaveRecord};
 
-use crate::save::{GameState, kb};
+use crate::save::{GameState, PlayerPlace, PlayerStats, kb};
 
 /// The save, when `data` is a Morrowind one (a `TES3` record whose file type is a save's).
 pub fn read(data: &[u8]) -> Option<SaveFile> {
@@ -38,10 +38,70 @@ fn kind_and_value(v: GlobalValue) -> (char, f32) {
     }
 }
 
-/// What the dialogue rehearsal reads: the player's name, every global, the bounty and the flag
-/// word. A Morrowind save's journal is the info ids heard, not quest indices (the index is a
-/// property of the quest's dialogue, which is in the plugins), so `journal` is empty; the player's
-/// race, class, level, factions and items are in records not modeled yet (`SAVES.md`).
+/// What the player carries, (item id, count) one entry an item, and what is equipped, by id: the
+/// player's `NPCC` (`PlayerSaveGame`), its `NPCO` stacks and `WIDX` list (the fork's `SAVES.md`).
+/// A stack of the same id twice (items with their own data, such as charge or condition, can
+/// come apart) is summed; a negative count (a merchant's restock) is never the player's, so it is
+/// left out.
+pub fn inventory(save: &SaveFile) -> (Vec<(String, i32)>, Vec<String>) {
+    let Some(player) = save.player_changes() else { return (vec![], vec![]) };
+    let mut items: Vec<(String, i32)> = Vec::new();
+    for item in player.items.iter().filter(|i| i.count > 0) {
+        let id = item.id();
+        match items.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(&id)) {
+            Some(e) => e.1 += item.count,
+            None => items.push((id, item.count)),
+        }
+    }
+    let mut equipped: Vec<String> = Vec::new();
+    for item in player.equipped_items() {
+        let id = item.id();
+        if !equipped.iter().any(|k| k.eq_ignore_ascii_case(&id)) {
+            equipped.push(id);
+        }
+    }
+    (items, equipped)
+}
+
+/// Where the player stands: the player's `REFR` (`DATA`: position, rotation), the cell's name
+/// from `GAME` (else the header's `GMDT`), and whether the save's own `CELL` of that name is an
+/// interior. `None` without the player's reference.
+pub fn place(save: &SaveFile) -> Option<PlayerPlace> {
+    let [x, y, z, rx, ry, rz] = save.player_reference()?.position_rotation()?;
+    let cell = save
+        .game_state()
+        .map(|g| g.cell())
+        .filter(|c| !c.is_empty())
+        .or_else(|| save.game_data().map(|g| g.cell.to_string()))
+        .unwrap_or_default();
+    let interior = save
+        .cells()
+        .filter(|c| c.name().is_some_and(|n| !n.is_empty() && n.eq_ignore_ascii_case(&cell)))
+        .find_map(|c| c.is_interior());
+    Some(PlayerPlace { cell, interior, pos: [x, y, z], rot: [rx, ry, rz] })
+}
+
+/// The player's stats for the walking body: the 27 skills and 8 attributes as they are now
+/// (current values: `CHRD`, `ACDT` +80) and fatigue (current, maximum: `ACDT` +56), from the
+/// player's `REFR`.
+pub fn player_stats(save: &SaveFile) -> Result<PlayerStats, String> {
+    let r = save.player_reference().ok_or("the save has no player reference (REFR)")?;
+    let (Some(skills), Some(attributes), Some(fatigue)) = (r.skills(), r.attributes(), r.fatigue()) else {
+        return Err("the save's player reference is missing its skills (CHRD) or statistics (ACDT)".into());
+    };
+    Ok(PlayerStats {
+        name: save.game_data().map(|g| g.player_name.to_string()).unwrap_or_default(),
+        skills: skills.iter().map(|s| s.current.max(0) as f32).collect(),
+        attributes: attributes.iter().map(|a| a.current.max(0.0)).collect(),
+        fatigue: (fatigue.current, fatigue.base),
+    })
+}
+
+/// What the dialogue rehearsal and Play read: the player's name, every global, the bounty, the
+/// flag word, what the player carries and has equipped, and where the player stands. A Morrowind
+/// save's journal is the info ids heard, not quest indices (the index is a property of the
+/// quest's dialogue, which is in the plugins), so `journal` is empty; the player's race, class,
+/// level and factions are in records not modeled yet (`SAVES.md`).
 pub fn game_state(save: &SaveFile) -> GameState {
     let mut g = GameState { sex: "Male".into(), ..Default::default() };
     if let Some(game) = save.game_data() {
@@ -55,6 +115,8 @@ pub fn game_state(save: &SaveFile) -> GameState {
         g.bounty = player.bounty();
         g.pc_flags = player.player_flags();
     }
+    (g.inventory, g.equipped) = inventory(save);
+    g.place = place(save);
     g
 }
 
@@ -216,6 +278,71 @@ mod tests {
         // No bounty record: 0; the flag word still comes.
         let quiet = crate::save::game_state(&ess(&["Morrowind.esm"], 0x4, 0, 1)).unwrap();
         assert_eq!((quiet.bounty, quiet.pc_flags), (0, Some(0x4)));
+    }
+
+    fn floats(v: &[f32]) -> Vec<u8> {
+        v.iter().flat_map(|f| f.to_le_bytes()).collect()
+    }
+
+    /// The player's records: the reference (position, stats, skills), the inventory with two
+    /// stacks of one id, a merchant-style negative count and two equipped items, the current cell
+    /// in `GAME`, and the save's own record of that cell as an interior.
+    fn player_records() -> Vec<u8> {
+        let mut acdt = vec![0u8; 144];
+        acdt[56..64].copy_from_slice(&floats(&[150.0, 200.0]));
+        for i in 0..8 {
+            let at = 80 + i * 8;
+            acdt[at..at + 8].copy_from_slice(&floats(&[40.0 + i as f32, 30.0]));
+        }
+        let chrd: Vec<u8> = (0..27).flat_map(|i: i32| [(i + 5).to_le_bytes(), 5i32.to_le_bytes()].concat()).collect();
+        let refr = [
+            sub(b"FRMR", &[0; 4]),
+            sub(b"NAME", b"PlayerSaveGame\0"),
+            sub(b"ACDT", &acdt),
+            sub(b"CHRD", &chrd),
+            sub(b"DATA", &floats(&[-1200.5, 3400.0, 512.0, 0.0, 0.0, 1.5])),
+        ]
+        .concat();
+        let npco = |n: i32, id: &str| sub(b"NPCO", &[&n.to_le_bytes()[..], &fixed(id, 32)].concat());
+        let widx = |item: u32, data: u32| sub(b"WIDX", &[item.to_le_bytes(), data.to_le_bytes()].concat());
+        let npcc = [
+            sub(b"NAME", b"PlayerSaveGame\0"),
+            sub(b"NPDT", &[0; 8]),
+            npco(1, "common_shirt_01"),
+            npco(25, "Gold_001"),
+            npco(-3, "restock_only"),
+            npco(1, "iron dagger"),
+            sub(b"XIDX", &1u32.to_le_bytes()),
+            sub(b"XHLT", &300u32.to_le_bytes()),
+            npco(2, "gold_001"),
+            widx(0, u32::MAX),
+            widx(3, 0),
+        ]
+        .concat();
+        let mut gmdt = fixed("Seyda Neen, Census and Excise Office", 64);
+        gmdt.resize(96, 0);
+        let cell = [sub(b"NAME", b"Seyda Neen, Census and Excise Office\0"), sub(b"DATA", &[&1u32.to_le_bytes()[..], &[0; 8]].concat())].concat();
+        [rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell)].concat()
+    }
+
+    #[test]
+    fn a_morrowind_save_gives_the_players_place_inventory_equipped_items_and_stats() {
+        let data = [ess(&["Morrowind.esm"], 0x4, 0, 1), player_records()].concat();
+        let g = crate::save::game_state(&data).unwrap();
+        // Two stacks of one id summed (ids compared without case), the restock left out, in the inventory's order.
+        assert_eq!(g.inventory, [("common_shirt_01".to_string(), 1), ("Gold_001".to_string(), 27), ("iron dagger".to_string(), 1)]);
+        assert_eq!(g.equipped, ["common_shirt_01", "iron dagger"]);
+        let p = g.place.expect("a place");
+        assert_eq!((p.cell.as_str(), p.interior), ("Seyda Neen, Census and Excise Office", Some(true)));
+        assert_eq!((p.pos, p.rot), ([-1200.5, 3400.0, 512.0], [0.0, 0.0, 1.5]));
+        let s = crate::save::player_stats(&data).unwrap();
+        assert_eq!(s.name, "Oden Ilyas");
+        assert_eq!((s.attributes[4], s.skills[8], s.skills[20], s.fatigue), (44.0, 13.0, 25.0, (150.0, 200.0)));
+        // No player reference: no place, and no stats to read.
+        let bare = ess(&["Morrowind.esm"], 0x4, 0, 1);
+        let g = crate::save::game_state(&bare).unwrap();
+        assert!(g.place.is_none() && g.inventory.is_empty() && g.equipped.is_empty());
+        assert!(crate::save::player_stats(&bare).is_err());
     }
 
     #[test]

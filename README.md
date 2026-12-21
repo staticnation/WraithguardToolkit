@@ -198,8 +198,8 @@ see, never a plugin.
   `baseanimfemale`, `baseanimkna`; the beast base also has Wraithguard's own `xbaseanimkna` and
   `xbaseanimknakf`). With none set, the files are the ones named before.
 - **Body** walks the cell in first person at your character's pace. Speed, Athletics and
-  Acrobatics come from a preset or **From a save…**, with swimming, levitation, collision
-  and footsteps.
+  Acrobatics come from a preset or **From a save…** (OpenMW or Morrowind), with swimming,
+  levitation, collision and footsteps.
 - **Sound**: objects' loops, the region's ambience, weather and music play as you move, and
   every sound field has a play button.
 - **The mesh viewer** opens from an object's readout or the Links tools. It shows one mesh,
