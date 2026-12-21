@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Code Patch fix 40's fist damage is confirmed against the patched exe** (`cs-ghidra/r48_combat_stats.md`, `r40_mcp_b.md`,
+  `r48_guards.md`; read in the patched Morrowind.exe, no code change). The patch's cave multiplies the fist range by
+  Strength's current value, then by 0.25 and 0.1, so the factor is Strength over 40, the Preview's formula; the cave reads the
+  raw field with no floor at 0. The bounty-suspended byte's writers and readers are all listed, so its meaning is now H.
 - **The AI cures every harmful effect it has a counter for, and the resist slots hold whole numbers** (`92_wg_combat.js`,
   `18_cellpreview.js`, `cs-ghidra/r48_harmful.md`; Morrowind.exe, MWSE's IDA names). The byte the game checks before it
   looks for a cure is the effect's Harmful flag, not "visible damage over time": the cure scan now covers a Weakness,
@@ -164,6 +168,63 @@
   of its own. Tests in `backups.rs`.
 
 ### Added
+
+- **A Bink 1 decoder crate, step 1: the container and the header tool** (`viewer-shell/bink`, crate `wg-bink`,
+  `FORMAT.md`; PLAY_PLAN 5 "Bink video"). Plain Rust, no dependencies: an LSB-first bit reader, the file header (the
+  `BIK` revision letter, size, frame rate, video flags, the audio track headers), the frame index with keyframes, and the
+  split of each frame's packet into its audio blocks and its video data. Errors are values (`BinkError`), never panics:
+  the tests cut and flip bytes of a synthetic file. `wg-bink info <file.bik>` prints the header; a real-file test runs
+  when `WG_BINK_SAMPLE=<path>` is set and needs no game files otherwise. Checked on Morrowind's own `bethesda logo`,
+  `bm_werewolf2` and `mw_menu` (revision `i`, 640 x 480, RDFT audio in one, DCT audio in another, none in the menu loop).
+  The video and the audio follow in the next steps.
+
+- **The 3-second pulse's buffs now share the heal and cure roll** (`92_wg_combat.js` `utilityPick`, `situationalWant`;
+  `73_wg_scripts.js` `actorStep`; `cs-ghidra/r40_combat.md` 2.4, `0x538240` re-read). The game draws one 33% roll for the
+  whole heal and buff choice and keeps one best over the health and fatigue spells, the cures and the situational buffs
+  (Levitate, Sanctuary, Shield, Chameleon, Invisibility by the mode it is in); the Preview had rolled for the buffs on their
+  own and again for the rest. The mode's buffs are now asked between the cures and Silence, Reflect and Resist Magicka, and
+  those last are asked after them in every mode (the game's block at 0x5382da runs whatever the mode; the Preview had
+  skipped it in the modes that have buffs). A roll that finds nothing is the choice's roll: the weapon or spell choice that
+  follows does not roll again. `situationalPick` is gone: `utilityPick` takes the mode.
+
+- **Claude can drive the window for a recorded demo or tutorial, and keep its token** (`wraithguard-mcp`,
+  `wraithguard-toolkit`, PLAN merge-back step 8). Five tools for the server the program hosts: `gui_controls` (the
+  visible controls with an id, label, kind, enabled state and value), `gui_press` and `gui_set` (a click, or a value
+  with its input and change events, so the page's own handlers run), `gui_highlight` (an outline for a moment) and
+  `gui_capture` (the window as a PNG, drawn by the page). They change only what the window shows, so a read-only server
+  allows them. A control that writes files, starts a merge, sort or patch, launches a process or deletes is refused,
+  naming the tool that does it with a dry run and a token (`gui_controls` shows it as `blocked`); the Preview settings
+  go through `change_program_settings` and the Setup page's paths are never set from here. The Claude card has
+  **Keep the same token between starts** (off by default; `--mcp-keep-token`): the token is made once and saved in
+  `mcp_token.txt` in the program's folder, mode 0600 on Unix, so a client's config survives a restart; **New token**
+  replaces it. Off, nothing is written. 86 tools. Tests: `tests/host.rs`, `tests/stdio.rs`, `program.rs`,
+  `ui/tests/editor/mcp_drive.test.js`.
+
+- **A guard that cannot attack the player no longer walks to arrest it, and the Scripts panel can take the bounty-suspended
+  byte from a save's flag word** (`73_wg_scripts.js` `targetAttackable`, `suspendedOf`, `readSave`;
+  `cs-ghidra/r48_crimes.md` 8; Morrowind.exe, MWSE's IDA names). The arrest walk's last step asks `isTargetAttackable`
+  (0x5588f0) with the sneak test on: a walking NPC cannot follow a swimming target (unless it is within reach and in
+  sight), and then the guard's state is combat, so it fights (the Preview now does). The sneak roll, the path check and
+  the levitating-target height are not modeled (r48_crimes.md 8.1). The player's byte (+0x668) is bit 0x400 of the player flag
+  word that `MACP::save` and `load` write in a Morrowind save: nothing the program reads has it (OpenMW saves carry none), so
+  `fromSave` applies it only when the engine sends a `pcflags` row.
+
+- **The player's attack and kill are crimes now, seen by witnesses, as the game files them** (`73_wg_scripts.js`
+  `commitCrime` / `crimeSeen`, `77_wg_ai.js` `CRIME_GMSTS`, `cs-ghidra/r48_crimes.md`, `ui/tests/editor/crime_r48.test.js`;
+  Morrowind.exe, MWSE's IDA names). A blow of the player's on an NPC whose group has no alert state yet (and when the
+  player's group is not in the crime state) is an Attack: the victim always reacts, and when anything outside the player's
+  group within fAlarmRadius (4096) sees the player, every NPC within that radius does too. Each witness adds a Fight and a
+  disposition change worked out as `crimeWitnessed` does (the Alarm factor, the distance, the GMSTs), takes the arrest
+  flag and the crime alert state, and then: an Alarm of 100 or more reports the bounty once for the crime (Attack 40,
+  Killing 1000, a theft its value) and a guard fights at a bounty of 0 or 100 and over, else comes to arrest; any other
+  witness takes its two changes back while its Fight is under 100, else attacks. A new crime clears the bounty-suspended
+  byte. A Killing is filed for any blow or spell that kills a peaceful NPC (blamed on the player whoever struck) when its
+  group's alert state is 0, 2 or none, and only those who see the player witness it. The kill gate now also sets OnMurder
+  (it let state 3 through). The player's blow no longer overwrites a crime state of its own group with the aggressor's.
+  Left out: theft, pickpocket, trespass, a werewolf's transformation and harmful spells' own crime (nothing drives them),
+  the sneak roll, the report's one-frame delay, the faction expulsion and the vampire skips. The crime GMSTs are the exe's
+  defaults (the engine does not send them yet). The read also settled what `crimeWitnessed`'s two actor fields are (the
+  wronged actor first, the player second) and that the guard's own path uses iCrimeThreshold alone.
 
 - **The program's profile and settings through the MCP server** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN
   merge-back step 7, done). `program_settings`: the viewer profile as the window has it (each setting's key, value,

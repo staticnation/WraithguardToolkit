@@ -1,0 +1,19 @@
+[package]
+name = "wg-bink"
+version = "5.0.10"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+description = "A Bink 1 (.bik) decoder in plain Rust for the Play mode: Morrowind's own videos, read from the install at runtime. Written from the format's facts (see FORMAT.md), no copied code."
+
+# No dependencies: the container, the video and the audio decoding are all here.
+[dependencies]
+
+[lib]
+name = "wg_bink"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wg-bink"
+path = "src/main.rs"

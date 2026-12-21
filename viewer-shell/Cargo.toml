@@ -14,6 +14,7 @@ description = "Wraithguard: the program (the cell viewer, Editor, Load order, Co
 [workspace]
 resolver = "2"
 members = [
+    "bink",
     "check",
     "check-commands",
     "cli",

@@ -570,16 +570,19 @@ const WgCombat={
   /** The AI's heal and buff choice (r40_combat.md 2.1-2.4, the unpatched ChooseCombatAction): with spells and any
    *  magicka, on rand % 100 < 33, a spell (type 0 or power 5) holding, in this order, Absorb, Fortify or Restore Health
    *  (86, 80, 75) when health is under half, the same for Fatigue (88, 82, 77) under half, a counter to each harmful
-   *  effect running on it (`hurts`, `COUNTERS`: its most at least that effect's magnitude), and Silence, Reflect or
-   *  Resist Magicka (46, 68, 93) when the target has a spell ready. One best over them all (`findSpell`). Null: nothing.
-   *  (The most damaged attribute or skill's Restore never fires in the game: 0.1.) */
-  utilityPick(S, A, fa){
+   *  effect running on it (`hurts`, `COUNTERS`: its most at least that effect's magnitude), then the situational buffs
+   *  of the mode it is in (`situationalWant`, 0x538240: `mode` is the game's, `gameMode`; 0 at a fight's first choice) and
+   *  last Silence, Reflect or Resist Magicka (46, 68, 93) when the target has a spell ready (that block runs after the
+   *  mode's, whatever the mode: 0x5382da). ONE roll and ONE best over them all (`findSpell`: the highest cost x chance,
+   *  a tie to the later). Null: nothing. (The most damaged attribute or skill's Restore never fires in the game: 0.1.) */
+  utilityPick(S, A, fa, mode){
     const list=(A.fight && A.fight.spells)||[];
     if(!list.length || !((+A.mp||0)>0) || !(this.r100()<33)) return null;
     const best={k:null, s:0};
     if(this.ratio(A, 0)<0.5) for(const e of [86, 80, 75]) this.findSpell(S, A, e, best);
     if(this.ratio(A, 2)<0.5) for(const e of [88, 82, 77]) this.findSpell(S, A, e, best);
     for(const [h, m] of this.hurts(A)) for(const e of this.COUNTERS[h]) this.findSpell(S, A, e, best, m);
+    for(const e of this.situationalWant(S, A, fa, mode|0)) this.findSpell(S, A, e, best);
     if(this.casting(fa)) for(const e of [46, 68, 93]) this.findSpell(S, A, e, best);
     return best.k && best.s>0? best.k : null;
   },
@@ -657,40 +660,22 @@ const WgCombat={
     if(m==='spell'){ const r=this.spellRange(st.spell); return r===1? 4 : r===2? 5 : 0; }
     return 0;
   },
-  /** The situational buffs (cs-ghidra/r40_combat.md 2.4: 0x538240, `CombatSession::selectSpellDefensive` in MWSE's IDA
-   *  names), which the game reaches only when the 3-second pulse re-decides a fighter that is in a mode (r42_fight.md 4).
-   *  On the spell roll (spells, any magicka, rand % 100 < 33), by the mode it is in (`gameMode`): 1, 3, 4 (a weapon, bare
-   *  hands, a Touch spell): Levitate (10) when it cannot fly itself (`flies`, the base record's predicate, M) and the
-   *  target stands more than 128 higher or flies (77_wg_ai.js `flying`), then Sanctuary (42), then Shield (3); 2, 5 (a bow,
-   *  a Target spell): Chameleon (40); 7 (fleeing): Invisibility (39), then Chameleon (40). Mode 0 and the rest take the
-   *  switch's default, Silence, Reflect, Resist Magicka against a target with a spell ready, which `utilityPick` has.
-   *  A spell is found as there (type 0 or power, holding the effect, not in force on it, affordable, cost x cast chance,
-   *  one best, a tie to the later). Null: none.
-   *  For now the pulse calls this apart from `utilityPick`: the game draws ONE roll and keeps ONE best over the heals,
-   *  the cures and these buffs. Joined, `utilityPick` would take the mode and, after its own lists, add these ids to the
-   *  same `want` (the same loop and best), and the pulse would hand `decide` the mode instead of calling this. */
-  situationalPick(S, A, fa, mode){
-    const list=(A.fight && A.fight.spells)||[];
-    if(!(mode===1 || mode===2 || mode===3 || mode===4 || mode===5 || mode===7)) return null;
-    if(!list.length || !((+A.mp||0)>0) || !(this.r100()<33)) return null;
-    const want=[];
-    if(mode===2 || mode===5) want.push(40);
-    else if(mode===7) want.push(39, 40);
-    else{
-      const W=typeof WgAI==='object'? WgAI : null, p=S.posOf(A.t), q=fa && fa.t? S.posOf(fa.t) : null;
-      if(!A.flies && q && (p[2]+128<q[2] || (W && W.flying(fa)))) want.push(10);
-      want.push(42, 3);
-    }
-    const now=this.clock();
-    let best=null, bestS=0;
-    for(const e of want) for(const k of list){
-      const sp=S.spellDefs.get(k); if(!sp || (sp.kind!==0 && sp.kind!==5) || !sp.effects.some(x=>x[0]===e)) continue;
-      if(A._inForce && A._inForce.get(k)>now) continue;
-      if(sp.cost>(+A.mp||0)) continue;
-      const sc=sp.cost*this.castChance(A, k);
-      if(bestS<=sc){ bestS=sc; best=k; }
-    }
-    return best && bestS>0? best : null;
+  /** The situational buffs' effect ids in the order the game asks for them (cs-ghidra/r40_combat.md 2.4: 0x538240,
+   *  `CombatSession::selectSpellDefensive` in MWSE's IDA names), by the mode the fighter is in when it chooses again (`gameMode`;
+   *  the game reaches the choice at its first step with mode 0, and in a mode on the 3-second pulse, r42_fight.md 4): 1, 3, 4 (a
+   *  weapon, bare hands, a Touch spell): Levitate (10) when it cannot fly itself (`flies`, the base record's predicate, M) and
+   *  the target stands more than 128 higher or flies (77_wg_ai.js `flying`), then Sanctuary (42), then Shield (3); 2, 5 (a bow,
+   *  a Target spell): Chameleon (40); 7 (fleeing): Invisibility (39), then Chameleon (40). Other modes: none. With no target
+   *  the game asks for nothing. `utilityPick` takes these into its one roll and one best. */
+  situationalWant(S, A, fa, mode){
+    if(!fa) return [];
+    if(mode===2 || mode===5) return [40];
+    if(mode===7) return [39, 40];
+    if(mode!==1 && mode!==3 && mode!==4) return [];
+    const W=typeof WgAI==='object'? WgAI : null, p=S.posOf(A.t), q=fa.t? S.posOf(fa.t) : null, want=[];
+    if(!A.flies && q && (p[2]+128<q[2] || (W && W.flying(fa)))) want.push(10);
+    want.push(42, 3);
+    return want;
   },
   /** The mode, decided when it has none (r39.md 3): a spell when its score is above the weapon's; a bow when it shoots;
    *  else its weapon or bare hands. It keeps it until its magicka is 0 or its spell or weapon is gone. */
@@ -702,7 +687,9 @@ const WgCombat={
     if(pot){ st.mode='drink'; st.potion=pot; return; }
     // A heal or a buff (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its magicka
     // runs out. With no roll a summon (mode 6: it comes within 1024 of the target to cast), else a Bound item (mode 8).
-    const u=this.utilityPick(S, A, fa), sm=u? null : this.summonPick(S, A), bd=u || sm? null : this.boundPick(S, A);
+    // The pulse has rolled already for this choice (`rolled`, 73_wg_scripts.js `actorStep`): one roll a choice.
+    const u=st.rolled? null : this.utilityPick(S, A, fa, 0); st.rolled=false;
+    const sm=u? null : this.summonPick(S, A), bd=u || sm? null : this.boundPick(S, A);
     if(u || sm || bd){
       st.mode='util'; st._was='util'; st.spell=u || sm || bd; st.drawn=true; if(sm) st.reach=1024;
       S.say(A.id, 'do', A.id+' readies '+st.spell);

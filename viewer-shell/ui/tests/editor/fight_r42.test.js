@@ -52,20 +52,31 @@ module.exports = async (t) => {
   spell('invis', 0, 9, [39, -1, 0, 0, 30, 1, 1]);
   A.fight.spells = ['float', 'sanct', 'shield', 'cham', 'invis']; A.mp = 50;
   const sc = k => S.spellDefs.get(k).cost * C.castChance(A, k);
-  rolls = [0.32]; const melee = C.situationalPick(S, A, B, 1);
+  rolls = [0.32]; const melee = C.utilityPick(S, A, B, 1);
   t.ok(melee === ['sanct', 'shield'].sort((x, y) => sc(x) - sc(y)).pop(), 'melee: Sanctuary or Shield, the higher cost x chance: ' + melee);
-  rolls = [0.33]; t.ok(C.situationalPick(S, A, B, 1) === null, 'the roll: 33 and up, nothing');
-  rolls = [0]; t.ok(C.situationalPick(S, A, B, 2) === 'cham' && (rolls = [0], C.situationalPick(S, A, B, 5) === 'cham'), 'a bow or a Target spell: Chameleon');
-  rolls = [0]; const fl = C.situationalPick(S, A, B, 7);
+  rolls = [0.33]; t.ok(C.utilityPick(S, A, B, 1) === null, 'the roll: 33 and up, nothing');
+  rolls = [0]; t.ok(C.utilityPick(S, A, B, 2) === 'cham' && (rolls = [0], C.utilityPick(S, A, B, 5) === 'cham'), 'a bow or a Target spell: Chameleon');
+  rolls = [0]; const fl = C.utilityPick(S, A, B, 7);
   t.ok(fl === (sc('invis') > sc('cham') ? 'invis' : 'cham'), 'fleeing: Invisibility or Chameleon: ' + fl);
-  rolls = [0]; t.ok(C.situationalPick(S, A, B, 0) === null && (rolls = [0], C.situationalPick(S, A, B, 8) === null), 'mode 0 and a heal or buff: none here (utilityPick\'s Silence branch)');
+  rolls = [0]; t.ok(C.utilityPick(S, A, B, 0) === null && (rolls = [0], C.utilityPick(S, A, B, 8) === null), 'mode 0 and a heal or buff: no situational buff (only the Silence branch)');
   // Levitate only when it cannot fly and the target is more than 128 above (or flies); the cost x chance still decides.
   A.fight.spells = ['float']; cells[0].refs[1].pos[2] = 129;
-  rolls = [0]; t.ok(C.situationalPick(S, A, B, 3) === 'float', 'the target 129 above: Levitate');
-  cells[0].refs[1].pos[2] = 128; rolls = [0]; t.ok(C.situationalPick(S, A, B, 3) === null, 'at 128: not');
-  A.flies = true; cells[0].refs[1].pos[2] = 500; rolls = [0]; t.ok(C.situationalPick(S, A, B, 3) === null, 'a flier never'); A.flies = false; cells[0].refs[1].pos[2] = 0;
-  A.mp = 5; rolls = [0]; A.fight.spells = ['sanct']; t.ok(C.situationalPick(S, A, B, 1) === null, 'one it cannot pay for: none');
+  rolls = [0]; t.ok(C.utilityPick(S, A, B, 3) === 'float', 'the target 129 above: Levitate');
+  cells[0].refs[1].pos[2] = 128; rolls = [0]; t.ok(C.utilityPick(S, A, B, 3) === null, 'at 128: not');
+  A.flies = true; cells[0].refs[1].pos[2] = 500; rolls = [0]; t.ok(C.utilityPick(S, A, B, 3) === null, 'a flier never'); A.flies = false; cells[0].refs[1].pos[2] = 0;
+  A.mp = 5; rolls = [0]; A.fight.spells = ['sanct']; t.ok(C.utilityPick(S, A, B, 1) === null, 'one it cannot pay for: none');
   A.mp = 50;
+  // One roll, one best over the heal, the cure and the buffs (0x538f00: the shared best, a tie to the later).
+  spell('heal', 0, 30, [75, -1, 0, 0, 0, 20, 20]);
+  spell('mute', 0, 6, [46, -1, 0, 0, 30, 1, 1]);
+  A.fight.spells = ['sanct', 'heal']; A.hp = 10; A.max = [100, 50, 200]; A.mp = 50; B._cb = null;
+  rolls = [0.1]; const both = C.utilityPick(S, A, B, 1);
+  t.ok(rolls.length === 0 && both === (sc('heal') >= sc('sanct') ? 'heal' : 'sanct'), 'one roll draws the heal and the buff together: ' + both + ' (rolls left ' + rolls.length + ')');
+  A.fight.spells = ['sanct', 'mute']; A.hp = 100; B._cb = { mode: 'spell', drawn: true };
+  rolls = [0]; const ms = C.utilityPick(S, A, B, 1);
+  t.ok(ms === (sc('mute') > sc('sanct') ? 'mute' : 'sanct'), 'Silence is asked after the mode\'s buffs, whatever the mode: ' + ms);
+  rolls = [0]; t.ok(C.utilityPick(S, A, B, 0) === 'mute', 'mode 0: only Silence, Reflect and Resist Magicka');
+  B._cb = null; A.fight.spells = ['float', 'sanct', 'shield', 'cham', 'invis'];
   t.ok(C.gameMode({ _fleeing: true }) === 7 && C.gameMode({ _cb: { mode: 'melee' }, fight: {} }) === 3 && C.gameMode({ _cb: { mode: 'ranged' } }) === 2 && C.gameMode({ _cb: { mode: 'util' } }) === 8, 'the game\'s modes');
   // Shield lands in slot 18, the armor rating's bonus.
   const ar0 = C.armorRating(A); rolls = [0, 0];

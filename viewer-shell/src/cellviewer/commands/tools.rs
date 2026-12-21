@@ -511,6 +511,10 @@ pub(super) fn tools_merge_objects(
 
 static MCP: Mutex<Option<wraithguard_mcp::host::Running>> = Mutex::new(None);
 
+/// How the running server was started, for "New token", which starts it again the same way:
+/// the install the page had open, whether writes are allowed, the port asked for.
+static MCP_LAST: Mutex<Option<(String, bool, u16)>> = Mutex::new(None);
+
 /* The page's end of the bridge (PLAN, merge-back step 3): `run` sets it once with a function that
    emits each request to the window as the `wg-mcp-gui` event; the page (94_wg_mcp.js) carries it
    out with the pages' own navigation and answers through `mcp_gui_answer`. Every server started
@@ -530,13 +534,21 @@ pub(super) fn mcp_gui_answer(id: u64, ok: bool, text: String) -> Result<bool, St
     Ok(MCP_GUI.get().is_some_and(|b| b.answer(id, ok, &text)))
 }
 
+/// Whether the running server's token is the kept one (saved in the program's folder).
+static MCP_KEPT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The program's own folder, where the kept token goes (`ordercore::appdir`, as the settings are).
+fn mcp_token_dir() -> Result<std::path::PathBuf, String> {
+    viewcore::ordercore::appdir::program_dir()
+}
+
 /// What the card shows: whether it runs, and if so the address, the token, whether it may write,
 /// the setup it serves and the two lines Claude Code and a `.mcp.json` take.
 fn mcp_report(running: Option<&wraithguard_mcp::host::Running>) -> String {
     match running {
         Some(r) if r.running() => {
             let (add, json) = wraithguard_mcp::host::client_lines(&r.url, &r.token);
-            serde_json::json!({"running": true, "url": r.url, "token": r.token, "readOnly": r.read_only, "setup": r.setup, "claudeCode": add, "mcpJson": json}).to_string()
+            serde_json::json!({"running": true, "url": r.url, "token": r.token, "readOnly": r.read_only, "setup": r.setup, "claudeCode": add, "mcpJson": json, "tokenKept": MCP_KEPT.load(std::sync::atomic::Ordering::Relaxed)}).to_string()
         }
         _ => serde_json::json!({"running": false}).to_string(),
     }
@@ -555,9 +567,13 @@ pub(super) fn mcp_status() -> Result<String, String> {
 
 /// Starts the server on the Setup page's setup. `cfg`: the install the page has open (empty: the
 /// saved one); `port` 0 picks a free one; `allow_write` lets the tools that write run (each a dry
-/// run and a token first).
+/// run and a token first). `keep_token` (the card's "Keep the same token between starts", off by
+/// default): the token is made once and saved in the program's folder, readable by the person
+/// alone where the system allows, and every start has it; off, each start has a fresh one and
+/// nothing is saved.
 #[tauri::command(async)]
-pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16) -> Result<String, String> {
+pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16, keep_token: Option<bool>) -> Result<String, String> {
+    let keep = keep_token.unwrap_or(false);
     let mut slot = MCP.lock().map_err(|_| "the server's state is unavailable".to_string())?;
     if slot.as_ref().is_some_and(|r| r.running()) {
         return Err("the server is already running: stop it first".into());
@@ -568,7 +584,10 @@ pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16) -> Result<Str
         fields.insert("cfg".into(), serde_json::Value::String(cfg.trim().to_string()));
     }
     let config = wraithguard_mcp::host::config_from_fields(&fields, wraithguard_mcp::default_cache(), wraithguard_mcp::default_journal())?;
-    let running = wraithguard_mcp::host::start_blocking(config, port, allow_write, MCP_GUI.get().cloned())?;
+    let token = wraithguard_mcp::host::token_choice(&mcp_token_dir()?, keep)?;
+    let running = wraithguard_mcp::host::start_blocking_with_token(config, port, allow_write, MCP_GUI.get().cloned(), token)?;
+    MCP_KEPT.store(keep, std::sync::atomic::Ordering::Relaxed);
+    *MCP_LAST.lock().map_err(|_| "the server's state is unavailable".to_string())? = Some((cfg, allow_write, port));
     // Started from a terminal (`--serve-mcp`, which sets this): the address and token there too,
     // where whoever started it reads them (the card shows them in the window).
     if std::env::var_os("WRAITHGUARD_MCP_ANNOUNCE").is_some() {
@@ -578,6 +597,31 @@ pub(super) fn mcp_start(cfg: String, allow_write: bool, port: u16) -> Result<Str
     let out = mcp_report(Some(&running));
     *slot = Some(running);
     Ok(out)
+}
+
+/// "New token": replaces the kept token with a new one, and when the server runs (and keeps its
+/// token) starts it again with that one, as it was started, since the old one stops working.
+#[tauri::command(async)]
+pub(super) fn mcp_new_token() -> Result<String, String> {
+    wraithguard_mcp::host::renew_token(&mcp_token_dir()?)?;
+    let again = {
+        let mut slot = MCP.lock().map_err(|_| "the server's state is unavailable".to_string())?;
+        let running = slot.as_ref().is_some_and(|r| r.running());
+        if running && MCP_KEPT.load(std::sync::atomic::Ordering::Relaxed) {
+            // The same port, so the address a client has stays right (only the token changes).
+            let port = slot.as_ref().and_then(|r| r.url.rsplit(':').next()).and_then(|t| t.split('/').next()).and_then(|p| p.parse::<u16>().ok());
+            if let Some(r) = slot.take() {
+                r.stop();
+            }
+            MCP_LAST.lock().map_err(|_| "the server's state is unavailable".to_string())?.clone().map(|(c, w, p)| (c, w, port.unwrap_or(p)))
+        } else {
+            None
+        }
+    };
+    match again {
+        Some((cfg, allow_write, port)) => mcp_start(cfg, allow_write, port, Some(true)),
+        None => mcp_status(),
+    }
 }
 
 /// Stops the server; its listener is closed when this returns and its token stops working.

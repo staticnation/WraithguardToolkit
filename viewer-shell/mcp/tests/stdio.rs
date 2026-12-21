@@ -195,7 +195,12 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "fetch_data_paths",
             "file_conflicts",
             "find_records",
+            "gui_capture",
+            "gui_controls",
+            "gui_highlight",
             "gui_navigate",
+            "gui_press",
+            "gui_set",
             "gui_state",
             "journal_chains",
             "land_merge_settings",
@@ -260,7 +265,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
     );
     for t in tools {
         // The window's tools write no file but change what the program's window shows.
-        let window = ["gui_navigate", "preview_render", "map_heat"].contains(&t["name"].as_str().unwrap());
+        let window = ["gui_navigate", "gui_press", "gui_set", "gui_highlight", "preview_render", "map_heat"].contains(&t["name"].as_str().unwrap());
         let writes = WRITES.contains(&t["name"].as_str().unwrap()) || window;
         assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
     }
@@ -2695,6 +2700,11 @@ fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_sa
         ("test_in_openmw", json!({})),
         ("test_in_openmw", json!({"confirm_token": "0123456789abcdef"})),
         ("program_settings", json!({"area": "setup", "key": "cfg"})),
+        ("gui_capture", json!({"width": 800})),
+        ("gui_controls", json!({"filter": "sort"})),
+        ("gui_press", json!({"id": "#loSort"})),
+        ("gui_set", json!({"id": "#tlSearch", "value": "x"})),
+        ("gui_highlight", json!({"id": "#loSort", "ms": 1000})),
         ("change_program_settings", json!({"changes": [{"key": "hour", "value": 9.5}]})),
         ("change_program_settings", json!({"changes": [{"key": "ssao", "value": true}], "confirm_token": "0123456789abcdef"})),
     ] {
@@ -2704,6 +2714,18 @@ fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_sa
     // A malformed call is the protocol's error, before anything else.
     assert!(refused(&srv.call("lua_scan", json!({"what": "everything"}))).contains("everything"));
     assert!(refused(&srv.call("test_in_openmw", json!({"exe": "/bin/sh"}))).contains("exe"), "no path comes from a model");
+    // The driving tools check their arguments before the window is asked.
+    for (tool, bad) in [
+        ("gui_press", json!({"id": "loSort"})),
+        ("gui_press", json!({"id": "#a b"})),
+        ("gui_set", json!({"id": "#x", "value": null})),
+        ("gui_set", json!({"id": "#x", "value": [1]})),
+        ("gui_highlight", json!({"id": "#x", "ms": 5})),
+        ("gui_capture", json!({"width": 4000})),
+    ] {
+        let e = refused(&srv.call(tool, bad.clone()));
+        assert!(!e.contains("Claude card"), "{tool} {bad}: {e}");
+    }
     // The settings changes are checked before the window is asked (so before it is missed).
     for bad in [json!({"changes": []}), json!({"changes": [{"key": "Hour", "value": 1}]}), json!({"changes": [{"key": "hour", "value": null}]}), json!({"changes": [{"key": "hour", "value": 1}, {"key": "hour", "value": 2}]})] {
         let e = refused(&srv.call("change_program_settings", bad.clone()));

@@ -111,6 +111,61 @@ pub fn stdio_args(config: &Config) -> Vec<String> {
     a
 }
 
+/// The kept token's file name, in the program's own folder (`ordercore::appdir::program_dir`).
+pub const TOKEN_FILE: &str = "mcp_token.txt";
+
+/// A token the way `write::fresh_token` makes them: 64 hex digits.
+fn valid_token(t: &str) -> bool {
+    t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Writes `token` to `file` readable by the person alone where the system has such a thing: mode
+/// 0600 on Unix. On Windows the file is in the person's own folder, with that folder's rights.
+fn write_private(file: &std::path::Path, token: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+    f.write_all(token.as_bytes()).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The kept token (opt-in: "Keep the same token between starts"): the one in `dir`'s
+/// [`TOKEN_FILE`], or a new one written there when there is none (or it is not a token). Nothing is
+/// written unless this is called, so a server that keeps no token leaves no file.
+pub fn kept_token(dir: &std::path::Path) -> Result<String, String> {
+    let file = dir.join(TOKEN_FILE);
+    if let Ok(t) = std::fs::read_to_string(&file) {
+        let t = t.trim();
+        if valid_token(t) {
+            return Ok(t.to_string());
+        }
+    }
+    renew_token(dir)
+}
+
+/// The token a start uses: with `keep`, the kept one ([`kept_token`]); without, none (the start
+/// draws a fresh one) and `dir` is not touched.
+pub fn token_choice(dir: &std::path::Path, keep: bool) -> Result<Option<String>, String> {
+    if keep { kept_token(dir).map(Some) } else { Ok(None) }
+}
+
+/// A new kept token, replacing the one in [`TOKEN_FILE`].
+pub fn renew_token(dir: &std::path::Path) -> Result<String, String> {
+    let token = crate::write::fresh_token();
+    write_private(&dir.join(TOKEN_FILE), &token)?;
+    Ok(token)
+}
+
 /// What a client pastes to reach a hosted server: Claude Code's `claude mcp add` line and the
 /// `.mcp.json` entry for the same.
 pub fn client_lines(url: &str, token: &str) -> (String, String) {
@@ -163,17 +218,32 @@ impl Hosted {
 /// program's window, `gui_state` and `gui_navigate` reach it.
 #[cfg(feature = "http")]
 pub async fn start(
-    mut config: Config,
+    config: Config,
     port: u16,
     allow_write: bool,
     gui: Option<std::sync::Arc<crate::gui::Bridge>>,
 ) -> Result<Hosted, String> {
+    start_with_token(config, port, allow_write, gui, None).await
+}
+
+/// [`start`] behind `token` (a kept one, [`kept_token`]) in place of a fresh one.
+#[cfg(feature = "http")]
+pub async fn start_with_token(
+    mut config: Config,
+    port: u16,
+    allow_write: bool,
+    gui: Option<std::sync::Arc<crate::gui::Bridge>>,
+    token: Option<String>,
+) -> Result<Hosted, String> {
     use crate::http;
+    if let Some(t) = token.as_deref().filter(|t| !valid_token(t)) {
+        return Err(format!("the token is not 64 hex digits ({} characters)", t.len()));
+    }
     config.read_only = !allow_write;
     let addr = http::loopback(&format!("127.0.0.1:{port}"))?;
     let listener = http::bind(addr).await?;
     let at = listener.local_addr().map_err(|e| format!("could not read the listening address: {e}"))?;
-    let token = crate::write::fresh_token();
+    let token = token.unwrap_or_else(crate::write::fresh_token);
     let (setup, read_only) = (config.setup.clone(), config.read_only);
     let (tx, rx) = tokio::sync::oneshot::channel::<()>();
     let server = crate::Wraithguard::new(config);
@@ -247,6 +317,18 @@ pub fn start_blocking(
     allow_write: bool,
     gui: Option<std::sync::Arc<crate::gui::Bridge>>,
 ) -> Result<Running, String> {
+    start_blocking_with_token(config, port, allow_write, gui, None)
+}
+
+/// [`start_blocking`] behind `token` (a kept one) in place of a fresh one.
+#[cfg(feature = "http")]
+pub fn start_blocking_with_token(
+    config: Config,
+    port: u16,
+    allow_write: bool,
+    gui: Option<std::sync::Arc<crate::gui::Bridge>>,
+    token: Option<String>,
+) -> Result<Running, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("wraithguard-mcp")
@@ -256,7 +338,7 @@ pub fn start_blocking(
     // Started on a thread of its own, for the same reason as `shut`: a Tauri command runs on
     // Tauri's runtime, and blocking on another runtime there panics.
     let (runtime, hosted) = std::thread::spawn(move || {
-        let hosted = runtime.block_on(start(config, port, allow_write, gui));
+        let hosted = runtime.block_on(start_with_token(config, port, allow_write, gui, token));
         (runtime, hosted)
     })
     .join()

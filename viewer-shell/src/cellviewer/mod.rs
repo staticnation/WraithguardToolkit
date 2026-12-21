@@ -98,13 +98,13 @@ fn view_request(args: &[String]) -> Value {
     // SteamGameId for what it launches. The page leaves a pad's cursor mode off there - the
     // trackpad is the cursor (49_wg_gamepad.js).
     let steam = std::env::var_os("SteamGameId").is_some_and(|v| !v.is_empty());
-    // `--serve-mcp PORT [--mcp-allow-write]`: the MCP server the program hosts, started once the
+    // `--serve-mcp PORT [--mcp-allow-write] [--mcp-keep-token]`: the MCP server the program hosts, started once the
     // setup is open (the Tools page's Claude card, `mcp_start`); 0, any free port.
     let serve_mcp = args.iter().position(|a| a == "--serve-mcp").map(|at| {
         // `mcp_start` says the address and token on stderr too, for the terminal it came from.
         std::env::set_var("WRAITHGUARD_MCP_ANNOUNCE", "1");
         let port: u16 = args.get(at + 1).and_then(|p| p.parse().ok()).unwrap_or(0);
-        json!({"port": port, "allowWrite": args.iter().any(|a| a == "--mcp-allow-write")})
+        json!({"port": port, "allowWrite": args.iter().any(|a| a == "--mcp-allow-write"), "keepToken": args.iter().any(|a| a == "--mcp-keep-token")})
     });
     json!({"cfg": cfg, "app": app, "setup": setup, "cell": cell, "theme": theme, "extra": extra, "meshView": mesh_view, "editor": editor, "loadorder": loadorder, "conflicts": conflicts, "tools": tools, "docs": docs, "steam": steam, "serveMcp": serve_mcp})
 }

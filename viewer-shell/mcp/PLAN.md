@@ -39,7 +39,7 @@ at first; written so the crate can merge back if it proves useful.
 | 2b | Record diff for one conflict, loose-file (VFS) conflicts, cell coverage, journal chains, `list_backups`; MCP resources (cfg, rules, last report) and prompts | done |
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
-| 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | Editor and mesh tools done; the merge-back decision is Static's |
+| 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | done; merge-back decided: 4 (both 1 and 3), steps 1-8 below |
 | Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects', Merge Lands' and the export's options, land metadata, many placed objects at once; what is left is the list at the end |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
@@ -443,7 +443,7 @@ what Linux could not. All of it was in the paths and line endings, and each is n
 - The fixtures' two saves get explicit modified times in the save checker's test: a fresh checkout
   gives every file one time, and `save_check` orders two saves older first (ties by name).
 
-## The merge-back decision (Static's)
+## The merge-back decision (decided: 4, both 1 and 3)
 
 The server has proved itself on its own; where it lives from here is Static's call. The options:
 
@@ -471,7 +471,7 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    arguments only, and the binary behaves as before.
 2. **Hosting (G-21, done).** The Tools page's Claude card (and `--serve-mcp PORT`) starts the
    server in the program's process on a runtime of its own (`wraithguard_mcp::host`): off by
-   default, `127.0.0.1` only, a fresh token each start handed over in-process (never in a file),
+   default, `127.0.0.1` only, a fresh token each start handed over in-process (never in a file, unless the person keeps it, step 8),
    read-only unless the person ticks the write switch first. The setup and rule files are Setup's
    own fields, so no path comes from a model. Starting and stopping run on a thread of their own,
    since a Tauri command already runs on Tauri's runtime and may not block on another. Left open:
@@ -510,6 +510,27 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    `applyNative` restores through controls. Not settable here (read only): window state (`panel_left`, folds), the
    language and theme, and the Setup page. Open for Static: whether the language, the theme or the Setup page's
    non-path fields (the list name, the exclusions) should be changeable too.
+
+8. **Driving the window for demos and tutorials (G-27, done):** Static records with OBS while Claude drives the
+   program. `gui_controls` lists the visible controls (an id that is the element id or a path, label, kind, enabled,
+   value); `gui_press` and `gui_set` act on one through the bridge, the element clicked or given the value and the
+   input and change events fired, so the page's own handlers run; `gui_highlight` outlines one for a moment;
+   `gui_capture` is a picture of the window. What changes only what the window shows is allowed in read-only mode.
+   A control that writes files, starts a merge, sort or patch, launches a process or deletes is refused and the
+   tool that does it with a dry run and a token is named: by `data-mcp-writes="tool"` on the element or an
+   ancestor, by the id list `WgMcp.GUARD_IDS`, and, as a precaution, by the words of a button's label
+   (`GUARD_WORDS`: apply, build, merge, save, delete, restore, sort, run, test in ...). The Preview settings
+   (`PrevSettings.applyKeys()`) go through `change_program_settings`, and the Setup page's paths are never set from
+   here. Open questions for Static: (1) the capture is page-side: the document drawn through an SVG
+   foreignObject with the live canvases over it, falling back to canvases alone. A native window screenshot
+   (WebView2 `CapturePreview`, WKWebView `takeSnapshot`, WebKitGTK `get_snapshot`) would be exact on each system but
+   is three platform-specific calls wry does not expose; OBS can capture the window itself, so this is for
+   Claude to see its own result. (2) The word list refuses by default, so a free button it catches (a "Save view"
+   that only keeps a camera) needs a `data-mcp-writes` or an allow mark to be freed. (3) Preview display
+   options that are profile settings go through `change_program_settings`, not `gui_set`.
+   **A kept token (opt-in):** the Claude card's "Keep the same token between starts" (and `--mcp-keep-token`) makes
+   the token once and keeps it in `mcp_token.txt` in the program's own folder (`ordercore::appdir`), mode 0600 on
+   Unix; "New token" replaces it. Off by default; while off nothing is written.
 
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
 desk (Xvfb on Linux), and how the steps are tested in the cloud.

@@ -75,11 +75,17 @@ Claude Code's subagents already share their session's stdio server.
 
 The program serves the same server itself: the Tools page's **Claude** card starts it on
 `127.0.0.1` at the port you give, for the setup the Setup page has, with a fresh token each start
-(never written to a file), and copies the `claude mcp add --transport http` line, a `.mcp.json`
+(never written to a file unless you tick **Keep the same token between starts**, below), and copies the `claude mcp add --transport http` line, a `.mcp.json`
 entry or the token for you. It is read-only unless you tick **Allow the tools that write** before
 starting; Stop, or closing the program, ends it. `wraithguard-toolkit --serve-mcp 8765` starts it
 with the program (add `--mcp-allow-write` for writes) and prints the address and token on stderr.
 The code is `wraithguard_mcp::host`; `tests/host.rs` starts and stops it, from another runtime too.
+
+**Keep the same token between starts** (off by default; `--mcp-keep-token` on the command line) makes the token
+once and saves it on disk, in `mcp_token.txt` in the program's own folder (the one the settings are in), readable by
+you alone where the system allows it (mode 0600 on Unix; on Windows the folder's own rights). Every start then has
+that token, so a client's saved config (the Claude desktop app's MCP entry) keeps working after a restart. **New
+token** replaces it and starts the server again on the same port. With the option off, no token is ever written.
 
 The program's server also reaches its window: `gui_state` says what it shows and `gui_navigate`
 opens a page, a tool, a cell or a record there, as the command palette would; `preview_render` and
@@ -133,6 +139,11 @@ Thirty-two read; thirty-three write and one stops a task. Each is annotated as o
 | `test_in_openmw` | Test in OpenMW: a write. Without `confirm_token` a dry run that starts nothing and says what would start (the OpenMW found, the cell on screen, the setup, the command line, what the queue carries) and a token; with it OpenMW starts, and the answer comes once it has. Refused when writes are off (the program's own server, Editor open) |
 | `program_settings` | The program's viewer profile (it has one, Wraithguard's) as its window has it: each setting's key and value, whether it is settable, its kind and range or options; `area` `setup` lists the Setup page's fields (read only); `key` filters, paged (the program's own server) |
 | `change_program_settings` | Changes settings of the viewer profile (`changes`: key and value). A write: without `confirm_token` a dry run that changes nothing and shows each change as from and to with a token; with it the window's own controls are set as a click would and the page saves the profile. Refused when writes are off (the program's own server) |
+| `gui_controls` | The visible controls on the program's open page: each with an `id`, label, kind, enabled state and value; a control that writes or starts something carries `blocked` and the tool that does it (`filter`, paged; the program's own server) |
+| `gui_press` | Presses a button, tab, checkbox or radio by its `id` as a click would. Refused for a control that writes files, starts a merge, sort or patch, launches a process or deletes (use the tool `gui_controls` names), and for Preview settings (`change_program_settings`). Allowed read-only |
+| `gui_set` | Gives a field a value as typing would: true or false, a number, a select's option, or text. Refused for the Setup page's paths, Preview settings and blocked controls. Allowed read-only |
+| `gui_highlight` | Outlines a control for `ms` milliseconds, for a recording or tutorial |
+| `gui_capture` | The program's window as a PNG (`width` caps the longest side): the page and its canvases, or the canvases alone where the page cannot be drawn (`method` says which) |
 | `find_records` | Records by id or field value, as the Editor's searches find them: of one type (`tag`, such as `NPC_`) or across every type, `whole` for whole words. Each hit says its type, id and what matched |
 | `record_view` | One record (`id`, and `tag` when its id names more than one type) as the Editor shows it: the winning plugin, every plugin that has it, and a page of fields, each with its path, winning value and the value the queue gives it (`queued`, with its `source`), kind, whether it can be edited and its choices |
 | `pending_edits` | The Editor's queue as it stands: each record and its changed fields, and how many records and placed objects a patch would hold |

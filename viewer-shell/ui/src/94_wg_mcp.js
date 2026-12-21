@@ -25,11 +25,14 @@ const WgMcp={
     const opts=wgEl('div',{class:'acts',style:'display:flex;gap:10px;padding:6px 8px;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap'},
       wgEl('label',{title:'0: any free port'},'Port ', wgEl('input',{type:'number',id:'tlMcpPort',min:'0',max:'65535',value:'0',style:'width:80px'})),
       wgEl('label',{title:'Let the tools that write run (apply a sort, restore a backup, the merges, build the Editor\'s patch ...): each still shows what it would change first and writes only with that answer\'s token'},
-        wgEl('input',{type:'checkbox',id:'tlMcpWrite'}),' Allow the tools that write'));
+        wgEl('input',{type:'checkbox',id:'tlMcpWrite'}),' Allow the tools that write'),
+      wgEl('label',{title:'Off by default: each start makes a new token and saves nothing. On: the token is made once and kept in a file in the program\'s own folder, so a client\'s saved config keeps working after a restart'},
+        wgEl('input',{type:'checkbox',id:'tlMcpKeep'}),' Keep the same token between starts'),
+      wgEl('button',{class:'btn dim',id:'tlMcpNewToken',disabled:true,title:'Replace the kept token with a new one (the server restarts on the same port if it is running): clients need the new one'},'New token'));
     const body=wgEl('div',{class:'scroll'},
       wgEl('div',{class:'empty',id:'tlMcpIntro'},
         'Lets Claude (or another MCP client on this computer) read this setup as Wraithguard does: the load order, conflicts, the Editor\'s records and queue, the merges. ',
-        'It serves the setup on the Setup page, at 127.0.0.1 only, to clients that have the token below. The token is new each time and is not saved. ',
+        'It serves the setup on the Setup page, at 127.0.0.1 only, to clients that have the token below. The token is new each time and is not saved, unless you tick "Keep the same token between starts": then it is saved on disk, in a file in this program\'s own folder that only you can read (on Windows, the folder\'s own rights), and used at every start until you press New token. ',
         'Edits Claude queues show in the Editor, and the scans are shared.'),
       wgEl('div',{id:'tlMcpOn',hidden:true},
         wgEl('p',null,'Address: ', wgEl('code',{id:'tlMcpUrl'})),
@@ -50,15 +53,17 @@ const WgMcp={
     $('#tlMcpCopy').onclick=()=>this.copy(this.st.claudeCode);
     $('#tlMcpCopyJson').onclick=()=>this.copy(this.st.mcpJson);
     $('#tlMcpCopyToken').onclick=()=>this.copy(this.st.token);
+    $('#tlMcpNewToken').onclick=()=>this.newToken();
     const v=this.saved();
     if(v.port!=null) $('#tlMcpPort').value=String(v.port);
     $('#tlMcpWrite').checked=!!v.write;
-    for(const id of ['tlMcpPort','tlMcpWrite']) $('#'+id).onchange=()=>this.save();
+    $('#tlMcpKeep').checked=!!v.keep;
+    for(const id of ['tlMcpPort','tlMcpWrite','tlMcpKeep']) $('#'+id).onchange=()=>this.save();
     this.refresh();
   },
 
   saved(){ try{ return JSON.parse(localStorage.getItem(this.KEY)||'{}')||{}; }catch(_){ return {}; } },
-  save(){ try{ localStorage.setItem(this.KEY, JSON.stringify({port:this.port(), write:$('#tlMcpWrite').checked})); }catch(_){} },
+  save(){ try{ localStorage.setItem(this.KEY, JSON.stringify({port:this.port(), write:$('#tlMcpWrite').checked, keep:$('#tlMcpKeep').checked})); }catch(_){} },
   port(){ return Math.max(0, Math.min(65535, Math.trunc(Number($('#tlMcpPort').value)||0))); },
 
   /** The install open here (`__WG_VIEW__.cfg`): served in place of the Setup page's saved one. */
@@ -66,14 +71,14 @@ const WgMcp={
 
   /** `--serve-mcp PORT` on the program's command line: started once the setup is open. */
   async boot(want){
-    try{ this.show(await Engine.call('mcp_start',{cfg:this.cfg(), allowWrite:!!want.allowWrite, port:Number(want.port)||0})); }
+    try{ this.show(await Engine.call('mcp_start',{cfg:this.cfg(), allowWrite:!!want.allowWrite, port:Number(want.port)||0, keepToken:!!want.keepToken})); }
     catch(e){ toast('Claude: the server did not start: '+String(e && e.message || e),'warn',8000); }
   },
 
   async start(){
     const b=$('#tlMcpStart'); b.disabled=true;
     try{
-      this.show(await Engine.call('mcp_start',{cfg:this.cfg(), allowWrite:$('#tlMcpWrite').checked, port:this.port()}));
+      this.show(await Engine.call('mcp_start',{cfg:this.cfg(), allowWrite:$('#tlMcpWrite').checked, port:this.port(), keepToken:$('#tlMcpKeep').checked}));
       toast('Serving to Claude at '+this.st.url,'ok',5000);
     }catch(e){ toast(String(e && e.message || e),'warn',7000); }
     finally{ b.disabled=!!this.st.running; }
@@ -84,6 +89,15 @@ const WgMcp={
     catch(e){ toast(String(e && e.message || e),'err',6000); }
   },
 
+  /** New token: the kept one replaced; a running server starts again on the same port with it. */
+  async newToken(){
+    if(!this.st.running || !this.st.tokenKept) return;
+    const b=$('#tlMcpNewToken'); b.disabled=true;
+    try{ this.show(await Engine.call('mcp_new_token',{})); toast('New token: clients need it (Copy command)','ok',5000); }
+    catch(e){ toast(String(e && e.message || e),'warn',7000); }
+    finally{ b.disabled=!(this.st.running && this.st.tokenKept); }
+  },
+
   async refresh(){ try{ this.show(await Engine.call('mcp_status',{})); }catch(_){ } },
 
   show(st){
@@ -91,13 +105,14 @@ const WgMcp={
     if(!$('#tlMcp')) return;   // the Tools page is not built yet: shown when it is
     const on=!!this.st.running;
     $('#tlMcpStart').disabled=on; $('#tlMcpStop').disabled=!on;
-    $('#tlMcpPort').disabled=on; $('#tlMcpWrite').disabled=on;
+    $('#tlMcpPort').disabled=on; $('#tlMcpWrite').disabled=on; $('#tlMcpKeep').disabled=on;
+    $('#tlMcpNewToken').disabled=!(on && this.st.tokenKept);
     $('#tlMcpOn').hidden=!on;
     $('#tlMcpStats').textContent=on? (this.st.readOnly? 'serving, read-only' : 'serving, writes allowed') : 'off';
     if(!on) return;
     $('#tlMcpUrl').textContent=this.st.url||'';
     $('#tlMcpSetup').textContent=this.st.setup||'';
-    $('#tlMcpMode').textContent=this.st.readOnly? '(read-only)' : '(the tools that write may run)';
+    $('#tlMcpMode').textContent=(this.st.readOnly? '(read-only)' : '(the tools that write may run)')+(this.st.tokenKept? ' (token saved on disk)' : '');
     $('#tlMcpCmd').textContent=this.st.claudeCode||'';
   },
 
@@ -135,6 +150,11 @@ const WgMcp={
       else if(p.op==='lua') out=await this.luaScan();
       else if(p.op==='test') out=await this.test(p.args||{});
       else if(p.op==='settings') out=await this.settings(p.args||{});
+      else if(p.op==='controls') out=this.controls(p.args||{});
+      else if(p.op==='press') out=await this.press(p.args||{});
+      else if(p.op==='set') out=await this.setControl(p.args||{});
+      else if(p.op==='highlight') out=this.highlight(p.args||{});
+      else if(p.op==='capture') out=await this.capture(p.args||{});
       else throw new Error('the window does not know "'+String(p.op)+'"');
     }catch(e){ ok=false; out=String(e && e.message || e); }
     try{ await Engine.call('mcp_gui_answer', {id, ok, text: ok? JSON.stringify(out) : out}); }catch(_){ }
@@ -325,6 +345,191 @@ const WgMcp={
     if(PrevSettings.flush) await PrevSettings.flush();
     const after=new Map(this.settingRows().rows.map(r=>[r.key, r.value]));
     return {applied:plan.map(c=>({key:c.key, value:after.has(c.key)? after.get(c.key) : c.to}))};
+  },
+
+  /* Driving the page for a recorded demo or tutorial (PLAN, merge-back step 8). `controls` lists the
+     visible controls with an id the other ops take back; `press` and `set` act on one as a click or
+     typing would (the element is clicked, or takes the value and hears input and change, so the
+     page's own handlers run); `highlight` outlines one on screen; `capture` is a picture of the
+     window. What changes only what the window shows is allowed. A control that writes files, starts
+     a merge, sort or patch, launches a process or deletes is refused and the tool that does it with a
+     dry run and a token is named; so are the preview settings that `program_settings` owns, and the
+     Setup page's paths (no path comes from a model). A page marks such a control itself with
+     `data-mcp-writes="tool"` on it or an ancestor; the rest are caught by the lists below, and a
+     button whose words say it writes is refused as a precaution (none of them: the person presses it). */
+  CONTROLS:'button, input, select, textarea, summary, [role=tab], [role=button], [role=switch], [role=menuitem]',
+  /** Controls that write, by id: the tool that does the same (empty: none does). */
+  GUARD_IDS:[
+    [/^lo(Sort|Export)$/, 'apply_sort'], [/^loRestore$/, 'restore_backup'], [/^edBuild(Go|Here|InPlace|Del|All)$/, 'build_patch'],
+    [/^(edTestBtn|testRun)$/, 'test_in_openmw'], [/^edDelete$/, 'delete_record'], [/^tlOb/, 'merge_objects'],
+    [/^cfTerMerge$|^wgLandPatch|^tlLand/, 'merge_lands'], [/^tlMcp(Start|Stop|NewToken)$/, ''],
+  ],
+  /** A button's words that say it writes, starts or deletes: refused when no id above says better. */
+  GUARD_WORDS:/\b(apply|build|merge|save|write|delete|remove|restore|sort|export|optimi[sz]e|repair|run|install|download|fetch|update|undo|revert|test in|sync|generate|patch|rename|overwrite|clear|reset|discard|launch|commit|import|start|stop|restart|exit|quit|close program)\b/i,
+
+  pathOf(el){
+    if(el.id) return '#'+el.id;
+    const seg=[]; let n=el;
+    while(n && n!==document.body){
+      if(n.id){ seg.unshift('#'+n.id); break; }
+      const par=n.parentElement; if(!par) break;
+      seg.unshift(n.tagName.toLowerCase()+':'+[...par.children].filter(c=>c.tagName===n.tagName).indexOf(n));
+      n=par;
+    }
+    if(!seg.length || !seg[0].startsWith('#')) seg.unshift('body');
+    return seg.join('|');
+  },
+  find(id){
+    const parts=String(id||'').split('|');
+    let n=parts[0]==='body'? document.body : (parts[0].startsWith('#')? document.getElementById(parts[0].slice(1)) : null);
+    for(const part of parts.slice(1)){
+      if(!n) break;
+      const [tag, i]=part.split(':');
+      n=[...n.children].filter(c=>c.tagName.toLowerCase()===tag)[Number(i)]||null;
+    }
+    if(!n) throw new Error('no control "'+String(id).slice(0, 120)+'": gui_controls lists them');
+    return n;
+  },
+  visible(el){
+    if(!el.getClientRects || !el.getClientRects().length) return false;
+    const st=getComputedStyle(el);
+    return st.visibility!=='hidden' && st.display!=='none';
+  },
+  kindOf(el){
+    const t=el.tagName.toLowerCase();
+    if(t==='select') return 'select';
+    if(t==='textarea') return 'textarea';
+    if(t==='input') return String(el.type||'text').toLowerCase();
+    if(el.getAttribute && el.getAttribute('role')==='tab') return 'tab';
+    return 'button';
+  },
+  labelOf(el){
+    let t='';
+    if(el.labels && el.labels.length) t=[...el.labels].map(l=>l.textContent).join(' ');
+    t=t||el.getAttribute('aria-label')||'';
+    if(!t && el.tagName!=='INPUT' && el.tagName!=='SELECT' && el.tagName!=='TEXTAREA') t=el.textContent||'';
+    if(!t && el.tagName==='INPUT' && /^(button|submit|reset)$/.test(el.type)) t=el.value||'';
+    t=t||el.title||el.placeholder||el.id||'';
+    return String(t).replace(/\s+/g,' ').trim().slice(0, 80);
+  },
+  /** Why a control is not this server's to press or set: "use tool X" or a plain reason; '' when it is free. */
+  blocked(el, forSet){
+    const mark=el.closest && el.closest('[data-mcp-writes]');
+    if(mark) return mark.getAttribute('data-mcp-writes')? 'use tool '+mark.getAttribute('data-mcp-writes') : 'press it by hand: it writes or starts something no tool does';
+    const id=el.id||'';
+    for(const [re, tool] of this.GUARD_IDS) if(re.test(id)) return tool? 'use tool '+tool : 'press it by hand: it starts or stops what serves this server';
+    if(/^su_/.test(id) || (el.closest && el.closest('#wgSetup') && /^(input|textarea)$/i.test(el.tagName))) return 'the Setup page\'s paths are the person\'s: no path comes from a model';
+    if(typeof PrevSettings==='object' && PrevSettings.applyKeys){
+      const hit=PrevSettings.applyKeys().find(a=>a[1]==='#'+id);
+      if(hit && id) return 'use tool change_program_settings (key '+hit[0]+')';
+    }
+    if(el.type==='file') return 'a file is chosen by the person';
+    const k=this.kindOf(el);
+    if(k==='button' && this.GUARD_WORDS.test(this.labelOf(el)+' '+id)) return 'it looks like an action that writes or starts something: use the matching tool (apply_sort, merge_lands, merge_objects, merge_to_master, build_patch, tes3cmd, test_in_openmw ...) or ask the person to press it';
+    return '';
+  },
+  controls(a){
+    const out=[], want=String(a.filter||'').toLowerCase();
+    for(const el of document.querySelectorAll(this.CONTROLS)){
+      if(el.type==='hidden' || !this.visible(el)) continue;
+      const k=this.kindOf(el), r={id:this.pathOf(el), label:this.labelOf(el), kind:k, enabled:!el.disabled && el.getAttribute('aria-disabled')!=='true'};
+      if(k==='checkbox' || k==='radio') r.value=!!el.checked;
+      else if(k==='select'){ r.value=String(el.value); r.options=[...el.options].map(o=>String(o.value)).slice(0, 200); }
+      else if(k!=='button' && k!=='tab' && k!=='submit' && k!=='reset') r.value=String(el.value==null? '' : el.value).slice(0, 200);
+      if(k==='range' || k==='number'){ if(el.min!=='') r.min=Number(el.min); if(el.max!=='') r.max=Number(el.max); }
+      const b=this.blocked(el); if(b) r.blocked=b;
+      if(want && !(r.id+' '+r.label).toLowerCase().includes(want)) continue;
+      out.push(r);
+      if(out.length>=600) break;
+    }
+    return {page:this.page(), controls:out};
+  },
+  async press(a){
+    const el=this.find(a.id);
+    if(!this.visible(el)) throw new Error('that control is not on screen');
+    if(el.disabled) throw new Error('that control is disabled');
+    const b=this.blocked(el); if(b) throw new Error(this.labelOf(el)+': '+b);
+    const k=this.kindOf(el);
+    if(!(k==='button' || k==='tab' || k==='checkbox' || k==='radio' || k==='submit')) throw new Error('that is a '+k+' field: gui_set gives it a value');
+    el.click();
+    await new Promise(r=>setTimeout(r, 80));
+    return Object.assign({pressed:true, label:this.labelOf(el)}, this.state());
+  },
+  async setControl(a){
+    const el=this.find(a.id);
+    if(!this.visible(el)) throw new Error('that control is not on screen');
+    if(el.disabled) throw new Error('that control is disabled');
+    const b=this.blocked(el); if(b) throw new Error(this.labelOf(el)+': '+b);
+    const k=this.kindOf(el), v=a.value;
+    if(k==='checkbox' || k==='radio'){
+      if(typeof v!=='boolean') throw new Error('a checkbox takes true or false');
+      if(k==='radio' && !v) throw new Error('a radio button is switched on, not off: set another in its group');
+      if(!!el.checked!==v) el.click();
+    }else if(k==='select'){
+      const s=String(v);
+      if(![...el.options].some(o=>String(o.value)===s)) throw new Error('one of '+[...el.options].map(o=>String(o.value)).slice(0, 30).join(', '));
+      el.value=s; el.dispatchEvent(new Event('change', {bubbles:true}));
+    }else if(k==='range' || k==='number'){
+      if(typeof v!=='number' || !isFinite(v)) throw new Error('a number');
+      if((el.min!=='' && v<Number(el.min)) || (el.max!=='' && v>Number(el.max))) throw new Error('from '+el.min+' to '+el.max);
+      el.value=String(v); el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));
+    }else if(k==='text' || k==='search' || k==='textarea' || k==='email' || k==='url'){
+      const s=typeof v==='string'? v : (typeof v==='number'? String(v) : null);
+      if(s===null || s.length>500 || s.includes('\0')) throw new Error('text of at most 500 characters');
+      el.value=s; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));
+    }else throw new Error('a '+k+' is pressed, not set: gui_press');
+    await new Promise(r=>setTimeout(r, 60));
+    const now=(k==='checkbox' || k==='radio')? !!el.checked : String(el.value);
+    return Object.assign({set:true, label:this.labelOf(el), value:now}, this.state());
+  },
+  highlight(a){
+    const el=this.find(a.id);
+    if(!this.visible(el)) throw new Error('that control is not on screen');
+    const ms=Math.max(300, Math.min(10000, Number(a.ms)||2500));
+    if(el.scrollIntoView) el.scrollIntoView({block:'nearest', inline:'nearest'});
+    const r=el.getBoundingClientRect();
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:3px solid #ffb000;border-radius:6px;box-shadow:0 0 0 3px rgba(0,0,0,.5),0 0 14px 4px rgba(255,176,0,.7);'+
+      'left:'+(r.left-4)+'px;top:'+(r.top-4)+'px;width:'+(r.width+8)+'px;height:'+(r.height+8)+'px';
+    box.setAttribute('data-mcp-highlight','1');
+    document.body.appendChild(box);
+    setTimeout(()=>box.remove(), ms);
+    return {highlighted:true, label:this.labelOf(el), ms};
+  },
+  /* The window as a picture, from the page (the one way that works on every system the program runs
+     on without a native screenshot call): the document drawn through an SVG foreignObject, then
+     every live canvas over it at its place (the Preview's own capture for the 3D view). `method`
+     says what was possible: `page` (both) or `canvases` (the DOM could not be drawn here). */
+  async snapshot(){
+    const W=Math.max(1, window.innerWidth|0), H=Math.max(1, window.innerHeight|0);
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    const cx=cv.getContext('2d');
+    cx.fillStyle=getComputedStyle(document.body).backgroundColor||'#000'; cx.fillRect(0, 0, W, H);
+    let method='canvases';
+    try{
+      const clone=document.documentElement.cloneNode(true);
+      for(const n of clone.querySelectorAll('script,canvas,video,iframe')) n.remove();
+      const xml=new XMLSerializer().serializeToString(clone);
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
+      const img=new Image();
+      await new Promise((res, rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('the page could not be drawn')); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
+      cx.drawImage(img, 0, 0, W, H);
+      method='page';
+    }catch(_){ /* canvases only */ }
+    for(const c of document.querySelectorAll('canvas')){
+      if(!this.visible(c) || c.width<2 || c.height<2) continue;
+      const r=c.getBoundingClientRect();
+      try{ cx.drawImage(c, r.left, r.top, r.width, r.height); }catch(_){ }
+    }
+    return {canvas:cv, method};
+  },
+  async capture(a){
+    if(typeof WgViews==='object' && typeof App==='object' && App.R) await this.frames(2);
+    const {canvas, method}=await this.snapshot();
+    const blob=await new Promise(res=>canvas.toBlob(res, 'image/png'));
+    if(!blob) throw new Error('the window could not be turned into a picture');
+    const pic=await this.scaled(new Uint8Array(await blob.arrayBuffer()), this.side(a));
+    return {width:pic.w, height:pic.h, png:pic.b64, cell:this.cellNow(), mode:this.page(), plugin:null, method};
   },
 
   async render(a){

@@ -218,6 +218,22 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
                                          {"path": "scripts/A/global.lua", "severity": "error", "code": "e", "line": 9, "message": "broken"}]})
                         .to_string(),
                     ),
+                    "controls" => b.answer(
+                        id,
+                        true,
+                        &json!({"page": "load_order", "controls": [
+                            {"id": "#loSort", "label": "Sort", "kind": "button", "enabled": true, "blocked": "use tool apply_sort"},
+                            {"id": "#loFilter", "label": "Filter", "kind": "text", "enabled": true, "value": ""},
+                            {"id": "#loTab", "label": "Plugins", "kind": "tab", "enabled": true}]})
+                        .to_string(),
+                    ),
+                    // The page's own guard, as the stand-in has it: the sort button is blocked; a search box takes text.
+                    "press" | "set" | "highlight" => match args["id"].as_str().unwrap() {
+                        "#loSort" => b.answer(id, false, "Sort: use tool apply_sort"),
+                        "#loFilter" if op == "press" => b.answer(id, false, "that is a text field: gui_set gives it a value"),
+                        _ => b.answer(id, true, &json!({"page": "load_order", "pressed": op == "press", "set": op == "set", "highlighted": op == "highlight", "value": args["value"]}).to_string()),
+                    },
+                    "capture" => b.answer(id, true, &json!({"width": 64, "height": 48, "png": b64(&png_head(64, 48)), "mode": "load_order", "method": "page"}).to_string()),
                     "settings" => match args["step"].as_str().unwrap() {
                         "read" => b.answer(
                             id,
@@ -371,6 +387,26 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let body = call(&server.url, &auth, &sid, "test_in_openmw", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("read-only"), "{body}");
     assert_eq!(asked.lock().unwrap().iter().filter(|(op, _)| op == "test").count(), n, "the window was not asked");
+    // Driving the page: the controls listed (paged), a press or a set reaches the window with the checked id, the page's
+    // refusal names the tool, and a read-only server allows all of it (it changes only what the window shows).
+    let body = call(&server.url, &auth, &sid, "gui_controls", json!({"limit": 2})).await;
+    assert!(body.contains("use tool apply_sort") && body.contains(r#""next_offset":2"#) && body.contains(r#""page":"load_order""#), "{body}");
+    let body = call(&server.url, &auth, &sid, "gui_press", json!({"id": "#loTab"})).await;
+    assert!(body.contains(r#""pressed":true"#) && !body.contains(r#""isError":true"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "gui_press", json!({"id": "#loSort"})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("apply_sort"), "{body}");
+    let body = call(&server.url, &auth, &sid, "gui_set", json!({"id": "#loFilter", "value": "dwemer"})).await;
+    assert!(body.contains(r#""set":true"#) && body.contains("dwemer"), "{body}");
+    let body = call(&server.url, &auth, &sid, "gui_highlight", json!({"id": "#loTab", "ms": 800})).await;
+    assert!(body.contains(r#""highlighted":true"#), "{body}");
+    let n = asked.lock().unwrap().len();
+    for (tool, bad) in [("gui_press", json!({"id": "loTab"})), ("gui_set", json!({"id": "#x", "value": {"a": 1}})), ("gui_highlight", json!({"id": "#x", "ms": 1}))] {
+        let body = call(&server.url, &auth, &sid, tool, bad.clone()).await;
+        assert!(body.contains(r#""isError":true"#), "{tool} {bad}: {body}");
+    }
+    assert_eq!(asked.lock().unwrap().len(), n, "a bad id or value never reached the window");
+    let body = call(&server.url, &auth, &sid, "gui_capture", json!({"width": 500})).await;
+    assert!(body.contains(r#""type":"image""#) && body.contains(r#""method":"page""#), "{body}");
     // A page name the server does not know is the protocol's error; one the window refuses, its reason.
     let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "nowhere"})).await;
     assert!(body.contains("error") || body.contains(r#""isError":true"#), "{body}");
@@ -435,7 +471,7 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let sid = session(&plain.url, &auth).await;
     let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
-    for tool in ["lua_scan", "test_setups", "program_settings"] {
+    for tool in ["lua_scan", "test_setups", "program_settings", "gui_controls", "gui_capture"] {
         let body = call(&plain.url, &auth, &sid, tool, json!({})).await;
         assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{tool}: {body}");
     }
@@ -461,4 +497,63 @@ fn b64(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_token_is_fresh_each_start_unless_the_person_keeps_it() {
+    let dir = std::env::temp_dir().join(format!("wg_mcp_token_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(host::TOKEN_FILE);
+    let start = |keep: bool| {
+        let token = host::token_choice(&dir, keep).unwrap();
+        async move { host::start_with_token(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, None, token).await.unwrap() }
+    };
+    // Off (the default): a fresh token each start, and no file is written, ever.
+    let (a, b) = (start(false).await, start(false).await);
+    assert_ne!(a.token, b.token);
+    assert!(!file.exists(), "nothing is saved while the option is off");
+    a.stop().await;
+    b.stop().await;
+    // On: the first start makes the token and saves it; every later start has the same.
+    let one = start(true).await;
+    assert!(file.is_file());
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), one.token);
+    let auth = format!("Bearer {}", one.token);
+    let sid = session(&one.url, &auth).await;
+    assert!(call(&one.url, &auth, &sid, "list_load_order", json!({})).await.contains("result"), "the kept token works");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600, "readable by the person alone");
+    }
+    let kept = one.token.clone();
+    one.stop().await;
+    let two = start(true).await;
+    assert_eq!(two.token, kept, "the same token after a restart");
+    // A token that is not the kept one is refused.
+    let (url, bad) = (two.url.clone(), "Bearer 0000000000000000000000000000000000000000000000000000000000000000".to_string());
+    let status = off(move || send(&url, &[("Authorization", &bad), JSON, ACCEPT], &json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string()).0).await;
+    assert_eq!(status, 401);
+    two.stop().await;
+    // New token: replaces the file's, and the next start has it.
+    let fresh = host::renew_token(&dir).unwrap();
+    assert_ne!(fresh, kept);
+    let three = start(true).await;
+    assert_eq!(three.token, fresh);
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), fresh);
+    three.stop().await;
+    // Turned off again: fresh tokens, and the saved one is left alone (the person deletes it).
+    let four = start(false).await;
+    assert_ne!(four.token, fresh);
+    four.stop().await;
+    // A file that is not a token is replaced, not served.
+    std::fs::write(&file, "not a token").unwrap();
+    let five = start(true).await;
+    assert_eq!(five.token.len(), 64);
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), five.token);
+    five.stop().await;
+    let bad = host::start_with_token(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, None, Some("short".into())).await;
+    assert!(bad.is_err());
+    let _ = std::fs::remove_dir_all(&dir);
 }

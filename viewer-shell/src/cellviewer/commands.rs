@@ -7124,6 +7124,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             mcp_status,
             mcp_start,
             mcp_stop,
+            mcp_new_token,
             mcp_gui_answer,
             tools_backups_restore,
             tools_backups_delete,

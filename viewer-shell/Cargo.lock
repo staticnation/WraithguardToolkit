@@ -6118,6 +6118,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "wg-bink"
+version = "5.0.10"
+
+[[package]]
 name = "which"
 version = "8.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"

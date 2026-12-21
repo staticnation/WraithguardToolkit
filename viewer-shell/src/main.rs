@@ -21,7 +21,7 @@
 //        wraithguard-toolkit [--setup] [--loadorder ...]
 //          (the program on its own: the cell viewer on the settings file's openmw.cfg, its
 //          Setup page first when there is none yet or `--setup` asks; port step 4.5)
-//        wraithguard-toolkit [...] --serve-mcp PORT [--mcp-allow-write]
+//        wraithguard-toolkit [...] --serve-mcp PORT [--mcp-allow-write] [--mcp-keep-token]
 //          (and the MCP server on 127.0.0.1:PORT, the Tools page's Claude card, once the setup
 //          is open; 0: any free port. viewer-shell/mcp/PLAN.md, the merge-back)
 

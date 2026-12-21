@@ -13,7 +13,7 @@ condition maximum. So a Fortify or Drain Strength (ability, worn constant enchan
 `attackCheckMeleeHit` runs the hit roll first; a miss zeroes the damage and the swing, a hit calls `calcWeaponDamage`, then
 the block check (so the block sees the damage it will cut).
 Preview: `WgCombat.strengthNow` (sheet Strength + `move.strengthMod`, floored at 0) in the melee blow, the bow shot and the
-Code Patch fix 40's fist (M: whether the patched code also takes the current value is not read).
+Code Patch fix 40's fist (H: the patched exe `/CS-Ghidra/Morrowind.exe`, cave 0x736ce0, multiplies by the raw current Strength float at +0x25c, then by 0.25 and 0.1 (0x746bb0, 0x7475f4), then rounds; so the factor is Strength/40, exactly 1.0 at 40; the cave does not floor a negative Strength at 0 as the getCurrent call does, the Preview's floor at 0 only differs there).
 
 ## 2. The hit roll's reads (H; r10.md 3 stands, with two corrections)
 `game_combatHitRoll`: attacker side = effect slot 0 (Attack Bonus) + fatigue term x (0.1 Luck + 0.2 Agility + the weapon's

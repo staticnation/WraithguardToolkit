@@ -161,6 +161,9 @@ They read the CURRENT mode, and the call happens while the mode is still 0 (the 
 - mode 0 (normal case): only if the TARGET is holding a spell ready (target's flag +0x10 bit 14): Silence (46), Reflect (68), Resist Magicka (93).
 - Only when the global re-decide byte forces a decision while in a mode: melee/unarmed/touch-spell modes (1, 3, 4): Levitate (10) if the base record's predicate (+0x170) is false and either
   own z + 128 < target z or the target's movement flag bit 13 (flying/levitating) is set; then Sanctuary (42), then Shield (3). Ranged/target-spell modes (2, 5): Chameleon (40). Flee (7): Invisibility (39), Chameleon (40).
+(r48: the last block, Silence, Reflect and Resist Magicka against a target with a spell ready, is the switch's tail at 0x5382da and runs
+after the mode's own buffs in every mode, not only mode 0; the three calls share the one roll and the one best of 2.1. Re-read in the
+decompile of 0x538240, 2026-12-21.)
 So at a fight start an NPC will normally only heal (health/fatigue < 50% - it just arrived, so rarely), cure a DoT, or counter-buff against a casting target. **M** on the
 vfunc +0x170 predicate (probably "creature can fly"; both orders agree with the potion twin 0x538850, which differs in one respect: it still tests the flag bit when the predicate is true).
 

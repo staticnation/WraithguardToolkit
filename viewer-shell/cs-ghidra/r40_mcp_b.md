@@ -66,7 +66,7 @@ Both added-code blocks are mostly small stubs reached by a call or jump the patc
 
 | address | function (patched build) | other fix candidates | unpatched game | patched game | Preview-relevant | confidence | basis |
 |---|---|---|---|---|---|---|---|
-| 0x54d0d0 | FUN_0054d0d0 | 40 | contains GetFistMinDamage/GetFistMaxDamage: damage from skill only | each calls cave 0x736ce0: multiplies the result by Strength (+0x25c) and two constants, then rounds (fix 40 scale: vanilla value at 40, up to 2.5x at 100) | yes (hand-to-hand damage; no combat in Preview yet) | high | C |
+| 0x54d0d0 | FUN_0054d0d0 | 40 | contains GetFistMinDamage/GetFistMaxDamage: damage from skill only | each calls cave 0x736ce0: multiplies the result by Strength (+0x25c) and two constants, then rounds (fix 40 scale: vanilla value at 40, up to 2.5x at 100; r48 read the constants 0.25 and 0.1 and the raw current Strength float +0x25c: factor Strength/40) | yes (hand-to-hand damage; no combat in Preview yet) | high | C |
 
 ## Fix 65 Soulgem value rebalance
 

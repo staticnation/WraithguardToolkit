@@ -1339,11 +1339,19 @@ const WgScripts={
       foe=!mine.includes(A);
       if(!foe){ A._ff=(A._ff|0)+1; foe=A._ff>3; if(!foe) this.say(A.id, 'do', A.id+' lets the player\'s blow pass ('+A._ff+' of 3)'); }
     }else foe=(by.enemies||[]).some(e=>this.sameRef(e, A.t));
-    if(!foe || (this.inCombat(by) && this.inCombat(A))) return;
+    if(!foe) return;
+    const both=this.inCombat(by) && this.inCombat(A);
     // The victim's group the assaulted side and the striker's the aggressor's, when the victim's has none yet (the hit
     // blocks write the alert byte: r39_settle.md 7; the values as StartCombat's).
-    if(none){ this.alertSet(A.t, 0); this.alertSet(by.t, 1); }
-    this.hostile(by.t, A.t);
+    // The player's blow has a crime block (0x556f40, r48_crimes.md 1.1) that the fight's state does not gate: when the
+    // victim's group has no alert state yet and the player's group is not in the crime state (2) already it writes those
+    // two states and files an Attack crime (`commitCrime`); with the player's group at 2 it does neither (the states stay).
+    const pc=by.key==='player' && A.key!=='player';
+    const block=!pc || this.alertOf({player:true})!==2;
+    if(both && !(pc && none && block)) return;
+    if(none && block){ this.alertSet(A.t, 0); this.alertSet(by.t, 1); }
+    if(!both) this.hostile(by.t, A.t);
+    if(pc && none && block) this.commitCrime('Attack', {victim:A.t});
   },
   /** Two sides made hostile (cs-ghidra/r40_combat.md 4.3, the game's 0x556320, `a` the striker): when b is in a's group,
    *  a leaves it first (and a in b's, b); then every living member of each side's group takes the other side and its
@@ -1431,6 +1439,110 @@ const WgScripts={
       A._avoid=true; A._route=null;
     }
   },
+  /* ---- crimes (cs-ghidra/r48_crimes.md) ---- */
+  /** A GMST of the crime code (`WgAI.gs.crime`: the exe's own value, or the load order's once the engine sends it). */
+  cg(k){ const W=typeof WgAI==='object'? WgAI : null, v=W && W.gs && W.gs.crime? W.gs.crime[k] : null; return v!=null && isFinite(+v)? +v : 0; },
+  /** A crime of the player's, blamed on it (cs-ghidra/r48_crimes.md 1): `type` Attack, Killing, Pickpocket, Theft or
+   *  Trespass, `o.victim` the actor attacked, killed or robbed (a ref; none for a theft or trespass), `o.value` the stolen
+   *  goods' value. The witnesses are those the game's report collects. An Attack (the weapon hit, 0x556f40): the victim is
+   *  always one (an NPC reacts through `crimeSeen`; a creature fights back by the hit's own hostility), and when any actor
+   *  outside the player's group within fAlarmRadius sees the player (`detectAttack` 0x570c60: its line of sight, the same cell
+   *  indoors; the sneak roll is not modeled; a creature counts) every NPC within fAlarmRadius of the player is one too
+   *  (`checkAlarmRadius` 0x5704b0: the same cell indoors, no sight needed, no creatures). A Killing (the kill branch
+   *  0x557840): only the second kind, and the dying victim is not one. With no witness there is no crime. The game files the
+   *  crime and reports it on the criminal's or victim's next decision (`crimeReport` 0x521eb0, then each witness's
+   *  `processCrimes` 0x522040); the Preview runs it at once. Answers the ids of the witnesses that reacted. */
+  commitCrime(type, o){
+    o=o||{};
+    const W=typeof WgAI==='object'? WgAI : null; if(!W) return [];
+    const mine=this.allies({player:true}), rad=this.cg('fAlarmRadius')||4096, P={player:true};
+    const V=o.victim? this.actorOf(o.victim, true) : null;
+    const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)));
+    const near=B=>this.dist(B.t, P)<=rad;
+    const seen=live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)));
+    const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
+    // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
+    if(type==='Attack' && V && !V.dead) wit.unshift(V);
+    else if(V && V.tag==='NPC_' && !V.dead && wit.includes(V)) wit.splice(wit.indexOf(V), 1);
+    if(!wit.length) return [];
+    const ev={type, stamp:(this._crimeStamp=(this._crimeStamp|0)+1), victim:V, value:+o.value||0};
+    const out=[];
+    for(const B of wit) if(this.crimeSeen(B, ev)) out.push(B.id);
+    return out;
+  },
+  /** What one witness does with a crime (the witness's `processCrimes` 0x522040 into `crimeWitnessed` 0x530fb0; r48_crimes.md 2).
+   *  processCrimes: no creature; a crime against a creature that is not of the witness's group is no one's business; the
+   *  offender is the player whatever of its group struck; a werewolf offender only when it is known. crimeWitnessed: not knocked
+   *  down or out, not of the player's group; one reaction a crime; a new crime clears the player's bounty-suspended byte; the
+   *  witness takes the arrest flag (bit 20, `_arrestBit`) and its group the alert state 2. Then, by the crime, a disposition change
+   *  `a` and a Fight change `b` (GMSTs; Alarm% = Alarm / 100 scales both for a witness that is not the victim or is a guard:
+   *  `b` = ((iFightDistanceBase - fFightDistanceMultiplier x distance + b0 + fFightDispMult x (50 - a)) x Alarm%, capped so Fight
+   *  stays 100 at most, 0 at least); both are applied. With Alarm 100 or more the first such witness of the crime reports the
+   *  bounty (`updateBounty`: iCrimeKilling 1000, iCrimeAttack 40, iCrimePickPocket 25, iCrimeTresspass 5, a theft
+   *  fCrimeStealing x the value) and a guard goes to the player: fights at a bounty of 0 or iCrimeThreshold and over, else it
+   *  walks up to arrest (mode 9). Any other witness takes back its two changes when its Fight is under 100, else it fights.
+   *  Answers whether it reacted. */
+  crimeSeen(W, ev){
+    const AI=typeof WgAI==='object'? WgAI : null; if(!AI || !W || W.dead || W.tag!=='NPC_' || W.key==='player') return false;
+    const mine=this.allies({player:true}), st=this.state, V=ev.victim, P0={player:true};
+    if(V && V.tag==='CREA' && V!==W && !this.allies(W.t).includes(V)) return false;
+    // processCrimes: a werewolf's Attack or Killing is seen only once the form is known (the other crimes have no such gate).
+    const wolfHid=!!AI.playerWerewolf && !AI.playerKnownWerewolf();
+    if(wolfHid && (ev.type==='Attack' || ev.type==='Killing')) return false;
+    if(W.out || +W.down>0 || mine.includes(W)) return false;
+    if(st.crimeStamp!==ev.stamp){ st.crimeStamp=ev.stamp; st.crimeOnce=false; st.pcBountySuspended=false; }
+    if(W._crimeStamp===ev.stamp) return false;
+    W._crimeStamp=ev.stamp;
+    if(!W._arrestBit){ W._arrestBit=true; this.alertSet(W.t, 2); }
+    const isV=!!V && V===W, g=k=>this.cg(k), t=ev.type;
+    let a, b;
+    if(t==='Attack'){ if(isV){ a=g('fDispAttacking'); b=g('iFightAttack'); } else { a=g('iDispAttackMod'); b=g('iFightAttacking'); } }
+    else if(t==='Theft'){ if(!(ev.value>0)) return false; a=g('fDispStealing')*ev.value; b=g('fFightStealing')*ev.value; }
+    else if(t==='Pickpocket'){ a=g('fDispPickPocketMod'); b=g('iFightPickpocket'); }
+    else if(t==='Trespass'){ a=g('iDispTresspass'); b=g('iFightTrespass'); }
+    else if(t==='Killing'){ a=g('iDispKilling'); b=g('iFightKilling'); }
+    else return false;
+    const guard=!!W.guard, rates=W.rates=((W.rates||[0, 0, 0, 0]).slice());
+    let m=(+rates[3]||0)*0.01;
+    if(t==='Pickpocket' && isV){ b=g('iFightPickpocket')*4; if(!(m>0)) m=1; }
+    let d=this.dist(W.t, P0);
+    if(W.flies || AI.swimming(W)) d-=Math.abs(this.posOf(W.t)[2]-this.posOf(P0)[2]);
+    if(!isV || guard) a*=m;
+    b+=g('fFightDispMult')*(50-a);
+    b=(g('iFightDistanceBase')-g('fFightDistanceMultiplier')*d+b)*m;
+    const F=+rates[1]||0;
+    if(F+b>100) b=100-F;
+    if(b<0) b=0;
+    const fc=Math.trunc(b); W._fightChange=(W._fightChange|0)+fc;
+    const dispWas=AI.dispOf(W);
+    let dc=0;
+    if(dispWas!=null){ const nd=Math.max(0, Math.min(100, dispWas+Math.trunc(a))); dc=nd-dispWas; W.disp=nd; }
+    if(!isV || guard) W._dispChange=(W._dispChange|0)+dc;
+    rates[1]=Math.max(0, Math.min(100, F+fc));
+    this.say(W.id, 'do', W.id+' sees the '+t.toLowerCase()+': Fight '+(fc>=0? '+' : '')+fc+(dc? ', disposition '+(dc>0? '+' : '')+dc : ''));
+    if(rates[3]>=100){
+      if(!st.crimeOnce){
+        const amt=t==='Killing'? g('iCrimeKilling') : t==='Attack'? g('iCrimeAttack') : t==='Pickpocket'? g('iCrimePickPocket') : t==='Trespass'? g('iCrimeTresspass') : Math.trunc(g('fCrimeStealing')*ev.value);
+        st.crimeOnce=true;
+        if(!wolfHid){ st.pcBounty=Math.max(0, this.bounty()+amt); this.say(W.id, 'do', W.id+' reports the '+t.toLowerCase()+': the player\'s bounty is '+st.pcBounty+(amt? ' (+'+amt+')' : '')); }
+      }
+      if(guard){
+        if(!W._arrest){
+          W._idleFlag=false;
+          const b2=this.bounty();
+          if(b2===0 || b2>=AI.gs.ai.iCrimeThreshold){ this.hostile(W.t, P0); this.say(W.id, 'do', W.id+' attacks the player for the '+t.toLowerCase()+' (bounty '+b2+')'); }
+          else{ this.pcFoeAdd(W.t); W._arrest=true; W._arrestSaid=false; W._route=null; this.say(W.id, 'do', W.id+' comes to arrest the player (bounty '+b2+')'); }
+        }
+        return true;
+      }
+    }
+    if((+rates[1]||0)<100){
+      rates[1]=Math.max(0, rates[1]-(W._fightChange|0)); W._fightChange=0;
+      if(!isV && AI.dispOf(W)!=null){ W.disp=Math.max(0, Math.min(100, AI.dispOf(W)+Math.abs(W._dispChange|0))); }
+      W._dispChange=0;
+    }else{ W._idleFlag=false; this.hostile(W.t, P0); this.say(W.id, 'do', W.id+' attacks the player (Fight '+rates[1]+')'); }
+    return true;
+  },
   /** One frame of a guard's arrest (mode 9: `MACT::aiStopInTheNameOfTheLaw` 0x531a00, cs-ghidra/r48_guards.md 2), as the game
    *  runs it each frame:
    *  1. the player's bounty suspended (`pcBountySuspended`) with a bounty left: the guard attacks (both sides hostile);
@@ -1460,14 +1572,39 @@ const WgScripts={
         this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game (not in the Preview; Resist arrest in the Scripts panel, or a bounty of 0, stands for its choices)');
       }
       st.pcBountySuspended=true;
+    }else if(!this.targetAttackable(A, {player:true})){
+      // `isTargetAttackable` false (0x531a00 sets its behavior state to 3, combat): the guard fights instead of walking.
+      this.arrestEnd(A, false); this.hostile(A.t, {player:true});
+      this.say(A.id, 'do', A.id+' cannot get at the player: it fights instead (the arrest walk needs a target it can attack)'); return;
     }else{ A._running=true; this.go(A, this.posOf({player:true}), run, 150, dt, true); }
     A._state='arresting';
+  },
+  /** Whether `A` (a guard walking up to the player) can attack `T` as `MACT::isTargetAttackable` 0x5588f0 asks it with the sneak
+   *  test on (r48_crimes.md 8). False for no target, a dead or dying one, one that is not active or is disabled, the actor
+   *  itself. Then, when the actor and target are within reach and in sight (the limit 0, the walk's 128 is the arrest's own)
+   *  it is true; a walker (an NPC) cannot follow a target that is swimming (movement bit 11) and gets none that levitates
+   *  higher than its reach above the ground (bit 13: the Preview's player does not levitate); else true when a path to it exists
+   *  (`canReachPosition`, not read: the Preview takes it that there is). The sneak test (a target with Invisibility or Chameleon
+   *  must also fail the observer's detection roll) is not modeled: it is detected. */
+  targetAttackable(A, T){
+    const W=typeof WgAI==='object'? WgAI : null, B=T && !T.player? this.actorOf(T, true) : null;
+    if(!A || !T || (B && (B.dead || B===A))) return false;
+    if(B && B.t && B.t.key && this.disabled && this.disabled.has(B.t.key)) return false;
+    const H=(typeof WgCombat==='object' && WgCombat.HEIGHT)||128;
+    if(this.dist(A.t, T)-H<0 && (!this.los || this.los(A.t, T))) return true;
+    if(W && A.tag!=='CREA' && !A.flies && W.swimming({t:T})) return false;
+    return true;
   },
   /** An arrest over for A (`MACT::aiCancelArrest` 0x531c30 and `stopCombatAfterArrest` 0x531b60, r48_guards.md 2): its flag
    *  bit 20 off, its alert state cleared, its idle flag set, and with `peace` the player's list and A's own let go. */
   arrestEnd(A, peace){
     A._arrest=false; A._arrestBit=false; A._arrestSaid=false; A._route=null; A._idleFlag=true;
     if(A._alert===2) A._alert=null;
+    // aiCancelArrest takes back what the witnessing changed in its Fight and (an NPC) its disposition.
+    if(A.rates && (A._fightChange|0)){ A.rates=A.rates.slice(); A.rates[1]=Math.max(0, (+A.rates[1]||0)-(A._fightChange|0)); }
+    A._fightChange=0;
+    if((A._dispChange|0) && typeof WgAI==='object' && WgAI.dispOf(A)!=null) A.disp=Math.max(0, Math.min(100, WgAI.dispOf(A)+Math.abs(A._dispChange|0)));
+    A._dispChange=0;
     if(this.state.arrestTalk===A.id) this.state.arrestTalk=null;
     if(peace){
       const P=this.actors.get('player'); if(P && P.enemies) P.enemies=P.enemies.filter(e=>!this.sameRef(e, A.t));
@@ -1573,9 +1710,11 @@ const WgScripts={
       const pulse=C? C.newPulse(A) : {first:false};   // with no combat model: every step
       if(pulse){
         const was=!!A._fleeing, busy=A._cb && (A._cb.swing || A._cb.cast);
-        // Re-decided in a mode (not its first step): the situational buffs come before the rest of the choice (r40_combat.md
-        // 2.4, 92_wg_combat.js `situationalPick`); one found, it casts that (mode 8), a fleer too.
-        const buff=C && !pulse.first && !busy && C.situationalPick? C.situationalPick(this, A, fa, C.gameMode(A)) : null;
+        // Re-decided in a mode (not its first step): the choice's heal, cure and buff roll comes first, one roll for them all
+        // (r40_combat.md 2.1, 2.4, 92_wg_combat.js `utilityPick`, the buffs by the mode it was in); one found, it casts that
+        // (mode 8), a fleer too. A roll with nothing found is the choice's roll: the rest of the choice does not roll again.
+        const again=!!(C && !busy && !pulse.first);
+        const buff=again && C.utilityPick? C.utilityPick(this, A, fa, C.gameMode(A)) : null;
         if(buff){
           const st=A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0});
           st.mode='util'; st._was='util'; st.spell=buff; st.drawn=true; A._fleeing=false;
@@ -1584,7 +1723,7 @@ const WgScripts={
           A._fleeing=!!(W && (C? W.fleeWins(A, d, C, foe) : W.flees(A, d)));
           if(A._fleeing && !was){ A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
           // The weapon, spell or heal is chosen again too (unless a swing or cast is under way).
-          if(C && A._cb && !busy && !pulse.first) A._cb.mode=null;
+          if(again && A._cb){ A._cb.mode=null; A._cb.rolled=true; }
         }
       }
       // Hunted by the player with no foe of its own: forced to flee each step (2.4 c).
@@ -1827,8 +1966,13 @@ const WgScripts={
       // (no creature; a werewolf neither, none here) whose enemy list is empty or holds the player and whose group is
       // not the aggressor's. The killer is never asked: a peaceful NPC killed by a spell or another NPC's first blow
       // before it fought back is one; an NPC fighting an NPC (the blow put the striker in its list first) is not.
-      const al=this.alertOf(A.t);
-      if(n>0 && A.key!=='player' && A.tag!=='CREA' && (!(A.enemies||[]).length || A.enemies.some(e=>e.player)) && al!==1) A._ev=(A._ev|0)|0x40;
+      // The branch's gate (0x557840): the first living member of the victim's group has the state 0, 2 or none (1, the
+      // aggressor's, and 3 do not pass), and the victim's enemy list is empty or holds the player.
+      const al=this.alertOf(A.t), murder=n>0 && A.key!=='player' && A.tag!=='CREA' && (!(A.enemies||[]).length || A.enemies.some(e=>e.player)) && (al==null || al===0 || al===2);
+      if(murder) A._ev=(A._ev|0)|0x40;
+      // The same branch files a Killing crime, blamed on the player whoever struck (r48_crimes.md 1.2); a blow or spell
+      // reaches it, a script's damage (no striker) does not.
+      if(murder && by) this.commitCrime('Killing', {victim:A.t});
       A.hp=0; A.dead=true; this.combatEnd(A); if(A.ai) A.ai.done=true;
       this.deadCount.set(A.id, (this.deadCount.get(A.id)||0)+1);   // GetDeadCount's tally
       // Out of every list; each hunter takes its next enemy (or its fight ends) on its next step.
@@ -2338,6 +2482,9 @@ const WgScripts={
   /** A save's game: its globals, its journal and what the player carries, into the game
    *  state (the scripts, OpenMW Lua's quests and the dialogue rehearsal read them). Answers
    *  what the save holds (`dialogue_state_from_save`), null when none was read. */
+  /** The player's bounty-suspended byte (+0x668) from a Morrowind save's player flag word: bit 0x400 (`MACP::save` 0x566944 writes it
+   *  when the byte is not 0, `MACP::load` 0x56754d sets it when the bit is; r48_crimes.md 8). */
+  suspendedOf(flags){ return ((flags|0)&0x400)!==0; },
   async fromSave(){
     let p;
     try{ p=await Engine.pick('open',{filters:[{name:'OpenMW saves', extensions:['omwsave']}]}); }catch(_){ return null; }
@@ -2348,6 +2495,7 @@ const WgScripts={
     const S=this.state;
     if(+g.level>0) S.pcLevel=+g.level|0;   // GetLevel on the player
     if(g.bounty!=null) S.pcBounty=Math.max(0, +g.bounty|0);   // GetPCCrimeLevel, the guards' confront and the arrest
+    if(g.pcFlags!=null) S.pcBountySuspended=this.suspendedOf(g.pcFlags);   // the player's byte +0x668 (r48_crimes.md 8)
     for(const x of g.globals||[]) S.globals.set(x.name.toLowerCase(), {name:x.name, kind:x.kind, v:x.value});
     S.journal.clear();
     for(const [q, i] of g.journal||[]) S.journal.set(String(q).toLowerCase(), i);
@@ -2718,7 +2866,9 @@ const WgScripts={
     const [name,sex,race,cls,level]=(tb.save||[])[0]||['','','','',0];
     return {name, sex, race, class:cls, level, factions:tb.factions||[],
             globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), journal:tb.journal||[], inventory:tb.inventory||[],
-            bounty:tb.bounty && tb.bounty[0]? +tb.bounty[0][0]||0 : null};
+            bounty:tb.bounty && tb.bounty[0]? +tb.bounty[0][0]||0 : null,
+            // The player's flag word of a Morrowind save, when the engine sends one (an OpenMW save has none: `pcflags`, one row of one int).
+            pcFlags:tb.pcflags && tb.pcflags[0]? tb.pcflags[0][0]|0 : null};
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:
    *  script}, scripts:{name:{id, text}}, start, globals:[{name, kind, value}], actors:{id:

@@ -68,6 +68,14 @@ const AI_GMSTS={
   // A fight (92_wg_combat.js `g`; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults.
   fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25, iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1, fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1, fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fEndFatigueMult:0.01,
 };
+/** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/r48_crimes.md 6, read from the exe's GMST
+ *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`:
+ *  the engine does not send these (commands.rs `AI_GMSTS`), so a load order that changes one is not seen yet. */
+const CRIME_GMSTS={
+  fAlarmRadius:4096, iCrimeKilling:1000, iCrimeAttack:40, iCrimePickPocket:25, iCrimeTresspass:5, fCrimeStealing:1, iWereWolfBounty:10000,
+  iDispAttackMod:-20, fDispAttacking:-10, fDispStealing:-0.1, fDispPickPocketMod:-25, iDispTresspass:-20, iDispKilling:-50,
+  iFightAttack:100, iFightAttacking:50, fFightStealing:0.1, iFightPickpocket:25, iFightTrespass:25, iFightKilling:50
+};
 const WgAI={
   grid:null,            // {pts:[[x,y,z]], adj:[[i...]]} over the loaded cells, or null
   _for:'', _busy:null, _busyFor:'',
@@ -80,7 +88,7 @@ const WgAI={
   /** The game's settings the walk and the AI are worked out by (`game_settings`): `ai` starts as
    *  the exe's defaults (`AI_GMSTS`) and takes the load order's where it sets them. (`game_settings`'
    *  `move` is the first-person body's, OpenMW's: 71_wg_walk.js.) */
-  gs:{ai:Object.assign({}, AI_GMSTS)},
+  gs:{ai:Object.assign({}, AI_GMSTS), crime:Object.assign({}, CRIME_GMSTS)},
   _gsRead:false,
   /** Why the last Hello voice did not play (empty when it did). */
   helloNote:'',
@@ -117,7 +125,7 @@ const WgAI={
       await this.loadNav(specs, key);
       if(!this._gsRead){
         this._gsRead=true;
-        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null && k in this.gs.ai) this.gs.ai[k]=+v; } }catch(_){ }
+        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null){ if(k in this.gs.ai) this.gs.ai[k]=+v; else if(k in this.gs.crime) this.gs.crime[k]=+v; } } }catch(_){ }
       }
       this._for=key; this._busy=null;
       return this.grid;

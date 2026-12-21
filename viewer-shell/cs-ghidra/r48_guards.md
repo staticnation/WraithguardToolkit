@@ -15,8 +15,8 @@ Actor flag word = `mobileFlags` (+0x10). MWSE's names: 0x530a20 `aiActionFightWe
 2. **The player float of the guard rule (r42 1.3 rule 4 d) is the Global `CharGenState` read as -1.0** (M-H: MWSE names
    the global's pointer `gvarCharGenState`; -1 is the value once character generation is done). It is not a "crime pursuit"
    value. The Preview has no chargen, so the term is always true there.
-3. **The player byte +0x668 is `bountySuspendedFlag`** (H on the name and the readers, M on the meaning "the arrest
-   was settled or refused for this crime"). It is saved in the player's flag word of a save (bit 0x400, read and written
+3. **The player byte +0x668 is `bountySuspendedFlag`** (H on the name, the readers and the writers: every writer is listed in r48_crimes 8.3; the meaning "the arrest
+   was settled or refused for this crime" follows from them: a new crime clears it, the arrest greeting or a bounty of 0 sets it). It is saved in the player's flag word of a save (bit 0x400, read and written
    by `MACP::load` / `save`); a new player has it 0.
 4. **Flag bit 20 (0x100000) of an NPC is "arresting the player"** (M-H): `crimeWitnessed` and the arrest greeting set it;
    `aiCancelArrest` and the Arrest cleanup clear it.
@@ -81,8 +81,9 @@ Pickpocket, Trespass, Killing; an Attack by a vampire and a Theft of value 0 are
 disposition from GMSTs (fDispAttacking / iFightAttack, iDispAttackMod / iFightAttacking, fDispStealing / fFightStealing,
 fDispPickPocketMod / iFightPickpocket, iDispTresspass / iFightTrespass, iDispKilling / iFightKilling) with the distance
 term of the fight score and a guard bonus; the amounts stay in the two "combat change" fields so `aiCancelArrest` can
-take them back. The disposition and Fight amounts' exact arithmetic and `crimeReport` / `processCrimes` (bounty adding,
-who becomes a witness: `checkAlarmRadius` 0x5704b0, `detectAttack`) are not read: **L**.
+take them back. The disposition and Fight amounts' arithmetic, `crimeReport` / `processCrimes` and the witness collection
+(`checkAlarmRadius` 0x5704b0, `detectAttack`) are read in `r48_crimes.md` (H); note there that this paragraph's "victim is
+the player" is the event's second field, the first being the wronged actor.
 `combatWeaponStrike` 0x556f40 builds the Attack crime event (type Attack, the attacker's position, the victim) when the
 player strikes a non-player not in its friendly list, once the friendly-fire counter passes (3 tolerated blows), after
 making both groups hostile and marking the victim's alert/GetAttacked state (r40_combat 4.3). A victim not noticing the
@@ -112,7 +113,6 @@ the player. After one step away the actor does not step away again until one of 
   and a bounty of 0), `arrestEnd` the cancel; the bounty field of the panel counts as a new crime (clears the byte).
 - `WgScripts.react` clears the idle flag for any scan result; a step away's end sets it; `WgAI.avoidScore` has the
   active-package veto (`packageHolds`) and the ally-group test; its distance is "under 640".
-- Not modeled: crimes (no `crimeWitnessed`: the Preview's player attacks nothing and steals nothing, the bounty comes from
-  scripts and the panel), alert reason 2 at witness time, the Fight and disposition changes of a witness and their
-  undo, `isTargetAttackable` (it always walks), the movement-flag-12 wait, the byte read from a save's player flags
+- Crimes are in since `r48_crimes.md` (the player's Attack and Killing: witnesses, alert reason 2, the Fight and
+  disposition changes and their undo, the bounty). Not modeled: theft, pickpocket and trespass, `isTargetAttackable` (it always walks), the movement-flag-12 wait, the byte read from a save's player flags
   (bit 0x400: `fromSave` does not read the save's player flags).

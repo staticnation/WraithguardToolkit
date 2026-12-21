@@ -1129,6 +1129,8 @@ pub struct WindowPicture {
     pub most: Option<u32>,
     /// What the window said about the picture (a cell still loading, a heat with nothing to show).
     pub note: Option<String>,
+    /// gui_capture: how the window was drawn: `page` (the page and its canvases) or `canvases` (the page could not be drawn here).
+    pub method: Option<String>,
     /// The PNG as base64, as the window sent it; taken out of the answer and sent as the image.
     #[serde(skip_serializing)]
     #[schemars(skip)]
@@ -1272,6 +1274,49 @@ pub struct ChangeSettingsArgs {
     pub changes: Vec<program::SettingChange>,
     /// Absent: the dry run, which changes nothing and answers each change as from and to, with a token. Pass that token, unchanged, with the same changes, to apply them.
     pub confirm_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiCaptureArgs {
+    /// The picture's longest side in pixels (64 to 1920, default 1024); never larger than the window.
+    pub width: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiControlsArgs {
+    /// Only controls whose id or label has this text in it (any case).
+    pub filter: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiPressArgs {
+    /// A control's `id` from gui_controls.
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiSetArgs {
+    /// A control's `id` from gui_controls.
+    pub id: String,
+    /// The value: true or false for a checkbox, a number for a slider or number field, a word for a select (one of its options) or text for a text field (at most 500 characters).
+    pub value: serde_json::Value,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiHighlightArgs {
+    /// A control's `id` from gui_controls.
+    pub id: String,
+    /// How long the outline stays, in milliseconds (300 to 10000, default 2500).
+    pub ms: Option<u32>,
 }
 
 /// A page's name as the window's bridge takes it.
@@ -1503,6 +1548,58 @@ impl Wraithguard {
             None
         };
         json_result(&crate::sounds::SoundRecords { sounds, missing, weather })
+    }
+
+    #[tool(
+        description = "The program's window as a picture (PNG), for a recorded demo or tutorial: the page as it is drawn now with the Preview's 3D view and the other canvases over it; `width` caps the longest side. Answers the size, the page open and `method` (page: the whole window; canvases: the page itself could not be drawn here and only the canvases are in it). Only the server the program hosts reaches its window. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_capture(&self, Parameters(a): Parameters<GuiCaptureArgs>) -> Result<CallToolResult, Refusal> {
+        let args = serde_json::json!({"width": picture_side(a.width)?});
+        let Json(answer) = self.window_within::<WindowPicture>("capture", args, Some(std::time::Duration::from_secs(60))).await?;
+        window_picture(answer, "Program window")
+    }
+
+    #[tool(
+        description = "The visible controls on the program's open page (buttons, checkboxes, inputs, sliders, selects, tabs): each with an `id` the other gui_ tools take, its label, kind, whether it is enabled and its value (a select's options, a number's range). A control that writes files, starts a merge, sort or patch, launches a process or deletes carries `blocked`, naming the tool that does it with a dry run and a token (the person may press it by hand); so do the Preview settings (change_program_settings) and the Setup page's paths. Paged; `filter` narrows. Only the server the program hosts reaches its window. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_controls(&self, Parameters(a): Parameters<GuiControlsArgs>) -> Result<Json<program::ControlsAnswer>, Refusal> {
+        let args = serde_json::json!({"filter": a.filter.as_deref().map(|f| f.chars().filter(|c| !c.is_control()).take(100).collect::<String>())});
+        let Json(w) = self.window::<program::WindowControls>("controls", args).await?;
+        Ok(Json(program::controls_answer(w, a.offset, a.limit)))
+    }
+
+    #[tool(
+        description = "Press a control of the program's window (a button, tab, checkbox or radio from gui_controls) as a click would: the page's own handler runs. Answers the window's state afterwards, as gui_state does. Refused for a control that writes files, starts a merge, sort or patch, launches a process or deletes (gui_controls marks it `blocked` and says which tool does it with a dry run and a token) and for the Preview settings (change_program_settings). Changes only what the window shows, so a read-only server allows it. Only the server the program hosts reaches its window.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
+    )]
+    async fn gui_press(&self, Parameters(a): Parameters<GuiPressArgs>) -> Result<Json<serde_json::Value>, Refusal> {
+        let id = program::control_id(&a.id)?;
+        self.window_within("press", serde_json::json!({"id": id}), None).await
+    }
+
+    #[tool(
+        description = "Give a field of the program's window a value, as typing or choosing would: true or false for a checkbox, a number for a slider or number field, a word for a select, text for a search or text box (at most 500 characters); its input and change handlers run. Refused for the Setup page's paths (the person names those), the Preview settings (change_program_settings) and any control gui_controls marks `blocked`. Answers the control's value afterwards and the window's state. Changes only what the window shows. Only the server the program hosts reaches its window.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_set(&self, Parameters(a): Parameters<GuiSetArgs>) -> Result<Json<serde_json::Value>, Refusal> {
+        let id = program::control_id(&a.id)?;
+        program::check_control_value(&a.value)?;
+        self.window_within("set", serde_json::json!({"id": id, "value": a.value}), None).await
+    }
+
+    #[tool(
+        description = "Outline a control of the program's window for a moment (an orange frame, scrolled into view), so a viewer of a recording sees what is about to be pressed. `ms` is how long (300 to 10000, default 2500). Changes nothing else. Only the server the program hosts reaches its window.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn gui_highlight(&self, Parameters(a): Parameters<GuiHighlightArgs>) -> Result<Json<serde_json::Value>, Refusal> {
+        let id = program::control_id(&a.id)?;
+        let ms = a.ms.unwrap_or(2500);
+        if !(300..=10000).contains(&ms) {
+            return Err(format!("ms {ms}: from 300 to 10000"));
+        }
+        self.window_within("highlight", serde_json::json!({"id": id, "ms": ms}), None).await
     }
 
     #[tool(

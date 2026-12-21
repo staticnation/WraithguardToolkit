@@ -32,9 +32,8 @@ Scripts panel state and actors. Leaving Play returns to the Preview with nothing
 
 - Writing saves. Play reads a save; it never writes one (a written save is a file a person could load into the real
   game, and the Preview's state is not the game's whole state).
-- Character generation menus (class quiz, birth sign pick, the stat review as a game flow). The form above stands in.
 - Multiplayer, networking, controllers beyond what `49_wg_gamepad.js` already does.
-- Bink / video (`playbink` is a no-op with a log line), the main menu's options screens, Morrowind's own load screens.
+- The main menu's options screens.
 - Exact frame timing, rendering parity with the game's fixed-function look (the Preview's renderer is its own).
 - Lua UI mods in the first phases (see 5.3).
 
@@ -435,6 +434,36 @@ ingredients' effects is data), the class / race / birthsign creation flow, OpenM
 recording a Play session for replay.
 
 ## 5. Risks and open questions for Static
+
+Static's answers (2026-12-21):
+
+- **UI fidelity (5.1):** the game's style for the menus and HUD (option B), read from the install's UI data at
+  runtime and never shipped. The research pass on the menu file format moves up to P1, so the HUD and the dialogue
+  window (P2) use it from the start.
+- **Mods in Play (5.3):** OpenMW Lua mods run in Play, configurable (on or off per mod). MWSE Lua mods the same way,
+  configurable per mod, once the Preview can run them.
+- **First demo (5.6 question 3):** Play starts as the game does (the prison ship, then Seyda Neen's census office),
+  not at a chosen cell.
+- **Session state (5.6 question 7):** a Play session keeps its changes (globals, journal); it does not start clean.
+- **Release (5.6 question 2):** Play ships in the next release, off by default behind a setting, as its own tab at
+  the top beside Editor once turned on.
+- **Fidelity card (5.5):** hidden unless the person opens it (and always hidden in a recorded demo).
+- **Keys and voice (5.6 questions 4 and 6):** key names and bindings come from Morrowind.ini's `[Input]` as the game
+  reads them. Voice plays in P2 with lip sync: greetings, the hello/attack/idle/flee lines and script `Say`.
+- **Character creation is in scope (Static, 2026-12-21):** the game's own flow from the prison ship: name, race and
+  appearance (head and hair), class (pick, the class quiz, or a custom class), birthsign, and the stat review, in the
+  game's menu style, driven by the CharGen scripts and globals the way the game runs them (`CharGenState`, the census
+  office). A start form stays as a shortcut for testing. Research task: the chargen menus' order and the script
+  functions that open them (`EnableNameMenu`, `EnableRaceMenu`, `EnableClassMenu`, `EnableBirthMenu`,
+  `EnableStatReviewMenu`), and the class quiz's questions and scoring as data the install holds.
+- **Bink video and load screens:** Play uses the game's own videos from the install's `Video` folder, read at runtime
+  and never shipped: the intro before the prison ship, `PlayBink` from scripts (with its skippable flag), and the
+  ending. Morrowind's own load screens (the `Splash` art) show at cell changes. Decoding (Static, 2026-12-21): the app's own Bink 1
+  decoder (video and audio) in plain Rust, std only, no new crates and no FFmpeg; written from the format's facts, no
+  copied code (FFmpeg's and others' decoders are LGPL/GPL: facts only). Research task for P1: the game's video player (what `PlayBink` does to
+  the game clock and input while it plays) and which load-screen image is picked.
+  Status (2026-12-21): the decoder is `viewer-shell/bink` (crate `wg-bink`, format notes in its `FORMAT.md`); step 1 (container, header
+  tool) is in, video and audio follow.
 
 ### 5.1 UI fidelity: the game's layouts or the app's own style
 

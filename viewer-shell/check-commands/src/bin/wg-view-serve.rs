@@ -719,9 +719,9 @@ mod registry {
 
     /// The commands serve's dispatch does not reach, on purpose: each starts another program
     /// (a second viewer, the system's browser), ends this one, or opens a listener on a port
-    /// (`mcp_start`, `mcp_stop`), which a test server must not.
+    /// (`mcp_start`, `mcp_stop`, `mcp_new_token`), which a test server must not.
     /// A new command goes into the dispatch, not onto this list.
-    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop"];
+    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop", "mcp_new_token"];
 
     #[test]
     fn every_command_is_reachable_through_serve_as_well() {

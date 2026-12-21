@@ -8,8 +8,10 @@ not kept here, unless it is the only way an item gets closed.
 
 ## Play mode
 
-A Play page beside Editor (walk, talk, fight in the Preview with the game's controls): the plan, phases and open
-questions for Static are in `viewer-shell/PLAY_PLAN.md`. Nothing is built yet.
+A Play tab beside Editor (character creation from the prison ship, walk, talk, fight with the game's controls and
+menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. Nothing is built yet.
+The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container and the
+header tool are in; the video and the audio decoding are the next two steps.
 
 ## The Editor beside the Construction Set
 
@@ -22,8 +24,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows with the arrow lead,
   spells, wear, strafing, draw and sheathe are in; a blow or harmful spell makes the two groups hostile through the
   game's gate (r40_combat 4.3); resistances, Absorb (all five), the heal and buff choice with cures, potions, summons and
-  Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: the
-  crime alert state (r39_settle 7: 2; its writer is `crimeWitnessed`, `r48_guards.md` 2.4), bound armor's rating; and
+  Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: bound
+  armor's rating; and
   whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
   only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always).
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95,
@@ -36,12 +38,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Fights between actors** (`cs-ghidra/r42_fight.md`, `r48_guards.md`): the 1 s look as the game's chooser (joining, the
   guards' rule with its crime-pursuit branch, the bounty confront and the arrest walk as guards only, stepping away
   within 640 with the idle flag's writers and the package veto), the werewolf flee rules, the hunted actor's flee from
-  the player and the pulse's situational buffs are in. Left: crimes themselves (`crimeWitnessed` 0x530fb0's witness
-  collection, `crimeReport` 0x521eb0 and `processCrimes` 0x522040 are named but their arithmetic is not read; the Preview's
-  player attacks and steals nothing, so the bounty comes from scripts and the panel); `isTargetAttackable` (the arrest
-  walk always walks); the byte read from a save's player flags (bit 0x400: `fromSave`); the situational buffs sharing
-  `utilityPick`'s one roll and one best (the pulse rolls its own: have `utilityPick` take the mode and add
-  `situationalPick`'s effects to its list), and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
+  the player and the pulse's situational buffs are in. Left: the crimes the Preview has no layer for (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's
+  transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them) and the crime GMSTs from
+  the load order (`WgAI.gs.crime` holds the exe's defaults; the engine's `AI_GMSTS` in `commands.rs` lists none of them, so
+  forwarding them (adding the names to that list and moving `CRIME_GMSTS` into `AI_GMSTS`, which `speed.test.js` compares) is
+  Static's call); the sneak roll behind `isTargetAttackable`'s test and `canReachPosition` (`r48_crimes.md` 8: the arrest
+  walk takes every path as there); the bounty-suspended byte from a save (the flag word is a Morrowind save's, OpenMW saves have
+  none, so nothing sends it: the page reads an optional `pcflags` row, `r48_crimes.md` 8.3); and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
   gate for interiors and the sneak roll in its notice test.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
   are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so
@@ -110,7 +113,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `cargo test --release -p landcore --test merge_cases -- --ignored --nocapture big_order`.
 - If the plugin read is still a large share (`tests/probe_land_read.rs`): keep each plugin's `LAND`/`LTEX` on
   disk, and ask the scan cache whether a plugin has terrain (needs a cache crate both can use).
-- The real order through this build (the terrain audit's 74 decoded inputs are done).
 - The existing-seams repair (`--merge-repair-seams`, gap 24): no gap above 24 is shown safe. Three borders stay
   open on the audit's order, each a corner vertex the cells outside the merge disagree on ((13,-30)/(14,-30),
   (-116,12)/(-115,12), (-12,-15)/(-11,-15)); closing them means moving terrain outside the merge.
@@ -122,10 +124,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Orbit navigation: polish it; add a page test for the renderer's mouse handling.
 - The Preview on a weak GPU: the "reflection: objects" and "objects" passes each on and off, on an Intel UHD;
   the Report's split of the OpenMW Lua round trip on Static's install.
-
-## The Editor
-
-- Verify's game settings: time Verify again on the real order.
 
 ## Scripts against the game (`cs-ghidra/r43_script.md` 5)
 
@@ -163,25 +161,13 @@ are done and marked so.)
 - Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
   Preview's cell cache does not copy that. Which corner bit of the game's ring mask is which is not in the note.
 - Gardenfell patches 0038 and 0039 (`NOTES-FOR-ROBIN.md`): Static's approval.
-- **The lock row's two missing parts** (F-02, `46_wg_tfh.js` 156, `r44_cells.md` 81-82): a KNAM key that resolves to
-  a real record forces the locked bit on when the file is a plugin, not a save (so FLTV -50 plus a key is locked, and
-  Full Help says "unlocked (level 50)"), and FLTV 0x7fffffff is level 0. `locked = lk > 0 || key resolves`,
-  `level = lk == 0x7fffffff ? 0 : |lk|`, a test for each sign and for the key (`Cell_static::loadReference` 0x4de380,
-  `Reference::getOrCreateSecurityAttachment` 0x4e7df0).
-- **Decision (Static): how Blocked shows** (F-06, `46_wg_tfh.js`, `viewcore/src/inspect.rs` 109, `cs-ghidra/r44_cells.md`).
-  The CS writes UNAM and Wraithguard shows it as "Blocked: yes"; r44 says the game reads MNAM through
-  "SetReferenceBlockedFlag 0x4eecc0", but MWSE's IDA names those two functions `Record::setFlagEmptyInventory`
-  (bit 0x2000) and `Record::setLinksResolved`, so the "clears blocked" call is not about blocked and MNAM is most
-  likely a saved-game marker. Recommended: label the UNAM row "Blocked (Construction Set only; the game does not read
-  it)" and leave serialization alone; the other choice shows the game's effective MNAM state (almost always empty
-  in plugins). Either way correct `r44_cells.md` lines 65, 87, 103 and 128 with the IDA names.
 
 ## Magic and the player against the game (`cs-ghidra/r45_magic.md`, section 6)
 
 - Effects not modeled, by value: Cure Corprus (no Corprus effect). The model fade of Invisibility and Chameleon is not
   drawn (`WgMagic.alpha` has the numbers). Invisibility ending on the actor's own action, and Levitate refused while
-  levitation is disabled (the Preview has no DisableLevitation switch). Summons and Bound items in the AI's spell choice
-  (`r40_combat.md` 2: modes 6 and 8); Bound armor's rating; where a summon appears (the Preview: 128 units ahead).
+  levitation is disabled (the Preview has no DisableLevitation switch). Bound armor's rating; where a summon appears
+  (the Preview: 128 units ahead).
   Remove Curse's chance (taken as the magnitude, M in r45). A script's `Cast`/`ExplodeSpell` still works out only
   Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others). Unread in the game: Light's radius,
   Night Eye, Calm/Frenzy/Demoralize/Rally's writes, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage. MWSE's IDA
@@ -199,8 +185,8 @@ are done and marked so.)
 - Classes: the record vtable's slots 11-81 (most unread); the actor magic list, AI planner, animation controller and
   inventory manager past their constructors; the record loaders in slot 1 that Ghidra has no function for (Weapon's
   0x4f2190 and the like) to be made functions and named.
-- MWSE's names (`cs-ghidra/r46_mwse.md`): review the 59 real names that differ from MWSE's and rename the ones that
-  are wrong; create functions at the 33 MWSE addresses Ghidra has none for.
+- MWSE's names: carried over by address (`cs-ghidra/r47_ida_names.md`; the 59 that differed in r46 are among them).
+  Left: create functions at the 33 MWSE addresses Ghidra has none for.
 - Check: r39_spells.md's "NPC_ record +0xdc list = spells" against r46_classes.md (vtable slot 55, +0xdc, is the AI
   package list; the spell list is slot 54): r39 likely meant a field offset. Check 0x6e4740 (named Activator_GetScript,
   created by the r46 pass, but it sits in the NetImmerse range). The 34 low-confidence vtable slots left uncreated.
@@ -236,7 +222,7 @@ are done and marked so.)
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
   (`cs-ghidra/r8.md`, `r9.md`, `r16.md` 1a): the disposition is the record's byte only (the actor's running modifier
   and the player's race, Personality, faction, bounty, disease and drawn-weapon terms need a player the Preview lacks,
-  and SetDisposition/ModDisposition are not run); no crime or witnesses; no werewolf actors (the guard rule reads
+  and SetDisposition/ModDisposition are not run); crimes only as the player's Attack and Killing (`r48_crimes.md`); no werewolf actors (the guard rule reads
   PCKnownWerewolf only); actors keep room by a fixed radius, not collision. Pace: nothing sets an actor's sneak
   (ForceSneak is not run), and a flyer moves at its fly pace along the path grid, not in the air. Hello voice: the
   INFO's six condition slots and the player's factions are not evaluated (no dialogue state), and it needs the Editor
@@ -255,25 +241,15 @@ are done and marked so.)
 
 ## MCP server (`viewer-shell/mcp`, `PLAN.md`)
 
-- **Run the confirmed writes Static's test left out (2026-12-18, `PLAN.md` "Static's test"):** `merge_to_master`,
-  `merge_objects`, `merge_lands`, `mesh_optimize`, `remove_master`, `tes3cmd_undo`, `delete_backups`,
-  `apply_sort target=toml`, the HTTP transport, a Morrowind.ini setup, and the texture, mesh and land
-  tools on real data: on his setup, through a client, as he ran the rest. (`cancel_task` on a running Merge Lands and
-  on a Merge to master that cannot stop, and an install with no Morrowind whose game is an `.omwgame` in a data folder
-  of its own, are tested on the fixture now.) Since then: the options of `merge_lands`
-  (G-14) and `apply_sort` (G-15), the downloads (`update_rules`, `update_plugin_order_yml`, `fetch_data_paths`, G-18:
-  they reach the network, so try them live) and the QoL tools (G-19). (The fixture's cup is a real NIF and DDS now, so
-  `texture_compare` and `mesh_check` are checked here on tiny files; real game data is still his.)
 - **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
   and `--serve-mcp`). The program's own message box before a start, or before allowing writes, if Static wants one
   (the card starts it on a click now); handing the server the program's own transport for the downloads in place of
   `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
-- **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
-  virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
-  what the GUI has open (the page, tool, cell and setup are `gui_state` and `gui_navigate`, G-22): the profiles and
-  settings (`program_settings`, `change_program_settings`, step 7); the Preview is reached (`preview_render`, `map_heat`, G-23; sounds, music and regions, G-24, from
-  the program's own server only: whether the standalone server should link `viewcore` for them is Static's call) (`sound_*`, `region_sounds`). Plan it from that list; the writes
-  keep the dry run and token.
+- **Decision (Static):** whether the standalone server links `viewcore` for the Preview tools (sounds, music, regions,
+  `lua_scan`); today only the program's own server has them.
+- **Demo driving (PLAN step 8):** open: a
+  native window screenshot in place of the page-side drawing (three platform calls), and which free buttons the
+  word list refuses by mistake (mark them, or give them an allow mark).
 - **The Editor's links the server still lacks:** in Verify the sound decoding and the original engine's archive-date
   notes (they need `viewcore`, which the standalone server does not link; the program-hosted server has it). Script
   flowcharts, Lua charts, the Lua scan and Test in OpenMW are in (`script_flowchart`, `lua_chart`, `lua_scan`,
