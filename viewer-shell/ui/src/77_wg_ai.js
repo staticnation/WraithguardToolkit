@@ -71,8 +71,9 @@ const AI_GMSTS={
   fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25, iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1, fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1, fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fEndFatigueMult:0.01,
 };
 /** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/r48_crimes.md 6, read from the exe's GMST
- *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`:
- *  the engine does not send these (commands.rs `AI_GMSTS`), so a load order that changes one is not seen yet. */
+ *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
+ *  for their readers (`gs.crime`); the engine sends both (commands.rs `AI_GMSTS`), a setting the load order has in place
+ *  of the default here. */
 const CRIME_GMSTS={
   fAlarmRadius:4096, iCrimeKilling:1000, iCrimeAttack:40, iCrimePickPocket:25, iCrimeTresspass:5, fCrimeStealing:1, iWereWolfBounty:10000,
   iDispAttackMod:-20, fDispAttacking:-10, fDispStealing:-0.1, fDispPickPocketMod:-25, iDispTresspass:-20, iDispKilling:-50,
@@ -127,12 +128,20 @@ const WgAI={
       await this.loadNav(specs, key);
       if(!this._gsRead){
         this._gsRead=true;
-        try{ const g=await Engine.call('game_settings'); if(g){ for(const [k, v] of Object.entries(g.ai||{})) if(v!=null){ if(k in this.gs.ai) this.gs.ai[k]=+v; else if(k in this.gs.crime) this.gs.crime[k]=+v; } } }catch(_){ }
+        try{ this.takeSettings(await Engine.call('game_settings')); }catch(_){ }
       }
       this._for=key; this._busy=null;
       return this.grid;
     })();
     return this._busy;
+  },
+  /** `game_settings`' `ai` over the exe's defaults: a setting the load order has replaces the default (the AI's
+   *  in `gs.ai`, the crimes' in `gs.crime`); one it lacks comes as null and keeps it. */
+  takeSettings(g){
+    for(const [k, v] of Object.entries((g&&g.ai)||{})){
+      if(v==null) continue;
+      if(k in this.gs.ai) this.gs.ai[k]=+v; else if(k in this.gs.crime) this.gs.crime[k]=+v;
+    }
   },
   /** OpenMW's navmesh for the loaded cells, when one has been chosen (the navmesh overlay's
    *  `wg.navDb`), as a graph of polygons for the agent nearest an actor's size. */

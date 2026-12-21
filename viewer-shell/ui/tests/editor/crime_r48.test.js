@@ -125,4 +125,13 @@ module.exports = async (t) => {
   t.ok(S.targetAttackable(G, tp) && !S.targetAttackable(G, tg) && !S.targetAttackable(G, tb), 'a target is never itself, nor a dead one');
   t.ok(S.suspendedOf(0x400) && S.suspendedOf(0x1400) && !S.suspendedOf(0x800) && !S.suspendedOf(0), 'bit 0x400 of the player flag word is the bounty-suspended byte');
   t.ok(S.readSave({ save: [], pcflags: [[0x400]] }).pcFlags === 0x400 && S.readSave({ save: [] }).pcFlags === null, 'readSave carries the flag word when the engine sends it');
+
+  // ---- the crime GMSTs from the load order (`game_settings`' `ai`): a setting it has replaces the exe's default, one it
+  // lacks (null) keeps it; the AI's settings come the same way.
+  const was = { crime: Object.assign({}, W.gs.crime), ai: Object.assign({}, W.gs.ai) };
+  W.takeSettings({ ai: { fAlarmRadius: 2048, iCrimeAttack: 75, iDispKilling: -10, fFightStealing: 0, iCrimeThreshold: 500, iCrimeKilling: null } });
+  t.ok(W.gs.crime.fAlarmRadius === 2048 && W.gs.crime.iCrimeAttack === 75 && W.gs.crime.iDispKilling === -10 && W.gs.crime.fFightStealing === 0, 'the load order\'s crime settings');
+  t.ok(W.gs.crime.iCrimeKilling === 1000 && W.gs.crime.iFightAttack === 100, 'one it lacks keeps the exe\'s default');
+  t.ok(W.gs.ai.iCrimeThreshold === 500, 'and the AI\'s');
+  Object.assign(W.gs.crime, was.crime); Object.assign(W.gs.ai, was.ai);
 };

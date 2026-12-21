@@ -17,6 +17,11 @@
 
 ### Fixed
 
+- **The crime settings come from the load order** (Static, 2026-12-21; `commands.rs` `AI_GMSTS`, `77_wg_ai.js`,
+  `cs-ghidra/r48_crimes.md`). `fAlarmRadius`, the `iCrime*`, `iDisp*` and `iFight*` amounts and `iWereWolfBounty` were
+  the exe's defaults in the Preview whatever a plugin set; the load order's values are used now, and a default only for
+  a setting no plugin has. Tests: `speed.test.js`, `crime_r48.test.js`.
+
 - **A fighter in the Preview picks its potion as the game does** (`92_wg_combat.js`, `73_wg_scripts.js`,
   `cs-ghidra/r50_stealth.md`; read in Morrowind.exe). One best runs through the whole potion choice, so the dearest potion
   any step finds is drunk (the Preview stopped at the first step that found one), a potion of value 0 never is, the

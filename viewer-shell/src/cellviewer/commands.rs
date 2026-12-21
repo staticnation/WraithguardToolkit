@@ -3587,9 +3587,9 @@ fn game_settings(state: State) -> Result<String, String> {
 }
 
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
-/// fight start, wander idles and the actors' walk, run and swim speeds. Sent as the load order has
+/// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 64] = [
+const AI_GMSTS: [&str; 83] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3660,6 +3660,26 @@ const AI_GMSTS: [&str; 64] = [
     "fSneakSkillMult",
     "fSneakBootMult",
     "fFallDamageDistanceMin",
+    // Crimes, their witnesses and the bounty (cs-ghidra/r48_crimes.md 6; the page's `CRIME_GMSTS`).
+    "fAlarmRadius",
+    "iCrimeKilling",
+    "iCrimeAttack",
+    "iCrimePickPocket",
+    "iCrimeTresspass",
+    "fCrimeStealing",
+    "iWereWolfBounty",
+    "iDispAttackMod",
+    "fDispAttacking",
+    "fDispStealing",
+    "fDispPickPocketMod",
+    "iDispTresspass",
+    "iDispKilling",
+    "iFightAttack",
+    "iFightAttacking",
+    "fFightStealing",
+    "iFightPickpocket",
+    "iFightTrespass",
+    "iFightKilling",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.

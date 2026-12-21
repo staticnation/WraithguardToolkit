@@ -152,8 +152,9 @@ the before-combat state; 5. The same exact gate now also sets OnMurder (it had b
 Not modeled: 1.3 (theft, pickpocket, trespass, werewolf, harmful spells' own crime: a layer for them can call
 `commitCrime`), the report's delay (a frame; the Preview acts at once),
 and flag bit 17 of the victim. (A follower's blow is no Attack crime: 1.1 is the player's alone; its kill is blamed on the
-player by 1.2.) **The crime GMSTs are not forwarded from the load order** (commands.rs `AI_GMSTS` lists
-none of them; sending them is Static's call, and `WgAI.gs.crime` takes any that the engine sends in `ai`).
+player by 1.2.) **The crime GMSTs come from the load order** (Static, 2026-12-21): commands.rs `AI_GMSTS` sends every
+name in `CRIME_GMSTS` in `ai`, and `WgAI.takeSettings` puts the load order's value in place of the exe's default in
+`gs.crime`; only a setting no plugin has keeps the default.
 
 ## 8. `isTargetAttackable` 0x5588f0, the sneak roll and the player's flag word
 ### 8.1 `isTargetAttackable(this, target, useSneakTest)` (H; the arrest walk's call passes true: 0x531b2c)

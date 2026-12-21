@@ -111,6 +111,17 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   (9459 unnamed functions named, 2921 of our names replaced, 349 kept), the rules, and five IDA names the review doubts.
 - `r47_review.md`, `r47_review.tsv` (R47): the r30-r46 findings re-checked against MWSE's IDA names and source; verdict
   per finding (confirmed, refined, contradicted, no data), what changes in the app, and what still needs reading.
+- `r48_guards.md` (R48): guards and the arrest: `MACT::isGuard` (only guards confront a bounty, correcting r42), the
+  bounty-suspended byte (+0x668), the arrest walk and its end at a bounty of 0, the step-away score and its package vetoes,
+  and the idle flag's writers.
+- `r48_combat_stats.md` (R48): a blow reads current Strength (`calcWeaponDamage` 0x556660; a fist takes none), the hit
+  roll's Sanctuary, Chameleon, Invisibility and Paralysis counters (the effect slots at +0x2f0), and Code Patch fix 40's
+  fist damage confirmed as Strength/40 in the patched exe.
+- `r48_harmful.md` (R48): the active-effect node's Harmful byte (+0x10, from effect flag 0x10, not 0x20), the 143-row
+  counter table at 0x787950, resist slots held as whole numbers, and the head's lipsync and blink fields (+0x2e8 to +0x304).
+- `r48_crimes.md` (R48): crimes, witnesses and the bounty: the crime event, `crimeWitnessed` (who witnesses, the Fight and
+  disposition arithmetic), `crimeReport`, `processCrimes`, `isTargetAttackable`, and the bounty-suspended byte's writers and
+  readers and its save flag bit 0x400.
 - `r49_game_names.md`, `r49_game_names.tsv` (R49): Greatness7's updated ("Astra") database carried into the game program by address:
   the five confirmed MWSE mislabels fixed, a namespace audit against Astra's class names, the names new or renamed since
   r47, and 24 functions created (1099 changes, saved).

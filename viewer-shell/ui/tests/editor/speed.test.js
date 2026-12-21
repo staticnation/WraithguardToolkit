@@ -58,10 +58,11 @@ module.exports = async (t) => {
   pos[2] = -115; t.ok(!W.swimming({ t: {} }), '115 under: wading');
   pos[2] = -116; t.ok(W.swimming({ t: {} }), '116 under: swimming');
 
-  // The game's table sent by the engine carries the same names (commands.rs AI_GMSTS).
+  // The game's table sent by the engine carries the same names (commands.rs AI_GMSTS): the AI's and the crimes'.
   const rs = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'cellviewer', 'commands.rs'), 'utf8');
   const arr = /const AI_GMSTS: \[&str; (\d+)\] = \[([^\]]*)\]/.exec(rs);
   const names = arr[2].match(/"(\w+)"/g).map(x => x.slice(1, -1));
-  const js = Object.keys(vm.runInContext('AI_GMSTS', ctx));
-  t.ok(+arr[1] === names.length && names.length === js.length && js.every(k => names.includes(k)), 'the page\'s AI_GMSTS and the engine\'s are the same names');
+  const js = [...Object.keys(vm.runInContext('AI_GMSTS', ctx)), ...Object.keys(vm.runInContext('CRIME_GMSTS', ctx))];
+  t.ok(+arr[1] === names.length && names.length === js.length && new Set(js).size === js.length && js.every(k => names.includes(k)),
+    'the page\'s AI_GMSTS and CRIME_GMSTS together are the engine\'s names');
 };
