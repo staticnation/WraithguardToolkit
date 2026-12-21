@@ -48,7 +48,7 @@ pub fn game_state(save: &SaveFile) -> GameState {
         g.name = game.player_name.to_string();
     }
     for global in save.globals() {
-        let (kind, value) = kind_and_value(global.value);
+        let (kind, value) = kind_and_value(global.value());
         g.globals.push((global.id.clone(), kind, value));
     }
     if let Some(player) = save.player() {
@@ -93,7 +93,7 @@ pub fn report(name: &str, size: usize, save: &SaveFile) -> String {
         let _ = writeln!(o, "Health {:.0} of {:.0} - hour {:.2}", g.current_health, g.maximum_health, g.game_hour);
     }
     if let Some(days) = save.global("DaysPassed") {
-        let _ = writeln!(o, "Days passed: {}", kind_and_value(days.value).1);
+        let _ = writeln!(o, "Days passed: {}", kind_and_value(days.value()).1);
     }
     let _ = writeln!(o, "{}", player_line(save.player()));
     let files = content_files(save);
@@ -130,10 +130,10 @@ pub fn report_diff(a_name: &str, a: &SaveFile, b_name: &str, b: &SaveFile) -> St
     let _ = writeln!(o, "Content files added: {}\nContent files removed: {}\n", list(&added), list(&removed));
     let (pa, pb) = (player_line(a.player()), player_line(b.player()));
     let _ = writeln!(o, "Before: {pa}\nAfter: {pb}\n");
-    let value = |s: &SaveFile, id: &str| s.global(id).map(|g| kind_and_value(g.value).1);
+    let value = |s: &SaveFile, id: &str| s.global(id).map(|g| kind_and_value(g.value()).1);
     let mut changed = Vec::new();
     for g in b.globals() {
-        let (old, new) = (value(a, &g.id), kind_and_value(g.value).1);
+        let (old, new) = (value(a, &g.id), kind_and_value(g.value()).1);
         if old != Some(new) {
             changed.push(format!("  {}: {} -> {new}", g.id, old.map_or("(new)".to_string(), |v| v.to_string())));
         }
