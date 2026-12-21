@@ -121,7 +121,8 @@ const WgScripts={
     aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, playbink:-1,
     modpcfacrep:2, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
     payfine:0, gotojail:0, resurrect:0, sethealth:1, modhealth:1, setmagicka:1, setfatigue:1, modcurrenthealth:1,
-    skipanim:0, drop:2, equip:1, startcombat:1, stopcombat:0, modmagicka:1, modfatigue:1, modcurrentmagicka:1, modcurrentfatigue:1, choice:-1},
+    skipanim:0, drop:2, equip:1, startcombat:1, stopcombat:0, modmagicka:1, modfatigue:1, modcurrentmagicka:1, modcurrentfatigue:1, choice:-1,
+    goodbye:0, payfinethief:0, moddisposition:1, setdisposition:1},
 
   // The functions whose argument is a name (an id, an axis), not a value.
   WORDS:{getdistance:1, getpccell:1, getjournalindex:1, getitemcount:1, scriptrunning:1, getsoundplaying:1, getdeadcount:1,
@@ -292,6 +293,8 @@ const WgScripts={
     }
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
+    // A menu up in Play (the dialogue window): scripts run with MenuMode on, the world holds still (r52 3: time stops).
+    if(typeof WgTalk==='object' && WgTalk.holds()){ this._mwNow.clear(); this.keepLive(); return; }
     for(const k of new Set([...this._mwNow.keys(), ...this.mwCost.keys()])) this.mwCost.set(k, (this.mwCost.get(k)||0)*0.9+(this._mwNow.get(k)||0)*0.1);
     this._mwNow.clear();
     // OpenMW Lua (74_wg_lua.js), against the same scene.
@@ -529,6 +532,7 @@ const WgScripts={
   /** Whether a menu is up, as MenuMode sees one (r12 row 27): a MessageBox with buttons, or the game's Dialogue window (the Dialogue window's In game tab). */
   menuOpen(){
     if(this.msg) return true;
+    if(typeof WgTalk==='object' && WgTalk.open) return true;   // Play's dialogue window (95_wg_play_talk.js)
     return typeof WgDial==='object' && !!WgDial.E && !!WgDial.E.dial && !WgDial.E.dial.hidden && WgDial.view==='play';
   },
   /** The scene's references by key and by id, and the interior holding each, made again
@@ -823,6 +827,8 @@ const WgScripts={
     const t=this.target(s.ref, ctx);
     const did=(what)=>this.say(ctx.run.script, 'do', what+(t && t.id && t!==ctx.self? ' ('+t.id+')' : ''));
     const fam=this.FAMILY[fn]; if(fam && fam.op!=='get'){ if(this.famSet(fam, t, this.num(a[0]))) did(s.raw); return; }
+    // Choice, Goodbye and the disposition in Play's dialogue window (95_wg_play_talk.js).
+    if(typeof WgTalk==='object' && WgTalk.CMDS[fn] && WgTalk.command(fn, a, t, ctx, did)) return;
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
@@ -974,6 +980,8 @@ const WgScripts={
       case 'addtopic': { const k=String(a[0]); this.topics.add(k); did('AddTopic '+k); this.drawState(); return; }
       case 'forcegreeting': if(t && !t.player){
         this.flash(t);
+        // Play: the greeting in the game's dialogue window (95_wg_play_talk.js).
+        if(typeof WgTalk==='object' && WgTalk.canTalk()){ did('ForceGreeting: '+t.id+' greets the player'); WgTalk.talkTo(t, {}); return; }
         // The greeting itself in the Dialogue window's In game tab, when the Editor has it.
         const open=typeof WgDial==='object' && WgDial.greetFrom? WgDial.greetFrom(t.id) : Promise.resolve(false);
         Promise.resolve(open).then(ok=>did('ForceGreeting: '+t.id+' greets the player'+(ok? ' (in the Dialogue window\'s In game tab)' : ' (open the Editor to see the dialogue)')));
@@ -1118,7 +1126,17 @@ const WgScripts={
         const v=this.num(a[0])|0;
         this.state.pcBounty=Math.max(0, fn==='modpccrimelevel'? this.bounty()+v : v); did(fn+' '+a[0]+' (bounty '+this.state.pcBounty+')'); return;
       }
-      case 'payfine': this.state.pcBounty=0; did('PayFine (bounty 0)'); return;
+      // PayFine and PayFineThief (`crimePayFine` 0x56ae70, `crimePayFineThief` 0x56b3a0; cs-ghidra/r52_dialogue.md 7.2): no gold
+      // taken and the bounty kept (the guard's result script removes the gold and runs SetPCCrimeLevel 0 itself); every
+      // arrest and the fights with the player's side end. PayFine also confiscates the stolen goods (not tracked here).
+      case 'payfine': case 'payfinethief': this.arrestOver(); did((fn==='payfine'? 'PayFine' : 'PayFineThief')+' (the arrest ends; bounty '+this.bounty()+')'); return;
+      // GoToJail (`goToJail` 0x56b5d0, r52 7.3): the bounty 0 and the arrest over at once; the days in prison are Play's.
+      case 'gotojail': {
+        const b=this.bounty(); this.state.pcBounty=0; this.arrestOver();
+        did('GoToJail (bounty '+b+')');
+        if(typeof WgTalk==='object') WgTalk.jail(b);
+        return;
+      }
       case 'disableplayercontrols': this.controlsOff=true; did('DisablePlayerControls'); return;
       case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
     }
@@ -1554,6 +1572,7 @@ const WgScripts={
    *     before that are `resistArrest` and a bounty of 0 (PayFine, `setBounty`), taken while the guard walks up;
    *  4. else it walks up to the player. */
   arrestStep(A, dt, run){
+    if(typeof WgTalk==='object' && WgTalk.open) return;   // the arrest dialogue up: the next frame out of the menu decides
     const W=typeof WgAI==='object'? WgAI : null, b=this.bounty(), st=this.state;
     if(st.pcBountySuspended && b>0){
       this.arrestEnd(A, false); this.hostile(A.t, {player:true});
@@ -1569,7 +1588,9 @@ const WgScripts={
       this.face(A.t, this.posOf({player:true}));
       if(!st.pcBountySuspended && !(W && W.playerWerewolf)){
         A._arrestBit=true; A._arrestSaid=true;
-        this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game; the Preview has no window for it yet, so it is dismissed without a choice');
+        // Play: the guard's ordinary greeting in the dialogue window (r52 7.1: the arrest is dialogue data, no menu of its own).
+        if(typeof WgTalk==='object' && WgTalk.canTalk()){ this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue'); WgTalk.talkTo(A.t, {arrest:true}); }
+        else this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game; the Preview has no window for it yet, so it is dismissed without a choice');
       }
       st.pcBountySuspended=true;
     }else if(!this.targetAttackable(A, {player:true}, true)){
@@ -1620,6 +1641,15 @@ const WgScripts={
   resistArrest(){
     if(!this.bounty() || ![...this.actors.values()].some(A=>A._arrest && !A.dead)) return false;
     this.state.pcBountySuspended=true; return true;
+  },
+  /** The arrest over and the fights with the player's side ended (PayFine, PayFineThief, GoToJail; r52 7.2). */
+  arrestOver(){
+    for(const X of this.actors.values()){
+      if(X.key==='player') continue;
+      if(X._arrest || X._arrestBit) this.arrestEnd(X, true);
+      if(X.enemies && X.enemies.some(e=>e.player)){ X.enemies=X.enemies.filter(e=>!e.player); if(!X.enemies.length) this.combatEnd(X); }
+    }
+    const P=this.actors.get('player'); if(P) P.enemies=[];
   },
   /** The nearest fighter within 640 units of A that it can see (0x531f20 `MACT::aiActorAvoid`; the player counts), or null. */
   nearFighter(A){
@@ -1730,7 +1760,7 @@ const WgScripts={
           this.say(A.id, 'do', A.id+' readies '+buff+(was? ' (stops fleeing)' : ''));
         }else{
           A._fleeing=!!(W && (C? W.fleeWins(A, d, C, foe) : W.flees(A, d)));
-          if(A._fleeing && !was){ A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); }
+          if(A._fleeing && !was){ A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' flees from '+(fa.id||'?')); if(typeof WgTalk==='object') WgTalk.onFlee(A); }
           // The weapon, spell or heal is chosen again too (unless a swing or cast is under way).
           if(again && A._cb){ A._cb.mode=null; A._cb.rolled=true; }
         }
@@ -1967,6 +1997,7 @@ const WgScripts={
   hurt(A, n, by, ctx){
     if(A.dead) return;
     if(n){ A.hp-=n; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
+    if(n>0 && typeof WgTalk==='object') WgTalk.onHurt(A, A.hp<=1);   // the Hit voice (r52 4)
     // Struck: the two sides made hostile when the blow is (`struck`, r40_combat.md 4.3: group to group).
     if(by && !A.dead) this.struck(A, by);
     // Dead at health 1 or below (cs-ghidra/r39.md 1: the hit path's compare is <= 1.0, the actor tick's < 1.0).

@@ -15,7 +15,45 @@ pub const PLAY_GMSTS: &[&str] = &[
     "sSkillAthletics", "sSkillEnchant", "sSkillDestruction", "sSkillAlteration", "sSkillIllusion", "sSkillConjuration", "sSkillMysticism",
     "sSkillRestoration", "sSkillAlchemy", "sSkillUnarmored", "sSkillSecurity", "sSkillSneak", "sSkillAcrobatics", "sSkillLightarmor",
     "sSkillShortblade", "sSkillMarksman", "sSkillMercantile", "sSkillSpeechcraft", "sSkillHandtohand",
+    // The window's own words, and how often a voice line is said (r52 3, 4).
+    "sDisposition", "sPersuasion", "sBarter", "sSpells", "sTraining", "sTravel", "sSpellmaking", "sEnchanting", "sRepair", "sCompanionShare",
+    "fVoiceIdleOdds", "iVoiceAttackOdds", "iVoiceHitOdds",
 ];
+
+/// The services a speaker offers, in the order the window's left pane lists them
+/// (`ui_MenuDialog_updateDialogueTopics` 0x5be6c0, r52 3): Barter for any item bit in the
+/// mask 0x27ff (bits 0 to 10 and 13: enchanted items alone, bit 12, is not barter), Spells,
+/// Training, Spellmaking, Enchanting, Repair from the AI data's flags, and Travel when the
+/// record has destinations. Persuasion and Companion Share are the page's (they need the
+/// actor and its script).
+pub fn services(record: &Value) -> Vec<&'static str> {
+    const BITS: [&str; 18] = [
+        "BARTERS_WEAPONS", "BARTERS_ARMOR", "BARTERS_CLOTHING", "BARTERS_BOOKS", "BARTERS_INGREDIENTS", "BARTERS_LOCKPICKS", "BARTERS_PROBES",
+        "BARTERS_LIGHTS", "BARTERS_APPARATUS", "BARTERS_REPAIR_ITEMS", "BARTERS_MISC_ITEMS", "OFFERS_SPELLS", "BARTERS_ENCHANTED_ITEMS",
+        "BARTERS_ALCHEMY", "OFFERS_TRAINING", "OFFERS_SPELLMAKING", "OFFERS_ENCHANTING", "OFFERS_REPAIRS",
+    ];
+    let flags = record.get("ai_data").and_then(|a| a.get("services"));
+    let names: Vec<String> = match flags {
+        Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(|s| s.trim().to_uppercase()).collect(),
+        Some(Value::String(s)) => s.split('|').map(|p| p.trim().to_uppercase()).filter(|p| !p.is_empty()).collect(),
+        Some(Value::Number(n)) => {
+            let v = n.as_u64().unwrap_or(0);
+            BITS.iter().enumerate().filter(|(i, _)| v & (1 << i) != 0).map(|(_, b)| (*b).to_string()).collect()
+        }
+        _ => Vec::new(),
+    };
+    let mask: u32 = names.iter().filter_map(|n| BITS.iter().position(|b| b == n)).fold(0, |m, i| m | (1 << i));
+    let mut out = Vec::new();
+    for (bits, name) in [(0x27ff, "Barter"), (0x800, "Spells"), (0x4000, "Training"), (0x8000, "Spellmaking"), (0x10000, "Enchanting"), (0x20000, "Repair")] {
+        if mask & bits != 0 {
+            out.push(name);
+        }
+    }
+    if record.get("travel_destinations").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        out.insert(out.iter().position(|s| *s == "Spells").map_or(out.len(), |i| i + 1).min(out.len()), "Travel");
+    }
+    out
+}
 
 /// The running game, as far as Play knows it.
 #[derive(Clone, Debug, Default)]
@@ -170,6 +208,16 @@ mod tests {
         assert_eq!(disposition(40, &npc, Some(&fact), &member, |_, d| d), 40 + 5 + 18 - 5);
         member.pc_faction = Some("Thieves Guild".into());
         assert_eq!(disposition(40, &npc, Some(&fact), &member, |_, d| d), 40 + 5 - 12 - 5);
+    }
+
+    #[test]
+    fn the_services_follow_the_ai_flags() {
+        assert_eq!(services(&json!({"ai_data": {"services": "BARTERS_WEAPONS | OFFERS_TRAINING"}})), ["Barter", "Training"]);
+        // Enchanted items alone is not in the barter mask (0x27ff).
+        assert_eq!(services(&json!({"ai_data": {"services": "BARTERS_ENCHANTED_ITEMS"}})), Vec::<&str>::new());
+        assert_eq!(services(&json!({"ai_data": {"services": ["BARTERS_ALCHEMY", "OFFERS_SPELLS", "OFFERS_REPAIRS"]}, "travel_destinations": [{}]})), ["Barter", "Spells", "Travel", "Repair"]);
+        assert_eq!(services(&json!({"ai_data": {"services": 0x4800}})), ["Spells", "Training"]);
+        assert!(services(&json!({})).is_empty());
     }
 
     #[test]

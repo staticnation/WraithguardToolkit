@@ -181,10 +181,16 @@ module.exports = async (t) => {
   reset(); P.enemies = []; S.state.pcBountySuspended = false; cells[0].refs[3].pos = [0, 0, 0]; S.moved.delete('g1');
   S.react(G, look(G));
   t.ok(G._arrest, 'coming again');
-  // PayFine clears it; the walk ends and the player's list lets it go.
+  // The guard's pay line (r52_dialogue.md 7.2): SetPCCrimeLevel 0 clears the bounty; PayFine takes no gold and keeps the
+  // bounty, and ends the arrest and the fights with the player's side.
   const stmt = text => { const e = S.parse('begin x\n' + text + '\nend'); return e.body ? e.body[0] : (e.stmts || e.list || [])[0]; };
+  const b0 = S.bounty();
   S.call(stmt('PayFine'), { run: { script: 'x' }, self: null });
-  t.ok(S.bounty() === 0 && S.fn({ name: 'getpccrimelevel', args: [] }, { run: { script: 'x' } }) === 0, 'PayFine: bounty 0, and GetPCCrimeLevel says so');
+  t.ok(b0 > 0 && S.bounty() === b0 && !G._arrest && !(P.enemies || []).some(e => e.key === 'g1'), 'PayFine alone: the arrest ends, the bounty stays: ' + S.bounty());
+  S.react(G, look(G));
+  t.ok(G._arrest, 'so the guard comes again');
+  S.call(stmt('SetPCCrimeLevel 0'), { run: { script: 'x' }, self: null });
+  t.ok(S.bounty() === 0 && S.fn({ name: 'getpccrimelevel', args: [] }, { run: { script: 'x' } }) === 0, 'SetPCCrimeLevel 0: bounty 0, and GetPCCrimeLevel says so');
   S.actorStep(G, 0.1, 100, 200, W);
   t.ok(!G._arrest && !(P.enemies || []).some(e => e.key === 'g1'), 'the bounty gone: it stops');
   t.ok(S.state.pcBountySuspended && !(P.enemies || []).length, 'a bounty of 0 sets the byte and lets the player\'s list go');

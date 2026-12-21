@@ -423,6 +423,9 @@ pub struct PlayState {
     /// given is 0, as a new game has it) and the game's own rules for creatures and choices
     /// hold (`cs-ghidra/r52_dialogue.md` 1). `None` for the Editor's rehearsal.
     pub game: Option<Box<crate::dialogue_game::GameFacts>>,
+    /// Play's voice line (`MACT::sayDialogueVoice`, r52 4): the topic is a Voice one (Hello, Idle,
+    /// Hit, ...), picked with the disposition tested; no topic list and no Info Refusal.
+    pub voice: bool,
 }
 
 impl PlayState {
@@ -1266,6 +1269,13 @@ impl DialogueIndex {
     pub fn play(&self, npc: &Value, topic: &str, choice: i64, st: &PlayState) -> Value {
         let mut answers = Vec::new();
         let mut allowed = HashSet::new();
+        if st.voice {
+            // A voice line: the first passing response of that Voice topic, its sound and its result.
+            let line = self.pick(&topic.trim().to_lowercase(), npc, st, 0, true).map(|(line, pos, _)| {
+                json!({"topic": line.topic, "id": line.key, "n": pos + 1, "text": line.text(), "script": line.script(), "sound": text(line.rec.get("sound_path"))})
+            });
+            return json!({"topics": [], "line": line});
+        }
         for name in self.topic_names(TOPIC) {
             let low = name.to_lowercase();
             // The game's topic list ignores the NPC's disposition (a click tests it).
@@ -1441,6 +1451,11 @@ impl Editor {
         }
         let mut out = self.dialogue_index().play(&checked, topic, choice, st);
         out["speaker"] = npc;
+        if st.game.is_some() {
+            out["services"] = json!(crate::dialogue_game::services(found.record()));
+            out["speaker"]["creature"] = checked["creature"].clone();
+            out["speaker"]["rank"] = checked["rank"].clone();
+        }
         if let Some((disposition, globals, said)) = facts {
             out["disposition"] = json!(disposition);
             out["globals"] = Value::Object(globals.into_iter().map(|(n, v)| (n.to_string(), json!(v))).collect());
@@ -1704,6 +1719,21 @@ mod tests {
         let out = idx.play(&npc, "", 0, &st);
         assert_eq!(out["line"]["id"], "g1");
         assert_eq!(out["line"]["segments"], json!([]));
+    }
+
+    #[test]
+    fn a_voice_line_is_one_pick_with_no_refusal() {
+        let npc = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 0});
+        let d = |n: i64| json!({"disposition": n});
+        let idx = index_of(&[("Hello", "Voice"), ("Info Refusal", "Persuasion"), ("rumors", "Topic")], &[("Hello", "h1", "Hello there.", d(70)), ("Hello", "h2", "Hm.", d(0)), ("Info Refusal", "ir", "No.", d(0)), ("rumors", "r1", "Rumors.", d(0))]);
+        let mut st = PlayState::basic("", 30, false);
+        st.voice = true;
+        let out = idx.play(&npc, "Hello", 0, &st);
+        assert_eq!(out["topics"], json!([]));
+        assert_eq!(out["line"]["id"], "h2", "the disposition is tested: {out}");
+        st.disposition = 80;
+        assert_eq!(idx.play(&npc, "hello", 0, &st)["line"]["id"], "h1");
+        assert!(idx.play(&npc, "Flee", 0, &st)["line"].is_null(), "no Info Refusal for a voice");
     }
 
     #[test]

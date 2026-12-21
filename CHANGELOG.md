@@ -4,6 +4,28 @@
 
 ### Added
 
+- **Play mode: the dialogue window** (`95_wg_play_talk.js`, `editcore` `dialogue_game.rs`, `cs-ghidra/r52_dialogue.md`).
+  Activate (Space) on a person or creature opens the game's dialogue window; so do `ForceGreeting` and a guard that
+  reaches the player to arrest. The world holds still while it is up (scripts see `MenuMode`). The greeting and each
+  topic are the game's own pick with every condition answered from Play (the bounty, the player's stats and gold, the
+  speaker's health, Hello, Fight and the rest), and the disposition bar shows the game's sum. The topic list holds what
+  the player has learned (links shown in the text, `AddTopic`), sorted as the game sorts it; a switch shows every topic
+  the speaker answers. A response's result script runs at once after its text, with the speaker's own locals:
+  `Choice` puts its lines up in the answer color, `Goodbye` leaves only Goodbye, `ModDisposition` moves the byte while
+  holding the disposition within 0 to 100, and a raised quest index shows "Your journal has been updated". The services
+  are listed (Persuasion first) but open in later phases; words on screen are your install's own.
+- **Play mode: the arrest from the game's data, and jail** (`95_wg_play_talk.js`, `73_wg_scripts.js`). The guard greets
+  with its ordinary greeting and its `Choice` lines; `GoToJail` clears the bounty and, once the window closes, sends the
+  player through the nearest prison marker of the loaded cells, passes bounty / `iDaysinPrisonMod` days (at least one),
+  gives the other actors their health, magicka and fatigue back, and changes one skill a day (Security or Sneak up,
+  any other down), with the game's message. Resisting needs nothing: the guard attacks once the window closes.
+- **Play mode: voice lines picked as the game picks them** (`95_wg_play_talk.js`, `77_wg_ai.js`, `editDialoguePlay`'s
+  new `voice`). Hello, Attack, Hit (with `iVoiceHitOdds`, always on a death), Flee (once) and Idle (`fVoiceIdleOdds`,
+  within 3000 units and in sight) go through the engine with the disposition tested; one that cannot speak (knocked
+  down or out, fatigue below 0, already speaking) says nothing; a line's result script runs; subtitles follow
+  Morrowind.ini. Each swing's Attack line takes `iVoiceAttackOdds`. The lip sync level is worked out per MP3 frame; the
+  head does not move its mouth yet.
+
 - **Play mode: the program's side of the game's videos** (`cellviewer/commands/video.rs`, `wg-bink`; the player in the
   page is still to come, so nothing plays yet). Commands list the install's `Video/*.bik` through the data folders, read
   from Morrowind.ini the logo and intro names and whether `[PreLoad]` has a first cell (without one the game plays no
@@ -42,6 +64,10 @@
 
 ### Fixed
 
+- **PayFine and PayFineThief take no gold and leave the bounty** (`73_wg_scripts.js`, `cs-ghidra/r52_dialogue.md` 7.2), as
+  in the game: they end every arrest and the fights with the player's side, and the guard's own result script clears the
+  bounty with `SetPCCrimeLevel 0`. The Preview used to clear the bounty in PayFine. Stolen goods are not tracked, so
+  PayFine confiscates nothing yet.
 - **A guard that reaches the player attacks, as the game does when the arrest dialogue is dismissed** (Static,
   2026-12-21; `73_wg_scripts.js`, `cs-ghidra/r48_guards.md`). The Preview's guard used to stand there waiting. Until Play
   has a dialogue window the dialogue counts as dismissed without a choice; the Scripts panel's **Resist arrest** acts on

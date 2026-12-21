@@ -17,7 +17,7 @@ distance (180, no zoom) and collision (`cs-ghidra/r52_followups.md` 6), reading 
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
 and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`); next is the page's player, the `PlayBink` hooks and the logo and intro at Play's start.
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
-**Dialogue window (P2), in progress:** the engine's game mode is in (`editDialoguePlay` with `state.game`); left: the window, topics known, result scripts, the guard's arrest from the data (`PayFine` confiscates and ends the arrest without clearing the bounty, `PayFineThief`, `GoToJail`; `cs-ghidra/r52_dialogue.md` 7), voice and lip sync.
+**Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Left: the services' windows (Barter, Persuasion and its temporary disposition dropped at Goodbye, Training, Travel, Spells, Spellmaking, Enchanting, Repair, Companion Share); the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest.md`) and a skill gain counting toward the level; macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
 
 ## The Editor beside the Construction Set
 
@@ -44,12 +44,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   guards' rule with its crime-pursuit branch, the bounty confront and the arrest walk as guards only, stepping away
   within 640 with the idle flag's writers and the package veto), the werewolf flee rules, the hunted actor's flee from
   the player and the pulse's situational buffs are in. Left: the crimes the Preview has no layer for (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's
-  transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them); the arrest dialogue's
-  window (Pay fine, Go to jail, Resist arrest: PLAY_PLAN's P2), until then counted as dismissed, so the guard attacks; the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
+  transformation, a harmful spell's own crime; `commitCrime` takes them once something drives them); the arrest outside Play
+  (no window there, so it counts as dismissed and the guard attacks); the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game asks is not read); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
   in the tes3 fork). Play from a save: a Morrowind save's place, stats, inventory and equipped items are in (untested on a
-  real save); left are the save's changed cells and references (moved, deleted, dead, containers' contents), the player's
-  race, class, level, factions and spells from an `.ess` (`PNAM` and `NPDT` not decoded in the fork), an OpenMW save's place
-  and equipped slots, and equipped armor and clothing on the player's body and armor rating (the page keeps their ids only). Not modeled: the look's same-cell
   gate for interiors.
 - **The CS's Object Window** (`cs-ghidra/r52_cs.md`, `r49_cs_compare.md` 4). For the Editor to do:
   - Leveled lists (r52 1): a Leveled Item list refuses NPCs, creatures, leveled creature lists, body parts, statics,

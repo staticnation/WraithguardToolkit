@@ -1,0 +1,121 @@
+/* Play's dialogue window (src/95_wg_play_talk.js, cs-ghidra/r52_dialogue.md): the greeting with its result run at once
+   (a journal notice, a topic added, links teaching their topics), the topic list the player knows, Choice and Goodbye,
+   ModDisposition held to 0..100, menu mode holding the world still, the guard's arrest ending in jail (the days, a skill a
+   day, the prison marker's door), PayFine keeping the bounty, voice lines picked with `voice`, and lip sync's level. */
+'use strict';
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async (t) => {
+  const dom = new JSDOM('<!doctype html><body><div id="vpwrap"></div></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://wg.test/' });
+  const w = dom.window, d = w.document;
+  const src = f => fs.readFileSync(path.join(__dirname, '..', '..', 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+  w.eval('var $=(s,r)=>(r||document).querySelector(s); function toast(){}');
+  w.eval(require('./harness').source('src/04_dom.js'));
+  w.eval(`var App={_scene:{origin:[0,0], centre:{kind:'int', name:'Seyda Neen, Census and Excise Office'}, cells:[{kind:'int', name:'Seyda Neen, Census and Excise Office', refs:[
+      {id:'fargoth', key:'f1', pos:[100,0,0], rot:[0,0,0], scale:1}, {id:'guard1', key:'g1', pos:[50,0,0], rot:[0,0,0], scale:1},
+      {id:'PrisonMarker', key:'pm', pos:[400,0,0], rot:[0,0,0], scale:1, door:{cell:'Seyda Neen, Prison', pos:[1,2,3], rot:[0,0,0]}}]}]},
+    R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}}};`);
+  w.eval(src('73_wg_scripts.js'));
+  w.eval(src('95_wg_play_talk.js'));
+  const S = w.WgScripts, T = w.WgTalk, J = JSON.stringify;
+  clearInterval(T._tick);
+  S.drawState = () => {}; S.drawLog = () => {};
+  for (const [id, tag] of [['fargoth', 'NPC_'], ['guard1', 'NPC_'], ['mudcrab', 'CREA']]) S.actorDefs.set(id, { tag, stats: [40, 10, 100, 2], rates: [30, 0, 0, 0] });
+  const P = S.actorOf({ player: true }, true);
+  Object.assign(P, { name: 'Ilen', race: 'Dark Elf', sex: 'm', level: 3, attr: [40, 50, 50, 50, 50, 50, 65, 50], hp: 40, max: [80, 50, 200] });
+  P.items.set('gold_001', 120);
+
+  const said = [], doors = [], asked = [];
+  w.WgPlay = { on: true, session: { started: true }, _ini: {}, say: m => said.push(m), goDoor: async door => { doors.push(door); return true; } };
+  w.WgAI = { dispOf: A => (A.disp != null ? +A.disp : 50), playerUnseen: () => false };
+  let answers = [];
+  w.WgEditor = { nativeLinks: async () => new Set(['editDialoguePlay']), ask: async (link, body) => { asked.push([link, body]); const a = answers.shift(); return typeof a === 'function' ? a(body) : a; } };
+  const ans = (line, extra) => Object.assign({ speaker: { id: 'fargoth', name: 'Fargoth', race: 'Wood Elf', creature: false }, topics: ['latest rumors', 'Background', 'Secret Place'], line,
+    disposition: 40, services: ['Barter'], gmst: { sGoodbye: 'Goodbye', sJournalEntry: 'Your journal has been updated.', iDaysinPrisonMod: 100, sNotifyMessage43: 'You spent %d days in prison.', sNotifyMessage44: 'Your %s skill decreased to %d.', sNotifyMessage39: 'Your %s skill increased to %d.', iVoiceHitOdds: 0 } }, extra || {});
+  const seg = (...parts) => parts.map(p => typeof p === 'string' ? { t: p } : p);
+
+  // ---- the greeting: its text, then its result; menu mode holds the world.
+  answers.push(ans({ topic: 'Greeting 5', id: 'g5', text: 'Hello %PCName. Heard the latest rumors?', segments: seg('Hello ', { t: '%PCName', macro: 'PCName' }, '. Heard the ', { t: 'latest rumors', topic: 'latest rumors' }, '?'),
+    script: 'Journal "MS_Test" 10\nAddTopic "Secret Place"' }));
+  const ok = await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
+  t.ok(ok && T.open && S.menuOpen() && T.holds(), 'the window is up: MenuMode, the world held');
+  const req = asked[0][1];
+  t.ok(req.speaker === 'fargoth' && req.topic === '' && req.cell === 'Seyda Neen, Census and Excise Office' && req.state.pcSex === 'Male' && req.state.pcLevel === 3, 'the greeting asked with the cell and the player: ' + J(req).slice(0, 200));
+  t.ok(req.state.game.values.pchealthpercent === 50 && req.state.game.values.pcpersonality === 65 && req.state.game.gold === 120 && req.state.game.personality === 65 && req.state.game.values.talkedtopc === 0, 'the game\'s answers: ' + J(req.state.game).slice(0, 200));
+  t.ok(S.state.journal.get('ms_test') === 10 && T.known().has('secret place') && T.known().has('latest rumors'), 'the result ran (Journal, AddTopic) and the link taught its topic');
+  const box = d.getElementById('wgTalk');
+  t.ok(box && /Hello Ilen\. Heard the latest rumors\?/.test(box.querySelector('.tx').textContent), 'the text with %PCName filled: ' + (box && box.querySelector('.tx').textContent));
+  t.ok(/Your journal has been updated/.test(box.textContent), 'the journal notice under the response');
+  const topicsShown = [...box.querySelectorAll('.tp [data-tt]')].map(a => a.textContent);
+  t.ok(J(topicsShown) === '["latest rumors","Secret Place"]', 'only topics the player knows, sorted: ' + J(topicsShown));
+  t.ok(J([...box.querySelectorAll('.tp [data-ts]')].map(a => a.dataset.ts)) === '["Persuasion","Barter"]', 'Persuasion, then the services');
+  t.ok(S.actors.get('f1')._talked === true, 'the greeting sets Talked To PC');
+  t.ok(J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)) === '["apple","Écho","Edge","Zebra"]', 'case ignored, accents beside their letter: ' + J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)));
+
+  // ---- a topic with Choice: topics are ignored while choices are up; a choice asks the same topic again.
+  answers.push(ans({ topic: 'latest rumors', id: 'r1', text: 'Want to hear it?', segments: seg('Want to hear it?'), script: 'Choice "Yes" 1 "No" 2' }));
+  await T.topic('latest rumors');
+  t.ok(J(T.choices.map(c => c.label)) === '["Yes","No"]' && T.choiceTopic === 'latest rumors', 'the choices are up for their topic');
+  const n0 = asked.length;
+  await T.topic('Secret Place');
+  t.ok(asked.length === n0, 'a topic click while choices are up is ignored');
+  t.ok(T.goodbye() === false && T.open, 'Goodbye does nothing while choices are unanswered');
+  answers.push(ans({ topic: 'latest rumors', id: 'r1y', text: 'They say...', segments: seg('They say...'), script: 'ModDisposition 80\nGoodbye' }), ans(null, { disposition: 100 }));
+  await T.choose(1);
+  const ch = asked[asked.length - 2][1];
+  t.ok(ch.topic === 'latest rumors' && ch.choice === 1, 'the choice asks its topic with its number: ' + J([ch.topic, ch.choice]));
+  const F = S.actors.get('f1');
+  t.ok(T.who.disposition === 100 && F.disp === 50 + 60, 'ModDisposition: the computed 40 held to 100, the byte moved by 60: ' + T.who.disposition + ' / ' + F.disp);
+  t.ok(T.choices.length === 1 && T.choices[0].bye, 'Goodbye leaves one choice that closes');
+  await T.choose(1);
+  t.ok(!T.open && !S.menuOpen() && box.hidden, 'its click closes the window');
+
+  // ---- the arrest: the guard's greeting, Jail, the sentence once the window is closed.
+  S.state.pcBounty = 250;
+  const G = S.actorOf({ key: 'g1', id: 'guard1' }, true); G._arrest = true;
+  answers.push(ans({ topic: 'Greeting 1', id: 'ga', text: 'Stop right there!', segments: seg('Stop right there!'), script: 'Choice "Pay" 1 "Jail" 2' }, { speaker: { id: 'guard1', name: 'Guard' } }));
+  await T.talkTo({ key: 'g1', id: 'guard1' }, { arrest: true });
+  t.ok(T.open && asked[asked.length - 1][1].state.game.bounty === 250, 'the guard greets; the bounty goes with the question');
+  answers.push(ans({ topic: 'Greeting 1', id: 'gj', text: '', segments: [], script: 'GoToJail' }, { speaker: { id: 'guard1', name: 'Guard' } }));
+  await T.choose(2);
+  t.ok(S.bounty() === 0 && !G._arrest && T._jail === 250, 'GoToJail: bounty 0, the arrest over, the sentence waiting for the window to close');
+  const day0 = S.state.day;
+  T.goodbye();
+  await new Promise(r => setTimeout(r, 5));
+  t.ok(doors.length === 1 && doors[0].cell === 'Seyda Neen, Prison', 'to the nearest prison marker\'s door: ' + J(doors));
+  t.ok(S.state.day === day0 + 2, 'two days pass (250 / 100): ' + day0 + ' -> ' + S.state.day);
+  const msg = d.getElementById('wgTalkMsg');
+  t.ok(msg && !msg.hidden && /You spent 2 days in prison\./.test(msg.textContent) && T.holds(), 'the message, the world held until OK: ' + (msg && msg.textContent));
+  msg.querySelector('#wgTalkOk').onclick();
+  t.ok(!T.holds(), 'OK lets the world go');
+
+  // The sentence's rule: one skill a day, Security and Sneak up, the rest down.
+  let k = 0; const seq = [18 / 27 + 0.001, 0, 19 / 27 + 0.001];
+  const plan = T.sentence(320, 100, null, () => seq[k++ % 3]);
+  t.ok(plan.days === 3 && plan.skills[18] === 31 && plan.skills[0] === 29 && plan.skills[19] === 31, 'a skill a day: ' + J(plan.changes));
+  t.ok(T.sentence(50, 100).days === 1, 'at least one day');
+  t.ok(J(T.addDays(30, 0, 427, 3)) === J({ day: 2, month: 1, year: 427 }) && J(T.addDays(31, 11, 427, 1)) === J({ day: 1, month: 0, year: 428 }), 'the calendar rolls over');
+
+  // ---- PayFine: the arrest and the fights end, the bounty stays (the script's SetPCCrimeLevel clears it).
+  S.state.pcBounty = 90; G._arrest = true; G.enemies = [{ player: true }];
+  S.call(S.parse('begin x\nPayFine\nend').body[0], { run: { script: 'x', locals: new Map() }, self: null });
+  t.ok(S.bounty() === 90 && !G._arrest && !G.enemies.length, 'PayFine keeps the bounty and ends the arrest and the fight');
+
+  // ---- voice lines: one pick with `voice`, the result run, refused when it cannot speak.
+  answers.push(ans({ topic: 'Hello', id: 'h1', text: 'Hm.', script: 'set talked to 1', sound: 'Vo\\w\\m\\Hlo_WM001.mp3' }));
+  const r = await T.voiceLine(F, 'hello');
+  const vq = asked[asked.length - 1][1];
+  t.ok(vq.voice === true && vq.topic === 'Hello' && r && r.file === 'Vo\\w\\m\\Hlo_WM001.mp3' && r.info.id === 'h1', 'the Hello line, asked as a voice: ' + J(r));
+  F.fp = -1;
+  t.ok(await T.voiceLine(F, 'hello') === null, 'no line from one too tired');
+  F.fp = 100;
+  t.ok(T.odds('iVoiceHitOdds', () => 0) === false && T.odds('nothing') === false, 'odds of 0 never speak');
+
+  // ---- lip sync's level: the peak per 1152-sample frame, |peak| / 32768; a WAV 0.5; past the end -1.
+  const ch2 = new Float32Array(2304); ch2[10] = -0.5; ch2[1500] = 0.25;
+  const pk = T.peaks(ch2);
+  t.ok(J(pk) === '[16384,8192]', 'a peak per frame: ' + J(pk));
+  t.ok(T.level({ peaks: pk, rate: 1152, dur: 2 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 1.5) === 0.25 && T.level({ peaks: null, dur: 1, rate: 1 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 3) === -1, 'the level at a time');
+};

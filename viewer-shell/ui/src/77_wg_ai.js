@@ -926,6 +926,8 @@ const WgAI={
   /** The line of a Voice topic (`hello`, `attack`) for an actor, as `helloLine` describes. A creature (Code Patch fix 119)
    *  is matched by its id alone: the NPC filters have nothing to read on it. */
   async voiceLine(A, name){
+    // Play: the game's own pick, every condition answered (95_wg_play_talk.js, r52 4).
+    if(typeof WgTalk==='object' && WgTalk.canTalk()) return WgTalk.voiceLine(A, name);
     const E=typeof WgEditor==='object'? WgEditor : null;
     if(!E || !E.canEdit || !E.canEdit()) return {missing:'the Editor open on an OpenMW setup (the Preview reads dialogue through its links)'};
     const sig=typeof GameData==='object'? String(GameData.sig) : '';
@@ -977,6 +979,8 @@ const WgAI={
     if(creature && !patched) return null;
     if(A.tag!=='NPC_' && !creature) return null;
     if(why==='swing'){ const T=target && S.actorOf(target, true); if(T && T.tag==='CREA') return null; }
+    // Play: each swing at a non-creature speaks with iVoiceAttackOdds percent (r52 4); entering a fight always.
+    if(why==='swing' && typeof WgTalk==='object' && WgTalk.canTalk() && !WgTalk.odds('iVoiceAttackOdds')) return null;
     if(S.soundOn && A.t && S.soundOn(A.t, '\x23say')) return null;
     A._helloBusy=true;
     try{

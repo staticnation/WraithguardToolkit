@@ -351,9 +351,12 @@ swing time and the sounds ids; the activate distance.
 ### P2: Activation and the dialogue window
 
 Status (2026-12-21): in: the shared engine's game mode (`editDialoguePlay` with `state.game`, `editcore`
-`dialogue_game.rs`). Next: the window (`cs-ghidra/r52_dialogue.md` 3), the result script run through `73_wg_scripts.js`,
-then the arrest (r52 7: no menu of its own; the guard's greeting is data with `Choice`, and `PayFine`, `PayFineThief`,
-`GoToJail` and `Goodbye` do the work), then voice and lip sync.
+`dialogue_game.rs`); the window (`95_wg_play_talk.js`, `WgTalk`: Activate on an actor, ForceGreeting, the arrest; the
+greeting, topics the player knows, links that teach, Choice, Goodbye, the disposition bar, the services listed); result
+scripts through `73_wg_scripts.js` with the speaker's locals; the arrest from the data and jail; voice lines (Hello,
+Idle, Hit, Attack, Flee) through `editDialoguePlay`'s `voice`; the lip sync level. Next: the services' windows, the
+journal menu, the head's talk keys for lip sync. The Editor's In game tab keeps its own call (`52_wg_dialogue_views.js`);
+both ask the same engine.
 
 Deliverables:
 

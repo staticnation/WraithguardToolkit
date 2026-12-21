@@ -1,0 +1,644 @@
+/* =====================================================================================
+   Wraithguard: Play's dialogue window, result scripts, the arrest and voice lines
+   (PLAY_PLAN.md P2; the game's rules in cs-ghidra/r52_dialogue.md).
+
+   - Talking: Activate on an NPC or creature (or ForceGreeting, or a guard's arrest) opens the game's
+     dialogue window (`MACT::greeting` 0x529260): refused for a dead, knocked down or out speaker, or
+     one with fatigue below 0. Menu mode: the world holds still (73_wg_scripts.js `frame`), scripts run
+     with MenuMode on.
+   - The pick is the engine's own (`editDialoguePlay` with `state.game`, editcore dialogue_game.rs):
+     every condition answered from the running game, the disposition as the game computes it, the
+     fine's globals for a guard. The window shows the greeting, then each topic clicked under its name,
+     the text's links (a link shown teaches its topic), Choice lines in the answer colors, Goodbye.
+   - The result script runs at once after its text, through the Preview's interpreter, with the
+     speaker as its reference and the speaker's own locals (`DialogueInfo::runScript` 0x4b1e40).
+     Choice, Goodbye, ModDisposition and SetDisposition are answered here (73_wg_scripts.js `call`).
+   - The arrest (r52 7): no menu of its own. The guard greets with the ordinary greeting; the data's
+     Choice lines and PayFine, PayFineThief, GoToJail and Goodbye do the rest. The jail sentence runs
+     once the window has closed (`goToJail` 0x56b5d0, `crimePrisonTime` 0x56a620).
+   - Voice (`MACT::sayDialogueVoice` 0x528f80, r52 4): Hello, Idle, Hit, Attack and Flee lines picked by
+     the engine with the disposition tested; refused when the speaker is knocked down or out, its
+     fatigue is below 0 or a sound already plays on it; a line with a result runs it; subtitles when
+     Morrowind.ini says so. Lip sync's level (r52 5) is worked out; the head's talk keys are not sent
+     by the engine yet, so the mouth does not move.
+
+   Facts come from the game's binary notes; words on screen are the install's own GMSTs, read at run
+   time and never shipped. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
+   ===================================================================================== */
+const WgTalk={
+  open:false,            // the window is up (MenuMode; the world holds still)
+  who:null,              // {t, A, id, tag, name, creature, services, disposition, speaker}
+  log:[],                // [{head, segs, notice, error}]: what the window has said, oldest first
+  choices:null,          // [{label, n, bye}] on screen: the last result's Choice (or Goodbye)
+  choiceTopic:'',        // the topic those choices belong to
+  topics:[],             // the topics the speaker answers (the engine's list)
+  gm:{},                 // the window's words (the install's GMSTs, from the engine's answer)
+  _el:null, _busy:false, _jail:null, _inResult:false, _arrest:false,
+
+  /** The commands 73_wg_scripts.js hands here. */
+  CMDS:{choice:1, goodbye:1, moddisposition:1, setdisposition:1},
+  /** The window's colors when the install's cannot be read: the stock Morrowind.ini's [FontColor]. */
+  COLORS:{normal:[202,165,96], normal_over:[223,201,159], header:[223,201,159], link:[112,126,207], link_over:[143,155,218],
+    answer:[150,50,30], answer_over:[223,201,159], notify:[223,201,159], health:[200,60,30], disabled:[179,168,135]},
+  /** The 27 skills in the game's order, their GMST names (the jail's message). */
+  SKILLS:['Block','Armorer','Mediumarmor','Heavyarmor','Bluntweapon','Longblade','Axe','Spear','Athletics','Enchant','Destruction','Alteration',
+    'Illusion','Conjuration','Mysticism','Restoration','Alchemy','Unarmored','Security','Sneak','Acrobatics','Lightarmor','Shortblade',
+    'Marksman','Mercantile','Speechcraft','Handtohand'],
+  /** The dialogue function names (lower case) for the player's skills, in the same order. */
+  PC_SKILLS:['pcblock','pcarmorer','pcmediumarmor','pcheavyarmor','pcbluntweapon','pclongblade','pcaxe','pcspear','pcathletics','pcenchant',
+    'pcdestruction','pcalteration','pcillusion','pcconjuration','pcmysticism','pcrestoration','pcalchemy','pcunarmored','pcsecurity','pcsneak',
+    'pcacrobatics','pclightarmor','pcshortblade','pcmarksman','pcmercantile','pcspeechcraft','pchandtohand'],
+  PC_ATTRS:['pcstrength','pcintelligence','pcwillpower','pcagility','pcspeed','pcendurance','pcpersonality','pcluck'],
+  /** The days of each month (the game's calendar), for the days a sentence passes. */
+  MONTH_DAYS:[31,28,31,30,31,30,31,31,30,31,30,31],
+  /** The voice topics (r52 4), by the names the AI asks for. */
+  VOICES:{hello:'Hello', idle:'Idle', intruder:'Intruder', thief:'Thief', hit:'Hit', attack:'Attack', flee:'Flee'},
+
+  /* ---- what the rest of the page asks ---------------------------------------------------- */
+
+  /** The world holds still: a conversation (or the jail's message) is up. */
+  holds(){ return this.open; },
+  /** Play is on, so its window takes the dialogue (the engine's links are checked when it opens). */
+  canTalk(){ return typeof WgPlay==='object' && WgPlay.on && typeof WgEditor==='object' && typeof WgEditor.ask==='function'; },
+  /** Whether the player knows every topic (a switch on the window, not the game's rule). */
+  allTopics(){ try{ return localStorage.getItem('wgTalkAllTopics')==='1'; }catch(_){ return false; } },
+
+  /* ---- the player's topics (player +0x674): learned from links shown, AddTopic and a save -- */
+
+  known(){
+    if(!this._known){ let a=[]; try{ a=JSON.parse(localStorage.getItem('wgPlayTopics')||'[]'); }catch(_){} this._known=new Set((a||[]).map(x=>String(x).toLowerCase())); }
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(S && S.topics) for(const k of S.topics) this._known.add(String(k).toLowerCase());
+    return this._known;
+  },
+  learn(name){
+    const k=String(name||'').toLowerCase(); if(!k) return false;
+    const K=this.known(); if(K.has(k)) return false;
+    K.add(k);
+    try{ localStorage.setItem('wgPlayTopics', JSON.stringify([...K])); }catch(_){}
+    return true;
+  },
+  /** The topics the left pane lists: those the speaker answers that the player knows, sorted by name with case ignored and
+   *  accented letters beside their base letter (`dialogueAddTopic` 0x56a470). */
+  listed(answers, all){
+    const K=this.known();
+    return (answers||[]).filter(t=>all || K.has(String(t).toLowerCase())).slice().sort((a, b)=>String(a).localeCompare(String(b), 'en', {sensitivity:'base'}) || (a<b? -1 : a>b? 1 : 0));
+  },
+
+  /* ---- the game state the engine's pick reads ------------------------------------------ */
+
+  player(){ const S=typeof WgScripts==='object'? WgScripts : null; return S && S.actors? S.actors.get('player')||null : null; },
+  /** The player's 27 skills: the start form's three, the rest at its 30 until something changes them (the jail). */
+  pcSkills(P){
+    if(!P) return this.SKILLS.map(()=>30);
+    if(!Array.isArray(P.pcSkills)){
+      const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : {};
+      P.pcSkills=this.SKILLS.map(()=>30);
+      if(w.athletics!=null) P.pcSkills[8]=+w.athletics||0;
+      if(w.sneak!=null) P.pcSkills[19]=+w.sneak||0;
+      if(w.acrobatics!=null) P.pcSkills[20]=+w.acrobatics||0;
+    }
+    return P.pcSkills;
+  },
+  gold(P){ return P && P.items? (P.items.get('gold_001')||0) : 0; },
+  /** The `state` of an `editDialoguePlay` request in Play: the player, the shared game state and `game`, the running game's
+   *  answers to the function conditions (r52 1.2). */
+  stateFor(who){
+    const S=typeof WgScripts==='object'? WgScripts : null, P=this.player(), W=typeof WgAI==='object'? WgAI : null;
+    const A=who && who.A, values={};
+    if(P){
+      const max=P.max||[], pct=(c, m)=>m>0? c/m*100 : 0;
+      values.pchealthpercent=pct(+P.hp||0, +max[0]||0); values.pchealth=+P.hp||0; values.pcmagicka=+P.mp||0; values.pcfatigue=+P.fp||0;
+      (P.attr||[]).forEach((v, i)=>{ if(this.PC_ATTRS[i]) values[this.PC_ATTRS[i]]=+v||0; });
+      this.pcSkills(P).forEach((v, i)=>{ values[this.PC_SKILLS[i]]=v; });
+      values.pcgold=this.gold(P);
+    }
+    const bounty=S && S.bounty? S.bounty() : 0;
+    values.pccrimelevel=bounty;
+    values.detected=W && W.playerUnseen && W.playerUnseen()? 0 : 1;
+    if(A){
+      const max=A.max||[];
+      values.healthpercent=+max[0]>0? (+A.hp||0)/+max[0]*100 : 0;
+      values.level=+A.level||0;
+      values.talkedtopc=A._talked? 1 : 0;
+      values.attacked=A.attacked? 1 : 0;
+      ['hello','fight','flee','alarm'].forEach((k, i)=>{ values[k]=(A.rates && +A.rates[i])||0; });
+    }
+    const dead={}; if(S && S.deadCount) for(const [k, n] of S.deadCount) dead[k]=n;
+    const items={}; if(P && P.items) for(const [k, n] of P.items) items[k]=n;
+    const locals={}; if(who && who.inst && who.inst.locals) for(const [n, l] of who.inst.locals) locals[n]=l.v;
+    const game={values, dead, personality:P && P.attr? +P.attr[6]||0 : 50, bounty, gold:this.gold(P), diseased:false, weaponDrawn:false};
+    const base=A && W && W.dispOf? W.dispOf(A) : null;
+    if(base!=null) game.baseDisposition=base;
+    const st=S? S.state : null;
+    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:'', pcRank:null, pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
+      globals:st? Object.fromEntries([...st.globals].map(([k, g])=>[k, g.v])) : {}, journal:st? Object.fromEntries(st.journal) : {}, items, factions:{}, locals, game};
+  },
+  /** The cell the player is in, by name (the conditions' Cell and NotCell). */
+  cellName(){
+    const sc=(typeof App==='object' && App._scene)||{}, c=sc.centre||(sc.cells||[])[0];
+    return c? String(c.name||'') : '';
+  },
+  /** One question to the engine: a topic (empty: the greeting), a choice, or a voice line. */
+  async ask(who, topic, choice, voice){
+    const E=WgEditor;
+    if(E.nativeLinks) await E.nativeLinks();
+    const body={speaker:who.id, topic:topic||'', choice:choice|0, cell:this.cellName(), disposition:50, strict:false, state:this.stateFor(who)};
+    if(voice) body.voice=true;
+    const r=await E.ask('editDialoguePlay', body);
+    if(r && r.gmst) Object.assign(this.gm, r.gmst);
+    return r;
+  },
+  word(id, dflt){ const v=this.gm[id]; return v!=null && String(v).trim()? String(v) : dflt; },
+
+  /* ---- the speaker ------------------------------------------------------------------------ */
+
+  /** A scene object (a pick's `obj`, or a script's target) as the one spoken to, or null when it is no actor. */
+  speakerOf(o){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !o) return null;
+    const key=o.refKey||o.key, id=String(o.id||'').toLowerCase(); if(!key || !id) return null;
+    const inst=S.inst && S.inst.get(key);
+    const t=inst || (o.key && o.id? o : {key, id, ref:S.refByKey? S.refByKey(key) : null});
+    if(!S.isActorRef(t)) return null;
+    const A=S.actorOf(t, true); if(!A) return null;
+    return {t, A, id, tag:A.tag, inst:inst||null, creature:A.tag==='CREA', name:id, services:[], disposition:null};
+  },
+  /** Why the game would not greet now (`MACT::greeting` refuses), or ''. */
+  refusal(A){
+    if(!A) return 'no one';
+    if(A.dead || A.dying) return 'dead';
+    if(A.out) return 'knocked out';
+    if(+A.down>0) return 'knocked down';
+    if((+A.fp||0)<0) return 'too tired';
+    return '';
+  },
+  /** The crosshair's name for an actor (the tooltip). */
+  tipFor(o){
+    const who=this.speakerOf(o); if(!who) return null;
+    const def=typeof WgScripts==='object' && WgScripts.actorDefs? WgScripts.actorDefs.get(who.id) : null;
+    return [(def && def.name) || (this._names && this._names.get(who.id)) || who.id];
+  },
+  /** The Activate key on an object: an actor is spoken to. */
+  activate(o){
+    if(this.open || this._busy) return false;
+    const who=this.speakerOf(o); if(!who) return false;
+    const why=this.refusal(who.A);
+    if(why){ if(typeof WgPlay==='object') WgPlay.say(why==='dead'? 'Looting comes later in Play' : (who.id+' cannot talk now ('+why+')')); return true; }
+    this.talkTo(who.t, {});
+    return true;
+  },
+
+  /* ---- the conversation ------------------------------------------------------------------- */
+
+  /** Opens the window with `t`'s greeting (`greeting` 0x529260): Greeting 0 to 9, the first that passes, its text, then its result.
+   *  `opt.arrest`: a guard reaching the player. */
+  async talkTo(t, opt){
+    if(this.open || this._busy) return false;
+    const who=this.speakerOf(t);
+    if(!who) return false;
+    if(this.refusal(who.A)) return false;
+    this._busy=true;
+    this._arrest=!!(opt && opt.arrest);
+    this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
+    this.open=true;
+    this.draw();
+    try{
+      const r=await this.ask(who, '', 0);
+      this.take(r);
+      if(r && r.line) this.say(r.line, '');
+      who.A._talked=true;
+    }catch(e){
+      this.log.push({error:String(e && e.message || e).replace(/^Wraithguard answered 400:\s*/, '')});
+      this.draw();
+      if(this._arrest){ this.close(); return false; }
+    }finally{ this._busy=false; }
+    this.draw();
+    return true;
+  },
+  /** An answer's speaker, topics, disposition and services into the window's state. */
+  take(r){
+    if(!r || !this.who) return;
+    const w=this.who, sp=r.speaker||{};
+    w.name=sp.name||w.id; w.speaker=sp;
+    if(sp.creature!=null) w.creature=!!sp.creature;
+    if(r.disposition!=null) w.disposition=+r.disposition;
+    if(Array.isArray(r.services)) w.services=r.services.slice();
+    this.topics=Array.isArray(r.topics)? r.topics.slice() : [];
+    (this._names=this._names||new Map()).set(w.id, w.name);
+  },
+  /** A response said: its text (links teach their topics) under `head`, then its result script. */
+  say(line, head){
+    const text=String(line.text||'');
+    const segs=(line.segments||[]).map(s=>s.macro? {t:this.macro(s.macro, s.t)} : s);
+    if(text.trim() || segs.length) this.log.push({head, segs});
+    for(const s of segs) if(s.topic) this.learn(s.topic);
+    this.draw();
+    const before=new Map((typeof WgScripts==='object' && WgScripts.state)? WgScripts.state.journal : []);
+    this._lineTopic=line.topic||'';
+    this.runResult(line.script, this.who, line.id);
+    // A quest's index raised by the result: the notice line under the response (`sJournalEntry`, r52 3).
+    const J=typeof WgScripts==='object' && WgScripts.state? WgScripts.state.journal : null;
+    if(J && [...J].some(([q, i])=>i>(before.get(q)||0))) this.log.push({notice:this.word('sJournalEntry', 'Your journal has been updated.')});
+    this.draw();
+  },
+  /** A text macro (%PCName, %Name, ...) filled in as the game would, from what Play knows; one it cannot fill stays as written. */
+  macro(name, raw){
+    const k=String(name||'').toLowerCase(), P=this.player(), sp=(this.who && this.who.speaker)||{};
+    const v={pcname:P && P.name, pcrace:P && P.race, pcclass:P && P.cls, name:sp.name, race:sp.race, class:sp.class, faction:sp.faction, cell:this.cellName()}[k];
+    return v? String(v) : raw;
+  },
+  /** A topic clicked (`game_clickDialogueTopic` 0x5c0960): ignored while choices are on screen; the pick, else Info Refusal; a
+   *  response with text is said under the topic's name, then the topic list is made again. */
+  async topic(name){
+    if(!this.open || this._busy || (this.choices && this.choices.length)) return false;
+    this._busy=true;
+    try{
+      const r=await this.ask(this.who, name, 0);
+      this.take(r);
+      const line=r && r.line;
+      if(line && String(line.text||'').trim()){ this.say(line, name); if(String(line.script||'').trim()) await this.refresh(); }
+    }catch(e){ this.log.push({error:String(e && e.message || e)}); }
+    finally{ this._busy=false; this.draw(); }
+    return true;
+  },
+  /** A choice clicked (0x5bff00): the choices go, the same topic is picked again with that number, said and run. Goodbye (the
+   *  command, or a Choice reading sGoodbye with 1) closes the window instead. */
+  async choose(n){
+    const c=(this.choices||[]).find(x=>x.n===n);
+    if(!this.open || this._busy || !c) return false;
+    this.choices=null;
+    if(c.bye){ this.close(); return true; }
+    this._busy=true;
+    try{
+      const r=await this.ask(this.who, this.choiceTopic, n);
+      this.take(r);
+      if(r && r.line){ this.say(r.line, ''); if(String(r.line.script||'').trim()) await this.refresh(); }
+    }catch(e){ this.log.push({error:String(e && e.message || e)}); }
+    finally{ this._busy=false; this.draw(); }
+    return true;
+  },
+  /** The topic list made again after a result ran (it may have set what their responses test), and the disposition. */
+  async refresh(){
+    if(!this.open || !this.who) return;
+    try{ const r=await this.ask(this.who, '', 0); const line=r && r.line; this.take(r); void line; }catch(_){ }
+  },
+  /** The window's Goodbye button: nothing while other choices are unanswered. */
+  goodbye(){
+    if(!this.open) return false;
+    if(this.choices && this.choices.some(c=>!c.bye)) return false;
+    this.close(); return true;
+  },
+  /** The window closed: the world goes on; a jail sentence given in it runs now. */
+  close(quiet){
+    if(!this.open && !this._el) return;
+    this.open=false; this.choices=null; this._busy=false;
+    if(this._el) this._el.hidden=true;
+    const b=this._jail; this._jail=null;
+    if(b!=null && !quiet) this.serve(b);
+  },
+
+  /* ---- result scripts --------------------------------------------------------------------- */
+
+  /** A response's result, compiled from its source and run at once, with the speaker as its reference and the speaker's script
+   *  locals (`DialogueInfo::runScript` 0x4b1e40). */
+  runResult(src, who, id){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(!S || !src || !String(src).trim() || !who) return false;
+    const name='(dialogue '+(id||who.id)+')';
+    const sc=S.parse(String(src));
+    const run={script:name, locals:(who.inst && who.inst.locals) || new Map()};
+    const ctx={run, self:who.inst || who.t, sc, steps:0, line:0, dialogue:true};
+    this._inResult=true;
+    try{ S.block(sc.body, ctx); }
+    catch(e){ if(e!==S.RETURN) S.say(name, 'error', String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : '')); }
+    finally{ this._inResult=false; }
+    return true;
+  },
+  /** Choice, Goodbye, ModDisposition, SetDisposition (73_wg_scripts.js `call` asks): true when answered here. */
+  command(fn, a, t, ctx, did){
+    const S=WgScripts;
+    if(fn==='choice' || fn==='goodbye'){
+      if(!ctx || !ctx.dialogue || !this.open) return false;
+      const bye=this.word('sGoodbye', 'Goodbye');
+      if(fn==='goodbye') this.choices=[{label:bye, n:1, bye:true}];
+      else{
+        const out=[];
+        for(let i=0; i+1<a.length; i+=2){ const label=String(a[i]), n=+a[i+1]|0; out.push({label, n, bye:label===bye && n===1}); }
+        this.choices=out;
+      }
+      this.choiceTopic=this.choiceTopicOf();
+      if(did) did(fn==='goodbye'? 'Goodbye' : 'Choice '+this.choices.map(c=>c.label).join(' | '));
+      this.draw();
+      return true;
+    }
+    if(fn==='moddisposition' || fn==='setdisposition'){
+      const A=S.actorOnly(t); if(!A || A.tag!=='NPC_') return true;
+      const W=typeof WgAI==='object'? WgAI : null, n=Math.trunc(S.num(a[0]));
+      const byte=(W && W.dispOf(A)!=null)? W.dispOf(A) : 50;
+      if(fn==='setdisposition') A.disp=Math.max(0, Math.min(100, n));
+      else{
+        // The byte moves by n, held so that the computed disposition stays within 0..100 (`modDisposition` 0x4d5d20).
+        const here=this.who && this.who.A===A && this.who.disposition!=null? this.who.disposition : byte;
+        const to=Math.max(0, Math.min(100, here+n));
+        A.disp=byte+(to-here);
+        if(this.who && this.who.A===A) this.who.disposition=to;
+      }
+      if(did) did((fn==='moddisposition'? 'ModDisposition ' : 'SetDisposition ')+n);
+      this.draw();
+      return true;
+    }
+    return false;
+  },
+  /** The topic a result's Choice belongs to: the response's own (a greeting's is its Greeting N). */
+  choiceTopicOf(){ return this._lineTopic||''; },
+
+  /* ---- the arrest's jail (r52 7.3) --------------------------------------------------------- */
+
+  /** GoToJail with `bounty`: the sentence, run once the window has closed (73_wg_scripts.js has already cleared the bounty). */
+  jail(bounty){
+    if(this.open) this._jail=bounty;
+    else this.serve(bounty);
+  },
+  /** The plan of a sentence: the days (bounty / iDaysinPrisonMod, at least 1) and the skill each day changes (one of the 27,
+   *  uniformly: Security or Sneak up 1, any other down 1). `rand` in [0, 1). Pure. */
+  sentence(bounty, mod, skills, rand){
+    const days=Math.max(1, Math.floor((+bounty||0)/Math.max(1, +mod||100)));
+    const now=(skills||this.SKILLS.map(()=>30)).slice(), changes=[];
+    const r=rand||Math.random;
+    for(let d=0; d<days; d++){
+      const i=Math.min(26, Math.floor(r()*27));
+      const up=i===18 || i===19;
+      if(!up && now[i]<=0) continue;
+      now[i]+=up? 1 : -1;
+      changes.push({skill:i, up, to:now[i]});
+    }
+    return {days, skills:now, changes};
+  },
+  /** `printf` for the game's messages: %s and %d (and %i) in order. */
+  fmt(t, ...args){ let k=0; return String(t).replace(/%[sdi]/g, ()=>String(args[k++]==null? '' : args[k-1])); },
+  /** A date `days` later on the game's calendar: {day, month, year}. */
+  addDays(day, month, year, days){
+    let d=+day||1, m=+month||0, y=+year||427, n=Math.max(0, days|0);
+    while(n>0){ const len=this.MONTH_DAYS[((m%12)+12)%12]; if(d+n<=len){ d+=n; n=0; } else { n-=len-d+1; d=1; m++; if(m>11){ m=0; y++; } } }
+    return {day:d, month:m, year:y};
+  },
+  /** Serves a sentence: the prison marker's door, days of the clock, the other actors restored, a skill a day, the message. */
+  async serve(bounty){
+    const S=typeof WgScripts==='object'? WgScripts : null, P=this.player();
+    const mod=+this.gm.iDaysinPrisonMod>0? +this.gm.iDaysinPrisonMod : 100;
+    const plan=this.sentence(bounty, mod, this.pcSkills(P));
+    if(P) P.pcSkills=plan.skills;
+    const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : null;
+    if(w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
+    if(S){
+      const st=S.state, d=this.addDays(st.day, st.month, st.year, plan.days);
+      st.day=d.day; st.month=d.month; st.year=d.year;
+      // Other actors' health, magicka and fatigue back (r52 7.3; Stunted Magicka is not read here).
+      for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.max){ A.hp=A.max[0]; A.mp=A.max[1]; A.fp=A.max[2]; }
+      if(S.drawState) S.drawState();
+    }
+    const where=this.prisonDoor();
+    if(where && typeof WgPlay==='object' && WgPlay.goDoor) await WgPlay.goDoor(where);
+    const lines=[this.fmt(plan.days===1? this.word('sNotifyMessage42', 'You have been in prison for 1 day.') : this.word('sNotifyMessage43', 'You have been in prison for %d days.'), plan.days)];
+    const last=new Map(); for(const c of plan.changes) last.set(c.skill, c);
+    for(const [i, c] of last){
+      const nm=this.word('sSkill'+this.SKILLS[i], this.SKILLS[i]);
+      lines.push(this.fmt(c.up? this.word('sNotifyMessage39', 'Your %s skill increased to %d.') : this.word('sNotifyMessage44', 'Your %s skill decreased to %d.'), nm, c.to));
+    }
+    if(!where) lines.push('(Play: no prison marker is in the cells loaded, so you stay where you are.)');
+    if(S) S.say('', 'do', 'GoToJail: '+plan.days+' day'+(plan.days===1? '' : 's')+' in prison');
+    this.message(lines);
+    return plan;
+  },
+  /** The nearest PrisonMarker of the loaded cells that leads somewhere: its door, or null (the game takes the nearest to the
+   *  player from the last exterior cell when indoors; only the loaded cells are searched here). */
+  prisonDoor(){
+    const S=typeof WgScripts==='object'? WgScripts : null, sc=typeof App==='object' && App._scene;
+    if(!S || !sc) return null;
+    const me=S.posOf({player:true});
+    let best=null, bd=Infinity;
+    for(const c of sc.cells||[]) for(const r of c.refs||[]){
+      if(!r || String(r.id||'').toLowerCase()!=='prisonmarker' || !r.door) continue;
+      const p=r.pos||[0,0,0], d=Math.hypot(p[0]-me[0], p[1]-me[1], p[2]-me[2]);
+      if(d<bd){ bd=d; best=r.door; }
+    }
+    return best;
+  },
+
+  /* ---- voice lines (r52 4) ------------------------------------------------------------------- */
+
+  /** A roll at a GMST's percent odds (iVoiceAttackOdds, iVoiceHitOdds): 0 when the load order has not been read for it. */
+  odds(id, rand){ const p=+this.gm[id]||0; return p>0 && (rand||Math.random)()*100<p; },
+  /** Whether `A` may speak now (the refusals of `sayDialogueVoice`): not knocked down or out, fatigue at 0 or more, nothing
+   *  playing on it. (Under water is not checked.) */
+  canVoice(A){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(!A || A.key==='player' || A.dead || A.out || +A.down>0 || (+A.fp||0)<0) return false;
+    if(S && S.soundOn && A.t && S.soundOn(A.t, '\x23say')) return false;
+    return true;
+  },
+  /** The line of a voice topic for `A` (77_wg_ai.js `voiceLine` asks in Play): {info:{id}, file, text}, null when none passes or it
+   *  may not speak, or {missing}. The line's result runs here; the caller plays the file. */
+  async voiceLine(A, name){
+    if(!this.canVoice(A)) return null;
+    const who=this.speakerOf(A.t); if(!who) return null;
+    let r;
+    try{ r=await this.ask(who, this.VOICES[String(name).toLowerCase()]||name, 0, true); }
+    catch(e){ return {missing:String(e && e.message || e)}; }
+    const line=r && r.line; if(!line) return null;
+    if(line.text && this.subtitles() && typeof WgPlay==='object') WgPlay.say(line.text, 4000);
+    this.runResult(line.script, who, line.id);
+    if(line.sound) this.lipLoad(A, line.sound);
+    return {info:{id:line.id}, file:String(line.sound||''), text:String(line.text||'')};
+  },
+  /** Says a voice topic now, at the actor (Hit, Flee, Idle: the triggers this page adds in Play). */
+  async speak(A, name){
+    if(!this.canTalk() || !this.canVoice(A) || A._helloBusy) return null;
+    A._helloBusy=true;
+    try{
+      const r=await this.voiceLine(A, name);
+      if(r && r.file && typeof WgScripts==='object'){ WgScripts.say(A.id, 'do', A.id+' says '+r.info.id+' ('+r.file+')'); WgScripts.voice(r.file, A.t); }
+      return r;
+    }catch(_){ return null; }
+    finally{ A._helloBusy=false; }
+  },
+  /** A damaging blow (73_wg_scripts.js `hurt`): Hit with iVoiceHitOdds percent, always on a death. */
+  onHurt(A, died){ if(this.canTalk() && A && A.key!=='player' && A.tag==='NPC_' && (died || this.odds('iVoiceHitOdds'))) this.speak(A, 'hit'); },
+  /** The first time it flees: Flee, once. */
+  onFlee(A){ if(this.canTalk() && A && !A._fleeVoiced){ A._fleeVoiced=true; this.speak(A, 'flee'); } },
+  /** One tick of Idle lines: an NPC (not the player) with Hello above 0 says one when rand() % 10000 < fVoiceIdleOdds x the
+   *  tick's seconds, within 3000 units and in sight of the player. */
+  idleTick(dt, rand){
+    const S=typeof WgScripts==='object'? WgScripts : null, odds=+this.gm.fVoiceIdleOdds||0;
+    if(!S || !this.canTalk() || this.open || !(odds>0)) return 0;
+    const r=rand||Math.random; let n=0;
+    for(const A of S.actors.values()){
+      if(A.key==='player' || A.tag!=='NPC_' || !((A.rates && +A.rates[0])>0) || A.combat || A._helloBusy) continue;
+      if(Math.floor(r()*32768)%10000>=odds*dt) continue;
+      if(S.dist(A.t, {player:true})>3000 || (S.los && !S.los(A.t, {player:true}))) continue;
+      this.speak(A, 'idle'); n++;
+    }
+    return n;
+  },
+  /** Morrowind.ini's [General] Subtitles. */
+  subtitles(){ return !!this._subs; },
+  async readIni(){
+    try{
+      const buf=typeof VFS==='object'? await VFS.read('Morrowind.ini') : null;
+      const text=buf? new TextDecoder('latin1').decode(buf) : '';
+      const m=/^\s*Subtitles\s*=\s*(\d+)/mi.exec(text); this._subs=!!(m && +m[1]);
+    }catch(_){ }
+  },
+
+  /* ---- lip sync's level (r52 5) ----------------------------------------------------------- */
+
+  /** One level per MP3 frame (1152 samples): the sample of largest magnitude, as 16-bit (`LoadSoundFile` 0x401db0). `ch`: a
+   *  Float32Array of the decoded voice. */
+  peaks(ch, frame){
+    const F=frame||1152, out=[];
+    for(let i=0; i<ch.length; i+=F){ let m=0; for(let j=i; j<Math.min(ch.length, i+F); j++){ const v=Math.abs(ch[j]); if(v>m) m=v; } out.push(Math.min(32767, Math.round(m*32768))); }
+    return out;
+  },
+  /** The head's level at `secs` into a voice: |peak| / 32768 for its frame; a WAV (no table) 0.5; past the end -1. */
+  level(lip, secs){
+    if(!lip) return -1;
+    if(secs<0 || secs>lip.dur) return -1;
+    if(!lip.peaks) return 0.5;
+    const f=Math.floor(secs*lip.rate/1152);
+    return f<lip.peaks.length? Math.max(0, Math.min(1, lip.peaks[f]/32768)) : -1;
+  },
+  /** The voice's level table, for the actor's head (kept by ref key; the renderer does not read it yet: the head's talk keys are
+   *  not sent). */
+  async lipLoad(A, file){
+    if(typeof WgSound!=='object' || !WgSound.playable || !A) return null;
+    try{
+      const buf=await WgSound.playable({file:String(file)});
+      const mp3=/\.mp3$/i.test(String(file));
+      const lip={t0:performance.now()/1000, dur:buf.duration, rate:buf.sampleRate, peaks:mp3? this.peaks(buf.getChannelData(0)) : null};
+      (this.lips=this.lips||new Map()).set(A.key, lip);
+      return lip;
+    }catch(_){ return null; }
+  },
+  /** The lip sync level of the actor at `key` now (-1 when it does not speak). */
+  lipLevel(key){ const l=this.lips && this.lips.get(key); return l? this.level(l, performance.now()/1000-l.t0) : -1; },
+
+  /* ---- the window ------------------------------------------------------------------------- */
+
+  colors(){ const ini=typeof WgPlay==='object' && WgPlay._ini? WgPlay._ini : {}; return Object.assign({}, this.COLORS, ini); },
+  css(c){ return 'rgb('+c.join(',')+')'; },
+  styles(){
+    if(typeof $==='function' && $('#wgTalkCss')) return;
+    const st=document.createElement('style'); st.id='wgTalkCss';
+    st.textContent=`
+#wgTalk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92%);height:min(480px,80%);z-index:60;display:flex;gap:8px;
+  padding:8px;box-sizing:border-box;background:rgba(0,0,0,.82);border:1px solid var(--wgt-normal);font-size:13px;pointer-events:auto}
+#wgTalk[hidden]{display:none}
+#wgTalk .tl{flex:1;display:flex;flex-direction:column;min-width:0}
+#wgTalk .tn{color:var(--wgt-header);text-align:center;padding:2px 0 6px;border-bottom:1px solid var(--wgt-normal)}
+#wgTalk .tx{flex:1;overflow:auto;padding:6px 4px;color:var(--wgt-normal);line-height:1.35}
+#wgTalk .tx .h{color:var(--wgt-header);margin-top:8px}
+#wgTalk .tx p{margin:2px 0}
+#wgTalk .tx .ln{color:var(--wgt-link);cursor:pointer}
+#wgTalk .tx .ln:hover{color:var(--wgt-link-over)}
+#wgTalk .tx .ch{display:block;color:var(--wgt-answer);cursor:pointer;margin:2px 0 2px 8px}
+#wgTalk .tx .ch:hover{color:var(--wgt-answer-over)}
+#wgTalk .tx .nt{color:var(--wgt-notify);font-style:italic}
+#wgTalk .tx .er{color:#e5534b}
+#wgTalk .tr{width:190px;display:flex;flex-direction:column;gap:4px}
+#wgTalk .dp{color:var(--wgt-normal);font-size:12px}
+#wgTalk .dp div{height:10px;border:1px solid var(--wgt-normal);background:#000;margin-top:2px}
+#wgTalk .dp i{display:block;height:100%;background:var(--wgt-health)}
+#wgTalk .tp{flex:1;overflow:auto;border:1px solid var(--wgt-normal);padding:4px}
+#wgTalk .tp a{display:block;color:var(--wgt-normal);cursor:pointer;padding:1px 2px}
+#wgTalk .tp a:hover{color:var(--wgt-normal-over)}
+#wgTalk .tp a.sv{color:var(--wgt-disabled)}
+#wgTalk .tp hr{border:0;border-top:1px solid var(--wgt-normal);margin:3px 0}
+#wgTalk .bt{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#wgTalk .bt label{color:var(--wgt-disabled);font-size:11px}
+#wgTalk button{background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal);padding:2px 10px;cursor:pointer}
+#wgTalk button:hover{color:var(--wgt-normal-over)}
+#wgTalkMsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:61;max-width:min(520px,90%);padding:10px 14px;background:rgba(0,0,0,.85);
+  border:1px solid var(--wgt-normal);color:var(--wgt-normal);text-align:center;pointer-events:auto}
+#wgTalkMsg[hidden]{display:none}
+#wgTalkMsg p{margin:3px 0}`;
+    document.head.appendChild(st);
+  },
+  /** The window's CSS colors on `el`: the install's [FontColor]. */
+  paint(el){
+    const c=this.colors();
+    for(const k of ['normal','normal_over','header','link','link_over','answer','answer_over','notify','health','disabled']) el.style.setProperty('--wgt-'+k.replace('_', '-'), this.css(c[k]||this.COLORS[k]));
+  },
+  host(){ return (typeof $==='function' && $('#vpwrap')) || document.body; },
+  /** The left pane's services (Persuasion first, not for a creature; Companion Share when the speaker's script has `companion`
+   *  above 0), in the install's words. */
+  serviceRows(){
+    const w=this.who; if(!w) return [];
+    const words={Persuasion:'sPersuasion', Barter:'sBarter', Spells:'sSpells', Travel:'sTravel', Training:'sTraining', Spellmaking:'sSpellmaking',
+      Enchanting:'sEnchanting', Repair:'sRepair', 'Companion Share':'sCompanionShare'};
+    const out=w.creature? [] : ['Persuasion'];
+    for(const s of w.services||[]) out.push(s);
+    const comp=w.inst && w.inst.locals && w.inst.locals.get('companion');
+    if(comp && comp.kind==='short' && +comp.v>0) out.push('Companion Share');
+    return out.map(s=>({id:s, label:this.word(words[s], s)}));
+  },
+  draw(){
+    if(typeof document!=='object') return;
+    this.styles();
+    let el=this._el;
+    if(!el){ el=document.createElement('div'); el.id='wgTalk'; this._el=el; this.host().appendChild(el); }
+    el.hidden=!this.open;
+    if(!this.open) return;
+    this.paint(el);
+    const w=this.who||{}, all=this.allTopics();
+    const txt=wgEl('div', {class:'tx'});
+    for(const x of this.log){
+      if(x.error){ txt.appendChild(wgEl('p', {class:'er'}, x.error)); continue; }
+      if(x.notice){ txt.appendChild(wgEl('p', {class:'nt'}, x.notice)); continue; }
+      if(x.head) txt.appendChild(wgEl('div', {class:'h'}, x.head));
+      txt.appendChild(wgEl('p', null, (x.segs||[]).map(s=>s.topic? wgEl('span', {class:'ln', 'data-tt':s.topic}, s.t) : s.t)));
+    }
+    if(this.choices && this.choices.length) for(const c of this.choices) txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n}, c.label));
+    const disp=w.disposition==null? null : Math.max(0, Math.min(100, w.disposition));
+    const tp=wgEl('div', {class:'tp'});
+    for(const s of this.serviceRows()) tp.appendChild(wgEl('a', {class:'sv', 'data-ts':s.id, title:'Comes in a later phase of Play'}, s.label));
+    tp.appendChild(wgEl('hr'));
+    for(const t of this.listed(this.topics, all)) tp.appendChild(wgEl('a', {'data-tt':t}, t));
+    wgSet(el,
+      wgEl('div', {class:'tl'}, wgEl('div', {class:'tn'}, w.name||w.id||''), txt),
+      wgEl('div', {class:'tr'},
+        w.creature || disp==null? null : wgEl('div', {class:'dp', title:'Disposition '+disp}, this.word('sDisposition', 'Disposition'), wgEl('div', null, wgEl('i', {style:'width:'+disp+'%'}))),
+        tp,
+        wgEl('div', {class:'bt'}, wgEl('label', {title:'Not the game\'s rule: the game lists only the topics the player has learned'}, wgEl('input', {type:'checkbox', id:'wgTalkAll', checked:all}), ' all topics'),
+          wgEl('button', {id:'wgTalkBye'}, this.word('sGoodbye', 'Goodbye')))));
+    txt.scrollTop=txt.scrollHeight;
+    el.querySelectorAll('[data-tt]').forEach(a=>a.onclick=()=>this.topic(a.dataset.tt));
+    el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc));
+    el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
+    el.querySelector('#wgTalkBye').onclick=()=>this.goodbye();
+    el.querySelector('#wgTalkAll').onchange=e=>{ try{ localStorage.setItem('wgTalkAllTopics', e.target.checked? '1' : '0'); }catch(_){} this.draw(); };
+  },
+  /** A game message with OK (the jail's), the world held while it is up. */
+  message(lines){
+    if(typeof document!=='object') return;
+    this.styles();
+    let m=typeof $==='function'? $('#wgTalkMsg') : null;
+    if(!m){ m=document.createElement('div'); m.id='wgTalkMsg'; this.host().appendChild(m); }
+    this.paint(m);
+    m.hidden=false; this.open=true; this._msg=true;
+    wgSet(m, (lines||[]).map(l=>wgEl('p', null, l)), wgEl('button', {id:'wgTalkOk'}, this.word('sOK', 'OK')));
+    m.querySelector('#wgTalkOk').onclick=()=>{ m.hidden=true; this._msg=false; this.open=false; };
+  },
+
+  /** Begins with the page: the voice odds and the window's words read, Idle lines while Play runs. */
+  init(){
+    if(this._tick || typeof setInterval!=='function') return;
+    let last=0;
+    this._tick=setInterval(()=>{
+      if(!(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started)) return;
+      if(!this._ready){ this._ready=true; this.readIni(); }
+      const now=performance.now()/1000, dt=last? Math.min(1, now-last) : 0; last=now;
+      if(dt>0) this.idleTick(dt);
+    }, 250);
+  },
+};
+WgTalk.init();

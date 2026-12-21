@@ -168,7 +168,7 @@ const WgPlay={
   /** The tooltip's lines for what is aimed at, or null. P1: teleport doors (names of other things come with activation, P2). */
   tipFor(hit){
     const o=hit && hit.obj, to=o && this.leads(o.door);
-    if(!to) return null;
+    if(!to) return o && typeof WgTalk==='object'? WgTalk.tipFor(o) : null;   // an actor's name (95_wg_play_talk.js)
     const lines=[to.label||to.name];
     if(this.isLocked(o)) lines.push('Locked');
     return lines;
@@ -177,6 +177,7 @@ const WgPlay={
   activate(){
     if(this._going) return false;
     const h=this.target(), o=h && h.obj;
+    if(o && !this.leads(o.door) && typeof WgTalk==='object') return WgTalk.activate(o);   // someone to talk to
     if(!o || !this.leads(o.door)) return false;
     if(this.isLocked(o)){ this.say('Locked'); return false; }
     this.goDoor(o.door);
@@ -354,6 +355,7 @@ const WgPlay={
     document.title='Wraithguard - Cell Preview';
     const b=$('#btnPlay'); if(b) b.classList.remove('on');
     this.saveSession();
+    if(typeof WgTalk==='object') WgTalk.close(true);
     this.stop();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
@@ -483,6 +485,7 @@ const WgPlay={
    *  does not use, undefined when this is not a walking key at all. */
   keyHook(e){
     const c=e && e.code; if(!c) return null;
+    if(typeof WgTalk==='object' && WgTalk.open) return null;   // a menu is up: the body stands still
     const acts=this.actionsFor(c);
     for(const a of acts){
       if(a==='forward') return 'W'; if(a==='back') return 'S'; if(a==='left') return 'A'; if(a==='right') return 'D';
@@ -623,8 +626,9 @@ const WgPlay={
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Third-person camera: its distance and zoom are placeholders; the game\'s constants are not read yet.',
-    'Activate works on teleport doors only; the tooltip shows where a door leads. Locks set by plugins are not checked yet (scripts\' locks are), swinging doors, items and people come in P2.',
-    'Menus and the dialogue window come in later phases (P2, P4).',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Locks set by plugins are not checked yet (scripts\' locks are); swinging doors and items come later.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Services (Barter, Persuasion, Training, Travel and the rest), the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read). Other menus come in later phases (P4).',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
     'Character creation and the prison ship are not in P1 (the start form is the shortcut). From a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; the cells and references a save changed are not read yet.',
     'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],
