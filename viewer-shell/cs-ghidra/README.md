@@ -111,6 +111,9 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   (9459 unnamed functions named, 2921 of our names replaced, 349 kept), the rules, and five IDA names the review doubts.
 - `r47_review.md`, `r47_review.tsv` (R47): the r30-r46 findings re-checked against MWSE's IDA names and source; verdict
   per finding (confirmed, refined, contradicted, no data), what changes in the app, and what still needs reading.
+- `r49_game_names.md`, `r49_game_names.tsv` (R49): Greatness7's updated ("Astra") database carried into the game program by address:
+  the five confirmed MWSE mislabels fixed, a namespace audit against Astra's class names, the names new or renamed since
+  r47, and 24 functions created (1099 changes, saved).
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

@@ -37,18 +37,21 @@ A function is paired when the same address is a function in both programs. 235 C
   that took an IDA name are not listed one by one; their names can be read again from Ghidra
   (`find_functions`) and their old names were `FUN_<address>`, `thunk_FUN_<address>` or a `GUESS_`.
 
-## IDA names the review doubts
+## IDA names the review doubts (confirmed MWSE mislabels, fixed in r49)
 
 `r47_review.md` read the bytes of five functions whose IDA names this pass applied and found
-the names do not fit. They are marked in `r47_review` and in `r47_ida_names.tsv`:
+the names do not fit. Static's other session checked them against MWSE's own exports and
+confirmed all five as MWSE mislabels. `r49_game_names.md` fixed them in the game program
+(the names below are what Ghidra holds now). They are marked in `r47_review` and in
+`r47_ida_names.tsv`:
 
-| Address | Our earlier name | IDA name now in Ghidra | What the bytes show |
+| Address | MWSE label | Name now in Ghidra | What the bytes show |
 |---|---|---|---|
-| 0x531d70 | ComputeAvoidFightersScore | aiActionLookAtWeighting | r42's step-away (avoid) score |
-| 0x5217e0 | IsBipedCreature | MACT_isFemale | returns the creature's biped bit |
-| 0x440820 | WeatherController_enableSky | ToggleSkyOff | enable and disable look swapped |
-| 0x440870 | WeatherController_disableSky | ToggleSkyOn | enable and disable look swapped |
-| 0x4a6b70 | Probe_Save | Lockpick_saveRecordSpecific | probably a mislabel (low confidence) |
+| 0x531d70 | aiActionLookAtWeighting | MACT_aiActionAvoidWeighting | r42's step-away (avoid) score |
+| 0x5217e0 | MACT_isFemale | MACT_isBipedCreature | returns the creature's biped bit |
+| 0x440820 | ToggleSkyOff | WeatherController_enableSky | enable and disable were swapped |
+| 0x440870 | ToggleSkyOn | WeatherController_disableSky | enable and disable were swapped |
+| 0x4a6b70 | Lockpick_saveRecordSpecific (MWSE: Probe::saveRecordSpecific with a copy-pasted this=Lockpick*) | Probe_saveRecordSpecific | the class is Probe |
 
 The pass also noticed IDA names that look odd and are worth a check before building on them:
 `isBiped` on a CS repair-item text export, `getName` on a static's model getter, and

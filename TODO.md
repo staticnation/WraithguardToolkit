@@ -62,7 +62,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   lists only the functions), and for dialogue (`r41_cs.md` 3, 0x4e84b0) the exact columns between the topic name and
   the response text, whether a header row is written, and the six condition columns' text. Every writer and reader is named in
   `cs-ghidra/ida_mwse_cs_names.md` (MWSE's IDA export), which has no code to give their columns.
-- **Ghidra names, five IDA names to revisit** (`cs-ghidra/r47_review.md`, table in `r47_ida_names.md`): 0x531d70, 0x5217e0, 0x440820, 0x440870 and 0x4a6b70. Static (2026-12-21): the IDA names stay; the doubt is probably ours, and deeper reading (callers, shared or reused code) should explain them. Rename nothing in Ghidra over them.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
@@ -243,8 +242,7 @@ are done and marked so.)
 The server is complete (PLAN step 9, G-28): it reaches everything but what is read only on purpose. What follows is open questions and Static's decisions, not gaps.
 
 - **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
-  and `--serve-mcp`). The program's own message box before a start, or before allowing writes, if Static wants one
-  (the card starts it on a click now); handing the server the program's own transport for the downloads in place of
+  and `--serve-mcp`; no extra message box: Static, 2026-12-21, the card's switch is enough): handing the server the program's own transport for the downloads in place of
   `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
 - **Decision (Static):** whether the standalone server links `viewcore` for the Preview tools (sounds, music, regions,
   `lua_scan`); today only the program's own server has them.

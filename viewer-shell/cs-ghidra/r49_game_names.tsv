@@ -1,0 +1,1100 @@
+address	old	new	why
+0x00401060	Attribute_adjustCapSkill	Attribute_modSkillCapped	G7 renamed (r47 name replaced by Astra name)
+0x00401100	Attribute_adjustCapAttrBase	Attribute_modBaseCapped	G7 renamed (r47 name replaced by Astra name)
+0x00401150	Attribute_adjustCapAttrCurrent	Attribute_modCurrentCapped	G7 renamed (r47 name replaced by Astra name)
+0x00401250	Attribute_setCurrent	Attribute_setCurrentCapped	G7 renamed (r47 name replaced by Astra name)
+0x00403ac0	AudioController_SetNextMusicTrack	AudioController_changeMusicTrack	G7 renamed (r47 name replaced by Astra name)
+0x004043a0	_claude_NiBitStream_readBits	NiBitStream_readBits	G7 renamed (r47 name replaced by Astra name)
+0x004044d0	FUN_004044d0	WorldControllerRenderCameraData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00404570	FUN_00404570	WorldControllerRenderCameraData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00404b90	FUN_00404b90	WorldControllerRenderCameraData_reset	namespace: unnamed in ours, generic Astra name given its class
+0x00405350	FUN_00405350	MobileCollision_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00405450	MobileObject_Collision_clone	MobileCollision_clone	namespace: our type prefix differs from Astra class
+0x00405550	FUN_00405550	MobileCollision_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00405990	FUN_00405990	NiProperty_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00405b40	thunk_FUN_006e9f80	thunk_NiProperty_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004061d0	FUN_004061d0	InputController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004063c0	FUN_004063c0	InputController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00406f40	testKeybind	keybindTest	G7 renamed (r47 name replaced by Astra name)
+0x004080e0	FUN_004080e0	CursorController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004082d0	FUN_004082d0	CursorController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00409ae0	FUN_00409ae0	Fader_init	namespace: unnamed in ours, generic Astra name given its class
+0x0040a840	ctor_args	NiPointer_ctor_args	namespace: bare generic name, Astra class added
+0x0040ad80	Map_deleting_dtor	NiTexturingProperty_Map_deleting_dtor	namespace: our type prefix differs from Astra class
+0x0040ada0	Map_dtor	NiTexturingProperty_Map_dtor	namespace: our type prefix differs from Astra class
+0x0040dff0	FUN_0040dff0	WorldController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0040fbe0	executeGlobalScripts	processGlobalScripts	G7 renamed (r47 name replaced by Astra name)
+0x0040ff20	getMACP	getMobilePlayer	G7 renamed (r47 name replaced by Astra name)
+0x004107f0	rechargerMagicItems	rechargeMagicItems	G7 renamed (r47 name replaced by Astra name)
+0x00410ea0	SelectMusicTrack	selectNextMusicTrack	G7 renamed (r47 name replaced by Astra name)
+0x00411000	makeSimulationTimestamp	getSimulationTimestamp	G7 renamed (r47 name replaced by Astra name)
+0x00413910	FUN_00413910	NiPropertyList_remove	namespace: unnamed in ours, generic Astra name given its class
+0x00414f60	FUN_00414f60	JournalHTML_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00414f90	FUN_00414f90	JournalHTML_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00414fa0	FUN_00414fa0	JournalHTML_save	namespace: unnamed in ours, generic Astra name given its class
+0x00415040	FUN_00415040	JournalHTML_load	namespace: unnamed in ours, generic Astra name given its class
+0x00417280	Game_ctor	TES3Game_ctor	namespace: our type prefix differs from Astra class
+0x004174a0	FUN_004174a0	TES3Game_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00417860	FUN_00417860	ShowSceneGraph_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00417880	initGame	TES3Game_initialize	G7 renamed (r47 name replaced by Astra name)
+0x00419600	FUN_00419600	NiProperty_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00419650	FUN_00419650	switchLoadScreenToInteractive	G7 named (was unnamed in ours)
+0x0041cd00	clearActivationTarget	clearTarget	G7 renamed (r47 name replaced by Astra name)
+0x0041da30	FUN_0041da30	MapController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0041db30	FUN_0041db30	MapController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0041dca0	FUN_0041dca0	MapController_init	namespace: unnamed in ours, generic Astra name given its class
+0x0041f280	MapTile_dtor	MapController_MapTile_dtor	namespace: our type prefix differs from Astra class
+0x00421d50	FUN_00421d50	std_vector_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00421d70	FUN_00421d70	std_vector_MapTilesY_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00421df0	FUN_00421df0	std_vector_MapTilesX_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00421e90	_claude_DWordArray_capacity	DWordArray_capacity	G7 renamed (r47 name replaced by Astra name)
+0x00421ed0	copy_range	std_vector_generic_copy_range	namespace: bare generic name, Astra class added
+0x00422570	FUN_00422570	std_vector_dword_assign	namespace: unnamed in ours, generic Astra name given its class
+0x004228a0	FUN_004228a0	UiVector_splice	namespace: unnamed in ours, generic Astra name given its class
+0x00422b80	FUN_00422b80	std_vector_MapTilesX_size	namespace: unnamed in ours, generic Astra name given its class
+0x00423e30	ctor_copy	MapController_MapTile_ctor_copy	namespace: bare generic name, Astra class added
+0x004242e0	FUN_004242e0	CutscenePlayerBase_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00424370	FUN_00424370	CutscenePlayerBase_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00424390	FUN_00424390	CutscenePlayerBase_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00424c00	FUN_00424c00	CutscenePlayer_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00424c30	FUN_00424c30	CutscenePlayer_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00424c50	FUN_00424c50	CutscenePlayer_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00424fb0	FUN_00424fb0	CutscenePlayer_pause	namespace: unnamed in ours, generic Astra name given its class
+0x00424ff0	FUN_00424ff0	CutscenePlayer_close	namespace: unnamed in ours, generic Astra name given its class
+0x00427c30	_claude_SoundLoader_readBits	SoundLoader_readBits	G7 renamed (r47 name replaced by Astra name)
+0x004288a0	FUN_004288a0	NiDX8Application_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004289e0	FUN_004289e0	NiDX8Application_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00428a00	FUN_00428a00	NiDX8Application_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00429b60	FUN_00429b60	NiAlphaAccumulator_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00429b80	FUN_00429b80	NiAlphaAccumulator_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0042a550	FUN_0042a550	UiStdMap_PropertyData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0042a8a0	FUN_0042a8a0	StdMap_NiDX8Application_insert	namespace: unnamed in ours, generic Astra name given its class
+0x0042b4c0	rotateLeft	StdMap_NiDX8Application_rotateLeft	namespace: bare generic name, Astra class added
+0x0042b520	FUN_0042b520	leftmostNode	G7 named (was unnamed in ours)
+0x0042b540	rotateRight	StdMap_NiDX8Application_rotateRight	namespace: bare generic name, Astra class added
+0x0042b5a0	FUN_0042b5a0	StdMap_NiDX8Application_successor_0042b5a0	namespace: unnamed in ours, generic Astra name given its class
+0x0042b650	THashMap_get	THashMap_of_depthStencils_get	namespace: our type prefix differs from Astra class
+0x0042dbc0	FUN_0042dbc0	NiAccumulator_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0042dbe0	FUN_0042dbe0	NiAccumulator_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0042dc00	FUN_0042dc00	NiDynamicEffectState_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0042dc60	FUN_0042dc60	NiDynamicEffectState_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0042dda0	method_14	cleanupRenderTarget	G7 renamed (r47 name replaced by Astra name)
+0x0042de10	FUN_0042de10	WorldControllerRenderTarget_draw	namespace: unnamed in ours, generic Astra name given its class
+0x0042e260	ctor_default	NiFormatPrefs_ctor_default	namespace: bare generic name, Astra class added
+0x0042ef80	RegisterObject	OffscreenSceneGraph_MasterPropertyAccumulator_RegisterObject	namespace: bare generic name, Astra class added
+0x0042f330	CreateClone	OffscreenSceneGraph_MasterPropertyAccumulator_CreateClone	namespace: bare generic name, Astra class added
+0x0042f6f0	renderMap	readbackMapTexture	G7 renamed (r47 name replaced by Astra name)
+0x00430fb0	FUN_00430fb0	TArray_of_NiScreenPolygon_Add	namespace: unnamed in ours, generic Astra name given its class
+0x00431180	FUN_00431180	TArray_of_NiPointer_SetAt	namespace: unnamed in ours, generic Astra name given its class
+0x00431dc0	FUN_00431dc0	Quest_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00431de0	FUN_00431de0	Quest_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00431e70	saveRecordSpecific	Quest_saveRecordSpecific	namespace: bare generic name, Astra class added
+0x00432200	FUN_00432200	JournalController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00432e60	FUN_00432e60	WorldControllerRenderCamera_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00432ef0	FUN_00432ef0	WorldControllerRenderCamera_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00432f10	FUN_00432f10	WorldControllerRenderCamera_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004331b0		releaseScene	G7 new name; function created
+0x00433320	FUN_00433320	WorldControllerRenderCamera_setup	namespace: unnamed in ours, generic Astra name given its class
+0x00433810	method_10	updateRendererAndViewport	G7 renamed (r47 name replaced by Astra name)
+0x00433850	FUN_00433850	WorldControllerRenderCamera_reset	namespace: unnamed in ours, generic Astra name given its class
+0x00434020	FUN_00434020	ShadowManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00434190	FUN_00434190	ShadowManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00434260	FUN_00434260	ShadowManager_init	namespace: unnamed in ours, generic Astra name given its class
+0x004350a0	FUN_004350a0	ShadowManager_update	namespace: unnamed in ours, generic Astra name given its class
+0x004352a0	FUN_004352a0	ShadowManager_render	namespace: unnamed in ours, generic Astra name given its class
+0x004360f0	setEnabled	setUseRealtimeShadows	G7 renamed (r47 name replaced by Astra name)
+0x00436170	FUN_00436170	ShadowSublistEntry_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00436220	FUN_00436220	ShadowSublistEntry_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004394e0	FUN_004394e0	NiStencilProperty_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00439500	FUN_00439500	NiStencilProperty_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00439830	FUN_00439830	AttributeSkill_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0043b1c0	FUN_0043b1c0	WeatherController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00440630	calcSunDamage	calcSunDamageScalar	G7 renamed (r47 name replaced by Astra name)
+0x00440820	ToggleSkyOff	WeatherController_enableSky	MWSE label ToggleSkyOff; enable and disable swapped against the bytes; Astra now enableSky
+0x00440870	ToggleSkyOn	WeatherController_disableSky	MWSE label ToggleSkyOn; enable and disable swapped against the bytes; Astra now disableSky
+0x00442350	lerp_E4	lerpPrecipitationRotationAxis	G7 renamed (r47 name replaced by Astra name)
+0x00442460	lerp_E0	lerpPrecipitationRotationAngle	G7 renamed (r47 name replaced by Astra name)
+0x004424e0	getCurrentWeather	getCurrentWeatherIndex	G7 renamed (r47 name replaced by Astra name)
+0x004424f0	getNextWeather	getNextWeatherIndex	G7 renamed (r47 name replaced by Astra name)
+0x00444d00	FUN_00444d00	Moon_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00445a70	calcMoonFadeAlpha	calcShadowFadeAlpha	G7 renamed (r47 name replaced by Astra name)
+0x00446050	calcAngle	calcTransitFraction	G7 renamed (r47 name replaced by Astra name)
+0x00446160	FUN_00446160	Weather_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00446170	FUN_00446170	Weather_transition	namespace: unnamed in ours, generic Astra name given its class
+0x00446d40	FUN_00446d40	WeatherClear_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00446d60	FUN_00446d60	WeatherClear_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004470e0	Weather_ctor	WeatherCloudy_ctor	namespace: our type prefix differs from Astra class
+0x00447ac0	FUN_00447ac0	WeatherCloudy_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00447b00	FUN_00447b00	WeatherCloudy_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004488f0	FUN_004488f0	WeatherFog_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00448910	FUN_00448910	WeatherFog_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004497b0	FUN_004497b0	WeatherOvercast_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004497d0	FUN_004497d0	WeatherOvercast_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044a720	FUN_0044a720	WeatherRain_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044a740	FUN_0044a740	WeatherRain_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044a7f0	unloadAudio	WeatherRain_unloadAudio	namespace: bare generic name, Astra class added
+0x0044c1a0	FUN_0044c1a0	WeatherStorm_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044c1c0	FUN_0044c1c0	WeatherStorm_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044c360	FUN_0044c360	WeatherStorm_transition	namespace: unnamed in ours, generic Astra name given its class
+0x0044dcf0	FUN_0044dcf0	WeatherAshstorm_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044dd10	FUN_0044dd10	WeatherAshstorm_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044ef00	FUN_0044ef00	WeatherBlight_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0044ef20	FUN_0044ef20	WeatherBlight_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00450200	FUN_00450200	WeatherSnow_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00450220	FUN_00450220	WeatherSnow_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004512b0	FUN_004512b0	WeatherBlizzard_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004512d0	FUN_004512d0	WeatherBlizzard_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00451920	FUN_00451920	WeatherParticle_dtor_00451920	namespace: unnamed in ours, generic Astra name given its class
+0x004519d0	WeatherParticle_deleting_dtor	WeatherParticleRaindrop_deleting_dtor	namespace: our type prefix differs from Astra class
+0x00451a10	WeatherParticle_dtor	WeatherParticleRaindrop_dtor	namespace: our type prefix differs from Astra class
+0x00451ac0	WeatherParticle_create	WeatherParticleRaindrop_create	namespace: our type prefix differs from Astra class
+0x00452230	FUN_00452230	WeatherParticleSnowflake_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00452250	FUN_00452250	WeatherParticleSnowflake_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00452ae0	WeatherController_updateParticles	WeatherController_shouldUpdateParticles	G7 renamed (r47 name replaced by Astra name)
+0x004534a0	GetSize	NiPropertyList_GetSize	namespace: bare generic name, Astra class added
+0x004534c0	FUN_004534c0	NiPropertyList_Clear	namespace: unnamed in ours, generic Astra name given its class
+0x00453e40	FUN_00453e40	ActiveMagicManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00454040	FUN_00454040	StdMap_SerialKey_MagicSourceInstance_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00454130	FUN_00454130	StdMap_ItemDataKey_MagicSerial_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00454220	FUN_00454220	ActiveMagicManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004543f0	FUN_004543f0	StdMap_ReferenceKey_MagicSerial_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00455070	retireSpellBySerial	retireMagicBySerial	G7 renamed (r47 name replaced by Astra name)
+0x00455b80	FUN_00455b80	StdMap_SerialKey_MagicSourceInstance_insert	namespace: unnamed in ours, generic Astra name given its class
+0x00455dc0	FUN_00455dc0	StdMap_SerialKey_MagicSourceInstance_erase	namespace: unnamed in ours, generic Astra name given its class
+0x004561c0	FUN_004561c0	StdMap_SerialKey_MagicSourceInstance_clear	namespace: unnamed in ours, generic Astra name given its class
+0x00456290	findNode	StdMap_SerialKey_MagicSourceInstance_findNode	namespace: bare generic name, Astra class added
+0x00456300	FUN_00456300	StdMap_ItemDataKey_Serial_insert	namespace: unnamed in ours, generic Astra name given its class
+0x00456540	FUN_00456540	StdMap_ItemDataKey_Serial_erase	namespace: unnamed in ours, generic Astra name given its class
+0x00456940	erase_range	StdMap_ItemDataKey_Serial_erase_range	namespace: bare generic name, Astra class added
+0x00456ad0	FUN_00456ad0	StdMap_ReferenceKey_Serial_insert	namespace: unnamed in ours, generic Astra name given its class
+0x00456d10	FUN_00456d10	StdMap_ReferenceKey_Serial_erase	namespace: unnamed in ours, generic Astra name given its class
+0x00457250	FUN_00457250	StdMap_ReferenceKey_Serial_next	namespace: unnamed in ours, generic Astra name given its class
+0x00457fb0	FUN_00457fb0	StdMap_ItemDataKey_Serial_successor	namespace: unnamed in ours, generic Astra name given its class
+0x004586c0	FUN_004586c0	LoadScreenManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00458770	FUN_00458770	LoadScreenManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00459e70	SetSize	TArray_of_NiPointer_to_NiScreenPolygon_SetSize	namespace: bare generic name, Astra class added
+0x0046a0f0	StdList_Generic_dtor	StdList_Generic2_dtor	namespace: our type prefix differs from Astra class
+0x0046a160	Physics_ctor	NiAVObject_Physics_ctor	namespace: our type prefix differs from Astra class
+0x00470400	getAnimationDelta	ActorAnimationData_getAnimationDelta	namespace: bare generic name, Astra class added
+0x00471b00	FUN_00471b00	NiPointer_set	namespace: unnamed in ours, generic Astra name given its class
+0x00472b40	FUN_00472b40	BodyPartManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004745c0	FUN_004745c0	Birthsign_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00474660	FUN_00474660	Birthsign_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00474680	FUN_00474680	Birthsign_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00474840	loadRecordSpecific	Birthsign_loadRecordSpecific	namespace: bare generic name, Astra class added
+0x00474990	getDescription	Birthsign_getDescription	namespace: bare generic name, Astra class added
+0x004749b0	loadDescription	Birthsign_loadDescription	namespace: bare generic name, Astra class added
+0x00474ba0	FUN_00474ba0	Birthsign_clone	namespace: unnamed in ours, generic Astra name given its class
+0x00474cd0	resolveInternalIDs	Birthsign_resolveInternalIDs	namespace: bare generic name, Astra class added
+0x004755f0	FUN_004755f0	NiFileTES3_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00475610	FUN_00475610	NiFileTES3_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00475640	FUN_00475640	NiFileTES3_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00475800	FUN_00475800	NiFileTES3_Read	namespace: unnamed in ours, generic Astra name given its class
+0x00475ff0	FUN_00475ff0	BSMirroredNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00476010	FUN_00476010	BSMirroredNode_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004762d0	FUN_004762d0	BSMirroredNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00476820	multScalar	vec3_static_multScalar	namespace: bare generic name, Astra class added
+0x00476870	FUN_00476870	NiTransform_copy	namespace: unnamed in ours, generic Astra name given its class
+0x004768e0	FUN_004768e0	BSMirroredNode_StencilProperty_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00478600	FUN_00478600	CompileContext_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0047a7e0	FUN_0047a7e0	AssetFileSystem_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0047c420	clearAndDestroy	THashMap_IntKey_clearAndDestroy	namespace: bare generic name, Astra class added
+0x0047c4b0	FUN_0047c4b0	TArray_74776C_dtor	G7 named (was unnamed in ours)
+0x0047c550	TArray_deleting_dtor	TArray_74776C_deleting_dtor	namespace: our type prefix differs from Astra class
+0x0047df10	FUN_0047df10	TArray_7477A0_dtor	G7 named (was unnamed in ours)
+0x0047df80	FUN_0047df80	TArray_of_NiPointer_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0047dff0	FUN_0047dff0	TArray_7477A0_deleting_dtor	G7 named (was unnamed in ours)
+0x0047e1a0	FUN_0047e1a0	TList_of_ptr_to_AIPackageConfig_unlink	namespace: unnamed in ours, generic Astra name given its class
+0x0047e1e0	FUN_0047e1e0	TList_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0047e200	FUN_0047e200	TList_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0047e280	FUN_0047e280	TList_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0047e2f0	FUN_0047e2f0	TList_clear	namespace: unnamed in ours, generic Astra name given its class
+0x0047e360	addItem	TList_addItem	namespace: bare generic name, Astra class added
+0x0047f750	FUN_0047f750	ShowSceneGraph_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0047f830	FUN_0047f830	ShowSceneGraph_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004805f0	FUN_004805f0	TArray_7477B4_deleting_dtor	G7 named (was unnamed in ours)
+0x00480c40	FUN_00480c40	Region_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00480cf0	FUN_00480cf0	Region_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00480d10	FUN_00480d10	Region_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00480e10	copyBaseObject	Region_copyBaseObject	namespace: bare generic name, Astra class added
+0x00481c60	FUN_00481c60	HashMap_BaseObjectId_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00481d10	FUN_00481d10	HashMap_BaseObjectId_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00481f00	FUN_00481f00	HashMap_BaseObjectId_Clear	namespace: unnamed in ours, generic Astra name given its class
+0x00482160	FUN_00482160	THashMap_CIStringKey_hash	namespace: unnamed in ours, generic Astra name given its class
+0x00482330	FUN_00482330	THashMap_StringKey_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00482870	FUN_00482870	StartScriptRecord_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004828e0	FUN_004828e0	StartScriptRecord_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00482900	FUN_00482900	StartScriptRecord_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00484d80	removeMobsFromCell	removeMobilesFromCell	G7 renamed (r47 name replaced by Astra name)
+0x00484e50	addCellMobs	addMobilesToCell	G7 renamed (r47 name replaced by Astra name)
+0x00485c50	updateAllLights	updateLightingForExteriorCells	G7 renamed (r47 name replaced by Astra name)
+0x00485e40	lightNewReference	updateLightingForReference	G7 renamed (r47 name replaced by Astra name)
+0x00486100	_Claude_populateCellSceneNodes	populateCellSceneNodes	G7 renamed (r47 name replaced by Astra name)
+0x00486ff0	FUN_00486ff0	DataHandler_simulate	namespace: unnamed in ours, generic Astra name given its class
+0x0048bcb0	addSoundByName	addSoundById	G7 renamed (r47 name replaced by Astra name)
+0x0048c2b0	addTempSound	addTemporarySound	G7 renamed (r47 name replaced by Astra name)
+0x0048e400	FUN_0048e400	clearLandCellCache	G7 named (was unnamed in ours)
+0x0048e660	findLandNiNode	getLandShapeAtPosition	G7 renamed (r47 name replaced by Astra name)
+0x0048f900	FUN_0048f900	resetBackgroundCellLoading	G7 named (was unnamed in ours)
+0x004901f0	findCellWithRadiusInGrid	findCellByLoadingState	G7 renamed (r47 name replaced by Astra name)
+0x00490bf0	FUN_00490bf0	NiPointer_copy	namespace: unnamed in ours, generic Astra name given its class
+0x00491d40	FUN_00491d40	TList_of_AIPackageConfig_static_clear	namespace: unnamed in ours, generic Astra name given its class
+0x00492860	FUN_00492860	AnimationGroup_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00492880	FUN_00492880	AnimationGroup_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004928f0	FUN_004928f0	AnimationGroup_initialize	namespace: unnamed in ours, generic Astra name given its class
+0x00493490	FUN_00493490	BSALoader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004934a0	FUN_004934a0	BSALoader_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00493a50	FUN_00493a50	TES3Archive_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00493a70	FUN_00493a70	TES3Archive_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00494200	FUN_00494200	TES3ArchiveFile_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00494220	FUN_00494220	TES3ArchiveFile_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00494250	FUN_00494250	TES3ArchiveFile_Read	namespace: unnamed in ours, generic Astra name given its class
+0x004942d0	FUN_004942d0	TES3ArchiveFile_Seek	namespace: unnamed in ours, generic Astra name given its class
+0x00494380	Archive_CaseInsensitiveFileHash_ctor	TES3Archive_CaseInsensitiveStringHash_ctor	namespace: our type prefix differs from Astra class
+0x00494b50	FUN_00494b50	ActorWearsObjects_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00494bc0	FUN_00494bc0	ActorWearsObjects_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00494be0	FUN_00494be0	ActorWearsObjects_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00494c70	FUN_00494c70	Actor_clone	namespace: unnamed in ours, generic Astra name given its class
+0x00499370	Inventory_removeItemWithConditionIndex	Inventory_removeItemByItemDataIndex	G7 renamed (r47 name replaced by Astra name)
+0x00499550	Inventory_removeItemWithCondition	Inventory_removeItemWithData	G7 renamed (r47 name replaced by Astra name)
+0x004997f0	Inventory_removeItemMatchingConditionOnly	Inventory_removeItemData	G7 renamed (r47 name replaced by Astra name)
+0x0049a080	Reference_calcTotalWeight	Inventory_calculateContainedWeight	G7 renamed (r47 name replaced by Astra name)
+0x0049a6c0	findItemEntry	findItemStack	G7 renamed (r47 name replaced by Astra name)
+0x0049aa10	containsSoulGems	getSoulGemCount	G7 renamed (r47 name replaced by Astra name)
+0x0049c0c0	Creature_ctor	CreatureBase_ctor	namespace: our type prefix differs from Astra class
+0x0049c280	Creature_dtor	CreatureBase_dtor	namespace: our type prefix differs from Astra class
+0x0049c3e0	isEssential	CreatureBase_isEssential	namespace: bare generic name, Astra class added
+0x0049cf70	cloneNewModelWithBodyParts	CreatureBase_cloneNewModelWithBodyParts	namespace: bare generic name, Astra class added
+0x0049d410	FUN_0049d410	Creature_ctor_0049d410	namespace: unnamed in ours, generic Astra name given its class
+0x0049d4d0	FUN_0049d4d0	Creature_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0049d5f0	FUN_0049d5f0	Creature_dtor_0049d5f0	namespace: unnamed in ours, generic Astra name given its class
+0x0049eed0	removeLight	Creature_removeLight	namespace: bare generic name, Astra class added
+0x0049f8c0	getLevel	CreatureBase_getLevel	namespace: bare generic name, Astra class added
+0x0049f8d0	getBaseHealth	CreatureBase_getBaseHealth	namespace: bare generic name, Astra class added
+0x0049f920	getAIPackageList	CreatureBase_getAIPackageList	namespace: bare generic name, Astra class added
+0x0049fe20	setModelPath	Activator_setModelPath	namespace: bare generic name, Astra class added
+0x004a1e10	replaceVisualNode	BodyPart_replaceVisualNode	namespace: bare generic name, Astra class added
+0x004a2a90	getText	Book_getText	namespace: bare generic name, Astra class added
+0x004a38e0	getTypeName	Clothing_getTypeName	namespace: bare generic name, Astra class added
+0x004a3be0	Container_ctor	ContainerBase_ctor	namespace: our type prefix differs from Astra class
+0x004a3ca0	Container_dtor	ContainerBase_dtor	namespace: our type prefix differs from Astra class
+0x004a41b0	FUN_004a41b0	ContainerBase_clone	namespace: unnamed in ours, generic Astra name given its class
+0x004a4410	FUN_004a4410	Container_ctor_004a4410	namespace: unnamed in ours, generic Astra name given its class
+0x004a4430	FUN_004a4430	Container_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004a4450	FUN_004a4450	Container_dtor_004a4450	namespace: unnamed in ours, generic Astra name given its class
+0x004a6320	MiscItem_ctor	Misc_ctor	namespace: our type prefix differs from Astra class
+0x004a6400	MiscItem_dtor	Misc_dtor	namespace: our type prefix differs from Astra class
+0x004a6990	Lockpick_deleting_dtor	Probe_deleting_dtor	namespace: our type prefix differs from Astra class
+0x004a6a20	Lockpick_loadRecordSpecific	Probe_loadRecordSpecific	namespace: our type prefix differs from Astra class
+0x004a6b70	Lockpick_saveRecordSpecific	Probe_saveRecordSpecific	MWSE/Astra-at-r47 label Probe::saveRecordSpecific with copy-pasted this=Lockpick*; correct class is Probe (Astra now has Probe::saveRecordSpecific)
+0x004a7c90	freeDescription	Race_freeDescription	namespace: bare generic name, Astra class added
+0x004a8c90	MagicEffect_ctor	MagicEffectData_ctor	namespace: our type prefix differs from Astra class
+0x004a8e70	MagicEffect_dtor	MagicEffectData_dtor	namespace: our type prefix differs from Astra class
+0x004aa850	weakestEffectForBaseCaster	getLeastProficientEffect	G7 renamed (r47 name replaced by Astra name)
+0x004aa910	weakestSpellSchoolForBaseCaster	getLeastProficientSchool	G7 renamed (r47 name replaced by Astra name)
+0x004aada0	Enchanting_ctor	Enchantment_ctor	namespace: our type prefix differs from Astra class
+0x004ac610	FUN_004ac610	SpellList_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004ac640	FUN_004ac640	SpellList_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004ac6e0	FUN_004ac6e0	SpellList_clear	namespace: unnamed in ours, generic Astra name given its class
+0x004ac8f0	FUN_004ac8f0	SpellList_save	namespace: unnamed in ours, generic Astra name given its class
+0x004aca60	FUN_004aca60	SpellList_clone	namespace: unnamed in ours, generic Astra name given its class
+0x004ad110	FUN_004ad110	Faction_copy	namespace: unnamed in ours, generic Astra name given its class
+0x004ad980	GlobalVariable_ctor	GlobalVar_ctor	namespace: our type prefix differs from Astra class
+0x004adb80	FUN_004adb80	GlobalVar_copy	namespace: unnamed in ours, generic Astra name given its class
+0x004adec0	getWeight	ContainerBase_getWeight	namespace: bare generic name, Astra class added
+0x004adee0	isRespawn	ContainerBase_isRespawn	namespace: bare generic name, Astra class added
+0x004adf80	setEnchantment	Armor_setEnchantment	namespace: bare generic name, Astra class added
+0x004adfb0	getValue	Clothing_getValue	namespace: bare generic name, Astra class added
+0x004adfc0	getEnchantCapacity	Clothing_getEnchantCapacity	namespace: bare generic name, Astra class added
+0x004aeb60	FUN_004aeb60	removeFilterNode	G7 named (was unnamed in ours)
+0x004b1a10	DialogueInfo_loadInfoName	DialogueInfo_loadId	G7 renamed (r47 name replaced by Astra name)
+0x004b22d0	FUN_004b22d0	Dialogue_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004b29e0	getInfoForActor	getFilteredInfo	G7 renamed (r47 name replaced by Astra name)
+0x004b5bb0	hasMasters	collectActiveMods	G7 renamed (r47 name replaced by Astra name)
+0x004b6190	TES3File_getFlag1	TES3File_isMasterFile	G7 renamed (r47 name replaced by Astra name)
+0x004b61a0	TES3File_setFlag1	TES3File_setMasterFileFlag	G7 renamed (r47 name replaced by Astra name)
+0x004b6250	getFlag4	getToLoad	G7 renamed (r47 name replaced by Astra name)
+0x004b6280	setFlag4	setToLoad	G7 renamed (r47 name replaced by Astra name)
+0x004b6310	FUN_004b6310	rewindToFirstChunk	G7 named (was unnamed in ours)
+0x004b6380	nextForm	nextRecord	G7 renamed (r47 name replaced by Astra name)
+0x004b6520	setOffset	setFilePointer	G7 renamed (r47 name replaced by Astra name)
+0x004b67f0	isFormEnd	hasNextSubrecord	G7 renamed (r47 name replaced by Astra name)
+0x004b6880	getChunkData	readChunkData	G7 renamed (r47 name replaced by Astra name)
+0x004b6b00	writeFormHeader	writeRecordHeader	G7 renamed (r47 name replaced by Astra name)
+0x004b6ba0	writeChunk	writeChunkData	G7 renamed (r47 name replaced by Astra name)
+0x004b6c50	writeFormDone	endRecord	G7 renamed (r47 name replaced by Astra name)
+0x004b7050	FUN_004b7050	GMSTArray_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004b70c0	FUN_004b70c0	GMSTArray_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004b7900	FUN_004b7900	RecordsHandler_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004b7f70	FUN_004b7f70	RecordsHandler_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004c18a0	setupBodyParts	RecordsHandler_setupBodyParts	namespace: bare generic name, Astra class added
+0x004c4130	FUN_004c4130	generateUniqueSaveFilename	G7 named (was unnamed in ours)
+0x004c8540	mapDrawLocationMarker	drawCellMapMarker	G7 renamed (r47 name replaced by Astra name)
+0x004d2600	releaseClone	Light_releaseClone	namespace: bare generic name, Astra class added
+0x004d27d0	reloadBaseModel	Light_reloadBaseModel	namespace: bare generic name, Astra class added
+0x004d33a0	FUN_004d33a0	Light_update	namespace: unnamed in ours, generic Astra name given its class
+0x004d3fb0	FUN_004d3fb0	StlList_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004d41a0	FUN_004d41a0	StlList_remove	namespace: unnamed in ours, generic Astra name given its class
+0x004d4230	FUN_004d4230	StlList_clear	namespace: unnamed in ours, generic Astra name given its class
+0x004d4270	getNext	StlList_getNext	namespace: bare generic name, Astra class added
+0x004d5980	Npc_ctor	NPCBase_ctor	namespace: our type prefix differs from Astra class
+0x004d5ed0	getSpellList	NPCBase_getSpellList	namespace: bare generic name, Astra class added
+0x004d82a0	isFemale	NPCBase_isFemale	namespace: bare generic name, Astra class added
+0x004d82b0	FUN_004d82b0	NPC_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004d82e0	FUN_004d82e0	NPC_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004d83d0	FUN_004d83d0	NPC_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004dae80	NPC_setAutocalc	NPCBase_setAutocalc	namespace: our type prefix differs from Astra class
+0x004db4d0	MovedRef_dtor	Cell_MovedRef_dtor	namespace: our type prefix differs from Astra class
+0x004dbef0	findBaseObjectWithTag	getFirstObjectOfType	G7 renamed (r47 name replaced by Astra name)
+0x004dc030	insertReferenceToLists	insertReference	G7 renamed (r47 name replaced by Astra name)
+0x004e12f0	FUN_004e12f0	shouldSaveReference	G7 named (was unnamed in ours)
+0x004e25e0	setID	Cell_setName	G7 renamed (r47 name replaced by Astra name)
+0x004e3490	FUN_004e3490	Cell_simulate	namespace: unnamed in ours, generic Astra name given its class
+0x004e45a0	FUN_004e45a0	Reference_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004e4d70	FUN_004e4d70	RefrData_SaveAnimState_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004e50f0	deleteAttachment2Light	deleteDynamicLightAttachment	G7 renamed (r47 name replaced by Astra name)
+0x004e52b0	FUN_004e52b0	RefrData_DoorDestination_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004e5410	FUN_004e5410	ItemData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004e5520	testACTNFlag	testActionFlag	G7 renamed (r47 name replaced by Astra name)
+0x004e55a0	setACTNFlag	setActionFlag	G7 renamed (r47 name replaced by Astra name)
+0x004e55e0	clearACTNFlag	clearActionFlag	G7 renamed (r47 name replaced by Astra name)
+0x004e5610	setACTNActorRefr	setActionReference	G7 renamed (r47 name replaced by Astra name)
+0x004e5650	getACTNActorRefr	getActionReference	G7 renamed (r47 name replaced by Astra name)
+0x004e58d0	getAttachmentANewPosOri	getPositionFromAttachment	G7 renamed (r47 name replaced by Astra name)
+0x004e5970	getAttachA_pOrientVec	getOrCreateOrientationFromAttachment	G7 renamed (r47 name replaced by Astra name)
+0x004e5a40	setModified	Reference_setModified	namespace: bare generic name, Astra class added
+0x004e6e00	FUN_004e6e00	ActorAnimationData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004e7020	getAttachedScriptVars	getScriptVariables	G7 renamed (r47 name replaced by Astra name)
+0x004e75b0	FUN_004e75b0	setReferenceData	G7 named (was unnamed in ours)
+0x004e7b80	fromTravelDestination	setTravelDestination	G7 renamed (r47 name replaced by Astra name)
+0x004e7ee0	getLeveledSourceReference	getLeveledBaseReference	G7 renamed (r47 name replaced by Astra name)
+0x004e81a0	Reference_getVisualNode	Reference_getSceneGraphNode	G7 renamed (r47 name replaced by Astra name)
+0x004e8b50	updateBodyParts_004e8b50	updateBipedParts_004e8b50	G7 renamed (r47 name replaced by Astra name)
+0x004e9610	activateObject	Reference_activate	G7 renamed (r47 name replaced by Astra name)
+0x004eba00	cleanupLightDynamicEffect	detachDynamicLightFromAffectedNodes	G7 renamed (r47 name replaced by Astra name)
+0x004ec740	FUN_004ec740	CrimeEvent_static_copy	namespace: unnamed in ours, generic Astra name given its class
+0x004edbf0	FUN_004edbf0	AnimationKeyframeData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004edcd0	FUN_004edcd0	AnimationKeyframeData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004edd20	FUN_004edd20	ModelLoader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004ede40	FUN_004ede40	ModelLoader_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004ee8a0	FUN_004ee8a0	BaseObjectTag_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004ee8c0	FUN_004ee8c0	BaseObjectTag_set	namespace: unnamed in ours, generic Astra name given its class
+0x004ee8f0	FUN_004ee8f0	Record_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004eef30	FUN_004eef30	PhysicalObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004eef50	FUN_004eef50	PhysicalObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f0120	FUN_004f0120	AnimatedObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f0140	FUN_004f0140	AnimatedObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f05e0	FUN_004f05e0	NiSequence_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f0be0	FUN_004f0be0	BaseObject_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004f0c80	FUN_004f0c80	BaseObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f0ea0	Reference_setScale	BaseObject_setScale	namespace: our type prefix differs from Astra class
+0x004f1670	setupCollision	BaseObject_setupCollision	namespace: bare generic name, Astra class added
+0x004f17c0	FUN_004f17c0	RootCollisionNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f17e0	FUN_004f17e0	RootCollisionNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f1980	FUN_004f1980	BaseObjectList_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004f19a0	ObjectList_remove	BaseObjectList_remove	namespace: our type prefix differs from Astra class
+0x004f19f0	ObjectList_insertAfter	BaseObjectList_insertAfter	namespace: our type prefix differs from Astra class
+0x004f1a60	ObjectList_clear	BaseObjectList_clear	namespace: our type prefix differs from Astra class
+0x004f1aa0	ObjectList_getNext	BaseObjectList_getNext	namespace: our type prefix differs from Astra class
+0x004f1ac0	ObjectList_getLast	BaseObjectList_getLast	namespace: our type prefix differs from Astra class
+0x004f1b80	THashMap_cmpKey	THashMap_CIStringKey_cmpKey	namespace: our type prefix differs from Astra class
+0x004f1bb0	THashMap_deleteKey	THashMap_CIStringKF_deleteKey	namespace: our type prefix differs from Astra class
+0x004f1ce0	FUN_004f1ce0	THashMap_MeshData_NIFs_deleting_dtor	G7 named (was unnamed in ours)
+0x004f1e20	FUN_004f1e20	THashMap_MeshData_KFs_deleting_dtor	G7 named (was unnamed in ours)
+0x004f30c0	FUN_004f30c0	PathGridNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f3b50	Pathgrid_ctor	PathGrid_ctor	namespace: our type prefix differs from Astra class
+0x004f44a0	FUN_004f44a0	PathGrid_unload	namespace: unnamed in ours, generic Astra name given its class
+0x004f4560	showPathGrid	PathGrid_show	G7 renamed (r47 name replaced by Astra name)
+0x004f48d0	maybeHidePathGrid	PathGrid_hide	G7 renamed (r47 name replaced by Astra name)
+0x004f51e0	FUN_004f51e0	NiApplication_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004f5250	FUN_004f5250	NiApplication_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f5280	FUN_004f5280	NiApplication_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f6080	FUN_004f6080	NiDX8SelectResolutionTES_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004f60c0	FUN_004f60c0	NiDX8SelectResolutionTES_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004f60e0	FUN_004f60e0	NiDX8SelectResolutionTES_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004fd360	FUN_004fd360	ScriptLocalData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x004fd380	FUN_004fd380	ScriptLocalData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x004fd3f0	FUN_004fd3f0	ScriptLocalData_save	namespace: unnamed in ours, generic Astra name given its class
+0x004fd830	Script_ctor	ScriptRecord_ctor	namespace: our type prefix differs from Astra class
+0x005028a0	Script_execute	ScriptRecord_execute	namespace: our type prefix differs from Astra class
+0x00505770	scriptOp	executeScriptOpCode	G7 renamed (r47 name replaced by Astra name)
+0x0050e7b0	getLocalVarByName	getLocalVarIndexAndType	G7 renamed (r47 name replaced by Astra name)
+0x0050f620	Actor_getInventory	ScriptHelpers_Actor_getInventory	namespace: our type prefix differs from Astra class
+0x0050f630	ActionData_getTargetActor	ScriptHelpers_ActionData_getTargetActor	namespace: our type prefix differs from Astra class
+0x0050f640	ActionData_setAIBehaviourState	ScriptHelpers_ActionData_setAIBehaviourState	namespace: our type prefix differs from Astra class
+0x0050f650	ActionData_setAnimStateAttack	ScriptHelpers_ActionData_setAnimStateAttack	namespace: our type prefix differs from Astra class
+0x0050f6a0	MACT_getIsWerewolf	ScriptHelpers_MACT_getIsWerewolf	namespace: our type prefix differs from Astra class
+0x0050f6b0	MACT_getFlagGroundCollision	ScriptHelpers_MACT_getFlagGroundCollision	namespace: our type prefix differs from Astra class
+0x0050f6c0	MACT_getActorCollidingRef	ScriptHelpers_MACT_getActorCollidingRef	namespace: our type prefix differs from Astra class
+0x0050f6d0	MACT_GetCollidingReferenceAtIndex	ScriptHelpers_MACT_GetCollidingReferenceAtIndex	namespace: our type prefix differs from Astra class
+0x0050f6e0	MACT_isDeadOrDying	ScriptHelpers_MACT_isDeadOrDying	namespace: our type prefix differs from Astra class
+0x0050f700	MACT_getActorType	ScriptHelpers_MACT_getActorType	namespace: our type prefix differs from Astra class
+0x0050f710	MACT_getFlagInCombat	ScriptHelpers_MACT_getFlagInCombat	namespace: our type prefix differs from Astra class
+0x0050f720	MACT_getAttributeByIndex	ScriptHelpers_MACT_getAttributeByIndex	namespace: our type prefix differs from Astra class
+0x0050f770	MACT_getFight	ScriptHelpers_MACT_getFight	namespace: our type prefix differs from Astra class
+0x0050f790	MACT_getHello	ScriptHelpers_MACT_getHello	namespace: our type prefix differs from Astra class
+0x0050f7e0	MACT_setFight	ScriptHelpers_MACT_setFight	namespace: our type prefix differs from Astra class
+0x0050f7f0	MACT_setFlee	ScriptHelpers_MACT_setFlee	namespace: our type prefix differs from Astra class
+0x0050fb60	setReputation	ScriptHelpers_Faction_setReputation	namespace: bare generic name, Astra class added
+0x0050fb70	modReputation	ScriptHelpers_Faction_modReputation	namespace: bare generic name, Astra class added
+0x00510590	FUN_00510590	Sound_clone	namespace: unnamed in ours, generic Astra name given its class
+0x005107e0	set3DParams	loadBuffer	G7 renamed (r47 name replaced by Astra name)
+0x00511450	SoundGen_ctor	SoundGenerator_ctor	namespace: our type prefix differs from Astra class
+0x005114b0	FUN_005114b0	SoundGenerator_copy	namespace: unnamed in ours, generic Astra name given its class
+0x00512190	FUN_00512190	MagicSourceInstance_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00512250	FUN_00512250	MagicSourceInstance_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00512270	FUN_00512270	THashmapMagicEffectInstance_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00512430	FUN_00512430	MagicSourceInstance_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00512940	retireEffectsOnRefr	retireEffectsOnReference	G7 renamed (r47 name replaced by Astra name)
+0x00519b10	FUN_00519b10	popFront	G7 named (was unnamed in ours)
+0x00519e70	FUN_00519e70	popBack	G7 named (was unnamed in ours)
+0x0051a440	THashMap_hashKey	THashMap_IntKey_MagicEffectInstance_hashKey	namespace: our type prefix differs from Astra class
+0x0051f0e0	FUN_0051f0e0	NiFloatData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0051f100	FUN_0051f100	NiFloatController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0051f140	FUN_0051f140	NiFloatController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0051f1b0	FUN_0051f1b0	NiRotKeyLinear_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0051f940	FUN_0051f940	MACT_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0051fd20	FUN_0051fd20	MACT_reset	namespace: unnamed in ours, generic Astra name given its class
+0x0051ffc0	FUN_0051ffc0	MACT_save	namespace: unnamed in ours, generic Astra name given its class
+0x005217e0	MACT_isFemale	MACT_isBipedCreature	MWSE and Astra label MACT::isFemale; bytes return the creature biped bit (0 for NPCs)
+0x005218f0	setReference	MACT_setReference	namespace: bare generic name, Astra class added
+0x00523700		updateMovementAndAnimation	G7 new name; function created
+0x005239c0	physics_method_C	updateCollisionAndGroundClamp	G7 renamed (r47 name replaced by Astra name)
+0x00524c40	setPosition	MACT_setPosition	namespace: bare generic name, Astra class added
+0x00525230	resolveCollisions	MACT_resolveCollisions	namespace: bare generic name, Astra class added
+0x00529af0	MobileActor_resurrect	MACT_resurrect	namespace: our type prefix differs from Astra class
+0x00529d10	MobileActor_persuade	MACT_persuade	namespace: our type prefix differs from Astra class
+0x0052e190	FUN_0052e190	THashMapPowers_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0052e200	FUN_0052e200	THashMapPowers_remove	namespace: unnamed in ours, generic Astra name given its class
+0x0052e7a0	FUN_0052e7a0	ActionData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0052f690	FUN_0052f690	ActionData_copy	namespace: unnamed in ours, generic Astra name given its class
+0x00530a20	aiActionFightWeighting	getActionWeightFight	G7 renamed (r47 name replaced by Astra name)
+0x00531d70	aiActionLookAtWeighting	MACT_aiActionAvoidWeighting	MWSE label MACT::aiActionLookAtWeighting; bytes compute the avoid-fighters step-away score (r42); Astra now aiActionAvoidWeighting
+0x005321f0	FUN_005321f0	StdList_Generic_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00532220	FUN_00532220	StdList_Generic_dtor_00532220	namespace: unnamed in ours, generic Astra name given its class
+0x00532f10	FUN_00532f10	AIPackageBase_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00533270	AIWanderPackage_ctor	AIPackageWander_ctor	namespace: our type prefix differs from Astra class
+0x00533340	FUN_00533340	AIPackageWander_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005341e0	AITravelPackage_ctor	AIPackageTravel_ctor	namespace: our type prefix differs from Astra class
+0x005342c0	FUN_005342c0	AIPackageTravel_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00534a40	AIEscortPackage_ctor	AIPackageEscort_ctor	namespace: our type prefix differs from Astra class
+0x00534ad0	FUN_00534ad0	AIPackageEscort_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00534d40	setTargetActor	AIPackageEscort_setTargetActor	namespace: bare generic name, Astra class added
+0x00534d70	setTargetActorSetFriendly	setTargetActorAsFriend	G7 renamed (r47 name replaced by Astra name)
+0x00535420	AIFollowPackage_ctor	AIPackageFollow_ctor	namespace: our type prefix differs from Astra class
+0x00535540	FUN_00535540	AIPackageFollow_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00535730	setTargetMobileWithChecks	setTargetActorAsFriendIfActive	G7 renamed (r47 name replaced by Astra name)
+0x005361c0	AIActivatePackage_ctor	AIPackageActivate_ctor	namespace: our type prefix differs from Astra class
+0x00536220	FUN_00536220	AIPackageActivate_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005372f0	CombatSessionVanilla_dtor	CombatSession_dtor	namespace: our type prefix differs from Astra class
+0x005373b0	CombatSession_getRandomAttackDirection	CombatSession_getWeightedRandomAttackDirection	G7 renamed (r47 name replaced by Astra name)
+0x00539610	FUN_00539610	StdList_Generic_erase	namespace: unnamed in ours, generic Astra name given its class
+0x00539ce0	FUN_00539ce0	ActiveMagicEffectData_copy	namespace: unnamed in ours, generic Astra name given its class
+0x0053b620	FUN_0053b620	canMoveToProjectedPosition	G7 named (was unnamed in ours)
+0x0053b700	FUN_0053b700	canMoveWithCurrentVelocity	G7 named (was unnamed in ours)
+0x0053e1a0	calcActorMoveSpeed	calculateMovementSpeed	G7 renamed (r47 name replaced by Astra name)
+0x00540a90	movementAnimAndUpdate	selectMovementAnimAndUpdate	G7 renamed (r47 name replaced by Astra name)
+0x00541a90	startSpellCast	startCastAnimation	G7 renamed (r47 name replaced by Astra name)
+0x00542290	FUN_00542290	PlayerAnimController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x005423d0	FUN_005423d0	PlayerAnimController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005423f0	FUN_005423f0	PlayerAnimController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005434f0	maybe_vanityCamera_LoS_test	adjustCameraOffsetForObstructions	G7 renamed (r47 name replaced by Astra name)
+0x005439c0	FUN_005439c0	PlayerAnimController_update	namespace: unnamed in ours, generic Astra name given its class
+0x00545010	FUN_00545010	copyMatchingNodeOrDefault	G7 named (was unnamed in ours)
+0x00546d60	FUN_00546d60	PathPlannerNode_copy	namespace: unnamed in ours, generic Astra name given its class
+0x0054b390	FUN_0054b390	SplashController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0054b750	FUN_0054b750	SplashController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0054ca20	FUN_0054ca20	MACH_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0054d160	getWeaponAttackMin	MACH_getWeaponAttackMin	namespace: bare generic name, Astra class added
+0x0054d250	getWeaponAttackMax	MACH_getWeaponAttackMax	namespace: bare generic name, Astra class added
+0x0054dbf0	getDispositionRaw	MACH_getDispositionRaw	namespace: bare generic name, Astra class added
+0x0054dc50	getReputation	MACH_getReputation	namespace: bare generic name, Astra class added
+0x00553b00	FUN_00553b00	vec3_normalize	namespace: unnamed in ours, generic Astra name given its class
+0x00553b60	FUN_00553b60	QuantizedNormal_copy	namespace: unnamed in ours, generic Astra name given its class
+0x00554710	FUN_00554710	MobileCollsion_copy	namespace: unnamed in ours, generic Astra name given its class
+0x0055a370	FUN_0055a370	MACR_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0055a390	FUN_0055a390	MACR_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0055b730	FUN_0055b730	PlayerBounty_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0055ba30	FUN_0055ba30	PlayerBounty_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0055c930	FUN_0055c930	MACTActiveEffects_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0055d750	KillCounter_ctor	PlayerKillStats_ctor	namespace: our type prefix differs from Astra class
+0x0055d7d0	KillCounter_dtor	PlayerKillStats_dtor	namespace: our type prefix differs from Astra class
+0x0055d950	KillCounter_save	PlayerKillStats_save	namespace: our type prefix differs from Astra class
+0x0055da90	KillCounter_load	PlayerKillStats_load	namespace: our type prefix differs from Astra class
+0x0055dbd0	KillCounter_clear	PlayerKillStats_clear	namespace: our type prefix differs from Astra class
+0x0055e490	FUN_0055e490	MobileObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0055ed70	FUN_0055ed70	setupCollisionFromList	G7 named (was unnamed in ours)
+0x0055edd0	physics_method_C_0055edd0	updateCollisionGroupAndGravity_0055edd0	G7 renamed (r47 name replaced by Astra name)
+0x00560ee0	gatherCollisions	MobileObject_gatherCollisions	namespace: bare generic name, Astra class added
+0x00561960	MACT_setFootPoint	MobileObject_setFootPoint	namespace: our type prefix differs from Astra class
+0x005625c0	FUN_005625c0	vec3_negate	namespace: unnamed in ours, generic Astra name given its class
+0x00562db0	FUN_00562db0	MobileObject_deleting_dtor_00562db0	namespace: unnamed in ours, generic Astra name given its class
+0x00563390	FUN_00563390	MobManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00565350	enterLeaveSimulation	AIPlanner_enterLeaveSimulation	namespace: bare generic name, Astra class added
+0x00565f50	FUN_00565f50	MACP_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00566770	FUN_00566770	MACP_save	namespace: unnamed in ours, generic Astra name given its class
+0x0056f1d0	resetConstantVelocties	resetConstantVelocities	G7 renamed (r47 name replaced by Astra name)
+0x0056f810	checkIfCanRest	checkNearbyEnemiesAllowRest	G7 renamed (r47 name replaced by Astra name)
+0x00570600	sneakDetection	detectSneak	G7 renamed (r47 name replaced by Astra name)
+0x005714f0	FUN_005714f0	AIPlanner_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005717f0	FUN_005717f0	NiTListBase_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00571830	FUN_00571830	NiTListBase_remove	namespace: unnamed in ours, generic Astra name given its class
+0x00572600	FUN_00572600	MobileProjectile_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005731c0	updateScenegraph	MobileProjectile_updateScenegraph	namespace: bare generic name, Astra class added
+0x005737f0	onTerrainCollision	MobileProjectile_onTerrainCollision	namespace: bare generic name, Astra class added
+0x00573820	onStaticCollision	MobileProjectile_onStaticCollision	namespace: bare generic name, Astra class added
+0x00573860	onActorCollision	MobileProjectile_onActorCollision	namespace: bare generic name, Astra class added
+0x00573fd0		createLightIfUnderLimit	G7 new name; function created
+0x00574080	FUN_00574080	MobileSpellProjectile_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00576230	MobileObject_deleting_dtor	MobileProjectile_deleting_dtor	namespace: our type prefix differs from Astra class
+0x00576650	PRDT_ctor	MACT_PRDT_ctor	namespace: our type prefix differs from Astra class
+0x00576910	PRDT_dtor	MACT_PRDT_dtor	namespace: our type prefix differs from Astra class
+0x00576a50	PRDT_save	MACT_PRDT_save	namespace: our type prefix differs from Astra class
+0x00576be0	PRDT_updatePursuit	MACT_PRDT_updatePursuit	namespace: our type prefix differs from Astra class
+0x00576de0	PRDT_executeWaypointMovement	MACT_PRDT_executeWaypointMovement	namespace: our type prefix differs from Astra class
+0x00577dc0	FUN_00577dc0	UiElement_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00577fb0	FUN_00577fb0	UiElement_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005780f0	FUN_005780f0	UiElement_init	namespace: unnamed in ours, generic Astra name given its class
+0x005784d0	FUN_005784d0	UiElement_reset	namespace: unnamed in ours, generic Astra name given its class
+0x00582a70	removeProperty_maybe	removeProperty_00582a70	G7 renamed (r47 name replaced by Astra name)
+0x00582e60	findMatchingIDAfterElement_maybe	findMatchingIDAfterElement	G7 renamed (r47 name replaced by Astra name)
+0x00587c20	Node_applyPropertyFromXmlChildren	Node_ui_bindMenuChildPropertyRecursive	G7 renamed (r47 name replaced by Astra name)
+0x00589030	FUN_00589030	UiVector_remove	namespace: unnamed in ours, generic Astra name given its class
+0x00589180	FUN_00589180	UiStdMap_find	namespace: unnamed in ours, generic Astra name given its class
+0x005891f0	FUN_005891f0	UiStdMap_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005892d0	FUN_005892d0	UiStdMap_StringToPropertyData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00589640	FUN_00589640	BrickNiExtraData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00589660	FUN_00589660	BrickNiExtraData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0058aae0	StdMap_insert	UiStdMap_PropertyToProperty_insert	namespace: our type prefix differs from Astra class
+0x0058b100	destroySubtree	UiStdMap_Node_destroySubtree	namespace: bare generic name, Astra class added
+0x0058b140	FUN_0058b140	UiStdMap_ctor_0058b140	namespace: unnamed in ours, generic Astra name given its class
+0x0058b440	rotate_left	UiStdMap_rotate_left	namespace: bare generic name, Astra class added
+0x0058b4a0	FUN_0058b4a0	UiStdMap_leftmostNode	G7 named (was unnamed in ours)
+0x0058b4c0	rotate_right	UiStdMap_rotate_right	namespace: bare generic name, Astra class added
+0x0058bca0	FUN_0058bca0	StdMap_destroySubtree	G7 named (was unnamed in ours)
+0x0058c080	FUN_0058c080	UiVector_fill	namespace: unnamed in ours, generic Astra name given its class
+0x0058c360	FUN_0058c360	StdMap_successor	namespace: unnamed in ours, generic Astra name given its class
+0x0058c4a0	FUN_0058c4a0	vector_copyElements_12b	G7 named (was unnamed in ours)
+0x0058c640	FUN_0058c640	UiStdMap_PropertyData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0058d1a0	FUN_0058d1a0	std_vector_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0058d850	FUN_0058d850	leftmostNode_variant	G7 named (was unnamed in ours)
+0x0058e040	FUN_0058e040	MenuInputController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0058e0b0	FUN_0058e0b0	MenuInputController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0058e0f0	FUN_0058e0f0	MenuInputController_init	namespace: unnamed in ours, generic Astra name given its class
+0x00593000	FUN_00593000	UiVector_of_RepeatingEventBinding_remove	namespace: unnamed in ours, generic Astra name given its class
+0x00593ac0	FUN_00593ac0	MenuController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00593b10	FUN_00593b10	MenuController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00593b90	FUN_00593b90	MenuController_init	namespace: unnamed in ours, generic Astra name given its class
+0x00594b60	FUN_00594b60	MenuController_cleanup	namespace: unnamed in ours, generic Astra name given its class
+0x0059f6f0		ui_MenuAttributes_onClose	G7 new name; function created
+0x005a1d40		ui_MenuAudio_onChangeEffectsVolume	G7 new name; function created
+0x005a2050		ui_MenuAudio_onChangeFootstepsVolume	G7 new name; function created
+0x005a20e0		ui_MenuAudio_onChangeMusicVolume	G7 new name; function created
+0x005ba5b0	FUN_005ba5b0	ui_MenuCreateClass_selectSpecialization	G7 named (was unnamed in ours)
+0x005ba5e0	FUN_005ba5e0	ui_MenuCreateClass_selectFirstAttribute	G7 named (was unnamed in ours)
+0x005ba620	FUN_005ba620	ui_MenuCreateClass_selectSecondAttribute	G7 named (was unnamed in ours)
+0x005bae30		ui_MenuCreateClass_showInputMenu	G7 new name; function created
+0x005cab40	FUN_005cab40	ui_MenuInventory_updateMinimumSize	G7 named (was unnamed in ours)
+0x005d3b60		ui_MenuInventorySelect_onQuantitySelected	G7 new name; function created
+0x005d6650	FUN_005d6650	ui_MenuJournal_showTopicDetails	G7 named (was unnamed in ours)
+0x005d67e0	FUN_005d67e0	ui_MenuJournal_buildTopicHTML	G7 named (was unnamed in ours)
+0x005d70c0		ui_MenuJournal_onClickHyperlink	G7 new name; function created
+0x005d7260		ui_MenuJournal_updatePageHypertext	G7 new name; function created
+0x005d7350	FUN_005d7350	ui_MenuJournal_bindHyperlinkClicksRecursive	G7 named (was unnamed in ours)
+0x005d79c0		ui_MenuJournal_updateTopicsButtonState	G7 new name; function created
+0x005d7a80		ui_MenuJournal_updateQuestsButtonState	G7 new name; function created
+0x005d7c40		ui_MenuJournal_showTopicIndex	G7 new name; function created
+0x005d8130	FUN_005d8130	ui_MenuJournal_refreshBookmarkButtons	G7 named (was unnamed in ours)
+0x005e14b0	FUN_005e14b0	UIActiveEffectIcon_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x005e8d10		ui_MenuMap_initialize	G7 new name; function created
+0x005e9890	FUN_005e9890	ui_MenuMap_updatePendingLayout	G7 named (was unnamed in ours)
+0x005eb8c0	FUN_005eb8c0	ui_MenuMap_updateMarkLocation	G7 named (was unnamed in ours)
+0x005ebca0	FUN_005ebca0	ui_MenuMap_centerOnPlayer	G7 named (was unnamed in ours)
+0x005ec9d0	FUN_005ec9d0	ui_MenuMap_ensureVisible	G7 named (was unnamed in ours)
+0x005ed190	FUN_005ed190	ui_MenuMap_worldToLocalMapPosition	G7 named (was unnamed in ours)
+0x005eddb0		ui_MenuMap_onLeaveMenuMode	G7 new name; function created
+0x005ef600	FUN_005ef600	ui_MenuMap_showDoorTooltip	G7 named (was unnamed in ours)
+0x005ef720	FUN_005ef720	ui_MenuMap_showNoteTooltip	G7 named (was unnamed in ours)
+0x005ef890	FUN_005ef890	ui_MenuMap_checkNearbyLocalMarkers	G7 named (was unnamed in ours)
+0x00607540		ui_MenuQuick_onSlotChoice	G7 new name; function created
+0x006076c0		ui_MenuQuick_showSlotChoices	G7 new name; function created
+0x006077b0		ui_MenuQuick_onClose	G7 new name; function created
+0x00631350	FUN_00631350	UiInventoryTile_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006313c0	FUN_006313c0	UiInventoryTile_reset	namespace: unnamed in ours, generic Astra name given its class
+0x006319f0	FUN_006319f0	UiInventoryTile_static_comparator	namespace: unnamed in ours, generic Astra name given its class
+0x006321c0	FUN_006321c0	UiInventoryController_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006321d0	FUN_006321d0	UiInventoryController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0064ff00	FUN_0064ff00	CA_Water3_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0064ffe0	FUN_0064ffe0	CA_Water3_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00652a60	undefined4_setupSimRenderState	CA_Water3_setupSimRenderState	namespace: our type prefix differs from Astra class
+0x00654d20	FUN_00654d20	PixelWaterRenderData16_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00654d50	deletingDtor	PixelWaterRenderData16_deletingDtor	namespace: bare generic name, Astra class added
+0x00654d70	FUN_00654d70	PixelWaterRenderData16_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00655670	FUN_00655670	PixelWaterRenderData20_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006556c0	FUN_006556c0	PixelWaterRenderData20_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00655fd0	FUN_00655fd0	NVSkyRenderToTexture_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00656090	FUN_00656090	NVSkyRenderToTexture_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006561c0	FUN_006561c0	NVSkyRenderToTexture_initialize	namespace: unnamed in ours, generic Astra name given its class
+0x00657c20	FUN_00657c20	SimpleObject8_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0065a720	_claude_NiVector_insert_12b	NiVector_insert_12b	G7 renamed (r47 name replaced by Astra name)
+0x0065aa50	_claude_NiVector_insert_16b	NiVector_insert_16b	G7 renamed (r47 name replaced by Astra name)
+0x0065afa0	_claude_NiVector_copyElements_16b	NiVector_copyElements_16b	G7 renamed (r47 name replaced by Astra name)
+0x0065aff0	FUN_0065aff0	vector_fillElements_16b	G7 named (was unnamed in ours)
+0x0065b0a0	FUN_0065b0a0	PixelWaterRenderData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0065b380	FUN_0065b380	PixelWaterRenderData_render	namespace: unnamed in ours, generic Astra name given its class
+0x0065bc30	FUN_0065bc30	TES3WaterNVLake_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0065bdf0	FUN_0065bdf0	TES3WaterNVLake_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0065be80	maybe_release	releaseResources	G7 renamed (r47 name replaced by Astra name)
+0x0065bf80	FUN_0065bf80	TES3WaterNVLake_initialize	namespace: unnamed in ours, generic Astra name given its class
+0x0065c8d0	FUN_0065c8d0	createPlayerRipple	G7 named (was unnamed in ours)
+0x0065ca60	FUN_0065ca60	beginWaterRenderPass	G7 named (was unnamed in ours)
+0x0065cd10	FUN_0065cd10	endWaterRenderPass	G7 named (was unnamed in ours)
+0x0065d5f0	FUN_0065d5f0	updateSkyReflection	G7 named (was unnamed in ours)
+0x0065d640	setCTPipelineState	TES3WaterNVLake_setCTPipelineState	namespace: bare generic name, Astra class added
+0x0065d6b0	FUN_0065d6b0	configureWaterShaders	G7 named (was unnamed in ours)
+0x0065dc00	FUN_0065dc00	renderWaterGeometry	G7 named (was unnamed in ours)
+0x0065df80	FUN_0065df80	setWaterVertexShaderConstants	G7 named (was unnamed in ours)
+0x0065e0f0	FUN_0065e0f0	updateWaterTransforms	G7 named (was unnamed in ours)
+0x0065f7a0	FUN_0065f7a0	WaterCoupler_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0065f820	FUN_0065f820	WaterCoupler_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00660930	FUN_00660930	WaterCoupler_update	namespace: unnamed in ours, generic Astra name given its class
+0x006609a0	PixelWaterCoupler_handleCommand	WaterCoupler_handleCommand	namespace: our type prefix differs from Astra class
+0x00660a90	FUN_00660a90	WaterCoupler_insertPlayerRipple	G7 named (was unnamed in ours)
+0x00660ae0	PixelWaterCoupler_updateSurfacePosition	WaterCoupler_updateSurfacePosition	namespace: our type prefix differs from Astra class
+0x00660c20	FUN_00660c20	WaterCoupler_setRipplePosition	G7 named (was unnamed in ours)
+0x00661140	UiTileVector_fillRange	UiVector_fillRange	namespace: our type prefix differs from Astra class
+0x006685ff		D3DXVec2Normalize_initDispatch	G7 new name; function created
+0x0066860c	_claude_NiD3DShaderPipeline_dispatch_slot17	D3DXVec2Hermite_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x006686c4	_claude_NiD3DShaderPipeline_dispatch_slot47	D3DXVec2CatmullRom_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066879d	_claude_NiD3DShaderPipeline_dispatch_slot48	D3DXVec2BaryCentric_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x00668849	_claude_NiD3DShaderPipeline_dispatch_slot49	D3DXVec3Hermite_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066905c		D3DXMatrixfDeterminant_initDispatch	G7 new name; function created
+0x006699df	_claude_NiD3DShaderPipeline_dispatch_slot33	D3DXMatrixScaling_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x00669a0d	_claude_NiD3DShaderPipeline_dispatch_slot33	thunk_D3DXMatrixScaling	G7 renamed (r47 name replaced by Astra name)
+0x00669cbe	_claude_NiD3DShaderPipeline_dispatch_slot42	D3DXMatrixRotationAxis_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x00669f14	_claude_NiD3DShaderPipeline_dispatch_slot41	D3DXMatrixAffineTransformation_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066a45e	_claude_NiD3DShaderPipeline_dispatch_slot25	D3DXQuaternionRotationYawPitchRoll_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066a48c	_claude_NiD3DShaderPipeline_dispatch_slot25	thunk_D3DXQuaternionRotationYawPitchRoll	G7 renamed (r47 name replaced by Astra name)
+0x0066a6da	_claude_NiD3DShaderPipeline_dispatch_slot44	D3DXQuaternionInverse_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066a6e7	_claude_NiD3DShaderPipeline_dispatch_slot44	thunk_D3DXQuaternionInverse	G7 renamed (r47 name replaced by Astra name)
+0x0066a8c6	_claude_NiD3DShaderPipeline_dispatch_slot35	D3DXQuaternionSlerp_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066a8ea	_claude_NiD3DShaderPipeline_dispatch_slot35	thunk_D3DXQuaternionSlerp	G7 renamed (r47 name replaced by Astra name)
+0x0066a9d3	_claude_NiD3DShaderPipeline_dispatch_slot43	D3DXQuaternionSquad_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066aa54	_claude_NiD3DShaderPipeline_dispatch_slot45	D3DXQuaternionSquadSetup_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066aa65	_claude_NiD3DShaderPipeline_dispatch_slot36	D3DXQuaternionBaryCentric_initDispatch	G7 renamed (r47 name replaced by Astra name)
+0x0066ad79		D3DXVec4Transform_initDispatch	G7 new name; function created
+0x0066bd84	_claude_NiD3D8_initDebugSetMute	NiD3D8_initDebugSetMute	G7 renamed (r47 name replaced by Astra name)
+0x006771c5	_claude_NiD3DShaderPipeline_selectByCapability	D3DXMath_selectByCPUFeatures	G7 renamed (r47 name replaced by Astra name)
+0x0068860b	_claude_JPEG_IDCT_3DNow_columnPass	D3DXMatrixMultiply_3DNow	G7 renamed (r47 name replaced by Astra name)
+0x0068aad0	_claude_JPEG_fillBitBuffer	JPEG_fillBitBuffer	G7 renamed (r47 name replaced by Astra name)
+0x00690520	_claude_JPEG_MMX_extractUnsigned32_a	D3DXMath_sinCos_3DNow	G7 renamed (r47 name replaced by Astra name)
+0x00690640	_claude_JPEG_MMX_extractUnsigned32_b	D3DXMath_sinBroadcast_3DNow	G7 renamed (r47 name replaced by Astra name)
+0x00693ed0	FUN_00693ed0	NiCriticalSection_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00693ef0	FUN_00693ef0	NiCriticalSection_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694090	FUN_00694090	NiFile_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694110	FUN_00694110	NiFile_Seek	namespace: unnamed in ours, generic Astra name given its class
+0x006941a0	FUN_006941a0	NiFile_Read	namespace: unnamed in ours, generic Astra name given its class
+0x006942c0	FUN_006942c0	NiFile_Write	namespace: unnamed in ours, generic Astra name given its class
+0x00694420	FUN_00694420	NiFile_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694810	FUN_00694810	NiImageReaderDescription_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694850	thunk_getFullPath	thunk_NiImageReaderDescription_getFullPath	namespace: our type prefix differs from Astra class
+0x006949d0	FUN_006949d0	NiBinaryStream_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694b70	FUN_00694b70	NiObjectNET_NameSlot_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00694b90	setName	NiObjectNET_NameSlot_setName	namespace: bare generic name, Astra class added
+0x00694be0	_claude_NiBoxBV_static_registerStreamReader	NiBoxBV_static_registerStreamReader	G7 renamed (r47 name replaced by Astra name)
+0x006a0020	_claude_NiLozengeBV_static_registerStreamReader	NiLozengeBV_static_registerStreamReader	G7 renamed (r47 name replaced by Astra name)
+0x006a00f0	FUN_006a00f0	NiLozengeBV_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006a01b0	_claude_NiSphereBV_static_registerStreamReader	NiSphereBV_static_registerStreamReader	G7 renamed (r47 name replaced by Astra name)
+0x006a1440	FUN_006a1440	NiBoxBV_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a15e0	_claude_NiUnionBV_static_registerStreamReader	NiUnionBV_static_registerStreamReader	G7 renamed (r47 name replaced by Astra name)
+0x006a1ae0	UpdateWorldData	NiUnionBV_UpdateWorldData	namespace: bare generic name, Astra class added
+0x006a1de0	FUN_006a1de0	NiUnionBV_Clone	namespace: unnamed in ours, generic Astra name given its class
+0x006a1f60	readFromStream	NiUnionBV_static_readFromStream	namespace: bare generic name, Astra class added
+0x006a1fc0	FUN_006a1fc0	NiUnionBV_load	namespace: unnamed in ours, generic Astra name given its class
+0x006a2010	FUN_006a2010	NiUnionBV_save	namespace: unnamed in ours, generic Astra name given its class
+0x006a2060	AddViewerStrings	NiUnionBV_AddViewerStrings	namespace: bare generic name, Astra class added
+0x006a2250	FUN_006a2250	TArray_of_NiBoundingVolume_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a2360	FUN_006a2360	NiBoundingVolume_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a2370	FUN_006a2370	NiHalfSpaceBV_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006a3380	thunk_CopyMembers	thunk_NiNode_CopyMembers	namespace: our type prefix differs from Astra class
+0x006a35c0	thunk_IsEqual	thunk_NiNode_IsEqual	namespace: our type prefix differs from Astra class
+0x006a38f0	_claude_TArray_uint_dtor	TArray_uint_dtor	G7 renamed (r47 name replaced by Astra name)
+0x006a39b0	FUN_006a39b0	AvoidNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a39d0	FUN_006a39d0	AvoidNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a6660	LoadBinary	NiBox_LoadBinary	namespace: bare generic name, Astra class added
+0x006a66a0	SaveBinary	NiBox_SaveBinary	namespace: bare generic name, Astra class added
+0x006a96c0	FUN_006a96c0	NiDX8Renderer_init	namespace: unnamed in ours, generic Astra name given its class
+0x006a9a70	FUN_006a9a70	NiDX8Renderer_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006a9d80	FUN_006a9d80	NiDX8Renderer_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a9da0	FUN_006a9da0	NiDX8RenderTarget_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006a9e10	FUN_006a9e10	NiDX8Renderer_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006aa3f0	FUN_006aa3f0	NiDX8Renderer_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006aae80	FUN_006aae80	NiDX8Renderer_Recreate	namespace: unnamed in ours, generic Astra name given its class
+0x006ab410	FUN_006ab410	NiDX8PixelFormat_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006ace00	FUN_006ace00	NiTransform_combine	namespace: unnamed in ours, generic Astra name given its class
+0x006acec0	FUN_006acec0	NiTransform_copy2	namespace: unnamed in ours, generic Astra name given its class
+0x006b6460	FUN_006b6460	NiRefObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b6690	FUN_006b6690	NiDX8BltSourceData_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006b67f0	FUN_006b67f0	NiDX8BltSourceData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b6810	FUN_006b6810	NiDX8BltSourceData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b6dc0	FUN_006b6dc0	NiDX8TextureData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b7d70	FUN_006b7d70	NiDX8RenderState_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006b80b0	FUN_006b80b0	NiDX8RenderState_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b80d0	FUN_006b80d0	NiDX8RenderState_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b81e0	FUN_006b81e0	NiDX8RenderState_static_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006b85f0	nextFrame	NiDX8RenderState_nextFrame	namespace: bare generic name, Astra class added
+0x006b8600	PurgeMaterial	NiDX8RenderState_PurgeMaterial	namespace: bare generic name, Astra class added
+0x006b8d80	FUN_006b8d80	NiDX8ConfigurableTexturePipeline_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b8da0	FUN_006b8da0	NiDX8ConfigurableTexturePipeline_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006b8ee0	FUN_006b8ee0	NiDX8ConfigurableTexturePipeline_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006b8ff0	FUN_006b8ff0	NiDX8ConfigurableTexturePipeline_create	namespace: unnamed in ours, generic Astra name given its class
+0x006bad10	FUN_006bad10	NiDX8LightManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006baea0	FUN_006baea0	NiDX8LightManager_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006baf90	FUN_006baf90	NiDX8LightManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006bbef0	Data_ctor	NiTListAllocator_Data_ctor	namespace: our type prefix differs from Astra class
+0x006bc8a0	THashMap_clearHashMap	NiDX8TextureManager_clearHashMap	namespace: our type prefix differs from Astra class
+0x006bd780	FUN_006bd780	NiDX8VertexBufferManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006bd990	FUN_006bd990	NiDX8VertexBufferManager_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006bd9b0	FUN_006bd9b0	NiDX8VertexBufferManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006be910	FUN_006be910	NiDX8VertexBufferManager_Recreate	namespace: unnamed in ours, generic Astra name given its class
+0x006bf720	FUN_006bf720	TArray_resize	namespace: unnamed in ours, generic Astra name given its class
+0x006bf880	FUN_006bf880	TArray_of_NiPointer_to_NiAVObject_SetAt	namespace: unnamed in ours, generic Astra name given its class
+0x006bfa50	FUN_006bfa50	NiDX8SourceTextureData_static_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006bfda0	FUN_006bfda0	NiPixelFormat_copy	namespace: unnamed in ours, generic Astra name given its class
+0x006bfde0	FUN_006bfde0	NiDX8SourceTextureData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006bfe70	FUN_006bfe70	NiDX8SourceTextureData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006bfe90	FUN_006bfe90	NiDX8SourceTextureData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c01b0	FUN_006c01b0	NiDX8RenderedTextureData_static_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006c0480	FUN_006c0480	NiDX8RenderedTextureData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c0500	FUN_006c0500	NiDX8RenderedTextureData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c0520	FUN_006c0520	NiDX8RenderedTextureData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c05b0	GetD3DTexture	NiDX8RenderedTextureData_GetD3DTexture	namespace: bare generic name, Astra class added
+0x006c07d0	FUN_006c07d0	NiDX8TextureRenderTarget_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c09d0	FUN_006c09d0	NiDX8RenderedCubeMapData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c0b00	FUN_006c0b00	NiDX8RenderedCubeMapData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c0b20	FUN_006c0b20	NiDX8RenderedCubeMapData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c10a0	FUN_006c10a0	NiDX8SourceCubeMapData_static_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006c15b0	FUN_006c15b0	NiDX8SourceCubeMapData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c1610	FUN_006c1610	NiDX8SourceCubeMapData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c1930	FUN_006c1930	NiDX8TextureStage_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c1a50	FUN_006c1a50	NiDX8TextureStage_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c1a70	FUN_006c1a70	NiDX8TextureStage_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c22c0	FUN_006c22c0	NiDX8MaterialManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c2350	FUN_006c2350	NiDX8MaterialManager_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c2450	FUN_006c2450	NiDX8MaterialManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c28a0	FUN_006c28a0	NiDX8VBResource_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c2b60	FUN_006c2b60	NiStream_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c2db0	FUN_006c2db0	NiStream_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c2dd0	FUN_006c2dd0	NiStream_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c4590	FUN_006c4590	NiStream_save	namespace: unnamed in ours, generic Astra name given its class
+0x006c5210	TArray_Clear	TArray_of_NiPointer_Clear	namespace: our type prefix differs from Astra class
+0x006c53e0	THashMap_makeKeyValuePair2	THashMap_CIStringKey_makeKeyValuePair2	namespace: our type prefix differs from Astra class
+0x006c5420	FUN_006c5420	TArray_of_NiPointer_of_NiObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c5c70	LinkObject	NiExtraData_LinkObject	namespace: bare generic name, Astra class added
+0x006c5d50	IsEqual	NiExtraData_IsEqual	namespace: bare generic name, Astra class added
+0x006c6ac0	FUN_006c6ac0	NiSkinPartition_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c6ae0	FUN_006c6ae0	NiSkinPartition_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c6b00	FUN_006c6b00	NiSkinPartition_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c7ff0	FUN_006c7ff0	NiTSet_of_ushort_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006c8040	FUN_006c8040	NiTSet_of_ushort_add	namespace: unnamed in ours, generic Astra name given its class
+0x006c82a0	FUN_006c82a0	NiNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c82c0	FUN_006c82c0	NiNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006c8410	AttachChild	NiNode_AttachChild	namespace: bare generic name, Astra class added
+0x006c8590	DetachChildAt	NiNode_DetachChildAt	namespace: bare generic name, Astra class added
+0x006c8680	DetachChild	NiNode_DetachChild	namespace: bare generic name, Astra class added
+0x006c8b40	UpdateDownwardPass	NiNode_UpdateDownwardPass	namespace: bare generic name, Astra class added
+0x006c8c30	UpdateControllers	NiNode_UpdateControllers	namespace: bare generic name, Astra class added
+0x006c8c90	UpdateWorldBound	NiNode_UpdateWorldBound	namespace: bare generic name, Astra class added
+0x006c9190	FUN_006c9190	NiNode_Display	namespace: unnamed in ours, generic Astra name given its class
+0x006c9390	UpdateWorldVertices	NiNode_UpdateWorldVertices	namespace: bare generic name, Astra class added
+0x006c9450	UpdateWorldNormals	NiNode_UpdateWorldNormals	namespace: bare generic name, Astra class added
+0x006c9520	TestCollisions	NiNode_TestCollisions	namespace: bare generic name, Astra class added
+0x006c98f0	FindCollisions	NiNode_FindCollisions	namespace: bare generic name, Astra class added
+0x006c9f20	FindIntersections	NiNode_FindIntersections	namespace: bare generic name, Astra class added
+0x006ca240	CopyMembers	NiNode_CopyMembers	namespace: bare generic name, Astra class added
+0x006ca8e0	RegisterStreamables	NiNode_RegisterStreamables	namespace: bare generic name, Astra class added
+0x006cae20	FUN_006cae20	TArray_of_NiPointer_of_NiAVObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cafc0	FUN_006cafc0	NiDynamicEffectList_size	namespace: unnamed in ours, generic Astra name given its class
+0x006cb070	FUN_006cb070	TArray_of_NiPointer_of_NiAVObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cb260	FUN_006cb260	TArray_of_pointer_SetAt	namespace: unnamed in ours, generic Astra name given its class
+0x006cb320	FUN_006cb320	NiScreenPolgyon_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006cb4b0	FUN_006cb4b0	NiScreenPolygon_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cb890	FUN_006cb890	TArray_of_uint_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cc180	FUN_006cc180	NiScreenPolygon_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cc4f0	FUN_006cc4f0	NiCamera_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cc510	FUN_006cc510	NiCamera_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cc780	FUN_006cc780	NiCamera_Clear	namespace: unnamed in ours, generic Astra name given its class
+0x006ced00	undefined4_dtor	TArray_of_NiScreenPolygon_dtor	namespace: our type prefix differs from Astra class
+0x006cedc0	FUN_006cedc0	TArray_of_NiPointer_of_NiScreenPolygon_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cee10	FUN_006cee10	TArray_of_NiPlane_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006cf090	StartAccumulating	NiClusterAccumulator_StartAccumulating	namespace: bare generic name, Astra class added
+0x006cf560	thunk_RegisterStreamables	thunk_NiClusterAccumulator_RegisterStreamables	namespace: our type prefix differs from Astra class
+0x006cf570	thunk_SaveBinary	thunk_NiClusterAccumulator_SaveBinary	namespace: our type prefix differs from Astra class
+0x006cf790	CreateFromStream	NiAlphaAccumulator_static_CreateFromStream	namespace: bare generic name, Astra class added
+0x006d03e0	FUN_006d03e0	TArray_of_pointer_Add	namespace: unnamed in ours, generic Astra name given its class
+0x006d0520	FUN_006d0520	NiAmbientLight_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006d09f0	FUN_006d09f0	NiSkinData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d0e20	FUN_006d0e20	NiBoneData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006d1190	FUN_006d1190	NiSkinData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d1e70	FUN_006d1e70	NiSkinInstance_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d1f70	FUN_006d1f70	NiParticlesData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d1fc0	FUN_006d1fc0	NiParticlesData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d2000	RemoveParticle	NiParticlesData_RemoveParticle	namespace: bare generic name, Astra class added
+0x006d28f0	UpdateEffectsDownward	NiParticles_UpdateEffectsDownward	namespace: bare generic name, Astra class added
+0x006d3020	FUN_006d3020	NiAutoNormalParticlesData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006d3080	FUN_006d3080	NiAutoNormalParticlesData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d30a0	thunk_FUN_006d1fc0	thunk_NiAutoNormalParticlesData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d38b0	thunk_LoadBinary	thunk_NiTriShape_LoadBinary	namespace: our type prefix differs from Astra class
+0x006d4640	FUN_006d4640	NiPalette_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d4660	FUN_006d4660	NiPalette_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006d4730	FUN_006d4730	NiPalette_ctor2	namespace: unnamed in ours, generic Astra name given its class
+0x006d4800	FUN_006d4800	NiPalette_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d48b0	FUN_006d48b0	NiPalette_copy	namespace: unnamed in ours, generic Astra name given its class
+0x006d4dc0	FUN_006d4dc0	NiPixelData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d5240	FUN_006d5240	NiPixelData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d6060	FUN_006d6060	NiBltSource_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d6080	FUN_006d6080	NiBltSource_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006d6e60	NiNode_CreateClone	NiCollisionSwitch_CreateClone	namespace: our type prefix differs from Astra class
+0x006d7150	NiNode_AddViewerStrings	NiCollisionSwitch_AddViewerStrings	namespace: our type prefix differs from Astra class
+0x006d90b0	FUN_006d90b0	NiFltAnimationNode_Display	namespace: unnamed in ours, generic Astra name given its class
+0x006d96f0	FUN_006d96f0	NiSwitchNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006da220	FUN_006da220	NiLinesData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006da240	FUN_006da240	NiLinesData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006da820	FUN_006da820	NiLines_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006da840	thunk_FUN_006f3db0	thunk_NiLines_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006db130	FUN_006db130	NiMaterialProperty_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006db150	FUN_006db150	NiMaterialProperty_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc090	FUN_006dc090	NiRenderedTexture_static_Create	namespace: unnamed in ours, generic Astra name given its class
+0x006dc490	FUN_006dc490	NiTexture_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc4b0	FUN_006dc4b0	NiTexture_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc580	FUN_006dc580	NiRenderedTexture_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc5a0	FUN_006dc5a0	NiRenderedTexture_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc800	FUN_006dc800	NiRendererSpecificProperty_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc820	FUN_006dc820	NiRendererSpecificProperty_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dc840	FUN_006dc840	NiRendererSpecificProperty_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dcd20	FUN_006dcd20	NiRotatingParticlesData_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006dcda0	FUN_006dcda0	NiRotatingParticlesData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dcdc0	FUN_006dcdc0	NiRotatingParticlesData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006dd3d0	thunk_FUN_006eff10	thunk_NiTriShape_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006de030	SortAdjustNode_Display	NiSortAdjustNode_Display	namespace: our type prefix differs from Astra class
+0x006de700	FUN_006de700	NiSortAdjustNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006de720	FUN_006de720	NiSortAdjustNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006df480	FUN_006df480	NiSourceTexture_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006df4a0	FUN_006df4a0	NiSourceTexture_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e1510	FUN_006e1510	NiStringExtraData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e1530	FUN_006e1530	NiStringExtraData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e2210	Map_LoadBinary	NiTexturingProperty_Map_LoadBinary	namespace: our type prefix differs from Astra class
+0x006e23a0	BumpMap_LoadBinary	NiTexturingProperty_BumpMap_LoadBinary	namespace: our type prefix differs from Astra class
+0x006e3530	FUN_006e3530	TArray_of_NiPointer_to_Map_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e3550	FUN_006e3550	TArray_of_NiPointer_to_Map_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e3720	FUN_006e3720	NiTextureEffect_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e3740	FUN_006e3740	NiTextureEffect_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e46f0	FUN_006e46f0	NiTriShapeData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e4dd0	FUN_006e4dd0	NiTriShape_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006e4e60	FUN_006e4e60	NiTriShape_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e4f90	FUN_006e4f90	NiTriShape_Display	namespace: unnamed in ours, generic Astra name given its class
+0x006e56d0	thunk_LinkObject	thunk_NiTriShape_LinkObject	namespace: our type prefix differs from Astra class
+0x006e59f0	FUN_006e59f0	NiTriShapeDynamicData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e5a10	thunk_FUN_006ffa70	thunk_NiTriShapeDynamicData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e6e90	FUN_006e6e90	NiVertWeightsExtraData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e6eb0	FUN_006e6eb0	NiVertWeightsExtraData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e7cd0	FUN_006e7cd0	matrix33_copy	namespace: unnamed in ours, generic Astra name given its class
+0x006e83e0	FUN_006e83e0	matrix33_inverse	namespace: unnamed in ours, generic Astra name given its class
+0x006e8420	FUN_006e8420	matrix33_transpose	namespace: unnamed in ours, generic Astra name given its class
+0x006e84a0	FUN_006e84a0	matrix33_reorthogonalize	namespace: unnamed in ours, generic Astra name given its class
+0x006e93b0	LocalTransform_dtor	NiAVObject_LocalTransform_dtor	namespace: our type prefix differs from Astra class
+0x006e93d0	LocalTransform_SetRotation	NiAVObject_LocalTransform_SetRotation	namespace: our type prefix differs from Astra class
+0x006e9460	LocalTransform_LoadBinary	NiAVObject_LocalTransform_LoadBinary	namespace: our type prefix differs from Astra class
+0x006e94c0	LocalTransform_SaveBinary	NiAVObject_LocalTransform_SaveBinary	namespace: our type prefix differs from Astra class
+0x006e9f60	FUN_006e9f60	NiObjectNET_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006e9f80	FUN_006e9f80	NiObjectNET_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006ea180	ProcessClone	NiObjectNET_ProcessClone	namespace: bare generic name, Astra class added
+0x006eab80	FUN_006eab80	NiAVObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006eaba0	FUN_006eaba0	NiAVObject_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006eb000	FUN_006eb000	NiAVObject_Update	namespace: unnamed in ours, generic Astra name given its class
+0x006ebd30	thunk_ProcessClone	thunk_NiAVObject_ProcessClone	namespace: our type prefix differs from Astra class
+0x006ecc30	GetViewerString	NiColor_GetViewerString	namespace: bare generic name, Astra class added
+0x006ed420	FUN_006ed420	NiBound_Update	namespace: unnamed in ours, generic Astra name given its class
+0x006ee1d0	FUN_006ee1d0	BSAnimationManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006ee280	FUN_006ee280	BSAnimationManager_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006ee2a0	FUN_006ee2a0	BSAnimationManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006eed90	TArray_dtor	TArray_of_NiPointer_of_BSAnimationNode_dtor	namespace: our type prefix differs from Astra class
+0x006eedc0	TArray_RemoveAt	TArray_of_NiPointer_of_BSAnimationNode_RemoveAt	namespace: our type prefix differs from Astra class
+0x006eef60	FUN_006eef60	TArray_of_NiPointer_of_BSAnimationNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006efed0	FUN_006efed0	NiTriBasedGeom_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006eff10	FUN_006eff10	NiTriBasedGeom_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f17b0	FUN_006f17b0	TArray_of_NiPickRecord_Add	namespace: unnamed in ours, generic Astra name given its class
+0x006f19c0	FUN_006f19c0	vec2_copy	namespace: unnamed in ours, generic Astra name given its class
+0x006f1ac0	NiBSAnimationNode_ctor	BSAnimationNode_ctor	namespace: our type prefix differs from Astra class
+0x006f1ae0	FUN_006f1ae0	BSAnimationNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f1b00	FUN_006f1b00	BSAnimationNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f2df0	FUN_006f2df0	NiPick_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006f2ea0	FUN_006f2ea0	NiPick_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f33e0	FUN_006f33e0	TArray_of_NiPickRecord_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f3590	FUN_006f3590	NiDynamicEffect_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f35b0	FUN_006f35b0	NiDynamicEffect_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f3c00	FUN_006f3c00	NiAVObjectList_size	namespace: unnamed in ours, generic Astra name given its class
+0x006f3d40	FUN_006f3d40	NiGeometry_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f3db0	FUN_006f3db0	NiGeometry_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f4e30	FUN_006f4e30	NiRenderer_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006f4f60	FUN_006f4f60	NiRenderer_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f4f80	FUN_006f4f80	NiRenderer_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f92f0	FUN_006f92f0	NiDynamicEffectState_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f9850	FUN_006f9850	NiRTTI_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006f99d0	FUN_006f99d0	NiLight_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f99f0	FUN_006f99f0	NiLight_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006f9f90	FUN_006f9f90	NiSkinInstance_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fa9e0	FUN_006fa9e0	BSParticleNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006faa00	FUN_006faa00	BSParticleNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fad90	CreateRendererData	BSParticleNode_CreateRendererData	namespace: bare generic name, Astra class added
+0x006fb730	FUN_006fb730	NiQuaternion_static_conjugate	namespace: unnamed in ours, generic Astra name given its class
+0x006fc5f0	FUN_006fc5f0	NiTimeController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fc610	FUN_006fc610	NiTimeController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fc870	SetTarget	NiTimeController_SetTarget	namespace: bare generic name, Astra class added
+0x006fd920	FUN_006fd920	TArray_of_ptr_to_NiAVObject_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fe1e0	FUN_006fe1e0	NiPropertyState_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x006fe250	FUN_006fe250	NiPropertyState_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fe320	FUN_006fe320	NiPropertyState_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006fe380	FUN_006fe380	NiPropertyState_reset	namespace: unnamed in ours, generic Astra name given its class
+0x006ff0c0	FUN_006ff0c0	NiTriBasedGeomData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006ff100	FUN_006ff100	NiTriBasedGeomData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x006ffa70	FUN_006ffa70	NiTriShapeData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007061f0	FUN_007061f0	NiTextureCodec_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00706ca0	FUN_00706ca0	NiTextureReader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00706cb0	FUN_00706cb0	NiTGAReader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00706dc0	FUN_00706dc0	NiTGAReader_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00706de0	FUN_00706de0	NiTGAReader_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007073b0	DecodeHeader	NiTGAReader_DecodeHeader	namespace: bare generic name, Astra class added
+0x00707720	IsValidExtension	NiTGAReader_IsValidExtension	namespace: bare generic name, Astra class added
+0x00707760	ReadFile	NiTGAReader_ReadFile	namespace: bare generic name, Astra class added
+0x00707b20	FUN_00707b20	NiDDSReader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00707c00	FUN_00707c00	NiDDSReader_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00708280	FUN_00708280	NiBMPReader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00709480	FUN_00709480	NiParticleSystemController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007094a0	FUN_007094a0	NiParticleSystemController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070c510	_claude_NiRotKey_static_initKeyTypeDefaults	NiRotKey_static_initKeyTypeDefaults	G7 renamed (r47 name replaced by Astra name)
+0x0070c5b0	genInterp	NiRotKey_static_genInterp	namespace: bare generic name, Astra class added
+0x0070c750	equals_NoInterpolation	NiRotKey_static_equals_NoInterpolation	namespace: bare generic name, Astra class added
+0x0070c880	SaveBinary_NoInterpolation	NiRotKey_static_SaveBinary_NoInterpolation	namespace: bare generic name, Astra class added
+0x0070c940	_claude_NiPosKey_static_initKeyTypeDefaults	NiPosKey_static_initKeyTypeDefaults	G7 renamed (r47 name replaced by Astra name)
+0x0070cba0	FUN_0070cba0	NiPathController_static_interp	namespace: unnamed in ours, generic Astra name given its class
+0x0070ce30	FUN_0070ce30	NiPosKey_LoadBinary	G7 named (was unnamed in ours)
+0x0070cf40	_claude_NiFloatKey_static_initKeyTypeDefaults	NiFloatKey_static_initKeyTypeDefaults	G7 renamed (r47 name replaced by Astra name)
+0x0070d120	FUN_0070d120	NiFloatKey_LoadBinary	G7 named (was unnamed in ours)
+0x0070e040	FUN_0070e040	NiKeyframeController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070e060	FUN_0070e060	NiKeyframeController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070e1b0	ResetKeyTimeExtrema	NiKeyframeController_ResetKeyTimeExtrema	namespace: bare generic name, Astra class added
+0x0070f380	FUN_0070f380	NiTextKeyExtraData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070f3a0	FUN_0070f3a0	NiTextKeyExtraData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070f470	FUN_0070f470	NiSequence_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x0070f720	FUN_0070f720	NiSequence_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0070fbf0	FUN_0070fbf0	NiSequence_static_Clone	namespace: unnamed in ours, generic Astra name given its class
+0x007100b0	CombineControllers_maybe	AttachControllers	G7 renamed (r47 name replaced by Astra name)
+0x00710230	CombineControllers2_maybe	DetachControllers	G7 renamed (r47 name replaced by Astra name)
+0x00710c80	StoreCurrentTransforms_maybe	ComputeLoopTransform	G7 renamed (r47 name replaced by Astra name)
+0x00710f30	FUN_00710f30	NiKeyframeManager_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00711010	FUN_00711010	NiKeyframeManager_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00711470	FUN_00711470	NiKeyframeManager_Update	namespace: unnamed in ours, generic Astra name given its class
+0x00712490	FUN_00712490	NiKeyframeManager_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007126d0	FUN_007126d0	THashMap_CIStringKey_dtor2	namespace: unnamed in ours, generic Astra name given its class
+0x00712850	FUN_00712850	NiPointer_assign	namespace: unnamed in ours, generic Astra name given its class
+0x00712940	FUN_00712940	NiFloatData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007129c0	ReplaceData	NiFloatData_ReplaceData	namespace: bare generic name, Astra class added
+0x007135c0	_claude_NiFloatKey_static_initKeyTypeDefaults_Bezier	NiFloatKey_static_initKeyTypeDefaults_Bezier	G7 renamed (r47 name replaced by Astra name)
+0x00713660	equals_Bezier	NiFloatKey_static_equals_Bezier	namespace: bare generic name, Astra class added
+0x007137d0	FUN_007137d0	NiBezFloatKey_LoadBinary	G7 named (was unnamed in ours)
+0x00713900	_claude_NiPosKey_static_initKeyTypeDefaults_Bezier	NiPosKey_static_initKeyTypeDefaults_Bezier	G7 renamed (r47 name replaced by Astra name)
+0x00713a20	Copy_Bezier	NiPosKey_static_Copy_Bezier	namespace: bare generic name, Astra class added
+0x00713eb0		ComputeMaxCurvature_Bezier	G7 new name; function created
+0x00714070	FUN_00714070	NiBezPosKey_LoadBinary	G7 named (was unnamed in ours)
+0x00714190	_claude_NiRotKey_static_initKeyTypeDefaults_Bezier	NiRotKey_static_initKeyTypeDefaults_Bezier	G7 renamed (r47 name replaced by Astra name)
+0x007145b0	_claude_NiColorKey_static_initKeyTypeDefaults_NoInterp	NiColorKey_static_initKeyTypeDefaults_NoInterp	G7 renamed (r47 name replaced by Astra name)
+0x00714640	NiAnimationKey_interpolate	NiColorKey_static_genInterp	G7 renamed (r47 name replaced by Astra name)
+0x007147f0	FUN_007147f0	NiColorKey_LoadBinary	G7 named (was unnamed in ours)
+0x00714940	FUN_00714940	NiColorData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00715040	FUN_00715040	NiColorData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00715060	_claude_NiRotKey_static_initKeyTypeDefaults_Euler	NiRotKey_static_initKeyTypeDefaults_Euler	G7 renamed (r47 name replaced by Astra name)
+0x00715100	FUN_00715100	NiEulerRotKey_Cleanup	namespace: unnamed in ours, generic Astra name given its class
+0x00715470	NiAnimationKey_loadFromStream	NiEulerRotKey_LoadBinary	G7 renamed (r47 name replaced by Astra name)
+0x007157a0	FUN_007157a0	NiFlipController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007157c0	FUN_007157c0	NiFlipController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007166c0	FUN_007166c0	TArray_of_NiTexture_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00716860	FUN_00716860	NiMorphData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00716880	FUN_00716880	NiMorphData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007172f0	FUN_007172f0	NiGeomMorpherController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00717310	FUN_00717310	NiGeomMorpherController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00718450	FUN_00718450	NiParticleModifier_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00718470	FUN_00718470	NiParticleModifier_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00718d20	FUN_00718d20	NiPosData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00718dd0	FUN_00718dd0	NiLightColorController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00718df0	FUN_00718df0	NiLightColorController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00719600	_claude_NiColorKey_static_initKeyTypeDefaults_Linear	NiColorKey_static_initKeyTypeDefaults_Linear	G7 renamed (r47 name replaced by Astra name)
+0x007199f0	thunk_FUN_007147f0	thunk_NiColorKey_LoadBinary	G7 named (was unnamed in ours)
+0x00719b50	_claude_NiFloatKey_static_initKeyTypeDefaults_Linear	NiFloatKey_static_initKeyTypeDefaults_Linear	G7 renamed (r47 name replaced by Astra name)
+0x00719cf0	thunk_FUN_0070d120	thunk_NiFloatKey_LoadBinary	G7 named (was unnamed in ours)
+0x00719dd0	_claude_NiPosKey_static_initKeyTypeDefaults_Linear	NiPosKey_static_initKeyTypeDefaults_Linear	G7 renamed (r47 name replaced by Astra name)
+0x0071a020	thunk_FUN_0070ce30	thunk_NiPosKey_LoadBinary	G7 named (was unnamed in ours)
+0x0071a110	_claude_NiRotKey_static_initKeyTypeDefaults_Linear	NiRotKey_static_initKeyTypeDefaults_Linear	G7 renamed (r47 name replaced by Astra name)
+0x0071a1c0	Copy_Linear	NiRotKey_static_Copy_Linear	namespace: bare generic name, Astra class added
+0x0071a540	FUN_0071a540	NiLookAtController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071a560	thunk_FUN_006fc610	thunk_NiTimeController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071a630	FUN_0071a630	NiMaterialColorController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071a650	FUN_0071a650	NiMaterialColorController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071aee0	FUN_0071aee0	NiParticleBomb_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071af00	FUN_0071af00	NiParticleBomb_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ba30	FUN_0071ba30	NiParticleColorModifier_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ba50	FUN_0071ba50	NiParticleColorModifier_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071c280	FUN_0071c280	NiParticleGrowFade_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071c2a0	FUN_0071c2a0	NiParticleGrowFade_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ea00	FUN_0071ea00	NiAlphaController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ea20	thunk_FUN_007258d0	thunk_NiFloatController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ee00	FUN_0071ee00	NiSphericalCollider_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071ee20	FUN_0071ee20	NiSphericalCollider_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x0071f7d0	_claude_NiPosKey_static_initKeyTypeDefaults_TCB	NiPosKey_static_initKeyTypeDefaults_TCB	G7 renamed (r47 name replaced by Astra name)
+0x0071f870	equals_TCB	NiPosKey_static_equals_TCB	namespace: bare generic name, Astra class added
+0x0071f970	Copy_TCB	NiPosKey_static_Copy_TCB	namespace: bare generic name, Astra class added
+0x0071fc10	NiCamera_setupProjection	ComputeTangents	G7 renamed (r47 name replaced by Astra name)
+0x00720180		ComputeMaxCurvature_TCB	G7 new name; function created
+0x00720340	FUN_00720340	NiTCBPosKey_LoadBinary	G7 named (was unnamed in ours)
+0x00720380	SaveBinary_TCB	NiPosKey_static_SaveBinary_TCB	namespace: bare generic name, Astra class added
+0x00720490	_claude_NiRotKey_static_initKeyTypeDefaults_TCB	NiRotKey_static_initKeyTypeDefaults_TCB	G7 renamed (r47 name replaced by Astra name)
+0x007206d0	NiKeyframeManager_interpolateQuaternions	ComputeIntermediateQuaternions	G7 renamed (r47 name replaced by Astra name)
+0x00720910	fillDerived_TCB	NiRotKey_static_fillDerived_TCB	namespace: bare generic name, Astra class added
+0x00720b90	FUN_00720b90	NiRotKeyTCB_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00720bb0	_claude_NiFloatKey_static_initKeyTypeDefaults_TCB	NiFloatKey_static_initKeyTypeDefaults_TCB	G7 renamed (r47 name replaced by Astra name)
+0x00720d50	NiFloatKey_interpolateTCB	NiTCBFloatKey_static_ComputeTangents	G7 renamed (r47 name replaced by Astra name)
+0x00720f80	FUN_00720f80	NiTCBFloatKey_LoadBinary	G7 named (was unnamed in ours)
+0x00721150	FUN_00721150	NiUVData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00721170	FUN_00721170	NiUVData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00721ec0	FUN_00721ec0	NiUVController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00721ee0	FUN_00721ee0	NiUVController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007239b0	GetDataSize	NiRotKey_static_GetDataSize	namespace: bare generic name, Astra class added
+0x00723b60	FUN_00723b60	BSPArrayController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00723b80	FUN_00723b80	BSPArrayController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00725540	FUN_00725540	TArray_of_NiPointer_to_NiAVObject_Clear	namespace: unnamed in ours, generic Astra name given its class
+0x007258d0	FUN_007258d0	NiFloatController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00725d30	FUN_00725d30	NiMorpherController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00725d50	FUN_00725d50	NiMorpherController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007268e0	FUN_007268e0	NiParticleModifier_Update	namespace: unnamed in ours, generic Astra name given its class
+0x00726900	FUN_00726900	NiParticleModifier_Initialize	namespace: unnamed in ours, generic Astra name given its class
+0x007273a0	FUN_007273a0	NiVisKey_static_interp	namespace: unnamed in ours, generic Astra name given its class
+0x00727aa0	FUN_00727aa0	NiMemStream_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00727ac0	FUN_00727ac0	NiMemStream_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00727b20	FUN_00727b20	NiMemStream_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00738860	FUN_00738860	NiLozengeBV_Clone	namespace: unnamed in ours, generic Astra name given its class
+0x0073ab60	FUN_0073ab60	NiHalfSpaceBV_Clone	namespace: unnamed in ours, generic Astra name given its class
+0x0073ace0	FUN_0073ace0	NiHalfSpaceBV_load	namespace: unnamed in ours, generic Astra name given its class
+0x007411a0	FUN_007411a0	NiLODNode_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007411c0	FUN_007411c0	NiLODNode_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x007412b0	FUN_007412b0	NiLODNode_Display	namespace: unnamed in ours, generic Astra name given its class
+0x00741dd0	FUN_00741dd0	NiTriStripsData_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00741df0	FUN_00741df0	NiTriStripsData_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00742510	FUN_00742510	NiTriStrips_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00742530	thunk_FUN_006eff10	thunk_NiTriStrips_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00742b10	FUN_00742b10	NiSGIReader_ctor	namespace: unnamed in ours, generic Astra name given its class
+0x00742bd0	FUN_00742bd0	NiSGIReader_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00742bf0	FUN_00742bf0	NiSGIReader_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00743f80	FUN_00743f80	NiPathController_deleting_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00743fa0	FUN_00743fa0	NiPathController_dtor	namespace: unnamed in ours, generic Astra name given its class
+0x00744f60	PathLength	ComputePathSpeed	G7 renamed (r47 name replaced by Astra name)
+0x00744fd0	PathSpeed	ComputePathLength	G7 renamed (r47 name replaced by Astra name)
