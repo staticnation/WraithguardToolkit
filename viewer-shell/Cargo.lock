@@ -6544,6 +6544,7 @@ dependencies = [
  "toolscore",
  "ureq",
  "viewcore",
+ "wg-bink",
  "wraithguard-mcp",
 ]
 
@@ -6562,6 +6563,7 @@ dependencies = [
  "toolscore",
  "ureq",
  "viewcore",
+ "wg-bink",
  "wraithguard-mcp",
 ]
 

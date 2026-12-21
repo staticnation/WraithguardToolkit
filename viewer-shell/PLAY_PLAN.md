@@ -485,6 +485,9 @@ Static's answers (2026-12-21):
   the game clock and input while it plays) and which load-screen image is picked.
   Status (2026-12-21): the decoder is `viewer-shell/bink` (crate `wg-bink`, format notes in its `FORMAT.md`); container, header tool and video
   (RGBA frames, checked byte for byte on three of the game's videos) and audio (both transforms, within 8e-7 of another decoder's floats) are in; playing it in the Play mode is next.
+  The program's side is in (2026-12-21, `cellviewer/commands/video.rs`: `video_list`, `video_open`, `video_frames`,
+  `video_close`); the page's player, the `PlayBink` hooks and the logo and intro at Play's start are not. The retail INI
+  writes `[PreLoad]` keys as `Cell 0` (the exe's format is `Cell %d`), so r50's `Cell0` is a misspelling there.
 
 ### 5.1 UI fidelity: the game's layouts or the app's own style
 

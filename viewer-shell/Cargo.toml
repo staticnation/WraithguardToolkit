@@ -41,6 +41,8 @@ tauri = { version = "2", features = [] }
 # Cell-viewer mode (src/cellviewer): the engine, the page's file dialogs, and the
 # command layer's argument types.
 viewcore = { path = "viewcore" }
+# The install's .bik videos (`video_*` commands).
+wg-bink = { path = "bink" }
 # The Editor's records, edits and patch queue (Wraithguard's port step 4.1): the links the
 # viewer answers itself (`editor_open`, `editor_link`).
 editcore = { path = "editcore" }
@@ -111,3 +113,8 @@ inherits = "release"
 lto = false
 codegen-units = 16
 strip = false
+
+# The .bik decoder runs every frame of a video: optimized in a development build too (unoptimized, 640 x 480 decodes
+# slower than the 30 frames a second it plays at).
+[profile.dev.package.wg-bink]
+opt-level = 3

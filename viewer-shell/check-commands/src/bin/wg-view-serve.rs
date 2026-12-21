@@ -646,6 +646,7 @@ mod registry {
         include_str!("../../../src/cellviewer/commands/loadorder.rs"),
         include_str!("../../../src/cellviewer/commands/sound.rs"),
         include_str!("../../../src/cellviewer/commands/tools.rs"),
+        include_str!("../../../src/cellviewer/commands/video.rs"),
     );
     const SERVE: &str = include_str!("wg-view-serve.rs");
 
@@ -721,7 +722,7 @@ mod registry {
     /// (a second viewer, the system's browser), ends this one, or opens a listener on a port
     /// (`mcp_start`, `mcp_stop`, `mcp_new_token`), which a test server must not.
     /// A new command goes into the dispatch, not onto this list.
-    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop", "mcp_new_token"];
+    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop", "mcp_new_token", "video_list", "video_open", "video_frames", "video_close"];
 
     #[test]
     fn every_command_is_reachable_through_serve_as_well() {

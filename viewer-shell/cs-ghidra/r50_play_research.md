@@ -104,10 +104,10 @@ test; the window stays responsive to the OS (messages are dispatched). One cavea
 
 ### 1.6 New game and the intro video (H for the code, M for what the install does)
 
-`game_startNewGame` reads `[PreLoad]` `Cell0`, `Cell1`, ... from Morrowind.ini; for each non-empty value it loads that
+`game_startNewGame` reads `[PreLoad]` `Cell 0`, `Cell 1`, ... (the exe formats `Cell %d`, with a space) from Morrowind.ini; for each non-empty value it loads that
 cell (an exterior cell through the starting-cell loader, an interior at 0,0,0), and **after the first one** it plays the
-`New Game` movie (blocking loop, Esc allowed). If `[PreLoad]` has no `Cell0`, no cell is preloaded and **no intro movie
-plays**. Whether the retail ini has `Cell0` is not read here (the install is not reachable from this session): this is
+`New Game` movie (blocking loop, Esc allowed). If `[PreLoad]` has no `Cell 0`, no cell is preloaded and **no intro movie
+plays**. The retail ini has `Cell 0=Imperial Prison Ship` (read from the install for wg_video_1), so this is
 what decides whether Play shows the intro. After the loop: `switchToInteractiveState`, `CharGenState` = 1, and
 `ProcessGlobalScripts` (the `Main` script then starts chargen, topic 4).
 

@@ -15,7 +15,7 @@ teleport doors with the fade, loading bar and tooltip are in; left in P1: locks 
 data carries none), door sounds, the crosshair mesh and compass, the third-person camera's
 distance (180, no zoom) and collision (`cs-ghidra/r52_followups.md` 6), reading rebound keys from the registry.
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
-and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); next is playing it in the Play mode.
+and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`); next is the page's player, the `PlayBink` hooks and the logo and intro at Play's start.
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
 **Dialogue window (P2), in progress:** the engine's game mode is in (`editDialoguePlay` with `state.game`); left: the window, topics known, result scripts, the guard's arrest from the data (`PayFine` confiscates and ends the arrest without clearing the bounty, `PayFineThief`, `GoToJail`; `cs-ghidra/r52_dialogue.md` 7), voice and lip sync.
 

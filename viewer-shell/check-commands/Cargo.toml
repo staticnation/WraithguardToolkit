@@ -9,6 +9,8 @@ publish = false
 
 [dependencies]
 viewcore = { path = "../viewcore" }
+# The .bik videos, as the shell has them.
+wg-bink = { path = "../bink" }
 # The Editor's links, as the shell has them.
 editcore = { path = "../editcore" }
 # The Conflicts page's commands, as the shell has them.

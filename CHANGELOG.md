@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Play mode: the program's side of the game's videos** (`cellviewer/commands/video.rs`, `wg-bink`; the player in the
+  page is still to come, so nothing plays yet). Commands list the install's `Video/*.bik` through the data folders, read
+  from Morrowind.ini the logo and intro names and whether `[PreLoad]` has a first cell (without one the game plays no
+  intro), and hand over a video's frames (RGBA) and first sound track a few at a time. The decoder is built optimized
+  in development builds too.
+
 - **MCP: the standalone server's `verify_edits` opens sounds and reads archive dates** (`program` in its answer, the
   same shape as on the program's own server). It asks the functions the program's Verify uses, now in `viewcore`
   (`soundlist::sound_problem`, `vfs::older_loose_notes`), and the "not available here" note is gone.

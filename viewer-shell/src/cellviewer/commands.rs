@@ -60,6 +60,7 @@ mod land;
 mod loadorder;
 mod sound;
 mod tools;
+mod video;
 #[allow(unused_imports)]
 use conflicts::*;
 #[allow(unused_imports)]
@@ -74,6 +75,8 @@ use tools::*;
 use editor::*;
 #[allow(unused_imports)]
 use sound::*;
+#[allow(unused_imports)]
+use video::*;
 
 /// The program's window to the MCP server it hosts: `run` hands the bridge over once, and each
 /// server the Tools page starts reaches the window through it (`tools::mcp_gui_set`).
@@ -7076,6 +7079,10 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             write_text,
             cursor_park,
             read_asset,
+            video_list,
+            video_open,
+            video_frames,
+            video_close,
             sound_info,
             sound_emitters,
             sound_records,
