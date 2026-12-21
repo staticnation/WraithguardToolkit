@@ -1876,10 +1876,9 @@ fn the_use_report_and_verify_answer_as_the_editors_do() {
     let first = &v["page"]["items"][0];
     assert_eq!((first["level"].clone(), first["check"].clone(), first["id"].clone()), (json!("error"), json!("Missing ID"), json!("wg_loot_list")), "{v}");
     assert!(first["message"].as_str().unwrap().contains("wg_nothing"), "{v}");
-    // The standalone server has no sound decoder or archive dates: it says so and names the card.
-    assert!(v.get("program").is_none(), "{v}");
-    let notes = v["notes"].as_array().unwrap();
-    assert!(notes.iter().any(|n| n.as_str().is_some_and(|n| n.contains("not available here") && n.contains("Claude card"))), "{v}");
+    // The standalone server makes the sound and archive-date checks itself: nothing to find here.
+    assert_eq!((v["program"]["sound_total"].clone(), v["program"]["archive_dates_total"].clone(), v["program"]["truncated"].clone()), (json!(0), json!(0), json!(false)), "{v}");
+    assert!(!v.to_string().contains("not available here"), "{v}");
     let _ = fs::remove_dir_all(d);
 }
 
@@ -2840,6 +2839,7 @@ fn the_preview_tools_are_answered_by_the_standalone_server_from_the_engine() {
     for (rel, bytes) in [
         ("WG_Sound.esp", plugin),
         ("Sound/Fx/wg_rain.wav", wav(800)),
+        ("Sound/Fx/wg_bad.wav", b"not a sound".to_vec()),
         ("Music/Explore/wg_theme.wav", wav(400)),
         ("scripts/wg/a.lua", b"return {}\n".to_vec()),
         ("WG_Sound.omwscripts", b"GLOBAL: scripts/wg/a.lua\n".to_vec()),
@@ -2882,5 +2882,62 @@ fn the_preview_tools_are_answered_by_the_standalone_server_from_the_engine() {
     assert_eq!(v["counts"]["scripts"], 1, "{v}");
     assert_eq!(v["scripts"]["items"][0]["path"], "scripts/wg/a.lua", "{v}");
     assert_eq!(v["scripts"]["items"][0]["flags"], json!(["GLOBAL"]), "{v}");
+    // Verify opens the sound a queued record names: one that will not decode is an error under
+    // `program`, as on the program's own server, and not a row of the page.
+    let journal = d.join("wraithguard_patch_journal.json");
+    let mut srv = Server::start(&["--setup", s(&d.join("openmw.cfg")), "--journal", s(&journal)]);
+    let q = structured(&srv.call("queue_edit", json!({"ids": ["wg_rain"], "tag": "SOUN", "field": "sound_path", "value": "Fx\\wg_bad.wav"}))).clone();
+    assert_eq!(q["changed"], 1, "{q}");
+    let v = structured(&srv.call("verify_edits", json!({}))).clone();
+    assert_eq!(v["program"]["sound_total"], 1, "{v}");
+    let found = &v["program"]["sound"][0];
+    assert_eq!((found["level"].clone(), found["id"].clone(), found["field"].clone()), (json!("error"), json!("wg_rain"), json!("sound_path")), "{v}");
+    assert!(found["message"].as_str().unwrap().contains("will not play"), "{v}");
+    assert_eq!(v["errors"], 0, "{v}");
+    let _ = fs::remove_dir_all(d);
+}
+
+/// A version-0x100 archive of empty files named `names`.
+fn empty_bsa(names: &[&str]) -> Vec<u8> {
+    let (mut offs, mut blob) = (Vec::new(), Vec::new());
+    for n in names {
+        offs.push(blob.len() as u32);
+        blob.extend_from_slice(n.as_bytes());
+        blob.push(0);
+    }
+    let mut b = Vec::new();
+    for v in [0x100u32, (12 * names.len() + blob.len()) as u32, names.len() as u32] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    b.extend(std::iter::repeat_n(0u8, 8 * names.len())); // size 0, offset 0
+    for o in offs {
+        b.extend_from_slice(&o.to_le_bytes());
+    }
+    b.extend_from_slice(&blob);
+    b.extend(std::iter::repeat_n(0u8, 8 * names.len()));
+    b
+}
+
+/// The original engine's archive-date note: a Morrowind.ini setup with a loose file older than
+/// the archive that also holds it.
+#[test]
+fn verify_on_the_standalone_server_notes_loose_files_an_archive_wins_over() {
+    let d = std::env::temp_dir().join(format!("wg_mcp_older_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    let data = d.join("Data Files");
+    fs::create_dir_all(data.join("meshes")).unwrap();
+    fs::write(data.join("Morrowind.esm"), plugin_bytes(&[], true)).unwrap();
+    fs::write(data.join("Test.bsa"), empty_bsa(&["meshes\\old.nif"])).unwrap();
+    fs::write(data.join("meshes/old.nif"), b"x").unwrap();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    fs::File::options().write(true).open(data.join("meshes/old.nif")).unwrap().set_modified(old).unwrap();
+    let ini = d.join("Morrowind.ini");
+    fs::write(&ini, "[Archives]\r\nArchive 0=Test.bsa\r\n[Game Files]\r\nGameFile0=Morrowind.esm\r\n").unwrap();
+    let mut srv = Server::start(&["--setup", s(&ini), "--no-cache"]);
+    let v = structured(&srv.call("verify_edits", json!({}))).clone();
+    assert_eq!(v["program"]["archive_dates_total"], 1, "{v}");
+    let note = &v["program"]["archive_dates"][0];
+    assert_eq!((note["level"].clone(), note["check"].clone(), note["id"].clone()), (json!("info"), json!("Archive"), json!("Test.bsa")), "{v}");
+    assert!(note["message"].as_str().unwrap().contains("old.nif"), "{v}");
     let _ = fs::remove_dir_all(d);
 }

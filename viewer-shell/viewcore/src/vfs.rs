@@ -51,6 +51,28 @@ pub fn older_loose_files(vfs: &Vfs, cap: usize) -> Vec<OlderLoose> {
     out
 }
 
+/// Most files named in one archive's Verify note.
+const OLDER_LOOSE_NAMED: usize = 20;
+
+/// Verify's notes on [`older_loose_files`]: one `(archive, message)` per archive with any. The
+/// program's Verify and the standalone MCP server's `verify_edits` both say these.
+pub fn older_loose_notes(vfs: &Vfs) -> Vec<(String, String)> {
+    older_loose_files(vfs, OLDER_LOOSE_NAMED)
+        .into_iter()
+        .map(|o| {
+            let more = if o.total > o.files.len() { format!(" and {} more", o.total - o.files.len()) } else { String::new() };
+            let (what, uses) = if o.total == 1 { ("loose file shadows an entry", "the loose copy is") } else { ("loose files shadow entries", "the loose copies are") };
+            let message = format!(
+                "{} {what} of {} but {uses} not newer than it, so the original engine uses the archived copy (Wraithguard shows the loose one): {}{more}",
+                o.total,
+                o.archive,
+                o.files.join(", ")
+            );
+            (o.archive, message)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod older_loose_tests {
     use super::*;

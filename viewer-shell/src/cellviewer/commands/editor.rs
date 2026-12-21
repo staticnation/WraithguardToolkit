@@ -729,23 +729,9 @@ pub(super) fn editor_link(state: State, name: String, body: String) -> Result<St
     };
     let exists = |path: &str| vfs.as_ref().is_some_and(|v| v.resolve(path).is_some());
     let file_exists: Option<&dyn Fn(&str) -> bool> = if vfs.is_some() { Some(&exists) } else { None };
-    // A sound a record names, opened as the game finds it: one that will not decode is an
-    // error; a silent or clipped one, or one only OpenMW plays, a warning.
-    let sound = |name: &str| -> Option<(&'static str, String)> {
-        let v = vfs.as_ref()?;
-        let rel = name.trim().replace('\\', "/");
-        let path = if rel.to_ascii_lowercase().starts_with("sound/") { rel } else { format!("Sound/{rel}") };
-        let loc = viewcore::audio::candidates(&path).into_iter().find_map(|c| v.resolve(&c))?;
-        let bytes = v.load(&loc)?;
-        match viewcore::audio::decode(&bytes) {
-            Err(e) => Some(("error", format!("will not play: {e}"))),
-            Ok(d) => d.problem().or_else(|| {
-                // OpenMW plays what FFmpeg reads; Morrowind.exe only WAV and MP3.
-                matches!(d.container, "ogg" | "flac").then(|| format!("is {}: OpenMW plays it, Morrowind.exe does not", d.container.to_uppercase()))
-            })
-            .map(|m| ("warning", m)),
-        }
-    };
+    // A sound a record names, opened as the game finds it (the standalone MCP server's Verify
+    // asks the same function).
+    let sound = |name: &str| viewcore::soundlist::sound_problem(vfs.as_ref()?, name);
     let sound_problem: Option<editcore::verify::SoundProblem> = if vfs.is_some() { Some(&sound) } else { None };
     let answer = links.call_with(&name, &body, &editcore::links::Ctx { file_exists, sound_problem })?;
     // Verify's notes on the original engine's file times: only with an install open, and not
@@ -756,26 +742,15 @@ pub(super) fn editor_link(state: State, name: String, body: String) -> Result<St
     }
 }
 
-/// Most files named in one archive's note.
-const OLDER_LOOSE_CAP: usize = 20;
-
 /// `answer` (`editVerify`'s `{findings, checked}`) with one note (info) per archive whose
 /// entries are shadowed by loose files the original engine passes over: it uses the archived
-/// copy unless the loose file is newer than the archive (`viewcore::vfs::older_loose_files`).
+/// copy unless the loose file is newer than the archive (`viewcore::vfs::older_loose_notes`).
 /// An answer that is not that object is returned as it was.
 fn with_older_loose_notes(answer: String, vfs: &viewcore::vfs::Vfs) -> String {
     let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&answer) else { return answer };
     let Some(findings) = v.get_mut("findings").and_then(|f| f.as_array_mut()) else { return answer };
-    for o in viewcore::vfs::older_loose_files(vfs, OLDER_LOOSE_CAP) {
-        let more = if o.total > o.files.len() { format!(" and {} more", o.total - o.files.len()) } else { String::new() };
-        let (what, uses) = if o.total == 1 { ("loose file shadows an entry", "the loose copy is") } else { ("loose files shadow entries", "the loose copies are") };
-        let message = format!(
-            "{} {what} of {} but {uses} not newer than it, so the original engine uses the archived copy (Wraithguard shows the loose one): {}{more}",
-            o.total,
-            o.archive,
-            o.files.join(", ")
-        );
-        findings.push(serde_json::json!({"level": "info", "check": "Archive", "tag": "", "id": o.archive, "path": "", "message": message}));
+    for (archive, message) in viewcore::vfs::older_loose_notes(vfs) {
+        findings.push(serde_json::json!({"level": "info", "check": "Archive", "tag": "", "id": archive, "path": "", "message": message}));
     }
     v.to_string()
 }

@@ -17,6 +17,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::engine::{self, Config, Loaded, Paged, page};
+use crate::preview;
 
 /// The journal's name, as the program keeps it beside itself (`editor_setup`).
 pub(crate) const JOURNAL_FILE: &str = "wraithguard_patch_journal.json";
@@ -1244,10 +1245,11 @@ pub struct Verified {
     pub checked: usize,
     pub errors: usize,
     pub warnings: usize,
-    /// What the server's Verify does not do that the program's does.
+    /// What could not be looked in or checked.
     pub notes: Vec<String>,
-    /// Sound decoding and the archive-date notes, which only the program's own server has
-    /// (`program::ProgramChecks`); absent on the standalone server, whose notes say so.
+    /// The sound decoding and archive-date notes (`program::ProgramChecks`): from the program's
+    /// own Verify on the server it hosts, made here the same way otherwise; absent when they
+    /// could not be made (`notes` says why).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub program: Option<crate::program::ProgramChecks>,
     /// Errors first, then warnings, then the rest.
@@ -1277,10 +1279,18 @@ fn data_files(data: &[PathBuf], archives: &[String]) -> (std::collections::HashS
     (have, notes)
 }
 
+/// One of `editVerify`'s findings as `verify_edits` lists it.
+pub(crate) fn finding(f: &Value) -> Finding {
+    Finding { level: text(&f["level"]), check: text(&f["check"]), tag: text(&f["tag"]), id: text(&f["id"]), field: text(&f["path"]), message: text(&f["message"]) }
+}
+
 /// The Editor's Verify over the queue: each changed record as the patch would write it, through
 /// the Construction Set's and OpenMW-CS's checks, the ids it names looked up in the load order and
 /// the files it names in the data folders and archives.
-pub fn verify_edits(config: &Config, offset: Option<usize>, limit: Option<usize>) -> Result<Verified, String> {
+///
+/// `own`: where this server keeps its opened install, when it has no program window to ask for
+/// the sound and archive-date checks and makes them itself (`preview::verify`).
+pub fn verify_edits(config: &Config, offset: Option<usize>, limit: Option<usize>, own: Option<&Mutex<Option<Arc<preview::Install>>>>) -> Result<Verified, String> {
     let l = engine::load(config)?;
     let links = links(config)?;
     let (have, mut notes) = data_files(&l.cfg.data, &l.cfg.archives);
@@ -1292,7 +1302,7 @@ pub fn verify_edits(config: &Config, offset: Option<usize>, limit: Option<usize>
         .as_array()
         .into_iter()
         .flatten()
-        .map(|f| Finding { level: text(&f["level"]), check: text(&f["check"]), tag: text(&f["tag"]), id: text(&f["id"]), field: text(&f["path"]), message: text(&f["message"]) })
+        .map(finding)
         .collect();
     let rank = |l: &str| match l {
         "error" => 0,
@@ -1300,13 +1310,19 @@ pub fn verify_edits(config: &Config, offset: Option<usize>, limit: Option<usize>
         _ => 2,
     };
     rows.sort_by_key(|f| rank(&f.level));
-    notes.push(crate::program::VERIFY_NOT_HERE.into());
+    let mut program = None;
+    if let Some(slot) = own {
+        match preview::install(slot, config).and_then(|i| preview::verify(&i, &links)) {
+            Ok(w) => program = Some(crate::program::program_checks(w)),
+            Err(e) => notes.push(format!("the sound and archive-date checks were not made: {e}")),
+        }
+    }
     Ok(Verified {
         checked: v["checked"].as_u64().unwrap_or(0) as usize,
         errors: rows.iter().filter(|f| f.level == "error").count(),
         warnings: rows.iter().filter(|f| f.level == "warning").count(),
         notes,
-        program: None,
+        program,
         page: page(&rows, offset, limit),
     })
 }

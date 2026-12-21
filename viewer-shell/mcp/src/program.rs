@@ -158,11 +158,8 @@ pub fn lua_answer(
 
 // ------------------------------------------------------------------ Verify's sound and date notes
 
-/// The note the standalone server's `verify_edits` carries: what it leaves out and where it is.
-pub const VERIFY_NOT_HERE: &str = "not available here: opening the sound files records name (which will not play) and the archive-date notes (loose files the original engine passes over for an archive's older copy) need the program's own readers; only the server the program hosts (the Tools page's Claude card) has them. Sound files are looked for here but not opened";
-
-/// What the program's own Verify finds that the server cannot (`editVerify` through the program's
-/// `editor_link`, read by the window's `verify` op): a sound that will not decode, is silent or
+/// What Verify finds with the program's readers (`editVerify` through the program's `editor_link`,
+/// read by the window's `verify` op, or `preview::verify` with no window): a sound that will not decode, is silent or
 /// clipped, or only OpenMW plays; and one note per archive whose entries loose files shadow.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -175,7 +172,7 @@ pub struct WindowVerify {
 /// Most findings of each kind `verify_edits` lists.
 pub const VERIFY_CAP: usize = 200;
 
-/// What `verify_edits` adds when the program hosts the server.
+/// What `verify_edits` adds from the sound files and the archives' dates.
 #[derive(Debug, Default, Serialize, JsonSchema)]
 pub struct ProgramChecks {
     /// Sound files opened as the program plays them: errors first, then warnings.
@@ -186,11 +183,11 @@ pub struct ProgramChecks {
     pub archive_dates_total: usize,
     /// True when a list was cut to `VERIFY_CAP`.
     pub truncated: bool,
-    /// What the program could not check (no install open in its window, or the Editor not open).
+    /// What could not be checked.
     pub note: Option<String>,
 }
 
-/// The window's Verify cut to what is listed, sound findings with errors first.
+/// Those findings cut to what is listed, sound findings with errors first.
 pub fn program_checks(w: WindowVerify) -> ProgramChecks {
     let mut sound = w.sound;
     sound.sort_by_key(|f| (f.level != "error", f.level != "warning"));
@@ -301,7 +298,7 @@ pub struct SettingRow {
 }
 
 /// One field of the Setup page. A path or a list of paths is read only here, since no path comes from a model;
-/// a plain-text field (the list name, the exclusions) can be changed.
+/// a plain-text field (the list name, the exclusions) and the grass plugins (names, one a line) can be changed.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct SetupRow {
@@ -311,7 +308,7 @@ pub struct SetupRow {
     pub value: String,
     /// The key `change_program_settings` takes for it (`setup_` and the field's name in lowercase).
     pub key: String,
-    /// Whether `change_program_settings` can change it: a plain-text field, never a path.
+    /// Whether `change_program_settings` can change it: a plain-text field or the grass plugins, never a path.
     pub settable: bool,
 }
 
@@ -334,7 +331,7 @@ pub enum SettingsArea {
     /// The viewer profile's settings (default).
     #[default]
     Profile,
-    /// The Setup page's fields: the install, the rule files, the tools' paths (read only) and the plain-text fields.
+    /// The Setup page's fields: the install, the rule files, the tools' paths (read only), the plain-text fields and the grass plugins.
     Setup,
 }
 
@@ -377,7 +374,7 @@ pub fn settings_answer(w: WindowSettings, area: SettingsArea, key: Option<&str>,
 pub struct SettingChange {
     /// A key `program_settings` lists as settable.
     pub key: String,
-    /// The new value: true or false, a number, or a word (or, for a `text` setting, a name or patterns), as the setting's kind says.
+    /// The new value: true or false, a number, or a word (or, for a `text` setting, a name or patterns; for `setup_groundcover`, plugin names one a line), as the setting's kind says.
     pub value: serde_json::Value,
 }
 
@@ -414,6 +411,11 @@ pub struct AppliedSetting {
     pub value: serde_json::Value,
 }
 
+/// The one setting that is a list of lines, and the most characters it takes (each line's own
+/// limit is the page's to check).
+const LINES_KEY: &str = "setup_groundcover";
+const LINES_MOST: usize = 4000;
+
 /// The changes checked before the window is asked: how many, their keys, their value types.
 pub fn check_changes(changes: &[SettingChange]) -> Result<(), String> {
     if changes.is_empty() || changes.len() > 50 {
@@ -430,8 +432,8 @@ pub fn check_changes(changes: &[SettingChange]) -> Result<(), String> {
         match &c.value {
             serde_json::Value::Bool(_) => {}
             serde_json::Value::Number(n) if n.as_f64().is_some_and(f64::is_finite) => {}
-            serde_json::Value::String(t) if t.len() <= 100 && !t.contains('\0') => {}
-            _ => return Err(format!("key {:?}: the value is true or false, a number, or a word of at most 100 characters", c.key)),
+            serde_json::Value::String(t) if t.len() <= if c.key == LINES_KEY { LINES_MOST } else { 100 } && !t.contains('\0') => {}
+            _ => return Err(format!("key {:?}: the value is true or false, a number, or a word of at most 100 characters ({LINES_KEY}: lines, at most {LINES_MOST})", c.key)),
         }
     }
     Ok(())

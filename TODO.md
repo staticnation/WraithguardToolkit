@@ -242,8 +242,6 @@ The server is complete (PLAN step 9, G-28): it reaches everything but what is re
 - **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
   and `--serve-mcp`; no extra message box: Static, 2026-12-21, the card's switch is enough): handing the server the program's own transport for the downloads in place of
   `updates::Net`; and `--mcp-headless` (the window hidden, for the cloud tests of the next steps).
-- **The standalone server's Verify:** now that it links `viewcore`, `verify_edits` there could add the sound decoding
-  and archive-date notes it leaves to the program's server (PLAN, G-28).
 - **Demo driving (PLAN step 8):** open: a
   native window screenshot in place of the page-side drawing (three platform calls), and which free buttons the
   word list refuses by mistake (mark them, or give them an allow mark).

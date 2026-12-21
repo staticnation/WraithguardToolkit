@@ -313,8 +313,11 @@ const WgMcp={
      Setup page's own field and `WgSetup.save` for a Setup field; the page saves the profile itself
      (`flush`), and the settings file is written by the Setup page only. Settable: the settings
      `applyNative` puts back through a control, `language`, `theme`, and the Setup fields that are
-     plain text (`setup_listname`, `setup_exclude`); the Setup page's paths never are. */
+     plain text (`setup_listname`, `setup_exclude`) and the grass plugins (`setup_groundcover`, plugin
+     names one a line); the Setup page's paths never are. */
   SETUP_TEXT:/^(plain)$/,
+  /** The Setup list of names (not of paths) that can be set, by field name. */
+  SETUP_LINES:new Set(['groundcover']),
   settingRows(){
     if(typeof PrevSettings!=='object') throw new Error('this window has no preview settings');
     const nat=PrevSettings.native(), by=new Map(PrevSettings.applyKeys().map(a=>[a[0], a]));
@@ -344,12 +347,13 @@ const WgMcp={
     }
     return (WgSetup.state && WgSetup.state.fields) || {};
   },
-  /** The Setup rows, a plain-text field settable and a path not. */
+  /** The Setup rows, a plain-text field and the grass plugins settable and a path not. */
   async setupRows(){
     if(typeof WgSetup!=='object') return [];
     const f=await this.setupFields(), out=[];
     for(const [section, fields] of WgSetup.SECTIONS) for(const [name, label, kind] of fields){
-      out.push({name, label, section, value:String(f[name]==null? '' : f[name]), key:'setup_'+name.toLowerCase(), settable:this.SETUP_TEXT.test(kind||''), kind:'text'});
+      const lines=this.SETUP_LINES.has(name);
+      out.push({name, label, section, value:String(f[name]==null? '' : f[name]), key:'setup_'+name.toLowerCase(), settable:lines || this.SETUP_TEXT.test(kind||''), kind:lines? 'lines' : 'text'});
     }
     return out;
   },
@@ -366,7 +370,16 @@ const WgMcp={
     const t=typeof v==='string'? v : (typeof v==='number'? String(v) : null);
     if(t===null) throw new Error(k+': text');
     // A Setup field that is text, not a path: a list's name, patterns. Nothing that names a place.
-    if(row.kind==='text' && (/[\\/:\0\r\n]|\.\./.test(t) || t.length>100)) throw new Error(k+': a name or patterns, not a path');
+    const place=/[\\/:\0\r\n]|\.\./;
+    if(row.kind==='text' && (place.test(t) || t.length>100)) throw new Error(k+': a name or patterns, not a path');
+    /* A list of names, one a line, as the page saves it: each line trimmed, the empty ones
+       dropped; a line is refused as a text field is. No commas: the settings file keeps the
+       list comma separated, so one would make two names of it. */
+    if(row.kind==='lines'){
+      const lines=t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      for(const l of lines) if(place.test(l) || l.includes(',') || l.length>100) throw new Error(k+': plugin names, one a line, without commas, not paths');
+      return lines.join('\n');
+    }
     if(row.options && !row.options.includes(t)) throw new Error(k+': one of '+row.options.map(o=>o===''? '"" (the default)' : o).join(', '));
     return t;
   },

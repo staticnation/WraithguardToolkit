@@ -328,8 +328,8 @@ snapshot, scans and tasks.
   op asks the page's Editor for `editVerify` and sends back only the findings the server cannot make: the sound
   ones (on `sound_path`) and the `Archive` notes. On the hosted server `verify_edits` gains `program`
   (`sound` errors first, `archive_dates`, their totals, capped at 200 each; a note when the window could not
-  be read, e.g. the Editor not open there). No new tool, so the count stays 86. The standalone server's
-  `notes` say it is not available there and name the Claude card. **A MOMW plan's data= options:** they were
+  be read, e.g. the Editor not open there). No new tool, so the count stays 86. The standalone server makes
+  the same answer itself (step 9). **A MOMW plan's data= options:** they were
   refused only because the plan had to be computed with `PlanArgs::sort_data_paths` (which fills
   `plan.data_result`) and `disabled_data` needed lines to name; the program's export does both
   (`loadorder_compute` with `sortDataPaths`, then `loadorder_export` with `dataOrder`, only when the plan has
@@ -535,7 +535,9 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    `applyNative` restores through controls. **Also settable (Static, 2026-12-21):** `language` and `theme`, through
    the Settings window's own pickers (`Lang.choose`, `Themes.choose`), and the Setup page's plain-text fields,
    `setup_listname` and `setup_exclude`, typed into the Setup page's field and saved by its own Save (which writes
-   the settings file). A value with a path in it is refused, and so is a Setup change while the page holds edits
+   the settings file). So is the grass plugin list, `setup_groundcover` (Static, 2026-12-21): plugin names one a
+   line, each trimmed and the empty ones dropped as the page saves them; a line that is a path, holds a comma (the
+   settings file keeps the list comma separated) or runs past 100 characters is refused. A value with a path in it is refused, and so is a Setup change while the page holds edits
    that are not saved. Not settable here (read only): window state (`panel_left`, folds) and the Setup page's paths
    and lists of paths.
 
@@ -565,6 +567,10 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    `apply_sort`, as the program's export does them. With these the server reaches everything the program does
    except what is read only on purpose (the Setup page's paths, tes3cmd's
    `--run`/`--program-file`, and files a model names). **MCP is complete.**
+   **The standalone server too (Static, 2026-12-21):** its `verify_edits` makes the same `program` answer itself
+   (`preview::verify`): `editVerify` with the sound files opened from the overlay, through the functions the
+   program's `editor_link` calls (`viewcore::soundlist::sound_problem`, `viewcore::vfs::older_loose_notes`). If the
+   install cannot be opened, `program` is absent and `notes` says why.
 
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
 desk (Xvfb on Linux), and how the steps are tested in the cloud.
@@ -585,7 +591,7 @@ does that no tool, resource or prompt reaches, by page:
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
 - **Editor:** nothing left. (Verify's sound decoding and archive-date notes are `verify_edits`' `program`
-  answer on the program's own server, G-28. A
+  answer, G-28, on both servers. A
   script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, the Lua scan is
   `lua_scan`, and Test in OpenMW is `test_setups` and `test_in_openmw`, G-25.) (Finding and
   reading records, queuing field changes, new, copied and deleted records, a cell's placed objects and

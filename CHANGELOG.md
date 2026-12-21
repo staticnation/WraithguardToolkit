@@ -4,6 +4,11 @@
 
 ### Added
 
+- **MCP: the standalone server's `verify_edits` opens sounds and reads archive dates** (`program` in its answer, the
+  same shape as on the program's own server). It asks the functions the program's Verify uses, now in `viewcore`
+  (`soundlist::sound_problem`, `vfs::older_loose_notes`), and the "not available here" note is gone.
+- **MCP: the Setup page's grass plugins can be set** (`change_program_settings`, `setup_groundcover`: names, one a
+  line). Each line is refused if it is a path or holds a comma; the Setup page's own Save writes them.
 - **Play mode: the dialogue engine's game mode** (`editcore` `dialogue_game.rs`, `dialogue_graph.rs`,
   `cs-ghidra/r52_dialogue.md`; the first piece of Play's dialogue window, which is not there yet). `editDialoguePlay`,
   which the Editor's In game tab calls, takes `state.game` and then answers as the running game does: every condition

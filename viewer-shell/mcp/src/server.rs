@@ -1470,7 +1470,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The program's profile and settings as its window has them. The cell viewer has one profile, Wraithguard's, saved as settings change: its settings are listed by key and value, each with whether change_program_settings can change it (settable), its kind (bool, num with min and max, or val with its options). The language and the theme are in the list as `language` and `theme`. With `area` setup, the Setup page's fields (the install, rule files, tools' paths: read only here, since no path comes from a model; the list name and the exclusions are plain text, settable as `setup_listname` and `setup_exclude`). `key` filters; paged. Only the server the program hosts reaches its window. Read-only.",
+        description = "The program's profile and settings as its window has them. The cell viewer has one profile, Wraithguard's, saved as settings change: its settings are listed by key and value, each with whether change_program_settings can change it (settable), its kind (bool, num with min and max, or val with its options). The language and the theme are in the list as `language` and `theme`. With `area` setup, the Setup page's fields (the install, rule files, tools' paths: read only here, since no path comes from a model; the list name and the exclusions are plain text, settable as `setup_listname` and `setup_exclude`, and the grass plugins, one a line, as `setup_groundcover`). `key` filters; paged. Only the server the program hosts reaches its window. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn program_settings(&self, Parameters(a): Parameters<ProgramSettingsArgs>) -> Result<Json<program::ProgramSettingsAnswer>, Refusal> {
@@ -1479,7 +1479,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "Change the program's settings (the viewer profile's Preview switches, sliders and words: hour, lights, shadows, ssao, view_distance ...; the interface `language` and color `theme`; and the Setup page's plain-text fields `setup_listname` and `setup_exclude`; program_settings lists the settable ones), in two calls and only when writes are allowed: without confirm_token a dry run that changes nothing and answers each change as from and to (a value out of range or not one of the options is refused whole), and a token; with the token, after the user agrees, the window's own controls are set as a click would set them, so the page applies them and saves the profile itself (the Setup page's own Save writes its fields; this tool writes no file itself). The Setup page's paths are never changed here, and a Setup field is refused while the page holds edits the person has not saved.",
+        description = "Change the program's settings (the viewer profile's Preview switches, sliders and words: hour, lights, shadows, ssao, view_distance ...; the interface `language` and color `theme`; and the Setup page's plain-text fields `setup_listname` and `setup_exclude`, and its grass plugins `setup_groundcover`, a text of plugin names, one a line, that replaces the list; program_settings lists the settable ones), in two calls and only when writes are allowed: without confirm_token a dry run that changes nothing and answers each change as from and to (a value out of range or not one of the options is refused whole), and a token; with the token, after the user agrees, the window's own controls are set as a click would set them, so the page applies them and saves the profile itself (the Setup page's own Save writes its fields; this tool writes no file itself). The Setup page's paths are never changed here, and a Setup field is refused while the page holds edits the person has not saved.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn change_program_settings(&self, Parameters(a): Parameters<ChangeSettingsArgs>) -> Result<Json<ChangeSettingsAnswer>, Refusal> {
@@ -2028,14 +2028,14 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The Editor's Verify over its queue: each queued record as the patch would write it, through the Construction Set's and OpenMW-CS's checks, with the ids it names looked up in the load order and the files it names looked for in the data folders and archives. Findings errors first, then warnings. Paged. On the server the program hosts (its Tools page's Claude card) the answer also has `program`: the sound files records name opened as the program plays them (will not decode, silent or clipped, only OpenMW plays), and the original engine's notes on loose files an archive's older copy replaces, read from the program's own Verify (it needs the Editor open in the program's window, and an install open for sounds); the standalone server says in `notes` that these are not available there. Read-only: run it before build_patch.",
+        description = "The Editor's Verify over its queue: each queued record as the patch would write it, through the Construction Set's and OpenMW-CS's checks, with the ids it names looked up in the load order and the files it names looked for in the data folders and archives. Findings errors first, then warnings. Paged. The answer also has `program`: the sound files records name opened as the program plays them (will not decode, silent or clipped, only OpenMW plays), and the original engine's notes on loose files an archive's older copy replaces. The server the program hosts reads these from the program's own Verify (it needs the Editor open in the program's window, and an install open for sounds); the standalone server makes them the same way from the setup it was started on. Read-only: run it before build_patch.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn verify_edits(&self, Parameters(a): Parameters<PageArgs>) -> Result<Json<editor::Verified>, Refusal> {
-        let Json(mut v) = self.blocking(move |c, _| editor::verify_edits(c, a.offset, a.limit)).await?;
-        if self.gui.is_some() {
+        let hosted = self.gui.is_some();
+        let Json(mut v) = self.blocking(move |c, cache| editor::verify_edits(c, a.offset, a.limit, (!hosted).then_some(&cache.preview))).await?;
+        if hosted {
             // The program's own Verify opens the sounds and reads the archives' dates.
-            v.notes.retain(|n| n != program::VERIFY_NOT_HERE);
             match self.window_within::<program::WindowVerify>("verify", serde_json::json!({}), Some(std::time::Duration::from_secs(120))).await {
                 Ok(Json(w)) => v.program = Some(program::program_checks(w)),
                 Err(e) => v.notes.push(format!("the program's sound and archive-date checks were not read: {e}")),

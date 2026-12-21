@@ -19,8 +19,9 @@ use serde_json::Value;
 use viewcore::vfs::Vfs;
 use viewcore::world::World;
 
+use crate::editor::Finding;
 use crate::engine::Config;
-use crate::program::{LuaFinding, LuaScan, LuaScript};
+use crate::program::{LuaFinding, LuaScan, LuaScript, WindowVerify};
 
 /// How long an opened install is kept before the data folders are read again.
 const KEPT: Duration = Duration::from_secs(600);
@@ -105,6 +106,27 @@ pub fn command(i: &Install, cmd: &str, args: &Value) -> Result<String, String> {
         "sound_fallbacks" => Ok(viewcore::soundlist::fallbacks(std::path::Path::new(&i.order_file))),
         _ => Err(format!("no world command {cmd:?}")),
     }
+}
+
+/// Verify's sound and archive-date findings over the queue, for a server with no program window:
+/// the Editor's `editVerify` with the sound files opened and looked for in the overlay, as the
+/// program's `editor_link` answers it (`viewcore::soundlist::sound_problem`,
+/// `viewcore::vfs::older_loose_notes`), cut to what the window's `verify` op sends back (the
+/// findings on `sound_path` and the `Archive` notes).
+pub fn verify(i: &Install, links: &editcore::links::Links) -> Result<WindowVerify, String> {
+    let exists = |p: &str| i.vfs.resolve(p).is_some();
+    let sound = |name: &str| viewcore::soundlist::sound_problem(&i.vfs, name);
+    let ctx = editcore::links::Ctx { file_exists: Some(&exists), sound_problem: Some(&sound) };
+    let answer = links.call_with("editVerify", "{}", &ctx)?;
+    let v: Value = serde_json::from_str(&answer).map_err(|e| format!("Verify answered what it should not ({e})"))?;
+    let found = v["findings"].as_array().into_iter().flatten().filter(|f| f["path"] == "sound_path").map(crate::editor::finding).collect();
+    // OpenMW lets a loose file win whatever its time: the notes are the original engine's.
+    let dated = if viewcore::luascan::is_openmw_cfg(std::path::Path::new(&i.order_file)) { Vec::new() } else { viewcore::vfs::older_loose_notes(&i.vfs) };
+    let archive = dated
+        .into_iter()
+        .map(|(archive, message)| Finding { level: "info".into(), check: "Archive".into(), id: archive, message, ..Finding::default() })
+        .collect();
+    Ok(WindowVerify { checked: v["checked"].as_u64().unwrap_or(0), sound: found, archive })
 }
 
 /// The Editor's Lua scan over the install (`lua_scan` of the program: the engine's reader over the

@@ -10,7 +10,7 @@ module.exports = async (t) => {
   const p = page({
     modules: EDITOR,
     html: '<input type="range" id="p_hour" min="0" max="24" value="12"><input type="checkbox" id="p_ssao"><select id="p_lights"><option>night</option><option>day</option></select>' +
-      '<input type="text" id="su_cfg"><input type="text" id="su_listName"><input type="text" id="su_exclude">',
+      '<input type="text" id="su_cfg"><input type="text" id="su_listName"><input type="text" id="su_exclude"><textarea id="su_groundcover"></textarea><textarea id="su_rules"></textarea>',
     engine: (c, a) => { if (c === 'mcp_gui_answer') { answers.push(a); return {}; } return {}; },
     answer: () => ({}),
   });
@@ -32,11 +32,11 @@ module.exports = async (t) => {
   const chosen = [], saved = [];
   w.Lang = { known: { packs: [{ code: 'nb', name: 'Norsk' }, { code: 'xx', name: 'Broken', error: 'no' }] }, list: async () => {}, choose: async (c) => { chosen.push('lang:' + c); profile.language = c; } };
   w.Themes = { all: [{ code: '' }, { code: 'velothi' }, { code: 'firmament' }], choose: (c) => { chosen.push('theme:' + c); profile.theme = c; } };
-  const SU = { cfg: '/x/openmw.cfg', listName: 'total-overhaul', exclude: '' };
+  const SU = { cfg: '/x/openmw.cfg', listName: 'total-overhaul', exclude: '', groundcover: 'Grass A.esp', rules: '/r/mlox_base.txt' };
   w.WgSetup = {
-    SECTIONS: [['Your install', [['cfg', 'The install', 'cfg', 'help']]], ['Sorting', [['listName', 'List name', 'plain', 'h']]], ['Tools', [['exclude', 'Leave out of scans', 'plain', 'h']]]],
+    SECTIONS: [['Your install', [['cfg', 'The install', 'cfg', 'help']]], ['Sorting', [['rules', 'Rule files', 'lines', 'h'], ['listName', 'List name', 'plain', 'h'], ['groundcover', 'Grass plugins', 'lines', 'h']]], ['Tools', [['exclude', 'Leave out of scans', 'plain', 'h']]]],
     state: { fields: SU }, _dirty: false, build() {}, async fill() { for (const k in SU) d.getElementById('su_' + k).value = SU[k]; },
-    async save() { for (const k of ['cfg', 'listName', 'exclude']) SU[k] = d.getElementById('su_' + k).value; saved.push({ ...SU }); return true; },
+    async save() { for (const k of ['cfg', 'listName', 'exclude', 'groundcover', 'rules']) SU[k] = d.getElementById('su_' + k).value; saved.push({ ...SU }); return true; },
   };
   w.eval(source('src/94_wg_mcp.js').replace(/^const WgMcp=/m, 'var WgMcp='));
   const M = w.WgMcp;
@@ -96,6 +96,22 @@ module.exports = async (t) => {
   t.ok(chosen.join() === 'lang:nb,theme:velothi', 'the pickers: ' + chosen.join());
   t.ok(saved.length === 1 && saved[0].listName === 'expanded-vanilla' && saved[0].exclude === '*Patch*' && saved[0].cfg === '/x/openmw.cfg', 'the Setup page saved all its fields, the path as it was: ' + JSON.stringify(saved));
   t.ok(flushed === flushedBefore + 1, 'and the profile is saved');
+  // The grass plugins: a list of names, one a line, settable; the rule files (paths) are not.
+  r = await ask({ step: 'read' });
+  const su2 = Object.fromEntries(r.v.setup.map((x) => [x.name, x]));
+  t.ok(su2.groundcover.settable && su2.groundcover.key === 'setup_groundcover' && su2.groundcover.kind === 'lines' && su2.rules.settable === false, 'grass settable, rules not: ' + JSON.stringify(r.v.setup));
+  for (const [c, want] of [[{ key: 'setup_rules', value: 'a.txt' }, /read only/], [{ key: 'setup_groundcover', value: 'A.esp\n../B.esp' }, /not paths/],
+    [{ key: 'setup_groundcover', value: 'C:\\Mods\\A.esp' }, /not paths/], [{ key: 'setup_groundcover', value: 'mods/A.esp' }, /not paths/],
+    [{ key: 'setup_groundcover', value: 'A.esp, B.esp' }, /without commas/], [{ key: 'setup_groundcover', value: 'x'.repeat(101) }, /not paths/],
+    [{ key: 'setup_groundcover', value: true }, /text/]]) {
+    r = await ask({ step: 'plan', changes: [c] });
+    t.ok(!r.ok && want.test(r.v), JSON.stringify(c) + ': ' + r.v);
+  }
+  const savedBefore = saved.length;
+  r = await ask({ step: 'plan', changes: [{ key: 'setup_groundcover', value: ' Grass B.esp \r\n\n Grass C.esp\n' }] });
+  t.ok(r.ok && r.v.changes[0].from === 'Grass A.esp' && r.v.changes[0].to === 'Grass B.esp\nGrass C.esp' && saved.length === savedBefore, 'plan: ' + JSON.stringify(r.v));
+  r = await ask({ step: 'apply', changes: [{ key: 'setup_groundcover', value: 'Grass B.esp\nGrass C.esp' }] });
+  t.ok(r.ok && r.v.applied[0].value === 'Grass B.esp\nGrass C.esp' && saved.length === savedBefore + 1 && saved[saved.length - 1].groundcover === 'Grass B.esp\nGrass C.esp' && saved[saved.length - 1].rules === '/r/mlox_base.txt', 'the page saved the list: ' + JSON.stringify(saved));
   // Unsaved edits on the Setup page are never overwritten.
   w.WgSetup._dirty = true;
   r = await ask({ step: 'plan', changes: [{ key: 'setup_listname', value: 'x' }] });

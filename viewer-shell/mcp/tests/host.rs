@@ -471,6 +471,18 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": changes, "confirm_token": token})).await;
     assert!(body.contains(r#""applied":true"#) && body.contains(r#""now":[{"key":"hour","value":9.5}"#), "{body}");
     assert_eq!(ask_settings("apply"), 1);
+    // The grass plugins are a list, one a line: longer than a word may be, up to a cap; other
+    // settings keep the word's cap.
+    let grass = (0..8).map(|i| format!("Grass Plugin Number {i}.esp")).collect::<Vec<_>>().join("\n");
+    assert!(grass.len() > 100);
+    let asked_plan = ask_settings("plan");
+    let _ = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": [{"key": "setup_groundcover", "value": grass}]})).await;
+    assert_eq!(ask_settings("plan"), asked_plan + 1, "the list reaches the page to be checked");
+    for bad in [json!([{"key": "setup_groundcover", "value": "x".repeat(4001)}]), json!([{"key": "setup_exclude", "value": grass}])] {
+        let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": bad})).await;
+        assert!(body.contains(r#""isError":true"#) && body.contains("at most 100"), "{body}");
+    }
+    assert_eq!(ask_settings("plan"), asked_plan + 1);
     {
         let a = asked.lock().unwrap();
         let apply = a.iter().find(|(op, a)| op == "settings" && a["step"] == "apply").unwrap();
@@ -484,9 +496,9 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let sid = session(&plain.url, &auth).await;
     let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
-    // verify_edits works there and says what is not available, naming the Claude card.
+    // verify_edits works there too, the sound and archive-date checks made from the setup.
     let body = call(&plain.url, &auth, &sid, "verify_edits", json!({})).await;
-    assert!(!body.contains(r#""program":"#) && body.contains("not available here") && body.contains("Claude card"), "{body}");
+    assert!(body.contains(r#""program":{"sound":[]"#) && !body.contains("not available here") && !body.contains("were not made"), "{body}");
     for tool in ["test_setups", "program_settings", "gui_controls", "gui_capture"] {
         let body = call(&plain.url, &auth, &sid, tool, json!({})).await;
         assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{tool}: {body}");

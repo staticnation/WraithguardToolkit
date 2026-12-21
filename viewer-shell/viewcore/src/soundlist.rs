@@ -24,6 +24,26 @@ pub fn decode(vfs: &Vfs, path: &str) -> Result<(Arc<crate::audio::Decoded>, Stri
     Ok((d, found, from))
 }
 
+/// What Verify says of the sound a record names (`name`, under `Sound/` whether or not it says
+/// so), opened as the game finds it: one that will not decode is an error; a silent or clipped
+/// one, or one only OpenMW plays, a warning. `None` for a sound with nothing wrong, and for one
+/// nothing supplies (the missing file is Verify's own finding). The program's Verify
+/// (`editor_link`) and the standalone MCP server's `verify_edits` both ask here.
+pub fn sound_problem(vfs: &Vfs, name: &str) -> Option<(&'static str, String)> {
+    let rel = name.trim().replace('\\', "/");
+    let path = if rel.to_ascii_lowercase().starts_with("sound/") { rel } else { format!("Sound/{rel}") };
+    let loc = crate::audio::candidates(&path).into_iter().find_map(|c| vfs.resolve(&c))?;
+    let bytes = vfs.load(&loc)?;
+    match crate::audio::decode(&bytes) {
+        Err(e) => Some(("error", format!("will not play: {e}"))),
+        Ok(d) => d.problem().or_else(|| {
+            // OpenMW plays what FFmpeg reads; Morrowind.exe only WAV and MP3.
+            matches!(d.container, "ogg" | "flac").then(|| format!("is {}: OpenMW plays it, Morrowind.exe does not", d.container.to_uppercase()))
+        })
+        .map(|m| ("warning", m)),
+    }
+}
+
 /// A decoded sound's facts and waveform (`n` buckets, at most 2000): `{container, codec, bits,
 /// rate, channels, seconds, peak, rms, peaks: [[min, max]...]}`.
 pub fn facts(d: &crate::audio::Decoded, n: usize) -> serde_json::Value {
