@@ -127,7 +127,7 @@ const WgMcp={
      goes through the command palette's own page, tool, cell and record openers, so the window
      does exactly what a click there would. The server has checked every argument already;
      this checks them again against what the page offers. */
-  GUI_PAGES:{preview:null, editor:'btnEditor', land:'btnLand', load_order:'btnLoadOrder', conflicts:'btnConflicts',
+  GUI_PAGES:{preview:null, editor:'btnEditor', play:'btnPlay', land:'btnLand', load_order:'btnLoadOrder', conflicts:'btnConflicts',
     tools:'btnTools', help:'btnHelp', report:'btnReport', setup:'btnSetup'},
 
   listen(){
@@ -171,6 +171,7 @@ const WgMcp={
     if(typeof WgLoadOrder==='object' && this.isOn(WgLoadOrder)) return 'load_order';
     if(typeof WgLand==='object' && this.isOn(WgLand)) return 'land';
     if(document.body.classList.contains('wgEditMode')) return 'editor';
+    if(document.body.classList.contains('wgPlayMode')) return 'play';
     return 'preview';
   },
   cellNow(){
@@ -305,11 +306,15 @@ const WgMcp={
 
   /* The program's profile and settings (PLAN, merge-back step 7). The cell viewer has one profile,
      Wraithguard's (23_viewer_profile.js), and its settings are `PrevSettings.native()`. `read` lists
-     them, and the Setup page's fields (paths: read only here). `plan` checks a change against the
-     controls and says what it would do, changing nothing. `apply` sets each through
-     `PrevSettings.setByKey`, as a click or a profile opening does, so the page's own listeners run
-     and the page saves the profile itself (`flush`); the settings file is never written from
-     here. Only the settings `applyNative` puts back through a control can be changed. */
+     them, the language and the theme, and the Setup page's fields. `plan` checks a change against the
+     controls and says what it would do, changing nothing. `apply` sets each as the page does:
+     `PrevSettings.setByKey` for a Preview setting (as a click or a profile opening does), `Lang.choose`
+     and `Themes.choose` for the language and the theme (the Settings window's own pickers), and the
+     Setup page's own field and `WgSetup.save` for a Setup field; the page saves the profile itself
+     (`flush`), and the settings file is written by the Setup page only. Settable: the settings
+     `applyNative` puts back through a control, `language`, `theme`, and the Setup fields that are
+     plain text (`setup_listname`, `setup_exclude`); the Setup page's paths never are. */
+  SETUP_TEXT:/^(plain)$/,
   settingRows(){
     if(typeof PrevSettings!=='object') throw new Error('this window has no preview settings');
     const nat=PrevSettings.native(), by=new Map(PrevSettings.applyKeys().map(a=>[a[0], a]));
@@ -323,7 +328,30 @@ const WgMcp={
       }
       return r;
     });
+    // The profile's language pack and color theme: the Settings window's pickers (`Lang`, `Themes`).
+    const packs=(typeof Lang==='object' && Lang.known && Lang.known.packs || []).filter(p=>!p.error).map(p=>String(p.code));
+    rows.push({key:'language', value:String(nat.language||''), settable:typeof Lang==='object', kind:'val', options:['', ...packs]});
+    rows.push({key:'theme', value:String(nat.theme||''), settable:typeof Themes==='object', kind:'val',
+      options:typeof Themes==='object'? Themes.all.map(x=>String(x.code)) : ['']});
     return {nat, rows};
+  },
+  /** The Setup page's fields as `{name: text}`: read again from the settings file where the page can
+      (its own `fill`), unless it holds edits that are not saved, which are never overwritten here. */
+  async setupFields(){
+    if(typeof WgSetup!=='object') return {};
+    if(typeof WgSetup.build==='function' && typeof WgSetup.fill==='function' && !WgSetup._dirty){
+      try{ WgSetup.build(); await WgSetup.fill(); }catch(_){ /* the state it had stands */ }
+    }
+    return (WgSetup.state && WgSetup.state.fields) || {};
+  },
+  /** The Setup rows, a plain-text field settable and a path not. */
+  async setupRows(){
+    if(typeof WgSetup!=='object') return [];
+    const f=await this.setupFields(), out=[];
+    for(const [section, fields] of WgSetup.SECTIONS) for(const [name, label, kind] of fields){
+      out.push({name, label, section, value:String(f[name]==null? '' : f[name]), key:'setup_'+name.toLowerCase(), settable:this.SETUP_TEXT.test(kind||''), kind:'text'});
+    }
+    return out;
   },
   /** `v` as the control `key` takes it, or the reason it will not. */
   settingValue(row, v){
@@ -337,33 +365,53 @@ const WgMcp={
     }
     const t=typeof v==='string'? v : (typeof v==='number'? String(v) : null);
     if(t===null) throw new Error(k+': text');
-    if(row.options && !row.options.includes(t)) throw new Error(k+': one of '+row.options.join(', '));
+    // A Setup field that is text, not a path: a list's name, patterns. Nothing that names a place.
+    if(row.kind==='text' && (/[\\/:\0\r\n]|\.\./.test(t) || t.length>100)) throw new Error(k+': a name or patterns, not a path');
+    if(row.options && !row.options.includes(t)) throw new Error(k+': one of '+row.options.map(o=>o===''? '"" (the default)' : o).join(', '));
     return t;
   },
   async settings(a){
     const step=String(a.step||'');
+    if(typeof Lang==='object' && typeof Lang.list==='function'){ try{ await Lang.list(); }catch(_){ /* English only */ } }
     const {nat, rows}=this.settingRows();
     if(step==='read'){
-      const f=((typeof WgSetup==='object' && WgSetup.state && WgSetup.state.fields) || {});
-      const setup=[];
-      if(typeof WgSetup==='object') for(const [section, fields] of WgSetup.SECTIONS) for(const [name, label] of fields) setup.push({name, label, section, value:String(f[name]==null? '' : f[name])});
+      const setup=await this.setupRows();
       return {profile:Profiles.activeName(), profiles:[Profiles.activeName()], language:nat.language||'', theme:nat.theme||'', viewport:rows, setup};
     }
     if(step!=='plan' && step!=='apply') throw new Error('the window does not know the settings step "'+step+'"');
     const want=Array.isArray(a.changes)? a.changes : [];
     if(!want.length || want.length>50) throw new Error('name 1 to 50 changes');
-    const byKey=new Map(rows.map(r=>[r.key, r])), bad=[], plan=[];
+    const setup=await this.setupRows();
+    const byKey=new Map([...rows, ...setup].map(r=>[r.key, r])), bad=[], plan=[];
+    if(want.some(c=>String(c.key).startsWith('setup_')) && typeof WgSetup==='object' && WgSetup._dirty)
+      throw new Error('the Setup page has changes that are not saved: ask the person to save or drop them first');
     for(const c of want){
       const row=byKey.get(String(c.key));
       if(!row){ bad.push(String(c.key)+': no such setting (program_settings lists them)'); continue; }
-      try{ plan.push({key:row.key, from:row.value, to:this.settingValue(row, c.value), kind:row.kind, min:row.min, max:row.max, options:row.options}); }
+      try{ plan.push({key:row.key, from:row.value, to:this.settingValue(row, c.value), kind:row.kind, min:row.min, max:row.max, options:row.options, name:row.name}); }
       catch(e){ bad.push(String(e.message||e)); }
     }
     if(bad.length) throw new Error(bad.join('; '));
-    if(step==='plan') return {changes:plan};
-    for(const c of plan) if(!PrevSettings.setByKey(c.key, c.to)) throw new Error(c.key+': the window has no control for it');
+    if(step==='plan') return {changes:plan.map(({name, ...c})=>c)};
+    const fresh=plan.filter(c=>c.name===undefined);
+    for(const c of fresh){
+      if(c.key==='language'){ await Lang.choose(c.to); }
+      else if(c.key==='theme'){ Themes.choose(c.to); }
+      else if(!PrevSettings.setByKey(c.key, c.to)) throw new Error(c.key+': the window has no control for it');
+    }
+    const forSetup=plan.filter(c=>c.name!==undefined);
+    if(forSetup.length){
+      WgSetup.build();
+      for(const c of forSetup){
+        const el=$('#su_'+c.name);
+        if(!el) throw new Error(c.key+': the Setup page has no such field');
+        el.value=c.to;
+        el.dispatchEvent(new Event('input',{bubbles:true}));   // the page marks itself changed and checks the field
+      }
+      if(!await WgSetup.save()) throw new Error('the Setup page could not save its fields');
+    }
     if(PrevSettings.flush) await PrevSettings.flush();
-    const after=new Map(this.settingRows().rows.map(r=>[r.key, r.value]));
+    const after=new Map([...this.settingRows().rows.map(r=>[r.key, r.value]), ...(await this.setupRows()).map(r=>[r.key, r.value])]);
     return {applied:plan.map(c=>({key:c.key, value:after.has(c.key)? after.get(c.key) : c.to}))};
   },
 
@@ -438,7 +486,9 @@ const WgMcp={
     if(mark) return mark.getAttribute('data-mcp-writes')? 'use tool '+mark.getAttribute('data-mcp-writes') : 'press it by hand: it writes or starts something no tool does';
     const id=el.id||'';
     for(const [re, tool] of this.GUARD_IDS) if(re.test(id)) return tool? 'use tool '+tool : 'press it by hand: it starts or stops what serves this server';
+    if(/^su_(listName|exclude)$/.test(id)) return 'use tool change_program_settings (key setup_'+id.slice(3).toLowerCase()+')';
     if(/^su_/.test(id) || (el.closest && el.closest('#wgSetup') && /^(input|textarea)$/i.test(el.tagName))) return 'the Setup page\'s paths are the person\'s: no path comes from a model';
+    if(id==='setLang') return 'use tool change_program_settings (key language)';
     if(typeof PrevSettings==='object' && PrevSettings.applyKeys){
       const hit=PrevSettings.applyKeys().find(a=>a[1]==='#'+id);
       if(hit && id) return 'use tool change_program_settings (key '+hit[0]+')';

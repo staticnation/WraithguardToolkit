@@ -1,0 +1,125 @@
+/* Play (src/95_wg_play.js, PLAY_PLAN.md P1): the game's key map and its packed registry form, the collision rules
+   (46 degrees, a 32 unit step), a door's plan, the start form's defaults, the HUD bars, the tab (off until Setup turns
+   it on, no body class left behind) and the walking body's key hook. */
+'use strict';
+const { page } = require('./harness');
+
+module.exports = async (t) => {
+  const { w, d } = page({ modules: ['src/95_wg_play.js'], html: '<div id="brand"><i>Cell Preview</i></div><button id="btnEditor"></button><div id="vpwrap"></div><div id="suExtra"></div>' });
+  const P = w.WgPlay;
+  const J = JSON.stringify;
+
+  // In the assembled page: 11_events.js closes the page's script, so Play comes before it.
+  const order = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'ORDER'), 'utf8').split(/\r?\n/).map(l => l.trim());
+  t.ok(order.indexOf('95_wg_play.js') > 0 && order.indexOf('95_wg_play.js') < order.indexOf('11_events.js'), '95_wg_play.js is assembled before 11_events.js');
+
+  // ---- keys: 34 actions, the game's defaults, the registry's packing.
+  t.ok(P.ACTIONS.length === 34 && new Set(P.ACTIONS.map(a => a[1])).size === 34, '34 actions, one id each');
+  const m = P.keymap({});
+  const want = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', activate: 'Space', readyItem: 'KeyF', readyMagic: 'KeyR', sneak: 'ControlLeft', run: 'ShiftLeft',
+    alwaysRun: 'CapsLock', autoRun: 'KeyQ', jump: 'KeyE', pov: 'Tab', journal: 'KeyJ', rest: 'KeyT', quickMenu: 'F1', quickSave: 'F5', quickLoad: 'F9', quick1: 'Digit1', quick10: 'Digit0' };
+  for (const [a, c] of Object.entries(want)) t.ok(P.codeOf(a, m) === c, a + ' is ' + c + ', got ' + P.codeOf(a, m));
+  t.ok(P.mouseOf('use', m) === 0 && P.mouseOf('menu', m) === 1 && P.codeOf('use', m) === null, 'Use and Menu Mode are mouse buttons');
+  t.ok(J(P.actionsFor('KeyE', m)) === '["jump"]' && J(P.actionsFor('KeyL', m)) === '[]', 'a key to its actions');
+  t.ok(P.codeOf('jump', P.keymap({ jump: [0, 0x39] })) === 'Space', 'a rebinding is laid over the defaults');
+  t.ok(P.label([0, 0x3a]) === 'Caps Lock' && P.label([1, 0]) === 'Left Mouse' && P.label([0, -1]) === 'none', 'what a person reads');
+  const dw = P.pack({ dev: 0, code: 0x39 }, { dev: 2, code: 0 });
+  t.ok(dw === 0x013a0301, 'packed high to low: ' + dw.toString(16));
+  const u = P.unpack(dw);
+  t.ok(u.slot1.dev === 0 && u.slot1.code === 0x39 && u.slot2.dev === 2 && u.slot2.code === 0 && P.unpack(0).slot1.code === -1, 'unpacked');
+
+  // ---- collision rules.
+  t.ok(Math.abs(P.slopeCos() - 0.69466) < 1e-4 && P.RULES.step === 32, 'cos 46 and the 32 unit step');
+  const flat = () => 0, ramp = deg => (x) => x * Math.tan(deg * Math.PI / 180);
+  t.ok(P.walkable(P.landNormalZ(flat, 0, 0)) && P.walkable(P.landNormalZ(ramp(45), 0, 0)) && !P.walkable(P.landNormalZ(ramp(47), 0, 0)), '45 degrees walks, 47 does not');
+  t.ok(P.slopeBlocks(10, P.landNormalZ(ramp(60), 0, 0)) && !P.slopeBlocks(-10, P.landNormalZ(ramp(60), 0, 0)) && !P.slopeBlocks(10, null), 'only a rise onto a steep floor is refused');
+  t.ok(P.stepOk(32) && !P.stepOk(33), 'a step');
+  t.ok(P.running({}) === false && P.running({ run: true }) === true && P.running({ alwaysRun: true }) === true && P.running({ run: true, alwaysRun: true }) === false, 'walk, Run, Always Run');
+  P._held = {}; t.ok(P.walking() === true, 'the game walks by default');
+
+  // ---- doors.
+  const inDoor = P.doorPlan({ cell: 'Balmora, Council Club', pos: [1, 2, 3], rot: [0, 0, 1.5] });
+  t.ok(inDoor.kind === 'int' && inDoor.cell === 'int:Balmora, Council Club' && J(inDoor.pos) === '[1,2,3]' && inDoor.rot === 1.5, 'into an interior');
+  const outDoor = P.doorPlan({ cell: '', pos: [-8100, 8193, 64] });
+  t.ok(outDoor.kind === 'ext' && outDoor.cell === '-1,1' && outDoor.rot === 0, 'out to the exterior cell under the position: ' + outDoor.cell);
+  t.ok(P.doorPlan(null) === null && P.doorPlan({ cell: 'x' }) === null, 'no teleport, no plan');
+  t.ok(Math.abs(P.azFor(0) - Math.PI * 1.5) < 1e-9, 'facing north: the eye is to the south');
+
+  // ---- the start form and the player's plan.
+  t.ok(J(P.FORM) === J({ cell: '', spot: 'view', x: 0, y: 0, z: 0, name: 'Player', race: 'Dark Elf', sex: 'f', cls: 'Acrobat', person: 'first', attr: [50, 50, 50, 50, 50, 50, 50, 50], athletics: 30, acrobatics: 30, sneak: 30, level: 1, preset: 'trained' }), 'the form\'s defaults');
+  const plan = P.startPlan({ cell: '-2, -9', spot: 'xyz', x: 10, y: 20, z: 30, person: 'third', attr: [40, 60, 50, 50, 999, 60, 50, 50] });
+  t.ok(plan.target === '-2,-9' && J(plan.pos) === '[10,20,30]' && plan.third === true && plan.attr[4] === 255, 'a cell, a spot, the third person, stats held to 255');
+  t.ok(plan.vitals.hp === 50 && plan.vitals.mp === 60 && plan.vitals.fp === 200, 'health, magicka, fatigue: ' + J(plan.vitals));
+  t.ok(P.startPlan({ cell: 'Seyda Neen' }).target === 'name:Seyda Neen' && P.startPlan({}).target === null, 'a name, or the cell that is open');
+
+  // ---- HUD.
+  const cols = P.parseColors('[Fonts]\ncolor_health=1,1,1\n[FontColor]\r\ncolor_health=200,60,30\r\n;color_magic=9,9,9\r\ncolor_fatigue=0,150,60\r\n');
+  t.ok(J(cols) === J({ health: [200, 60, 30], fatigue: [0, 150, 60] }), 'the INI\'s [FontColor] only: ' + J(cols));
+  const bars = P.bars({ hp: 25, mp: 80, fp: -5, max: [50, 40, 0] }, {});
+  t.ok(J(bars.map(b => b.id)) === '["health","magic","fatigue"]' && J(bars.map(b => b.frac)) === '[0.5,1,0]' && J(bars[1].color) === '[53,69,159]', 'three bars in the game\'s order');
+  t.ok(P.HUD.bar[0] === 65 && P.HUD.bar[1] === 12, 'the game\'s bar size');
+
+  // ---- the walking body's key hook.
+  const key = code => P.keyHook({ code });
+  t.ok(key('KeyW') === 'W' && key('KeyS') === 'S' && key('KeyA') === 'A' && key('KeyD') === 'D' && key('KeyE') === 'J' && key('ControlLeft') === 'C' && key('Space') === null && key('KeyQ') === null, 'the body reads the game\'s map');
+
+  // ---- the tab: off by default, on from Setup, entering and leaving leaves no body class.
+  P.button();
+  t.ok(!d.getElementById('btnPlay') && !P.enabled(), 'no tab until turned on');
+  P.mountSetup(d.getElementById('suExtra'));
+  const box = d.getElementById('suPlayOn');
+  t.ok(box && box.checked === false, 'Setup has the switch, off');
+  box.checked = true; box.onchange();
+  const b = d.getElementById('btnPlay');
+  t.ok(P.enabled() && b && b.previousElementSibling.id === 'btnEditor', 'the tab appears beside Editor');
+  await P.enter();
+  t.ok(d.body.classList.contains('wgPlayMode') && d.querySelector('#brand i').textContent === 'Play' && d.getElementById('wgPlayCard') && !d.getElementById('wgPlayCard').hidden, 'entered: the start form is up');
+  t.ok(d.getElementById('plFid') && !d.getElementById('plFid').open, 'the Fidelity card is closed until opened');
+  t.ok(d.querySelector('#plCell') && d.querySelectorAll('#wgPlayCard [data-a]').length === 8, 'cell field and the eight attributes');
+  P.leave();
+  t.ok(!d.body.classList.contains('wgPlayMode') && d.querySelector('#brand i').textContent === 'Cell Preview' && d.getElementById('wgPlayCard').hidden && !b.classList.contains('on'), 'left clean');
+  await P.enter();
+  box.checked = false; box.onchange();
+  t.ok(!d.getElementById('btnPlay') && !d.body.classList.contains('wgPlayMode') && !P.on, 'turned off: the tab goes and Play is left');
+
+  // ---- a start: the player becomes an actor, the body walks by the game's rules; the session keeps its changes.
+  const actors = new Map(), nav = [];
+  w.WgScripts = { actors, state: { globals: new Map(), journal: new Map(), day: 16, month: 7, year: 427 }, actorOf() { let A = actors.get('player'); if (!A) actors.set('player', A = { key: 'player' }); return A; } };
+  const R = { cam: { tx: 0, ty: 0, tz: 0, az: 0, el: 0, dist: 500 }, setNav: s2 => nav.push(s2), cameraEye() { return [this.cam.tx, this.cam.ty, this.cam.tz]; } };
+  w.App.R = R; w.App._scene = { origin: [100, 200], cells: [] };
+  P.setEnabled(true);
+  await P.enter();
+  await P.start({ spot: 'xyz', x: 150, y: 260, z: 8, attr: [40, 60, 50, 50, 70, 60, 50, 50], person: 'third' });
+  const A = actors.get('player');
+  t.ok(A && A.hp === 50 && A.mp === 60 && A.fp === 200 && J(A.max) === '[50,60,200]', 'the player has vitals: ' + J(A && A.max));
+  t.ok(J(nav) === '["walk"]' && typeof R.playKeys === 'function' && R.playRules === P, 'walking, with the game\'s keys and rules');
+  t.ok(R.thirdDist > 0 && R.cam.tx === 50 && R.cam.ty === 60 && R.cam.tz === 124, 'third person about the head at the spot: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
+  t.ok(d.querySelector('#wgPlayHud .bars').children.length === 3 && !d.getElementById('wgPlayHud').hidden && d.getElementById('wgPlayCard').hidden, 'three bars, the form put away');
+  w.WgScripts.state.globals.set('chargenstate', -1); w.WgScripts.state.journal.set('a1_1_findspymaster', 10);
+  P.leave();
+  t.ok(R.playKeys === null && R.playRules === null && !(R.thirdDist > 0), 'left: the body is the Preview\'s again');
+  w.WgScripts.state.globals.clear(); w.WgScripts.state.journal.clear();
+  await P.enter();
+  t.ok(w.WgScripts.state.globals.get('chargenstate') === -1 && w.WgScripts.state.journal.get('a1_1_findspymaster') === 10, 'globals and journal are kept');
+  P.leave();
+
+  // ---- doors: aim within reach, the tooltip, Activate through to the other cell.
+  w.doorTarget = door => (door && door.pos ? { kind: 'int', name: door.cell, label: door.cell } : null);
+  let aim = { t: 100, obj: { refKey: 'd1', door: { cell: 'Balmora, Council Club', pos: [10, 20, 30], rot: [0, 0, 0] } } };
+  R.pickRay = () => aim; R._eye = () => [0, 0, 0]; R.cameraLook = () => [1, 0, 0];
+  w.WgScripts.locks = new Map();
+  let asked = 0; w.schedulePreview = () => { asked++; w.App._scene = { origin: [0, 0], cells: [] }; };
+  P.FADE = 1;
+  await P.enter();
+  await P.start({});
+  t.ok(P.target() === aim && J(P.tipFor(P.target())) === '["Balmora, Council Club"]', 'the door under the crosshair and where it leads');
+  aim.t = 1000; t.ok(P.target() === null && !P.activate(), 'out of reach'); aim.t = 100;
+  w.WgScripts.locks.set('d1', 50);
+  t.ok(!P.activate() && asked === 0 && J(P.tipFor(aim)).includes('Locked'), 'a locked door does not open');
+  w.WgScripts.locks.clear();
+  await P.goDoor(aim.obj.door);
+  t.ok(asked === 1 && w.App.cellSel.name === 'Balmora, Council Club', 'the other cell is asked for');
+  t.ok(R.cam.tx === 10 && R.cam.ty === 20 && R.cam.tz === 30 + 116 && !P._going, 'the player stands at the door marker: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
+  t.ok(d.querySelector('#wgPlayHud .load').hidden && d.querySelector('#wgPlayHud .fade').style.opacity === '0', 'the bar and the black are gone');
+  P.leave();
+};

@@ -9,7 +9,11 @@ not kept here, unless it is the only way an item gets closed.
 ## Play mode
 
 A Play tab beside Editor (character creation from the prison ship, walk, talk, fight with the game's controls and
-menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. Nothing is built yet.
+menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. P1 is under way: the tab, the
+start form, the game's default keys, the step and slope rules and the three bars are in (`95_wg_play.js`, `cs-ghidra/r50_ui.md`);
+teleport doors with the fade, loading bar and tooltip are in; left in P1: locks set by plugins (the Preview's scene
+data carries none), door sounds, the crosshair mesh and compass, third-person camera
+collision and distances (unread), reading rebound keys from the registry.
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
 and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); next is playing it in the Play mode.
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.

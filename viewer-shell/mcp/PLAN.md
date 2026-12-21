@@ -526,15 +526,18 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    from the model, so where OpenMW is stays the Test button's question. It is refused when writes
    are off, its dry run too (Static, 2026-12-21: the token is enough).
 7. **Program state (G-26, done):** `program_settings` reads the viewer profile (the cell viewer has one, Wraithguard's)
-   and, with `area` setup, the Setup page's fields (read only: no path comes from a model); `change_program_settings`
+   and, with `area` setup, the Setup page's fields (the paths read only: no path comes from a model); `change_program_settings`
    changes the settings the Preview's controls hold, after a dry run that shows each change as from and to and gives
    a token over that plan, and only when writes are allowed. Both go through the bridge's `settings` op: the page
    checks each value against its control, and applies it with `PrevSettings.setByKey`, the control taking the value
    and hearing an input or change as a click would, so the page's own listeners run and the page saves the profile
    (`flush`); the server never writes the settings file. The settable keys are `PrevSettings.applyKeys()`, the list
-   `applyNative` restores through controls. Not settable here (read only): window state (`panel_left`, folds), the
-   language and theme, and the Setup page. Open for Static: whether the language, the theme or the Setup page's
-   non-path fields (the list name, the exclusions) should be changeable too.
+   `applyNative` restores through controls. **Also settable (Static, 2026-12-21):** `language` and `theme`, through
+   the Settings window's own pickers (`Lang.choose`, `Themes.choose`), and the Setup page's plain-text fields,
+   `setup_listname` and `setup_exclude`, typed into the Setup page's field and saved by its own Save (which writes
+   the settings file). A value with a path in it is refused, and so is a Setup change while the page holds edits
+   that are not saved. Not settable here (read only): window state (`panel_left`, folds) and the Setup page's paths
+   and lists of paths.
 
 8. **Driving the window for demos and tutorials (G-27, done):** Static records with OBS while Claude drives the
    program. `gui_controls` lists the visible controls (an id that is the element id or a path, label, kind, enabled,
@@ -560,7 +563,7 @@ the program, a hidden window and loopback live control. The plan, a patch per st
 9. **Last gaps (G-28, done):** Verify's sound and archive-date notes on the hosted server (`verify_edits`'
    `program`, through the bridge's `verify` op) and a MOMW plan's `sort_data_paths` and `disabled_data` in
    `apply_sort`, as the program's export does them. With these the server reaches everything the program does
-   except what is read only on purpose (the Setup page's paths, the language and the theme, tes3cmd's
+   except what is read only on purpose (the Setup page's paths, tes3cmd's
    `--run`/`--program-file`, and files a model names). **MCP is complete.**
 
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
@@ -596,6 +599,6 @@ does that no tool, resource or prompt reaches, by page:
 - **Tools:** nothing left. (Merge objects with its filters and patch switches is `merge_objects`; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
   removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`.)
 - **Program state:** nothing left but what is read only on purpose: the Setup page's paths (named at start,
-  never by a model), the language and the theme. The program hosts the server (G-21); the page and setup it
+  never by a model). The program hosts the server (G-21); the page and setup it
   has open are `gui_state` (step 3), its profile and settings `program_settings` and `change_program_settings`
   (step 7).

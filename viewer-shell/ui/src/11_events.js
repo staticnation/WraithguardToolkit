@@ -1170,6 +1170,7 @@ function markInstall(kind,label,title){
     // Wraithguard: the Editor mode's switch, beside it (50_wg_editor.js).
     if(typeof WgEditor==='object') WgEditor.button();
     if(typeof WgLand==='object') WgLand.button();
+    if(typeof WgPlay==='object') WgPlay.button();
     if(typeof WgCellGrid==='object') WgCellGrid.wire();
     if(typeof WgActorInfo==='object') WgActorInfo.wire();
     if(typeof WgWalk==='object') WgWalk.attach();

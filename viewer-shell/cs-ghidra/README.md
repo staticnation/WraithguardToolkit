@@ -117,11 +117,15 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r49_locals.md` (R49): Astra's local variable names: where the database keeps them, what was exported, the
   `ApplyLocals.java` script's test run, and what does not transfer.
 - `r49_cs_compare.md`, `r49_cs_rsrc.tsv`, `r49_cs_names.tsv`, `r49_cs_data_labels.tsv` (R49): the two Construction Set programs compared (only the resources differ: a "Resdayn Revival UI" re-skin of all 77 dialogs, 2 bitmaps, 7 icons and the version info; menus and code identical), about 11,700 functions created or named from MWSE's IDA, and the settled report lists (what puts a row in each) and dialogue export columns.
+- `r50_ui.md` (R50): the game's menus and HUD (built in code, sizes of the HUD), the key map and its registry format, the
+  step and slope rules, what the INI carries.
 - `r50_play_research.md` (R50): the Play mode's research: the game's video player (`PlayBink`, the intro, logo and credits movies, Esc skip, what stops while one plays,
   music), the load screens (Splash choice, the 5-second cycle, the progress bar, what triggers which), then character creation (the chargen order, what each menu sets, the
   attribute, skill, health and magicka numbers, the class quiz from Morrowind.ini and its scoring) and a new game.
 - `r50_stealth.md` (R50): the sneak roll's formula and callers, `canReachPosition`, the bounty per crime, witnesses (no flight
   of their own) and the potion choice's buffs.
+- `r51_game_functions.md`, `r51_game_functions.tsv` (R51): the functions Astra has that the game program lacked:
+  2,706 created or named at Astra's entries, 503 prototypes set, the 17 that could not be created and what was skipped.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

@@ -285,13 +285,13 @@ pub const TEST_STALE: &str = "confirm_token does not match: what the test would 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct SettingRow {
-    /// The key in the profile's `[viewport]` block.
+    /// The key in the profile's `[viewport]` block, or `language` or `theme` (the profile's own).
     pub key: String,
     /// Its value now (null: not set, the install's own).
     pub value: serde_json::Value,
     /// Whether `change_program_settings` can change it (a setting that has a control the page sets).
     pub settable: bool,
-    /// `bool`, `num` or `val` (a word), for a settable one.
+    /// `bool`, `num`, `val` (a word) or `text`, for a settable one.
     pub kind: Option<String>,
     /// A number's range.
     pub min: Option<f64>,
@@ -300,7 +300,8 @@ pub struct SettingRow {
     pub options: Option<Vec<String>>,
 }
 
-/// One field of the Setup page (a path or a list): read only here, since no path comes from a model.
+/// One field of the Setup page. A path or a list of paths is read only here, since no path comes from a model;
+/// a plain-text field (the list name, the exclusions) can be changed.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct SetupRow {
@@ -308,6 +309,10 @@ pub struct SetupRow {
     pub label: String,
     pub section: String,
     pub value: String,
+    /// The key `change_program_settings` takes for it (`setup_` and the field's name in lowercase).
+    pub key: String,
+    /// Whether `change_program_settings` can change it: a plain-text field, never a path.
+    pub settable: bool,
 }
 
 /// The window's answer to `settings` `read`.
@@ -329,7 +334,7 @@ pub enum SettingsArea {
     /// The viewer profile's settings (default).
     #[default]
     Profile,
-    /// The Setup page's fields: the install, the rule files, the tools' paths.
+    /// The Setup page's fields: the install, the rule files, the tools' paths (read only) and the plain-text fields.
     Setup,
 }
 
@@ -339,12 +344,12 @@ pub struct ProgramSettingsAnswer {
     pub profile: String,
     /// Every profile there is.
     pub profiles: Vec<String>,
-    /// The interface language pack ('' is English) and the colour theme ('' is the default). Read only here.
+    /// The interface language pack ('' is English) and the color theme ('' is the default); `change_program_settings` changes them by the keys `language` and `theme`, which are in `settings` too.
     pub language: String,
     pub theme: String,
     /// With `area` profile: the settings, paged.
     pub settings: Option<Paged<SettingRow>>,
-    /// With `area` setup: the Setup page's fields, paged. Read only here.
+    /// With `area` setup: the Setup page's fields, paged. The paths are read only here.
     pub setup: Option<Paged<SetupRow>>,
 }
 
@@ -372,7 +377,7 @@ pub fn settings_answer(w: WindowSettings, area: SettingsArea, key: Option<&str>,
 pub struct SettingChange {
     /// A key `program_settings` lists as settable.
     pub key: String,
-    /// The new value: true or false, a number, or a word, as the setting's kind says.
+    /// The new value: true or false, a number, or a word (or, for a `text` setting, a name or patterns), as the setting's kind says.
     pub value: serde_json::Value,
 }
 

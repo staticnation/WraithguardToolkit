@@ -9,7 +9,8 @@ module.exports = async (t) => {
   const answers = [];
   const p = page({
     modules: EDITOR,
-    html: '<input type="range" id="p_hour" min="0" max="24" value="12"><input type="checkbox" id="p_ssao"><select id="p_lights"><option>night</option><option>day</option></select>',
+    html: '<input type="range" id="p_hour" min="0" max="24" value="12"><input type="checkbox" id="p_ssao"><select id="p_lights"><option>night</option><option>day</option></select>' +
+      '<input type="text" id="su_cfg"><input type="text" id="su_listName"><input type="text" id="su_exclude">',
     engine: (c, a) => { if (c === 'mcp_gui_answer') { answers.push(a); return {}; } return {}; },
     answer: () => ({}),
   });
@@ -20,12 +21,23 @@ module.exports = async (t) => {
   const heard = [];
   for (const id of ['p_hour', 'p_ssao', 'p_lights']) d.getElementById(id).addEventListener(id === 'p_ssao' ? 'change' : 'input', () => heard.push(id));
   P.applyKeys = ((real) => () => real.call(P).filter((a) => ['hour', 'ssao', 'lights'].includes(a[0])))(P.applyKeys);
-  P.native = () => ({ language: '', theme: '', viewport: [
+  const profile = { language: '', theme: '' };
+  P.native = () => ({ language: profile.language, theme: profile.theme, viewport: [
     { key: 'hour', value: +d.getElementById('p_hour').value }, { key: 'ssao', value: d.getElementById('p_ssao').checked },
     { key: 'lights', value: d.getElementById('p_lights').value }, { key: 'panel_left', value: 300 }] });
   let flushed = 0; P.flush = async () => { flushed++; };
   w.Profiles = { activeName: () => 'Wraithguard' };
-  w.WgSetup = { SECTIONS: [['Your install', [['cfg', 'The install', 'cfg', 'help']]]], state: { fields: { cfg: '/x/openmw.cfg' } } };
+  // The Settings window's pickers and the Setup page, as they answer: the pack and theme chosen go into the profile,
+  // and the Setup page's own save is what writes its fields.
+  const chosen = [], saved = [];
+  w.Lang = { known: { packs: [{ code: 'nb', name: 'Norsk' }, { code: 'xx', name: 'Broken', error: 'no' }] }, list: async () => {}, choose: async (c) => { chosen.push('lang:' + c); profile.language = c; } };
+  w.Themes = { all: [{ code: '' }, { code: 'velothi' }, { code: 'firmament' }], choose: (c) => { chosen.push('theme:' + c); profile.theme = c; } };
+  const SU = { cfg: '/x/openmw.cfg', listName: 'total-overhaul', exclude: '' };
+  w.WgSetup = {
+    SECTIONS: [['Your install', [['cfg', 'The install', 'cfg', 'help']]], ['Sorting', [['listName', 'List name', 'plain', 'h']]], ['Tools', [['exclude', 'Leave out of scans', 'plain', 'h']]]],
+    state: { fields: SU }, _dirty: false, build() {}, async fill() { for (const k in SU) d.getElementById('su_' + k).value = SU[k]; },
+    async save() { for (const k of ['cfg', 'listName', 'exclude']) SU[k] = d.getElementById('su_' + k).value; saved.push({ ...SU }); return true; },
+  };
   w.eval(source('src/94_wg_mcp.js').replace(/^const WgMcp=/m, 'var WgMcp='));
   const M = w.WgMcp;
   const ask = async (args) => {
@@ -61,4 +73,33 @@ module.exports = async (t) => {
   t.ok(!r.ok && flushed === 1, 'a bad value changes nothing');
   r = await ask({ step: 'plan', changes: [] });
   t.ok(!r.ok, 'no changes: refused');
+
+  // The language and the theme: in the list, with the packs and themes there are (a broken pack is not one).
+  r = await ask({ step: 'read' });
+  const by2 = Object.fromEntries(r.v.viewport.map((x) => [x.key, x]));
+  t.ok(by2.language.settable && by2.language.options.join() === ',nb' && by2.theme.options.join() === ',velothi,firmament', 'language and theme: ' + JSON.stringify([by2.language, by2.theme]));
+  const su = Object.fromEntries(r.v.setup.map((x) => [x.name, x]));
+  t.ok(su.cfg.settable === false && su.listName.settable && su.listName.key === 'setup_listname' && su.exclude.key === 'setup_exclude' && su.listName.value === 'total-overhaul', 'Setup rows: ' + JSON.stringify(r.v.setup));
+  for (const [c, want] of [[{ key: 'language', value: 'fr' }, /one of "" \(the default\), nb/], [{ key: 'language', value: 'xx' }, /one of/], [{ key: 'theme', value: 'purple' }, /one of/],
+    [{ key: 'setup_cfg', value: '/etc/x.cfg' }, /read only/], [{ key: 'setup_listname', value: '../x' }, /not a path/], [{ key: 'setup_exclude', value: 'C:\\x' }, /not a path/],
+    [{ key: 'setup_exclude', value: 'a/b' }, /not a path/], [{ key: 'setup_listname', value: 'a\nb' }, /not a path/]]) {
+    r = await ask({ step: 'plan', changes: [c] });
+    t.ok(!r.ok && want.test(r.v), JSON.stringify(c) + ': ' + r.v);
+  }
+  r = await ask({ step: 'plan', changes: [{ key: 'language', value: 'nb' }, { key: 'theme', value: 'velothi' }, { key: 'setup_listname', value: 'expanded-vanilla' }, { key: 'setup_exclude', value: '*Patch*, Mine.esp' }] });
+  t.ok(r.ok && r.v.changes.map((c) => c.from + '>' + c.to).join('|') === '>nb|>velothi|total-overhaul>expanded-vanilla|>*Patch*, Mine.esp', 'plan: ' + JSON.stringify(r.v));
+  t.ok(chosen.length === 0 && saved.length === 0 && profile.language === '', 'a plan changes nothing');
+  // Apply goes through the page's own pickers and the Setup page's save.
+  const flushedBefore = flushed;
+  r = await ask({ step: 'apply', changes: [{ key: 'language', value: 'nb' }, { key: 'theme', value: 'velothi' }, { key: 'setup_listname', value: 'expanded-vanilla' }, { key: 'setup_exclude', value: '*Patch*' }] });
+  t.ok(r.ok && r.v.applied.map((x) => x.key + '=' + x.value).join('|') === 'language=nb|theme=velothi|setup_listname=expanded-vanilla|setup_exclude=*Patch*', 'apply: ' + JSON.stringify(r.v));
+  t.ok(chosen.join() === 'lang:nb,theme:velothi', 'the pickers: ' + chosen.join());
+  t.ok(saved.length === 1 && saved[0].listName === 'expanded-vanilla' && saved[0].exclude === '*Patch*' && saved[0].cfg === '/x/openmw.cfg', 'the Setup page saved all its fields, the path as it was: ' + JSON.stringify(saved));
+  t.ok(flushed === flushedBefore + 1, 'and the profile is saved');
+  // Unsaved edits on the Setup page are never overwritten.
+  w.WgSetup._dirty = true;
+  r = await ask({ step: 'plan', changes: [{ key: 'setup_listname', value: 'x' }] });
+  t.ok(!r.ok && /not saved/.test(r.v), 'a dirty Setup page: ' + r.v);
+  r = await ask({ step: 'plan', changes: [{ key: 'language', value: '' }] });
+  t.ok(r.ok, 'the profile settings do not wait for it');
 };

@@ -2,6 +2,19 @@
 
 ## 5.0.10
 
+### Added
+
+- **Play mode: teleport doors** (`95_wg_play.js`). Aiming at a door within the game's reach (`iMaxActivateDist`) shows
+  where it leads; Activate (Space) fades out, shows the loading bar, stands the player at the door's marker in the other
+  cell and fades back in, with no splash picture, as the game does. A door a script has locked stays shut. Locks set by
+  plugins are not checked yet.
+- **Play mode, first slice (experimental, off by default)** (`95_wg_play.js`, `PLAY_PLAN.md` P1). Setup's "Play mode"
+  switch adds a Play tab beside Editor. A start form stands a character (cell, spot, attributes or a save, first or third
+  person) in the Preview with the game's default keys (W A S D, E to jump, Left Ctrl to sneak, walk unless Shift is held,
+  Caps Lock for always run, Tab for the camera), the game's 32 unit step and 46 degree slope limit, and health, magicka
+  and fatigue bars in the game's 65 x 12 size and your Morrowind.ini's colors. Globals and the journal are kept between
+  visits. The walking view outside Play now climbs a 32 unit step (it was 34).
+
 ### Fixed
 
 - **A fighter in the Preview picks its potion as the game does** (`92_wg_combat.js`, `73_wg_scripts.js`,
@@ -180,6 +193,12 @@
   of its own. Tests in `backups.rs`.
 
 ### Added
+
+- **`change_program_settings` changes the language, the theme and the Setup page's text fields** (Static, 2026-12-21):
+  `language` and `theme` go through the Settings window's pickers, `setup_listname` and `setup_exclude` through the
+  Setup page's own field and Save. The same dry run and token. The Setup page's paths are still never set from a model,
+  a value with a path in it is refused, and so is a Setup change while the page has unsaved edits. `gui_set` on those
+  fields and on the language list points to the tool. Tests: `ui/tests/editor/mcp_settings.test.js`.
 
 - **The standalone MCP server has the Preview's read tools** (Static, 2026-12-21): `regions`, `music`, `sound_file`,
   `sound_records` and `lua_scan` are answered by `wraithguard-mcp` itself, from the setup it was started on, instead of

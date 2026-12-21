@@ -308,6 +308,14 @@ until P2 is done.
 
 ### P1: Walk around
 
+Status (2026-12-21): in: the tab and its Setup switch, the start form, the player actor, the game's default key map
+(`cs-ghidra/r50_ui.md` 5: keys are in the Windows registry, not Morrowind.ini), first and third person, the 32 unit step
+and 46 degree slope (r50 6), the health / magicka / fatigue bars, the kept globals and journal. Menu and HUD layouts
+are built in the exe's code, not in data files (r50 1); the install supplies art, fonts and colors. Door and teleport
+changes show the loading bar with a one second fade, not a splash image (`cs-ghidra/r50_play_research.md` 2.4).
+Teleport doors are in too (Activate on the door within reach, its tooltip, fade, loading bar, the door marker).
+Left: locks set by plugins, door sounds, the crosshair mesh, the compass frame, the third-person camera's own constants.
+
 Deliverables:
 
 - The Play page: `#btnPlay` beside `#btnEditor`, `WgPlay.enter / leave`, `wgPlayMode` body class, entry in

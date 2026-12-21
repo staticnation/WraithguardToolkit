@@ -15,7 +15,7 @@
    Copyright (c) 2026 StaticNation.
    ===================================================================================== */
 const WgPalette={
-  PAGES:[['Preview', null], ['Editor', 'btnEditor'], ['Land', 'btnLand'], ['Load order', 'btnLoadOrder'],
+  PAGES:[['Preview', null], ['Editor', 'btnEditor'], ['Play', 'btnPlay'], ['Land', 'btnLand'], ['Load order', 'btnLoadOrder'],
     ['Conflicts', 'btnConflicts'], ['Tools', 'btnTools'], ['Help', 'btnHelp'], ['Report', 'btnReport'], ['Setup', 'btnSetup']],
   _el:null, _items:[], _sel:0, _q:'', _ask:0,
 
@@ -74,6 +74,7 @@ const WgPalette={
     if(!id){ // the Preview: leave whatever page is open
       for(const [, b] of this.PAGES) if(b){ const el=document.getElementById(b); if(el && el.classList.contains('on')) el.click(); }
       if(document.body.classList.contains('wgEditMode') && typeof WgEditor==='object' && WgEditor.leave) WgEditor.leave();
+      if(document.body.classList.contains('wgPlayMode') && typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave();
       return;
     }
     const el=document.getElementById(id); if(el && !el.classList.contains('on')) el.click();

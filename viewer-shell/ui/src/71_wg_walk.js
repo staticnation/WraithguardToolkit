@@ -199,17 +199,27 @@ const WgWalk={
       for(let t=0;t<=L;t+=C/2){ const x=o[0]+d[0]*t, y=o[1]+d[1]*t;
         for(const dx of [-1,0,1]) for(const dy of [-1,0,1]) keys.add((Math.floor(x/C)+dx)+','+(Math.floor(y/C)+dy)); }
     }
-    let best=Infinity;
+    let best=Infinity, bestI=-1;
     const T=W.tris, seen=new Set();
     for(const k of keys){
       const list=W.grid.get(k); if(!list) continue;
       for(const i of list){
         if(seen.has(i)) continue; seen.add(i);
         const t=this.hit(o, d, T, i*9);
-        if(t>=0 && t<best && t<=max) best=t;
+        if(t>=0 && t<best && t<=max){ best=t; bestI=i; }
       }
     }
-    return best<Infinity? {t:best} : null;
+    if(!(best<Infinity)) return null;
+    // The hit triangle's up-normal (either face), for the game's slope rule (95_wg_play.js).
+    const j=bestI*9, e1=[T[j+3]-T[j], T[j+4]-T[j+1], T[j+5]-T[j+2]], e2=[T[j+6]-T[j], T[j+7]-T[j+1], T[j+8]-T[j+2]];
+    const nx=e1[1]*e2[2]-e1[2]*e2[1], ny=e1[2]*e2[0]-e1[0]*e2[2], nzz=e1[0]*e2[1]-e1[1]*e2[0], nl=Math.hypot(nx, ny, nzz);
+    return {t:best, nz:nl>0? Math.abs(nzz)/nl : 1};
+  },
+  /** The up-normal of the collision floor straight below `o`, or null (none, or the world not built). */
+  floorNz(o){
+    const W=this._world; if(!W || !this.st.collide) return null;
+    const h=this.rayIn(W, o, [0, 0, -1], 4096);
+    return h && h.nz!=null? h.nz : null;
   },
   /** Möller-Trumbore, both faces: the distance along d, or -1. */
   hit(o, d, T, j){

@@ -1,0 +1,618 @@
+/* =====================================================================================
+   Wraithguard: Play (PLAY_PLAN.md, phase P1). A tab beside Editor where the Cell Preview becomes a
+   game you walk around in. Off by default: Setup's "Play mode (experimental)" turns the tab on.
+
+   What P1 holds:
+   - the tab, `wgPlayMode`, enter and leave (nothing is written to any plugin);
+   - the start form: a cell, a spot, the character (stats, a preset or a save) and the camera;
+   - the player as an actor of the Scripts' world (`WgScripts.actorOf({player:true})`);
+   - the game's key map (the 34 actions, their default scan codes, the registry's packed form),
+     for the walking body (`R.playKeys`);
+   - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/r50_ui.md 6);
+   - doors: a pure plan for a teleport door and the cell change through it;
+   - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]).
+
+   Facts come from the game's binary notes (cs-ghidra/r50_ui.md); menu art, fonts, colors and the
+   INI are read from the user's install at run time and never shipped. Keys are NOT in
+   Morrowind.ini: the game keeps them in the registry (r50_ui.md 5); these are its defaults.
+
+   Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
+   ===================================================================================== */
+const WgPlay={
+  on:false,
+  session:null,          // {form, started, cell}: the Play session in hand
+  _hud:null, _card:null, _timer:0,
+
+  /* ---- the setting ---------------------------------------------------------------------- */
+
+  /** Play is off until Setup turns it on. */
+  enabled(){ try{ return localStorage.getItem('wgPlayOn')==='1'; }catch(_){ return false; } },
+  setEnabled(v){
+    try{ localStorage.setItem('wgPlayOn', v? '1' : '0'); }catch(_){}
+    if(v) this.button(); else { if(this.on) this.leave(); const b=$('#btnPlay'); if(b) b.remove(); }
+  },
+
+  /* ---- the game's keys (r50_ui.md 5) ---------------------------------------------------- */
+
+  /** The 34 actions in the game's index order: [registry value name, id used here]. */
+  ACTIONS:[['Forward','forward'], ['Back','back'], ['SlideLeft','left'], ['SlideRight','right'], ['Use','use'], ['Activate','activate'],
+    ['Ready Item','readyItem'], ['Ready Magic','readyMagic'], ['Crouch/Sneak','sneak'], ['Run','run'], ['Always Run','alwaysRun'],
+    ['Auto Run','autoRun'], ['Jump','jump'], ['Next Weapon','nextWeapon'], ['Prev Weapon','prevWeapon'], ['Next Spell','nextSpell'],
+    ['Prev Spell','prevSpell'], ['Toggle POV','pov'], ['Menu Mode','menu'], ['Journal','journal'], ['Rest','rest'], ['Quick Menu','quickMenu'],
+    ['Quick1','quick1'], ['Quick2','quick2'], ['Quick3','quick3'], ['Quick4','quick4'], ['Quick5','quick5'], ['Quick6','quick6'],
+    ['Quick7','quick7'], ['Quick8','quick8'], ['Quick9','quick9'], ['Quick10','quick10'], ['QuickSave','quickSave'], ['QuickLoad','quickLoad']],
+  /** The game's defaults (`resetControls`): slot 1 as [device, code], device 0 keyboard (a DirectInput scan code), 1 mouse button. */
+  DEFAULTS:{forward:[0,0x11], back:[0,0x1f], left:[0,0x1e], right:[0,0x20], use:[1,0], activate:[0,0x39], readyItem:[0,0x21], readyMagic:[0,0x13],
+    sneak:[0,0x1d], run:[0,0x2a], alwaysRun:[0,0x3a], autoRun:[0,0x10], jump:[0,0x12], nextWeapon:[0,0x1b], prevWeapon:[0,0x1a], nextSpell:[0,0x0d],
+    prevSpell:[0,0x0c], pov:[0,0x0f], menu:[1,1], journal:[0,0x24], rest:[0,0x14], quickMenu:[0,0x3b],
+    quick1:[0,2], quick2:[0,3], quick3:[0,4], quick4:[0,5], quick5:[0,6], quick6:[0,7], quick7:[0,8], quick8:[0,9], quick9:[0,10], quick10:[0,11],
+    quickSave:[0,0x3f], quickLoad:[0,0x43]},
+  /** DirectInput scan code -> the browser's KeyboardEvent.code. */
+  SCAN:(()=>{
+    const m={0x01:'Escape', 0x0c:'Minus', 0x0d:'Equal', 0x0e:'Backspace', 0x0f:'Tab', 0x1a:'BracketLeft', 0x1b:'BracketRight', 0x1c:'Enter',
+      0x1d:'ControlLeft', 0x27:'Semicolon', 0x28:'Quote', 0x29:'Backquote', 0x2a:'ShiftLeft', 0x2b:'Backslash', 0x33:'Comma', 0x34:'Period',
+      0x35:'Slash', 0x36:'ShiftRight', 0x37:'NumpadMultiply', 0x38:'AltLeft', 0x39:'Space', 0x3a:'CapsLock', 0x45:'NumLock', 0x46:'ScrollLock',
+      0x4a:'NumpadSubtract', 0x4e:'NumpadAdd', 0x53:'NumpadDecimal', 0x57:'F11', 0x58:'F12', 0x9d:'ControlRight', 0xb7:'PrintScreen', 0xb8:'AltRight',
+      0xc7:'Home', 0xc8:'ArrowUp', 0xc9:'PageUp', 0xcb:'ArrowLeft', 0xcd:'ArrowRight', 0xcf:'End', 0xd0:'ArrowDown', 0xd1:'PageDown', 0xd2:'Insert', 0xd3:'Delete'};
+    '1234567890'.split('').forEach((c, i)=>{ m[2+i]='Digit'+c; });
+    'QWERTYUIOP'.split('').forEach((c, i)=>{ m[0x10+i]='Key'+c; });
+    'ASDFGHJKL'.split('').forEach((c, i)=>{ m[0x1e+i]='Key'+c; });
+    'ZXCVBNM'.split('').forEach((c, i)=>{ m[0x2c+i]='Key'+c; });
+    for(let i=0;i<10;i++) m[0x3b+i]='F'+(i+1);
+    ['Numpad7','Numpad8','Numpad9'].forEach((c, i)=>{ m[0x47+i]=c; });
+    ['Numpad4','Numpad5','Numpad6'].forEach((c, i)=>{ m[0x4b+i]=c; });
+    ['Numpad1','Numpad2','Numpad3','Numpad0'].forEach((c, i)=>{ m[0x4f+i]=c; });
+    return m;
+  })(),
+  /** The registry's DWORD for one action, unpacked (`saveKeybinds` 0x406430, `loadKeybind` 0x407650): bytes high to low are
+   *  slot 1 device+1, slot 1 code+1, slot 2 device+1, slot 2 code+1, 0 for unset. Slot 2 is the joystick's. */
+  unpack(dw){
+    dw=dw>>>0;
+    const dev=b=>{ const v=b&0xff; return (v===0 || v>10)? -1 : v-1; }, code=b=>{ const v=b&0xff; return (v===0 || v>0xfe)? -1 : v-1; };
+    return {slot1:{dev:dev(dw>>>24), code:code(dw>>>16)}, slot2:{dev:dev(dw>>>8), code:code(dw)}};
+  },
+  /** Packs it again (the game's own save). */
+  pack(s1, s2){
+    const f=v=>v>=0? v+1 : 0;
+    return (((f(s1.dev)<<24)|(f(s1.code)<<16)|(f(s2.dev)<<8)|f(s2.code))>>>0);
+  },
+  /** The key map in force: the defaults, with the player's changes (`wgPlayKeys`, a JSON object action -> [device, code]) laid over. */
+  keymap(over){
+    const m={};
+    for(const [, id] of this.ACTIONS) m[id]=(this.DEFAULTS[id]||[0,-1]).slice();
+    if(over===undefined){ try{ over=JSON.parse(localStorage.getItem('wgPlayKeys')||'{}'); }catch(_){ over={}; } }
+    for(const [id, v] of Object.entries(over||{})) if(m[id] && Array.isArray(v) && v.length===2) m[id]=[v[0]|0, v[1]|0];
+    return m;
+  },
+  /** The browser's key name for an action's keyboard binding, or null (a mouse binding, or none). */
+  codeOf(id, map){ const b=(map||this.keymap())[id]; return b && b[0]===0? (this.SCAN[b[1]]||null) : null; },
+  /** The mouse button (the game's numbering: 0 left, 1 right, 2 middle) bound to an action, or -1. */
+  mouseOf(id, map){ const b=(map||this.keymap())[id]; return b && b[0]===1? b[1] : -1; },
+  /** The actions a KeyboardEvent.code runs. */
+  actionsFor(code, map){
+    map=map||this.keymap();
+    const out=[]; for(const [, id] of this.ACTIONS){ const c=this.codeOf(id, map); if(c && c===code) out.push(id); }
+    return out;
+  },
+  /** What a person reads for a binding: "W", "Left Mouse", "Caps Lock". */
+  label(b){
+    if(!b || b[1]<0) return 'none';
+    if(b[0]===1) return ['Left Mouse','Right Mouse','Middle Mouse'][b[1]] || ('Mouse '+(b[1]+1));
+    if(b[0]===2) return 'Joystick '+(b[1]+1);
+    const c=this.SCAN[b[1]]; if(!c) return 'Key 0x'+b[1].toString(16);
+    return c.replace(/^Key|^Digit/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  },
+
+  /* ---- the walking body's rules ---------------------------------------------------------- */
+
+  /** What the game's physics world holds: the walkable slope (cos 46 degrees at the world object +0x1c), the step (32.0 at 0x7b1e1c) and
+   *  the distance under which the feet count as on the floor (64.0 at 0x7b1e18), cs-ghidra/r50_ui.md 6. */
+  RULES:{slopeDeg:46, step:32, ground:64},
+  slopeCos(){ return Math.cos(this.RULES.slopeDeg*Math.PI/180); },
+  /** A floor is standing ground when its normal's up component is above the limit's cosine. */
+  walkable(nz){ return Math.abs(+nz)>this.slopeCos(); },
+  /** The up component of the land's normal at (x, y) from its heights `h(x, y)` a quarter step round it. */
+  landNormalZ(h, x, y, e){
+    e=e||16;
+    const hx0=h(x-e, y), hx1=h(x+e, y), hy0=h(x, y-e), hy1=h(x, y+e);
+    if(![hx0, hx1, hy0, hy1].every(v=>v!=null && isFinite(v))) return null;
+    const gx=(hx1-hx0)/(2*e), gy=(hy1-hy0)/(2*e);
+    return 1/Math.sqrt(1+gx*gx+gy*gy);
+  },
+  /** Whether a step onto a floor `rise` higher with up-normal `nz` is refused: a rise too steep to stand on. A floor lower than,
+   *  or level with, the feet is always allowed (the body walks down a slope it could not climb: the game slides it). */
+  slopeBlocks(rise, nz){ return rise>1 && nz!=null && !this.walkable(nz); },
+  /** Whether a floor `rise` above the feet is within a step. */
+  stepOk(rise){ return rise<=this.RULES.step; },
+
+  /** Run or walk: the game walks unless Run is held, and Always Run flips that (and Auto Run walks on by itself). */
+  running(held){ return !!(held.run) !== !!(held.alwaysRun); },
+
+  /* ---- doors ----------------------------------------------------------------------------- */
+
+  /** A teleport door's plan, the pure part of going through it: `door` is a reference's door data
+   *  ({cell, pos, rot}: the Preview's own, `doorTarget` in 18_cellpreview.js). Null for a door that goes nowhere.
+   *  `cell` is the load spec, `pos` where the player stands and `rot` the heading (the ESM's, clockwise from +Y). */
+  doorPlan(door, cellSize){
+    if(!door || !Array.isArray(door.pos)) return null;
+    const C=cellSize||8192, raw=String(door.cell==null? '' : door.cell);
+    const pos=[+door.pos[0]||0, +door.pos[1]||0, +door.pos[2]||0];
+    const rot=(Array.isArray(door.rot) && +door.rot[2]) || (typeof door.rot==='number'? door.rot : 0);
+    if(raw.trim()) return {kind:'int', cell:'int:'+raw, name:raw, pos, rot};
+    const x=Math.floor(pos[0]/C), y=Math.floor(pos[1]/C);
+    return {kind:'ext', cell:x+','+y, x, y, pos, rot};
+  },
+  /** The camera heading (the Preview's `az`: the eye's bearing from the pivot) for a player facing `rot`. The player looks along
+   *  (sin rot, cos rot), the eye is behind it. */
+  azFor(rot){ return Math.atan2(Math.cos(rot), Math.sin(rot))+Math.PI; },
+  /** Exterior cell of a world position. */
+  cellAt(x, y, cellSize){ const C=cellSize||8192; return [Math.floor(x/C), Math.floor(y/C)]; },
+
+  /* ---- activation and doors ---------------------------------------------------------------- */
+
+  reach:192,            // iMaxActivateDist: the load order's (`game_settings`' activate), else the game's usual 192
+  FADE:1000,            // ms: the fade out before a cell change and in after it (r50_play_research.md 2.4)
+  _going:false,
+  async readReach(){
+    try{ let g=await Engine.call('game_settings'); if(typeof g==='string') g=JSON.parse(g); const v=+(g && g.activate); if(v>0) this.reach=v; }catch(_){}
+  },
+  /** What stands under the crosshair within reach of the head: the Preview's pick, or null. */
+  target(){
+    const R=App.R; if(!R || !R.pickRay || !R._eye || !R.cameraLook) return null;
+    const h=R.pickRay(R._eye(), R.cameraLook());
+    return h && h.t<=this.reach? h : null;
+  },
+  /** Where a teleport door leads, as the Preview's cell picker names it (18_cellpreview.js `doorTarget`). */
+  leads(door){ return door && typeof doorTarget==='function'? doorTarget(door) : null; },
+  isLocked(obj){ return typeof WgScripts==='object' && WgScripts.locks && (WgScripts.locks.get(obj.refKey)||0)>0; },
+  /** The tooltip's lines for what is aimed at, or null. P1: teleport doors (names of other things come with activation, P2). */
+  tipFor(hit){
+    const o=hit && hit.obj, to=o && this.leads(o.door);
+    if(!to) return null;
+    const lines=[to.label||to.name];
+    if(this.isLocked(o)) lines.push('Locked');
+    return lines;
+  },
+  /** The Activate key. */
+  activate(){
+    if(this._going) return false;
+    const h=this.target(), o=h && h.obj;
+    if(!o || !this.leads(o.door)) return false;
+    if(this.isLocked(o)){ this.say('Locked'); return false; }
+    this.goDoor(o.door);
+    return true;
+  },
+  /** Through a teleport door: fade out, the loading bar, the cell on the far side, the player at its marker, fade in. */
+  async goDoor(door){
+    const plan=this.doorPlan(door), to=this.leads(door);
+    if(!plan || !to || this._going) return false;
+    this._going=true;
+    const third=!!(App.R && App.R.thirdDist>0);
+    try{
+      await this.fade(1);
+      this.loading(0.1);
+      const before=App._scene;
+      App.mode='cell'; App.cellSel=to;
+      // As `goThroughDoor` does: the build centers on the marker the player lands on.
+      if(typeof CellKey==='object') App._doorAim={pos:plan.pos.slice(), rot:+plan.rot[2]||0, key:CellKey.doorKey(to)};
+      if(typeof syncCellButton==='function') syncCellButton();
+      schedulePreview();
+      const ok=await this.sceneChanged(before);
+      this.loading(1);
+      if(ok && this.on) this.place({pos:plan.pos, rot:plan.rot, third});
+      return ok;
+    }finally{
+      this.loading(null);
+      await this.fade(0);
+      this._going=false;
+    }
+  },
+  /** Waits for another scene than `before` to be up and drawn (false after `max` ms). */
+  async sceneChanged(before, max){
+    const t0=Date.now();
+    while(Date.now()-t0<(max||60000)){
+      if(App._scene!==before && await this.sceneReady(200)) return true;
+      await new Promise(r=>setTimeout(r, 120));
+    }
+    return false;
+  },
+  /** The screen black (1) or clear (0), over FADE ms. */
+  fade(to){
+    const h=this._hud, f=h && h.querySelector('.fade'); if(!f) return Promise.resolve();
+    f.style.transition='opacity '+this.FADE+'ms linear'; f.style.opacity=String(to);
+    return new Promise(r=>setTimeout(r, this.FADE));
+  },
+  /** The loading bar (the game's `MenuLoading`: a label and a fill, at 0.87 x 0.91 of the screen); null hides it. */
+  loading(frac){
+    const h=this._hud, box=h && h.querySelector('.load'); if(!box) return;
+    box.hidden=frac==null;
+    if(frac!=null) box.querySelector('i').style.width=Math.round(Math.max(0, Math.min(1, frac))*100)+'%';
+  },
+
+  /* ---- the player ------------------------------------------------------------------------ */
+
+  ATTRS:['Strength','Intelligence','Willpower','Agility','Speed','Endurance','Personality','Luck'],
+  /** The start form's defaults (a golden in the tests). */
+  FORM:{cell:'', spot:'view', x:0, y:0, z:0, name:'Player', race:'Dark Elf', sex:'f', cls:'Acrobat', person:'first',
+    attr:[50,50,50,50,50,50,50,50], athletics:30, acrobatics:30, sneak:30, level:1, preset:'trained'},
+  /** Health, magicka and fatigue from the attributes (level 1, no race or birthsign multipliers): the game's sums. */
+  vitals(attr, level){
+    const [str, int, wil, agi, , end]=attr;
+    const lv=Math.max(1, level|0);
+    const hp=Math.floor((str+end)/2)+Math.floor(0.1*end*(lv-1));
+    return {hp, mp:int, fp:str+wil+agi+end};
+  },
+  /** The plan for a form: where the player starts and as whom. Pure. */
+  startPlan(f){
+    f=Object.assign({}, this.FORM, f||{});
+    const attr=(f.attr||this.FORM.attr).map(v=>Math.max(0, Math.min(255, Math.round(+v||0))));
+    const v=this.vitals(attr, f.level);
+    const spec=String(f.cell||'').trim();
+    let target=null;
+    if(/^-?\d+\s*,\s*-?\d+$/.test(spec)) target=spec.replace(/\s+/g, '');
+    else if(spec) target='name:'+spec;
+    const pos=f.spot==='xyz'? [+f.x||0, +f.y||0, +f.z||0] : null;
+    return {target, pos, third:f.person==='third', name:String(f.name||'Player'), race:String(f.race||''), sex:f.sex==='m'? 'm' : 'f', cls:String(f.cls||''),
+      level:Math.max(1, f.level|0), attr, skills:{athletics:+f.athletics||0, acrobatics:+f.acrobatics||0, sneak:+f.sneak||0}, vitals:v};
+  },
+  /** The player as the Scripts' actor: stats, vitals and the walk body's sliders. */
+  spawn(plan){
+    const S=(typeof WgScripts==='object')? WgScripts : null;
+    const A=S? S.actorOf({player:true}, true) : null;
+    if(A){
+      A.name=plan.name; A.race=plan.race; A.cls=plan.cls; A.sex=plan.sex; A.level=plan.level;
+      A.max=[plan.vitals.hp, plan.vitals.mp, plan.vitals.fp]; A.hp=plan.vitals.hp; A.mp=plan.vitals.mp; A.fp=plan.vitals.fp; A.dead=false;
+      A.attr=plan.attr.slice(); A.fight=A.fight||{}; A.fight.level=plan.level; A.fight.str=plan.attr[0]; A.fight.agi=plan.attr[3];
+      A.move=A.move||{}; A.move.speed=plan.attr[4]; A.move.athletics=plan.skills.athletics;
+      if(S.state) S.state.pcLevel=plan.level;
+    }
+    if(typeof WgWalk==='object'){
+      Object.assign(WgWalk.st, {speed:plan.attr[4], athletics:plan.skills.athletics, acrobatics:plan.skills.acrobatics, fatigue:100});
+      if(WgWalk.keep) WgWalk.keep();
+    }
+    return A;
+  },
+
+  /* ---- the HUD: the game's proportions, the install's colors (r50_ui.md 2, 4) --------------- */
+
+  /** The INI's colors when the install's own cannot be read (the stock Morrowind.ini). */
+  COLORS:{health:[200,60,30], magic:[53,69,159], fatigue:[0,150,60], misc:[0,205,205], weapon_fill:[200,60,30], magic_fill:[200,60,30],
+    normal:[202,165,96], normal_over:[223,201,159], header:[223,201,159], background:[0,0,0], notify:[223,201,159]},
+  /** The HUD's sizes in pixels at the game's own scale: three 65 x 12 bars; a 36 x 36 frame with a 32 x 32 icon and a 36 x 6 bar; a
+   *  65 x 65 map frame with the compass; a 32 x 32 sneak icon. */
+  HUD:{bar:[65,12], slot:[36,36], icon:[32,32], slotBar:[36,6], map:[65,65], sneak:[32,32]},
+  /** `[FontColor]` of a Morrowind.ini text: {name: [r, g, b]} (the keys without `color_`). */
+  parseColors(text){
+    const out={}; let sec='';
+    for(const raw of String(text||'').split(/\r?\n/)){
+      const l=raw.trim(); if(!l || l[0]===';') continue;
+      const h=/^\[(.+)\]$/.exec(l); if(h){ sec=h[1].toLowerCase(); continue; }
+      if(sec!=='fontcolor') continue;
+      const m=/^color_([a-z_]+)\s*=\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(l);
+      if(m) out[m[1].toLowerCase()]=[+m[2], +m[3], +m[4]].map(v=>Math.max(0, Math.min(255, v)));
+    }
+    return out;
+  },
+  /** Colors in force: the defaults under the install's. */
+  colors(ini){ return Object.assign({}, this.COLORS, ini||this._ini||{}); },
+  css(c){ return 'rgb('+c.join(',')+')'; },
+  /** The bars for the player: [{id, cur, max, frac, color}] in the game's order (health, magicka, fatigue). */
+  bars(A, ini){
+    const col=this.colors(ini);
+    if(!A) return [];
+    const row=(id, cur, max, c)=>({id, cur:Math.max(0, +cur||0), max:Math.max(0, +max||0), frac:max>0? Math.max(0, Math.min(1, cur/max)) : 0, color:c});
+    return [row('health', A.hp, (A.max||[])[0], col.health), row('magic', A.mp, (A.max||[])[1], col.magic), row('fatigue', A.fp, (A.max||[])[2], col.fatigue)];
+  },
+
+  /* ---- the button, the tab, the setting -------------------------------------------------- */
+
+  button(){
+    if($('#btnPlay') || !this.enabled() || (typeof WgMeshView==='object' && WgMeshView.on)) return;
+    const after=$('#btnEditor')||$('#btnReport'); if(!after) return;
+    const b=document.createElement('button');
+    b.className='btn dim'; b.id='btnPlay'; b.textContent='Play';
+    b.title='Walk around in the Cell Preview as a game: the game\'s keys, collision, doors and HUD (experimental)';
+    b.onclick=()=> this.on? this.leave() : this.enter();
+    after.insertAdjacentElement('afterend', b);
+  },
+  /** Setup's card: the one switch. */
+  mountSetup(host){
+    if(!host || host.querySelector('#suPlayOn')) return;
+    const sec=document.createElement('div'); sec.className='su-sec';
+    sec.innerHTML='<h3>Experimental</h3><div class="su-row"><label for="suPlayOn">Play mode</label><div class="su-f"><label style="padding:0"><input type="checkbox" id="suPlayOn"> Show the Play tab beside Editor</label></div>'+
+      '<div class="help">Walk around the Preview as a game, with the game\'s keys, collision rules, doors and HUD. Menus and the HUD use your install\'s own art and colors, read at run time. Off by default.</div></div>';
+    host.appendChild(sec);
+    const c=sec.querySelector('#suPlayOn'); c.checked=this.enabled();
+    c.onchange=()=>this.setEnabled(c.checked);
+  },
+
+  /* ---- enter and leave ------------------------------------------------------------------- */
+
+  async enter(){
+    if(this.on) return;
+    if(!this.enabled()){ toast('Play is off: turn it on in Setup','warn',4000); return; }
+    if(typeof WgLand==='object' && WgLand.on) await WgLand.leave();
+    if(typeof WgEditor==='object' && WgEditor.on) WgEditor.leave();
+    this.on=true;
+    document.body.classList.add('wgPlayMode');
+    const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
+    document.title='Wraithguard - Play';
+    const b=$('#btnPlay'); if(b) b.classList.add('on');
+    this.styles(); this.readIni(); this.readReach();
+    this.restoreSession();
+    if(this.session && this.session.started && this.session.plan){ this.place(Object.assign({}, this.session.plan, {pos:null})); this.hud(); this.begin(); }
+    else this.card();
+  },
+  leave(){
+    if(!this.on) return;
+    this.on=false;
+    document.body.classList.remove('wgPlayMode');
+    const i=document.querySelector('#brand i'); if(i && this._brand!=null) i.textContent=this._brand;
+    document.title='Wraithguard - Cell Preview';
+    const b=$('#btnPlay'); if(b) b.classList.remove('on');
+    this.saveSession();
+    this.stop();
+    if(this._card) this._card.hidden=true;
+    if(this._hud) this._hud.hidden=true;
+  },
+  /** A Play session keeps its changes (globals, journal): written on leaving, read on entering. */
+  saveSession(){
+    const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
+    const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], day:st.day, month:st.month, year:st.year,
+      form:this.session? this.session.form : null};
+    try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
+    return snap;
+  },
+  restoreSession(){
+    const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
+    let snap=null; try{ snap=JSON.parse(localStorage.getItem('wgPlaySession')||'null'); }catch(_){}
+    if(!snap) return null;
+    const st=S.state;
+    if(Array.isArray(snap.globals)) for(const [k, v] of snap.globals) st.globals.set(k, v);
+    if(Array.isArray(snap.journal)) for(const [k, v] of snap.journal) st.journal.set(k, v);
+    for(const k of ['day','month','year']) if(snap[k]!=null) st[k]=snap[k];
+    if(snap.form && !this.session) this.session={form:snap.form, started:false};
+    return snap;
+  },
+
+  /** Morrowind.ini's colors, from the install (the page reads the INI the way the game does). */
+  async readIni(){
+    try{
+      const buf=await VFS.read('Morrowind.ini');
+      const text=buf? new TextDecoder('latin1').decode(buf) : '';
+      if(text){ this._ini=this.parseColors(text); if(this._hud) this.drawHud(); }
+    }catch(_){ /* the stock colors stand */ }
+  },
+
+  /* ---- starting ---------------------------------------------------------------------------- */
+
+  /** Starts a session from a form: loads the cell, stands the player in it, shows the HUD. */
+  async start(form){
+    const plan=this.startPlan(form);
+    this.session={form:Object.assign({}, form), started:true, plan};
+    this.spawn(plan);
+    if(plan.target){
+      let spec=plan.target;
+      if(spec.startsWith('name:')) spec=this.resolveName(spec.slice(5))||spec;
+      if(typeof WgNav==='object') await WgNav.go(spec);
+      await this.sceneReady();
+    }
+    this.place(plan);
+    if(this._card) this._card.hidden=true;
+    this.hud();
+    this.begin();
+    return plan;
+  },
+  /** A cell name to a load spec, from the install's cell list ("Balmora, Council Club" -> "int:Balmora, Council Club"). */
+  resolveName(name){
+    const q=String(name||'').trim().toLowerCase(); if(!q || typeof GameData!=='object' || !GameData.cellList) return null;
+    const list=GameData.cellList(true)||[];
+    const hit=list.find(c=>String(c.label||c.name||'').toLowerCase()===q) || list.find(c=>String(c.label||c.name||'').toLowerCase().includes(q));
+    if(!hit) return null;
+    return hit.kind==='int'? 'int:'+hit.name : hit.x+','+hit.y;
+  },
+  /** Waits (a few seconds at most) for the scene of the chosen cell to be drawn. */
+  async sceneReady(max){
+    const t0=Date.now();
+    while(Date.now()-t0<(max||30000)){
+      const bz=document.getElementById('busy'), loading=!!(bz && bz.offsetParent);
+      if(App._scene && App.R && !loading) return true;
+      await new Promise(r=>setTimeout(r, 120));
+    }
+    return false;
+  },
+  /** Puts the body on its feet at the plan's spot (or where the camera stands), in the walking scheme. */
+  place(plan){
+    const R=App.R; if(!R) return false;
+    const o=(App._scene && App._scene.origin)||[0,0];
+    R.thirdDist=0;
+    if(plan.pos){
+      const c=R.cam;
+      c.tx=plan.pos[0]-o[0]; c.ty=plan.pos[1]-o[1]; c.tz=plan.pos[2]+116; c.dist=1;
+      if(plan.rot!=null) c.az=this.azFor(plan.rot);
+    }
+    if(R.setNav) R.setNav('walk');
+    if(R._walkLand) R._walkLand();
+    R.playKeys=e=>this.keyHook(e);
+    R.playRules=this;
+    this.third(plan.third);
+    return true;
+  },
+  /** First or third person. The pivot is the head and the camera stands `d` behind it in the third. */
+  third(on, d){
+    const R=App.R; if(!R) return;
+    d=d||150;
+    const was=R.thirdDist>0;
+    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; }
+    else if(!on && was){ const e=R.cameraEye(); R.thirdDist=0; R.cam.dist=1; const c=R.cam, ce=Math.cos(c.el);
+      c.tx=e[0]-ce*Math.cos(c.az); c.ty=e[1]-ce*Math.sin(c.az); c.tz=e[2]-Math.sin(c.el); }
+    if(this.session) this.session.third=!!on;
+    R.dirty=true;
+  },
+  /** The walking body's key hook (06_gl.js `keyOf`): the letter the body reads for this key under the game's map, null for a key it
+   *  does not use, undefined when this is not a walking key at all. */
+  keyHook(e){
+    const c=e && e.code; if(!c) return null;
+    const acts=this.actionsFor(c);
+    for(const a of acts){
+      if(a==='forward') return 'W'; if(a==='back') return 'S'; if(a==='left') return 'A'; if(a==='right') return 'D';
+      if(a==='jump') return 'J'; if(a==='sneak') return 'C';
+    }
+    if(c==='KeyL' || c==='KeyE' || c==='KeyQ') return null;   // the Preview's own levitate and fly keys are not the game's
+    return null;
+  },
+  /** The body's walking test (06_gl.js `_walkStep`): walk unless Run is held (Always Run flips it). */
+  walking(){ return !this.running(this._held||{}); },
+  begin(){
+    this.unlisten();
+    this._held={};
+    this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
+      const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
+      if(acts.includes('alwaysRun') && !e.repeat){ this._held.alwaysRun=!this._held.alwaysRun; }
+      if(acts.includes('pov') && !e.repeat){ e.preventDefault(); this.third(!(App.R && App.R.thirdDist>0)); }
+      if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); } };
+    this._ku=e=>{ if(this.actionsFor(e.code).includes('run')) this._held.run=false; };
+    window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
+    this._timer=setInterval(()=>this.tick(), 100);
+  },
+  unlisten(){
+    if(this._kd) window.removeEventListener('keydown', this._kd);
+    if(this._ku) window.removeEventListener('keyup', this._ku);
+    this._kd=this._ku=null;
+    if(this._timer){ clearInterval(this._timer); this._timer=0; }
+  },
+  /** Play's hold on the walking body let go. */
+  stop(){
+    this.unlisten();
+    const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); }
+  },
+  tick(){ if(this.on && this._hud && !this._hud.hidden){ this.drawHud(); this.drawTip(); } },
+  drawTip(){
+    const h=this._hud, tip=h && h.querySelector('.tip'); if(!tip) return;
+    const lines=this._going? null : this.tipFor(this.target());
+    tip.hidden=!lines;
+    if(lines) wgSet(tip, lines.map(l=>wgEl('div', null, l)));
+  },
+
+  /* ---- the card (start form), the HUD ------------------------------------------------------ */
+
+  styles(){
+    if($('#wgPlayCss')) return;
+    const st=document.createElement('style'); st.id='wgPlayCss';
+    st.textContent=`
+#wgPlayCard{position:fixed;left:50%;top:calc(var(--top-h,40px) + 24px);transform:translateX(-50%);z-index:300;width:min(560px,94vw);max-height:calc(100vh - 90px);overflow:auto;
+  background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:var(--r-box);padding:12px 14px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+#wgPlayCard[hidden]{display:none}
+#wgPlayCard h2{margin:0 0 8px;font-size:15px}
+#wgPlayCard .pr{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;align-items:center;margin:4px 0}
+#wgPlayCard .pr input[type=text],#wgPlayCard .pr input[type=number],#wgPlayCard .pr select{width:100%;box-sizing:border-box}
+#wgPlayCard .att{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px}
+#wgPlayCard .att label{display:flex;flex-direction:column;font-size:11px;color:var(--tx2)}
+#wgPlayCard .bar{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+#wgPlayCard .hint,#wgPlayCard .fid{color:var(--tx3);font-size:11px;margin-top:6px}
+#wgPlayHud{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:40;font-family:inherit}
+#wgPlayHud[hidden]{display:none}
+#wgPlayHud .bars{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:2px}
+#wgPlayHud .fb{position:relative;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .fb i{position:absolute;left:0;top:0;bottom:0}
+#wgPlayHud .xh{position:absolute;left:50%;top:50%;width:0;height:0}
+#wgPlayHud .xh b{position:absolute;background:rgba(223,201,159,.85)}
+#wgPlayHud .tip{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 8px;background:rgba(0,0,0,.7);border:1px solid rgba(223,201,159,.6);white-space:nowrap}
+#wgPlayHud .fade{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:0}
+#wgPlayHud .load{position:absolute;left:87%;top:91%;transform:translate(-50%,-50%);padding:4px 8px;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.75);text-align:center}
+#wgPlayHud .load[hidden]{display:none}
+#wgPlayHud .load div{width:130px;height:8px;margin-top:3px;background:#000}
+#wgPlayHud .load i{display:block;height:100%;width:0;background:currentColor}
+#wgPlayHud .msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;background:rgba(0,0,0,.65)}
+#wgPlayHud .map{position:absolute;right:8px;bottom:8px;width:65px;height:65px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55);border-radius:2px}
+#wgPlayHud .map img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:none}
+#wgPlayHud .sneak{position:absolute;left:8px;bottom:66px;width:32px;height:32px;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .sneak img{width:32px;height:32px}`;
+    document.head.appendChild(st);
+  },
+  card(){
+    this.styles();
+    let d=this._card;
+    const f=Object.assign({}, this.FORM, (this.session && this.session.form)||{});
+    if(!d){ d=document.createElement('div'); d.id='wgPlayCard'; document.body.appendChild(d); this._card=d; }
+    d.hidden=false;
+    const opt=(v, t, sel)=>wgEl('option', Object.assign({value:v}, sel? {selected:''} : {}), t);
+    const attrs=this.ATTRS.map((n, i)=>wgEl('label', null, n, wgEl('input', {type:'number', min:0, max:255, 'data-a':i, value:f.attr[i], class:'fld'})));
+    const row=(l, c)=>wgEl('div', {class:'pr'}, wgEl('label', null, l), c);
+    wgSet(d, [wgEl('h2', null, 'Play: start'),
+      row('Cell', wgEl('input', {type:'text', id:'plCell', class:'fld', value:f.cell, placeholder:'a cell name, "x,y", or empty for the one open', spellcheck:'false'})),
+      row('Spot', wgEl('select', {id:'plSpot', class:'fld'}, opt('view', 'Where the camera stands', f.spot==='view'), opt('xyz', 'x y z (world units)', f.spot==='xyz'))),
+      row('x y z', wgEl('div', {style:'display:flex;gap:4px'}, ['x','y','z'].map(k=>wgEl('input', {type:'number', id:'pl_'+k, class:'fld', value:f[k]})))),
+      row('Name', wgEl('input', {type:'text', id:'plName', class:'fld', value:f.name, spellcheck:'false'})),
+      row('Race, class', wgEl('div', {style:'display:flex;gap:4px'}, wgEl('input', {type:'text', id:'plRace', class:'fld', value:f.race}), wgEl('input', {type:'text', id:'plCls', class:'fld', value:f.cls}))),
+      row('Sex', wgEl('select', {id:'plSex', class:'fld'}, opt('f', 'Female', f.sex==='f'), opt('m', 'Male', f.sex==='m'))),
+      row('Camera', wgEl('select', {id:'plPerson', class:'fld'}, opt('first', 'First person', f.person==='first'), opt('third', 'Third person', f.person==='third'))),
+      wgEl('div', {class:'att'}, attrs),
+      row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
+      wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Take the stats from an OpenMW save'}, 'From a save…'), wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
+      wgEl('div', {class:'hint'}, 'The game starts on the prison ship and walks through character creation; that comes later. This form is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
+      this.fidelityCard()]);
+    d.querySelector('#plGo').onclick=()=>this.start(this.readForm(d));
+    d.querySelector('#plSave').onclick=()=>this.fromSave(d);
+  },
+  readForm(d){
+    const g=id=>d.querySelector('#'+id), n=id=>+g(id).value||0;
+    return {cell:g('plCell').value.trim(), spot:g('plSpot').value, x:n('pl_x'), y:n('pl_y'), z:n('pl_z'), name:g('plName').value, race:g('plRace').value, cls:g('plCls').value,
+      sex:g('plSex').value, person:g('plPerson').value, attr:[...d.querySelectorAll('[data-a]')].map(i=>+i.value||0),
+      athletics:n('pl_athletics'), acrobatics:n('pl_acrobatics'), sneak:n('pl_sneak')};
+  },
+  async fromSave(d){
+    if(typeof WgWalk!=='object') return;
+    await WgWalk.fromSave();
+    const s=WgWalk.st;
+    this.session=Object.assign(this.session||{started:false}, {form:Object.assign({}, this.readForm(d), {athletics:s.athletics, acrobatics:s.acrobatics,
+      attr:this.readForm(d).attr.map((v, i)=>i===4? s.speed : v)})});
+    this.card();
+  },
+  /** The Fidelity card: what Play does not do as the game does. Hidden until opened. */
+  FIDELITY:[
+    'Rules: movement, jump and falls follow the game (r16, r26, r45); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
+    'Third-person camera: its distance and zoom are placeholders; the game\'s constants are not read yet.',
+    'Activate works on teleport doors only; the tooltip shows where a door leads. Locks set by plugins are not checked yet (scripts\' locks are), swinging doors, items and people come in P2.',
+    'Menus and the dialogue window come in later phases (P2, P4).',
+    'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
+    'Character creation, the prison ship and saves are not in P1 (the start form is the shortcut).',
+    'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],
+  fidelityCard(){
+    return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));
+  },
+  /** The HUD overlay on the viewport. */
+  hud(){
+    this.styles();
+    const wrap=$('#vpwrap')||document.body;
+    let h=this._hud;
+    if(!h){
+      h=document.createElement('div'); h.id='wgPlayHud'; this._hud=h;
+      h.innerHTML='<div class="fade"></div><div class="bars"></div><div class="xh"></div><div class="tip" hidden></div><div class="msg" hidden></div><div class="load" hidden><span>Loading...</span><div><i></i></div></div>';
+      wrap.appendChild(h);
+      const xh=h.querySelector('.xh');
+      for(const [w, hh, l, t] of [[2, 8, -1, -12], [2, 8, -1, 4], [8, 2, -12, -1], [8, 2, 4, -1]]){
+        const b=document.createElement('b'); b.style.cssText='width:'+w+'px;height:'+hh+'px;left:'+l+'px;top:'+t+'px'; xh.appendChild(b);
+      }
+    }
+    h.hidden=false;
+    this.drawHud();
+  },
+  drawHud(){
+    const h=this._hud; if(!h) return;
+    const A=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
+    const col=this.colors(), box=h.querySelector('.bars');
+    h.style.color=this.css(col.normal);
+    h.querySelector('.msg').style.color=this.css(col.notify);
+    const rows=this.bars(A);
+    while(box.children.length<rows.length){ const d=document.createElement('div'); d.className='fb'; d.appendChild(document.createElement('i')); box.appendChild(d); }
+    rows.forEach((r, i)=>{ const d=box.children[i], bar=d.firstChild; d.dataset.id=r.id; d.title=r.id+' '+Math.round(r.cur)+' / '+Math.round(r.max);
+      bar.style.width=(r.frac*100)+'%'; bar.style.background=this.css(r.color); });
+  },
+  /** A line in the message strip. */
+  say(text, ms){
+    const h=this._hud; if(!h) return;
+    const m=h.querySelector('.msg'); m.textContent=text; m.hidden=false;
+    clearTimeout(this._msgT); this._msgT=setTimeout(()=>{ m.hidden=true; }, ms||2500);
+  },
+};

@@ -50,7 +50,7 @@ const VIEW_FOV=48*Math.PI/180, WALK_FOV=60*Math.PI/180;
 /* The first-person body: eye height, a step it climbs, its half-width, and how deep water
    has to be over its feet to swim (OpenMW: fSwimHeightScale 0.9 of a 128-unit body). The
    speeds here are the fallback; `walkBody` (71_wg_walk.js) gives OpenMW's from the stats. */
-const WALK={eye:116, walk:150, run:300, gravity:627.2, jump:400, terminal:4005.5, step:34, radius:29, swim:115};
+const WALK={eye:116, walk:150, run:300, gravity:627.2, jump:400, terminal:4005.5, step:32, radius:29, swim:115};
 /* Round 18fh/18fi: how much faster the WASD flight goes while Shift is held with the right
    button down. The one number to change if the boost feels too little or too much: the
    speed on the bar stays what it is, and this multiplies it for as long as Shift is held.
@@ -7329,7 +7329,10 @@ class Renderer{
        paint mode it is the brush. */
     let look=null;
     this.fly={speed:1500, vel:[0,0,0], keys:{}, active:false, last:0, boost:false};
-    const keyOf=e=>{ const c=e.code||''; if(c==='Space' && this.walk) return 'J';
+    const keyOf=e=>{ const c=e.code||'';
+      // Play (95_wg_play.js): the game's key map decides which key walks, jumps and sneaks.
+      if(this.walk && this.playKeys){ const k=this.playKeys(e); return k||null; }
+      if(c==='Space' && this.walk) return 'J';
       if(this.walk && (c==='ControlLeft' || c==='ControlRight')) return 'C';   // sneak, as in the game
       return /^Key[WASDQE]$/.test(c)? c[3] : null; };
     const typing=e=>{ const t=e.target; return !!(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)); };
@@ -8018,6 +8021,7 @@ class Renderer{
   }
   turn(dAz,dEl,keepEye){
     { const k=this.camScale('camRot'); dAz*=k; dEl*=k; }   // the one place the mouse's (and the stick's) turn passes
+    if(this.walk && this.thirdDist>0) keepEye=false;   // third person turns the camera round the head
     if(!(this.lookRate()<100) || (this.nav==='wasd' && !keepEye)){
       this._rotate(dAz,dEl,!!keepEye);
       return;
@@ -8159,6 +8163,8 @@ class Renderer{
   }
   /** Where the eye stands now. */
   _eye(){
+    // Third person (Play): the pivot is the head, the camera stands thirdDist behind it.
+    if(this.walk && this.thirdDist>0){ const t=this.cam; return [t.tx, t.ty, t.tz]; }
     const c=this.cam, ce=Math.cos(c.el), se=Math.sin(c.el);
     return [c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
   }
@@ -8194,7 +8200,20 @@ class Renderer{
     }
     if(this.walkBody && this.walkBody.actorAt && this.walkBody.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius)) return true;
     const gz=this.groundZ? this.groundZ(eye[0]+dx, eye[1]+dy) : null;
-    return gz!=null && isFinite(gz) && gz>feet+WALK.step;   // a cliff of land
+    if(gz!=null && isFinite(gz) && gz>feet+WALK.step) return true;   // a cliff of land
+    // The game's slope limit (cs-ghidra/r50_ui.md 6): a rise onto a floor steeper than 46 degrees is not stood on.
+    const P=this.playRules;
+    if(P && P.slopeBlocks){
+      const x=eye[0]+dx, y=eye[1]+dy;
+      const f=this._floorAt(x, y, feet);
+      if(f!=null && f>feet+1){
+        let nz=P.landNormalZ(this.groundZ? (a, b)=>this.groundZ(a, b) : ()=>null, x, y);
+        const B=this.walkBody;
+        if(B && B.floorNz){ const t=B.floorNz([x, y, feet+WALK.step]); if(t!=null && (nz==null || (gz==null || f>gz+0.5))) nz=t; }
+        if(P.slopeBlocks(f-feet, nz)) return true;
+      }
+    }
+    return false;
   }
   /** Onto the floor under the eye, on the way into walking. */
   _walkLand(){
@@ -8226,7 +8245,8 @@ class Renderer{
     // Water Walking (71_wg_walk.js `waterWalking`): a body at or near the surface stands on it instead of swimming.
     const onWater=!lev && !!(B && B.waterWalking && B.waterWalking()) && water!=null && isFinite(water) && feet>=water-50;
     const swim=!lev && !onWater && water!=null && isFinite(water) && water-feet>swimDepth;
-    const walking=!!this._walkShift, sneak=!!k.C;
+    // In Play the game's rule: walk unless Run is held (Always Run flips it); else OpenMW's: run, and Shift walks.
+    const walking=(this.playRules && this.playRules.walking)? !!this.playRules.walking() : !!this._walkShift, sneak=!!k.C;
     this._sneaking=sneak;   // the sneak roll's player term (77_wg_ai.js `playerStealth`, r50_stealth.md 1)
     let mode=lev? 'fly' : swim? 'swim' : 'walk';
     let dx=0, dy=0, dz=0;

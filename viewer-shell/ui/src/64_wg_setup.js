@@ -274,11 +274,13 @@ const WgSetup={
   <div id="suNote" hidden></div>
   <div id="suKind" class="help" hidden></div>
   ${this.SECTIONS.map(([t,rows])=>`<div class="su-sec"><h3>${t}</h3>${rows.map(row).join('')}</div>`).join('')}
+  <div id="suExtra"></div>
 </div></div>
 <div class="su-bar"><button class="btn" id="suLoad" title="Save, then load the openmw.cfg">Save and load</button><button class="btn dim" id="suSave">Save</button>
   <button class="btn dim" id="suRestart" title="Start the program again: for a load that does not finish">Restart</button>
   <span class="su-sum" id="suSum"></span><span id="suFile"></span><button class="btn dim" id="suClose">Close</button></div>`;
     document.body.appendChild(el);
+    if(typeof WgPlay==='object') WgPlay.mountSetup($('#suExtra'));
     el.addEventListener('input', ()=>{ this.dirty(true); clearTimeout(this._t); this._t=setTimeout(()=>this.check(), 350); });
     for(const b of el.querySelectorAll('[data-pick]')) b.onclick=()=>this.pick(b.dataset.pick, b.dataset.kind);
     $('#suFind').onclick=()=>this.find();

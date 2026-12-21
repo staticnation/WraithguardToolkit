@@ -1286,7 +1286,7 @@ pub struct TestInOpenmwArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProgramSettingsArgs {
-    /// `profile` (default): the viewer profile's settings. `setup`: the Setup page's fields (read only here).
+    /// `profile` (default): the viewer profile's settings. `setup`: the Setup page's fields (the paths read only here).
     pub area: Option<program::SettingsArea>,
     /// Only settings whose key (or setup fields whose name) has this text in it (any case).
     pub key: Option<String>,
@@ -1470,7 +1470,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The program's profile and settings as its window has them. The cell viewer has one profile, Wraithguard's, saved as settings change: its settings are listed by key and value, each with whether change_program_settings can change it (settable), its kind (bool, num with min and max, or val with its options). With `area` setup, the Setup page's fields (the install, rule files, tools' paths; read only here, since no path comes from a model). `key` filters; paged. Only the server the program hosts reaches its window. Read-only.",
+        description = "The program's profile and settings as its window has them. The cell viewer has one profile, Wraithguard's, saved as settings change: its settings are listed by key and value, each with whether change_program_settings can change it (settable), its kind (bool, num with min and max, or val with its options). The language and the theme are in the list as `language` and `theme`. With `area` setup, the Setup page's fields (the install, rule files, tools' paths: read only here, since no path comes from a model; the list name and the exclusions are plain text, settable as `setup_listname` and `setup_exclude`). `key` filters; paged. Only the server the program hosts reaches its window. Read-only.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn program_settings(&self, Parameters(a): Parameters<ProgramSettingsArgs>) -> Result<Json<program::ProgramSettingsAnswer>, Refusal> {
@@ -1479,7 +1479,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "Change the viewer profile's settings (the Preview's switches, sliders and words: hour, lights, shadows, ssao, view_distance ...; program_settings lists the settable ones), in two calls and only when writes are allowed: without confirm_token a dry run that changes nothing and answers each change as from and to (a value out of range or not one of the options is refused whole), and a token; with the token, after the user agrees, the window's own controls are set as a click would set them, so the page applies them and saves the profile itself (this tool never writes the file). The Setup page's paths, the language and the theme are not changed here.",
+        description = "Change the program's settings (the viewer profile's Preview switches, sliders and words: hour, lights, shadows, ssao, view_distance ...; the interface `language` and color `theme`; and the Setup page's plain-text fields `setup_listname` and `setup_exclude`; program_settings lists the settable ones), in two calls and only when writes are allowed: without confirm_token a dry run that changes nothing and answers each change as from and to (a value out of range or not one of the options is refused whole), and a token; with the token, after the user agrees, the window's own controls are set as a click would set them, so the page applies them and saves the profile itself (the Setup page's own Save writes its fields; this tool writes no file itself). The Setup page's paths are never changed here, and a Setup field is refused while the page holds edits the person has not saved.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn change_program_settings(&self, Parameters(a): Parameters<ChangeSettingsArgs>) -> Result<Json<ChangeSettingsAnswer>, Refusal> {
