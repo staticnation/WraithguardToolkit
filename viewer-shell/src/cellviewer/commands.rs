@@ -3836,8 +3836,9 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 }
 
 /// `scene_scripts`' tables for the Preview's fights (cs-ghidra/r10.md, r38.md; `80_wg_combat.js`):
-/// - `actor_fight` `uuui` + 8 `i` + 6 `i`: row, a creature (1), uses weapons and a shield (a creature's FLAG 0x4), its
-///   combat skill (a creature's), the eight attributes, a creature's three attacks (least, most);
+/// - `actor_fight` `uuui` + 8 `i` + 6 `i` + `i`: row, a creature (1), uses weapons and a shield (a creature's FLAG 0x4), its
+///   combat skill (a creature's), the eight attributes, a creature's three attacks (least, most), and its type (2 Undead;
+///   -1 for an NPC);
 /// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (none for an auto-calculated NPC);
 /// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
@@ -3851,7 +3852,7 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `mgef_info` `iiidd`: each effect those spells have: id, school, flags, base cost, bolt speed (r39.md 3).
 fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let rows: Vec<(usize, &viewcore::world::FightDef)> = actors.iter().enumerate().filter_map(|(i, a)| w.actor_fight.get(&a.0).map(|f| (i, f))).collect();
-    tb.table("actor_fight", "uuuiiiiiiiiiiiiiii", rows.len());
+    tb.table("actor_fight", "uuuiiiiiiiiiiiiiiii", rows.len());
     for (row, f) in &rows {
         tb.u(*row as u64).u(f.creature as u64).u(f.weapon_shield as u64).i(f.combat as i64);
         for a in f.attrs {
@@ -3860,6 +3861,8 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
         for [lo, hi] in f.attacks {
             tb.i(lo as i64).i(hi as i64);
         }
+        // The creature's type (2 Undead: 93_wg_magic.js `mindTakes`, Turn Undead), -1 for an NPC.
+        tb.i(f.kind as i64);
     }
     let skilled: Vec<(usize, &[u8; 27])> = rows.iter().filter_map(|(i, f)| f.skills.as_ref().map(|s| (*i, s))).collect();
     tb.table("actor_skills", &format!("u{}", "u".repeat(27)), skilled.len());

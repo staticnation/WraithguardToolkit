@@ -340,14 +340,18 @@ const WgScripts={
   runOne(run, self){
     const name=String(run.script||'').toLowerCase();
     if(this.mwOff.has(name) || this.dead.has(name)) return;
+    // A script inside PlayBink waits for its video (`binkWait`): the call has not returned yet.
+    if(run.binkWait) return;
     const sc=this.script(run.script);
     if(!sc || sc.error) return;
     if(!run.locals){ run.locals=new Map(); for(const l of sc.locals) run.locals.set(l.name, {kind:l.kind, v:0}); }
-    const ctx={run, self, sc, steps:0, line:0};
+    const ctx={run, self, sc, steps:0, line:0, pos:[], depth:0, resume:run.resume||null};
+    run.resume=null;
     const t0=performance.now();
     try{ this.block(sc.body, ctx); }
     catch(e){
-      if(e!==this.RETURN){
+      if(e && e.bink) this.binkWait(run, self, e);
+      else if(e!==this.RETURN){
         // As the game: an errored script is dead for the session, for every ref using it (r12 row 17). Said once.
         const msg=String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : '');
         this.dead.set(name, msg);
@@ -369,19 +373,62 @@ const WgScripts={
      handed back up the blocks, not a thrown one - most object scripts return early every frame
      (`if ( MenuMode ) return`), and a throw per script per frame is costly. `block` answers
      true when the script returned. */
-  block(list, ctx){
-    for(const s of list){
+  /* Where the run stands is kept as it goes (`ctx.pos`: at each depth the statement and, in an `if`, the branch taken), so a
+     script stopped inside PlayBink goes on from the statement after it once the video ends (`ctx.resume`, the path of
+     the PlayBink call: the branches it was in are entered again without their conditions asked, as the game's
+     interpreter simply carries on from where it was, r50_play_research.md 1.2). */
+  block(list, ctx, depth){
+    depth=depth|0;
+    if(!ctx.pos) ctx.pos=[];   // a caller's own context (a dialogue result, 95_wg_play_talk.js `runResult`) has none
+    let from=0;
+    const r=ctx.resume && ctx.resume[depth];
+    if(r){
+      from=r.i+1;
+      if(depth>=ctx.resume.length-1) ctx.resume=null;   // the PlayBink itself: it has returned
+      else {
+        const s=list[r.i];
+        ctx.pos[depth]={i:r.i, b:r.b}; ctx.depth=depth;
+        if(s && s.k==='if' && s.branches[r.b]){ if(this.block(s.branches[r.b].body, ctx, depth+1)) return true; }
+        else if(s && s.k==='while'){ if(this.block(s.body, ctx, depth+1)) return true; if(this.whileLoop(s, ctx, depth)) return true; }
+        ctx.resume=null;
+      }
+    }
+    for(let i=from;i<list.length;i++){
+      const s=list[i];
       ctx.line=s.line||ctx.line;
+      ctx.pos[depth]={i, b:-1}; ctx.depth=depth;
       if(++ctx.steps>20000) throw new Error('more than 20000 steps in one frame (a loop that never ends? the game would hang here, the Preview stops it)');
       switch(s.k){
         case 'set': this.assign(s.target, this.val(s.expr, ctx), ctx); break;
-        case 'if': for(const b of s.branches){ if(b.cond==null || this.val(b.cond, ctx)){ if(this.block(b.body, ctx)) return true; break; } } break;
-        case 'while': { let n=0; while(this.val(s.cond, ctx)){ if(++n>10000) throw new Error('a while loop ran 10000 times in one frame (line '+s.line+'): the game would hang here, the Preview stops it'); if(this.block(s.body, ctx)) return true; } break; }
+        case 'if': for(let b=0;b<s.branches.length;b++){ const br=s.branches[b]; if(br.cond==null || this.val(br.cond, ctx)){ ctx.pos[depth].b=b; if(this.block(br.body, ctx, depth+1)) return true; break; } } break;
+        case 'while': if(this.whileLoop(s, ctx, depth)) return true; break;
         case 'return': return true;
         case 'call': this.call(s, ctx); break;
       }
     }
     return false;
+  },
+  /** A `while`: its body for as long as the condition holds (true when the script returned inside it). */
+  whileLoop(s, ctx, depth){
+    let n=0;
+    while(this.val(s.cond, ctx)){
+      if(++n>10000) throw new Error('a while loop ran 10000 times in one frame (line '+s.line+'): the game would hang here, the Preview stops it');
+      ctx.pos[depth]={i:ctx.pos[depth].i, b:-1};
+      if(this.block(s.body, ctx, depth+1)) return true;
+    }
+    return false;
+  },
+  /** PlayBink (r50_play_research.md 1.2): the call does not return until the video ends or is skipped. The world stands
+   *  meanwhile (`WgVideo.covers`); the script waits, then goes on from the next statement the same frame the video ends. */
+  binkWait(run, self, e){
+    run.binkWait=true;
+    const go=()=>{
+      run.binkWait=false;
+      if(!this.on) return;
+      run.resume=e.path;
+      this.runOne(run, self);
+    };
+    Promise.resolve(WgVideo.play(e.file, {esc:e.esc, pauseMusic:true})).then(go, go);
   },
   num(v){ return typeof v==='number'? v : (+v||0); },
   FLT_MAX:3.4028235e38,
@@ -1020,6 +1067,9 @@ const WgScripts={
         const sk=String(a[0]).toLowerCase();
         if(!t){ this.say(ctx.run.script, 'do', (fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+' does nothing: a global script has no reference to cast from'); return; }
         const on=fn==='cast'? this.target(String(a[1]||'').toLowerCase(), ctx) : t;
+        // At an object that is no actor, its Lock and Open land on that object (93_wg_magic.js `castAtObject`,
+        // cs-ghidra/r52_followups.md 3).
+        if(on && !on.player && !this.isActorRef(on) && typeof WgMagic==='object'){ const lk=WgMagic.castAtObject(this, on, sk); if(lk) this.say(ctx.run.script, 'do', 'Cast '+a[0]+' on '+(on.id||'it')+': '+lk); }
         if(!this.actorOf(on)) return;
         const A=this.actorOf(on), castN=++this._castN, label=(fn==='cast'? 'Cast ' : 'ExplodeSpell ')+a[0]+(fn==='cast'? ' on '+(on.player? 'the player' : on.id) : '');
         // A Cast with a Target-range effect launches a bolt (`launchBolt`): its Self and Touch effects land at the
@@ -1057,13 +1107,15 @@ const WgScripts={
         this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:this.patched(132)? 15 : 1});
         did((fn==='playgroup'? 'PlayGroup ' : 'LoopGroup ')+a.join(' ')); this.drawLive(); return;
       }
-      // SkipAnim (0x507237 -> ActorAnimationData::setSkipAnim 0x46c850 in MWSE's IDA names, read by the animation update
-      // 0x540a90; the audit's F-05): the reference's animation does not advance this frame. Only a reference with an
-      // animation does anything; for one drawn from its animation pool, its links' clocks are put back by this frame's
-      // time, so the pose holds one frame.
+      // SkipAnim (0x507252: every body slot of the reference held, cs-ghidra/r52_anim.md 6): its animation does not
+      // advance this frame. The game's animation update sets the hold again for any reference with a mobile, so it lasts
+      // one frame: a script calls it every frame to keep the pose. Asked twice in a frame, it holds once. The game holds
+      // any animated reference; the Preview only one drawn from its animation pool (the others share their clocks with
+      // every copy of the mesh): its links' clocks are put back by this frame's time.
       case 'skipanim': {
         const L=t && t.key && typeof App==='object' && App._liveRefs && App._liveRefs.get(t.key);
-        if(!L || !L.pool || typeof WgAnimPool!=='object') return;
+        if(!L || !L.pool || typeof WgAnimPool!=='object' || L._skipFrame===this._frameN) return;
+        L._skipFrame=this._frameN;
         const dt=this._dt||0;
         for(const x of WgAnimPool.links(L)) if(x && x.freq) x.phase=(+x.phase||0)-x.freq*dt;
         return;
@@ -1098,13 +1150,16 @@ const WgScripts={
         }
         return;
       }
-      // StopCombat (cs-ghidra/r39_settle.md 2, r40_combat.md Q4): the script's actor and its allies, and, when it had a
-      // target, that target and its allies. No one else in the cell.
+      // StopCombat (cs-ghidra/r52_followups.md 2, r39_settle.md 2, r40_combat.md 4.4): only an actor in combat; then
+      // each member of its ally group that is fighting (itself included), and, when it had a target, each fighting
+      // member of the target's group. No one else in the cell.
       case 'stopcombat': {
-        const A=this.actorOf(t); if(!A) return;
-        const tg=A.combat, who=this.allies(A.t).concat(tg? this.allies(tg) : []);
+        const A=this.actorOf(t); if(!A || !this.inCombat(A)) return;
+        // A group always holds its own actor; `allies` leaves the player out of the player's own.
+        const group=o=>(o.player? [this.actorOf({player:true}, true)] : []).concat(this.allies(o));
+        const tg=A.combat, who=group(A.t).concat(tg? group(tg) : []);
         let any=false;
-        for(const B of who) if(B.combat || (B.enemies && B.enemies.length)){ this.combatEnd(B); any=true; }
+        for(const B of who) if(B && this.inCombat(B)){ this.combatEnd(B); any=true; }
         if(any) did('StopCombat'); return;
       }
       // The game runs the object's own activation here (a door opens, an item is taken, an NPC talks) and leaves
@@ -1138,6 +1193,15 @@ const WgScripts={
         return;
       }
       case 'disableplayercontrols': this.controlsOff=true; did('DisablePlayerControls'); return;
+      // PlayBink "file" skip: the video over the whole window, Esc closing it when the second argument is not 0
+      // (r50_play_research.md 1.2). The script stops here and goes on after the video (`binkWait`).
+      case 'playbink': {
+        const file=String(a[0]==null? '' : a[0]).trim(), esc=!!this.num(a[1]);
+        if(!file){ this.say(ctx.run.script, 'warn', 'PlayBink: the file name is required'); return; }
+        if(typeof WgVideo!=='object' || !WgVideo.play){ did('PlayBink '+file+' (no video player on this page)'); return; }
+        did('PlayBink '+file+(esc? ' (Esc skips)' : ' (it cannot be skipped)'));
+        throw {bink:true, file, esc, path:ctx.pos.slice(0, ctx.depth+1).map(p=>({i:p.i, b:p.b}))};
+      }
       case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
     }
     this.unknown(ctx.run.script, fn);
@@ -1190,7 +1254,8 @@ const WgScripts={
         sheet:(def && def.fighter)||null, skills:(def && def.skills)||null, gear:(def && def.gear)? Object.assign({}, def.gear) : null,
         // Its own copies of what wears (r39.md 4): each armor piece's condition, its weapon's, its ammunition left; its spells.
         armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[],
-        // Its resistances by slot from abilities (always) and worn constant enchantments (while it fights), r40_combat.md 1.
+        // Its resistances by slot from abilities (always) and worn constant enchantments (on from load, off after a
+        // fight: r52_followups.md 1), r40_combat.md 1.
         resist:(def && def.resist)||null, resistEn:(def && def.resistEn)||null, enchFx:(def && def.enchFx)||null},
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
       // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
@@ -1216,6 +1281,9 @@ const WgScripts={
       // Whether its class id is "guard": the fight score's rule against a werewolf or a creature fighting an NPC (r27.md 4).
       guard:!!(def && def.guard)};
     this.actors.set(key, A);
+    // Its worn constant enchantments are on from load: equipping such an item starts its effects with no combat or
+    // player test (cs-ghidra/r52_followups.md 1); a fight's end takes them off (`combatEnd`), the next fight puts them back.
+    if(A.fight.enchFx || A.fight.resistEn){ A._enchOn=true; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, true); }
     if(!quiet) this.drawState();
     return A;
   },
@@ -1682,8 +1750,9 @@ const WgScripts={
       // The attack voice line (AddEnemy 0x530470: an NPC's; creatures' too with the Code Patch's fix 119).
       if(typeof WgAI==='object' && WgAI.attackVoice) WgAI.attackVoice(A, foe, 'enemy');
     }
-    // Its worn constant enchantments go on as it enters the fight (AddEnemy, r40_combat.md 1.2): the slots (`resist`)
-    // and the other effects (92_wg_combat.js `enchApply`).
+    // Its worn constant enchantments go on again as it enters a fight (startCombat 0x530470, cs-ghidra/r52_followups.md 1;
+    // they are on from load and come off as a fight ends): the slots (`resist`) and the other effects (92_wg_combat.js
+    // `enchApply`).
     if(!A._enchOn){ A._enchOn=true; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, true); }
     if(!A.combat) this.retarget(A);
   },
@@ -1714,8 +1783,9 @@ const WgScripts={
   },
   /** A fight over (r38.md 3): the enemies and the target gone, and its AI package goes on (the fight was only a mode). */
   combatEnd(A){
-    // Its worn constant enchantments come off with the fight (r40_combat.md 1.2; the Code Patch's fix 190 keeps them).
-    if(!this.patched(190) && A._enchOn){ A._enchOn=false; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, false); }
+    // Its worn constant enchantments come off with the fight, for anyone but the player (stopCombat 0x558720,
+    // cs-ghidra/r52_followups.md 1; the Code Patch's fix 190 keeps them).
+    if(!this.patched(190) && A.key!=='player' && A._enchOn){ A._enchOn=false; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, false); }
     A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null; A._pulse=null; A._hunted=false;
     // Its alert state cleared unless its group holds the crime state (2), and its idle flag (+0xc0) set while it lives
     // (EndActorCombat, r40_combat.md 4.4): that flag keeps it from stepping away from later fights (`WgAI.avoidScore`).
@@ -1849,7 +1919,11 @@ const WgScripts={
       // package's done flag, so it stands there and GetAIPackageDone stays 0; the Code Patch's fix 134 ends it.
       case 'activate':
         if(this.go(A, this.posOf(ai.who), walk, 128, dt, false)){
-          if(!ai.fired){ ai.fired=true; if(ai.who) ai.who._activate=true; this.say(A.id, 'do', 'activated '+(ai.who && ai.who.id || '')+(this.patched(134)? '' : ': the package goes on'+(typeof WgCodePatch==='object'? WgCodePatch.note(134) : ''))); }
+          if(!ai.fired){
+            ai.fired=true; if(ai.who) ai.who._activate=true;
+            // Activating ends its Invisibility (cancelInvis 0x52d200, cs-ghidra/r52_followups.md 4).
+            if(typeof WgMagic==='object') WgMagic.cancelInvis(this, A, 'it activates');
+            this.say(A.id, 'do', 'activated '+(ai.who && ai.who.id || '')+(this.patched(134)? '' : ': the package goes on'+(typeof WgCodePatch==='object'? WgCodePatch.note(134) : ''))); }
           if(this.patched(134)) ai.done=true;
         }
         break;
@@ -2963,7 +3037,7 @@ const WgScripts={
     for(const [row, slot, ab, en] of tb.actor_resists||[]) if(rows[row] && slot<24){
       const r=rows[row]; (r.resist=r.resist||new Array(24).fill(0))[slot]=ab|0; (r.resistEn=r.resistEn||new Array(24).fill(0))[slot]=en|0;
     }
-    // Its worn constant enchantments' other effects, on while it fights (92_wg_combat.js `enchApply`): [effect,
+    // Its worn constant enchantments' other effects, on from load and off after a fight (92_wg_combat.js `enchApply`): [effect,
     // attribute, skill, magnitude].
     for(const [row, e, attr, skill, m] of tb.actor_ench_fx||[]) if(rows[row]) (rows[row].enchFx=rows[row].enchFx||[]).push([e, attr, skill, m]);
     // The level (NPDT; an auto-calculated NPC's too) and the spells in force from the start: an NPC's own and its race's
@@ -2993,7 +3067,8 @@ const WgScripts={
        rating), shield}; `weapons` {id: {kind, attack:[six], speed, reach, weight}}. */
     for(const r of tb.actor_fight||[]){
       const [row, cr, ws, combat]=r;
-      if(rows[row]) rows[row].fighter={creature:!!cr, weaponShield:!!ws, combat, attrs:r.slice(4, 12), attacks:[[r[12], r[13]], [r[14], r[15]], [r[16], r[17]]]};
+      // A 19th column, when the table carries it, is a creature's record type (2 Undead: 93_wg_magic.js `mindTakes`).
+      if(rows[row]) rows[row].fighter={creature:!!cr, weaponShield:!!ws, combat, attrs:r.slice(4, 12), attacks:[[r[12], r[13]], [r[14], r[15]], [r[16], r[17]]], type:r[18]==null? null : r[18]|0};
     }
     for(const r of tb.actor_skills||[]) if(rows[r[0]]) rows[r[0]].skills=r.slice(1, 28);
     for(const [row, weapon, ar, shield, ammo, count] of tb.actor_gear||[]) if(rows[row]) rows[row].gear={weapon:String(weapon||''), ar:+ar||0, shield:!!shield, ammo:String(ammo||''), ammoCount:count|0};
@@ -3227,7 +3302,8 @@ const WgScripts={
       this._raf=requestAnimationFrame(step);
       const dt=Math.min(0.2, Math.max(0, (now-(this._last||now))/1000)); this._last=now;
       if(App._scene!==this._sceneSeen && App._scene && performance.now()-this._lastRebuild>300) this.gather().then(()=>{ if(typeof WgLua==='object') WgLua.gather(); });
-      if(!this.paused && dt>0) this.frame(dt);
+      // The world stands while a video holds the window (96_wg_video.js; r50_play_research.md 1.3).
+      if(!this.paused && dt>0 && !(typeof WgVideo==='object' && WgVideo.covers())) this.frame(dt);
       this._uiT=(this._uiT||0)+dt; if(this._uiT>0.5){ this._uiT=0; this.drawLive(); this.drawBadges(); }
     };
     this._raf=requestAnimationFrame(step);
@@ -3328,6 +3404,9 @@ const WgScripts={
         const hit=R.pickAt? R.pickAt(e.clientX, e.clientY) : null;
         const it=hit && hit.refKey? this.inst.get(hit.refKey) : null;
         if(it){ it._activate=true; this.say(it.script, 'do', 'activated ('+it.id+')'); }
+        // The player activating anything ends its Invisibility (cancelInvis 0x52d200, cs-ghidra/r52_followups.md 4).
+        const P=hit && hit.refKey && this.actors.get('player');
+        if(P && typeof WgMagic==='object') WgMagic.cancelInvis(this, P, 'it activates');
         if(hit && hit.refKey && typeof WgLua==='object' && WgLua.running) WgLua.activate(hit.refKey);
       }, true);
     }

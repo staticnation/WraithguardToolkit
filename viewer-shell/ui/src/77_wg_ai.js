@@ -31,9 +31,9 @@
      score against the player's side, the bounty confront and stepping away from a fight within 640;
    - room: a moving actor keeps out of another's;
    - wander: a grid point within the package's distance of where it began, walked to; there,
-     each AI tick while no idle plays, each of the 8 idle slots rolls rand%100 against
-     int(fIdleChanceMultiplier x its chance), the highest roll below its threshold winning
-     (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
+     each frame while no idle plays (the game has no AI tick: cs-ghidra/r52_anim.md 4), each
+     of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its chance), the
+     highest roll below its threshold winning (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
      state (`chooseIdle`: crossbow, sneak, swim, spell, then the idle or the weapon's stance);
    - the walk: `WalkForward` (`RunForward` when it runs) on the actor's mesh while it moves,
      its idle when it stops (73_wg_scripts.js `playAnim`, `by: 'AI'`). A group a script plays
@@ -674,10 +674,11 @@ const WgAI={
   /** The exe's numbers: fMaxHeadTrackDistance (400; the load order's, `gs.ai`) times the target's scale over the
    *  actor's, times fInteriorHeadTrackMult (0.5) in a room not flagged to behave like an exterior;
    *  in front only; a target counts when |sin yaw| <= 0.7 or |sin pitch| <= 0.9; the turn is
-   *  those sines clamped to 0.6 and 0.8. `EYE`: how high an eye stands over the feet (scene
-   *  units, times scale), standing in for the exe's bounding-box height. `EASE`: seconds the
-   *  head takes to come round (the Preview's own: the exe's smoothing was not traced). */
-  HEAD:{YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, EASE:0.2, EYE:116, BONE:'bip01 head'},
+   *  those sines clamped to 0.6 and 0.8, taken as radians (cs-ghidra/r52_followups.md 7). `EYE`: how high an eye
+   *  stands over the feet (scene units, times scale), standing in for the exe's bounding-box height. `RATE`: the
+   *  game's ease, 0.2 of the way a tick at 15 ticks a second, so 3 a second of the way to the target; `SNAP`: under
+   *  this the head is there (cs-ghidra/r52_anim.md 5). */
+  HEAD:{YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, RATE:3, SNAP:0.01, EYE:116, BONE:'bip01 head'},
   /** Whether actors turn their heads to look at others. On by default; kept in `wg.aiHeadTrack`. */
   _headTrack:null,
   get headTrack(){
@@ -691,8 +692,8 @@ const WgAI={
   /** Where `self` ({pos, yaw, scale}: feet, heading about z as the rotation has it, 0 facing +y)
    *  looks, among `others` ({pos, scale, ...}): the nearest valid one wins. `indoors`: the cell is
    *  an interior without "behave like exterior". Returns {target, yaw, pitch, sinYaw, sinPitch,
-   *  dist} (yaw positive to the actor's left, pitch positive up, radians - the sines clamped, then
-   *  asin) or null. */
+   *  dist} (yaw positive to the actor's left, pitch positive up, radians: the sines clamped and used as the angles
+   *  themselves, as the game's head does, r52_followups 7) or null. */
   headTarget(self, others, indoors){
     const H=this.HEAD, ss=self.scale||1;
     const fx=Math.sin(self.yaw), fy=Math.cos(self.yaw);
@@ -716,16 +717,18 @@ const WgAI={
     }
     if(!best) return null;
     const cl=(v, m)=>Math.max(-m, Math.min(m, v));
-    best.yaw=Math.asin(cl(best.sinYaw, H.YAW_CAP));
-    best.pitch=Math.asin(cl(best.sinPitch, H.PITCH_CAP));
+    best.yaw=cl(best.sinYaw, H.YAW_CAP);
+    best.pitch=cl(best.sinPitch, H.PITCH_CAP);
     return best;
   },
-  /** One step of the head toward where it should be (`to`: {yaw, pitch} or null for straight ahead),
-   *  over about EASE seconds. */
+  /** One step of the head toward where it should be (`to`: {yaw, pitch}, or null: the game clears its targets to 0
+   *  after each step, so a head with nothing to look at eases back ahead). The game's (cs-ghidra/r52_anim.md 5): each
+   *  angle moves 0.2 x ticks of the way, ticks being 15 / frames per second - 3 x dt, about 3 a second, the same at
+   *  any frame rate - and is set to its target once it is within 0.01. */
   headEase(cur, to, dt){
-    const k=Math.min(1, Math.max(0, dt)/this.HEAD.EASE), ty=to? to.yaw : 0, tp=to? to.pitch : 0;
-    cur.yaw+=(ty-cur.yaw)*k; cur.pitch+=(tp-cur.pitch)*k;
-    if(!to && Math.abs(cur.yaw)<1e-3 && Math.abs(cur.pitch)<1e-3){ cur.yaw=0; cur.pitch=0; }
+    const H=this.HEAD, k=Math.min(1, H.RATE*Math.max(0, dt)), ty=to? to.yaw : 0, tp=to? to.pitch : 0;
+    const one=(c, t)=>Math.abs(t-c)<H.SNAP? t : c+(t-c)*k;
+    cur.yaw=one(cur.yaw, ty); cur.pitch=one(cur.pitch, tp);
     return cur;
   },
   /** Whether an actor takes part in head tracking, as the one looking or the one looked at (the caller 0x56f4d0, r9.md 3,
@@ -752,8 +755,11 @@ const WgAI={
   /** One frame of an actor's head (73_wg_scripts.js `actorsFrame`): the nearest other actor or the
    *  player (the camera) in range and in front, eased toward, written onto the actor's live batches
    *  (`R.setBoneTurn`). Only actors that can take part look or are looked at (`headCan`, `hiddenFrom`); one
-   *  away from the camera, or fighting (the Preview's own rule), looks ahead. The ease over `HEAD.EASE` is the
-   *  Preview's: the game writes the two sines into the head controller and how the bone takes them was not traced. */
+   *  away from the camera, or fighting (the Preview's own rule), looks ahead. Eased the game's way (`headEase`), and
+   *  held while a menu is up (MenuMode: the game does not ease then, r52_anim 5). The game turns the head's own
+   *  rotation about its X by the angle held within 0.6, then about Z by the one within 0.8 (r52_followups 7; the
+   *  order M); the Preview's turn (06_gl.js `setBoneTurn`) is the yaw about the node's up axis, then the pitch, put
+   *  before the node's rotation, and is kept. */
   headFrame(A, dt){
     const S=WgScripts, R=App.R, L=App._liveRefs && App._liveRefs.get(A.key);
     if(!L || !R || typeof R.setBoneTurn!=='function' || !L.batches) return;
@@ -772,7 +778,7 @@ const WgAI={
       to=this.headTarget({pos:S.posOf(A.t), yaw:S.rotOf(A.t)[2], scale:scaleOf(A.t), ref:null}, others, indoors);
     }
     if(!to && !st.yaw && !st.pitch) return;
-    this.headEase(st, to, dt);
+    if(!(S.menuOpen && S.menuOpen())) this.headEase(st, to, dt);
     for(const b of L.batches){
       if(st.no.has(b)) continue;
       if(R.setBoneTurn(b, this.HEAD.BONE, st.yaw, st.pitch)===false && (st.yaw || st.pitch)) st.no.add(b);
@@ -1167,11 +1173,12 @@ const WgAI={
     if(list && list.length){ const have=new Set(list.map(x=>String(x[0]).toLowerCase())); st.has=g=>have.has(String(g).toLowerCase()); }
     return st;
   },
-  /** One AI tick of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
+  /** One frame of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
    *  r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
-   *  ('idle'), none walks it on ('walk'). Once a tick, no timer and no count: the next roll is at the next tick after
-   *  the idle ends. The exe's AI tick rate was not found; the Preview's is its actors' step (73_wg_scripts.js
-   *  `actorsFrame`). */
+   *  ('idle'), none walks it on ('walk'). Once a frame, no timer and no count: the next roll is at the next frame after
+   *  the idle ends. The game has no AI tick: its AI decides for every actor every frame, its frame time held to 0.2 s
+   *  (r52_anim 4); the Preview's actors' step (73_wg_scripts.js `actorsFrame`) is every drawn frame, held the same, so
+   *  the odds per roll are the game's per frame. */
   wanderTick(A, ai, rand){
     const own=this.own(A.key);
     if(own && own.loops!==Infinity) return 'idle';
@@ -1203,12 +1210,17 @@ const WgAI={
    *  playing something or its model lacks the group. Played at `playRate` (eased toward `lead`'s, a follower's leader:
    *  `leadOf`); when the mesh for that exact rate is
    *  not built yet, at the nearest rate that is (`standIn`) - the feet a little off the ground rather than the actor
-   *  gliding in its idle pose or held still - and its own is asked for (`upgrade`) and takes over when it is in. */
+   *  gliding in its idle pose or held still - and its own is asked for (`upgrade`) and takes over when it is in.
+   *  A walk near the end of its route is slowed by the game's speed scale (`walkScale`, r52_anim 2; the distance is
+   *  to where the route ends, the Preview's "where it is going"). */
   loop(key, group, pace, lead){
     const S=WgScripts;
     if(this.scripted(key)) return;
     const cur=this.own(key);
-    const model=S.modelOfKey(key), exact=this.playRate(model, group, pace, this.stretch(key), {lead}), use=this.standIn(model, group, exact);
+    const A=S.actors && S.actors.get(key), to=A && A._route && A._route.to;
+    let scale=A && +A._speedScale>0? +A._speedScale : 1;
+    if(A && to && A.t){ const p=S.posOf(A.t); scale=this.walkScale(A, Math.hypot(to[0]-p[0], to[1]-p[1]), !!A._running); }
+    const model=S.modelOfKey(key), exact=this.playRate(model, group, pace, this.stretch(key), {lead, scale}), use=this.standIn(model, group, exact);
     if(cur && cur.group.toLowerCase()===group.toLowerCase()){
       // Playing. Its own rate's mesh has come in since: the walk starts over at that rate (one hop in the stride).
       if(cur.speed!==exact && use===exact) this._restart(key, cur, group, exact);
@@ -1263,26 +1275,64 @@ const WgAI={
   },
   /** Whether a locomotion group goes sideways (neither the forward nor the back flag: the game's x 0.75). */
   strafes(group){ return /(left|right)(hh|1h|2c|2w)?$/i.test(String(group||'')) && this.rateKind(group)==='move'; },
-  /** The game's rate for a group (r44_anim.md 1e; r9.md 1, "Animation rate"), `o`:
+  /** The game's rate for a group (r44_anim.md 1e; r9.md 1, "Animation rate"; cs-ghidra/r52_anim.md 2-3), `o`:
    *  - a locomotion group: speed / ref x `scale`, clamped to 0..10, the speed x 0.75 when it goes sideways and x
    *    fWereWolfRunMult for a werewolf's run (`werewolfRun`); 1 when `airborne` or the reference is unknown. `speed`:
-   *    how fast it moves (units a second); `ref`: how fast the group moves the body. The game reads its reference from a
-   *    stored short per direction (walk and run forward, back, left, right; swim; with a weapon drawn one per group, anim
-   *    +0x3aa) whose writer is not found; the Preview measures it from the clip (`playRate`). `scale` is the AI state's
-   *    speed scale (+0x34), whose writer is not read either: 1 unless given;
+   *    how fast it moves (units a second); `ref`: how fast the group moves the body, the game's stored short per
+   *    group (anim +0x3aa): the root's travel across the ground from Loop Start to Loop Stop over that time, truncated
+   *    (r52_anim 1; the Preview's from the clip, `playRate`). `scale` is the AI state's speed scale (+0x34): 1, or
+   *    0.7 to 1.0 for a walk near where it is going (`walkScale`, r52_anim 2);
    *  - a turn: `scale` when the actor's mode byte (+0x228) is 2 (`turnScaled`; its meaning is not read), else 1;
-   *  - a weapon group: its own rate (anim +0x4dc, `weaponRate`), whose writer is not found: 1 unless given;
-   *  - anything else: 1. */
+   *  - a weapon group (crossbow, bow, thrown, one-hand, two-hand, two-wide): the weapon rate (anim +0x4dc,
+   *    `weaponRate`): the readied weapon's Speed, 1 with none (r52_anim 3); 1 unless given;
+   *  - anything else (idles, hand to hand, casting, hits, deaths): 1;
+   *  - a locomotion or weapon group of a dead or paralyzed actor (`stopped`): 0, as the game sets both rates. */
   gameRate(o){
     o=o||{};
     const k=this.rateKind(o.group), sc=+o.scale>0? +o.scale : 1;
     if(k==='turn') return o.turnScaled? sc : 1;
+    if(o.stopped && (k==='move' || k==='weapon')) return 0;
     if(k==='weapon') return +o.weaponRate>0? +o.weaponRate : 1;
     if(k!=='move' || o.airborne || !(+o.ref>0)) return 1;
     let sp=Math.max(0, +o.speed||0);
     if(this.strafes(o.group)) sp*=0.75;
     if(o.werewolfRun) sp*=+this.gs.ai.fWereWolfRunMult||1;
     return Math.min(10, Math.max(0, sp/+o.ref*sc));
+  },
+  /** The weapon rate (anim +0x4dc, r52_anim 3): the Speed of the weapon it has readied (92_wg_combat.js `weapon`),
+   *  1.0 with none; 0 for an actor dead or paralyzed (the game refills a 0 from the weapon at the next swing).
+   *  The weapon groups play at it (`gameRate`); hand to hand and casting at 1. */
+  weaponRate(A){
+    if(!A || A.dead || A.dying || +A.paralyzed>=1) return 0;
+    const C=typeof WgCombat==='object'? WgCombat : null;
+    let w=null;
+    try{ w=C && typeof C.weapon==='function'? C.weapon(A) : null; }catch(_){ w=null; }
+    return w && +w.speed>0? +w.speed : 1;
+  },
+  /** The AI state's speed scale (+0x34) after one step of a walk toward a point `d` units away across the ground
+   *  (`slowMovementNearTarget` 0x53ec70, r52_anim 2), kept on the actor (`_speedScale`, 1 to begin with). Only while
+   *  it walks (`running` clear): a scale under 1 is first put back to 1; then, for 64 < d < 512, (d / 64 + 2) x 0.1
+   *  (halved first when the old scale was above 2), held within 0.7 to 1.0 - 0.7 up to 320 units out, 1.0 at 512.
+   *  Running, or d of 64 or less or 512 or more, leaves it. */
+  walkScale(A, d, running){
+    if(!A) return 1;
+    let sc=+A._speedScale>0? +A._speedScale : 1;
+    if(!running){
+      if(sc<1) sc=1;
+      if(d>64 && d<512){
+        let n=(d/64+2)*0.1;
+        if(sc>2) n*=0.5;
+        sc=Math.max(0.7, Math.min(1, n));
+      }
+    }
+    A._speedScale=sc;
+    return sc;
+  },
+  /** The game's arrival at a point it walks to (`onWalkToTarget` 0x53ed30, r52_anim 2): |dx| + |dy| within
+   *  max(64, speed x frame time x rate). (A creature's distance is less half its bound height, which the Preview
+   *  has not got.) */
+  arrived(dx, dy, speed, dt, rate){
+    return Math.abs(dx)+Math.abs(dy)<=Math.max(64, (+speed||0)*Math.max(0, +dt||0)*(+rate||0));
   },
   /** A follower's rate eased toward its leader's (r44_anim.md 1e): when the leader's is lower, its own within 200 units
    *  is the leader's, from 200 to 600 it rises linearly (x 0.0025 a unit) to its own, past 600 it is its own. */
@@ -1303,8 +1353,9 @@ const WgAI={
     return {rate:own.speed, dist:S.dist(A.t, ai.who)};
   },
   /** How fast a group is played for an actor moving at `pace` (units a second), the game's way (`gameRate`) with the
-   *  clip as its reference: the group's speed across the ground (`anim_groups`' fourth number) as the body is drawn
-   *  (`stretch`) - its feet keep the ground. 1 until the groups are known, or for a group that does not travel. On
+   *  clip as its reference: the group's speed across the ground (`anim_groups`' fourth number: viewcore anim.rs
+   *  `velocity`, the root's XY travel from Loop Start to Loop Stop over that time, as the game measures it, r52_anim
+   *  1), truncated as the game stores it, as the body is drawn (`stretch`) - its feet keep the ground. 1 until the groups are known, or for a group that does not travel. On
    *  the Preview's steps of 0.05 (`rateStep`) unless `o.exact` (an adopted actor's links play any rate): each rate of a
    *  built walk is a mesh of its own, and an exact two decimals meant a town's people - each with its own Speed, and
    *  its race's weight - asked for dozens of them, and waited, or glided, for the last. `o`: `gameRate`'s `scale`,
@@ -1315,7 +1366,8 @@ const WgAI={
     const g=list && list.find(x=>String(x[0]).toLowerCase()===String(group).toLowerCase());
     // The stride is the clip's as the body is drawn: an NPC is stretched along its walk by its race's weight
     // (viewcore npc.rs) and a reference by its scale, and its feet cover that much more ground a cycle.
-    const vel=g && +g[3]*(stretch>0? stretch : 1);
+    // The game stores the clip's speed truncated to a whole number (r52_anim 1).
+    const vel=g && Math.trunc(+g[3])*(stretch>0? stretch : 1);
     const k=this.rateKind(group);
     if(k==='move' && !(vel>1 && pace>0)) return 1;
     let r=this.gameRate({group, speed:pace, ref:vel, scale:o.scale, weaponRate:o.weaponRate, werewolfRun:o.werewolfRun});

@@ -683,6 +683,13 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     {
         out.push(("info", format!("{}->GetLevel: {} is a {}; the unpatched game answers an actor's level only, and a lock's level needs the Morrowind Code Patch (fix 120)", &c[1], c[1].trim_matches('"'), if &kind == b"DOOR" { "door" } else { "container" })));
     }
+    // RaiseRank and LowerRank: the unpatched game changes the rank in the NPC's base record and marks only the
+    // reference changed, and a reference's save carries no rank, so the change is lost when a save is loaded and, until
+    // then, reaches every copy of that NPC (cs-ghidra/r52_followups.md 5). The Code Patch changes these (fix 173, r34.md).
+    if matches!(name, "raiserank" | "lowerrank") {
+        let what = if name == "raiserank" { "RaiseRank" } else { "LowerRank" };
+        out.push(("info", format!("{what}: the unpatched game changes the rank on the NPC's base record, not on this reference, and does not save it: the change is lost when a save is loaded and, until then, applies to every copy of that NPC; the Morrowind Code Patch changes this function (fix 173). PCRaiseRank and PCLowerRank are the player's own and are kept")));
+    }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
         && let Some(axis) = statement_words(code).first().map(|w| w.text.to_lowercase())
@@ -1954,6 +1961,10 @@ mod tests {
         // SetAngle U/V/W.
         assert_eq!(said("SetAngle W 90").len(), 1);
         assert_eq!(said("SetAngle Z 90").len(), 0);
+        // RaiseRank and LowerRank: not saved in the unpatched game (r52_followups.md 5); PCRaiseRank is not.
+        assert_eq!(said("\"fargoth\"->RaiseRank").len(), 1);
+        assert_eq!(said("LowerRank").len(), 1);
+        assert_eq!(said("PCRaiseRank \"Fighters Guild\"").len(), 0);
         // PlayGroup and LoopGroup: the lower body alone in the unpatched game (r37.md 1).
         assert_eq!(said("PlayGroup idle3 1").len(), 1);
         assert_eq!(said("\"fargoth\"->LoopGroup idle4 2").len(), 1);

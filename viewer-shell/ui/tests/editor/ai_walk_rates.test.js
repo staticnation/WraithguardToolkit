@@ -65,6 +65,32 @@ module.exports = async (t) => {
   t.ok(Math.abs(W.gameRate({ group: 'RunForward', speed: 150, ref: 100, werewolfRun: true }) - 2.25) < 1e-9, 'a werewolf\'s run x fWereWolfRunMult (1.5)');
   t.ok(W.followRate(2, 1, 100) === 1 && W.followRate(2, 1, 200) === 1 && Math.abs(W.followRate(2, 1, 400) - 1.5) < 1e-9 && W.followRate(2, 1, 600) === 2 && W.followRate(2, 1, 900) === 2 && W.followRate(1, 2, 100) === 1,
     'a follower: the leader\'s lower rate within 200, linear to its own by 600, its own past it or when the leader is faster: ' + [100, 200, 400, 600].map(d => W.followRate(2, 1, d)));
+  // r52_anim 2-3: the weapon rate is the readied weapon's Speed (1 with none, 0 dead or paralyzed); the walk's speed scale
+  // near where it is going; the arrival test.
+  t.ok(W.gameRate({ group: 'WalkForward', speed: 150, ref: 100, stopped: true }) === 0 && W.gameRate({ group: 'BowAndArrow', weaponRate: 1.5, stopped: true }) === 0
+    && W.gameRate({ group: 'Death1', stopped: true }) === 1 && W.gameRate({ group: 'HandToHand', weaponRate: 1.5 }) === 1 && W.gameRate({ group: 'SpellCast', weaponRate: 1.5 }) === 1,
+    'dead or paralyzed: the move and weapon groups at 0, the rest at 1; hand to hand and casting at 1 whatever the weapon');
+  {
+    const wasC = ctx.WgCombat;
+    ctx.WgCombat = { weapon: A => A.w || null };
+    t.ok(W.weaponRate({ w: { speed: 1.35 } }) === 1.35 && W.weaponRate({}) === 1 && W.weaponRate({ w: { speed: 1.35 }, dead: true }) === 0 && W.weaponRate({ w: { speed: 1.35 }, paralyzed: 1 }) === 0,
+      'weaponRate: the weapon\'s Speed, 1 with none, 0 dead or paralyzed');
+    ctx.WgCombat = wasC;
+  }
+  {
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    const B = {};
+    t.ok(W.walkScale(B, 1000, false) === 1 && near(W.walkScale(B, 448, false), 0.9) && W.walkScale(B, 300, false) === 0.7 && W.walkScale(B, 64, false) === 1,
+      'walkScale: 1 far off, (d / 64 + 2) x 0.1 within 512, at least 0.7; at 64 or under the scale under 1 put back to 1 and left: ' + [448, 300].map(d => W.walkScale({}, d, false)));
+    B._speedScale = 0.7;
+    t.ok(W.walkScale(B, 900, true) === 0.7 && W.walkScale(B, 900, false) === 1 && near(W.walkScale(B, 500, false), (500 / 64 + 2) * 0.1),
+      'running leaves it; walking again, a scale under 1 is put back to 1 first');
+    t.ok(W.arrived(40, 20, 150, 0.1, 1) && !W.arrived(40, 30, 150, 0.1, 1) && W.arrived(60, 30, 1000, 0.1, 1),
+      'arrived: |dx| + |dy| within max(64, speed x dt x rate)');
+  }
+  // The reference speed is stored truncated (r52_anim 1): a clip of 100.9 a second is 100.
+  S._groupsDone.set('m3', [['WalkForward', 0, 1, 100.9]]);
+  t.ok(W.playRate('m3', 'WalkForward', 150, 1, { exact: true }) === 1.5, 'the clip\'s speed truncated: ' + W.playRate('m3', 'WalkForward', 150, 1, { exact: true }));
   S._groupsDone.set('m2', [['WalkForward', 0, 1, 100], ['WalkLeft', 0, 1, 100]]);
   t.ok(W.playRate('m2', 'WalkLeft', 150) === 1.15 && W.playRate('m2', 'WalkForward', 150) === 1.5 && W.playRate('m2', 'WalkLeft', 150, 1, { exact: true }) === 1.125,
     'playRate: a sidestep x 0.75 on the steps of 0.05, or exact: ' + [W.playRate('m2', 'WalkLeft', 150), W.playRate('m2', 'WalkLeft', 150, 1, { exact: true })]);

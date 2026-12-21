@@ -153,6 +153,56 @@ module.exports = async (t) => {
   rolls = [0, 0.5]; cast('rc', B); t.ok(M.afflictions(S, B).length === 2, 'Remove Curse 10, rolled 50: the curse stays');
   rolls = [0, 0.05]; cast('rc', B); t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus', 'rolled 5: the curse off');
 
+  // ---- Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/r52_magic.md): Fight and Flee, the kind tests.
+  spell('calmh', 0, [49, -1, 1, 0, 2, 20, 20]); spell('calmc', 0, [50, -1, 1, 0, 2, 20, 20]); spell('frenzyc', 0, [52, -1, 1, 0, 2, 15, 15]);
+  spell('turn', 0, [101, -1, 1, 0, 2, 30, 30]);
+  B.rates = [0, 50, 10, 0]; R.rates = [0, 40, 20, 0];
+  rolls = [0]; cast('calmh', B);
+  t.ok(B.rates[1] === 30, 'Calm Humanoid 20 on an NPC: Fight 50 - 20 = 30: ' + B.rates[1]);
+  rolls = [0]; cast('calmh', R); rolls = [0]; cast('calmc', B);
+  t.ok(R.rates[1] === 40 && B.rates[1] === 30 && logged.some(l => /Calm Humanoid ends at once on c1|Calm Humanoid ends at once on rat/.test(l)), 'the wrong kind: ends at once, nothing changed');
+  rolls = [0]; cast('frenzyc', R);
+  t.ok(R.rates[1] === 55, 'Frenzy Creature 15 on a creature: Fight 55');
+  S.enemyAdd(B, ta); M.frame(S, 0.1);
+  t.ok(!S.inCombat(B), 'a Calm running: the actor in combat is made to stop');
+  rolls = [0]; cast('turn', R);
+  t.ok(R.rates[2] === 20 && logged.some(l => /creature type is not sent/.test(l)), 'Turn Undead with no creature type: ends at once');
+  R.fight.sheet = Object.assign({}, R.fight.sheet, { type: 2 }); rolls = [0]; cast('turn', R);
+  t.ok(R.rates[2] === 50, 'Turn Undead 30 on an Undead creature: Flee 20 + 30');
+  M.frame(S, 2);
+  t.ok(B.rates[1] === 50 && R.rates[1] === 40 && R.rates[2] === 20, 'all undone at the end: ' + [B.rates[1], R.rates[1], R.rates[2]]);
+
+  // ---- Remove Curse with a duration rolls again every frame (r52_magic.md).
+  M.afflictions(S, B).push(['hex2', 4, false]); spell('rc3', 0, [100, -1, 1, 0, 3, 10, 10]);
+  rolls = [0, 0.5]; cast('rc3', B);
+  t.ok(M.afflictions(S, B).some(a => a[0] === 'hex2'), 'Remove Curse 10 for 3 s, its first roll 50: the curse stays');
+  rolls = [0.99]; M.frame(S, 0.1); rolls = [0.05]; M.frame(S, 0.1);
+  t.ok(!M.afflictions(S, B).some(a => a[0] === 'hex2'), 'a later frame rolls 5: the curse off');
+
+  // ---- Invisibility ends on an attack, a potion and the worn share; Chameleon stays (r52_followups.md 4).
+  rolls = [0]; cast('invis', B); rolls = [0]; cast('cham30', B);
+  B._cb = { swing: { phase: 'wind' } }; M.frame(S, 0.01);
+  t.ok(M.invisible(B), 'winding up a swing: still invisible');
+const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
+  t.ok(!M.invisible(B) && cham0 >= 30 && M.chameleon(B) === cham0 && M.alpha(B) > 0.05, 'swinging down: the Invisibility ends, Chameleon stays: ' + [M.invisible(B), M.chameleon(B), M.alpha(B)]);
+  B._cb = null;
+  S.potionDefs.set('p_water', { value: 1, effects: [] }); B.items.set('p_water', 1);
+  rolls = [0]; cast('invis', B); C.drink(S, B, 'p_water');
+  t.ok(!M.invisible(B), 'drinking a potion ends it');
+  M.add(B, 'invisibility', 1); B._enchDid = [['mg', 'invisibility', 1], ['mg', 'chameleon', 10]];
+  t.ok(M.cancelInvis(S, B, 'test') === 1 && !M.invisible(B) && B._enchDid.length === 1, 'a worn enchantment\'s Invisibility goes too');
+  B._enchDid = null;
+
+  // ---- Lock and Open (r52_followups.md 3) on the Preview's lock levels.
+  const door = { key: 'd1', id: 'door' };
+  t.ok(/no lock/.test(M.lockOpen(S, door, 13, 50)) && !S.locks.has('d1'), 'Open on an object with no lock data: nothing');
+  S.locks.set('d1', 30);
+  M.lockOpen(S, door, 12, 20); t.ok(S.locks.get('d1') === 30, 'Lock 20 on a level 30: never lowered');
+  M.lockOpen(S, door, 13, 20); t.ok(S.locks.get('d1') === 30, 'Open 20 on 30: too weak');
+  M.lockOpen(S, door, 13, 30); t.ok(S.locks.get('d1') === 0, 'Open 30 on 30: at most the magnitude, unlocked');
+  M.lockOpen(S, door, 12, 10); t.ok(S.locks.get('d1') === 10, 'Lock 10 on an unlocked object: locked at 10');
+  S.locks.delete('d1');
+
   // ---- the player's body (r45_magic.md 5): the fall rule, the air, Slow Fall, the player's effects.
   Object.assign(W.st, { acrobatics: 0, fatigue: 100, jump: 0, slowFall: 0, levitate: 0, levOn: false });
   W.gm = Object.assign({}, W.GM, { fFatigueBase: 1, fFatigueMult: 1 });
@@ -164,9 +214,20 @@ module.exports = async (t) => {
   // d = 800 - 300 - 150 = 350; damage = 35 x 0.25 = 8.75; not down (100 > 8.75).
   t.ok(Math.abs(f.damage - 8.75) < 1e-9 && !f.down, 'Acrobatics 100 forgives 150 units: ' + f.damage);
   t.ok(Math.abs(W.speeds().air - 1) < 1e-9 && (W.st.acrobatics = 0, Math.abs(W.speeds().air - 0.5) < 1e-9), 'in the air: all of the move at Acrobatics 100, half at 0');
+  // Slow Fall (r52_magic.md): gravity stays; every frame of a fall the speed is x (1 - magnitude / 200), and no fall hurts.
   const g0 = W.speeds().gravity; W.st.slowFall = 100;
-  t.ok(Math.abs(W.speeds().gravity - g0 / 2) < 1e-9, 'Slow Fall 100: half the gravity');
-  W.st.slowFall = 0;
+  t.ok(W.speeds().gravity === g0 && W.fall(800, false) === null, 'Slow Fall 100: the world\'s gravity, and no fall damage');
+  let air = { vz: -100, z0: 900 }, vel = [100, 0];
+  air.vz = W.fallSpeed(air, vel, 0.1, 500);
+  t.ok(Math.abs(air.vz - (-100 - W.GRAVITY * 0.1) * 0.5) < 1e-9 && vel[0] === 50 && air.z0 === 500, 'a falling frame: (speed + gravity x dt) x 0.5, the move x 0.5, the fall height reset: ' + air.vz);
+  air = { vz: 100 }; air.vz = W.fallSpeed(air, [0, 0], 0.1);
+  t.ok(Math.abs(air.vz - (100 - W.GRAVITY * 0.1)) < 1e-9, 'rising: plain gravity');
+  W.st.slowFall = 300; air = { vz: -10 }; air.vz = W.fallSpeed(air, null, 0.1);
+  t.ok(air.vz > 0, 'past 200 a fall turns upward: ' + air.vz);
+  W.st.slowFall = 0; air = { vz: -4000 }; air.vz = W.fallSpeed(air, null, 0.1);
+  t.ok(air.vz === -W.TERMINAL_FALL, 'without it plain gravity, held at the terminal speed');
+  // The jump's fatigue: fFatigueJumpBase + fFatigueJumpMult x encumbrance / capacity.
+  W.st.encumbrance = 50; t.ok(Math.abs(W.jumpFatigue() - (3 + 10 * 0.5)) < 1e-9, 'a jump at half load costs 8 fatigue'); W.st.encumbrance = 0;
   const j0 = W.speeds().jump;
   spell('leap', 0, [9, -1, 0, 0, 10, 4, 4]); rolls = [0]; C.effects(S, P, P, S.spellDefs.get('leap').effects, 'leap');
   t.ok(W.eff('jump') === 4 && W.speeds().jump > j0 && Math.abs(W.fall(800, false).d - (800 - 300 - 4)) < 1e-9, 'Jump 4 on the player: higher, and 4 units off the fall');

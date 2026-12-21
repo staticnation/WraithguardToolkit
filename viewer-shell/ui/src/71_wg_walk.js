@@ -13,8 +13,9 @@
      [[world+0x5c]+0xc] is unresolved, cs-ghidra/r45_magic.md 5.2: taking it as the gravity is the
      inference OpenMW's (x + 627.2) / 3 agrees with); in the air the move is fJumpMoveBase +
      Acrobatics% of fJumpMoveMult of it, at most all (5.1); a fall past fFallDamageDistanceMin
-     costs health by the exe's fall rule (`fall`, 5.3); Slow Fall takes 0.5 x its magnitude% off
-     gravity; Water Walking stands on the water; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
+     costs health by the exe's fall rule (`fall`, 5.3); a jump costs fFatigueJumpBase + fFatigueJumpMult
+     x the encumbrance in Play's fatigue (`jumped`); Slow Fall scales the whole fall speed by 1 -
+     magnitude / 200 every frame, and no fall hurts while it runs (`fallSpeed`, cs-ghidra/r52_magic.md); Water Walking stands on the water; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
      it scales is an inference: medium confidence, r16.md 5c). The
      stats are sliders (whole numbers, 0-255), a preset, or a save's player (`walk_player_from_save`).
    - It collides with the objects' collision shapes (`collision_bundle`): a mesh's
@@ -46,7 +47,7 @@ const WgWalk={
     ['levitate','Levitate','The effect\'s magnitude (L turns levitation on and off)'],
     ['jump','Jump','The effect\'s magnitude: 64 units of jump a point'],
     ['swiftSwim','Swift Swim','The effect\'s magnitude: a percent faster in water'],
-    ['slowFall','Slow Fall','The effect\'s magnitude: gravity less half of it in percent (200 floats)'],
+    ['slowFall','Slow Fall','The effect\'s magnitude: the fall speed x (1 - magnitude / 200) every frame, and no fall damage (past 200 the body bobs)'],
     ['waterWalking','Water Walking','The effect (1 on, 0 off): the body stands on the water']],
   PRESETS:{
     fresh:{label:'A new character', speed:40, athletics:5, acrobatics:5},
@@ -64,7 +65,9 @@ const WgWalk={
       fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5,
       // The air and the fall (cs-ghidra/r45_magic.md 5.1, 5.3), the exe's own defaults.
       fJumpMoveBase:0.5, fJumpMoveMult:0.5, fFallDamageDistanceMin:300, fFallDistanceBase:0, fFallDistanceMult:0.1,
-      fFallAcroBase:0.25, fFallAcroMult:0.01},
+      fFallAcroBase:0.25, fFallAcroMult:0.01,
+      // The jump's fatigue (cs-ghidra/r52_magic.md "The jump's cost and skill use"), the exe's own defaults.
+      fFatigueJumpBase:3, fFatigueJumpMult:10},
   GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/r26.md 8); 64 units to the meter
   TERMINAL_FALL:4005.5,   // units/s: the game clamps fall velocity z here (physics settings +0x18; cs-ghidra/r28.md 3), reached after 6.39 s
   BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
@@ -127,8 +130,16 @@ const WgWalk={
   /** How a jump's launch speed `vz` splits (the exe, FUN_00541ca0, r16.md 5a; medium confidence on
    *  the split): a standing jump goes straight up; one while walking or running goes 0.707 up and
    *  0.707 forward along the move direction. Returns {up, fwd}, both in the units of `vz`. The
-   *  walking camera (06_gl.js `_walkStep`) uses it, adding `fwd` to its horizontal velocity. */
-  launch(vz, moving){ const k=moving? Math.SQRT1_2 : 1; return {up:vz*k, fwd:moving? vz*Math.SQRT1_2 : 0}; },
+   *  walking camera (06_gl.js `_walkStep`) uses it, adding `fwd` to its horizontal velocity, at the moment of the
+   *  jump: the jump's fatigue is taken then (`jumped`). */
+  launch(vz, moving){ this.jumped(); const k=moving? Math.SQRT1_2 : 1; return {up:vz*k, fwd:moving? vz*Math.SQRT1_2 : 0}; },
+  /** A jump's fatigue (`fatigueUseJump`, cs-ghidra/r52_magic.md "The jump's cost and skill use"): fFatigueJumpBase +
+   *  fFatigueJumpMult x encumbrance / capacity (the Encumbrance slider is that ratio in percent). */
+  jumpFatigue(){ return this.g('fFatigueJumpBase')+this.g('fFatigueJumpMult')*Math.max(0, +this.st.encumbrance||0)/100; },
+  /** The body jumped: Play takes the cost off the player's fatigue bar (95_wg_play.js `jumped`). Outside Play the
+   *  Fatigue slider is a percent with no bar to take it from, so it stays. The game also exercises Acrobatics (its jump
+   *  use) once airborne; the Preview keeps no skill uses yet. */
+  jumped(){ if(typeof WgPlay==='object' && WgPlay.on && WgPlay.jumped) WgPlay.jumped(this.jumpFatigue()); },
 
   /** OpenMW's speeds for the body as it stands (units a second), and its jump. */
   speeds(){
@@ -136,9 +147,8 @@ const WgWalk={
     const s=this.st, g=k=>this.g(k);
     const enc=Math.max(0, +s.encumbrance||0)/100, fat=Math.max(0, Math.min(100, +s.fatigue))/100;
     const speed=+s.speed||0, ath=+s.athletics||0, acro=+s.acrobatics||0;
-    // Slow Fall (r45_magic.md 2, row 11): each frame's fall speed gain x (1 - 0.5 x magnitude / 100); past 200 the
-    // Preview holds it at 0 (the game's sign past that was not traced).
-    const gravity=this.GRAVITY*Math.max(0, 1-0.005*this.eff('slowFall'));
+    // The world's gravity: Slow Fall does not weaken it, it scales the fall speed itself (`fallSpeed`).
+    const gravity=this.GRAVITY;
     // In the air the move is scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100) (r45_magic.md 5.1).
     const air=Math.min(1, g('fJumpMoveBase')+g('fJumpMoveMult')*acro/100);
     if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
@@ -155,11 +165,29 @@ const WgWalk={
     x+=this.eff('jump')*64;
     x*=g('fJumpEncumbranceBase')+g('fJumpEncumbranceMultiplier')*(1-enc);
     x*=this.fatigueTerm();
-    // (v - G) / 3, G = -627.2 (see the head of this file): the world's own gravity, not Slow Fall's.
+    // (v - G) / 3, G = -627.2 (see the head of this file): the world's own gravity.
     const jumpWalk=(x+this.GRAVITY)/3;
     x=(x*g('fJumpRunMultiplier')+this.GRAVITY)/3;   // running (the game's default stance)
     return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity, air, terminal:this.TERMINAL_FALL,
       swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
+  },
+
+  /** One frame in the air (06_gl.js `_walkStep`): the vertical speed `w.vz` (units a second, up) after `dt` seconds.
+   *  Plain gravity, held at the terminal fall speed. Under Slow Fall (cs-ghidra/r52_magic.md "Slow Fall") every frame of
+   *  a fall (`vz` below 0) takes speed = (speed - gravity x dt) x k, k = 1 - magnitude / 200, and no other gravity; the
+   *  horizontal velocity `vel` is x k too while in the air, and the fall height is reset (`w.z0` to `feet`), so no fall
+   *  hurts. So it is a top fall speed that depends on the frame time; at 200 the body creeps down at a frame's gravity,
+   *  and past it k is negative: a fall turns upward, gravity brakes it, and it bobs (the arithmetic as the game has it). */
+  fallSpeed(w, vel, dt, feet){
+    const G=this.GRAVITY, term=this.TERMINAL_FALL, m=this.eff('slowFall');
+    let vz=+w.vz||0;
+    if(m>0){
+      const k=1-m/200;
+      if(vel){ vel[0]*=k; vel[1]*=k; }
+      if(feet!=null) w.z0=feet;
+      vz=vz<0? (vz-G*dt)*k : vz-G*dt;
+    }else vz-=G*dt;
+    return Math.max(vz, -term);
   },
 
   /** fatigueTerm: max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
@@ -168,9 +196,10 @@ const WgWalk={
    *  body left the ground, not the top of a jump; none into water. Past fFallDamageDistanceMin (300): d = fall - 300 -
    *  1.5 x Acrobatics - Jump, at least 0; damage = (fFallDistanceBase + fFallDistanceMult x d) x (fFallAcroBase +
    *  fFallAcroMult x (100 - Acrobatics)); health lost = damage x (1 - 0.25 x fatigueTerm) when damage is above 0; knocked
-   *  down when Acrobatics x fatigueTerm is under the damage. Null for a fall that does nothing. */
+   *  down when Acrobatics x fatigueTerm is under the damage. Null for a fall that does nothing, and under Slow Fall. */
   fall(fall, wet){
     if(wet || !(fall>this.g('fFallDamageDistanceMin'))) return null;
+    if(this.eff('slowFall')>0) return null;   // Slow Fall resets the fall height every frame (r52_magic.md)
     const A=+this.st.acrobatics||0, ft=this.fatigueTerm();
     const d=Math.max(0, fall-this.g('fFallDamageDistanceMin')-1.5*A-this.eff('jump'));
     const dmg=(this.g('fFallDistanceBase')+this.g('fFallDistanceMult')*d)*(this.g('fFallAcroBase')+this.g('fFallAcroMult')*(100-A));
@@ -387,7 +416,8 @@ const WgWalk={
     this.play(id, o.sneak? 0.5 : 1);
   },
   /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water; `fall`, how far below where it left the
-   *  ground it landed: the fall's cost (`fall`) said and kept for the panel. */
+   *  ground it landed: the fall's cost (`fall`) said and kept for the panel. The game also exercises Acrobatics (its fall
+   *  use) on a landing past fFallDamageDistanceMin (r52_magic.md); the Preview keeps no skill uses yet. */
   land(speed, wet, fall){
     if(speed>150) this.play(wet? 'DefaultLandWater' : 'DefaultLand', Math.min(1, speed/600));
     const f=this.fall(fall, wet); if(!f) return;

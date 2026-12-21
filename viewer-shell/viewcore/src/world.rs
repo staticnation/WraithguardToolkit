@@ -906,6 +906,9 @@ pub struct FightDef {
     pub combat: i32,
     pub attacks: [[i32; 2]; 3],
     pub weapon_shield: bool,
+    /// A creature's type from its NPDT (0 Creature, 1 Daedra, 2 Undead, 3 Humanoid); -1 for an NPC. Turn Undead takes
+    /// type 2 only (cs-ghidra/r52_magic.md).
+    pub kind: i32,
 }
 
 /// [`FightDef`] from an NPC's long NPDT (level, the attributes as bytes, the skills) or a creature's NPDT (type, level,
@@ -927,7 +930,7 @@ fn actor_fight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<FightDef>)> 
                 }
                 let mut skills = [0u8; 27];
                 skills.copy_from_slice(&d[10..37]);
-                f = Some(FightDef { attrs, skills: Some(skills), ..Default::default() });
+                f = Some(FightDef { attrs, skills: Some(skills), kind: -1, ..Default::default() });
             }
             b"NPDT" if &tag == b"CREA" && d.len() >= 92 => {
                 let mut attrs = [0i32; 8];
@@ -935,7 +938,7 @@ fn actor_fight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<FightDef>)> 
                     *a = i32le(d, 8 + 4 * i);
                 }
                 let attacks = [[i32le(d, 68), i32le(d, 72)], [i32le(d, 76), i32le(d, 80)], [i32le(d, 84), i32le(d, 88)]];
-                f = Some(FightDef { creature: true, attrs, combat: i32le(d, 56), attacks, ..Default::default() });
+                f = Some(FightDef { creature: true, attrs, combat: i32le(d, 56), attacks, kind: i32le(d, 0), ..Default::default() });
             }
             _ => {}
         }

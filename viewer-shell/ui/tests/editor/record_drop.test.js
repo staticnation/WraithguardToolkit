@@ -1,6 +1,7 @@
 /* A record dragged from the Object Window onto an edit dialog's list (src/50_wg_editor_record.js `dropList`,
    `listTakes`, `dropOnList`; src/51_wg_editor_ui.js `fieldAt`, `dragMove`): the lists the Construction Set
-   takes drops on (cs-ghidra/r42_cs.md 1, drag) and its kind rules. */
+   takes drops on (cs-ghidra/r42_cs.md 1, drag) and its kind rules; a leveled list's level, self test and
+   sort (r52_cs.md 1). */
 'use strict';
 const { page, EDITOR } = require('./harness');
 
@@ -42,8 +43,15 @@ module.exports = async (t) => {
     ['LEVC', 'creatures', [], { tag: 'LEVC', id: 'l_rats' }, [['l_rats', 1]]],
     ['LEVC', 'creatures', [], { tag: 'NPC_', id: 'guard' }, [['guard', 1]]],
     ['LEVC', 'creatures', [], { tag: 'WEAP', id: 'sword' }, null],
-    ['LEVI', 'items', [['a', 2]], { tag: 'WEAP', id: 'sword' }, [['a', 2], ['sword', 1]]],
+    ['LEVC', 'creatures', [['rat', 1], ['ogrim', 12]], { tag: 'CREA', id: 'x' }, [['rat', 1], ['ogrim', 12], ['x', 12]]],
+    ['LEVI', 'items', [['a', 2]], { tag: 'WEAP', id: 'sword' }, [['a', 2], ['sword', 2]]],
+    ['LEVI', 'items', [], { tag: 'WEAP', id: 'sword' }, [['sword', 1]]],
+    ['LEVI', 'items', [['b', 5], ['a', 2]], { tag: 'LIGH', id: 'torch' }, [['a', 2], ['torch', 2], ['b', 5]]],
+    ['LEVI', 'items', [], { tag: 'LEVI', id: 'l_other' }, [['l_other', 1]]],
+    ['LEVI', 'items', [], { tag: 'LEVI', id: 'X' }, null],
     ['LEVI', 'items', [], { tag: 'CREA', id: 'rat' }, null],
+    ['LEVI', 'items', [], { tag: 'STAT', id: 'rock' }, null],
+    ['LEVI', 'items', [], { tag: 'ENCH', id: 'e' }, null],
     ['CONT', 'inventory', [[3, 'gold_001']], { tag: 'MISC', id: 'cup' }, [[3, 'gold_001'], [1, 'cup']]],
     ['NPC_', 'inventory', [], { tag: 'LEVI', id: 'l_loot' }, [[1, 'l_loot']]],
     ['CREA', 'inventory', [], { tag: 'SPEL', id: 'fire' }, null],
@@ -63,6 +71,28 @@ module.exports = async (t) => {
       t.ok(sets().length === n && toasts.length > k, `${tag} ${path} ${rec.tag}: refused, and said`);
     }
   }
+
+  // A leveled list's level edited: refused below 1, else the list sorted by level (equal levels keep their order).
+  {
+    const el = table('LEVI', F('items', [['a', 1], ['b', 3], ['c', 3]]));
+    const box = el.parentElement;
+    E.wireLists(box);
+    const lv = el.querySelectorAll('input[data-c="1"]');
+    let n = sets().length;
+    lv[0].value = '0'; lv[0].onchange();
+    await p.wait(0);
+    t.ok(sets().length === n && lv[0].value === '1', 'a level of 0 is refused and the old one put back');
+    lv[0].value = '4'; lv[0].onchange();
+    await p.wait(0);
+    const s = sets();
+    t.ok(s.length === n + 1 && JSON.stringify(s[s.length - 1].value) === JSON.stringify([['b', 3], ['c', 3], ['a', 4]]), 'a level edited: sorted, stable: ' + JSON.stringify(s[s.length - 1].value));
+    n = sets().length;
+    lv[0].value = '1';
+    box.querySelector('[data-ladd]').onclick();
+    await p.wait(0);
+    t.ok(sets().length === n + 1 && JSON.stringify(sets()[n].value.slice(-1)) === JSON.stringify([['c', 3]]), 'Add: the last entry again, at its level');
+  }
+  t.ok(E.csRange('LEVC', 'chance_none', 'int:u8') + '' === '0,100' && E.csHolds('LEVI', 'chance_none'), 'Chance None held to 0..100');
 
   // The pointer over a list finds it; the drag sign follows the rules.
   const el = table('LEVC', F('creatures', [['rat', 1]]));

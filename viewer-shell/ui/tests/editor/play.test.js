@@ -37,6 +37,14 @@ module.exports = async (t) => {
   t.ok(P.running({}) === false && P.running({ run: true }) === true && P.running({ alwaysRun: true }) === true && P.running({ run: true, alwaysRun: true }) === false, 'walk, Run, Always Run');
   P._held = {}; t.ok(P.walking() === true, 'the game walks by default');
 
+  // ---- the third-person camera (r52_followups.md 6): 180 behind, pulled in by the hit's fraction (at least 0.1) less 3.
+  const back = [1, 0, 0];
+  t.ok(P.cameraDist([0, 0, 100], back, null, null) === 180, 'nothing in the way: 180');
+  t.ok(P.cameraDist([0, 0, 100], back, () => ({ t: 90 }), null) === 87, 'a wall at 90: 90 less 3');
+  t.ok(Math.abs(P.cameraDist([0, 0, 100], back, () => ({ t: 5 }), null) - 15) < 1e-9, 'a wall at 5: at least 0.1 of it (18), less 3');
+  const hill = x => (x > 120 ? 200 : 0);
+  t.ok(Math.abs(P.cameraDist([0, 0, 100], back, null, hill) - 117) < 0.5, 'the land in the way outdoors: ' + P.cameraDist([0, 0, 100], back, null, hill));
+
   // ---- doors.
   const inDoor = P.doorPlan({ cell: 'Balmora, Council Club', pos: [1, 2, 3], rot: [0, 0, 1.5] });
   t.ok(inDoor.kind === 'int' && inDoor.cell === 'int:Balmora, Council Club' && J(inDoor.pos) === '[1,2,3]' && inDoor.rot === 1.5, 'into an interior');
@@ -110,10 +118,16 @@ module.exports = async (t) => {
   t.ok(A && A.hp === 50 && A.mp === 60 && A.fp === 200 && J(A.max) === '[50,60,200]', 'the player has vitals: ' + J(A && A.max));
   t.ok(J(nav) === '["walk"]' && typeof R.playKeys === 'function' && R.playRules === P, 'walking, with the game\'s keys and rules');
   t.ok(R.thirdDist > 0 && R.cam.tx === 50 && R.cam.ty === 60 && R.cam.tz === 124, 'third person about the head at the spot: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
+  t.ok(R.thirdDist === 180 && R.cam.dist === 180 && typeof R.fovY === 'function', 'the game\'s 180 units behind, and its FOV');
+  // A jump (r52_magic.md): 3 + 10 x the load off the fatigue bar, and the body's Fatigue percent follows.
+  w.WgWalk = { st: { encumbrance: 0, fatigue: 100 } };
+  P.jumped(3 + 10 * 0.2);
+  t.ok(A.fp === 195 && w.WgWalk.st.fatigue === 97.5, 'a jump at a fifth of the load: 5 fatigue: ' + [A.fp, w.WgWalk.st.fatigue]);
+  delete w.WgWalk;
   t.ok(d.querySelector('#wgPlayHud .bars').children.length === 3 && !d.getElementById('wgPlayHud').hidden && d.getElementById('wgPlayCard').hidden, 'three bars, the form put away');
   w.WgScripts.state.globals.set('chargenstate', -1); w.WgScripts.state.journal.set('a1_1_findspymaster', 10);
   P.leave();
-  t.ok(R.playKeys === null && R.playRules === null && !(R.thirdDist > 0), 'left: the body is the Preview\'s again');
+  t.ok(R.playKeys === null && R.playRules === null && !(R.thirdDist > 0) && !Object.prototype.hasOwnProperty.call(R, 'fovY'), 'left: the body and the FOV are the Preview\'s again');
   w.WgScripts.state.globals.clear(); w.WgScripts.state.journal.clear();
   await P.enter();
   t.ok(w.WgScripts.state.globals.get('chargenstate') === -1 && w.WgScripts.state.journal.get('a1_1_findspymaster') === 10, 'globals and journal are kept');

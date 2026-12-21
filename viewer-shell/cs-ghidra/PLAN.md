@@ -85,6 +85,8 @@ Ranked by how much code or doc rests on the answer. Rows 1-4 settle a DECISIONS.
     - Anchors: `r41_cs.md` 2, MWSE's IDA database (0x547bb0 `setFlag_bit11`, enum value 0x800 `RecordFlags_Disabled`; not yet in `r47_mwse_ida.md`), `r13.md` (the readers clear
       the flag first). Changes: `ui/src/17_cell.js` `hideStartsDisabled`, `ui/src/02_body.html` `#p_startdis`'s
       default, `editcore/src/verify.rs` `save_flag`'s wording. Effort: small.
+    - Still open (2026-12-21): the r52 changes left these three places as they were; they change only once both checks
+      are read.
 
 ## 2. Code that copies the CS or the game with no note behind it
 

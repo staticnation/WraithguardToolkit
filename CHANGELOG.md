@@ -26,8 +26,36 @@
   Morrowind.ini. Each swing's Attack line takes `iVoiceAttackOdds`. The lip sync level is worked out per MP3 frame; the
   head does not move its mouth yet.
 
-- **Play mode: the program's side of the game's videos** (`cellviewer/commands/video.rs`, `wg-bink`; the player in the
-  page is still to come, so nothing plays yet). Commands list the install's `Video/*.bik` through the data folders, read
+- **Calm, Frenzy, Demoralize, Rally and Turn Undead in the Preview's fights** (`93_wg_magic.js` `MIND`, `mindTakes`;
+  `cs-ghidra/r52_magic.md`). Fight or Flee goes down or up by the magnitude after Resist Magicka and comes back at
+  expiry; a Humanoid effect ends at once on a creature and a Creature effect on anything else; a Calm stops its actor's
+  fight every frame it runs; Turn Undead takes Undead creatures only (the scene tables now send a creature's type,
+  `actor_fight`'s 19th column, `viewcore` `FightDef::kind`). Tests: `magic.test.js`.
+- **Invisibility ends on the actor's own actions** (`93_wg_magic.js` `cancelInvis`, `frame`; `92_wg_combat.js` `drink`;
+  `73_wg_scripts.js`; `cs-ghidra/r52_followups.md` 4). A swing past its release, a cast, a potion, an AiActivate
+  activation and the player's Ctrl+click activation end every Invisibility, a worn enchantment's too; Chameleon stays.
+  Tests: `magic.test.js`.
+- **Lock and Open from a script's Cast at an object** (`93_wg_magic.js` `lockOpen`, `castAtObject`;
+  `cs-ghidra/r52_followups.md` 3). Lock locks at the magnitude and never lowers a level; Open unlocks a lock of at most
+  the magnitude, needs a lock to be there and leaves a trap alone. Only the levels scripts set: the Preview has no
+  record lock levels, traps or owners yet. Tests: `magic.test.js`.
+- **A jump costs fatigue in Play** (`71_wg_walk.js` `jumpFatigue`, `jumped`; `95_wg_play.js`; `cs-ghidra/r52_magic.md`).
+  fFatigueJumpBase + fFatigueJumpMult x the load comes off the fatigue bar, and the body's jump height follows the bar.
+  Outside Play the Fatigue slider has no maximum, so nothing is taken. Tests: `magic.test.js`, `play.test.js`.
+- **Script Edit: RaiseRank and LowerRank are not saved by the unpatched game** (`editcore` `mwscript/check.rs`;
+  `cs-ghidra/r52_followups.md` 5). An info on the line: the rank changes on the NPC's base record, so it reaches every
+  copy of that NPC and is lost when a save is loaded; the Code Patch changes the function (fix 173).
+
+- **Play mode: the game's videos play** (`96_wg_video.js`, `cs-ghidra/r50_play_research.md` 1). A video fills the whole
+  window at its own rate with its own sound, and the world stands while it plays: scripts, AI, walking, the clock and the
+  game's sound (paused, then given back). Esc skips only when the caller allows it, and a video asked for while one
+  plays follows it. Play opens with the company and Morrowind logos (once a run, the title track under the second), and
+  Start plays the intro after the cell loads when Morrowind.ini's `[PreLoad]` names a first cell, as a new game does
+  (starting from a save plays none, as loading one does not).
+  Scripts' `PlayBink "file" 0/1` plays the file and the script goes on from the next statement when it ends. The start
+  form lists the install's videos with a Play button each, and has a switch for the logos and the intro.
+- **Play mode: the program's side of the game's videos** (`cellviewer/commands/video.rs`, `wg-bink`; the page's player
+  is the entry above). Commands list the install's `Video/*.bik` through the data folders, read
   from Morrowind.ini the logo and intro names and whether `[PreLoad]` has a first cell (without one the game plays no
   intro), and hand over a video's frames (RGBA) and first sound track a few at a time. The decoder is built optimized
   in development builds too.
@@ -68,6 +96,61 @@
   in the game: they end every arrest and the fights with the player's side, and the guard's own result script clears the
   bounty with `SetPCCrimeLevel 0`. The Preview used to clear the bounty in PayFine. Stolen goods are not tracked, so
   PayFine confiscates nothing yet.
+
+- **An NPC's worn constant enchantments are on from load** (`73_wg_scripts.js` `actorOf`, `combatEnd`;
+  `92_wg_combat.js` `resist`, `enchApply`; `cs-ghidra/r52_followups.md` 1). They come off when its fight ends (never the
+  player's) and go back on at its next fight, as the game equips them; before, they were on only while it fought.
+  Tests: `resist.test.js`.
+- **StopCombat follows the game's groups** (`73_wg_scripts.js` `stopcombat`; `cs-ghidra/r52_followups.md` 2). It does
+  nothing unless the script's actor is fighting, then ends the fight of each fighting member of its group and of its
+  target's group (the player counts in its own group).
+- **Remove Curse rolls every frame it runs** (`93_wg_magic.js`; `cs-ghidra/r52_magic.md`): magnitude + 1 in 100 for each
+  curse, each frame. Tests: `magic.test.js`.
+- **Weapon attacks play at the weapon's Speed** (`92_wg_combat.js` `swingStart`, `swingStep`, `anim`; `77_wg_ai.js`
+  `gameRate`, `weaponRate`; `cs-ghidra/r52_anim.md` 3). The crossbow, bow, thrown, one-hand, two-hand and two-wide groups
+  play at the readied weapon's Speed (hand to hand and casting at 1; 0 for a dead or paralyzed actor), and the swing's
+  key times run at that rate, so a fast blade reaches Max Attack and its hit sooner. The draw still plays at 1. Tests:
+  `combat.test.js`.
+- **Head tracking eases the game's way** (`77_wg_ai.js` `headEase`, `headTarget`, `headFrame`; `cs-ghidra/r52_anim.md` 5,
+  `r52_followups.md` 7). A head moves 3 a second of the way to its target, snaps within 0.01, eases back to rest with
+  nothing to look at, holds while a menu is up, and turns by the clamped sines (0.6, 0.8) taken as radians, in place of
+  the 0.2 s ease. Tests: `ai_headtrack`, `ai_headframe`.
+- **A walking actor slows its stride near where it is going** (`77_wg_ai.js` `walkScale`, `loop`, `playRate`;
+  `cs-ghidra/r52_anim.md` 1-2). Within 512 units of its route's end a walker's legs play at 0.7 to 1.0 of their rate, the
+  game's speed scale; a clip's reference speed is truncated to a whole number as the game stores it. Whether the body's
+  own step slows too is not read, so it keeps its pace. Tests: `ai_walk_rates`.
+- **SkipAnim holds one frame per call** (`73_wg_scripts.js` `skipanim`; `cs-ghidra/r52_anim.md` 6): two calls in one
+  frame hold it once, and a script keeps a pose by calling it every frame. Tests: `scripts_r43`.
+- **Play's third-person camera follows the game** (`95_wg_play.js`; `cs-ghidra/r52_followups.md` 6). It stands 180 units
+  behind the head with no zoom (it was 150), objects and the land pull it in (the hit's fraction of the offset, at least
+  0.1, less 3 units), and the field of view is 75 degrees across while Play holds the camera. Going back to first person
+  no longer moves the body to where the camera stood. Tests: `play.test.js`.
+- **Slow Fall works as the game's does** (`71_wg_walk.js` `fallSpeed`, `fall`; `06_gl.js` `_walkStep`;
+  `cs-ghidra/r52_magic.md`). Each frame of a fall the fall speed is scaled by 1 - magnitude/200 in place of weaker gravity,
+  the sideways speed in the air too, and no fall hurts while it runs; above 200 the body bobs, as the game's arithmetic
+  does. Tests: `magic.test.js`; the walk goldens for the slider's tip.
+- **The Preview's moons follow the game's phases and fades** (`25_sky.js`; `cs-ghidra/r52_sky.md` 1-2). The phase textures
+  go in the game's order (one_wan, new, one_wax, half_wax, three_wax, full, three_wan, half_wan), a moon changes phase
+  only once the day has changed and it is hidden, its rise and set follow the game's arc times, its disc fades by the
+  least of the hour, angle and glare fades (not their product), its shadow ramps from Fade End Angle less Early Fade
+  Angle, and the day count starts from the DaysPassed global, or 1. Tests: `sky_weather_r43`.
+- **Thunder, wind and storms use the game's arithmetic** (`25_sky.js`, `44_wg_precip.js`, `63_wg_sound.js`, `06_gl.js`;
+  `cs-ghidra/r52_sky.md` 3-6, 9). A strike adds (n - i)/n to the sun and fog colors by which of the n thunder sounds plays
+  (that sound now plays), and no longer lights the ambient; the wind wanders frame to frame toward +Y and the rain leans
+  with it; with no INI value, weathers change at the game's defaults (Transition Delta .030 to .040, not .015), Precip
+  Gravity is 300 and the blizzard shows from its Storm Threshold (.5), faded in and turned 270 degrees. Tests:
+  `sky_weather_r43`.
+- **Leveled lists take, level and sort entries as the Construction Set does** (`50_wg_editor_record.js`;
+  `cs-ghidra/r52_cs.md` 1). A Leveled Item list takes other leveled item lists (not itself) and refuses actors, leveled
+  creature lists, body parts, statics, activators, doors, containers, spells and enchantments; a Leveled Creature list
+  takes NPCs, creatures and leveled creature lists. A dropped or added entry gets the level of the list's last entry (1
+  in an empty list) in place of 1, the list stays sorted by level, a level under 1 is refused and Chance None is held to
+  0..100 as it is typed. Tests: `record_drop`, the LEVC and LEVI form goldens.
+- **A mesh dropped on the Object Window becomes the new record's model** (`50_wg_editor_objects.js` `dropFiles`,
+  `fileDropModel`; `cs-ghidra/r52_cs.md` 2). The model is the path after `Data Files\Meshes\` (folders and extension
+  kept), refused at 32 characters or more; as in the CS, a file outside `Data Files\Meshes\` or a path with no dot makes
+  nothing (before, any file made a blank record). Tests: `file_drop`.
+
 - **A guard that reaches the player attacks, as the game does when the arrest dialogue is dismissed** (Static,
   2026-12-21; `73_wg_scripts.js`, `cs-ghidra/r48_guards.md`). The Preview's guard used to stand there waiting. Until Play
   has a dialogue window the dialogue counts as dismissed without a choice; the Scripts panel's **Resist arrest** acts on

@@ -206,7 +206,9 @@ module.exports = async (t) => {
   C.anim(S, A);
   const up = sets[sets.length - 1][0][1];
   t.ok(up.group === 'WeaponOneHand' && up.from === 1 && up.to === 1.4 && up.hold && sets[sets.length - 1][0][0].group === 'Idle1h', 'winding up a chop: torso and arms from Chop Start to Max Attack, held; the legs stand: ' + JSON.stringify(up));
-  t.ok(Math.abs(A._cb.swing.hold - Math.min(0.4 * 1.35, 0.4)) < 1e-9, 'held until s x the speed (0.54) or Max Attack (0.4): ' + A._cb.swing.hold);
+  // The weapon group plays at the weapon's Speed (r52_anim.md 3), so Max Attack's 0.4 of clip comes after 0.4 / 1.35 s.
+  t.ok(Math.abs(A._cb.swing.hold - Math.min(0.4 * 1.35, 0.4 / 1.35)) < 1e-9, 'held until s x the speed (0.54) or Max Attack (0.4 of clip at 1.35): ' + A._cb.swing.hold);
+  t.ok(up.speed === 1.35 && A._cb.swing.rate === 1.35, 'the chop plays at the sword\'s Speed: ' + up.speed);
   A._cb.swing = null; A._reactUntil = 0;
   t.ok(C.react(S, A, 'Hit3') && A._reactUntil > 5 && sets[sets.length - 1][1].startsWith('react:Hit3'), 'a hit plays on the whole body');
   const n0 = sets.length; C.anim(S, A); t.ok(sets.length === n0, 'and the stance waits for it to end');

@@ -8,16 +8,19 @@
      around the eye `Rain Diameter` across and from `Rain Height Min` to `Max` above it,
      falling at `Precip Gravity`, as many as floor((w - Rain Threshold) x Max Raindrops /
      (1 - Threshold)) for the weather's weight w, coming in at (wanted - active) x dt / Rain
-     Entrance Speed a second, and leaning with the wind (Wind Speed x 8, capped at 70, a tilt
-     of atan(wind x 0.02)). Each a thin vertical streak with the game's raindrop texture
-     (`tx_raindrop_01.dds`). The wind's direction for rain is not in the notes: it keeps
-     one fixed way.
+     Entrance Speed a second, and leaning with the blended wind (25_sky.js `windNow`: Wind
+     Speed x 8, capped at 70, with the game's per-frame walk; a tilt of atan(wind x 0.02)),
+     which blows toward +Y (cs-ghidra/r52_sky.md 3). The game tilts the rain about X; the drops
+     here fall downwind. Each a thin vertical streak with the game's raindrop texture
+     (`tx_raindrop_01.dds`).
    - Snow, Blizzard, Ashstorm and Blight: the game's own particle meshes for them
      (`snow.nif`, `blizzard.nif`, `ashcloud.nif`, `blightcloud.nif`), run by the particle
      systems (28_particles.js) and carried along with the eye. An ash or blight storm's is
      turned to blow away from Red Mountain, as the game turns it (0x44ddb0, 0x44efb0), and
      shows from its Storm Threshold with alpha (w - T) / (1 - T) (25_sky.js `stormAlpha`).
-     Snow's and Blizzard's own updates are not read yet.
+     The blizzard's node likewise, from its Storm Threshold, turned a fixed 270 degrees about
+     the vertical (0x451380, r52_sky 9). Snow is still the mesh's own systems: the game spawns
+     its own flakes by Max Snowflakes and Snow Threshold (r52_sky 8), not done here.
 
    Outdoors only (and in rooms that behave as outdoors), not seen from under the water,
    and with the Particles switch: these are particles like the rest.
@@ -26,8 +29,6 @@
    (No backticks inside the shader strings: template literals.)
    ===================================================================================== */
 
-/** The direction a rain's wind leans it (its size is the record's, 25_sky.js `rainParams`). */
-const RAIN_WIND_DIR=[0.914, 0.406];
 const WX_MESH={Snow:'snow.nif', Blizzard:'blizzard.nif', Ashstorm:'ashcloud.nif', Blight:'blightcloud.nif'};
 /** Where the storms blow from: Red Mountain, in world units (OpenMW's storm direction is
  *  from the mountain to the player). */
@@ -70,7 +71,7 @@ Object.assign(Renderer.prototype,{
     for(const [w, k] of Sky.mix()) if(WX_MESH[w] && k>0 && (!best || k>best.k)) best={w, k};
     if(best){
       const alpha=Sky.stormAlpha(best.w);
-      if(alpha>0) return {kind:'mesh', mesh:WX_MESH[best.w], storm:best.w==='Ashstorm'||best.w==='Blight', alpha};
+      if(alpha>0) return {kind:'mesh', mesh:WX_MESH[best.w], storm:best.w==='Ashstorm'||best.w==='Blight', blizzard:best.w==='Blizzard', alpha};
     }
     return null;
   },
@@ -151,9 +152,9 @@ Object.assign(Renderer.prototype,{
     if(side<=0){
       const dt=R.last==null? 0 : Math.min(0.1, Math.max(0, now-R.last));
       R.last=now;
-      // The record's wind, as a slope: tan(atan(wind x 0.02)).
-      const sl=Math.tan(want.tilt||0);
-      R.wind=[RAIN_WIND_DIR[0]*sl, RAIN_WIND_DIR[1]*sl];
+      // The blended wind, as a slope along its way: tan(atan(wind x 0.02)).
+      const sl=Math.tan(want.tilt||0), wd=want.windDir||[0, 1];
+      R.wind=[wd[0]*sl, wd[1]*sl];
       this._rainStep(R, want, eye, dt);
     }
     if(!R.p) return;
@@ -226,7 +227,7 @@ Object.assign(Renderer.prototype,{
             const e=this._wxEye||[0,0,0];
             const dx=e[0]-RED_MOUNTAIN[0], dy=e[1]-RED_MOUNTAIN[1], L=Math.hypot(dx,dy)||1;
             const th=Math.atan2(-dx/L, dy/L); c=Math.cos(th); s=Math.sin(th);
-          }
+          } else if(again.blizzard){ c=0; s=-1; }   // 270 degrees about Z
           const e=this._wxEye||[0,0,0];
           this.addParticleSystems(info.particles, [c,-s,0,e[0], s,c,0,e[1], 0,0,1,e[2]], null, this._wxKey(mesh));
           W.mesh=mesh; W.at=e.slice();

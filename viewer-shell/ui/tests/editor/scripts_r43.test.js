@@ -130,8 +130,14 @@ module.exports = async (t) => {
   ctx.WgAnimPool = { links: () => [link] };
   S._dt = 0.25;
   S.call({ fn: 'skipanim', args: [], ref: null }, { run: { script: 'sk', locals: new Map() }, self: guard });
-  S._dt = 0;
   t.ok(Math.abs(link.phase + 0.25) < 1e-9, 'SkipAnim: the link\'s clock put back by the frame (' + link.phase + ')');
+  // It holds one frame (r52_anim 6): asked again in the same frame, nothing more; the next frame, held again.
+  S.call({ fn: 'skipanim', args: [], ref: null }, { run: { script: 'sk', locals: new Map() }, self: guard });
+  t.ok(Math.abs(link.phase + 0.25) < 1e-9, 'SkipAnim twice in a frame: held once (' + link.phase + ')');
+  S._frameN++;
+  S.call({ fn: 'skipanim', args: [], ref: null }, { run: { script: 'sk', locals: new Map() }, self: guard });
+  t.ok(Math.abs(link.phase + 0.5) < 1e-9, 'SkipAnim the next frame: held again (' + link.phase + ')');
+  S._dt = 0;
 
   // A save's bounty (`dialogue_state_from_save`'s `bounty` table): read when there, null from an engine that sends none.
   t.ok(S.readSave({ save: [['N', 'Male', 'r', 'c', 3]], bounty: [[1250]] }).bounty === 1250 && S.readSave({ save: [] }).bounty === null, 'readSave: the bounty, or null with no table');

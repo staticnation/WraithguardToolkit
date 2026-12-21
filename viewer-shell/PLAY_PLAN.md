@@ -209,6 +209,8 @@ glue. Numbers in parentheses are read from the notes.
   run on any actor); medium for skill gain until read.
 - Research: skill advancement (`progressSkill`-style names in `r47_ida_names.md`), level-up and attribute multipliers,
   the player's attack input to hit event timing (text keys "Hit" in the animation, r44_anim).
+- Answered from MWSE, OpenMW and UESP, to confirm in Ghidra (2026-12-21): `cs-ghidra/r52_rest_level.md` 4-5 (skill
+  experience, the increase and its counters, the level-up menu, the bonus table and picture, 17 checks listed).
 - Confidence: medium-high.
 
 ### 2.8 Crime, bounty and guards
@@ -243,6 +245,8 @@ glue. Numbers in parentheses are read from the notes.
   with a real frame time.
 - Research: the rest function (find `Rest` in `r47_ida_names.md`), the restore formulas per hour, the "you cannot
   rest here" test, the random encounter spawn.
+- Answered from MWSE, OpenMW and UESP, to confirm in Ghidra (2026-12-21): `cs-ghidra/r52_rest_level.md` 1-3 (the
+  addresses, the checks, the hourly pass, recovery, the interruption roll and spawn, level-up after a sleep).
 - Confidence: medium.
 
 ### 2.11 Cell transitions and exterior streaming
@@ -451,7 +455,8 @@ Research: the barter, persuasion, training, travel and repair formulas; the rest
 records.
 
 Answered in part (2026-12-21): `cs-ghidra/r52_services.md` (barter, haggling, persuasion, training, travel, spells,
-repair, spellmaking, enchanting). The rest function is still open.
+repair, spellmaking, enchanting). The rest function: `cs-ghidra/r52_rest_level.md` (from MWSE and OpenMW; its
+section 7 lists what to confirm in Ghidra).
 
 ### Later (not scheduled)
 
@@ -493,7 +498,10 @@ Static's answers (2026-12-21):
   Status (2026-12-21): the decoder is `viewer-shell/bink` (crate `wg-bink`, format notes in its `FORMAT.md`); container, header tool and video
   (RGBA frames, checked byte for byte on three of the game's videos) and audio (both transforms, within 8e-7 of another decoder's floats) are in; playing it in the Play mode is next.
   The program's side is in (2026-12-21, `cellviewer/commands/video.rs`: `video_list`, `video_open`, `video_frames`,
-  `video_close`); the page's player, the `PlayBink` hooks and the logo and intro at Play's start are not. The retail INI
+  `video_close`); the page's player is in too (2026-12-21, `ui/src/96_wg_video.js`): full window, Esc only when allowed,
+  the world held, the game's sound paused, queued videos chained, `PlayBink` waiting and going on from the next statement,
+  the two logos when Play opens and the intro on Start when `[PreLoad]` has a first cell. Not yet: the load screens, the
+  credits video and the main menu the logo plays behind. The retail INI
   writes `[PreLoad]` keys as `Cell 0` (the exe's format is `Cell %d`), so r50's `Cell0` is a misspelling there.
 
 ### 5.1 UI fidelity: the game's layouts or the app's own style

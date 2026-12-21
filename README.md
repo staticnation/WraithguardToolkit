@@ -343,6 +343,8 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
   **Patch only** narrows it to what the patch changes, **Modified only** to the tinted rows.
   **Set a field on all of them** takes a value, or an amount: `+10`, `-10`, `*1.25`, `+20%`
   change each record from its own value (whole numbers stay whole), one undo step for all.
+  A mesh dropped on it from `Data Files\Meshes\` makes a record of the tab's type named after the file, with that
+  mesh as its model, as the Construction Set does.
 - **Ctrl+P, the command palette.** Type to find a page, a tool, a key action, a button on
   screen, a saved view, a cell or any record by id, and Enter to run or open it.
 - **Back and forward** (Alt+Left, Alt+Right, or ◀ ▶ in the record dialog's title) through
@@ -434,8 +436,9 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
   toast. The mode's menu has **Test all path grids** (counts what Fix would change, changes
   nothing) and **Fix all path grids** (asks first, then queues every changed grid of the
   load order into the patch as one undo step).
-- **Leveled lists and new cells.** A leveled list can be rolled at a level; new interiors
-  and exteriors are made from the Cell View or the region map.
+- **Leveled lists and new cells.** A leveled list can be rolled at a level; records dropped on
+  it take the Construction Set's rules (the types it accepts, the level of its last entry, kept
+  sorted by level); new interiors and exteriors are made from the Cell View or the region map.
 - **Keys.** Every shortcut is listed under **Keys**, and **Change the keys…** remaps them,
   along with a game controller's buttons. The controller also moves through menus, dialogs
   and panels: the D-pad moves focus to the nearest control in its direction, A activates,

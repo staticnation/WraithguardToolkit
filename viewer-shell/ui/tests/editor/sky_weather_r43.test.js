@@ -1,7 +1,9 @@
 /* The game's weather in the Preview (cs-ghidra/r43_sky.md, 25_sky.js): region rolls from the REGN chances, the timer
    by Hours Between Weather Changes, following the player's region with the Transition Delta crossfade, ChangeWeather and
    ModRegion acting on one region, the moons' shared clock, the star dome's turn, rain from the weather record, thunder,
-   the storms' alpha ramp and the glare occlusion; 44_wg_precip.js's rain pool; ChangeWeather/ModRegion in 73_wg_scripts.js. */
+   the storms' alpha ramp and the glare occlusion; 44_wg_precip.js's rain pool; ChangeWeather/ModRegion in 73_wg_scripts.js.
+   cs-ghidra/r52_sky.md: the moons' phase order, arc and alpha, DaysPassed, the wind's walk, the thunder flash on the sun
+   and fog, the loop sounds' volumes and the code defaults. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -39,6 +41,13 @@ module.exports = async (t) => {
   seq(10 / 32768); t.ok(Sky.roll([-10, 30, 0, 0, 0, 0, 0, 0, 0, 0], 0) === 1, 'signed bytes: -10 then 30 (sum 20 passes 10 at Cloudy)');
   ctx.WgRegions.byId.set('neg', { id: 'neg', weather: [246, 30] });
   t.ok(JSON.stringify(Sky.regnChances('neg')) === '[-10,30]', 'a byte above 127 is negative, as the game reads it');
+
+  // DaysPassed: 1 as a new game starts, or the scripts' global when they have it (r52 2).
+  t.ok(Sky.days === 1, 'a new game: day 1');
+  ctx.WgScripts = { state: { globals: new Map([['dayspassed', { v: 40.6 }]]) } };
+  Sky.clockTo(5); t.ok(Sky.days === 40, 'the DaysPassed global, whole days');
+  Sky.clockTo(12); Sky.clockTo(23); Sky.clockTo(1); t.ok(Sky.days === 41, 'then counted on across midnight');
+  delete ctx.WgScripts; Sky._daysTaken = null;
 
   // 2. The clock: days passed count across midnight by the shortest way; the timer by Hours Between Weather Changes.
   const wx = v => ({ sky: [[v, v, v], [v, v, v], [v, v, v], [v, v, v]], fog: [[v, 0, 0], [v, 0, 0], [v, 0, 0], [v, 0, 0]],
@@ -92,13 +101,49 @@ module.exports = async (t) => {
   t.ok(mr.idx === 5 && JSON.stringify(Sky.regions.get('ascadian isles region').chances.slice(4, 6)) === '[20,44]',
     'ModRegion: the chances as bytes (300 is 44), rolled again at once (30: Thunderstorm)');
 
-  // 5. Thunder: rand01 <= w x Frequency x dt x 0.2 while w >= the threshold; the flash level set to 1.
-  Sky.weather = 'Thunderstorm'; Sky.next = null; Sky.blend = 0; flashes.length = 0; R._flash = 0.3;
+  // 5. Thunder: rand01 <= 0.2 x w x Frequency x dt while w >= the threshold; (n - i) / n added per strike (r52 4).
+  Sky.weather = 'Thunderstorm'; Sky.next = null; Sky.blend = 0; Sky.flash = 0.3;
+  const s0 = Sky.strikes;
   seq(0.4 * 0.5 * 0.2 - 1e-6); Sky.thunder(0.5);
-  t.ok(flashes.length === 1 && near(R._flash, 1) && flashes[0][1] === 4, 'a strike: flash to 1 (not added past it), Flash Decrement 4');
-  seq(0.4 * 0.5 * 0.2 + 1e-6); Sky.thunder(0.5); t.ok(flashes.length === 1, 'just over the chance: none');
+  t.ok(Sky.strikes === s0 + 1 && near(Sky.flash, 1), 'a strike with no thunder sounds: the level set to 1');
+  ctx.WgSound = { fbSound: k => /_Thunder_Sound_ID_[0-3]$/.test(k) ? 'Thunder' : '', place: { on: false } };
+  Sky.flash = 0.25; seq(0, 0.6); Sky.thunder(0.5);
+  t.ok(near(Sky.flash, 0.75), 'four sounds, sound 2 picked: (4 - 2) / 4 added');
+  seq(0.4 * 0.5 * 0.2 + 1e-6); Sky.thunder(0.1);
+  t.ok(Sky.strikes === s0 + 2 && near(Sky.flash, 0.75 - 0.1 * 4), 'just over the chance: none, and the level falls by dt x Flash Decrement');
+  seq(1); Sky.thunder(1); t.ok(Sky.flash === 0, 'to 0, not below');
+  delete ctx.WgSound;
   Sky.weather = 'Rain'; Sky.next = 'Thunderstorm'; Sky.blend = 0.5; seq(0);
-  Sky.thunder(0.5); t.ok(flashes.length === 1, 'below the Thunder Threshold (0.5 < 0.6): no strike');
+  Sky.thunder(0.5); t.ok(Sky.strikes === s0 + 2, 'below the Thunder Threshold (0.5 < 0.6): no strike');
+  Sky.weather = 'Clear'; Sky.next = null; Sky.blend = 0;
+  const lit0 = Sky.at(12); Sky.flash = 0.5; const lit1 = Sky.at(12); Sky.flash = 0;
+  t.ok(near(lit1.sun[2], Math.min(1, lit0.sun[2] + 0.5)) && near(lit1.fog[0], Math.min(1, lit0.fog[0] + 0.5))
+    && near(lit1.ambient[1], lit0.ambient[1]) && near(lit1.sky[0], lit0.sky[0]), 'the flash lights the sun and the fog only, capped at 1');
+
+  // The wind (r52 3): (rand - 0.5) x k x base a frame, kept only strictly between base / 2 and 2 x base; +Y.
+  Sky.weather = 'Rain'; Sky.next = null; Sky.blend = 0; Sky._wind = {};
+  seq(1); Sky.windStep(); t.ok(near(Sky._wind.Rain, 70 + 0.5 * 0.5 * 70), 'rain: k = 0.5 of the base (70) a step');
+  Sky.windStep(); Sky.windStep(); Sky.windStep();
+  t.ok(near(Sky._wind.Rain, 122.5), 'a step to 2 x base (140) is not kept');
+  const rn = Sky.rainNow();
+  t.ok(near(rn.wind, 122.5) && near(rn.tilt, Math.atan(122.5 * 0.02)) && JSON.stringify(rn.windDir) === '[0,1]', 'the rain leans with the walked wind, toward +Y');
+  Sky.weather = 'Clear'; Sky.next = 'Ashstorm'; Sky.blend = 0.5; Sky._wind = {};
+  t.ok(JSON.stringify(Sky.windNow([25000, 60000])) === '[0,0]', 'no Wind Speed in Clear or this Ashstorm: no wind');
+
+  // Weather loops (r52 5): ambient x w from 0.05; rain (w - T) / (1 - T), or x w between two rain weathers.
+  Sky.weather = 'Rain'; Sky.next = 'Clear'; Sky.blend = 0.2;
+  let lg = Sky.loopGains();
+  t.ok(near(lg[0].rain, 0.5) && near(lg[0].ambient, 0.8) && lg[1].rain === 0 && near(lg[1].ambient, 0.2), 'rain fading out: its loop by the threshold');
+  Sky.next = 'Thunderstorm'; Sky.blend = 0.5; lg = Sky.loopGains();
+  t.ok(near(lg[0].rain, 0.5) && near(lg[1].rain, 0.5), 'rain to thunder: each rain loop x w');
+  Sky.next = 'Clear'; Sky.blend = 0.97; lg = Sky.loopGains();
+  t.ok(lg[0].ambient === 0 && near(lg[1].ambient, 0.97), 'an ambient loop stops under 0.05');
+
+  // Code defaults (r52 6): Transition Delta .040 for a thunderstorm with none in the ini.
+  Sky.simulate = true; Sky.weather = 'Clear'; Sky.next = 'Thunderstorm'; Sky.blend = 0.1; Sky._nextChange = 1e9;
+  Sky.step(0.5, 12, [100, 100, 0], false);
+  t.ok(near(Sky.blend, 0.12), 'Thunderstorm: Transition Delta .04');
+  Sky.simulate = false; Sky.next = null; Sky.blend = 0;
 
   // 6. Rain from the record: floor((w - T) x Max / (1 - T)); the wind x 8 capped at 70.
   const rp = Sky.rainParams('Rain');
@@ -112,19 +157,34 @@ module.exports = async (t) => {
   Sky.weather = 'Clear'; Sky.next = 'Ashstorm'; Sky.blend = 0.85;
   t.ok(near(Sky.stormAlpha('Ashstorm'), 0.5), 'Ashstorm at 0.85 with threshold 0.7: alpha 0.5');
   Sky.blend = 0.6; t.ok(Sky.stormAlpha('Ashstorm') === 0, 'under the threshold: not shown');
+  Sky.next = 'Blizzard'; Sky.blend = 0.75;
+  t.ok(near(Sky.stormAlpha('Blizzard'), 0.5), 'Blizzard: Storm Threshold .5 by default (r52 6)');
 
-  // 8. The moons: one clock, (days + 16) % 24, three days a phase.
+  // 8. The moons: one clock, (days + 16) % 24, three days a phase; the textures by phase day (r52 1).
   t.ok(Sky.moonPhase(0).stage === 16 && Sky.moonPhase(0).phase === 5, 'day 0: stage 16, phase 5');
   t.ok(Sky.moonPhase(8).phase === 0 && Sky.moonPhase(8 + 24).phase === 0 && Sky.moonPhase(11).phase === 1, 'a 24-day cycle, 3 days a phase');
   t.ok(Sky.moonParams('masser').size === 94 && Sky.moonParams('secunda').size === 50, 'the ini\'s size, else the code default');
   Sky.next = null; Sky.blend = 0; Sky.weather = 'Clear';
   const m0 = Sky.moon('masser', 23, 1, 8), m1 = Sky.moon('masser', 12, 1, 8);   // stage 0: rises at 0, over 11.76 h
-  t.ok(m1.alpha === 0 && m0.texture === 'tx_masser_full.dds', 'by day nothing; phase 0 is the full moon\'s texture');
-  t.ok(Sky.moon('masser', 2, 1, 8 + 12).texture === 'tx_masser_new.dds', 'phase 4, twelve days on, the new moon\'s');
+  t.ok(m1.alpha === 0 && m0.texture === 'tx_masser_one_wan.dds', 'by day nothing; phase day 0 is one_wan');
+  t.ok(Sky.moon('masser', 2, 1, 11).texture === 'tx_masser_new.dds' && Sky.moon('masser', 2, 1, 8 + 12).texture === 'tx_masser_three_wax.dds'
+    && Sky.moon('masser', 2, 1, 1).texture === 'tx_masser_full.dds', 'new on phase day 3, three_wax on 12, full on 17 (a new game\'s day 1)');
   const m2 = Sky.moon('masser', 2, 1, 8);
   t.ok(m2.alpha > 0 && m2.dir[2] > 0 && near(m2.progress, 2 / (12 / 1.02)), 'stage 0, 02:00: up, in the night window');
   t.ok(Sky.moon('masser', 2, 0.25, 8).alpha <= 0.25, 'at most the Glare View');
-  t.ok(Sky.moon('secunda', 2, 1, 8).texture === 'tx_secunda_full.dds', 'Secunda shares the clock');
+  t.ok(Sky.moon('secunda', 2, 1, 8).texture === 'tx_secunda_one_wan.dds', 'Secunda shares the clock');
+  // 7.5 degrees up: the angle fade 0.5 (5 to 10); the shadow's ramp is 4.5 to 5, so 1.
+  const h75 = 7.5 / 180 * (12 / 1.02), m3 = Sky.moon('masser', h75, 1, 8);
+  t.ok(near(m3.alpha, 0.5) && near(m3.shadow, 1), 'disc: angle fade 0.5; shadow: E - Early Fade Angle up to E');
+  Sky.data.records.moons.secunda = { fadeInStart: 0, fadeInFinish: 0.98 };
+  const hs = 7.5 / 180 * (12 / 1.3), m4 = Sky.moon('secunda', hs, 1, 8);
+  t.ok(near(m4.alpha, hs / 0.98), 'the minimum of the hour and angle fades, not their product');
+  delete Sky.data.records.moons.secunda;
+  // A new day's phase only once the moon is hidden.
+  Sky.days = 8; Sky._moonHeld = null; Sky._moonMemo = null;
+  t.ok(Sky.moons(2, 1)[0].stage === 0, 'day 8: phase day 0');
+  Sky.days = 9; t.ok(Sky.moons(2, 1)[0].stage === 0, 'a new day while the moon is up: it keeps its phase day');
+  t.ok(Sky.moons(12, 1)[0].stage === 1 && Sky.moons(2, 1)[0].stage === 1, 'hidden by day: the new phase day is taken');
 
   // 9. The star dome: hour / 24 x pi/2 + fmod(days, 4) x pi/2, continuous at midnight.
   Sky.days = 1; const before = Sky.starRot(23.999); Sky.days = 2; const after = Sky.starRot(0);
@@ -163,6 +223,8 @@ module.exports = async (t) => {
   t.ok(less.wanted === 0 && pool.alive === 0, 'fading out under the threshold: the drops fall out and are not sent back');
   Sky.weather = 'Ashstorm'; Sky.next = null; Sky.blend = 0;
   t.ok(rr.precipNow().kind === 'mesh' && rr.precipNow().alpha === 1, 'a storm at full weight: its mesh, alpha 1');
+  Sky.weather = 'Blizzard';
+  t.ok(rr.precipNow().mesh === 'blizzard.nif' && rr.precipNow().blizzard === true, 'a blizzard: its mesh, turned 270 degrees');
 
   // 13. The scripts: ChangeWeather sets that region's; ModRegion writes and rolls.
   vm.runInContext(src('73_wg_scripts.js'), ctx);

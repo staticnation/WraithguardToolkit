@@ -29,7 +29,8 @@ const WgSound={
       if(!A) throw new Error('This webview has no Web Audio');
       this.ctx=new A();
     }
-    if(this.ctx.state==='suspended') this.ctx.resume();
+    // Wraithguard: not while a video holds the game's sound paused (96_wg_video.js `_freeze`).
+    if(this.ctx.state==='suspended' && !this.held) this.ctx.resume();
     return this.ctx;
   },
 
@@ -443,11 +444,15 @@ const WgSound={
     }
   },
 
-  /** One strike's sound: one of the weather's four thunder sounds, at random (the flash is the sky's). */
-  async thunder(wx){
+  /** One strike's sound: the weather's thunder sound number `i` of those it has (the one the sky's flash was
+   *  sized by, cs-ghidra/r52_sky.md 4), or one of the four at random when no number is given. */
+  async thunder(wx, i){
     const P=this.place;
-    const n=Math.floor(Math.random()*4);
-    const id=this.fbSound('Weather_'+wx+'_Thunder_Sound_ID_'+n);
+    let id=null;
+    if(Number.isInteger(i) && i>=0){
+      // The i-th of the ids the weather sets (25_sky.js `thunderSounds` counts them the same way).
+      for(let k=0, seen=0;k<4 && !id;k++){ const s=this.fbSound('Weather_'+wx+'_Thunder_Sound_ID_'+k); if(s && seen++===i) id=s; }
+    }else id=this.fbSound('Weather_'+wx+'_Thunder_Sound_ID_'+Math.floor(Math.random()*4));
     if(!id) return;
     try{
       const rows=await Engine.call('sound_records',{ids:[id]});

@@ -1,11 +1,13 @@
 /* Files dropped on the Object Window's list (src/50_wg_editor_objects.js `dropFiles`, `fileDropAt`,
-   `fileDropArm`): a record of the tab's type for each, named after the file, on the tabs the
-   Construction Set takes files on (cs-ghidra/r42_cs.md 1, WM_DROPFILES). */
+   `fileDropArm`): a record of the tab's type for each mesh under Data Files\Meshes, named after the
+   file, its model the path from there, on the tabs the Construction Set takes files on
+   (cs-ghidra/r42_cs.md 1, r52_cs.md 2, WM_DROPFILES). */
 'use strict';
 const { page, EDITOR } = require('./harness');
 
 module.exports = async (t) => {
   const taken = new Set(['rock_old']);
+  const meshes = {};
   const p = page({
     modules: EDITOR,
     links: { editRecord: 'r', editPending: 'pend', editInsert: 'ins', editSet: 'set' },
@@ -16,6 +18,10 @@ module.exports = async (t) => {
         if (taken.has(body.newId)) throw new Error('Wraithguard answered 400: ' + body.newId + ' is already a Static id');
         taken.add(body.newId);
         return { tag: body.tag, id: body.newId, type: 'Static', winner: 'patch', plugins: ['patch'], whole: false, new: true, fields: [] };
+      }
+      if (url === 'set') {
+        meshes[body.id] = body.value;
+        return { tag: body.tag, id: body.id, type: 'Static', winner: 'patch', plugins: ['patch'], whole: false, new: true, fields: [{ path: 'mesh', value: body.value }] };
       }
       return {};
     },
@@ -30,16 +36,20 @@ module.exports = async (t) => {
   await p.wait(20);
   t.ok(['tauri://drag-enter', 'tauri://drag-over', 'tauri://drag-leave', 'tauri://drag-drop'].every((n) => typeof heard[n] === 'function'), 'the Editor listens for file drags');
 
-  t.ok(E.fileDropId('C:\\Data Files\\Meshes\\x\\ex_wall_01.nif') === 'ex_wall_01' && E.fileDropId('/m/rock.NIF') === 'rock' && E.fileDropId('noext') === 'noext', 'the id is the base name');
+  t.ok(E.fileDropId('C:\\Data Files\\Meshes\\x\\ex_wall_01.nif') === 'ex_wall_01' && E.fileDropId('/m/rock.NIF') === 'rock' && E.fileDropId('noext') === '', 'the id is the base name; no dot, no id');
+  t.ok(E.fileDropModel('C:\\Morrowind\\data files\\MESHES\\x\\ex_wall_01.nif') === 'x\\ex_wall_01.nif' && E.fileDropModel('/g/Data Files/Meshes/f/a.nif') === 'f\\a.nif' &&
+    E.fileDropModel('C:\\m\\rock.nif') === null, 'the model is the path after Data Files\\Meshes (r52_cs 2)');
   const ins = () => posts.filter(([u]) => u === 'ins').map(([, b]) => b.newId);
 
-  // On the Static tab: one record per file; a taken id and a long one said, not made.
+  // On the Static tab: one record per mesh, its model set; a taken id, a long path, a file outside Meshes said, not made.
   E.tag = 'STAT';
-  const long = 'x'.repeat(32);
-  const made = await E.dropFiles(['C:\\m\\rock_new.nif', '/m/rock_old.nif', '/m/' + long + '.nif', '/m/tree_b.nif']);
+  const M = 'C:\\Morrowind\\Data Files\\Meshes\\';
+  const long = 'x'.repeat(28);   // 28 + '.nif' = 32 characters: too long
+  const made = await E.dropFiles([M + 'f\\rock_new.nif', M + 'rock_old.nif', M + long + '.nif', 'C:\\m\\elsewhere.nif', M + 'noext', M + 'tree_b.nif']);
   t.ok(made.map((v) => v.id).join() === 'rock_new,tree_b', 'made: ' + made.map((v) => v.id));
-  t.ok(ins().join() === 'rock_new,rock_old,tree_b', 'asked for each but the long one: ' + ins());
-  t.ok(toasts.some((x) => /Filename too long/.test(x) && /rock_old/.test(x)), 'the long one and the taken one said');
+  t.ok(ins().join() === 'rock_new,rock_old,tree_b', 'asked for each but the long one, the outside one and the one with no dot: ' + ins());
+  t.ok(meshes.rock_new === 'f\\rock_new.nif' && meshes.tree_b === 'tree_b.nif' && !('rock_old' in meshes), 'the model is set: ' + JSON.stringify(meshes));
+  t.ok(toasts.some((x) => /Filename too long/.test(x) && /rock_old/.test(x) && /Not under Data Files/.test(x)), 'the long one, the taken one and the outside one said');
   t.ok(E.record && E.record.id === 'tree_b', 'the last one made is open');
 
   // Not on a leveled list's tab.
@@ -55,11 +65,11 @@ module.exports = async (t) => {
   w.document.elementFromPoint = () => inside;
   heard['tauri://drag-over']({ payload: { position: { x: 4, y: 4 }, paths: [] } });
   t.ok(box.classList.contains('edFileDrop'), 'a file over the list marks it');
-  heard['tauri://drag-drop']({ payload: { position: { x: 4, y: 4 }, paths: ['/m/bush.nif'] } });
+  heard['tauri://drag-drop']({ payload: { position: { x: 4, y: 4 }, paths: ['/g/Data Files/Meshes/bush.nif'] } });
   await p.wait(20);
   t.ok(!box.classList.contains('edFileDrop') && ins().includes('bush'), 'dropped: made');
   w.document.elementFromPoint = () => d.body;
-  heard['tauri://drag-drop']({ payload: { position: { x: 4, y: 4 }, paths: ['/m/elsewhere.nif'] } });
+  heard['tauri://drag-drop']({ payload: { position: { x: 4, y: 4 }, paths: ['/g/Data Files/Meshes/elsewhere.nif'] } });
   await p.wait(20);
   t.ok(!ins().includes('elsewhere'), 'dropped elsewhere: nothing');
 };

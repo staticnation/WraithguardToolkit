@@ -215,8 +215,11 @@
           "a": {
            "class": "fld",
            "data-path": "chance_none",
+           "max": "100",
+           "min": "0",
            "spellcheck": "false",
            "step": "any",
+           "title": "The Construction Set keeps this between 0 and 100",
            "type": "number"
           },
           "p": {
@@ -628,8 +631,11 @@
               "a": {
                "class": "fld",
                "data-path": "chance_none",
+               "max": "100",
+               "min": "0",
                "spellcheck": "false",
                "step": "any",
+               "title": "The Construction Set keeps this between 0 and 100",
                "type": "number"
               },
               "p": {

@@ -25,7 +25,8 @@
 const WgAnimBlend={
   on:true,
   /** Preview > Scene > "Smooth animation changes (OpenMW)": on unless switched off. The unpatched game has no blend: a
-   *  new group starts at its Start key at once (cs-ghidra/r44_anim.md 1). */
+   *  new group starts at its Start key at once (cs-ghidra/r44_anim.md 1), held there the frame it starts
+   *  (r52_anim.md 6). */
   switchedOn(){
     const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_animblend') : null;
     return e? !!e.checked : true;

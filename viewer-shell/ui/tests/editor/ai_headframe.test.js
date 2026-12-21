@@ -37,12 +37,14 @@ module.exports = async (t) => {
   S.actorsFrame(0.1);
   const last = () => calls[calls.length - 1];
   t.ok(calls.length === 1 && last()[0] === batch && last()[1] === 'bip01 head', 'the actor\'s batch is turned: ' + JSON.stringify(last()));
-  t.ok(last()[2] < 0 && Math.abs(last()[2] + 0.5 * Math.asin(100 / Math.hypot(100, 200))) < 1e-6, 'toward the player (right: negative yaw), half way after 0.1 s');
-  S.actorsFrame(0.2);
-  t.ok(Math.abs(last()[2] + Math.asin(100 / Math.hypot(100, 200))) < 1e-6, 'and all the way a moment later');
+  // The game's ease (r52_anim 5): 3 x dt of the way a frame; the sine used as the angle (r52_followups 7).
+  const aim = -100 / Math.hypot(100, 200);
+  t.ok(last()[2] < 0 && Math.abs(last()[2] - 0.3 * aim) < 1e-6, 'toward the player (right: negative yaw), 0.3 of the way after 0.1 s');
+  for (let i = 0; i < 5; i++) S.actorsFrame(0.2);
+  t.ok(last()[2] === aim, 'and there a moment later (snapped within 0.01): ' + last()[2]);
   W.setHeadTrack(false);
   S.actorsFrame(0.1);
-  t.ok(last()[2] > -0.3 && last()[2] < 0, 'off: it eases back');
+  t.ok(last()[2] > aim && last()[2] < 0 && Math.abs(last()[2] - 0.7 * aim) < 1e-6, 'off: it eases back');
   for (let i = 0; i < 40; i++) S.actorsFrame(0.1);
   t.ok(last()[2] === 0 && last()[3] === 0, 'to rest');
   const n = calls.length; S.actorsFrame(0.1);

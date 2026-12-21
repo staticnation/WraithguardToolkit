@@ -268,9 +268,14 @@ const WgCombat={
     const shot=this.shoots(A) && A._cb.mode==='ranged';
     const sw=shot? {type:'shoot', shot:true, foe:A.combat} : this.pickSwing(A); sw.s=this.strength();
     sw.T=this.times(S, A, sw);
+    // The weapon groups play at the weapon rate, the readied weapon's Speed; hand to hand at 1 (77_wg_ai.js `gameRate`,
+    // cs-ghidra/r52_anim.md 3). The key times are the clip's, so each phase takes its clip time over the rate.
+    const W=typeof WgAI==='object' && WgAI.gameRate? WgAI : null;
+    const rate=W? W.gameRate({group:sw.T.group, weaponRate:W.weaponRate(A)}) : 1;
+    sw.rate=rate>0? rate : 1;
     // Held until the time over the weapon's speed reaches s, or the Max Attack key (r38.md 1).
     const w=this.weapon(A), sp=w? Math.max(0.1, +w.speed||1) : 1;
-    sw.hold=Math.min(sw.s*sp, Math.max(0, sw.T.max-sw.T.start));
+    sw.hold=Math.min(sw.s*sp, Math.max(0, sw.T.max-sw.T.start)/sw.rate);
     sw.t=0; sw.phase='wind'; sw.target=fa;
     A._cb.swing=sw;
     // The swing's attack voice (BeginAttackSwing 0x5411c0; 77_wg_ai.js `attackVoice`).
@@ -294,11 +299,12 @@ const WgCombat={
       }
       this.anim(S, A);
     }
-    if(sw.phase==='swing' && !sw.resolved && sw.t>=Math.max(0, T.hit-T.minHit)){
+    const r=sw.rate||1;
+    if(sw.phase==='swing' && !sw.resolved && sw.t>=Math.max(0, T.hit-T.minHit)/r){
       sw.resolved=true;
       this.resolve(S, A, fa, sw);
     }
-    if(sw.phase==='swing' && sw.t>=Math.max(0.05, T.stop-T.minHit)){ A._cb.swing=null; this.anim(S, A); }
+    if(sw.phase==='swing' && sw.t>=Math.max(0.05, (T.stop-T.minHit)/r)){ A._cb.swing=null; this.anim(S, A); }
     return true;
   },
   inFront(S, A, foe){
@@ -370,7 +376,8 @@ const WgCombat={
     else if(sw && sw.T.keyed){
       const T=sw.T, wind=sw.phase==='wind';
       if(!sw._at || sw._phaseAt!==sw.phase){ sw._at=now; sw._phaseAt=sw.phase; }
-      upper=wind? {group:T.group, at:sw._at, speed:1, from:T.start, to:T.max, hold:true} : {group:T.group, at:sw._at, speed:1, from:T.minHit, to:T.stop, hold:true};
+      const sr=sw.rate||1;   // the weapon rate (`swingStart`)
+      upper=wind? {group:T.group, at:sw._at, speed:sr, from:T.start, to:T.max, hold:true} : {group:T.group, at:sw._at, speed:sr, from:T.minHit, to:T.stop, hold:true};
       label='fight:'+lower+'|'+T.group+':'+sw.phase+'@'+sw._at;
     }else label='fight:'+lower;
     // The legs' move at the game's rate (77_wg_ai.js `playRate`, r44_anim.md 1e): its pace over the group's own speed,
@@ -646,6 +653,8 @@ const WgCombat={
     if(n>0) A.items.set(k, n); else A.items.delete(k);
     if(!d) return;
     S.say(A.id, 'do', A.id+' drinks '+k); A._drankAt=this.clock();
+    // Drinking a potion ends the Invisibility it had (cancelInvis 0x52d200 at 0x514c5e, cs-ghidra/r52_followups.md 4).
+    if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it drinks a potion');
     const dur=Math.max(0, ...d.effects.map(e=>+e[4]||0));
     if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
     this.effects(S, A, A, d.effects, null);
@@ -991,7 +1000,8 @@ const WgCombat={
     return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
   },
   /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
-   *  (from its first enemy to the fight's end), and the Resist and Weakness effects running on it. No clamp. Any of the
+   *  (from load; off after a fight ends and on again at the next: cs-ghidra/r52_followups.md 1), and the Resist and
+   *  Weakness effects running on it. No clamp. Any of the
    *  24 effect slots (r40_combat.md 1.1, r43_script.md 3), with what a script's Set / Mod put there (`_ss`, 73_wg_scripts.js
    *  `famSet`). */
   resist(D, slot){
@@ -1012,8 +1022,9 @@ const WgCombat={
     if(c && D._enchOn) for(const [k, i, d] of D._enchDid||[]) if(k==='mg' && i===nm) c-=d;
     return c;
   },
-  /** A worn constant enchantment's other effects on (`on`) or off (r40_combat.md 1.2: AddEnemy 0x52cf40 puts them on as a
-   *  non-player enters a fight, 0x558720 takes them off as it ends, unless the Code Patch's fix 190 keeps them), beyond
+  /** A worn constant enchantment's other effects on (`on`) or off (cs-ghidra/r52_followups.md 1: equipping the item puts
+   *  them on, so they are on from load (73_wg_scripts.js `actorOf`); a fight's end, 0x558720, takes them off for anyone
+   *  but the player, unless the Code Patch's fix 190 keeps them; the next fight's start, 0x52cf40, puts them back), beyond
    *  its effect slots (`resist`'s `resistEn`) and its Burden, Feather and Strength (73_wg_scripts.js `move`, always on):
    *  Fortify and Drain Attribute and Skill (73_wg_scripts.js `famSet`'s Mod), Fortify and Drain Health, Magicka and
    *  Fatigue on the current value (an enchantment is no ability: no cap on a Fortify), and the magnitudes 93_wg_magic.js

@@ -50,24 +50,26 @@ module.exports = async (t) => {
   const ta = { key: 'a1', id: 'duelist_a', ref: cells[0].refs[0] }, tb = { key: 'b1', id: 'duelist_b', ref: cells[0].refs[1] }, tc = { key: 'c1', id: 'mudcrab', ref: cells[0].refs[2] };
   const A = S.actorOf(ta, true), B = S.actorOf(tb, true), M = S.actorOf(tc, true);
 
-  // ---- the slots (r40_combat.md 1): the ability always, the ring only while B fights.
-  t.ok(B.fight.resist[3] === 30 && C.resist(B, 3) === 30 && C.resist(B, 12) === 0, 'Resist Fire 30 from the ability; the ring is off outside a fight');
+  // ---- the slots (r40_combat.md 1): the ability always; the ring on from load, off after a fight, back at the next
+  // (cs-ghidra/r52_followups.md 1).
+  t.ok(B.fight.resist[3] === 30 && C.resist(B, 3) === 30 && C.resist(B, 12) === 50, 'Resist Fire 30 from the ability; the ring\'s Resist Normal Weapons 50 is on from load');
   S.enemyAdd(B, ta);
-  t.ok(C.resist(B, 12) === 50, 'in a fight the ring\'s Resist Normal Weapons 50 is on');
+  t.ok(C.resist(B, 12) === 50, 'in a fight the ring is still on, once');
   // A weapon blow: x (1 - 50/100) before armor; a fist is not reduced.
   B.fight.armor = []; const sw = { lo: 10, hi: 10, type: 'chop' };
   const hit = C.damage(A, B, sw, 1);
   t.ok(Math.abs(hit.raw - 10 * (0.5 + 0.6) * C.condOf(A) * 0.5) < 1e-9, 'the sword\'s damage halved by Resist Normal Weapons: ' + hit.raw);
   S.combatEnd(B);
   t.ok(C.resist(B, 12) === 0, 'the fight over: the ring comes off (unpatched)');
+  S.enemyAdd(B, ta); t.ok(C.resist(B, 12) === 50, 'the next fight: it is back'); S.combatEnd(B);
   ctx.WgCodePatch.forced[190] = true; S.enemyAdd(B, ta); S.combatEnd(B);
   t.ok(C.resist(B, 12) === 50, 'fix 190 on: it stays after the fight');
   ctx.WgCodePatch.forced = {}; B._enchOn = false;
 
-  // ---- the worn constant enchantments' other effects (r40_combat.md 1.2): on with the fight, off at its end.
+  // ---- the worn constant enchantments' other effects (r40_combat.md 1.2): off after a fight, on with the next.
   B.fight.enchFx = [[79, 3, -1, 20], [83, -1, 5, 10], [80, -1, -1, 25], [40, -1, -1, 30], [45, -1, -1, 5], [17, 6, -1, 50]];
   const agi0 = C.attr(B, 3), lb0 = B.fight.skills[5], hp0 = B.hp, per0 = C.attr(B, 6);
-  t.ok(ctx.WgMagic.chameleon(B) === 0, 'outside a fight: none of it');
+  t.ok(ctx.WgMagic.chameleon(B) === 0, 'after a fight: none of it');
   S.enemyAdd(B, ta);
   t.ok(C.attr(B, 3) === agi0 + 20 && B.fight.skills[5] === lb0 + 10 && B.hp === hp0 + 25 && ctx.WgMagic.chameleon(B) === 30 && ctx.WgMagic.paralyzed(B) && C.attr(B, 6) === Math.max(0, per0 - 50),
     'in a fight: Agility +20, Long Blade +10, health +25 (no cap), Chameleon 30, Paralyze, Personality drained: ' + [C.attr(B, 3), B.fight.skills[5], B.hp, ctx.WgMagic.chameleon(B), C.attr(B, 6)]);

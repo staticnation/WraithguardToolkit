@@ -55,7 +55,7 @@ const Sky={
   async load(){
     this.data=null;
     // Another install: its regions' weathers are rolled afresh, and set at once.
-    this.regions=new Map(); this._snap=true; this.next=null; this.blend=0; this._moonMemo=null; this._askedRegions=false;
+    this.regions=new Map(); this._snap=true; this.next=null; this.blend=0; this._moonMemo=null; this._moonHeld=null; this._askedRegions=false;
     if(typeof Engine==='undefined' || !Engine.has()) return null;
     try{ this.data=await Engine.call('atmosphere'); }catch(e){ this.data=null; }
     if(App.R) App.R.dirty=true;
@@ -181,7 +181,7 @@ const Sky={
       fogDepthChangeSpeed: g('fogDepthChangeSpeed',1), sunGlareFaderMax: g('sunGlareFaderMax',0.8),
       sunGlareFaderAngleMax: g('sunGlareFaderAngleMax',15),   // degrees (r27 item 3; ini default 15)
       sunGlareFaderColor: this._glareColor(t.sunGlareFaderColor),
-      precipGravity: g('precipGravity',575),   // round 17b: the rain's fall, units a second
+      precipGravity: g('precipGravity',300),   // the rain's fall, units a second: the code default (cs-ghidra/r52_sky.md 6)
       snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
     };
   },
@@ -331,12 +331,19 @@ const Sky={
      ===================================================================================== */
   simulate:false,
   next:null, blend:0,             // the weather fading in, and how far (manager +0x40, +0x170)
-  days:0,                         // days passed, counted by the clock crossing midnight
+  /* Days passed, counted on by the clock crossing midnight. It starts from the scripts'
+     DaysPassed global when they have it (a save or a script setting it), else at 1, as a new
+     game writes it (cs-ghidra/r52_sky.md 2). */
+  days:1,
+  _daysTaken:null,                // the DaysPassed value last taken
   _hourSeen:null, _nextChange:null,
   regions:new Map(),              // lower region id -> {idx, chances|null (null: the REGN's)}
   playerRegion:null,              // the region `step` last found the player in (null: not yet)
   _snap:true,                     // no current weather yet (game start, an interior): set at once
   rand(){ return Math.random(); },
+  /** Transition Delta's code defaults, used when the ini gives none (cs-ghidra/r52_sky.md 6). */
+  TRANSITION_DELTA:{Clear:0.03, Cloudy:0.03, Foggy:0.03, Overcast:0.03, Rain:0.03, Thunderstorm:0.04, Ashstorm:0.035,
+                    Blight:0.04, Snow:0.03, Blizzard:0.03},
   /** The weather's index in the game's order (Clear 0 .. Blizzard 9), -1 for none. */
   index(name){ return this.WEATHERS.indexOf(String(name||'')); },
   /** A weather record's number (records_json: the ini or openmw.cfg), else `def`. */
@@ -393,10 +400,17 @@ const Sky={
    *  up across midnight (and back down when the slider goes back over it; never below 0). */
   clockTo(hour){
     hour=((+hour||0)%24+24)%24;
+    const dp=this.daysPassedGlobal();
+    if(dp!=null && dp!==this._daysTaken){ this._daysTaken=dp; this.days=Math.max(0, Math.floor(dp)); }
     if(this._hourSeen==null){ this._hourSeen=hour; return; }
     const dh=((hour-this._hourSeen+12)%24+24)%24-12;
     const abs=Math.max(0, this.days*24+this._hourSeen+dh);
     this.days=Math.floor(abs/24); this._hourSeen=hour;
+  },
+  /** The scripts' DaysPassed global (73_wg_scripts.js), or null when they do not have it. */
+  daysPassedGlobal(){
+    const g=typeof WgScripts==='object' && WgScripts && WgScripts.state && WgScripts.state.globals && WgScripts.state.globals.get('dayspassed');
+    return (g && isFinite(+g.v))? +g.v : null;
   },
   absHour(){ return this.days*24+(this._hourSeen||0); },
   /** The weather timer (WeatherChangeTimerTick 0x441990): true once the clock has passed
@@ -425,6 +439,7 @@ const Sky={
   startTransition(idx){
     if(this.blend!==0) return;   // StartWeatherTransition 0x441a10: only when none is under way
     this.next=this.WEATHERS[idx]||'Clear'; this.blend=0.01;
+    this._wind={};   // and the winds start again from their base (r43 1)
   },
   /** One frame of the weather: the clock, the timer, following the region, the blend, the
    *  thunder. `dt` real seconds; `outdoors` false in a true interior. True while something
@@ -435,6 +450,9 @@ const Sky={
     let busy=false;
     // Where the player is: '' in a true interior, which has no weather of its own.
     this.playerRegion=outdoors===false? '' : this.regionUnder(eye);
+    // The eye in world units, for the storms' wind.
+    { const sc=typeof App==='object' && App._scene, o=(sc && sc.origin)||[0,0];
+      this._windEye=eye? [eye[0]+o[0], eye[1]+o[1]] : null; }
     if(this.simulate){
       // The regions' chances: 70_wg_regions.js's list, asked for once per install (`load` clears the flag).
       if(!this._askedRegions && typeof WgRegions==='object' && WgRegions.load && !(WgRegions.list && WgRegions.list.length)
@@ -453,12 +471,15 @@ const Sky={
       // GUESS_UpdateWeatherFog 0x440c80: at 1 the incoming weather is current; below, it grows.
       if(this.blend>=1){ this.weather=this.next||this.weather; this.next=null; this.blend=0; this._shown(); }
       if(this.blend>0){
-        const d=this.rec(this.next, 'transitionDelta', 0.015);
+        const d=this.rec(this.next, 'transitionDelta', this.TRANSITION_DELTA[this.next]||0.03);
         this.blend=Math.min(1, this.blend+dt*d);
         busy=true;
       }
     }
-    if(outdoors!==false && this.thunder(dt)) busy=true;
+    this.windStep();
+    if(outdoors!==false){ if(this.thunder(dt)) busy=true; }
+    else this.flash=0;   // a true interior has the cell's colours, not the weather's
+    if(this.flash>0) busy=true;   // a lightning flash fading
     return busy;
   },
   /** The picker shows the weather the simulation settled on (no change event: that is the
@@ -510,40 +531,106 @@ const Sky={
     return !!k && k===p;
   },
 
-  /* ---- Thunder (UpdateThunderWeather 0x44c760, r43 4) -----------------------------------
+  /* ---- Thunder (UpdateThunderWeather 0x44c760, r43 4; cs-ghidra/r52_sky.md 4) --------------
      Thunderstorm's own update: while its weight w is at least Thunder Threshold, each frame
-     a strike when rand01 <= w x Thunder Frequency x dt x 0.2; a strike sets the flash level
-     to 1 (it decays by dt x Flash Decrement) and plays one of up to four thunder sounds.
-     Code defaults 0.10 and 0.70; the ini supplies its own. What the flash lights is not
-     traced in the game: the Preview adds it to the sun and the ambient (06_gl.js). */
+     a strike when rand01 <= 0.2 x w x Thunder Frequency x dt. A strike picks one of the n
+     thunder sounds the setup has, sound i (from 0), and adds (n - i) / n to the flash level
+     (1, 3/4, 1/2, 1/4 with four; set to 1 with none); on frames without one the level falls by
+     dt x Flash Decrement, to 0. Code defaults 0.10, 0.70 and 4; the ini supplies its own.
+     The level is added to the sun and fog colours (all four times of day), each channel capped
+     at 1, before the underwater blend; the ambient and the sky do not take it (`at`). */
+  flash:0,
   thunder(dt){
-    let any=false;
+    let any=false, struck=false;
     for(const [name, w] of this.mix()){
       if(name!=='Thunderstorm' || !(w>0)) continue;
       const th=this.rec(name, 'thunderThreshold', 0.7);
       if(w<th) continue;
       any=true;
       const f=this.rec(name, 'thunderFrequency', 0.1);
-      if(this.rand()<=w*f*dt*0.2) this.strike(name);
+      if(this.rand()<=0.2*w*f*dt){ this.strike(name); struck=true; }
     }
+    if(!struck && this.flash>0) this.flash=Math.max(0, this.flash-dt*this.rec('Thunderstorm', 'flashDecrement', 4));
     return any;
   },
   strikes:0,
+  /** The weather's thunder sounds that are set (Weather_<name>_Thunder_Sound_ID_0..3, 63_wg_sound.js). */
+  thunderSounds(name){
+    if(typeof WgSound!=='object' || !WgSound.fbSound) return 0;
+    let n=0;
+    for(let i=0;i<4;i++) if(WgSound.fbSound('Weather_'+name+'_Thunder_Sound_ID_'+i)) n++;
+    return n;
+  },
   strike(name){
     this.strikes++;
+    const n=this.thunderSounds(name);
+    const i=n? Math.min(n-1, Math.floor(this.rand()*n)) : 0;
+    this.flash=n? this.flash+(n-i)/n : 1;
     const R=typeof App==='object' && App.R;
-    // The level is set to 1, not added to (the Preview's `lightning` adds, so it is given the rest).
-    if(R && R.lightning) R.lightning(Math.max(0, 1-(R._flashNow? R._flashNow() : 0)), this.rec(name, 'flashDecrement', 4));
-    if(typeof WgSound==='object' && WgSound.thunder && WgSound.place && WgSound.place.on) WgSound.thunder(name);
+    if(R) R.dirty=true;
+    // The clap: sound i of the n, the one the flash was sized by.
+    if(typeof WgSound==='object' && WgSound.thunder && WgSound.place && WgSound.place.on) WgSound.thunder(name, i);
+  },
+
+  /* ---- Wind (cs-ghidra/r52_sky.md 3) ------------------------------------------------------
+     Each weather's base speed is min(Wind Speed x 8, 70). Each frame its stored speed (the
+     base when none) moves by (rand - 0.5) x k x base, and the step is kept only while the result
+     stays strictly between base / 2 and 2 x base: k is 0.5 for rain and thunder, 1 for the
+     others, so the walk goes with the frame rate, as in the game. A transition starts every
+     weather from its base again. The wind blows toward +Y (ash and blight: away from Red
+     Mountain, r43 4), and the blend is current x (1 - t) + next x t. */
+  _wind:{}, _windEye:null,
+  windBase(name){ return Math.min(70, Math.max(0, this.rec(name, 'windSpeed', 0))*8); },
+  windStep(){
+    for(const [name] of this.mix()){
+      const base=this.windBase(name);
+      const k=this.RAIN_KINDS.includes(name)? 0.5 : 1;
+      const cur=this._wind[name] || base;
+      const nx=cur+(this.rand()-0.5)*k*base;
+      this._wind[name]=(nx>base/2 && nx<2*base)? nx : cur;
+    }
+  },
+  /** The blended wind now, [x, y] in units a second. `eye` (world x, y) turns an ash or blight
+   *  storm's away from Red Mountain; without it, or anywhere else, it blows toward +Y. */
+  windNow(eye){
+    const v=[0, 0];
+    for(const [name, w] of this.mix()){
+      const s=(this._wind[name] || this.windBase(name))*w;
+      let d=[0, 1];
+      if(eye && (name==='Ashstorm' || name==='Blight')){
+        const dx=eye[0]-25000, dy=eye[1]-70000, L=Math.hypot(dx, dy);
+        if(L>0) d=[dx/L, dy/L];
+      }
+      v[0]+=d[0]*s; v[1]+=d[1]*s;
+    }
+    return v;
+  },
+
+  /* ---- Weather loop sounds (cs-ghidra/r52_sky.md 5), for 63_wg_sound.js -------------------
+     Each weather in the blend: its ambient loop at volume x w, playing from w >= 0.05 and
+     stopped below; a rain weather's rain loop at volume x (w - Rain Threshold) /
+     (1 - Threshold), clamped to 0..1, or x w while both sides of a change are rain or thunder.
+     Thunder claps play at the full effects volume. */
+  loopGains(){
+    const mix=this.mix();
+    const bothRain=mix.length>1 && mix.every(([n])=>this.RAIN_KINDS.includes(n));
+    return mix.map(([name, w])=>{
+      let rain=0;
+      if(this.RAIN_KINDS.includes(name)){
+        const T=this.rainParams(name).threshold;
+        rain=bothRain? w : Math.max(0, Math.min(1, (w-T)/(1-T)));
+      }
+      return {weather:name, ambient:w>=0.05? w : 0, rain};
+    });
   },
 
   /* ---- Rain (UpdateRainWeather 0x44ab50, r43 4) -----------------------------------------
      From the weather record, not OpenMW's constants: the drops wanted are
      floor((w - Rain Threshold) x Max Raindrops / (1 - Threshold)) for the weather's weight w
      (none at or under the threshold), spawned at (wanted - active) x dt / Rain Entrance
-     Speed a second; the wind is Wind Speed x 8, capped at 70, and tilts the rain by
-     atan(wind x 0.02). Code defaults: diameter 300, height 150-200, threshold 0.6, entrance
-     5, Max Raindrops 200; Precip Gravity 300. The wind's jitter is not modelled. */
+     Speed a second. The rain leans with the blended wind (`windNow`, its walk included) by
+     atan(speed x 0.02) (r52 3). Code defaults: diameter 300, height 150-200, threshold 0.6,
+     entrance 5, Max Raindrops 200; Precip Gravity 300. */
   RAIN_KINDS:['Rain','Thunderstorm'],
   rainParams(name){
     const g=(k,d)=>this.rec(name,k,d);
@@ -568,45 +655,56 @@ const Sky={
       wanted+=this.rainWanted(w, p);
       if(!best || w>best.w) best={name, w, p};
     }
-    return best? Object.assign({name:best.name, weight:best.w, wanted}, best.p) : null;
+    if(!best) return null;
+    const out=Object.assign({name:best.name, weight:best.w, wanted}, best.p);
+    // The blended wind leans it: tilt atan(speed x 0.02), along the wind's way (r52 3).
+    const v=this.windNow(this._windEye), sp=Math.hypot(v[0], v[1]);
+    out.wind=sp; out.tilt=Math.atan(sp*0.02); out.windDir=sp>0? [v[0]/sp, v[1]/sp] : [0, 1];
+    return out;
   },
 
-  /* ---- Ash and blight storms (0x44ddb0, 0x44efb0, r43 4) ---------------------------------
-     Shown when the weather's weight reaches its Storm Threshold, with alpha
-     (w - T) / (1 - T). The threshold's code default is not in the notes: 0.7 stands in. The
+  /* ---- Ash, blight and blizzard storms (0x44ddb0, 0x44efb0, r43 4; 0x451380, r52_sky 9) -------
+     Shown when the weather's weight reaches its Storm Threshold, with alpha (w - T) / (1 - T).
+     The threshold's code defaults: 0.7 for ash and blight, 0.5 for the blizzard (r52 6). The
      blight's disease roll lands on the player's own spells, which the Preview has none of. */
-  STORM_KINDS:['Ashstorm','Blight'],
+  STORM_KINDS:['Ashstorm','Blight','Blizzard'],
+  STORM_THRESHOLD:{Ashstorm:0.7, Blight:0.7, Blizzard:0.5},
   stormAlpha(name){
     const w=(this.mix().find(x=>x[0]===name)||[0,0])[1];
     if(!this.STORM_KINDS.includes(name)) return w>0? 1 : 0;
-    const T=Math.min(0.999, this.rec(name, 'stormThreshold', 0.7));
+    const T=Math.min(0.999, this.rec(name, 'stormThreshold', this.STORM_THRESHOLD[name]));
     return w>=T? (w-T)/(1-T) : 0;
   },
 
-  /* ---- The moons (r43 3: [Moons], LoadMoonsFromIni 0x43ce50, UpdateMoon 0x444e20) --------
-     One clock for both: stage = (days passed + 16) % 24, three days a phase, eight phases
-     (GetMasserPhase answers 0-7). Each moon rises at fmod(stage x Daily Increment, 24) and
-     crosses 180 degrees in (Sunset - Sunrise) / Speed hours (at most 23). Its alpha is the
-     hour fade (Fade In Start to Finish, Fade Out Start to Finish) times the horizon fade
-     (Fade End Angle to Fade Start Angle above it), at most the weather's Glare View; the
-     shadow disc that hides the stars behind it uses the angles moved by the Early Fade Angle.
-     Medium in the notes: the arc's operands, the alpha terms (the third, daylight, term is
-     not modelled), the tilt's side. Phase 0 is the full moon, 4 the new (GetMasserPhase's
-     numbers as UESP and OpenMW's MoonState give them; the notes do not name the order), each
-     its tx_<moon>_<full|three_wan|half_wan|one_wan|new|one_wax|half_wax|three_wax>.dds. */
+  /* ---- The moons (r43 3: [Moons], LoadMoonsFromIni 0x43ce50; cs-ghidra/r52_sky.md 1, Moon::update 0x444e20) --------
+     One clock for both: phase day = (floor(DaysPassed) + 16) % 24, three days a phase. The
+     textures by phase day, from 0: one_wan, new, one_wax, half_wax, three_wax, full,
+     three_wan, half_wan (r52 1). After the first frame a moon takes a new phase day (its rise
+     time and texture) only once the day has changed and it is hidden.
+     The arc (r52 1): rise = fmod(phase day x Daily Increment, 24), span = (Sunset - Sunrise) /
+     Speed, at most 23, set = fmod(rise + span, 24); progress (hour - rise) / span, or
+     (24 - rise + hour) / span after midnight, 0 outside rise..set; the moon turns progress x
+     180 degrees. The game turns it about X and then by Axis Offset about Z; the node it starts
+     from is not in the notes, so the Preview keeps its own frame: the arc from the east,
+     tilted from the zenith by Axis Offset.
+     The disc's alpha is the minimum of the hour fade, the angle fade (0 below Fade End Angle,
+     up to 1 at Fade Start Angle, down again toward the far horizon) and the weather's Glare
+     View; the shadow disc that hides the stars behind it ramps from Fade End Angle - Early
+     Fade Angle up to Fade End Angle. The game's third, daylight, term changes nothing seen
+     (r52 1) and is left out. */
   MOON_DEFAULTS:{
     masser:{size:150, fadeInStart:17, fadeInFinish:18, fadeOutStart:6, fadeOutFinish:8, axisOffset:35, speed:1.02, dailyIncrement:1, fadeStartAngle:10, fadeEndAngle:5, earlyFadeAngle:0.5},
     // The notes give Secunda's angles as Masser's (not read apart).
     secunda:{size:50, fadeInStart:14, fadeInFinish:16, fadeOutStart:6, fadeOutFinish:9, axisOffset:50, speed:1.3, dailyIncrement:1.2, fadeStartAngle:10, fadeEndAngle:5, earlyFadeAngle:0.5},
   },
-  MOON_PHASES:['full','three_wan','half_wan','one_wan','new','one_wax','half_wax','three_wax'],
+  MOON_PHASES:['one_wan','new','one_wax','half_wax','three_wax','full','three_wan','half_wan'],
   moonParams(name){
     const d=this.MOON_DEFAULTS[name], r=(this.data && this.data.records && this.data.records.moons && this.data.records.moons[name]) || {};
     const o={};
     for(const k of Object.keys(d)) o[k]=(r[k]!=null && isFinite(r[k]))? +r[k] : d[k];
     return o;
   },
-  /** The 24-day clock: {stage 0-23, phase 0-7}. */
+  /** The 24-day clock: {stage (the phase day) 0-23, phase 0-7 (the texture's place in MOON_PHASES)}. */
   moonPhase(days){
     const d=Math.max(0, Math.floor(days==null? this.days : days));
     const stage=(d+16)%24;
@@ -620,32 +718,51 @@ const Sky={
     const wraps=P.fadeInFinish>P.fadeOutStart;
     return (wraps? (h>P.fadeInFinish || h<P.fadeOutStart) : (h>P.fadeInFinish && h<P.fadeOutStart))? 1 : 0;
   },
-  /** One moon at one hour: its direction, alpha, shadow alpha, phase, texture and size. */
-  moon(name, hour, glare, days){
+  /** One moon at one hour: its direction, alpha, shadow alpha, phase, texture and size. `stage`,
+   *  when given, is the phase day the moon holds (`moons` keeps it until the moon is hidden). */
+  moon(name, hour, glare, days, stage){
     const P=this.moonParams(name), T=this.timing();
-    const {stage, phase}=this.moonPhase(days);
+    if(stage==null) stage=this.moonPhase(days).stage;
+    const phase=Math.floor(stage/3);
     const rise=(stage*P.dailyIncrement)%24;
-    const span=Math.min(23, (T.sunset-T.sunrise)/Math.max(1e-3, P.speed));
-    const prog=(((hour-rise)%24)+24)%24/Math.max(1e-3, span);
-    const up=prog>=0 && prog<=1;
+    const span=Math.max(1e-3, Math.min(23, (T.sunset-T.sunrise)/Math.max(1e-3, P.speed)));
+    const set=(rise+span)%24;
+    const inside=rise<=set? (hour>=rise && hour<=set) : (hour>=rise || hour<=set);
+    const prog=!inside? 0 : hour>=rise? (hour-rise)/span : (24-rise+hour)/span;
     const th=Math.max(0, Math.min(1, prog))*Math.PI;
-    const elev=Math.min(th, Math.PI-th)*180/Math.PI;
+    const ang=th*180/Math.PI;
     const ax=P.axisOffset*Math.PI/180;
     const dir=[Math.cos(th), -Math.sin(th)*Math.sin(ax), Math.sin(th)*Math.cos(ax)];
     const hf=this.moonHourFade(hour, P);
     const g=glare==null? 1 : glare;
-    const alpha=up? Math.min(hf*this._ramp(elev, P.fadeEndAngle, P.fadeStartAngle), g) : 0;
-    const shadow=up? Math.min(hf*this._ramp(elev, P.fadeEndAngle+P.earlyFadeAngle, P.fadeStartAngle+P.earlyFadeAngle), g) : 0;
+    // The angle fade: up from E to S above the rising horizon, down from 180 - S to 180 - E.
+    const fade=(a, lo, hi)=>Math.min(this._ramp(a, lo, hi), this._ramp(180-a, lo, hi));
+    const E=P.fadeEndAngle, S=P.fadeStartAngle;
+    const alpha=Math.min(hf, fade(ang, E, S), g);
+    const shadow=Math.min(hf, fade(ang, E-P.earlyFadeAngle, E), g);
     return {name, phase, stage, dir, progress:prog, alpha:alpha<0.001? 0 : alpha, shadow:shadow<0.001? 0 : shadow,
             texture:'tx_'+name+'_'+this.MOON_PHASES[phase]+'.dds',
             // The quad's half-width over its distance: OpenMW's 450 x Size / 125 at 1000 units (the exe's own not read).
             radius:0.5*450*P.size/125/1000};
   },
+  _moonHeld:null,   // moon name -> {day, stage}: the phase day each moon holds
   moons(hour, glare){
     // Kept for the hour, day and glare asked last: `at` is asked for every lamp's window light too.
-    const key=hour+'|'+this.days+'|'+glare+'|'+(this.data? 1 : 0), c=this._moonMemo;
+    const day=Math.max(0, Math.floor(this.days));
+    const key=hour+'|'+day+'|'+glare+'|'+(this.data? 1 : 0), c=this._moonMemo;
     if(c && c.key===key) return c.v;
-    const v=[this.moon('masser', hour, glare), this.moon('secunda', hour, glare)];
+    const H=this._moonHeld||(this._moonHeld={});
+    const v=['masser','secunda'].map(name=>{
+      let h=H[name];
+      if(!h) h=H[name]={day, stage:this.moonPhase(day).stage};
+      let m=this.moon(name, hour, glare, null, h.stage);
+      // A new day's phase only once this moon is hidden (r52 1).
+      if(h.day!==day && !(m.alpha>0)){
+        h=H[name]={day, stage:this.moonPhase(day).stage};
+        m=this.moon(name, hour, glare, null, h.stage);
+      }
+      return m;
+    });
     this._moonMemo={key, v};
     return v;
   },
@@ -685,6 +802,8 @@ const Sky={
       a.cloudNext=b.cloud; a.cloudBlend=t;
     }
     a.next=(nx && t>0)? nx : null; a.blend=a.next? t : 0;
+    // The thunder flash on the sun and fog colours, each channel capped at 1 (r52 4).
+    if(this.flash>0) for(const k of ['sun','fog']) a[k]=a[k].map(v=>Math.min(1, v+this.flash));
     a.moons=this.moons(hour, a.glare);
     return a;
   },

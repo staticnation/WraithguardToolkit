@@ -629,23 +629,31 @@ Object.assign(WgEditor, {
 
   /* ---- files dropped on the Object Window ----------------------------------------------------
      The Construction Set makes a record of the tab's type for each file dropped on its Object
-     Window (`cs-ghidra/r42_cs.md` 1, WM_DROPFILES): the file's base name is the id (31
-     characters at most, "Filename too long" past that), and a new record is made only when no
-     record has that id - the shortcut of dropping a mesh to make a static or an item. Only on
-     the tabs 0 to 17 and Alchemy (21): not the leveled lists, spells or enchantments. The shell
-     takes a file drag from the OS (the webview never sends dragover or drop to the page) and
-     says where it is: tauri://drag-enter / -over / -leave / -drop, as the Load order page reads
-     it. The new record is blank, as the CS's default constructor leaves it (the notes do not say
-     that its model is set from a dropped mesh, so it is not). */
+     Window (`cs-ghidra/r42_cs.md` 1, `r52_cs.md` 2, WM_DROPFILES): only a file under
+     `Data Files\Meshes\` (case ignored), whose path after that (folders and extension kept,
+     under 32 characters, "Filename too long" past that) becomes the new record's model; the
+     file's base name without its extension is the id, and a path with no dot makes nothing. A
+     new record is made only when no record has that id - the shortcut of dropping a mesh to make
+     a static or an item. The extension is not tested. Only on the tabs 0 to 17 and Alchemy (21):
+     not the leveled lists, spells or enchantments. The shell takes a file drag from the OS (the
+     webview never sends dragover or drop to the page) and says where it is: tauri://drag-enter /
+     -over / -leave / -drop, as the Load order page reads it. */
 
   /** The tabs a dropped file makes a record on: the CS's tabs 0-17 and 21. */
   FILE_DROP_TAGS:new Set(['ACTI','APPA','ARMO','BODY','BOOK','CLOT','CONT','DOOR','INGR','LIGH','LOCK','MISC','PROB',
     'REPA','STAT','WEAP','NPC_','CREA','ALCH']),
-  /** A dropped file's id: its base name, without folders or extension. */
+  /** A dropped file's id, as the CS cuts it: the path cut at its last dot, then after its last folder (its base
+   *  name without the extension). A path with no dot gives none. */
   fileDropId(path){
-    const base=String(path||'').split(/[\\/]/).pop();
-    const dot=base.lastIndexOf('.');
-    return dot>0? base.slice(0, dot) : base;
+    const P=String(path||''), dot=P.lastIndexOf('.');
+    if(dot<0) return '';
+    return P.slice(0, dot).split(/[\\/]/).pop();
+  },
+  /** A dropped file's model: its path after `Data Files\Meshes\` (case ignored; either slash), folders and
+   *  extension kept, written with backslashes as the game's records have it. null for a file not under it. */
+  fileDropModel(path){
+    const P=String(path||''), m=/data files[\\/]meshes[\\/]/i.exec(P);
+    return m? P.slice(m.index+m[0].length).replace(/\//g, '\\') : null;
   },
   /** Whether a point (CSS pixels) is over the Object Window's list, on a tab that takes files. */
   fileDropAt(pt){
@@ -654,17 +662,23 @@ Object.assign(WgEditor, {
     const hit=document.elementFromPoint? document.elementFromPoint(pt.x, pt.y) : null;
     return hit && box.contains(hit)? box : null;
   },
-  /** Files dropped on the Object Window's list: a record of the tab's type for each, named
-   *  after the file; the last one made is opened. Said: each id too long or taken. */
+  /** Files dropped on the Object Window's list: a record of the tab's type for each mesh under
+   *  `Data Files\Meshes\`, named after the file, its model the path from there; the last one
+   *  made is opened. Said: each file not under Meshes, each path too long and each id taken. */
   async dropFiles(paths){
     if(!this.FILE_DROP_TAGS.has(this.tag)) return [];
     const made=[], said=[];
     for(const path of paths||[]){
-      const id=this.fileDropId(path);
+      const id=this.fileDropId(path), model=this.fileDropModel(path);
       if(!id) continue;
-      if(id.length>31){ said.push('Filename too long: '+id); continue; }
-      try{ made.push(await this.ask('editInsert', {tag:this.tag, newId:id})); }
-      catch(e){ said.push(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'')); }
+      if(model==null){ said.push('Not under Data Files\\Meshes: '+String(path).split(/[\\/]/).pop()); continue; }
+      if(model.length>=32){ said.push('Filename too long: '+model); continue; }
+      let v;
+      try{ v=await this.ask('editInsert', {tag:this.tag, newId:id}); }
+      catch(e){ said.push(String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'')); continue; }
+      try{ v=await this.ask('editSet', {tag:v.tag, id:v.id, path:'mesh', value:model}); }
+      catch(e){ said.push(v.id+': its model was not set ('+String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'')+')'); }
+      made.push(v);
     }
     if(said.length) toast(said.join('; '),'warn',7000);
     if(made.length){

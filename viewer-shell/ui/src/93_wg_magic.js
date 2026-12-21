@@ -17,18 +17,26 @@
      follows it; it is taken away at the end, or when the caster dies;
    - Bound items (120-125, 127-131): the item the GMST names joins the caster's inventory (a weapon is held in place of
      its own, which comes back at the end); a beast race is refused Bound Helm and Bound Boots (sNotifyMessage13/14);
+   - Calm, Frenzy, Demoralize and Rally Humanoid and Creature (49-56) and Turn Undead (101) (cs-ghidra/r52_magic.md):
+     Calm takes the magnitude off the actor's Fight, Frenzy adds it; Demoralize and Turn Undead add it to Flee, Rally
+     takes it off; resisted by Resist Magicka, truncated toward zero, undone at the end. A Humanoid one ends at once on
+     a creature, a Creature one on anything else, Turn Undead on anything but an Undead creature (type 2). While a Calm
+     runs, an actor in combat is made to stop (every frame);
    - Dispel (57), Cure Common Disease (69), Cure Blight Disease (70) and Remove Curse (100) take spells off by type
      (`removeType`, the game's 0x4556c0): every running spell of type 0, 3, 2 or 4, each on its own roll rand%100 <= the
-     chance (Dispel's and Remove Curse's the rolled magnitude, the cures' 100), all its effects ended and taken back; the
-     cures and Remove Curse also take the disease, blight or curse out of the actor's own spell list; a blight with
-     Corprus is spared. Cure Poison (72) and Cure Paralyzation (73) end every Poison (27) or Paralyze (45) at once.
+     chance (Dispel's and Remove Curse's the rolled magnitude, so magnitude + 1 in 100; the cures' 100), all its effects
+     ended and taken back; the cures and Remove Curse also take the disease, blight or curse out of the actor's own spell
+     list; a blight with Corprus is spared. Remove Curse rolls again on every frame it runs (r52_magic.md). Cure Poison
+     (72) and Cure Paralyzation (73) end every Poison (27) or Paralyze (45) at once;
+   - Invisibility ends (`cancelInvis`, cs-ghidra/r52_followups.md 4) while its actor swings down, hits or casts, and as
+     it activates something or drinks a potion; Chameleon stays;
+   - Lock (12) and Open (13) on a door or container a script's Cast names (`lockOpen`, r52_followups.md 3).
    A recast of the same spell by the same caster replaces what it had on that actor (r30.md 2); a Bound effect is
    NonRecastable (flag 0x4000): the one running stays and the recast lands nothing.
    Not modeled: the fade of an invisible or chameleon model (`alpha` gives the game's numbers, nothing draws them),
-   Invisibility ending on the actor's own action (not read), Levitate refused by DisableLevitation (no such switch in the
-   Preview), bound armor's rating, and the effects the
-   game itself was not read for (Light's radius, Night Eye, Calm, Frenzy, Demoralize, Rally, Turn Undead, Soultrap,
-   Corprus, Vampirism, Sun Damage). Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
+   Levitate refused by DisableLevitation (no such switch in the Preview), bound armor's rating, and these effects the
+   game was read for but the Preview has no place for (r52_magic.md, r46_todo.md 6): Light's radius, Night Eye,
+   Soultrap's gem, Corprus, Vampirism, Sun Damage. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
 'use strict';
 
 const WgMagic={
@@ -40,6 +48,10 @@ const WgMagic={
   /** The spell type each list removal takes (0x4556c0) and its chance: null = the rolled magnitude. */
   BY_TYPE:{57:[0, null], 69:[3, 100], 70:[2, 100], 100:[4, null]},
   BY_EFFECT:{72:27, 73:45},          // Cure Poison, Cure Paralyzation (0x455880, 100%)
+  /** Calm, Frenzy, Demoralize, Rally and Turn Undead (r52_magic.md): [the rating (1 Fight, 2 Flee), its sign, the kind
+   *  it takes: h a humanoid (no creature), c a creature, u an Undead creature]. */
+  MIND:{49:[1, -1, 'h'], 50:[1, -1, 'c'], 51:[1, 1, 'h'], 52:[1, 1, 'c'], 53:[2, 1, 'h'], 54:[2, 1, 'c'], 55:[2, -1, 'h'],
+    56:[2, -1, 'c'], 101:[2, 1, 'u']},
   ids:new Map(),                     // effect id -> [record ids] (`magic_ids`: the GMSTs 1457-1490)
 
   summon(e){ return (e>=102 && e<=116) || e===134 || (e>=137 && e<=142); },
@@ -47,7 +59,7 @@ const WgMagic={
   /** Whether this effect is kept here (92_wg_combat.js `effects` hands it over). */
   handles(e){
     return this.COUNTER[e]!=null || e===44 || e===118 || e===119 || this.summon(e) || this.bound(e) ||
-      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null;
+      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null || this.MIND[e]!=null;
   },
   C(){ return typeof WgCombat==='object'? WgCombat : null; },
   name(D){ return D.key==='player'? 'the player' : D.id; },
@@ -95,7 +107,8 @@ const WgMagic={
   paralyzed(A){ return this.mag(A, 'paralyze')>0; },
   silenced(A){ return this.mag(A, 'silence')>0; },
   /** The model's opacity the game gives it (0x542030; not drawn by the Preview): invisible 0.25 for the player, 0.05 for
-   *  another actor; else 1 - Chameleon / 100 (medium confidence: the low-magnitude ladder was not read), at least 0. */
+   *  another actor (cs-ghidra/r52_followups.md 4), 1 once the Invisibility is gone; else 1 - Chameleon / 100 (medium
+   *  confidence: the low-magnitude ladder was not read), at least 0. */
   alpha(A){
     if(this.invisible(A)) return A && A.key==='player'? 0.25 : 0.05;
     return Math.max(0, Math.min(1, 1-this.chameleon(A)/100));
@@ -111,14 +124,23 @@ const WgMagic={
     if(this.BY_TYPE[e]!=null){
       const m=C.roll(lo, hi); if(!(m>0)) return;
       const [type, chance]=this.BY_TYPE[e];
-      return this.removeType(S, D, type, chance==null? m : chance, e);
+      this.removeType(S, D, type, chance==null? m : chance, e);
+      // Remove Curse rolls again on every frame it runs (0x461d40, cs-ghidra/r52_magic.md): kept for its duration (`frame`).
+      if(e!==100 || !(dur>=1)) return;
+      const was=(D._mg||[]).find(x=>x.e===e && x.k===k && k!=null && x.by===A);
+      if(was) this.end(S, D, was, 'recast');
+      (D._mg=D._mg||[]).push({e, k, by:A, left:dur, dur, m, skip:true});
+      return;
     }
     // An effect that lasts: no duration, nothing (it starts and ends at once).
     if(!(dur>=1)) return;
     const was=(D._mg||[]).find(x=>x.e===e && x.k===k && k!=null && x.by===A);
     if(was && this.bound(e)){ S.say(D.id, 'do', this.label(e)+' is already on '+this.name(D)+' (not recast)'); return; }
     if(was) this.end(S, D, was, 'recast');
-    // Resisted (92_wg_combat.js `resistRoll`): Paralyze and Silence by a chance, Charm by Resist Magicka; the others never.
+    // Calm and the rest end at once on the wrong kind of actor (r52_magic.md): before anything is rolled.
+    if(this.MIND[e]!=null && !this.mindTakes(S, D, e)) return;
+    // Resisted (92_wg_combat.js `resistRoll`): Paralyze and Silence by a chance, Charm, Calm to Rally and Turn Undead by
+    // Resist Magicka; the others never.
     const r=C.resistSlot(e)>=0? C.resistRoll(A, D, e, k) : 0;
     if(r>=100-0.001){ S.say(D.id, 'do', this.name(D)+' resists '+this.label(e)); return; }
     const rolled=C.roll(lo, hi);
@@ -144,6 +166,11 @@ const WgMagic={
       D.ai={kind:'follow', who:A.t, left:Infinity, goal:null, repeat:false, done:false, args:[], own:true}; D._route=null;
       if(D.enemies) D.enemies=D.enemies.filter(t=>!S.sameRef(t, A.t));
       if(D.combat && S.sameRef(D.combat, A.t)) D.combat=null;
+    }else if(this.MIND[e]!=null){
+      // Fight or Flee up or down by the magnitude, cut toward zero (a whole-number field: r52_magic.md); undone at `end`.
+      const [i, sign]=this.MIND[e];
+      x.rate=i; x.v=Math.trunc(sign*rolled*(1-r/100));
+      D.rates=(D.rates||[0, 0, 0, 0]).slice(); D.rates[i]=(+D.rates[i]||0)+x.v;
     }else if(this.summon(e)){
       if(!this.spawn(S, A, D, x)) return;
     }else if(this.bound(e)){
@@ -156,7 +183,9 @@ const WgMagic={
   label(e){
     const L={1:'Swift Swim', 2:'Water Walking', 9:'Jump', 10:'Levitate', 11:'Slow Fall', 39:'Invisibility', 40:'Chameleon',
       42:'Sanctuary', 44:'Charm', 45:'Paralyze', 46:'Silence', 57:'Dispel', 69:'Cure Common Disease', 70:'Cure Blight Disease',
-      72:'Cure Poison', 73:'Cure Paralyzation', 100:'Remove Curse', 118:'Command Creature', 119:'Command Humanoid'};
+      72:'Cure Poison', 73:'Cure Paralyzation', 100:'Remove Curse', 118:'Command Creature', 119:'Command Humanoid',
+      12:'Lock', 13:'Open', 49:'Calm Humanoid', 50:'Calm Creature', 51:'Frenzy Humanoid', 52:'Frenzy Creature',
+      53:'Demoralize Humanoid', 54:'Demoralize Creature', 55:'Rally Humanoid', 56:'Rally Creature', 101:'Turn Undead'};
     return L[e] || (this.summon(e)? 'Summon' : this.bound(e)? 'Bound item' : 'effect '+e)+' ('+e+')';
   },
 
@@ -198,6 +227,7 @@ const WgMagic={
     D._mg.splice(i, 1);
     if(x.name) this.add(D, x.name, -x.v);
     else if(x.e===44) D.disp=(D.disp==null? 50 : +D.disp)-x.v;
+    else if(x.rate!=null){ D.rates=(D.rates||[0, 0, 0, 0]).slice(); D.rates[x.rate]=(+D.rates[x.rate]||0)-x.v; }
     else if(x.e===118 || x.e===119){ D.ai=x.ai||null; D.packages=x.packages||null; D._route=null; }
     else if(x.ref){
       const j=S.placed.indexOf(x.ref); if(j>=0) S.placed.splice(j, 1);
@@ -215,11 +245,20 @@ const WgMagic={
     if(why!=='recast') S.say(D.id, 'do', this.label(x.e)+' ends on '+this.name(D)+(why && why!=='time'? ' ('+why+')' : ''));
   },
   /** Each frame (73_wg_scripts.js): every actor's effects counted down (the last frame cut to what is left) and ended at
-   *  0; a summon ends with its caster's death, and follows its caster once the scene has its creature. */
+   *  0; a summon ends with its caster's death, and follows its caster once the scene has its creature. Invisibility ends
+   *  while its actor swings down, hits or casts (0x460d30, cs-ghidra/r52_followups.md 4: the swing past its release, the
+   *  whole cast); a Calm stops its actor's fight; a Remove Curse rolls again (r52_magic.md). */
   frame(S, dt){
     for(const D of S.actors.values()){
+      const cb=D._cb;
+      if(cb && (cb.cast || (cb.swing && cb.swing.phase==='swing')) && this.mag(D, 'invisibility')>0) this.cancelInvis(S, D, cb.cast? 'it casts' : 'it attacks');
       if(!D._mg || !D._mg.length) continue;
       for(const x of D._mg.slice()){
+        if(D._mg.indexOf(x)<0) continue;   // ended meanwhile (a Remove Curse this frame)
+        if((x.e===49 || x.e===50) && !D.dead && S.inCombat && S.inCombat(D)){
+          S.combatEnd(D); S.say(D.id, 'do', this.label(x.e)+': '+this.name(D)+' stops fighting');
+        }
+        if(x.e===100){ if(x.skip) x.skip=false; else this.removeType(S, D, 4, x.m, x.e); }
         if(x.ref && !x.joined && S.actorDefs.has(x.ref.id)){
           const B=S.actorOf({key:x.ref.key, id:x.ref.id, ref:x.ref}, true);
           if(B){ x.joined=true; B.ai={kind:'follow', who:D.t, left:Infinity, goal:null, repeat:false, done:false, args:[], own:true}; B.summonedBy=D.key; }
@@ -229,6 +268,62 @@ const WgMagic={
         else if(x.left<=0) this.end(S, D, x, 'time');
       }
     }
+  },
+  /** Whether a Calm, Frenzy, Demoralize, Rally or Turn Undead holds on `D` (r52_magic.md): a Humanoid one ends at once
+   *  on a creature, a Creature one on anything else (the player and NPCs), Turn Undead on anything but a creature whose
+   *  record type is Undead (2: the creature's type comes from `actor_fight`; a page that has none is told so). */
+  mindTakes(S, D, e){
+    const kind=this.MIND[e][2], crea=D.tag==='CREA', no=why=>{ S.say(D.id, 'do', this.label(e)+' ends at once on '+this.name(D)+' ('+why+')'); return false; };
+    if(kind==='h') return crea? no('a creature') : true;
+    if(!crea) return no(kind==='c'? 'not a creature' : 'not an Undead creature');
+    if(kind==='c') return true;
+    const sh=D.fight && D.fight.sheet, type=sh && sh.type;
+    if(type==null) return no('its creature type is not sent to the page');
+    return type===2? true : no('not Undead');
+  },
+  /** Every Invisibility on `D` ends (cancelInvis 0x52d200, cs-ghidra/r52_followups.md 4: as it activates something or
+   *  drinks a potion; `frame` as it swings or casts): the spells' and potions' (`end`), and the share its worn constant
+   *  enchantments put on (92_wg_combat.js `enchApply`), which comes back only when they are put on again. Chameleon is
+   *  not touched. Answers how many ended. */
+  cancelInvis(S, D, why){
+    if(!D) return 0;
+    let n=0;
+    for(const x of (D._mg||[]).slice()) if(x.e===39){ n++; this.end(S, D, x, why); }
+    if(D._enchDid){
+      const keep=[];
+      for(const d of D._enchDid){ if(d[0]==='mg' && d[1]==='invisibility'){ n++; this.add(D, 'invisibility', -d[2]); } else keep.push(d); }
+      if(keep.length!==D._enchDid.length){ D._enchDid=keep; S.say(D.id, 'do', 'Invisibility (worn) ends on '+this.name(D)+' ('+why+')'); }
+    }
+    return n;
+  },
+  /** Lock (12) and Open (13) land on reference `t` with magnitude `m` (cs-ghidra/r52_followups.md 3), on the Preview's
+   *  lock levels (73_wg_scripts.js `locks`, a script's Lock and Unlock; a level over 0 is locked). The game takes a door or
+   *  a container; the Preview has no object type for other references, so any reference that is no actor. Lock locks at
+   *  the magnitude when the object is unlocked or its level is lower, never lowering one. Open needs lock data already
+   *  (here: a level a script set) and unlocks when the level is at most the magnitude ("Open Lock", sMagicOpenSuccess);
+   *  it leaves the trap alone. Answers the log text. */
+  lockOpen(S, t, e, m){
+    if(!t || !t.key || !(m>0)) return '';
+    const lv=S.locks.get(t.key)||0, who=t.id||'it';
+    if(e===12){
+      if(lv>0 && lv>=m) return 'Lock '+m+': '+who+' stays locked at '+lv;
+      S.locks.set(t.key, m); return 'Lock '+m+': '+who+' locked at '+m;
+    }
+    if(!S.locks.has(t.key)) return 'Open '+m+': '+who+' has no lock';
+    if(lv>m) return 'Open '+m+': too weak for '+who+'\'s lock ('+lv+')';
+    S.locks.set(t.key, 0); return 'Open '+m+': '+who+' unlocked (sMagicOpenSuccess)';
+  },
+  /** A script's Cast at a reference that is no actor: the spell's Touch and Target Lock and Open land on it (`lockOpen`),
+   *  each magnitude rolled once. The magnitudes come with the spells the scene's actors cast (`spellDefs`); a spell only
+   *  `spellFx` knows is told so. Answers the log text, '' when the spell has neither effect. */
+  castAtObject(S, t, k){
+    const fx=S.spellFx && S.spellFx.get(k);
+    if(!fx || !fx.list.some(([e, rg])=>(e===12 || e===13) && rg>0)) return '';
+    const sp=S.spellDefs && S.spellDefs.get(k), C=this.C();
+    if(!sp || !C) return 'its Lock and Open magnitudes are not sent to the page';
+    const out=[];
+    for(const [e, , range, , , lo, hi] of sp.effects) if((e===12 || e===13) && range>0){ const txt=this.lockOpen(S, t, e, C.roll(lo, hi)); if(txt) out.push(txt); }
+    return out.join('; ');
   },
   /** Dispel, the disease cures and Remove Curse (0x4556c0): each running spell of `type` on `D` (by spell and caster,
    *  one instance as the game keeps it; a spell the page has no record of counts as type 0) goes when rand%100 <=

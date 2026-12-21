@@ -397,7 +397,12 @@ Object.assign(WgEditor, {
       'data.combat':[0,255], 'data.magic':[0,255], 'data.stealth':[0,255],
       'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
     FACT:{'reactions.reaction':[-128,128]},
+    // A leveled list's Chance None, held to 0..100 as it is typed (`cs-ghidra/r52_cs.md` 1; `CS_HOLDS`).
+    LEVC:{'chance_none':[0,100]}, LEVI:{'chance_none':[0,100]},
   },
+  /** Fields the Construction Set holds to their range as they are typed (not marked: kept in it). */
+  CS_HOLDS:{LEVC:new Set(['chance_none']), LEVI:new Set(['chance_none'])},
+  csHolds(tag, path){ const h=this.CS_HOLDS[tag]; return !!(h && h.has(path)); },
   /** The AI package dialogs' limits (`cs-ghidra/r21.md` 3), by `ai_packages.field`: a Wander's seven idle chances
    *  (the record names them idle2 to idle9) 0..100, a duration (Wander, Escort, Follow) 0..24 hours, a Wander's
    *  time of day (`game_hour`) 0..23. The package dialogs are the same for an NPC and a creature. */
@@ -497,7 +502,7 @@ Object.assign(WgEditor, {
       const num=typeof like==='number';
       const tag=this.record && this.record.tag;
       // An entry's field has its range by `list.field`; a list of plain numbers (an NPC's skills) by the list's path.
-      const rg=num && (typeof c==='string' || c==null)? this.csRange(tag, c==null? f.path : f.path+'.'+c, '') : null;
+      const rg=num && this.isLevelCell(P, c)? this.LEVEL_RANGE : num && (typeof c==='string' || c==null)? this.csRange(tag, c==null? f.path : f.path+'.'+c, '') : null;
       const reset=!!rg && c==null && this.csResets(tag, f.path);
       const bad=rg && typeof v==='number' && this.outOfRange(v, rg);
       return wgEl('input', {class:'fld'+(bad? ' bad' : ''), type:num? 'number' : 'text', step:num? (Number.isInteger(like)? '1' : 'any') : null,
@@ -550,7 +555,21 @@ Object.assign(WgEditor, {
     const send=(path, list)=>this.change('editSet', {path, value:list});
     body.querySelectorAll('[data-lpath]').forEach(el=>{
       if(el.type==='number' && el.min!=='' && el.max!==''){ const rg=[Number(el.min), Number(el.max)]; el.addEventListener('input', ()=>this.markRange(el, rg)); }
-      el.onchange=()=>send(el.dataset.lpath, this.readList(body, el.dataset.lpath));
+      el.onchange=()=>{
+        const path=el.dataset.lpath;
+        // A leveled list's level: refused below 1 (the Construction Set keeps the old one), then the list sorted by level.
+        if(this.isLevelCell(path, el.dataset.c)){
+          const n=Number(el.value), rg=this.LEVEL_RANGE;
+          if(el.value==='' || !Number.isInteger(n) || n<rg[0] || n>rg[1]){
+            const old=(this._lists[path].list[+el.dataset.r]||[])[1];
+            toast('A level is '+rg[0]+' or more ('+rg[1]+' at most), as the Construction Set takes it','warn',4000);
+            el.value=old==null? '' : String(old); el.classList.remove('bad');
+            return;
+          }
+          return send(path, this.levelSorted(path, this.readList(body, path)));
+        }
+        send(path, this.readList(body, path));
+      };
       el.onkeydown=e=>{ if(e.key==='Enter') el.blur(); e.stopPropagation(); };
     });
     body.querySelectorAll('[data-ldel]').forEach(b=>b.onclick=()=>{
@@ -559,7 +578,9 @@ Object.assign(WgEditor, {
     body.querySelectorAll('[data-ladd]').forEach(b=>b.onclick=()=>{
       const path=b.dataset.ladd, list=this.readList(body, path), L=this._lists[path];
       list.push(JSON.parse(JSON.stringify(list.length? list[list.length-1] : L.tpl)));
-      send(path, list);
+      // A leveled list's new entry: the last entry's level, 1 when empty (`cs-ghidra/r52_cs.md` 1).
+      if(this.isLeveledList(this.record && this.record.tag, path) && Array.isArray(list[list.length-1])) list[list.length-1][1]=this.lastLevel(list.slice(0, -1));
+      send(path, this.levelSorted(path, list));
     });
   },
 
@@ -676,7 +697,16 @@ Object.assign(WgEditor, {
     body.querySelectorAll('[data-revert]').forEach(b=>b.onclick=()=>this.change('editRevert', {path:b.dataset.revert}));
     this.wireLists(body);
     body.querySelectorAll('[data-path]').forEach(el=>{
-      if(el.type==='number' && el.min!=='' && el.max!==''){ const rg=[Number(el.min), Number(el.max)]; el.addEventListener('input', ()=>this.markRange(el, rg)); }
+      if(el.type==='number' && el.min!=='' && el.max!==''){
+        const rg=[Number(el.min), Number(el.max)];
+        // A field the CS holds in range as it is typed (a leveled list's Chance None): the value kept in it.
+        if(this.csHolds(v.tag, el.dataset.path)) el.addEventListener('input', ()=>{
+          if(el.value==='') return;
+          const n=Number(el.value), held=Math.min(rg[1], Math.max(rg[0], n));
+          if(Number.isFinite(n) && held!==n) el.value=String(held);
+        });
+        el.addEventListener('input', ()=>this.markRange(el, rg));
+      }
       el.onchange=()=>{
         const value = el.type==='checkbox'? el.checked : el.type==='number'? (el.value===''? '' : Number(el.value)) : el.value;
         this.change('editSet', {path:el.dataset.path, value}, el);
@@ -725,37 +755,74 @@ Object.assign(WgEditor, {
   /** The item kinds: what a leveled item list, a container and an actor's inventory hold. */
   ITEM_TAGS:['ALCH','APPA','ARMO','BOOK','CLOT','INGR','LIGH','LOCK','MISC','PROB','REPA','WEAP'],
   /** The lists of an edit dialog that take a record dropped from the Object Window, as the
-   *  Construction Set's do (`cs-ghidra/r42_cs.md` 1, drag): by the record's type and the
-   *  list's path, the kinds the list takes and the entry a dropped record becomes. A leveled
-   *  creature list takes actors and leveled creature lists, a leveled item list items, a
-   *  container's or an actor's inventory items and leveled item lists, a birthsign spells. */
+   *  Construction Set's do (`cs-ghidra/r42_cs.md` 1, drag; the leveled lists `r52_cs.md` 1):
+   *  by the record's type and the list's path, the kinds the list takes and the entry a
+   *  dropped record becomes. A leveled creature list takes NPCs, creatures and leveled
+   *  creature lists (itself too: the CS has no self test there); a leveled item list the
+   *  items and other leveled item lists, never itself (`noSelf`); a container's or an
+   *  actor's inventory items and leveled item lists; a birthsign spells. A leveled list's
+   *  new entry gets the level of its last entry, 1 when it is empty. */
   dropList(tag, path){
     const T=String(tag||'').toUpperCase(), P=String(path||'');
     const items=this.ITEM_TAGS;
-    if(T==='LEVC' && P==='creatures') return {tags:['NPC_','CREA','LEVC'], entry:id=>[id, 1]};
-    if(T==='LEVI' && P==='items') return {tags:items, entry:id=>[id, 1]};
+    if(this.isLeveledList(T, P)){
+      const entry=(id, list)=>[id, this.lastLevel(list)];
+      return T==='LEVC'? {tags:['NPC_','CREA','LEVC'], entry} : {tags:items.concat(['LEVI']), entry, noSelf:true};
+    }
     if((T==='CONT' || T==='NPC_' || T==='CREA') && P==='inventory') return {tags:items.concat(['LEVI']), entry:id=>[1, id]};
     if(T==='BSGN' && P==='spells') return {tags:['SPEL'], entry:id=>id};
     return null;
   },
-  /** Whether a dialog's list (its table, `data-ldrop`) takes a record of this type. */
+  /** A leveled list's entries (`[id, level]`): a leveled creature list's creatures, a leveled item list's items. */
+  isLeveledList(tag, path){
+    const T=String(tag||'').toUpperCase(), P=String(path||'');
+    return (T==='LEVC' && P==='creatures') || (T==='LEVI' && P==='items');
+  },
+  /** The level a new entry of a leveled list gets, as the Construction Set gives it (`cs-ghidra/r52_cs.md` 1):
+   *  the last entry's (the highest, the list being kept sorted), 1 when the list is empty. */
+  lastLevel(list){
+    const last=Array.isArray(list) && list.length? list[list.length-1] : null;
+    const lv=Array.isArray(last)? Number(last[1]) : NaN;
+    return Number.isFinite(lv) && lv>=1? lv : 1;
+  },
+  /** A leveled list sorted by level, lowest first, equal levels keeping their order: the Construction Set sorts
+   *  it after a drop and after a level is edited (`cs-ghidra/r52_cs.md` 1). Other lists come back as they are. */
+  levelSorted(path, list){
+    if(!this.isLeveledList(this.record && this.record.tag, path) || !Array.isArray(list)) return list;
+    const lv=e=>{ const n=Array.isArray(e)? Number(e[1]) : NaN; return Number.isFinite(n)? n : 0; };
+    return list.map((e, i)=>[e, i]).sort((a, b)=>lv(a[0])-lv(b[0]) || a[1]-b[1]).map(x=>x[0]);
+  },
+  /** Whether a list's cell is a leveled list entry's level (the second of `[id, level]`). */
+  isLevelCell(path, c){ return c!=null && String(c)==='1' && this.isLeveledList(this.record && this.record.tag, path); },
+  /** The levels a leveled list's entry takes in the Construction Set's dialog: 1 or more, four digits at most. */
+  LEVEL_RANGE:[1,9999],
+  /** Whether a dialog's list (its table, `data-ldrop`) takes this record: by its type, and a leveled item
+   *  list not itself. */
   listTakes(el, rec){
     const d=el && el.dataset && el.dataset.ldrop && this.dropList(this.record && this.record.tag, el.dataset.ldrop);
-    return !!(d && rec && d.tags.includes(String(rec.tag||'').toUpperCase()));
+    if(!(d && rec && d.tags.includes(String(rec.tag||'').toUpperCase()))) return false;
+    return !(d.noSelf && this.isSelf(rec));
   },
-  /** A record dropped on one of those lists: a new entry for it at the end (a count or a
-   *  level of 1), the whole list sent as the Add button sends it. The wrong kind is refused,
-   *  as the Construction Set refuses it. */
+  /** Whether a record is the one the dialog is open on. */
+  isSelf(rec){
+    const r=this.record;
+    return !!(r && rec && String(r.tag).toUpperCase()===String(rec.tag||'').toUpperCase() && String(r.id).toLowerCase()===String(rec.id||'').toLowerCase());
+  },
+  /** A record dropped on one of those lists: a new entry for it at the end (a count of 1, or
+   *  a leveled list's last level), the whole list sent as the Add button sends it, a leveled
+   *  list sorted by level. The wrong kind, and a leveled item list itself, are refused, as
+   *  the Construction Set refuses them. */
   dropOnList(el, rec){
     const path=el.dataset.ldrop, d=this.dropList(this.record && this.record.tag, path);
     if(!d) return false;
     if(!this.listTakes(el, rec)){
-      toast(WgUI.words(path)+' takes '+d.tags.map(t=>this.NAMES[t]||t).join(', ')+', not '+(this.NAMES[rec.tag]||rec.tag),'warn',3500);
+      if(d.noSelf && this.isSelf(rec)) toast('A leveled item list cannot hold itself','warn',3500);
+      else toast(WgUI.words(path)+' takes '+d.tags.map(t=>this.NAMES[t]||t).join(', ')+', not '+(this.NAMES[rec.tag]||rec.tag),'warn',3500);
       return true;
     }
     const list=this.readList(el, path);
-    list.push(d.entry(rec.id));
-    this.change('editSet', {path, value:list});
+    list.push(d.entry(rec.id, list));
+    this.change('editSet', {path, value:this.levelSorted(path, list)});
     return true;
   },
 

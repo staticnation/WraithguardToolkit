@@ -10,7 +10,11 @@
      for the walking body (`R.playKeys`);
    - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/r50_ui.md 6);
    - doors: a pure plan for a teleport door and the cell change through it;
-   - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]).
+   - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
+     way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
+   - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]);
+   - the game's videos (96_wg_video.js): the two logos on entering, the intro on a new game when
+     Morrowind.ini's [PreLoad] names a first cell, and the install's videos listed on the start form.
 
    Facts come from the game's binary notes (cs-ghidra/r50_ui.md); menu art, fonts, colors and the
    INI are read from the user's install at run time and never shipped. Keys are NOT in
@@ -345,7 +349,7 @@ const WgPlay={
     this.styles(); this.readIni(); this.readReach();
     this.restoreSession();
     if(this.session && this.session.started && this.session.plan){ this.place(Object.assign({}, this.session.plan, {pos:null})); this.hud(); this.begin(); }
-    else this.card();
+    else { await this.logos(); if(this.on) this.card(); }
   },
   leave(){
     if(!this.on) return;
@@ -356,6 +360,7 @@ const WgPlay={
     const b=$('#btnPlay'); if(b) b.classList.remove('on');
     this.saveSession();
     if(typeof WgTalk==='object') WgTalk.close(true);
+    if(typeof WgVideo==='object') WgVideo.stopAll();
     this.stop();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
@@ -389,6 +394,55 @@ const WgPlay={
     }catch(_){ /* the stock colors stand */ }
   },
 
+  /* ---- the game's videos (r50_play_research.md 1.5, 1.6) ------------------------------------------ */
+
+  /** The logos and the intro play unless the start form's switch is off (a Wraithguard switch: the game has none). */
+  videosOn(){ try{ return localStorage.getItem('wgPlayVideos')!=='0'; }catch(_){ return true; } },
+  setVideos(v){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){} },
+  _logosDone:false, _introDone:false,
+  /** What the install holds, or null with no player or no answer. */
+  async videoInfo(){
+    if(typeof WgVideo!=='object' || !Engine.has || !Engine.has()) return null;
+    try{ return await WgVideo.list(); }catch(_){ return null; }
+  },
+  /** The game's start: the company logo (`TES3Game_initialize`, the game's sound paused), then the first time the main menu
+   *  opens in a run the Morrowind logo with the title track under it (`ui_mainMenu`). Once a run each, Esc skips both. */
+  async logos(){
+    if(!this.videosOn() || (this._logosDone && this._introDone)) return false;
+    const info=await this.videoInfo(); if(!info) return false;
+    if(!this._logosDone){ this._logosDone=true; await WgVideo.play(WgVideo.nameOf('companyLogo', info), {esc:true, pauseMusic:true}); }
+    if(!this._introDone && this.on){ this._introDone=true; await WgVideo.play(WgVideo.nameOf('morrowindLogo', info), {esc:true, pauseMusic:false, titleMusic:true}); }
+    return true;
+  },
+  /** A new game's intro (`game_startNewGame`): after the first `[PreLoad]` cell has loaded, and only when there is one; the
+   *  game's sound paused, Esc skips. */
+  async intro(){
+    if(!this.videosOn()) return false;
+    const info=await this.videoInfo(); if(!info || !WgVideo.introPlays(info)) return false;
+    await WgVideo.play(WgVideo.nameOf('newGame', info), {esc:true, pauseMusic:true});
+    return true;
+  },
+  /** The start form's video list: each of the install's videos with a button that plays it (Esc skips), and which ones the
+   *  game plays on its own. */
+  async videoCard(d){
+    const box=d && d.querySelector('#plVideos'); if(!box) return;
+    const info=await this.videoInfo();
+    const list=box.querySelector('.vl');
+    if(!info){ wgSet(list, wgEl('div', {class:'hint'}, 'The videos come from your install\'s Video folder: none could be listed here.')); return; }
+    const role=n=>{ const r=[]; for(const [slot, what] of [['companyLogo', 'at the start'], ['morrowindLogo', 'the main menu\'s logo'], ['newGame', 'the new game\'s intro']])
+      if(WgVideo.nameOf(slot, info).toLowerCase()===n.toLowerCase()) r.push(what); return r.join(', '); };
+    box.querySelector('summary').textContent='Videos ('+info.videos.length+')';
+    const rows=info.videos.map(n=>{
+      const b=wgEl('button', {class:'btn dim', title:'Play it over the whole window (Esc skips)'}, 'Play');
+      b.onclick=()=>WgVideo.play(n, {esc:true, pauseMusic:true});
+      const r=role(n);
+      return wgEl('div', {class:'vr'}, b, wgEl('span', null, n), r? wgEl('span', {class:'hint'}, ' '+r) : null);
+    });
+    const intro=WgVideo.introPlays(info)? 'A new game plays the intro (Morrowind.ini\'s [PreLoad] names a first cell).'
+      : 'No intro on a new game: Morrowind.ini\'s [PreLoad] names no first cell ("Cell 0"), and the game then plays none.';
+    wgSet(list, rows.length? rows : wgEl('div', {class:'hint'}, 'Your install\'s Video folder holds no .bik files.'), wgEl('div', {class:'hint'}, intro));
+  },
+
   /* ---- starting ---------------------------------------------------------------------------- */
 
   /** Starts a session from a form: loads the cell, stands the player in it, shows the HUD. */
@@ -402,6 +456,9 @@ const WgPlay={
       if(typeof WgNav==='object') await WgNav.go(spec);
       await this.sceneReady();
     }
+    // A new game: the intro after the first cell has loaded (r50 1.6), before the player stands in it. Starting from a save
+    // is the game's load, which plays none.
+    if(!(form && form.carry)) await this.intro();
     this.place(plan);
     this.carry(plan.carry);
     if(this._card) this._card.hidden=true;
@@ -467,18 +524,77 @@ const WgPlay={
     if(R._walkLand) R._walkLand();
     R.playKeys=e=>this.keyHook(e);
     R.playRules=this;
+    this.fov(true);
     this.third(plan.third);
     return true;
   },
+  /** The game's camera (`updateCameraMode` 0x542570, cs-ghidra/r52_followups.md 6): the third person stands 180 units
+   *  behind the pivot, with no wheel zoom (the walking camera ignores the wheel); FOV 75 degrees, across (r5.md 3). What
+   *  is in the way (0x5434f0) scales the offset by the hit's fraction of it, at least 0.1, then pulls it 3 units toward
+   *  the pivot. The game's pivot is the player's position plus race height x 124; the Preview's is its eye (116). */
+  CAM:{dist:180, minFrac:0.1, pull:3, fov:75},
   /** First or third person. The pivot is the head and the camera stands `d` behind it in the third. */
   third(on, d){
     const R=App.R; if(!R) return;
-    d=d||150;
+    d=d||this.CAM.dist;
     const was=R.thirdDist>0;
-    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; }
-    else if(!on && was){ const e=R.cameraEye(); R.thirdDist=0; R.cam.dist=1; const c=R.cam, ce=Math.cos(c.el);
+    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camLoop(); }
+    // Back to the head: the pivot, not where the camera stood behind it.
+    else if(!on && was){ const c=R.cam, e=[c.tx, c.ty, c.tz], ce=Math.cos(c.el); R.thirdDist=0; c.dist=1;
       c.tx=e[0]-ce*Math.cos(c.az); c.ty=e[1]-ce*Math.sin(c.az); c.tz=e[2]-Math.sin(c.el); }
     if(this.session) this.session.third=!!on;
+    R.dirty=true;
+  },
+  /** How far behind the pivot `p` the third-person camera stands along `u` (unit, from the pivot toward the camera):
+   *  the full offset, or where `ray(o, d, max)` (the objects) or the land under `ground(x, y)` (outdoors; null indoors)
+   *  first stands in the way, as the game takes it. */
+  cameraDist(p, u, ray, ground){
+    const D=this.CAM.dist;
+    let t=D;
+    const h=ray? ray(p, u, D) : null;
+    if(h && isFinite(h.t) && h.t<t) t=h.t;
+    const g=ground? this.landHit(p, u, t, ground) : null;
+    if(g!=null && g<t) t=g;
+    if(!(t<D)) return D;
+    return Math.max(this.CAM.minFrac, t/D)*D-this.CAM.pull;
+  },
+  /** Where a ray from `p` along `u` first goes under the land within `max`, or null: steps of 16 units, then halved. */
+  landHit(p, u, max, ground){
+    const under=s=>{ const z=ground(p[0]+u[0]*s, p[1]+u[1]*s); return z!=null && isFinite(z) && z>p[2]+u[2]*s; };
+    let a=0;
+    for(let s=Math.min(16, max); ; s=Math.min(s+16, max)){
+      if(under(s)){
+        let b=s;
+        for(let i=0;i<8;i++){ const m=(a+b)/2; if(under(m)) b=m; else a=m; }
+        return b;
+      }
+      if(s>=max) return null;
+      a=s;
+    }
+  },
+  /** Every frame in the third person: the camera's distance after what is in the way (`cameraDist`). */
+  camLoop(){
+    if(this._camRaf || typeof requestAnimationFrame!=='function') return;
+    const frame=()=>{
+      this._camRaf=0;
+      const R=App.R;
+      if(!this.on || !R || !R.cam || !(R.thirdDist>0)) return;
+      const c=R.cam, ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)];
+      const d=this.cameraDist([c.tx, c.ty, c.tz], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
+      if(Math.abs(c.dist-d)>1e-3){ c.dist=d; R.dirty=true; }
+      this._camRaf=requestAnimationFrame(frame);
+    };
+    this._camRaf=requestAnimationFrame(frame);
+  },
+  /** The game's field of view while Play holds the camera: 75 degrees across, the height's from the window's shape. */
+  fov(on){
+    const R=App.R; if(!R) return;
+    if(on && !this._fovFn){
+      this._fovFn=()=>{ const cv=R.cv, w=(cv && (cv.width||cv.clientWidth))||0, h=(cv && (cv.height||cv.clientHeight))||0;
+        const half=Math.tan(this.CAM.fov*Math.PI/360);
+        return w>0 && h>0? 2*Math.atan(half*h/w) : 2*Math.atan(half*0.75); };
+      R.fovY=this._fovFn;
+    }else if(!on && this._fovFn){ if(R.fovY===this._fovFn) delete R.fovY; this._fovFn=null; }
     R.dirty=true;
   },
   /** The walking body's key hook (06_gl.js `keyOf`): the letter the body reads for this key under the game's map, null for a key it
@@ -517,9 +633,27 @@ const WgPlay={
   /** Play's hold on the walking body let go. */
   stop(){
     this.unlisten();
-    const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); }
+    const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
+    if(this._camRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._camRaf);
+    this._camRaf=0;
   },
-  tick(){ if(this.on && this._hud && !this._hud.hidden){ this.drawHud(); this.drawTip(); } },
+  /** The body jumped (71_wg_walk.js `jumped`): its fatigue off the player's bar (cs-ghidra/r52_magic.md "The jump's
+   *  cost and skill use"), and the body's Fatigue percent follows. */
+  jumped(cost){
+    const A=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
+    if(!A || !(A.max && A.max[2]>0)) return;
+    A.fp=Math.max(0, (+A.fp||0)-(+cost||0));
+    this.syncFatigue(A);
+  },
+  /** The walking body's Fatigue percent from the player's bar (the jump's height and the fall's cost read it). */
+  syncFatigue(A){
+    if(!A || !(A.max && A.max[2]>0) || typeof WgWalk!=='object') return;
+    WgWalk.st.fatigue=Math.max(0, Math.min(100, 100*(+A.fp||0)/A.max[2]));
+  },
+  tick(){
+    if(this.on) this.syncFatigue((typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null);
+    if(this.on && this._hud && !this._hud.hidden){ this.drawHud(); this.drawTip(); }
+  },
   drawTip(){
     const h=this._hud, tip=h && h.querySelector('.tip'); if(!tip) return;
     const lines=this._going? null : this.tipFor(this.target());
@@ -543,6 +677,9 @@ const WgPlay={
 #wgPlayCard .att label{display:flex;flex-direction:column;font-size:11px;color:var(--tx2)}
 #wgPlayCard .bar{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 #wgPlayCard .hint,#wgPlayCard .fid{color:var(--tx3);font-size:11px;margin-top:6px}
+#wgPlayCard .vids .vl{max-height:180px;overflow:auto;margin-top:4px}
+#wgPlayCard .vids .vr{display:flex;gap:6px;align-items:center;margin:2px 0}
+#wgPlayCard .vids .vr .hint{margin:0}
 #wgPlayHud{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:40;font-family:inherit}
 #wgPlayHud[hidden]{display:none}
 #wgPlayHud .bars{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:2px}
@@ -580,13 +717,18 @@ const WgPlay={
       row('Race, class', wgEl('div', {style:'display:flex;gap:4px'}, wgEl('input', {type:'text', id:'plRace', class:'fld', value:f.race}), wgEl('input', {type:'text', id:'plCls', class:'fld', value:f.cls}))),
       row('Sex', wgEl('select', {id:'plSex', class:'fld'}, opt('f', 'Female', f.sex==='f'), opt('m', 'Male', f.sex==='m'))),
       row('Camera', wgEl('select', {id:'plPerson', class:'fld'}, opt('first', 'First person', f.person==='first'), opt('third', 'Third person', f.person==='third'))),
+      row('Videos', wgEl('label', {style:'padding:0', title:'The company and Morrowind logos when Play opens, and the intro on Start when Morrowind.ini\'s [PreLoad] names a first cell, as the game plays them. Esc skips each.'},
+        wgEl('input', {type:'checkbox', id:'plVideosOn', checked:this.videosOn()}), ' The logos and the intro')),
       wgEl('div', {class:'att'}, attrs),
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
       f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped.') : null,
       wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
       wgEl('div', {class:'hint'}, 'The game starts on the prison ship and walks through character creation; that comes later. This form is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
+      wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
     d.querySelector('#plGo').onclick=()=>this.start(this.readForm(d));
+    d.querySelector('#plVideosOn').onchange=e=>this.setVideos(e.target.checked);
+    this.videoCard(d);
     d.querySelector('#plSave').onclick=()=>this.fromSave(d);
   },
   readForm(d){
@@ -624,11 +766,12 @@ const WgPlay={
   },
   /** The Fidelity card: what Play does not do as the game does. Hidden until opened. */
   FIDELITY:[
-    'Rules: movement, jump and falls follow the game (r16, r26, r45); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
-    'Third-person camera: its distance and zoom are placeholders; the game\'s constants are not read yet.',
+    'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50). Skill uses (Acrobatics for a jump or a fall) are not counted yet.',
+    'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Locks set by plugins are not checked yet (scripts\' locks are); swinging doors and items come later.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Services (Barter, Persuasion, Training, Travel and the rest), the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read). Other menus come in later phases (P4).',
+    'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
     'Character creation and the prison ship are not in P1 (the start form is the shortcut). From a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; the cells and references a save changed are not read yet.',
     'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],

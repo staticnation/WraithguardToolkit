@@ -13,9 +13,11 @@ menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers
 start form, the game's default keys, the step and slope rules and the three bars are in (`95_wg_play.js`, `cs-ghidra/r50_ui.md`);
 teleport doors with the fade, loading bar and tooltip are in; left in P1: locks set by plugins (the Preview's scene
 data carries none), door sounds, the crosshair mesh and compass, the third-person camera's
-distance (180, no zoom) and collision (`cs-ghidra/r52_followups.md` 6), reading rebound keys from the registry.
+pivot height (race height x 124, `cs-ghidra/r52_followups.md` 6; the Preview pivots on its eye, 116, and the page has no
+race height), reading rebound keys from the registry; the Acrobatics uses of a jump and of a fall past
+fFallDamageDistanceMin (`r52_magic.md`: no skill-use counter yet).
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
-and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`); next is the page's player, the `PlayBink` hooks and the logo and intro at Play's start.
+and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`), and so is the page's player (`96_wg_video.js`: the logos, the intro and `PlayBink`). Left: the load screens (`Splash\*.tga`, r50 2), the credits video and the menu logo's place behind the main menu (no main menu yet), and whether the game's volume setting reaches Bink's sound (unread, r50 1).
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
 **Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Left: the services' windows (Barter, Persuasion and its temporary disposition dropped at Goodbye, Training, Travel, Spells, Spellmaking, Enchanting, Repair, Companion Share); the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest.md`) and a skill gain counting toward the level; macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
 
@@ -24,15 +26,16 @@ What the game does around its videos and load screens (`PlayBink`, Esc skip, the
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
-- **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: RaiseRank / LowerRank is not saved in the unpatched game: add the Script Edit
-  warning (`r52_followups.md` 5); torch and shield shown only
-  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons).
+- **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: torch and shield shown only
+  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons). r52's high-confidence findings are applied but
+  for what the sections below still list, and ZNAM's default (`cs-ghidra/PLAN.md` row 13), which waits on two Ghidra
+  checks: whether anything in the CS calls 0x547bb0 from a dialog, and whether Morrowind.exe's 0x4de380 reads a
+  plugin's ZNAM as well as a save's.
 - **Arena fights in the Preview** (`cs-ghidra/r38.md`, `r39_*.md`, `r40_combat.md`): melee, bows with the arrow lead,
   spells, wear, strafing, draw and sheathe are in; a blow or harmful spell makes the two groups hostile through the
   game's gate (r40_combat 4.3); resistances, Absorb (all five), the heal and buff choice with cures, potions, summons and
-  Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: bound
-  armor's rating; and an NPC's worn constant enchantments are on from load, off after a fight and back at the next
-  (`r52_followups.md` 1): `92_wg_combat.js` `resist` and `enchApply` should follow.
+  Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments (on from load, off after a fight, back
+  at the next: `r52_followups.md` 1) are in. Left: bound armor's rating.
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95,
   96, 119, 132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets
   them from `mcpatch\installed` at each connect (opt-in). Left: 119's line frequency (0x528f80 not read: the Preview
@@ -49,18 +52,15 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   in the tes3 fork). Play from a save: a Morrowind save's place, stats, inventory and equipped items are in (untested on a
   gate for interiors.
 - **The CS's Object Window** (`cs-ghidra/r52_cs.md`, `r49_cs_compare.md` 4). For the Editor to do:
-  - Leveled lists (r52 1): a Leveled Item list refuses NPCs, creatures, leveled creature lists, body parts, statics,
-    activators, doors, containers, spells, enchantments and itself, and takes the rest, other leveled item lists
-    included; a Leveled Creature list takes NPCs, creatures and leveled creature lists. A dropped or added entry gets
-    the level of the list's last (highest) entry, 1 in an empty list (the Editor uses 1 always); the list stays sorted
-    by level; an edited level is 1 or more; Chance None is 0..100.
-  - A file dropped on the Object Window (r52 2): the new record's model is the path after `Data Files\Meshes\`,
-    extension kept (the Editor leaves it blank). The ID is the base name without extension, as the Editor has it.
+  - Leveled lists (r52 1) and a mesh dropped on the Object Window (r52 2) are in. Left: the CS's flags test (bit 3)
+    before a list is sorted, whose meaning is not read. A file dropped from outside `Data Files\Meshes\` now makes
+    nothing, as in the CS (a mod manager's or OpenMW's data folder included): say if those should still make a record.
   - The reports (r49 4.1), not in the Editor: Exterior Doors (exterior DOOR references with no load door), Interior
     Doors (interiors with no load door), no North Marker, Dialogue Conflicts (a topic whose ID is also an object's),
     Cells with Bad Land (edge heights that do not match a neighbour's).
   - The CS's Count column (r52 6) is a use count, not only placed references: it also counts leveled list entries and
-    the items and spells of placed containers, NPCs and creatures.
+    the items and spells of placed containers, NPCs and creatures. Needs viewcore's World to hold the leveled entries,
+    base inventories and spells, and `placed_counts` (`src/cellviewer/commands/editor.rs`) to add them.
 - **The CS's text tables** (`cs-ghidra/r52_cs.md` 4; dialogue `r49_cs_compare.md` 4.2): the Editor has no
   counterpart. To match: one tab-separated file per type, no header row, the type tag then each field quoted, rows
   ending CR LF, `[CRLF]` and `[TAB]` in text, the columns of r52 4.2; import changes only records that exist
@@ -133,23 +133,23 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 are done and marked so.)
 
 - F-03 to F-05 are in (see the CHANGELOG). Left of them: PositionCell into another interior takes the object out of the
-  scene only (the Preview shows one cell); an exterior's grid square picking the cell is not modeled; SkipAnim holds only
-  an actor drawn from its animation pool (the game holds any animated reference for that frame, `r52_anim.md` 6).
+  scene only (the Preview shows one cell); an exterior's grid square picking the cell is not modeled; SkipAnim (one frame
+  a call, as the game) holds only an actor drawn from its animation pool (the game holds any animated reference for
+  that frame, `r52_anim.md` 6).
 - Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
   has no values for them (stand-ins and 0, logged).
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
-- From `cs-ghidra/r52_anim.md`, for the Preview: play weapon-group attacks (crossbow to two-wide) at the weapon's
-  Speed (hand to hand and casting at 1); slow a walking actor to 0.7 to 1.0 of its rate within 512 units of where it
-  is going; the reference speed is the root's XY travel from Loop Start to Loop Stop over that time (check the clip
-  speed the Preview takes against it).
-- Idles: the game rolls every frame an actor stands with no idle playing (r52_anim 4; the Preview rolls on its actors'
-  step). IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
+- From `cs-ghidra/r52_anim.md` (weapon rate, walk scale, reference speed, head ease are in): the walk's speed scale
+  plays on the legs; whether the body's own step slows with it is not read (r52_anim 2), and `WgAI.arrived` (the game's
+  arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
+  the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
+- Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
   by nothing read.
-- Head tracking: move the head 3 per second of the way to its target (a time constant of about 1/3 s), not the
-  Preview's 0.2 s ease (r52_anim 5). The Code Patch's fix 30 constants are the ranged aim pitch over the spine
-  (crossbow, bow, thrown), which the Preview does not pose: r52_anim 5 has the split.
+- Head tracking: the Code Patch's fix 30 constants are the ranged aim pitch over the spine (crossbow, bow, thrown),
+  which the Preview does not pose: r52_anim 5 has the split. The order of the head's two turns is M (the Preview's
+  kept).
 - Text keys: `anim.rs` `released_at` and `bad_notes` are not used yet by playback or Verify; a creature attack's
   release keys were not read. The blink: +0x300 / +0x304 are the head mesh's "Blink Start" / "Blink Stop" text keys and
   +0x2f8 / +0x2fc "Talk Start" / "Talk Stop" (r47 3, `setHead` 0x4704b0): `WgBlink` should read those keys from the
@@ -165,17 +165,17 @@ are done and marked so.)
 ## Magic and the player against the game (`cs-ghidra/r45_magic.md` section 6, `r52_magic.md`)
 
 - Effects not modeled, by value: Cure Corprus (no Corprus effect; its worsening every 24 hours is r52_magic's). The
-  model fade of Invisibility and Chameleon is not drawn (`WgMagic.alpha` has the numbers). Invisibility ending on
-  activation, attack, cast, pick or probe and item use (`r52_followups.md` 4), and Levitate refused while levitation is disabled (the Preview has no DisableLevitation switch).
+  model fade of Invisibility and Chameleon is not drawn (`WgMagic.alpha` has the numbers). Invisibility ending on a
+  pick or probe, an enchanted item's cast, alchemy, repair and recharge (`r52_followups.md` 4: the Preview has none of
+  these actions), and Levitate refused while levitation is disabled (the Preview has no DisableLevitation switch).
+  Lock and Open (`r52_followups.md` 3) work on the levels scripts set: a record's own lock level, its trap and its owner
+  are not sent to the Preview, so Open's trespass is not filed and any non-actor counts as a door or container.
   Bound armor's rating; where a summon appears (the Preview: 128 units ahead). A script's `Cast`/`ExplodeSpell` still
   works out only Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others).
-- Formulas read and not in the Preview (`r52_magic.md`; Light and Night Eye: `r46_todo.md` 6): Calm, Frenzy,
-  Demoralize, Rally and Turn Undead on Fight and Flee; Soultrap's gem choice; Vampirism's head; Sun Damage's scale.
-  Remove Curse rolls each curse at magnitude + 1 in 100.
-- The player: the jump's fatigue cost and its Acrobatics uses are not applied (the body's fatigue is a percent with no
-  maximum). Slow Fall scales gravity in the Preview; the game scales the whole fall speed every frame and takes no
-  fall damage while it runs (r52_magic, with what happens above 200). A knockdown from a fall is only reported. NPCs
-  neither jump nor take fall damage.
+- Formulas read and not in the Preview (`r52_magic.md`; Light and Night Eye: `r46_todo.md` 6): Soultrap's gem choice;
+  Vampirism's head; Sun Damage's scale (the Preview has no soul gems or vampires).
+- The player: a jump's fatigue is taken in Play only (outside it the Fatigue slider has no maximum); the Acrobatics uses
+  are not counted. A knockdown from a fall is only reported. NPCs neither jump nor take fall damage.
 
 ## Decomp coverage next (`cs-ghidra/r42_game.md`, `r45_classes.md`)
 
@@ -192,17 +192,19 @@ are done and marked so.)
 
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
-- Moons (`cs-ghidra/r52_sky.md` 1-2): correct `MOON_PHASES` in 25_sky.js (the game's order by phase day is one_wan, new,
-  one_wax, half_wax, three_wax, full, three_wan, half_wan); the disc alpha is the minimum of the hour, angle and Glare
-  View factors (the Preview multiplies the first two); the shadow's angle ramp is E - Early Fade Angle to E (the Preview
-  shifts it upward); start the day count from the DaysPassed global, 1 if none (the Preview starts at 0).
-- Rain and storms (r52_sky 3-6): the thunder flash adds to the sun and fog colours, (n - i)/n per strike (the Preview
-  sets 1 and lights sun and ambient); weight the weather loop sounds across a change; use the code defaults for
-  Transition Delta (.030/.035/.040, not .015) and the blizzard's Storm Threshold (.5); the wind's per-frame walk, its +Y
-  direction and the precipitation tilt's sign are not checked against the Preview. Blight's disease roll lands on the
-  player, whom the Preview does not simulate.
+- Moons (`cs-ghidra/r52_sky.md` 1-2; phases, fades, the arc's times and DaysPassed are in): the arc's frame (the game
+  turns progress x 180 about X, then Axis Offset about Z; the moon node's start is not read, so the Preview keeps its
+  arc from the east), which angle key is which field (M), and the moon-phase script functions.
+- Rain and storms (r52_sky 3-6; the flash, the wind's walk, the code defaults are in): 63_wg_sound.js plays only the
+  current weather's loops at full volume; `Sky.loopGains()` has the game's volumes for both sides of a change, to be
+  played. The rain's tilt is taken as downwind (the note's sign depends on the matrix convention). Blight's disease roll
+  lands on the player, whom the Preview does not simulate.
 - The glare occlusion's ray does not test the land.
-- Check snow, the blizzard node and Cloud Speed in the Preview against r52_sky 7-9 (the game's arithmetic is read).
+- Snow (r52_sky 8): the game spawns its own flakes by Max Snowflakes and Snow Threshold (alpha (w - T)/(1 - T), Snow
+  Gravity Scale, kill heights); the Preview runs snow.nif's particle systems. Needs the snow keys in viewcore's
+  `weather.rs` and a flake pool. Cloud Speed (r52_sky 7): the game's scroll (dt x 0.005 x Cloud Speed x 0.5, wrapping at
+  4) and the incoming layer's opacity min(t / Clouds Maximum Percent, 1) are not in 06_gl.js; needs Clouds Maximum
+  Percent and Timescale Clouds from `weather.rs`.
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 

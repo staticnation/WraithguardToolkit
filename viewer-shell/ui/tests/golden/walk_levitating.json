@@ -617,7 +617,7 @@
    {
     "t": "label",
     "a": {
-     "title": "The effect's magnitude: gravity less half of it in percent (200 floats)"
+     "title": "The effect's magnitude: the fall speed x (1 - magnitude / 200) every frame, and no fall damage (past 200 the body bobs)"
     },
     "c": [
      "Slow Fall"

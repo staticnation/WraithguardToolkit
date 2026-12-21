@@ -8148,19 +8148,6 @@ class Renderer{
     if(this.nav==='orbit' && was==='wasd') this.focusOnView();
     if(this.onNavChange) this.onNavChange(this.navScheme());
   }
-  /** A lightning flash of `amount` (OpenMW: 1, 0.75, 0.5 or 0.25, by the strike's
-   *  distance; strikes add up), fading at `decrement` a second (Weather_*_Flash_Decrement). */
-  lightning(amount, decrement){
-    this._flash=this._flashNow()+Math.max(0, +amount||0);
-    this._flashT=performance.now(); this._flashDec=Math.max(0.01, +decrement||4);
-    this.dirty=true;
-  }
-  _flashNow(){
-    if(!(this._flash>0)) return 0;
-    const v=this._flash-this._flashDec*(performance.now()-this._flashT)/1000;
-    if(v<=0){ this._flash=0; return 0; }
-    return v;
-  }
   /** Where the eye stands now. */
   _eye(){
     // Third person (Play): the pivot is the head, the camera stands thirdDist behind it.
@@ -8314,7 +8301,8 @@ class Renderer{
       if(w.ground && floor!=null){ feet=floor; w.vz=0; }
       else if(floor==null && w.ground){ w.vz=0; }   // nothing loaded under: stand where it is
       else{
-        w.vz=Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));   // r28 3: the game's terminal fall speed
+        // r28 3: the game's terminal fall speed; Slow Fall scales the fall speed itself (71_wg_walk.js `fallSpeed`, r52_magic.md).
+        w.vz=(B && B.fallSpeed)? B.fallSpeed(w, f.vel, dt, feet) : Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));
         feet+=w.vz*dt;
         let under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
         if(onWater && (under==null || under<water)) under=water;
@@ -8736,7 +8724,10 @@ class Renderer{
        scripts move the actors on their own clock and their bodies are posed from this one: held, the actors went on
        moving in a frozen pose - sliding until the camera moved (Static, 2026-12-14). */
     const live=typeof WgScripts==='object' && WgScripts.on && !WgScripts.paused;
-    return hidden? 'hidden' : this.frozen? 'loading' : this.coveredNow()? 'covered' : (this.pauseStill && !live && !this._camMoving())? 'still' : '';
+    /* Wraithguard: a video over the window (96_wg_video.js) holds it as the game's player does: the game draws only the
+       video, and the clock, the sky and the walking body stand (cs-ghidra/r50_play_research.md 1.3). */
+    const video=typeof WgVideo==='object' && WgVideo.covers();
+    return hidden? 'hidden' : video? 'video' : this.frozen? 'loading' : this.coveredNow()? 'covered' : (this.pauseStill && !live && !this._camMoving())? 'still' : '';
   }
   /** Whether the camera moved this tick, or is being moved: a drag, a glide, a flight. */
   _camMoving(){
@@ -8760,8 +8751,9 @@ class Renderer{
   _loop(){
     // Round 17b: the rest of a smoothed turn.
     this._drainTurn(performance.now());
-    // Round 17: the flying camera, while it is moving or asked to.
-    if(this.nav==='wasd' && this.fly){
+    // Round 17: the flying camera, while it is moving or asked to (Wraithguard: not while a video holds the window).
+    if(this.nav==='wasd' && this.fly && typeof WgVideo==='object' && WgVideo.covers()) this.fly.last=0;
+    else if(this.nav==='wasd' && this.fly){
       const k=this.fly.keys, pd=this.fly.pad;
       const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]));
       const moving=this.fly.vel[0]||this.fly.vel[1]||this.fly.vel[2];
@@ -8774,7 +8766,6 @@ class Renderer{
     }
     // Round 17f: and the orbit camera easing towards where the pan and the wheel put it.
     else if(this._orbitStep(performance.now())) this.dirty=true;
-    if(this._flash>0) this.dirty=true;   // a lightning flash fading
     /* Round 18gr, Robin: "I also want to update its position during the smoothed motion, so
        it doesn't get stuck, and then teleport to where the cursor is when the cursor moves."
        The ring sits on the ground under the pointer, and the ground moves under a still
@@ -9205,9 +9196,8 @@ class Renderer{
     const tint = c => (under && lit)? Sky.underwaterTint(c, uwK) : c;
     let sunCol = tint(room? room.sunlight : (scat&&now)? mul(now.sun, lm.sunMult) : [1,1,1]);
     let ambCol = tint(room? room.ambient : (scat&&now)? mul(now.ambient, lm.ambMult) : [1,1,1]);
-    /* Wraithguard: a lightning flash (`lightning`, 63_wg_sound.js's thunder), added to the
-       sun and the ambient alike as OpenMW adds its flash brightness. Outdoors only. */
-    { const fl=room? 0 : this._flashNow(); if(fl>0){ sunCol=sunCol.map(v=>v+fl); ambCol=ambCol.map(v=>v+fl); } }
+    // A lightning flash is already in `now.sun` and the fog colour (25_sky.js `at`; the game lights neither the ambient
+    // nor the sky with it, cs-ghidra/r52_sky.md 4).
     /* The sky's own colour takes the sky blend, not the fog's: the probe reads them
        separately and under the water they differ (0.1117,0.1776,0.2161 against
        0.1639,0.2241,0.2587 in his frame). `uFogColFar` stays the fog blend, which is

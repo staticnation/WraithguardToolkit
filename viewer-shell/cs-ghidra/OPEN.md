@@ -3,7 +3,18 @@
 Swept 2026-12-21: r1 to r51, q1 to q7, the TODO's open questions and the app's "not read" comments. Columns:
 the note and section, the question, its confidence when noted (H/M/L; "open" or "unread" = never read), the later
 note that settled it (empty = still open), what in the app depends on it, and priority by app impact. `r52_followups.md`
-holds the answers read in this pass; `r52_anim.md`, `r52_cs.md`, `r52_dialogue.md` and `r52_magic.md` the other r52 passes'. `.js` files are in `viewer-shell/ui/src`. CS editor items are listed only.
+holds the answers read in this pass; `r52_anim.md`, `r52_cs.md`, `r52_dialogue.md` and `r52_magic.md` the other r52 passes'. `r52_misc.md` answers the remaining game-side rows from MWSE, OpenMW and UESP (its "For OPEN.md" section says what
+fills each Settled by column; to confirm in Ghidra), and `r52_rest_level.md` covers rest, wait, skill gain and level-up. `.js` files are in `viewer-shell/ui/src`. CS editor items are listed only.
+
+**Applied in the app (2026-12-21, CHANGELOG 5.0.10):** worn constant enchantments, StopCombat, Lock and Open (the
+lock rules; Open's trespass waits on ownership data), Invisibility ending (the actions the Preview has), RaiseRank and
+LowerRank (Script Edit info), the third-person camera (distance, no zoom, collision, FOV; the pivot height is still open),
+the reference speed, the weapon rate and speed scale (on the legs), head easing and how the head takes its angles, the AI
+tick (already per frame), SkipAnim (pool actors), Calm, Frenzy, Demoralize, Rally, Turn Undead, Remove Curse, the jump's
+fatigue (Play; Acrobatics uses not counted), Slow Fall, the moons' phases and fades, DaysPassed, Storm Threshold and
+Transition Delta defaults, the wind's walk, the thunder flash, the blizzard, the leveled list drops and the dropped
+mesh's model. Not yet: the weather loop sound weighting (computed, not played), snow, Cloud Speed, the Count column,
+the text tables, Soultrap and Sun Damage. Rows below keep their questions; this list says what the code now follows.
 
 ## Combat and AI
 
