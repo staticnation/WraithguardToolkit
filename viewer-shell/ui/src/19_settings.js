@@ -334,6 +334,53 @@ const PrevSettings={
     try{ this._last=this._key(); }catch(e){ this._last=null; }
   },
 
+  /** The `[viewport]` keys `applyNative` puts back through a control, as [key, selector, kind]
+   *  (kind: num, bool or val). The MCP server's settings tool (94_wg_mcp.js) changes exactly
+   *  these, through `setByKey`. */
+  applyKeys(){
+    return [['relief','#p_relief','num'],['base','#p_base','num'],
+                               ['patch','#p_patch','val'],   // round 18bf (§I9)
+                               ['full','#p_full','bool'], ['road','#p_road','bool'],
+                               ['hour','#p_hour','num'],['fog','#p_fog','bool'],
+                               ['lights','#p_lights','val'],
+                               ['timeFlow','#p_flow','bool'],['timeScale','#p_flowk','num'],
+                               ['brightness','#pvBright','num'],
+                               ['ground_tint','#p_tint','num'],
+                               ['wind','#p_wind','num'],
+                               ['grass_distance','#p_grassfar','num'],
+                               ['mge_grass','#p_mge','bool'],['mge_water','#p_mgew','bool'],['water_hue','#p_whue','num'],['water_tint','#p_wtint','num'],['sewer_waves','#p_sewers','bool'],['waves','#p_waves','bool'],['wave_height','#p_wheight','num'],['caustics','#p_caust','num'],['blur_reflections','#p_wblur','bool'],['shore_foam','#p_wfoam','bool'],['water_depth','#p_wdepth','bool'],['weather','#p_weather','val'],['weather_changes','#p_wsim','bool'],['fog_density','#p_fogd','num'],['sunshafts','#p_shafts','bool'],['particles','#p_particles','bool'],['npcs_and_creatures','#p_actors','bool'],['weapons_drawn','#p_npcdrawn','bool'],
+                               ['ssao','#p_ssao','bool'],
+                               ['fxaa','#p_fxaa','bool'],
+                               ['underwater','#p_under','bool'],
+                               ['pause_still','#p_pause','bool'],   // round 18fh
+                               ['occlusion_culling','#p_occl','bool'],   // Wraithguard
+                               ['hide_initially_disabled','#p_startdis','bool'],   // Wraithguard
+                               ['anim_blend','#p_animblend','bool'],   // Wraithguard
+                               ['ltex_fallback','#p_ltexfb','bool'],   // Wraithguard
+                               ['light_gpu','#p_lightgpu','bool'],       // Wraithguard
+                               ['dof','#p_dof','bool'],
+                               ['bloom','#p_bloom','bool'],
+                               ['shadows','#p_shadows','bool'],
+                               ['shadow_detail','#p_shadowres','val'],
+                               ['unlit','#p_unlit','bool'],
+                               ['view_distance','#p_viewfar','num'],   // Gardenfell 18hi
+                               ['brush_feather','#paintFeather','num'],
+                               ['brush_opacity','#paintOpacity','num'],
+                               ...(typeof WgCodePatch==='object'? WgCodePatch.nativeKeys() : [])];
+  },
+
+  /** One of `applyKeys`' settings set as `applyNative` sets it: the control takes the value and
+   *  hears an input or change, so the page's own listeners run (and the profile is saved).
+   *  False when the key is not one of them or the page has no such control. */
+  setByKey(key,v){
+    const hit=this.applyKeys().find(a=>a[0]===key);
+    const el=hit && $(hit[1]);
+    if(!el) return false;
+    if(hit[2]==='bool') el.checked=!!v; else el.value=v;
+    el.dispatchEvent(new Event(hit[2]==='bool'?'change':'input'));
+    return true;
+  },
+
   /** Applies a profile the engine read back. Everything is optional: a file written
       before `[viewport]` existed has none, and must still open cleanly. */
   applyNative(P,V){
@@ -380,35 +427,7 @@ const PrevSettings={
     }
     // Gardenfell 18hj: a view distance of 0 is no limit, the slider's top.
     if(V.view_distance!=null && +V.view_distance<=0){ const e=$('#p_viewfar'); if(e) V.view_distance=+e.max; }
-    for(const [k,sel,kind] of [['relief','#p_relief','num'],['base','#p_base','num'],
-                               ['patch','#p_patch','val'],   // round 18bf (§I9)
-                               ['full','#p_full','bool'], ['road','#p_road','bool'],
-                               ['hour','#p_hour','num'],['fog','#p_fog','bool'],
-                               ['lights','#p_lights','val'],
-                               ['timeFlow','#p_flow','bool'],['timeScale','#p_flowk','num'],
-                               ['brightness','#pvBright','num'],
-                               ['ground_tint','#p_tint','num'],
-                               ['wind','#p_wind','num'],
-                               ['grass_distance','#p_grassfar','num'],
-                               ['mge_grass','#p_mge','bool'],['mge_water','#p_mgew','bool'],['water_hue','#p_whue','num'],['water_tint','#p_wtint','num'],['sewer_waves','#p_sewers','bool'],['waves','#p_waves','bool'],['wave_height','#p_wheight','num'],['caustics','#p_caust','num'],['blur_reflections','#p_wblur','bool'],['shore_foam','#p_wfoam','bool'],['water_depth','#p_wdepth','bool'],['weather','#p_weather','val'],['weather_changes','#p_wsim','bool'],['fog_density','#p_fogd','num'],['sunshafts','#p_shafts','bool'],['particles','#p_particles','bool'],['npcs_and_creatures','#p_actors','bool'],['weapons_drawn','#p_npcdrawn','bool'],
-                               ['ssao','#p_ssao','bool'],
-                               ['fxaa','#p_fxaa','bool'],
-                               ['underwater','#p_under','bool'],
-                               ['pause_still','#p_pause','bool'],   // round 18fh
-                               ['occlusion_culling','#p_occl','bool'],   // Wraithguard
-                               ['hide_initially_disabled','#p_startdis','bool'],   // Wraithguard
-                               ['anim_blend','#p_animblend','bool'],   // Wraithguard
-                               ['ltex_fallback','#p_ltexfb','bool'],   // Wraithguard
-                               ['light_gpu','#p_lightgpu','bool'],       // Wraithguard
-                               ['dof','#p_dof','bool'],
-                               ['bloom','#p_bloom','bool'],
-                               ['shadows','#p_shadows','bool'],
-                               ['shadow_detail','#p_shadowres','val'],
-                               ['unlit','#p_unlit','bool'],
-                               ['view_distance','#p_viewfar','num'],   // Gardenfell 18hi
-                               ['brush_feather','#paintFeather','num'],
-                               ['brush_opacity','#paintOpacity','num'],
-                               ...(typeof WgCodePatch==='object'? WgCodePatch.nativeKeys() : [])])   // Wraithguard
+    for(const [k,sel,kind] of this.applyKeys())   // Wraithguard: one list, for the profile and for the MCP server's settings tool
       if(V[k]!=null) setEl(sel,V[k],kind);
     /* Round 18i: a profile that never stored the two post-shader switches takes them from
        the install's own chain - SSAO on when the chain names an SSAO, sunshafts likewise

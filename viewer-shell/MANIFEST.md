@@ -230,7 +230,7 @@ The page asks the engine for these through `editor_link`; each takes and answers
 - **pool**: `editUndo`, `editRedo`, `editRevision`, `editPending`
 - **scripts**: `editScript`, `editResult`, `editScriptWords`, `editScriptRefs`, `editLeveledRoll`
 - **dialogue**: `editTopics`, `editTopic` (deleted responses marked, new ones too), `editNewResponse`, `editMoveResponse`, `editCopyTopic`, `editDialogueFlow`, `editDialogueMap`, `editDialogueFlags`, `editDialoguePlay`, `editWhoCanSay`
-- **finishing**: `editVerify`, `editBuildInfo`, `editBuildCheck`, `editBuild`, `editBuildStatus`, `editTestSetups`, `editTestRun` (takes `position {x, y, z}` and `rotation` for Test from the camera: a startup script of `PositionCell` in an interior, `coe` and `Position` outdoors)
+- **finishing**: `editVerify`, `editBuildInfo`, `editBuildCheck`, `editBuild`, `editBuildStatus`, `editTestSetups`, `editTestPlan` (what a test would start, nothing started; the MCP server's dry run), `editTestRun` (takes `position {x, y, z}` and `rotation` for Test from the camera: a startup script of `PositionCell` in an interior, `coe` and `Position` outdoors)
 
 ## Editor modules (`editcore/src`)
 

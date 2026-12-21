@@ -12,6 +12,7 @@ pub mod host;
 mod png;
 #[cfg(feature = "http")]
 mod http;
+mod program;
 mod prompts;
 mod qol;
 mod server;

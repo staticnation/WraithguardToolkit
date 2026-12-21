@@ -88,11 +88,12 @@ pub const ANSWERS: &[&str] = &[
     "editBuildStatus",
     "editTestSetups",
     "editTestRun",
+    "editTestPlan",
 ];
 
 /// The links run beside the Editor rather than inside its lock (a build reads the
 /// plugins on a thread of its own).
-const BUILD_LINKS: &[&str] = &["editBuildInfo", "editBuildCheck", "editBuild", "editBuildStatus", "editTestSetups", "editTestRun"];
+const BUILD_LINKS: &[&str] = &["editBuildInfo", "editBuildCheck", "editBuild", "editBuildStatus", "editTestSetups", "editTestRun", "editTestPlan"];
 
 /// The links that stay Wraithguard's. None now: the four that opened its windows
 /// (`editReview`, `editFlowchart`, `editLuaChart`, `editPreviewPatch`) are the viewer's own
@@ -618,6 +619,11 @@ impl Links {
             }
             "editBuildStatus" => self.builds.status(&req)?,
             "editTestSetups" => bj::test_setups(self.test_settings.as_deref().ok_or_else(|| "Test in OpenMW needs Wraithguard: open the viewer from it".to_string())?, &req)?,
+            "editTestPlan" => {
+                self.synced();
+                let settings = self.test_settings.clone().ok_or_else(|| "Test in OpenMW needs Wraithguard: open the viewer from it".to_string())?;
+                self.builds.test_plan(&self.editor, &req, &settings, &self.scratch)?
+            }
             "editTestRun" => {
                 self.synced();
                 let settings = self.test_settings.clone().ok_or_else(|| "Test in OpenMW needs Wraithguard: open the viewer from it".to_string())?;

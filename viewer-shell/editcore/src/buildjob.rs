@@ -401,6 +401,43 @@ impl Builds {
     }
 }
 
+impl Builds {
+    /// `editTestPlan` (`{cell?, setup?, position?, rotation?}`, what `editTestRun` takes but the
+    /// executable, which a plan never names): what a test would start, and nothing started or
+    /// written - the OpenMW found (the one remembered, or on the PATH, or in a usual folder), the
+    /// cell, the launch setup and its content files and console script, the console commands the
+    /// start runs, the command line with the test plugin's place, and what the queue carries.
+    /// Refused as `editTestRun` is: no OpenMW (`needExe: ...`), a setup not kept, a test or a
+    /// build running already, nothing queued.
+    pub fn test_plan(&self, editor: &Arc<Mutex<Editor>>, req: &Value, settings: &Path, scratch: &Path) -> Res<Value> {
+        let kept = testrun::load_settings(settings);
+        let found = testrun::find_openmw(None, settings);
+        let (exe, cell, setup) = test_request(req, None, found, &kept)?;
+        let pose = testrun::pose_of(req)?;
+        refuse_running(self.current().as_ref())?;
+        let target = scratch.join(testrun::TEST_PLUGIN);
+        // The same refusals the run would meet (nothing queued, a base the Editor lost).
+        editor.lock().unwrap_or_else(|p| p.into_inner()).prepare_patch(&target, false).map_err(|e| e.0)?;
+        let summary = editor.lock().unwrap_or_else(|p| p.into_inner()).patch_summary();
+        let (argv, script) = testrun::launch_args(&exe, &target, cell.as_deref(), setup.as_ref(), pose.as_ref());
+        let name = match req.get("setup") {
+            Some(Value::String(s)) => s.clone(),
+            _ => kept["use"].as_str().unwrap_or("").to_string(),
+        };
+        Ok(json!({
+            "exe": exe.to_string_lossy(),
+            "cell": cell,
+            "setup": if setup.is_some() { json!(name) } else { Value::Null },
+            "content": setup.as_ref().and_then(|s| s.get("content")).cloned().unwrap_or_else(|| json!([])),
+            "setup_script": setup.as_ref().and_then(|s| s.get("script")).cloned().unwrap_or_else(|| json!("")),
+            "script": script,
+            "command": testrun::shown(&argv),
+            "plugin": target.to_string_lossy(),
+            "summary": summary,
+        }))
+    }
+}
+
 /// `editTestSetups` against the settings kept in `file`: `{setups, use}` as kept.
 pub fn test_setups(file: &Path, req: &Value) -> Res<Value> {
     let mut settings = testrun::load_settings(file);
@@ -515,6 +552,38 @@ mod tests {
         assert_eq!(testrun::load_settings(&settings)["exe"], json!(game.to_string_lossy()), "the OpenMW chosen is kept");
         let missing = builds.test_run(&ed, &json!({"exe": dir.join("nope").to_string_lossy()}), &settings, &scratch).unwrap_err();
         assert!(missing.starts_with("needExe: ") && missing.ends_with("is not OpenMW"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_test_plan_says_what_would_start_and_starts_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = folder("plan");
+        let ed = editor(&dir);
+        let game = dir.join("openmw");
+        std::fs::write(&game, "#!/bin/sh\ntouch started\n").unwrap();
+        std::fs::set_permissions(&game, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let settings = dir.join(testrun::SETTINGS_FILE);
+        let scratch = dir.join("scratch");
+        std::fs::create_dir_all(&scratch).unwrap();
+        let builds = Builds::new();
+        // No OpenMW kept (and none on the PATH of a test): asked where it is, as the run asks.
+        if testrun::find_openmw(None, &settings).is_none() {
+            assert!(builds.test_plan(&ed, &json!({}), &settings, &scratch).unwrap_err().starts_with("needExe: "));
+        }
+        testrun::remember_exe(&settings, &game);
+        test_setups(&settings, &json!({"setups": {"Mine": {"content": ["A.esp"], "script": "tgm"}}, "use": "Mine"})).unwrap();
+        let plan = builds.test_plan(&ed, &json!({"cell": "(1, 2)"}), &settings, &scratch).unwrap();
+        assert_eq!(plan["exe"], json!(game.to_string_lossy()));
+        assert_eq!((plan["cell"].clone(), plan["setup"].clone(), plan["content"].clone()), (json!("(1, 2)"), json!("Mine"), json!(["A.esp"])));
+        assert_eq!(plan["script"], json!("coe 1 2\ntgm\n"));
+        let command = plan["command"].as_str().unwrap();
+        assert!(command.starts_with("$ ") && command.contains("--content A.esp") && !command.contains("--script-run"), "{command}");
+        assert_eq!(plan["summary"]["records"], json!(1));
+        assert!(!scratch.join(testrun::TEST_PLUGIN).exists() && !dir.join("started").exists(), "nothing was written or started");
+        assert!(builds.current().is_none(), "no job began");
+        assert_eq!(builds.test_plan(&ed, &json!({"setup": "Nope"}), &settings, &scratch).unwrap_err(), "No launch setup is called Nope");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -163,17 +163,42 @@ module.exports = async (t) => {
   cells[0].refs[3].pos = [0, -1900, 0]; S.moved.delete('g1');
   S.actorStep(G, 0.1, 100, 200, W);
   t.ok(logged.some(l => /arrest dialogue opens here in the game/.test(l)), 'beside the player: it stands (the dialogue is the game\'s)');
+  t.ok(G._arrestBit && S.state.pcBountySuspended && S.state.arrestTalk === 'guard_g', 'the dialogue is open: its byte set, the guard\'s flag bit 20, the talk held');
+  for (let i = 0; i < 5; i++) S.actorStep(G, 0.1, 100, 200, W);
+  t.ok(G._arrest && !G.combat, 'the world stands still in the dialogue: no attack');
   // PayFine clears it; the walk ends and the player's list lets it go.
   const stmt = text => { const e = S.parse('begin x\n' + text + '\nend'); return e.body ? e.body[0] : (e.stmts || e.list || [])[0]; };
   S.call(stmt('PayFine'), { run: { script: 'x' }, self: null });
   t.ok(S.bounty() === 0 && S.fn({ name: 'getpccrimelevel', args: [] }, { run: { script: 'x' } }) === 0, 'PayFine: bounty 0, and GetPCCrimeLevel says so');
   S.actorStep(G, 0.1, 100, 200, W);
   t.ok(!G._arrest && !(P.enemies || []).some(e => e.key === 'g1'), 'the bounty gone: it stops');
+  t.ok(S.state.pcBountySuspended && !(P.enemies || []).length, 'a bounty of 0 sets the byte and lets the player\'s list go');
+  S.state.pcBountySuspended = false;   // a new crime (0x530fb0) clears it; a script's SetPCCrimeLevel does not
   S.call(stmt('SetPCCrimeLevel 400'), { run: { script: 'x' }, self: null }); S.call(stmt('ModPCCrimeLevel 700'), { run: { script: 'x' }, self: null });
   t.ok(S.bounty() === 1100 && S.fn({ name: 'getpccrimelevel', args: [] }, { run: { script: 'x' } }) === 1100, 'SetPCCrimeLevel and ModPCCrimeLevel');
   reset(); P.enemies = [];
   const rf = look(G); S.react(G, rf);
   t.ok(rf.kind === 'confront' && G.combat && G.combat.player && (P.enemies || []).some(e => e.key === 'g1') && logged.some(l => /bounty of 1100/.test(l)), 'at 1000 and up: both sides hostile, a fight');
+  // r48_guards.md: the confront is a guard's alone; the byte, Resist arrest, the pursuit branch and the step-away's vetoes.
+  S.state.pcBounty = 500; S.state.pcBountySuspended = false; G.rates = [0, 0, 0, 90];
+  { const Q2 = Q; Q2.guard = false; Q2.rates = [0, 0, 0, 90]; t.ok(W.alarmScore(S, Q2) === 0, 'an NPC that is no guard never confronts'); Q2.rates = [0, 0, 0, 0]; }
+  G.down = 1; t.ok(W.alarmScore(S, G) === 0, 'a guard knocked down: none'); G.down = 0;
+  S.state.pcBountySuspended = true; t.ok(W.alarmScore(S, G) === 0, 'the bounty suspended: no confront'); S.state.pcBountySuspended = false;
+  // The arrest ends in the attack when the dialogue's Resist arrest is chosen.
+  reset(); P.enemies = []; cells[0].refs[3].pos = [0, -1900, 0]; S.moved.delete('g1');
+  S.react(G, look(G)); S.actorStep(G, 0.1, 100, 200, W);
+  t.ok(S.state.arrestTalk === 'guard_g', 'the dialogue opens at 500 (under 1000)');
+  t.ok(S.resistArrest() && !S.state.arrestTalk, 'Resist arrest closes it');
+  S.actorStep(G, 0.1, 100, 200, W);
+  t.ok(!G._arrest && G.combat && G.combat.player && logged.some(l => /arrest was refused/.test(l)), 'then the guard attacks (the byte is set and the bounty stays)');
+  // The pursuit branch: a guard (not arresting) against a player in combat with the suspended byte and a bounty: 100.
+  reset(); P.enemies = []; S.pcFoeAdd(tp); S.state.pcBountySuspended = true;
+  { const r = look(G); t.ok(r && r.kind === 'fight' && r.T.player && r.score === 100, 'pursuit: a bounty, the byte set, the player in combat: the guard attacks'); }
+  const fights = () => { const r = look(G); return !!(r && r.kind === 'fight'); };
+  G._arrestBit = true; t.ok(!fights(), 'not while it arrests itself (flag bit 20)'); G._arrestBit = false;
+  S.state.pcBountySuspended = false; t.ok(!fights(), 'the byte clear: no pursuit'); S.state.pcBountySuspended = true;
+  S.state.pcBounty = 0; t.ok(!fights(), 'no bounty: no pursuit');
+  S.state.pcBountySuspended = false;
   S.state.pcBounty = 0; G.rates = [0, 0, 0, 0]; reset(); P.enemies = [];
   cells[0].refs[3].pos = [3000, 0, 0];
 
@@ -194,7 +219,40 @@ module.exports = async (t) => {
   cells[0].refs[5].pos = [300, 300, 0]; S.moved.delete('p1');
   Po._idleFlag = true; t.ok(!look(Po), 'its idle flag set (its own fight ended): it does not step away');
   Po._idleFlag = false; S.combatEnd(Po); t.ok(Po._idleFlag === true, 'set by the end of its fight');
+  // r48_guards.md 3: the idle flag is the scan's, and the active package vetoes the step away (0x531d70).
+  Po._idleFlag = true; S.react(Po, { kind: 'avoid', T: ta, score: 100 }); t.ok(Po._idleFlag === false, 'the scan clears the idle flag when it found something');
+  Po._avoid = true; cells[0].refs[5].pos = [700, 0, 0]; S.moved.delete('p1'); S.actorStep(Po, 0.1, 100, 200, W);
+  t.ok(Po._idleFlag === true, 'the end of a step away sets it (aiActorAvoid)'); Po._idleFlag = false; cells[0].refs[5].pos = [300, 300, 0]; S.moved.delete('p1');
+  Po.ai = { kind: 'travel', goal: [0, 0, 0], done: false }; t.ok(!look(Po), 'a Travel package not done: no step away');
+  Po.ai = { kind: 'travel', goal: [0, 0, 0], done: true }; t.ok(look(Po) && look(Po).kind === 'avoid', 'a finished package: it steps away');
+  Po.ai = { kind: 'wander', range: 0, home: [0, 0, 0], done: false }; t.ok(!look(Po), 'a Wander with no range as the only package: no step away');
+  Po.ai = { kind: 'wander', range: 200, home: [0, 0, 0], done: false }; t.ok(look(Po) && look(Po).kind === 'avoid', 'a Wander with a range: it steps away');
+  Po.ai = null;
   // The squire joins its leader's fight, as before.
   Po._idleFlag = false; Q.ai = { kind: 'follow', who: ta, done: false };
   const rj = look(Q); t.ok(rj && rj.kind === 'fight' && rj.T.key === 'b1' && rj.score === 100, 'an ally\'s foe: 100 (it joins)');
+
+  // ---- 6. r48_combat_stats.md: the blow reads current Strength, the hit roll the running counters.
+  reset(); A.move = A.move || {}; const base = C.attr(A, 0);
+  t.ok(C.strengthNow(A) === base, 'no Fortify: the sheet\'s Strength');
+  A.move.strengthMod = 25; t.ok(C.strengthNow(A) === base + 25, 'Fortify Strength 25 counts in the blow: ' + C.strengthNow(A));
+  A.move.strengthMod = -1000; t.ok(C.strengthNow(A) === 0, 'a Drain past the value: 0, not negative'); A.move.strengthMod = 0;
+  const h0 = C.hitChance(A, B);
+  ctx.WgMagic.add(B, 'chameleon', 50); t.ok(C.hitChance(A, B) === h0 - 10, 'Chameleon 50 running on the target: 0.2 x 50 off the chance: ' + (h0 - C.hitChance(A, B)));
+  ctx.WgMagic.add(B, 'chameleon', 450); t.ok(C.hitChance(A, B) === h0 - 100, 'Chameleon 500: 100 off');
+  ctx.WgMagic.add(B, 'chameleon', 100); t.ok(C.hitChance(A, B) === h0 - 100, 'its term is capped at 100');
+  ctx.WgMagic.add(B, 'chameleon', -600);
+  ctx.WgMagic.add(B, 'invisibility', 50); t.ok(C.hitChance(A, B) === h0 - 10, 'Invisibility 50 in its slot: 10 off'); ctx.WgMagic.add(B, 'invisibility', -50);
+  ctx.WgMagic.add(B, 'sanctuary', 12); t.ok(C.hitChance(A, B) === h0 - 12, 'Sanctuary 12: 12 off');
+  ctx.WgMagic.add(B, 'paralyze', 1); t.ok(C.hitChance(A, B) > h0, 'paralyzed: no evasion at all, the chance rises');
+  ctx.WgMagic.add(B, 'sanctuary', -12); ctx.WgMagic.add(B, 'paralyze', -1);
+  t.ok(C.hitChance(A, B) === h0 && C.resist(B, 11) === 0, 'all ended: back');
+  { const fp = B.fp; B.fp = -1; const bare = C.hitChance(A, B); ctx.WgMagic.add(B, 'chameleon', 50);
+    t.ok(C.hitChance(A, B) === bare, 'fatigue under 0: no Chameleon term (the game computes it inside the evasion block)');
+    ctx.WgMagic.add(B, 'chameleon', -50); B.fp = fp; }
+  // A counter the worn enchantments put on is not counted twice with their slot share (`resistEn`).
+  B._enchOn = true; B.fight.resistEn = new Array(24).fill(0); B.fight.resistEn[11] = 40; B._enchDid = [['mg', 'chameleon', 40]]; ctx.WgMagic.add(B, 'chameleon', 40);
+  t.ok(C.resist(B, 11) === 40, 'a worn Chameleon 40: the slot share and its counter once: ' + C.resist(B, 11));
+  ctx.WgMagic.add(B, 'chameleon', 15); t.ok(C.resist(B, 11) === 55, 'plus a spell\'s 15 running: 55');
+  ctx.WgMagic.add(B, 'chameleon', -55); B._enchOn = false; B._enchDid = null; B.fight.resistEn = null;
 };

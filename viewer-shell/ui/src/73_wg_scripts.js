@@ -33,7 +33,7 @@
    ===================================================================================== */
 const WgScripts={
   on:false, paused:false,
-  state:{day:16, month:7, year:427, globals:new Map(), journal:new Map()},
+  state:{day:16, month:7, year:427, globals:new Map(), journal:new Map(), pcBountySuspended:false, arrestTalk:null},
   inst:new Map(),        // ref key -> {key, id, script, locals, cell}
   globalRun:new Map(),   // lowercased script id -> {script, locals}: the start and started scripts
   parsed:new Map(),      // lowercased script id -> parsed script (or {error})
@@ -1403,11 +1403,15 @@ const WgScripts={
    *  - fight, a target off the player's side: both groups hostile (`hostile`); on the player's side (the player, a follower):
    *    A's group the aggressor (alert 1), the target's assaulted (0, or 1 when its group holds the crime state 2), the
    *    target attacked (GetAttacked), and the target in A's list alone (AddEnemy: the foe is not made hostile in return);
-   *  - confront (the bounty): at iCrimeThresholdMultiplier x iCrimeThreshold (1000) or more both sides hostile, else A
-   *    goes into the player's list and walks up to it (mode 9, the arrest: `_arrest`);
+   *  - confront (the bounty, a guard's: `aiBeginStateArrest` 0x531980): at iCrimeThresholdMultiplier x iCrimeThreshold
+   *    (1000) or more both sides hostile, else A goes into the player's list and walks up to it (mode 9, the arrest:
+   *    `_arrest`, `arrestStep`);
    *  - avoid: it steps away from the nearest fight (mode 4: `_avoid`). */
   react(A, r){
     const W=typeof WgAI==='object'? WgAI : null, T=r.T, who=T.player? 'the player' : (T.id||'?');
+    // The scan clears the idle flag (the exe's `persistedAIState`, +0xc0) whenever it found anything to do, before it acts
+    // (0x558bc0; cs-ghidra/r48_guards.md 3): a step away after a step away needs a find in between.
+    A._idleFlag=false;
     if(r.kind==='fight'){
       const B=this.actorOf(T, true), side=T.player || this.allies({player:true}).includes(B);
       const M=this.allies(A.t).find(M=>M!==A && (M.enemies||[]).some(e=>this.sameRef(e, T)));
@@ -1421,11 +1425,60 @@ const WgScripts={
     }else if(r.kind==='confront'){
       const g=W.gs.ai, b=this.bounty();
       if(b>=g.iCrimeThresholdMultiplier*g.iCrimeThreshold){ this.hostile(A.t, {player:true}); this.say(A.id, 'do', A.id+' attacks the player for a bounty of '+b); }
-      else{ this.pcFoeAdd(A.t); A._arrest=true; A._arrestSaid=false; A._route=null; this.say(A.id, 'do', A.id+' comes to arrest the player (bounty '+b+')'); }
+      else{ this.pcFoeAdd(A.t); A._arrest=true; A._arrestSaid=false; A._arrestBit=false; A._route=null; this.say(A.id, 'do', A.id+' comes to arrest the player (bounty '+b+')'); }
     }else if(r.kind==='avoid'){
       if(!A._avoid) this.say(A.id, 'do', A.id+' steps away from the fight');
       A._avoid=true; A._route=null;
     }
+  },
+  /** One frame of a guard's arrest (mode 9: `MACT::aiStopInTheNameOfTheLaw` 0x531a00, cs-ghidra/r48_guards.md 2), as the game
+   *  runs it each frame:
+   *  1. the player's bounty suspended (`pcBountySuspended`) with a bounty left: the guard attacks (both sides hostile);
+   *  2. no bounty left (PayFine, SetPCCrimeLevel 0): the byte is set, every arrest ends (`arrestEnd`);
+   *  3. within reach (the centres' distance less half of each height, under 128) and in sight: it turns to the player
+   *     and, facing it, opens the arrest dialogue unless the byte is already set (and the player is no werewolf), then sets
+   *     the byte (the arrest guard's flag bit 20, `_arrestBit`). The Preview has no dialogue: the guard stands while it
+   *     is "open" (`state.arrestTalk`: the game's world stands still there), and `resistArrest` is the dialogue's Resist
+   *     Arrest, `setBounty` / PayFine its Pay Fine and Go to Jail;
+   *  4. else it walks up to the player. */
+  arrestStep(A, dt, run){
+    const W=typeof WgAI==='object'? WgAI : null, b=this.bounty(), st=this.state;
+    if(st.pcBountySuspended && b>0 && !st.arrestTalk){
+      this.arrestEnd(A, false); this.hostile(A.t, {player:true});
+      this.say(A.id, 'do', A.id+' attacks the player: the arrest was refused (bounty '+b+')'); return;
+    }
+    if(b===0){
+      st.pcBountySuspended=true; st.arrestTalk=null;
+      for(const X of this.actors.values()) if(X._arrest || X._arrestBit) this.arrestEnd(X, true);
+      this.say(A.id, 'do', A.id+' stops: the player\'s bounty is gone'); return;
+    }
+    const H=(typeof WgCombat==='object' && WgCombat.HEIGHT)||128, reach=this.dist(A.t, {player:true})-H<128 && (!this.los || this.los(A.t, {player:true}));
+    if(reach){
+      this.face(A.t, this.posOf({player:true}));
+      if(!st.pcBountySuspended && !(W && W.playerWerewolf)){
+        A._arrestBit=true; st.arrestTalk=A.id; A._arrestSaid=true;
+        this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game (not in the Preview; Resist arrest in the Scripts panel, or a bounty of 0, stands for its choices)');
+      }
+      st.pcBountySuspended=true;
+    }else{ A._running=true; this.go(A, this.posOf({player:true}), run, 150, dt, true); }
+    A._state='arresting';
+  },
+  /** An arrest over for A (`MACT::aiCancelArrest` 0x531c30 and `stopCombatAfterArrest` 0x531b60, r48_guards.md 2): its flag
+   *  bit 20 off, its alert state cleared, its idle flag set, and with `peace` the player's list and A's own let go. */
+  arrestEnd(A, peace){
+    A._arrest=false; A._arrestBit=false; A._arrestSaid=false; A._route=null; A._idleFlag=true;
+    if(A._alert===2) A._alert=null;
+    if(this.state.arrestTalk===A.id) this.state.arrestTalk=null;
+    if(peace){
+      const P=this.actors.get('player'); if(P && P.enemies) P.enemies=P.enemies.filter(e=>!this.sameRef(e, A.t));
+      A.enemies=(A.enemies||[]).filter(e=>!e.player);
+    }
+  },
+  /** The arrest dialogue's Resist Arrest (the game's choice at the guard's greeting): the bounty stays and the byte is
+   *  set, so the guard attacks on its next frame. Answers whether a dialogue was open. */
+  resistArrest(){
+    const st=this.state; if(!st.arrestTalk) return false;
+    st.arrestTalk=null; st.pcBountySuspended=true; return true;
   },
   /** The nearest fighter within 640 units of A that it can see (0x531f20 `MACT::aiActorAvoid`; the player counts), or null. */
   nearFighter(A){
@@ -1573,22 +1626,12 @@ const WgScripts={
       const r=W && W.look? W.look(this, A) : null;
       if(r){ this.react(A, r); if(r.kind!=='avoid') return; }
     }
-    // Walking up to arrest the player (mode 9): until the bounty is under iCrimeThreshold (PayFine, SetPCCrimeLevel). There
-    // the game opens the arrest dialogue; the Preview has none, and it stands facing the player.
-    if(A._arrest && W){
-      if(!(this.bounty()>=W.gs.ai.iCrimeThreshold)){
-        A._arrest=false; const P=this.actors.get('player'); if(P && P.enemies) P.enemies=P.enemies.filter(e=>!this.sameRef(e, A.t));
-        this.say(A.id, 'do', A.id+' stops: the player\'s bounty is under '+W.gs.ai.iCrimeThreshold); return;
-      }
-      const near=(+W.gs.ai.fCombatDistance||128)+2*((typeof WgCombat==='object' && WgCombat.BODY)||30);
-      if(this.dist(A.t, {player:true})>near){ A._running=true; this.go(A, this.posOf({player:true}), run, near*0.8, dt, true); }
-      else{ this.face(A.t, this.posOf({player:true})); if(!A._arrestSaid){ A._arrestSaid=true; this.say(A.id, 'do', A.id+' reaches the player: the arrest dialogue opens here in the game (not in the Preview)'); } }
-      A._state='arresting'; return;
-    }
+    // Walking up to arrest the player (mode 9: `arrestStep`).
+    if(A._arrest && W){ this.arrestStep(A, dt, run); return; }
     // Stepping away (mode 4): from the nearest fighter within 640 it can see, at a walk; none, it stops (0x531f20).
     if(A._avoid){
       const f=this.nearFighter(A);
-      if(!f){ A._avoid=false; this.say(A.id, 'do', A.id+' stops stepping away'); }
+      if(!f){ A._avoid=false; A._idleFlag=true; this.say(A.id, 'do', A.id+' stops stepping away'); }   // aiActorAvoid's end sets +0xc0 (r48_guards.md 3)
       else{
         const p=this.posOf(A.t), q=this.posOf(f); let dx=p[0]-q[0], dy=p[1]-q[1]; const l=Math.hypot(dx, dy)||1; dx/=l; dy/=l;
         this.go(A, [p[0]+dx*256, p[1]+dy*256, p[2]], walk, 16, dt, true); A._state='stepping away'; return;
@@ -3010,7 +3053,7 @@ const WgScripts={
     if(rebuild) App._scene=null;
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
-    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.pcLevel=0; this.state.pcBounty=0; this._logged.clear(); this.log=[];
+    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this.state.arrestTalk=null; this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
@@ -3219,10 +3262,14 @@ const WgScripts={
     h.push(row('Player werewolf',wgEl('label',{title:'Test switch: the player is in werewolf form. Models the AI\'s werewolf rules (cs-ghidra/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf.'},wgEl('input',{type:'checkbox',id:'wgScrPWolf',checked:typeof WgAI==='object' && WgAI.playerWerewolf}),' in werewolf form')));
     // The bounty (GetPCCrimeLevel): what the guards' confront reads (r42_fight.md 1.2; 77_wg_ai.js `alarmScore`).
     h.push(row('Player bounty',wgEl('input',{class:'fld',type:'number','data-st':'pcBounty',min:'0',step:'1',value:String(this.bounty()),style:'width:70px',title:'The player\'s bounty (crime level), as SetPCCrimeLevel, ModPCCrimeLevel and PayFine leave it. At iCrimeThreshold (100) or more an NPC with Alarm may come to arrest the player (Alarm + a tenth of the bounty at 100 or more); at 10 times that it attacks. Scripts → From a save reads the save\'s.'})));
+    h.push(row('Arrest dialogue',wgEl('button',{class:'btn sm',id:'wgScrResist',title:'The game opens a dialogue when a guard reaches the player to arrest it; the Preview has none, and the guard stands while it is "open". Resist arrest is that dialogue\'s choice: the bounty stays, the guard attacks on its next frame. Paying the fine or going to jail is a bounty of 0 (PayFine, or the field above).'},'Resist arrest'),' ',wgEl('span',{class:'hint'},this.state.arrestTalk? this.state.arrestTalk+' is waiting' : this.state.pcBountySuspended? 'bounty suspended' : '')));
     if(this.topics.size) h.push(row('Topics added',wgEl('span',{class:'hint'},[...this.topics].join(', '))));
     wgSet(box, h);
     this.drawPlayer();
-    box.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ S[i.dataset.st]=Math.trunc(+i.value||0); });
+    // A bounty typed here is a new crime as far as the guards go: the player's bounty-suspended byte is cleared, as a
+    // witnessed crime clears it (0x530fb0, cs-ghidra/r48_guards.md 2).
+    box.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{ S[i.dataset.st]=Math.trunc(+i.value||0); if(i.dataset.st==='pcBounty' && S.pcBounty>0){ S.pcBountySuspended=false; S.arrestTalk=null; } });
+    const rs=box.querySelector('#wgScrResist'); if(rs) rs.onclick=()=>{ this.resistArrest(); this.drawState(); };
     box.querySelector('#wgScrSave').onclick=()=>this.fromSave();
     box.querySelector('#wgScrHeadTrack').onchange=e=>{ if(typeof WgAI==='object') WgAI.setHeadTrack(e.target.checked); };
     box.querySelector('#wgScrFightNear').onchange=e=>{ if(typeof WgAI==='object') WgAI.setFightNear(e.target.checked); };

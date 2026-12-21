@@ -6,6 +6,11 @@ Design notes that still guide open work: `viewer-shell/GLAM-PLAN.md`, `viewer-sh
 `viewer-shell/GARDENFELL.md`, `viewer-shell/DOM-API-PLAN.md`. What is waiting to be tried on Static's setup is
 not kept here, unless it is the only way an item gets closed.
 
+## Play mode
+
+A Play page beside Editor (walk, talk, fight in the Preview with the game's controls): the plan, phases and open
+questions for Static are in `viewer-shell/PLAY_PLAN.md`. Nothing is built yet.
+
 ## The Editor beside the Construction Set
 
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
@@ -18,10 +23,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   spells, wear, strafing, draw and sheathe are in; a blow or harmful spell makes the two groups hostile through the
   game's gate (r40_combat 4.3); resistances, Absorb (all five), the heal and buff choice with cures, potions, summons and
   Bound items, OnKnockout and OnMurder, and an NPC's worn constant enchantments while it fights are in. Left: the
-  crime alert state (r39_settle 7: 2), bound armor's rating; and
+  crime alert state (r39_settle 7: 2; its writer is `crimeWitnessed`, `r48_guards.md` 2.4), bound armor's rating; and
   whether an NPC's worn constant enchantments are on before its first fight (r39_settle 8 says yes, r40_combat 1.2 says
-  only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always). A fight's
-  damage reads Strength without the abilities' and enchantments' Fortify/Drain (`attr` ignores `strengthMod`).
+  only in a fight: the Preview takes the latter, but keeps their Burden, Feather and Strength on always).
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`): fixes 20, 24, 40, 73, 95,
   96, 119, 132, 134, 143, 164, 175, 190 and 192 have a switch, off by default, and "Follow the Code Patch's record" sets
   them from `mcpatch\installed` at each connect (opt-in). Left: 119's line frequency (0x528f80 not read: the Preview
@@ -29,11 +33,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   clock byte is not read: the Preview takes 6 seconds). `r40_mcp_b.md` read about 88 of its 158 functions by inference
   only; `r40_mcp_c.md` read 22 of them byte by byte (none Preview-relevant). The other 66 (mostly menus and the
   spellmaker) need a byte diff of the two exes on disk; there is no unpatched copy outside Ghidra.
-- **Fights between actors** (`cs-ghidra/r42_fight.md`): the 1 s look as the game's chooser (joining, the guards' rule,
-  the bounty confront and arrest walk, stepping away within 640), the werewolf flee rules, the hunted actor's flee from
-  the player and the pulse's situational buffs are in. Left: the guard rule's crime-pursuit branch (rule 4 d: the
-  player's +0x668 byte and pursuit float; no arrest or resist-arrest flow); the package vetoes of the confront and the
-  step-away (0x52d770, 0x564df0, not read); what clears the idle flag +0xc0; the situational buffs sharing
+- **Fights between actors** (`cs-ghidra/r42_fight.md`, `r48_guards.md`): the 1 s look as the game's chooser (joining, the
+  guards' rule with its crime-pursuit branch, the bounty confront and the arrest walk as guards only, stepping away
+  within 640 with the idle flag's writers and the package veto), the werewolf flee rules, the hunted actor's flee from
+  the player and the pulse's situational buffs are in. Left: crimes themselves (`crimeWitnessed` 0x530fb0's witness
+  collection, `crimeReport` 0x521eb0 and `processCrimes` 0x522040 are named but their arithmetic is not read; the Preview's
+  player attacks and steals nothing, so the bounty comes from scripts and the panel); `isTargetAttackable` (the arrest
+  walk always walks); the byte read from a save's player flags (bit 0x400: `fromSave`); the situational buffs sharing
   `utilityPick`'s one roll and one best (the pulse rolls its own: have `utilityPick` take the mode and add
   `situationalPick`'s effects to its list), and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
   gate for interiors and the sneak roll in its notice test.
@@ -53,6 +59,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   lists only the functions), and for dialogue (`r41_cs.md` 3, 0x4e84b0) the exact columns between the topic name and
   the response text, whether a header row is written, and the six condition columns' text. Every writer and reader is named in
   `cs-ghidra/ida_mwse_cs_names.md` (MWSE's IDA export), which has no code to give their columns.
+- **Ghidra names, five IDA names to revisit** (`cs-ghidra/r47_review.md`, table in `r47_ida_names.md`): 0x531d70, 0x5217e0, 0x440820, 0x440870 and 0x4a6b70. Static (2026-12-21): the IDA names stay; the doubt is probably ours, and deeper reading (callers, shared or reused code) should explain them. Rename nothing in Ghidra over them.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
@@ -130,8 +137,6 @@ are done and marked so.)
   an actor drawn from its animation pool, and the one Ghidra look at 0x540f1e is still worth making.
 - Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
   has no values for them (stand-ins and 0, logged).
-- The fight's hit roll reads the effect slots (abilities, diseases, script sets) while `93_wg_magic.js` keeps the
-  running Chameleon, Invisibility and Sanctuary as counters: add the counters to the slots the roll reads.
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
@@ -266,13 +271,13 @@ are done and marked so.)
 - **Live control of the GUI (Static, 2026-12-19: "the out of reach stuff in PLAN can be brought into reach, with a
   virtual window and GUI loopback passthrough"):** once the program hosts the server, add tools that read and drive
   what the GUI has open (the page, tool, cell and setup are `gui_state` and `gui_navigate`, G-22): the profiles and
-  settings (step 7); the Preview is reached (`preview_render`, `map_heat`, G-23; sounds, music and regions, G-24, from
+  settings (`program_settings`, `change_program_settings`, step 7); the Preview is reached (`preview_render`, `map_heat`, G-23; sounds, music and regions, G-24, from
   the program's own server only: whether the standalone server should link `viewcore` for them is Static's call) (`sound_*`, `region_sounds`). Plan it from that list; the writes
   keep the dry run and token.
-- **The Editor's links the server still lacks:** Test in OpenMW and the Lua scan (the load order's OpenMW Lua scripts;
-  `lua_chart` charts one script from its text), and in Verify the sound decoding and the original engine's archive-date
+- **The Editor's links the server still lacks:** in Verify the sound decoding and the original engine's archive-date
   notes (they need `viewcore`, which the standalone server does not link; the program-hosted server has it). Script
-  flowcharts and Lua charts are in (`script_flowchart`, `lua_chart`, PLAN step 6).
+  flowcharts, Lua charts, the Lua scan and Test in OpenMW are in (`script_flowchart`, `lua_chart`, `lua_scan`,
+  `test_setups`, `test_in_openmw`, PLAN step 6).
 - **The Load order's MOMW data options:** `sort_data_paths` and `disabled_data` are refused on a MOMW plan (its
   `data=` lines come from the planner; naming them needs a listing the server does not give yet).
 

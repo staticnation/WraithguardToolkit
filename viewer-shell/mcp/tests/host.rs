@@ -174,10 +174,14 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let slot: Arc<OnceLock<Arc<Bridge>>> = Arc::new(OnceLock::new());
     let asked: Arc<Mutex<Vec<(String, Value)>>> = Arc::new(Mutex::new(Vec::new()));
     let (s, k) = (slot.clone(), asked.clone());
+    // The cell the stand-in's Preview shows: a test's plan names it, so changing it changes the token.
+    let on_screen: Arc<Mutex<String>> = Arc::new(Mutex::new("Vault".into()));
+    let cell = on_screen.clone();
     let bridge = Bridge::new(
         Box::new(move |id, op, args| {
             k.lock().unwrap().push((op.to_string(), args.clone()));
             let (s, op, args) = (s.clone(), op.to_string(), args.clone());
+            let cell = cell.lock().unwrap().clone();
             std::thread::spawn(move || {
                 let b = s.get().unwrap();
                 match op.as_str() {
@@ -204,6 +208,58 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
                         };
                         b.answer(id, true, &a.to_string())
                     }
+                    "lua" => b.answer(
+                        id,
+                        true,
+                        &json!({"openmw": "0.49.0", "revision": 76, "resources": "/r", "note": "2 scripts",
+                            "scripts": [{"path": "scripts/A/global.lua", "flags": ["GLOBAL"], "file": "f", "providers": 1, "interface": null, "handlers": ["onUpdate"]},
+                                        {"path": "scripts/B/player.lua", "flags": ["PLAYER"], "file": null, "providers": 1, "interface": "B", "handlers": []}],
+                            "findings": [{"path": "scripts/B/player.lua", "severity": "info", "code": "i", "line": 4, "message": "a note"},
+                                         {"path": "scripts/A/global.lua", "severity": "error", "code": "e", "line": 9, "message": "broken"}]})
+                        .to_string(),
+                    ),
+                    "settings" => match args["step"].as_str().unwrap() {
+                        "read" => b.answer(
+                            id,
+                            true,
+                            &json!({"profile": "Wraithguard", "profiles": ["Wraithguard"], "language": "", "theme": "",
+                                "viewport": [{"key": "hour", "value": 12.0, "settable": true, "kind": "num", "min": 0.0, "max": 24.0},
+                                             {"key": "ssao", "value": false, "settable": true, "kind": "bool"},
+                                             {"key": "panel_left", "value": 300, "settable": false}],
+                                "setup": [{"name": "cfg", "label": "The install", "section": "Your install", "value": "/x/openmw.cfg"}]})
+                            .to_string(),
+                        ),
+                        // The page's own checks, as the stand-in has them: hour 0..24, ssao a bool, the rest not settable.
+                        step => {
+                            let mut plan = Vec::new();
+                            for c in args["changes"].as_array().unwrap() {
+                                match (c["key"].as_str().unwrap(), &c["value"]) {
+                                    ("hour", v) if v.as_f64().is_some_and(|n| (0.0..=24.0).contains(&n)) => plan.push(json!({"key": "hour", "from": 12.0, "to": v, "kind": "num", "min": 0.0, "max": 24.0})),
+                                    ("hour", _) => return b.answer(id, false, "hour: from 0 to 24"),
+                                    ("ssao", v) if v.is_boolean() => plan.push(json!({"key": "ssao", "from": cell == "Other", "to": v, "kind": "bool"})),
+                                    (k, _) => return b.answer(id, false, &format!("{k}: not a setting the server can change")),
+                                }
+                            }
+                            if step == "plan" {
+                                b.answer(id, true, &json!({"changes": plan}).to_string())
+                            } else {
+                                b.answer(id, true, &json!({"applied": plan.iter().map(|c| json!({"key": c["key"], "value": c["to"]})).collect::<Vec<_>>()}).to_string())
+                            }
+                        }
+                    },
+                    "test" => match args["step"].as_str().unwrap() {
+                        "setups" => b.answer(id, true, r#"{"setups": {"Mine": {"content": ["A.esp"], "script": "tgm"}}, "use": "Mine"}"#),
+                        "plan" => b.answer(
+                            id,
+                            true,
+                            &json!({"exe": "/g/openmw", "cell": cell, "cell_label": cell, "setup": "Mine", "content": ["A.esp"], "setup_script": "tgm",
+                                "script": "tgm\n", "command": "$ /g/openmw --content A.esp --skip-menu", "plugin": "/tmp/wg/test.esp",
+                                "summary": {"records": 2, "whole": 1, "merged": 1, "refs": 0, "new_refs": 0, "new_records": 0}})
+                            .to_string(),
+                        ),
+                        _ if cell == "Nowhere" => b.answer(id, false, "OpenMW is running a test already - close it first"),
+                        _ => b.answer(id, true, r#"{"started": true, "pid": 4242, "records": 2, "output": "/tmp/wg/test.esp", "note": ""}"#),
+                    },
                     "render" | "map" => {
                         let (w, h, png) = match args["cell"].as_str() {
                             Some("int:liar") => (99, 9, png_head(64, 48)),
@@ -222,7 +278,7 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
         Duration::from_secs(5),
     );
     slot.set(bridge.clone()).ok().unwrap();
-    let server = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, Some(bridge)).await.unwrap();
+    let server = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, Some(bridge.clone())).await.unwrap();
     let auth = format!("Bearer {}", server.token);
     let sid = session(&server.url, &auth).await;
 
@@ -294,10 +350,84 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
         let map = a.iter().find(|(op, _)| op == "map").unwrap();
         assert_eq!(map.1, json!({"mode": "plugin", "plugin": "WG_Tweaks.esp", "width": 1024}));
     }
+    // The Lua scan: paged here, filtered, and the window asked once each.
+    let body = call(&server.url, &auth, &sid, "lua_scan", json!({"limit": 1})).await;
+    assert!(body.contains(r#""total":2"#) && body.contains(r#""next_offset":1"#) && body.contains("global.lua") && body.contains(r#""revision":76"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "lua_scan", json!({"what": "findings", "severity": "error"})).await;
+    assert!(body.contains("broken") && !body.contains("a note") && body.contains(r#""notes":1"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "program_settings", json!({"key": "s"})).await;
+    assert!(body.contains("Wraithguard") && body.contains("ssao") && !body.contains("panel_left") && body.contains(r#""total":1"#), "{body}");
+    let body = call(&server.url, &auth, &sid, "program_settings", json!({"area": "setup"})).await;
+    assert!(body.contains("openmw.cfg") && body.contains("Your install"), "{body}");
+    // Changing settings is a write: refused read-only, its dry run too, and the window is not asked.
+    let n = asked.lock().unwrap().iter().filter(|(op, _)| op == "settings").count();
+    let body = call(&server.url, &auth, &sid, "change_program_settings", json!({"changes": [{"key": "hour", "value": 9}]})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("read-only"), "{body}");
+    assert_eq!(asked.lock().unwrap().iter().filter(|(op, _)| op == "settings").count(), n);
+    let body = call(&server.url, &auth, &sid, "test_setups", json!({})).await;
+    assert!(body.contains(r#""use":"Mine""#) && body.contains("tgm"), "{body}");
+    // Test in OpenMW starts a program: a read-only server refuses it, the dry run too, unasked.
+    let n = asked.lock().unwrap().iter().filter(|(op, _)| op == "test").count();
+    let body = call(&server.url, &auth, &sid, "test_in_openmw", json!({})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("read-only"), "{body}");
+    assert_eq!(asked.lock().unwrap().iter().filter(|(op, _)| op == "test").count(), n, "the window was not asked");
     // A page name the server does not know is the protocol's error; one the window refuses, its reason.
     let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "nowhere"})).await;
     assert!(body.contains("error") || body.contains(r#""isError":true"#), "{body}");
     server.stop().await;
+
+    // With writes allowed: a dry run, then the token starts OpenMW (once the window says it has).
+    let rw = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, true, Some(bridge.clone())).await.unwrap();
+    let auth = format!("Bearer {}", rw.token);
+    let sid = session(&rw.url, &auth).await;
+    let body = call(&rw.url, &auth, &sid, "test_in_openmw", json!({})).await;
+    assert!(body.contains(r#""started":false"#) && body.contains("/g/openmw") && body.contains("--skip-menu") && body.contains("confirm_token"), "{body}");
+    let token = body.split(r#""confirm_token":""#).nth(1).and_then(|t| t.split('"').next()).expect("a token").to_string();
+    assert_eq!(token.len(), 32, "{token}");
+    {
+        let a = asked.lock().unwrap();
+        assert!(!a.iter().any(|(op, args)| op == "test" && args["step"] == "run"), "a dry run starts nothing");
+    }
+    // The cell on screen changed: the token is another one, nothing starts.
+    *on_screen.lock().unwrap() = "Other".into();
+    let body = call(&rw.url, &auth, &sid, "test_in_openmw", json!({"confirm_token": token})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("does not match"), "{body}");
+    assert!(!asked.lock().unwrap().iter().any(|(op, args)| op == "test" && args["step"] == "run"));
+    *on_screen.lock().unwrap() = "Vault".into();
+    let body = call(&rw.url, &auth, &sid, "test_in_openmw", json!({"confirm_token": token})).await;
+    assert!(body.contains(r#""started":true"#) && body.contains(r#""pid":4242"#) && !body.contains(r#""isError":true"#), "{body}");
+    assert_eq!(asked.lock().unwrap().iter().filter(|(op, args)| op == "test" && args["step"] == "run").count(), 1);
+    // The page refuses (a test is running): its reason, not a started one.
+    *on_screen.lock().unwrap() = "Nowhere".into();
+    let body = call(&rw.url, &auth, &sid, "test_in_openmw", json!({})).await;
+    let token = body.split(r#""confirm_token":""#).nth(1).and_then(|t| t.split('"').next()).expect("a token").to_string();
+    let body = call(&rw.url, &auth, &sid, "test_in_openmw", json!({"confirm_token": token})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("running a test already"), "{body}");
+    // Settings: a dry run (from and to, a token), nothing applied; the token applies exactly that.
+    let ask_settings = |step: &str| asked.lock().unwrap().iter().filter(|(op, a)| op == "settings" && a["step"] == step).count();
+    let changes = json!([{"key": "hour", "value": 9.5}, {"key": "ssao", "value": true}]);
+    let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": changes})).await;
+    assert!(body.contains(r#""applied":false"#) && body.contains(r#""from":12.0"#) && body.contains(r#""to":9.5"#) && body.contains("confirm_token"), "{body}");
+    assert_eq!(ask_settings("apply"), 0, "a dry run changes nothing");
+    let token = body.split(r#""confirm_token":""#).nth(1).and_then(|t| t.split('"').next()).expect("a token").to_string();
+    // Other changes, other token.
+    let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": [{"key": "hour", "value": 10}], "confirm_token": token})).await;
+    assert!(body.contains(r#""isError":true"#) && body.contains("does not match"), "{body}");
+    assert_eq!(ask_settings("apply"), 0);
+    // The page's refusals reach the model whole: out of range, and a setting that is not settable.
+    for bad in [json!([{"key": "hour", "value": 99}]), json!([{"key": "panel_left", "value": 1}])] {
+        let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": bad})).await;
+        assert!(body.contains(r#""isError":true"#), "{bad}: {body}");
+    }
+    let body = call(&rw.url, &auth, &sid, "change_program_settings", json!({"changes": changes, "confirm_token": token})).await;
+    assert!(body.contains(r#""applied":true"#) && body.contains(r#""now":[{"key":"hour","value":9.5}"#), "{body}");
+    assert_eq!(ask_settings("apply"), 1);
+    {
+        let a = asked.lock().unwrap();
+        let apply = a.iter().find(|(op, a)| op == "settings" && a["step"] == "apply").unwrap();
+        assert_eq!(apply.1["changes"], json!([{"key": "hour", "value": 9.5}, {"key": "ssao", "value": true}]), "the planned values are what is applied");
+    }
+    rw.stop().await;
 
     // The server with no window: the two tools refuse and say where the window's server is.
     let plain = host::start(host::config_from_fields(&fields(), None, None).unwrap(), 0, false, None).await.unwrap();
@@ -305,6 +435,10 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let sid = session(&plain.url, &auth).await;
     let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
+    for tool in ["lua_scan", "test_setups", "program_settings"] {
+        let body = call(&plain.url, &auth, &sid, tool, json!({})).await;
+        assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{tool}: {body}");
+    }
     plain.stop().await;
 }
 

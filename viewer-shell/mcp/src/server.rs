@@ -20,6 +20,7 @@ use serde::Deserialize;
 
 use crate::editor;
 use crate::engine::{self, Cache, Config};
+use crate::program;
 use crate::prompts;
 use crate::qol;
 use crate::tasks::{self, Tasks};
@@ -1082,6 +1083,36 @@ pub struct MapHeatArgs {
 }
 
 /// What a picture of the window shows, beside the picture itself (a PNG image after this).
+#[derive(Debug, serde::Serialize, JsonSchema)]
+pub struct TestInOpenmwAnswer {
+    /// True when OpenMW was started (the call carried a matching `confirm_token`).
+    pub started: bool,
+    /// What would start (on a dry run) or did.
+    pub plan: program::TestPlan,
+    /// On a dry run: pass it back, unchanged, to start.
+    pub confirm_token: Option<String>,
+    /// OpenMW's process id once started.
+    pub pid: Option<u64>,
+    /// How many records the queue wrote to the test plugin.
+    pub records: Option<u64>,
+    /// The test plugin written.
+    pub output: Option<String>,
+    /// What the writer said about the plugin.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, serde::Serialize, JsonSchema)]
+pub struct ChangeSettingsAnswer {
+    /// True when the window's controls were set (the call carried a matching `confirm_token`).
+    pub applied: bool,
+    /// Each change as from and to (the diff).
+    pub changes: Vec<program::PlannedChange>,
+    /// On a dry run with something to change: pass it back, unchanged, with the same changes.
+    pub confirm_token: Option<String>,
+    /// After applying: each setting as the page holds it now.
+    pub now: Vec<program::AppliedSetting>,
+}
+
 #[derive(Debug, Default, serde::Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct WindowPicture {
@@ -1199,6 +1230,50 @@ pub struct LuaChartArgs {
     pub line: Option<usize>,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LuaScanArgs {
+    /// `scripts` (default): the registered scripts. `findings`: what the scan found wrong or worth a note.
+    pub what: Option<program::LuaWhat>,
+    /// With findings: only this severity.
+    pub severity: Option<program::LuaSeverity>,
+    /// Only scripts or findings whose path has this text in it (any case).
+    pub path: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestInOpenmwArgs {
+    /// Absent: the dry run. It starts nothing and answers what would start (the OpenMW found, the cell on screen, the launch setup, the command line, what the queue carries) and a token. Pass that token, unchanged, to start OpenMW.
+    pub confirm_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProgramSettingsArgs {
+    /// `profile` (default): the viewer profile's settings. `setup`: the Setup page's fields (read only here).
+    pub area: Option<program::SettingsArea>,
+    /// Only settings whose key (or setup fields whose name) has this text in it (any case).
+    pub key: Option<String>,
+    /// Where the page starts (0-based; default 0).
+    pub offset: Option<usize>,
+    /// Page size (default 100, at most 500).
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeSettingsArgs {
+    /// The settings to change (1 to 50): each a key `program_settings` lists as settable and its new value.
+    pub changes: Vec<program::SettingChange>,
+    /// Absent: the dry run, which changes nothing and answers each change as from and to, with a token. Pass that token, unchanged, with the same changes, to apply them.
+    pub confirm_token: Option<String>,
+}
+
 /// A page's name as the window's bridge takes it.
 struct GuiPageName(GuiPage);
 impl serde::Serialize for GuiPageName {
@@ -1267,6 +1342,79 @@ impl Wraithguard {
             args["line"] = l.into();
         }
         self.window_within("world", serde_json::json!({"cmd": "lua_chart", "args": args}), None).await
+    }
+
+    #[tool(
+        description = "The load order's OpenMW Lua scripts as the Editor's Lua scan lists them (the engine's reader over the load order, packed scripts included): each script's path, flags, winning file, providers, interface and handlers; or with `what` findings, its errors, warnings and notes, most serious first. `severity` and `path` filter. Paged; the counts are of the whole scan. A Morrowind.ini setup has none and the note says so. Only the server the program hosts has the program's Lua reader: the standalone server refuses, naming the Tools page's Claude card. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn lua_scan(&self, Parameters(a): Parameters<LuaScanArgs>) -> Result<Json<program::LuaScanAnswer>, Refusal> {
+        let Json(scan) = self.window_within::<program::LuaScan>("lua", serde_json::json!({}), Some(std::time::Duration::from_secs(120))).await?;
+        Ok(Json(program::lua_answer(scan, a.what.unwrap_or_default(), a.severity, a.path.as_deref(), a.offset, a.limit)))
+    }
+
+    #[tool(
+        description = "The launch setups Test in OpenMW keeps (OpenMW-CS's debug profiles): each one's content files, loaded before the test plugin, and its console script, and the one tests use. Needs the Editor open in the program's window. Only the server the program hosts reaches it. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn test_setups(&self) -> Result<Json<program::TestSetups>, Refusal> {
+        self.window("test", serde_json::json!({"step": "setups"})).await
+    }
+
+    #[tool(
+        description = "Test in OpenMW, as the Editor's button does: the Editor's queue is written to a scratch plugin (the queue is kept) and OpenMW is started on it, past its menu, in the cell on screen in the Preview, with the launch setup test_setups says is in use. It starts a program, so it is two calls and refused unless writes are allowed: without confirm_token a dry run that starts nothing and answers what would start (the OpenMW found, the cell, the setup and its console script, the command line, what the queue carries) and a token; with the token, after the user agrees, OpenMW starts, and the answer comes once it has (not when it is closed: what it prints is in the program's Messages). Where OpenMW is cannot be given here: the Editor's Test button asks once and remembers. Only the server the program hosts reaches the Editor's test.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
+    )]
+    async fn test_in_openmw(&self, Parameters(a): Parameters<TestInOpenmwArgs>) -> Result<Json<TestInOpenmwAnswer>, Refusal> {
+        write::may_write(&self.config)?;
+        let Json(plan) = self.window_within::<program::TestPlan>("test", serde_json::json!({"step": "plan"}), Some(std::time::Duration::from_secs(60))).await?;
+        let seal = program::plan_token("test_in_openmw", &plan)?;
+        let Some(token) = a.confirm_token.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
+            return Ok(Json(TestInOpenmwAnswer { started: false, plan, confirm_token: Some(seal), pid: None, records: None, output: None, note: None }));
+        };
+        if token != seal {
+            return Err(program::TEST_STALE.into());
+        }
+        let Json(run) = self.window_within::<program::TestStarted>("test", serde_json::json!({"step": "run"}), Some(std::time::Duration::from_secs(120))).await?;
+        Ok(Json(TestInOpenmwAnswer {
+            started: true,
+            plan,
+            confirm_token: None,
+            pid: Some(run.pid),
+            records: Some(run.records),
+            output: run.output,
+            note: Some(run.note).filter(|n| !n.is_empty()),
+        }))
+    }
+
+    #[tool(
+        description = "The program's profile and settings as its window has them. The cell viewer has one profile, Wraithguard's, saved as settings change: its settings are listed by key and value, each with whether change_program_settings can change it (settable), its kind (bool, num with min and max, or val with its options). With `area` setup, the Setup page's fields (the install, rule files, tools' paths; read only here, since no path comes from a model). `key` filters; paged. Only the server the program hosts reaches its window. Read-only.",
+        annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn program_settings(&self, Parameters(a): Parameters<ProgramSettingsArgs>) -> Result<Json<program::ProgramSettingsAnswer>, Refusal> {
+        let Json(w) = self.window::<program::WindowSettings>("settings", serde_json::json!({"step": "read"})).await?;
+        Ok(Json(program::settings_answer(w, a.area.unwrap_or_default(), a.key.as_deref(), a.offset, a.limit)))
+    }
+
+    #[tool(
+        description = "Change the viewer profile's settings (the Preview's switches, sliders and words: hour, lights, shadows, ssao, view_distance ...; program_settings lists the settable ones), in two calls and only when writes are allowed: without confirm_token a dry run that changes nothing and answers each change as from and to (a value out of range or not one of the options is refused whole), and a token; with the token, after the user agrees, the window's own controls are set as a click would set them, so the page applies them and saves the profile itself (this tool never writes the file). The Setup page's paths, the language and the theme are not changed here.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn change_program_settings(&self, Parameters(a): Parameters<ChangeSettingsArgs>) -> Result<Json<ChangeSettingsAnswer>, Refusal> {
+        write::may_write(&self.config)?;
+        program::check_changes(&a.changes)?;
+        let Json(plan) = self.window_within::<program::SettingsPlan>("settings", serde_json::json!({"step": "plan", "changes": a.changes}), None).await?;
+        let seal = program::plan_token("change_program_settings", &plan)?;
+        let Some(token) = a.confirm_token.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
+            let nothing = plan.changes.iter().all(|c| c.from == c.to);
+            return Ok(Json(ChangeSettingsAnswer { applied: false, changes: plan.changes, confirm_token: (!nothing).then_some(seal), now: Vec::new() }));
+        };
+        if token != seal {
+            return Err(program::SETTINGS_STALE.into());
+        }
+        let changes: Vec<program::SettingChange> = plan.changes.iter().map(|c| program::SettingChange { key: c.key.clone(), value: c.to.clone() }).collect();
+        let Json(done) = self.window_within::<program::SettingsApplied>("settings", serde_json::json!({"step": "apply", "changes": changes}), None).await?;
+        Ok(Json(ChangeSettingsAnswer { applied: true, changes: plan.changes, confirm_token: None, now: done.applied }))
     }
 
     #[tool(

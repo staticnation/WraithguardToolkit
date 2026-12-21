@@ -4,6 +4,34 @@
 
 ### Fixed
 
+- **The AI cures every harmful effect it has a counter for, and the resist slots hold whole numbers** (`92_wg_combat.js`,
+  `18_cellpreview.js`, `cs-ghidra/r48_harmful.md`; Morrowind.exe, MWSE's IDA names). The byte the game checks before it
+  looks for a cure is the effect's Harmful flag, not "visible damage over time": the cure scan now covers a Weakness,
+  Damage Magicka and Fatigue, Paralyze, Absorb and the rest of the counter table (all 143 rows, in the game's order), not
+  only Fire, Shock, Frost, Health and Poison, using the effect table's Harmful bit. A Resist or Weakness adds its share cut
+  toward zero to the slot (the slots are ints) and takes the same number back at its end. The blink comment and
+  `r44_anim.md` 1g now name the animation data's fields as the game has them (head geometry, lipsync level, countdown).
+- **A blow now reads the actor's current Strength, and the hit roll sees running Chameleon, Invisibility and Sanctuary**
+  (`92_wg_combat.js`, `cs-ghidra/r48_combat_stats.md`; Morrowind.exe, MWSE's IDA names). The damage function takes
+  Strength's current value, so an ability's, a worn enchantment's or a spell's Fortify or Drain Strength changes a melee
+  blow, a bow shot and a patched fist; the Preview had used the sheet's number. The hit roll read the effect slots, but
+  Chameleon, Invisibility, Sanctuary, Paralysis and the other counters that `93_wg_magic.js` keeps were not in them: a
+  target under a Chameleon spell was as easy to hit as a bare one. They are now (the slots are the same memory in the
+  game), and a worn Chameleon is not counted twice. A target whose fatigue is under 0 also loses the Chameleon and
+  Invisibility terms along with its evasion, as the game's roll does.
+- **Guards' arrest and attack on sight now follow the game** (`77_wg_ai.js`, `73_wg_scripts.js`,
+  `cs-ghidra/r48_guards.md`; read in Morrowind.exe with MWSE's IDA names). Only a guard (class id "guard") confronts the
+  player for a bounty: the Preview let any NPC with Alarm do it (what r42 took for a package test is `MACT::isGuard`).
+  The confront also needs the guard not knocked down and the player's bounty-suspended byte clear. The arrest walk is the
+  game's mode 9: within 128 (less half of each height) and in sight the guard turns and opens the arrest dialogue, which
+  sets the byte; a bounty of 0 ends every arrest; with the byte set and a bounty left the guard attacks. The Preview has no
+  dialogue, so the guard stands while it is "open" and the Scripts panel has a Resist arrest button for the choice that
+  keeps the bounty. A guard also attacks at once a player who is in combat with a bounty once the byte is set (the guard
+  rule's fourth branch, which the Preview had left out). A bounty typed into the panel counts as a new crime and clears the
+  byte, as a witnessed crime does. The step away from a fight now honors the actor's active AI package (a Travel,
+  Follow, Escort or other package that is not done holds it, so does a Wander with no range that is its only package),
+  stays under 640 (not up to it), skips an actor in the fighter's ally group, and the idle flag is the game's: any look
+  that finds something clears it and the end of a step away sets it.
 - **Full Help called a lock with a key "unlocked" when the game keeps it locked, and showed Blocked as if the game
   used it** (`46_wg_tfh.js`, `cellviewer/commands.rs`; audit F-02 and F-06, `cs-ghidra/r44_cells.md`). The game locks a
   reference whose key names a real record whatever its FLTV level, so FLTV -12 with a key now reads "locked (level 12):
@@ -136,6 +164,30 @@
   of its own. Tests in `backups.rs`.
 
 ### Added
+
+- **The program's profile and settings through the MCP server** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN
+  merge-back step 7, done). `program_settings`: the viewer profile as the window has it (each setting's key, value,
+  whether it can be changed, its kind and range or options), or with `area` setup the Setup page's fields, read only
+  since no path comes from a model. `change_program_settings`: a write, refused unless writes are allowed. The dry run
+  shows each change as from and to and gives a token over that plan, out-of-range values and words the control does
+  not list are refused whole; the call with the token sets the window's own controls as a click would, so the page's
+  listeners run and the page saves the profile itself: the server never writes the settings file. Language, theme,
+  window state and the Setup page stay read only. `PrevSettings.applyKeys()` is now the one list of what a profile
+  puts back through controls, with `setByKey` beside it. 81 tools. Tests: `program.rs`, `tests/host.rs`,
+  `tests/stdio.rs`, `ui/tests/editor/mcp_settings.test.js`.
+
+- **The Lua scan and Test in OpenMW through the MCP server** (`wraithguard-mcp`, `wraithguard-toolkit`, PLAN merge-back
+  step 6, done). Three tools for the server the program hosts (the standalone one lists them and refuses, naming the
+  Tools page's Claude card). `lua_scan`: the load order's OpenMW Lua scripts as the Editor's Lua scan lists them (path,
+  flags, winning file, providers, interface, handlers), or with `what` findings its errors, warnings and notes; paged,
+  `severity` and `path` filter. `test_setups`: the launch setups Test in OpenMW keeps and the one in use.
+  `test_in_openmw`: the Editor's Test button, as a write because it starts a program: refused unless writes are
+  allowed; the dry run starts nothing and says what would start (the OpenMW found, the cell on screen, the setup and its
+  console script, the command line, what the queue carries) with a token; the call with the token starts OpenMW and
+  answers once it has started. A changed cell, setup or queue is another token. No path comes from the model: where
+  OpenMW is stays the Test button's one-time question. The Editor has a new link, `editTestPlan`, for the dry run, and
+  `testRun` takes a callback so the page tells the server instead of asking. 79 tools. Tests: `buildjob.rs`,
+  `program.rs`, `tests/host.rs`, `tests/stdio.rs`, `ui/tests/editor/mcp_bridge.test.js`.
 
 - **Script and Lua charts through the MCP server** (`wraithguard-mcp`, PLAN merge-back step 6). `script_flowchart`: a
   script's control flow as the Editor's Flowchart draws it (Mermaid text), from the load order, the Editor's queued

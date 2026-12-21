@@ -2951,10 +2951,13 @@ function previewDrawWeapon(key, on){
 /** Wraithguard: an NPC's eye blink (Morrowind.exe FUN_00470780, run at the end of every actor's animation update;
  *  cs-ghidra/r44_anim.md 1g). The game drives the face's blink morph by a clock of its own: the open eye is held for
  *  a random pause, rand % 300 x 0.01 + 2.0 seconds (2.0 to 4.99), then the blink plays through, and the clock goes
- *  back to the open eye for the next pause. The note reads it at medium to low confidence, and the three times it
- *  holds (+0x2f8, +0x300, +0x304) were not tied to the controller's keys: here the open eye is the morph
- *  controller's start, the blink runs to its stop at the controller's frequency, then the start again. (A mode above
- *  0, +0x2ec, sits at a fraction for expressions: nothing in the Preview sets one.) Only an adopted live NPC's own
+ *  back to the open eye for the next pause (r48_harmful.md 3: the function is MWSE's animateLipsync; +0x2e8 is the head
+ *  geometry, +0x2ec the lipsync level, +0x2f0 the countdown to the next blink, +0x2f4 the head morph's clock, +0x2f8 and
+ *  +0x2fc the talk morph's start and end, +0x300 and +0x304 the blink's start and end; the open eye is +0x2f8). The game's
+ *  blink runs the clock from +0x300 to +0x304, those two times were not tied to the controller's keys: here the open eye
+ *  is the morph controller's start, the blink runs to its stop at the controller's frequency, then the start again. (A
+ *  lipsync level above 0, +0x2ec, drives the clock to level x (talk end - talk start) instead and holds the blink
+ *  countdown off by 0.1 s steps: nothing in the Preview sets one.) Only an adopted live NPC's own
  *  parts take it (`WgAnimPool.ownPart`); any other morph loops as its file has it (10_preview.js `ctrlTime`). */
 const WgBlink={
   on:true,

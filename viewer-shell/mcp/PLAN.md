@@ -490,12 +490,26 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    standalone server refuses them: linking `viewcore` into it would bring the viewer's engine
    (Lua, SQLite, physics, the decoders) into a binary that was kept free of it (`imgcore` was
    split out for that). Static's call if the binary should have them too.
-6. **The Editor's rest (G-25, in part):** script flowcharts are `script_flowchart` (the standalone
+6. **The Editor's rest (G-25, done):** script flowcharts are `script_flowchart` (the standalone
    server too) and a Lua or Teal script's charts `lua_chart` (the program's own server), from the text
-   given or the Editor's. Left: the Lua scan (`lua_scan`: the load order's OpenMW Lua scripts, which
-   `lua_chart` does not list) and Test in OpenMW through `editTestSetups` / `editTestRun` (a dry run,
-   then the token: it starts OpenMW).
-7. **Program state:** profiles and settings read, and changed after a dry run and its token.
+   given or the Editor's. `lua_scan` lists the load order's OpenMW Lua scripts (which `lua_chart` does
+   not) or the scan's findings, through the bridge's `lua` op (the Lua panel's own `readLuaScan`).
+   Test in OpenMW is `test_setups` (read) and `test_in_openmw` (a write: a dry run through the Editor's
+   new `editTestPlan` link says what would start and gives a token over that plan; the token starts
+   OpenMW through the Test button's own `testRun`, answered once the game has started). No path comes
+   from the model, so where OpenMW is stays the Test button's question. Open for Static: whether the
+   tool should exist as a write at all beyond the token (a program started on the person's
+   computer); it is refused when writes are off, its dry run too.
+7. **Program state (G-26, done):** `program_settings` reads the viewer profile (the cell viewer has one, Wraithguard's)
+   and, with `area` setup, the Setup page's fields (read only: no path comes from a model); `change_program_settings`
+   changes the settings the Preview's controls hold, after a dry run that shows each change as from and to and gives
+   a token over that plan, and only when writes are allowed. Both go through the bridge's `settings` op: the page
+   checks each value against its control, and applies it with `PrevSettings.setByKey`, the control taking the value
+   and hearing an input or change as a click would, so the page's own listeners run and the page saves the profile
+   (`flush`); the server never writes the settings file. The settable keys are `PrevSettings.applyKeys()`, the list
+   `applyNative` restores through controls. Not settable here (read only): window state (`panel_left`, folds), the
+   language and theme, and the Setup page. Open for Static: whether the language, the theme or the Setup page's
+   non-path fields (the list name, the exclusions) should be changeable too.
 
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
 desk (Xvfb on Linux), and how the steps are tested in the cloud.
@@ -516,8 +530,9 @@ next phases from (Static: Claude should drive the program and read all its data)
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
-- **Editor:** Test in OpenMW and the Lua scan; Verify's sound decoding and archive-date notes. (A
-  script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, G-25.) (Finding and
+- **Editor:** Verify's sound decoding and archive-date notes. (A
+  script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, the Lua scan is
+  `lua_scan`, and Test in OpenMW is `test_setups` and `test_in_openmw`, G-25.) (Finding and
   reading records, queuing field changes, new, copied and deleted records, a cell's placed objects and
   changes to them, new objects placed in a cell, the plugin being edited, undo/redo, the Use Report, Verify
   and building the patch (in place too) are `find_records` .. `build_patch`, `place_object`, `edit_new_object`, `edit_plugin`, `new_record`, `delete_record`, `cell_references`, `reference_view`,
@@ -528,5 +543,7 @@ next phases from (Static: Claude should drive the program and read all its data)
   repair, world maps, strict steps and OpenMWMergedLands' settings are `merge_lands`' options, G-14.)
 - **Tools:** nothing left. (Merge objects with its filters and patch switches is `merge_objects`; Merge to master is `merge_to_master`; tes3cmd and its undo are `tes3cmd` and `tes3cmd_undo`;
   removing and renaming a master are `remove_master` and `rename_master`; deleting backups, restoring plugin dates and syncing master sizes are `delete_backups`, `restore_plugin_dates` and `sync_master_sizes`; the save checker is `list_saves` and `save_check`.)
-- **Program state:** the setup and page the GUI has open, its profiles and settings. The program
-  hosts the server now (G-21); the tools that read and drive it are steps 3 and 7 above.
+- **Program state:** nothing left but what is read only on purpose: the Setup page's paths (named at start,
+  never by a model), the language and the theme. The program hosts the server (G-21); the page and setup it
+  has open are `gui_state` (step 3), its profile and settings `program_settings` and `change_program_settings`
+  (step 7).

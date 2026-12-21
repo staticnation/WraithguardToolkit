@@ -376,11 +376,12 @@ const WgAI={
    *  `PCKnownWerewolf` nonzero) or a lone aggressor creature (`aggressor`: its group's alert state 1 and a group of one):
    *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
    *  two, for a flying or swimming actor).
-   *  (Left out: the guard rule's crime-pursuit branch, a player state the Preview does not have.) */
+   *  `pursuit` (the guard's fourth branch, r48_guards.md 2: the player in combat with a bounty whose arrest was settled,
+   *  the "bounty suspended" byte, and the guard not itself arresting): 100 as well. */
   fightScore(fight, dist, disp, npc, x){
     const g=this.gs.ai, f=+fight||0; x=x||{};
     if(+x.invisible || +x.chameleon>74) return 0;
-    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor)) return 100;
+    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor || x.pursuit)) return 100;
     let v=f;
     if(npc && x.werewolf) v+=g.iWereWolfFightMod;
     let s=v;
@@ -408,6 +409,9 @@ const WgAI={
       if(ps.invisible) x.invisible=1;
       if(ps.chameleon>0) x.chameleon=ps.chameleon;
       if(S && this.inCombat(S, {key:'player'})) x.fighting=true;
+      // The guard's crime-pursuit branch (0x530a20, r48_guards.md 2): a bounty, the bounty-suspended byte set (an arrest
+      // refused or its talk done), the guard not arresting itself (its flag bit 20, `_arrestBit`) and the character made.
+      if(A && A.guard && !A._arrestBit && S && S.bounty && S.bounty()>0 && S.state && S.state.pcBountySuspended) x.pursuit=true;
     }else{
       if(this.inCombat(S, target)) x.fighting=true;
       if(target.key && this.hiddenFrom(target)) x.invisible=1;
@@ -470,7 +474,7 @@ const WgAI={
     let vertical=0;
     if(A.t && (A.flies || this.swimming(A))) vertical=S.posOf(A.t)[2]-S.posOf(T)[2];
     const x=this.fightExtras(A, T.player? null : B, vertical);
-    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor)) return 100;
+    if(npc && x.guard && x.fighting && (x.werewolf || x.aggressor || x.pursuit)) return 100;
     if(!T.player && !L.pcSide.includes(B)) return 0;
     if(!this.fightNear) return 0;
     const sc=this.fightScore((A.rates && A.rates[1])||0, d, this.dispOf(A), npc, x);
@@ -478,21 +482,37 @@ const WgAI={
   },
   /** The step-away score (0x531d70, `MACT::aiActionLookAtWeighting` in MWSE's IDA names; r42_fight.md 1.4): 100 when A is
    *  not in combat and its idle flag (+0xc0, set as its own fight ended: 73_wg_scripts.js `combatEnd`) is clear, T is seen,
-   *  in combat and within 640 units, and A is not in T's enemy list. (Left out: the package's own veto, 0x564df0, not read.) */
+   *  in combat and within 640 units, and A is not in T's enemy list. Its idle flag is the exe's `persistedAIState` (+0xc0,
+   *  r48_guards.md 3); 0x564df0 is `AIPlanner::getActivePackage`, whose own veto is not modeled: an actor with an
+   *  unfinished package that is not a Wander, or a Wander with no range as its only package, does not step away
+   *  (`packageHolds`); the distance is under 640, not up to it. */
   avoidScore(S, A, B, T, d){
-    if(A.combat || A._idleFlag || !(d<=640)) return 0;
+    if(A.combat || A._idleFlag || !(d<640)) return 0;
+    if(this.packageHolds(A)) return 0;
     if(this.hiddenFrom(T.player? T : B) || !this.inCombat(S, T.player? T : B)) return 0;
     if((B.enemies||[]).some(e=>S.sameRef(e, A.t))) return 0;
+    // 0x521b50 / 0x521b60: A in T's ally group, or in its enemy list (r48_guards.md 3), either way no step away.
+    if(!T.player && S.allies(T).includes(A)) return 0;
     return 100;
   },
-  /** The bounty confront's score against the player (0x531870, `MACT::aiActionAlarmWeighting`; r42_fight.md 1.2): an NPC
-   *  with Alarm, the player seen (Invisibility off, Chameleon under 75), the bounty (73_wg_scripts.js `bounty`) at
-   *  iCrimeThreshold or more: Alarm + 0.1 x bounty, counted at 100. (Left out: a package condition, 0x52d770, not read;
-   *  the player's byte +0x668, which the Preview does not have and takes as 0.) */
+  /** The package veto of the step away (0x564df0 `AIPlanner::getActivePackage`; r48_guards.md 3, read from the disassembly of
+   *  0x531d70): an active package that is not done and is anything but a Wander holds the actor; a Wander with no distance
+   *  holds it only when it is the planner's one package. A finished or missing package does not. */
+  packageHolds(A){
+    const ai=A && A.ai; if(!ai || ai.done) return false;
+    if(ai.kind!=='wander') return true;
+    return !(ai.range>0) && !(A.packages && A.packages.length>1);
+  },
+  /** The bounty confront's score against the player (0x531870, `MACT::aiActionAlarmWeighting`; r42_fight.md 1.2, corrected by
+   *  r48_guards.md 1): a GUARD only (the class id "guard": 0x52d770 is `MACT::isGuard`, not a package test) that is not
+   *  knocked down or out, with Alarm, the player not knocked down, seen (Invisibility off, Chameleon under 75), a bounty at
+   *  iCrimeThreshold or more (73_wg_scripts.js `bounty`) and the bounty not suspended (`pcBountySuspended`: the player's
+   *  byte +0x668, cleared by a crime): Alarm + 0.1 x bounty, counted at 100. */
   alarmScore(S, A){
-    if(!A || A.tag!=='NPC_') return 0;
+    if(!A || A.tag!=='NPC_' || !A.guard || A.down || A.out) return 0;
     const alarm=(A.rates && A.rates[3])||0, b=S && S.bounty? +S.bounty()||0 : 0;
     if(!alarm || this.playerUnseen() || !(b>=this.gs.ai.iCrimeThreshold)) return 0;
+    if(S.state && S.state.pcBountySuspended) return 0;
     const sc=alarm+0.1*b;
     return sc>=100? sc : 0;
   },

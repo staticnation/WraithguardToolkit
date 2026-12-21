@@ -983,6 +983,29 @@
     "value": "3"
    }
   },
+  "editTestPlan": {
+   "req": [],
+   "opt": [
+    "cell",
+    "position",
+    "rotation",
+    "setup"
+   ],
+   "ans": [
+    "exe",
+    "cell",
+    "setup",
+    "content",
+    "setup_script",
+    "script",
+    "command",
+    "plugin",
+    "summary"
+   ],
+   "example": {
+    "cell": "Vault"
+   }
+  },
   "editTestRun": {
    "req": [],
    "opt": [

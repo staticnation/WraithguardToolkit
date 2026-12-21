@@ -131,6 +131,7 @@ const WRITES: &[&str] =
         "apply_sort",
         "build_patch",
         "cancel_task",
+        "change_program_settings",
         "merge_lands",
         "delete_backups",
         "delete_record",
@@ -156,6 +157,7 @@ const WRITES: &[&str] =
         "take_version",
         "tes3cmd",
         "tes3cmd_undo",
+        "test_in_openmw",
         "undo_edit",
         "update_plugin_order_yml",
         "update_rules",
@@ -180,6 +182,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "cancel_task",
             "cell_coverage",
             "cell_references",
+            "change_program_settings",
             "check_masters",
             "compare_snapshots",
             "compile_script",
@@ -204,6 +207,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "list_load_order",
             "list_saves",
             "lua_chart",
+            "lua_scan",
             "map_heat",
             "merge_lands",
             "merge_objects",
@@ -216,6 +220,7 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "place_object",
             "plugin_conflicts",
             "preview_render",
+            "program_settings",
             "queue_edit",
             "queue_reference_edit",
             "queue_reference_edits",
@@ -243,6 +248,8 @@ fn the_tools_are_listed_and_only_the_writes_are_not_read_only() {
             "task_status",
             "tes3cmd",
             "tes3cmd_undo",
+            "test_in_openmw",
+            "test_setups",
             "texture_compare",
             "undo_edit",
             "unused_records",
@@ -1028,6 +1035,8 @@ fn a_read_only_server_writes_nothing() {
         ("update_rules", json!({})),
         ("update_plugin_order_yml", json!({})),
         ("fetch_data_paths", json!({"list_name": "x"})),
+        ("test_in_openmw", json!({})),
+        ("change_program_settings", json!({"changes": [{"key": "hour", "value": 9}]})),
     ] {
         assert!(refused(&srv.call(tool, args)).contains("--read-only"), "{tool}");
     }
@@ -2671,5 +2680,34 @@ fn a_standalone_game_install_loads_with_its_game_file_first_and_no_morrowind() {
     structured(&srv.call("sort_plan", json!({})));
     let rec = structured(&srv.call("record_view", json!({"tag": "MISC", "id": "wg_cup"}))).to_string();
     assert!(rec.contains("wg_cup"), "{rec}");
+    let _ = fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_lua_scan_and_test_in_openmw_are_the_programs_and_the_standalone_server_says_so() {
+    let (d, cfg, _) = setup("programs");
+    let mut srv = Server::start(&["--setup", s(&cfg)]);
+    // Both reach the program's Editor and its Lua reader: refused here, naming the card that has them.
+    for (tool, args) in [
+        ("lua_scan", json!({})),
+        ("lua_scan", json!({"what": "findings", "severity": "error", "path": "scripts/", "limit": 5})),
+        ("test_setups", json!({})),
+        ("test_in_openmw", json!({})),
+        ("test_in_openmw", json!({"confirm_token": "0123456789abcdef"})),
+        ("program_settings", json!({"area": "setup", "key": "cfg"})),
+        ("change_program_settings", json!({"changes": [{"key": "hour", "value": 9.5}]})),
+        ("change_program_settings", json!({"changes": [{"key": "ssao", "value": true}], "confirm_token": "0123456789abcdef"})),
+    ] {
+        let e = refused(&srv.call(tool, args));
+        assert!(e.contains("Claude card"), "{tool}: {e}");
+    }
+    // A malformed call is the protocol's error, before anything else.
+    assert!(refused(&srv.call("lua_scan", json!({"what": "everything"}))).contains("everything"));
+    assert!(refused(&srv.call("test_in_openmw", json!({"exe": "/bin/sh"}))).contains("exe"), "no path comes from a model");
+    // The settings changes are checked before the window is asked (so before it is missed).
+    for bad in [json!({"changes": []}), json!({"changes": [{"key": "Hour", "value": 1}]}), json!({"changes": [{"key": "hour", "value": null}]}), json!({"changes": [{"key": "hour", "value": 1}, {"key": "hour", "value": 2}]})] {
+        let e = refused(&srv.call("change_program_settings", bad.clone()));
+        assert!(!e.contains("Claude card"), "{bad}: {e}");
+    }
     let _ = fs::remove_dir_all(d);
 }

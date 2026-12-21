@@ -206,4 +206,31 @@ module.exports = async (t) => {
   t.ok(B.dots.length === 1 && B.dots[0].e === 28, 'Cure Poison: the Poison off, the Weakness stays');
   rolls = [0, 0.5, 0]; C.effects(S, A, B, [[57, 0, 1, 0, 0, 100, 100]], null);
   t.ok(B.dots.length === 0 && Math.abs(C.resist(B, 3)) < 1e-9, 'Dispel 100: the Weakness off, its slot given back');
+
+  // ---- r48_harmful.md: the resist slots are integers; every harmful effect with a counter row is cured.
+  B.dots = []; B._rs = new Array(24).fill(0); B.fight.resist[3] = 0;
+  const rr = C.resistRoll; C.resistRoll = () => 33;
+  rolls = [0, 0.5]; C.effects(S, A, B, [[90, 0, 1, 0, 5, 15, 15]], null);
+  t.ok(B._rs[3] === 10 && Number.isInteger(B._rs[3]), 'Resist Fire 15 less a third: 10.05 cut to 10 in the slot: ' + B._rs[3]);
+  C.dotsFrame(S, B, 6); t.ok(B._rs[3] === 0 && B.dots.length === 0, 'ended: the same 10 comes off, back to 0');
+  rolls = [0, 0.5]; C.effects(S, A, B, [[28, 0, 1, 0, 5, 15, 15]], null);
+  t.ok(B._rs[3] === -10, 'Weakness to Fire 15 less a third: -10.05 cut toward zero to -10: ' + B._rs[3]);
+  C.dotsFrame(S, B, 6); t.ok(B._rs[3] === 0, 'ended: back to 0');
+  C.resistRoll = rr;
+
+  t.ok(JSON.stringify(C.COUNTERS[7]) === '[57,8]' && JSON.stringify(C.COUNTERS[24]) === '[57,76,81,87]' && JSON.stringify(C.COUNTERS[37]) === '[57,3,5,6,4]' &&
+    JSON.stringify(C.COUNTERS[45]) === '[73,57]' && JSON.stringify(C.COUNTERS[28]) === '[4,90,57]' && C.COUNTERS[12].length === 0 && C.COUNTERS[142].length === 1,
+    'the counter table: Burden, Damage Magicka, Disintegrate, Paralyze, Weakness to Fire, an empty row, the last row');
+
+  A.dots = []; A._mg = [];
+  A.dots.push({ slot: 3, v: -20, mag: 20, left: 5, dur: 5, e: 28 }, { slot: 3, v: 20, mag: 20, left: 5, dur: 5, e: 90 });
+  A._mg.push({ e: 45, name: 'paralyze', v: 1, left: 3, dur: 3 });
+  rolls = [0.9, 0.9, 0.9, 0.9];
+  t.ok(JSON.stringify(C.hurts(A)) === '[[28,20]]', 'a Weakness is cured, a Resist is not; a Paralyze of 1 for 3 s needs the 25% roll: ' + JSON.stringify(C.hurts(A)));
+  rolls = [0.1, 0.1];
+  t.ok(JSON.stringify(C.hurts(A)) === '[[28,20],[45,1]]', 'the 25% roll passes: the Paralyze joins');
+  S.mgefInfo.set(28, { school: 0, flags: 0, base: 0, speed: 1 });
+  rolls = [0.1, 0.1]; t.ok(JSON.stringify(C.hurts(A)) === '[[45,1]]', 'the effect table\'s flags win: Weakness without the Harmful bit is not harmful');
+  S.mgefInfo.delete(28);
+  A.dots = []; A._mg = [];
 };

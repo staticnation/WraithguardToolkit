@@ -74,6 +74,10 @@ const WgCombat={
   /** Its sheet: attributes (Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck), skills, its
    *  weapon and armor (73_wg_scripts.js `actorOf`'s `fight`); null pieces are middling numbers. */
   attr(A, i){ const s=A.fight && A.fight.sheet; return s && s.attrs? +s.attrs[i]||0 : (i===0? (A.fight && A.fight.str)||50 : i===3? (A.fight && A.fight.agi)||50 : 50); },
+  /** Its current Strength (`calcWeaponDamage` 0x556660 reads `strength.getCurrent`, r48_combat_stats.md 1): the sheet's
+   *  value and what modifies it, the abilities', worn enchantments' and spells' Fortify and Drain Strength
+   *  (73_wg_scripts.js `move.strengthMod`), not below 0. A blow's damage takes this one; the other attributes the sheet's. */
+  strengthNow(A){ return Math.max(0, this.attr(A, 0)+((A.move && +A.move.strengthMod)||0)); },
   weapon(A){
     const gr=A.fight && A.fight.gear, id=gr && gr.weapon;
     const w=id && typeof WgScripts==='object'? WgScripts.weapons.get(id)||null : null;
@@ -157,7 +161,9 @@ const WgCombat={
     const atk=this.resist(A, 0)+this.ft(A)*(this.skill(A)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7));
     const still=D.dead || D.down || D.out || (+D.fp||0)<0 || this.resist(D, 22)>=1;
     const ev=still? 0 : Math.min(100, this.resist(D, 1))+this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
-    const m=this.g('fCombatInvisoMult'), hid=Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
+    // The Chameleon and Invisibility terms sit in the same block as the evasion: a target whose fatigue is under 0 has none
+    // of the three (game_combatHitRoll 0x555290, r48_combat_stats.md 2); a knocked down or paralyzed one keeps them.
+    const m=this.g('fCombatInvisoMult'), hid=(+D.fp||0)<0? 0 : Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
     return Math.round(atk-this.resist(A, 21)-(ev+hid));
   },
   /** The block's chance (r10.md): the defender's Block against the attacker's skill, clamped to iBlockMin / MaxChance. */
@@ -172,11 +178,11 @@ const WgCombat={
   damage(A, D, sw, s){
     const w=this.weapon(A);
     let d=sw.lo+(sw.hi-sw.lo)*s;
-    if(w) d*=(0.5+this.attr(A, 0)*0.01)*this.condOf(A);
+    if(w) d*=(0.5+this.strengthNow(A)*0.01)*this.condOf(A);
     // Resist Normal Weapons (slot 12, r40_combat.md 1.5): a weapon with no enchantment; not a fist or a creature's attack.
     if(w && !w.enchant) d*=1-this.resist(D, 12)/100;
     // The Code Patch's fix 40, when switched on: a fist's damage x Strength / 40 (the unpatched damage at 40, 2.5 x at 100).
-    if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.attr(A, 0)/40;
+    if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.strengthNow(A)/40;
     const raw=d;
     const ko=D.down || D.out;
     // x fCombatKODamageMult on a target knocked down or paralyzed (r10.md 3: Paralysis, effect slot 22, at 1 or more).
@@ -495,23 +501,50 @@ const WgCombat={
     }
     return best? {k:best, score:bestS} : null;
   },
-  /** The effects that counter a harmful effect running on it (r40_combat.md 2.3: the table at 0x787950, up to five a
-   *  row), for the ones the AI looks at: Fire, Shock and Frost Damage by Dispel, their Resist and their Shield; Drain and
-   *  Damage Health by Dispel, Restore, Fortify and Absorb Health; Poison by Cure Poison, Resist Poison and Dispel. */
-  COUNTERS:{14:[57, 90, 4], 15:[57, 92, 5], 16:[57, 91, 6], 18:[57, 75, 80, 86], 23:[57, 75, 80, 86], 27:[72, 97, 57]},
+  /** The effects that counter an effect running on it (r40_combat.md 2.3, r48_harmful.md 1: the whole table at 0x787950, 20
+   *  bytes a row, one row per effect id 0-142, up to five counters in the game's order; a later one wins a tie in
+   *  `findSpell`). An empty row (12, 13, 67, 68, 117, 126, 133, 135, 136) has none: the node still passes the test and
+   *  draws its roll, and nothing is found. Dispel (57) is in nearly every row. */
+  COUNTERS:{
+    0:[57], 1:[57], 2:[57], 3:[57], 4:[57], 5:[57], 6:[57], 7:[57,8],
+    8:[57], 9:[57], 10:[57], 11:[57], 12:[], 13:[], 14:[57,90,4], 15:[57,92,5],
+    16:[57,91,6], 17:[57,74,79,85], 18:[57,75,80,86], 19:[57,76,81,87], 20:[57,77,82,88], 21:[57,78,83,89], 22:[57,74,79,85], 23:[57,75,80,86],
+    24:[57,76,81,87], 25:[57,77,82,88], 26:[57,78,83,89], 27:[72,97,57], 28:[4,90,57], 29:[6,91,57], 30:[5,92,57], 31:[93,57],
+    32:[94,57], 33:[95,57], 34:[96,57], 35:[97,57], 36:[98,57], 37:[57,3,5,6,4], 38:[57,3,5,6,4], 39:[57],
+    40:[57], 41:[57], 42:[57], 43:[57], 44:[57], 45:[73,57], 46:[57], 47:[57],
+    48:[57], 49:[57,51], 50:[57,52], 51:[57,49], 52:[57,50], 53:[57,55], 54:[57,56], 55:[57,53],
+    56:[57,54], 57:[57], 58:[57], 59:[57], 60:[57], 61:[57], 62:[57], 63:[57],
+    64:[57], 65:[57], 66:[57], 67:[], 68:[], 69:[57,32], 70:[57,33], 71:[57,34],
+    72:[57,35], 73:[57], 74:[57,85,17,22], 75:[57,86,18,23], 76:[57,87,19,24], 77:[57,88,20,25], 78:[57,89,21,26], 79:[57,85,17,22],
+    80:[57,86,18,23], 81:[57,87,19,24], 82:[57,88,20,25], 83:[57,89,21,26], 84:[57], 85:[57,85,17,22], 86:[57,86,18,23], 87:[57,87,19,24],
+    88:[57,88,20,25], 89:[57,89,21,26], 90:[57,28], 91:[57,29], 92:[57,30], 93:[57,31], 94:[57,32], 95:[57,33],
+    96:[57,34], 97:[57,35], 98:[57,36], 99:[57], 100:[57], 101:[57,55], 102:[57], 103:[57],
+    104:[57], 105:[57], 106:[57], 107:[57], 108:[57], 109:[57], 110:[57], 111:[57],
+    112:[57], 113:[57], 114:[57], 115:[57], 116:[57], 117:[], 118:[57,118], 119:[57,119],
+    120:[57], 121:[57], 122:[57], 123:[57], 124:[57], 125:[57], 126:[], 127:[57],
+    128:[57], 129:[57], 130:[57], 131:[57], 132:[71], 133:[], 134:[57], 135:[],
+    136:[], 137:[57], 138:[57], 139:[57], 140:[57], 141:[57], 142:[57]},
+  /** The effects the game counts as harmful when it makes the node (r48_harmful.md 1: the byte +0x10, made as bit 0x10 of
+   *  the effect's table flags): the Harmful flag of the effect table sent by the program (`mgefInfo`); this vanilla set when
+   *  the table has no row for it (Burden, the Drain and Damage and Poison effects, Weakness, Disintegrate, Paralyze). */
+  HARMFUL:new Set([7, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 45]),
+  harmful(e){
+    const S=typeof WgScripts==='object'? WgScripts : null, m=S && S.mgefInfo && S.mgefInfo.get(e);
+    return m? !!((+m.flags||0)&0x10) : this.HARMFUL.has(e);
+  },
   BOUND:[120, 121, 122, 123, 124, 125, 127, 128, 129, 130, 131],   // the Bound effects the AI casts (126 skipped: 0x538f00)
   /** Its stat over its most (0 health, 1 magicka, 2 fatigue); 1 with no most. */
   ratio(A, i){ const v=[A.hp, A.mp, A.fp][i], m=A.max && +A.max[i]; return m>0? (+v||0)/m : 1; },
-  /** The harmful effects running on it that the AI tries to cure (r40_combat.md 2.3, 0x538140): each effect node with a
-   *  visible damage over time (the node's byte +0x10: medium confidence that these are Fire, Shock and Frost Damage,
-   *  Drain and Damage Health and Poison), one whose magnitude x duration is under 26 only on rand % 100 < 25. Its
-   *  magnitude is the last rolled (a damage over time is rolled again each frame). [[effect, magnitude], ...] */
+  /** The harmful effects running on it that the AI tries to cure (r40_combat.md 2.3, 0x538140; r48_harmful.md 1): each effect
+   *  node whose byte +0x10 is set (the effect's Harmful flag, `harmful`) with a row in `COUNTERS`, one whose magnitude x
+   *  duration is under 26 only on rand % 100 < 25. Its magnitude is the last rolled (a damage over time is rolled again each
+   *  frame; a Resist or Weakness, Absorb and a kept effect: the one roll). [[effect, magnitude], ...] */
   hurts(A){
     const out=[];
-    for(const x of A.dots||[]){
-      if(x.slot!=null || !this.COUNTERS[x.e] || !(x.left>0)) continue;
-      const m=x.mag!=null? x.mag : +x.lo||0;
-      if(m*(+x.dur||0)<26 && !(this.r100()<25)) continue;
+    for(const x of [...(A.dots||[]), ...(A._mg||[])]){
+      if(!this.COUNTERS[x.e] || !(x.left>0) || !this.harmful(x.e)) continue;
+      const m=x.mag!=null? x.mag : (x.fam || x.slot!=null || x.name!=null)? Math.abs(+x.v||0) : +x.lo||0;
+      if(m*(x.dur!=null? +x.dur : x.left)<26 && !(this.r100()<25)) continue;
       out.push([x.e, m]);
     }
     return out;
@@ -773,7 +806,7 @@ const WgCombat={
     A.fp=Math.max(0, (+A.fp||0)-this.swingCost(A));
     gr.ammoCount--;
     const thrown=w.kind===11, lo=(+w.attack[0]||0)+(+am.attack[0]||0), hi=(+w.attack[1]||0)+(+am.attack[1]||0);
-    const dmg=(lo+(hi-lo)*sw.s)*(0.5+this.attr(A, 0)*0.01)*this.condOf(A);
+    const dmg=(lo+(hi-lo)*sw.s)*(0.5+this.strengthNow(A)*0.01)*this.condOf(A);
     if(!thrown) this.wear(S, A, Math.max(1, Math.trunc(this.g('fWeaponDamageMult')*dmg)));
     if(thrown && gr.ammoCount<=0){ gr.weapon=''; gr.cond=null; A._cb.mode=null; A._cb.drawn=false; }
     const p=S.posOf(A.t), yaw=S.rotOf(A.t)[2]||0, wide=2*this.BODY;
@@ -972,7 +1005,20 @@ const WgCombat={
   resist(D, slot){
     if(slot<0) return 0;
     const f=D && D.fight, run=D && D._rs, ss=D && D._ss;
-    return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0);
+    return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0)+this.counterIn(D, slot);
+  },
+  /** The effect slots 93_wg_magic.js keeps as counters (r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
+   *  Chameleon (11), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
+   *  Invisibility (23). The hit roll, `GetEffect`-style reads and a script's Get<Effect> take them through `resist`. */
+  SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 22:'paralyze', 23:'invisibility'},
+  /** A counter's running part of its slot (r48_combat_stats.md 2): the sum 93_wg_magic.js keeps less what the actor's worn
+   *  constant enchantments put on it (`enchApply`), which the slot's enchantment share (`resistEn`) already holds. */
+  counterIn(D, slot){
+    const nm=this.SLOT_COUNTER[slot], M=typeof WgMagic==='object'? WgMagic : null;
+    if(!nm || !M || !D || !D._mgc) return 0;
+    let c=M.mag(D, nm);
+    if(c && D._enchOn) for(const [k, i, d] of D._enchDid||[]) if(k==='mg' && i===nm) c-=d;
+    return c;
   },
   /** A worn constant enchantment's other effects on (`on`) or off (r40_combat.md 1.2: AddEnemy 0x52cf40 puts them on as a
    *  non-player enters a fight, 0x558720 takes them off as it ends, unless the Code Patch's fix 190 keeps them), beyond
@@ -1054,9 +1100,11 @@ const WgCombat={
       if(fam){ this.absorbStat(S, A, D, e, fam, this.roll(lo, hi)*keep, dur, k); continue; }
       if(res){
         if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
-        const v=res[1]*this.roll(lo, hi)*keep;
+        // The slots are integers (r48_harmful.md 2, 0x519110): the share is cut toward zero as it is added, and the same stored
+        // value comes off at the end (`dotOff`).
+        const rolled=this.roll(lo, hi), v=Math.trunc(res[1]*rolled*keep);
         const rs=(D._rs=D._rs||new Array(24).fill(0)); rs[res[0]]=(+rs[res[0]]||0)+v;   // 24 slots: Shield's is 18
-        (D.dots=D.dots||[]).push({slot:res[0], v, left:dur, by:A, e, spell:!!k, k});
+        (D.dots=D.dots||[]).push({slot:res[0], v, mag:rolled, left:dur, dur, by:A, e, spell:!!k, k});
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
@@ -1092,7 +1140,7 @@ const WgCombat={
     const arr=fam.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, pre=arr[fam.i];
     if(!S.famSet(fam, D.t, -v)) return;
     const gain=A && A!==D && !A.dead && A.t && S.famSet(fam, A.t, v)? A : null;
-    (D.dots=D.dots||[]).push({fam, v, pre, gain, left:dur, by:A, e, spell:!!k, k});
+    (D.dots=D.dots||[]).push({fam, v, pre, gain, left:dur, dur, by:A, e, spell:!!k, k});
     S.say(D.id, 'do', (gain? gain.id+' absorbs ' : D.id+' loses ')+(Math.round(v*10)/10)+' '+(fam.kind==='attr'? S.ATTRS[fam.i] : S.SKILLS[fam.i])+(gain? ' from '+D.id : '')+' for '+dur+' s');
   },
   /** An effect in force on D ends (its time up, a Dispel or a cure): a Resist or Weakness's share taken out of its slot,

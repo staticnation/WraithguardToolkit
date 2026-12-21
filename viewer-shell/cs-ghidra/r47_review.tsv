@@ -1,0 +1,125 @@
+note	address	our_name_at_the_time	ida_name	ida_signature	verdict	confidence
+r40_combat	0x0050f7b0	GetActorResist	getEffectAttribute	int getEffectAttribute(MACT*, int index)	CONFIRMED	H
+r40_combat	0x0050f7c0	SetActorResist	setEffectAttribute	void setEffectAttribute(MACT*, int index, int value)	CONFIRMED	H
+r40_combat	0x00519110	AttributeSpellEffect	game_attributeSpellEffect	bool game_attributeSpellEffect(MagicSourceInstance*, bool isPositiveModifier, TargetAttributeVariant, void*, MagicEffectInstance*, float delta, int effectIndex)	CONTRADICTED	H
+r40_combat	0x00517e40	RollEffectResist	game_checkSpellResist	bool game_checkSpellResist(MagicSourceInstance*, MagicEffectInstance*, ...)	CONFIRMED	H
+r40_combat	0x00518460	MagicSourceInstance_SpellEffectEvent	spellEffectEvent	void spellEffectEvent(MagicSourceInstance*, float deltaTime, MagicEffectInstance*, ...)	CONFIRMED	H
+r40_combat	0x00519850	ModifyStatForEffect	game_modDerivedAttribute	bool game_modDerivedAttribute(Attribute*, float delta, ...)	CONFIRMED	H
+r40_combat	0x005568f0	MobileActor_applyPhysicalHit	applyPhysicalHit	void applyPhysicalHit(MACT*, MACT* attacker, MACT* receiver, float damage, float swing, MobileProjectile*, ...)	CONFIRMED	H
+r40_combat	0x00538f00	CombatSession_determineNextAction	determineNextAction	void determineNextAction(CombatSession*)	CONFIRMED	H
+r40_combat	0x00537d40	FindSpellWithEffect	selectSpellWithEffect	void selectSpellWithEffect(CombatSession*, ..., MagicEffect)	CONFIRMED	H
+r40_combat	0x00537e50	FindCounterSpell	selectCounterMagic	void selectCounterMagic(CombatSession*, MACTActiveMagicEffect)	CONFIRMED	H
+r40_combat	0x00538140	PickCounterEffectSpell	selectSpellCounterHarmfulEffects	void selectSpellCounterHarmfulEffects(CombatSession*)	CONTRADICTED	M-H
+r40_combat	0x00537fc0	PickSummonSpell	selectSpellSummonCreature	void selectSpellSummonCreature(CombatSession*)	REFINED	M-H
+r40_combat	0x00537c50	FindMostDamagedStat_Dead	checkStatDamage	bool checkStatDamage(CombatSession*, MACTActiveMagicEffect*)	CONFIRMED	H
+r40_combat	0x005380f0	PickStatRestoreSpell_Dead	selectSpellCounterStatDamage	void selectSpellCounterStatDamage(CombatSession*)	CONFIRMED	H
+r40_combat	0x00538240	PickSituationalBuffSpell	selectSpellDefensive	void selectSpellDefensive(CombatSession*)	CONFIRMED	H
+r40_combat	0x00538330	CombatSession_chooseAlchemyWithEffect	selectAlchWithEffect	void selectAlchWithEffect(CombatSession*, ..., MagicEffect)	CONFIRMED	H
+r40_combat	0x00538940	GUESS_ScoreEnchantedItemsForUse	chooseCastItem	void chooseCastItem(CombatSession*, ...)	CONFIRMED	H
+r40_combat	0x00538b80	ScoreAttackSpells	nextActionCastWeighting	void nextActionCastWeighting(CombatSession*, ...)	CONFIRMED	H
+r40_combat	0x00538d60	ComputeFleeScore	nextActionFleeWeighting	void nextActionFleeWeighting(CombatSession*, ...)	CONFIRMED	H
+r40_combat	0x00539410	DropStaleCombatMode	checkActionPossible	bool checkActionPossible(CombatSession*)	REFINED	H
+r40_combat	0x0054a120	IsWeaponAttackClass	magicEquipItem	bool magicEquipItem(CombatSession*, MACT*)	CONTRADICTED	H
+r40_combat	0x0054a670	TryCastSelfSpell	magicCastSpellSelf	bool magicCastSpellSelf(CombatSession*, MACT*)	CONFIRMED	H
+r40_combat	0x00572970	MobileProjectile_Launch	initStats	void initStats(MobileProjectile*, float attackSwing, float damage)	REFINED	H
+r40_combat	0x00561020	MobileObject_ResolveCollisions	resolveCollisions	void resolveCollisions(MobileObject*)	CONFIRMED	H
+r40_combat	0x0052c9b0	ApplyAbilitiesAndConditions	activatePermanentAbilitiesDiseases	void activatePermanentAbilitiesDiseases(MACT*)	CONFIRMED	H
+r40_combat	0x0052cf40	MobileActor_applyEquippedConstantEffectEnchs	applyEquippedConstantEffectEnchs	void applyEquippedConstantEffectEnchs(MACT*)	CONFIRMED	H
+r40_combat	0x0052d010	MobileActor_removeEquippedConstantEffectEnchs	removeEquippedConstantEffectEnchs	void removeEquippedConstantEffectEnchs(MACT*)	CONFIRMED	H
+r40_combat	0x0052d0e0	MobileActor_isAffectedBySpell	isAffectedBySpell	bool isAffectedBySpell(MACT*, Spell*)	CONFIRMED	H
+r40_combat	0x004aa950	Spell_calculateCastChance	calcCastChance	float calcCastChance(Spell*, MACT*, bool checkEnoughMagicka, int*)	CONFIRMED	H
+r40_combat	0x007884b0	EffectHandlerTable	handler table	table of 143 effect handlers	CONFIRMED	H
+r40_combat	0x00747d88	EffectFlagTable	effect flag table	MagicEffect flags	CONTRADICTED	H
+r40_combat	0x00563240	ConstructPhysicsSettings	ctor	MobManager* ctor(MobManager*)	CONFIRMED	H
+r42_fight	0x0052eaa0	RunActorStateMachine	aiGeneralBehaviour	void aiGeneralBehaviour(MACT*)	CONFIRMED	H
+r42_fight	0x00558bc0	ScanForTargets	aiScanForTargets	void aiScanForTargets(MACT*)	CONFIRMED	H
+r42_fight	0x00530750	CheckOtherActorAwareness	aiSelectActionByWeight	void aiSelectActionByWeight(MACT*, MACT* target)	REFINED	H
+r42_fight	0x00530a20	MobileActor_getActionWeightFight	aiActionFightWeighting	float aiActionFightWeighting(MACT*, MACT* target)	CONFIRMED	H
+r42_fight	0x00530df0	ComputeGreetingScore	aiActionGreetWeighting	float aiActionGreetWeighting(MACT*, MACT*)	CONFIRMED	H
+r42_fight	0x00531870	ComputeGuardCrimeScore	aiActionAlarmWeighting	float aiActionAlarmWeighting(MACT*, MACT*)	CONFIRMED	H
+r42_fight	0x00531980	ConfrontPlayerOverBounty	aiBeginStateArrest	void aiBeginStateArrest(MACT*, MACP*, int bountyLevelForImmediateCombat, bool forceAlarm)	CONFIRMED	H
+r42_fight	0x00531d70	ComputeAvoidFightersScore	aiActionLookAtWeighting	float aiActionLookAtWeighting(MACT*, MACT*)	CONTRADICTED	H
+r42_fight	0x00531e70	GUESS_StartAvoidMode	aiBeginStateAvoid	void aiBeginStateAvoid(MACT*, MACT*)	CONFIRMED	H
+r42_fight	0x0052d770	-	isGuard	bool isGuard(MACT*)	REFINED	H
+r42_fight	0x00531c30	ResetActorMovementAndPackage	aiCancelArrest	void aiCancelArrest(MACT*)	REFINED	M
+r42_fight	0x0056dd20	GUESS_IsPlayerWerewolfState	getIsKnownWerewolf	bool getIsKnownWerewolf(MACP*)	REFINED	H
+r42_fight	0x005588f0	IsValidEnemy	isTargetAttackable	bool isTargetAttackable(MACT*, MACT*, bool useSneakTest)	REFINED	H
+r42_fight	0x00556320	AddHostilityBetweenGroups	mutualCombatAggroWhenHit	void mutualCombatAggroWhenHit(MACT*, MACT*, MACT*, MACT*)	REFINED	H
+r42_fight	0x00556de0	GetGroupAlertState	getStartCombatReasonAnyFriend	int getStartCombatReasonAnyFriend(MACT*)	REFINED	M-H
+r42_fight	0x00530470	MobileActor_startCombat	startCombat	void startCombat(MACT*, MACT* withMobile)	CONFIRMED	H
+r42_fight	0x00558720	MobileActor_stopCombat	stopCombat	void stopCombat(MACT*, bool)	CONFIRMED	H
+r42_fight	0x00549da0	UpdateFleeMovement	flee	void flee(CombatSession*, MACT*)	CONFIRMED	H
+r42_fight	0x0053a460	PollPeriodicTimer	checkAiTimerElapsed	bool checkAiTimerElapsed(ProcessManager*, ...)	CONFIRMED	H
+r42_fight	0x0053a200	ConstructPeriodicTimerSet	MACT_PathPlanner_init	PathPlanner* MACT_PathPlanner_init(PathPlanner*)	CONTRADICTED	M
+r42_fight	0x0056f250	ActorRegistryBeginFrame	calculateMovement	void calculateMovement(ProcessManager*, float)	REFINED	H
+r42_fight	0x00571510	SetActorRegistryActiveDistance	setAIRangeScale	void setAIRangeScale(ProcessManager*, float)	CONFIRMED	H
+r42_fight	0x005330a0	SetAiGoalPoint	computeWanderDestination	void computeWanderDestination(AIPackage*)	CONFIRMED	H
+r42_fight	0x0054a7a0	TargetPlayerWhoHuntsMeAndFlee	selectPlayerIfHostile	bool selectPlayerIfHostile(CombatSession*, MACT*)	CONFIRMED	H
+r42_fight	0x005704b0	ProcessManager_checkAlarmRadius	checkAlarmRadius	void checkAlarmRadius(ProcessManager*, MACT*, TList*)	CONFIRMED	H
+r42_fight	0x00559120	RunCombatTick	aiActorCombat	void aiActorCombat(MACT*)	CONFIRMED	H
+r42_fight	-	-	AI behavior states	actionData +0x10 = actor +0xdc	REFINED	H
+r42_fight	-	-	actor flags +0x10	MobileActorFlag	CONFIRMED	H
+r30	0x0052f830	GUESS_SheatheWhenNotFighting	aiScriptedCasting	void aiScriptedCasting(MACT*)	CONFIRMED	H
+r30	0x00454a60	MagicInstanceController_activateSpell	activateMagic	uint activateMagic(ActiveMagicManager*, Reference*, EquipmentStack*, ...)	CONFIRMED	H
+r39_backlog	0x005272c0	RegenActorFatiguePerTick	recoverFatigue	void recoverFatigue(MACT*)	CONFIRMED	H
+r39_backlog	0x004012b0	Statistic_getNormalized	getNormalized	float getNormalized(Attribute*)	CONFIRMED	H
+r39_backlog	0x0050e040	GUESS_SetNodeAnimationOffset	setLocalVelocity	void setLocalVelocity(NiAVObject*, vec3*)	CONTRADICTED	H
+r39_ranged	0x005280f0	AttachNextArrow	nockProjectile	void nockProjectile(MACT*)	CONFIRMED	H
+r39_ranged	0x00575100	CreateHeldProjectile	addMarksmanProjectile	MobileProjectile* addMarksmanProjectile(ProjectileManager*, Weapon*, MACT*)	REFINED	H
+r41_cs	0x00538f00	WriteCellRecord	save	bool save(Cell*, TES3File*)	CONFIRMED	H
+r41_cs	0x005369f0	LoadCellReferenceSubrecords	loadReference	bool loadReference(Reference*, TES3File*, bool mustBePersistent, ...)	CONFIRMED	H
+r41_cs	0x00547bb0	SetReferenceDisabledFlag	setFlag_bit11	void setFlag_bit11(void*, char)	CONFIRMED	H
+r41_cs	0x004eee10	SetReferenceDisabledFlag	setDisabled	void setDisabled(Record*, bool)	CONFIRMED	H
+r41_cs	0x005386e0	WriteCellReferenceBlock	saveReference	bool saveReference(bool, Reference*, TES3File*, ...)	CONFIRMED	H
+r43_script	0x00505770	Script_executeScriptOpCode	scriptOp	scriptOp(ScriptRecord*, int opCode, char, BaseObject*)	CONFIRMED	H
+r43_script	-	-	opcodes 0x10D6, 0x112A	CenterOnCell, CenterOnExterior	NO DATA	H
+r43_script	0x004ffcc0	EvaluateScriptCondition	evalExpression	int evalExpression(ScriptRecord*)	REFINED	H
+r43_script	0x0050f590	GetFloatAt2C	getDeltaTime	float getDeltaTime(WorldController*)	REFINED	H
+r43_script	0x004e5460	GetReferenceScriptAttachmentValue	getAttachment6ItemData	ItemData* getAttachment6ItemData(Reference*)	CONTRADICTED	H
+r43_sky	0x0043ec20	WeatherController_updateClouds	updateClouds	void updateClouds(WeatherController*, float baseCloudSpeed)	CONFIRMED	H
+r43_sky	0x004415e0	EnterCellSetCurrentWeather	inactivateWeather	void inactivateWeather(WeatherController*, DataHandler*, float gameHour)	REFINED	M
+r43_sky	0x00440820	WeatherController_enableSky	ToggleSkyOff	void (WeatherController*)	CONTRADICTED	M
+r43_sky	0x00442610	ComputeUnderwaterColor	lerpAmbientSunrise	NiColor* lerpAmbientSunrise(WeatherController*, NiColor*)	CONTRADICTED	H
+r43_sky	0x00444250	ComputeUnderwaterFogAmount	getFogDensityMult	float getFogDensityMult(WeatherController*, float gameHour)	CONTRADICTED	H
+r43_sky	0x00440c80	WeatherController_updateTick	updateTick	void updateTick(WeatherController*, NiFogProperty*, float, bool, ...)	CONFIRMED	H
+r43_sky	0x00441990	WeatherChangeTimerTick	checkWeatherCycle	bool checkWeatherCycle(WeatherController*, float gameHour)	CONFIRMED	H
+r44_anim	-	-	ActorAnimationData fields +0x3AA/+0x4D8/+0x4DC	short approxRootTravelDistances[150]; float movementSpeed; float weaponSpeed	CONFIRMED	H
+r44_anim	-	-	ActorAnimationData slot layout (+0x38 groups, +0x3C indices, +0x48 loops, +0x54 flags, +0x58 timing)	ActorAnimationData fields	CONFIRMED	H
+r44_anim	-	-	ActorAnimationController +0x34 speed, +0x98 movement group, +0x99 idle group	ActorAnimationController fields	CONFIRMED	H
+r44_anim	-	-	ActorAnimationController +0x9A	byte animGroupIdle2	REFINED	M
+r44_anim	-	-	ActorAnimationData +0x24/+0x28/+0x34 head tracking	headLookTarget fields	CONFIRMED	M
+r44_anim	-	-	ActorAnimationData +0x2E8 head geometry	NiNode* headGeometry	CONTRADICTED	M
+r44_anim	-	-	ActorAnimationData +0x2EC lipsync level	int lipsyncLevel	CONTRADICTED	M
+r44_anim	-	-	ActorAnimationData +0x2F0 time to next blink	float timeToNextBlink	CONFIRMED	M
+r44_anim	-	-	ActorAnimationData +0x2F8 talk morph start	float talkMorphStart	CONTRADICTED	M
+r44_anim	0x00540a90	ActorAnimController_selectMovementAnimAndUpdate	movementAnimAndUpdate	void movementAnimAndUpdate(MobileActor*, ...)	CONFIRMED	M
+r44_cells	0x004872a0	ShiftGridSlots	loadBorderCellsInDirection	void loadBorderCellsInDirection(DataHandler*, int)	CONFIRMED	H
+r44_cells	0x0048eb70	CountCellRefsForProgress	loadCellsInGridRadius	void loadCellsInGridRadius(DataHandler*, int, int, int)	CONFIRMED	H
+r44_cells	0x00489050	ChangeActiveCell	cellChangeToInterior	void cellChangeToInterior(DataHandler*, ...)	CONFIRMED	H
+r44_cells	0x0048fc90	CellLoaderThreadProc	threadLoadCells	void threadLoadCells(DataHandler*, ...)	CONFIRMED	M
+r44_cells	-	-	DataHandler +0xB4 exterior cell buffer, +0xB0 interior	DataHandler fields	CONFIRMED	M
+r45_ltex	-	-	LandTexture +0x138 list index, +0x13C INTV	LandTexture fields	CONFIRMED	H
+r45_ltex	-	-	Land +0x2C ushort[256], +0x230 gridX, +0x234 gridY	Land fields	CONFIRMED	H
+r45_ltex	0x004cac10	Land_Load	Land load	void Land::load(Land*, ...)	CONFIRMED	M
+r45_ltex	0x004c97c0	LandTexture_Load	LandTexture load	void LandTexture::load(LandTexture*, ...)	CONFIRMED	M
+r45_ltex	0x004cec60	PreloadLandTextures	loadTextures	void loadTextures(Land*, ...)	CONFIRMED	M
+r45_ltex	0x004caf40	LoadLandCellLayers	loadOnDemand	void loadOnDemand(Land*, ...)	CONFIRMED	M
+r45_ltex	-	-	VTEX same-plugin only, 0 means default	-	NO DATA	M
+r45_classes	0x0051f970	ConstructActorBase	dtor (MACT)	void ~MobileActor(MobileActor*)	CONTRADICTED	H
+r45_classes	0x0054ca50	ConstructNpcActor	dtor (MACH)	void ~MobileCreature(MobileCreature*)	CONTRADICTED	H
+r45_classes	0x005217e0	IsBipedCreature	isFemale	bool isFemale(MobileActor*)	CONTRADICTED	M
+r45_classes	0x004a6b70	Probe_Save	Lockpick	-	CONTRADICTED	L
+r46_names	0x004083d0	GUESS_LoadNifMeshRoot	loadCursorNif	-	CONTRADICTED	M
+r46_names	0x004f0ff0	GUESS_FindLoadedReferenceById	isClone	-	CONTRADICTED	M
+r46_names	0x0050f560	GetActorVoicePosition	getLipsyncLevel	-	CONTRADICTED	M
+r46_names	0x004ca9e0	QueryTerrainHeightAtPosition	getPositionOfPatchVertex	-	CONTRADICTED	M
+r46_names	0x004706a0	AnimationData_setEyeBlinkAmount	setLipsyncLevel	-	CONTRADICTED	M
+r46_mwse	0x00736370	MCP_EndForeignCastsOnCellLeave	Code Patch stub labels	-	CONFIRMED	L
+r46_mwse	0x00736200	McpTextureSizeLimitCheck	Code Patch stub labels (conflicts)	-	NO DATA	L
+r48_combat	0x00555290	CombatHitRoll	game_combatHitRoll	float game_combatHitRoll(...)	CONFIRMED	M
+r48_combat	0x00556660	ComputeSwingDamage	calcWeaponDamage	float calcWeaponDamage(MobileActor*, ...)	CONFIRMED	M
+r48_combat	-	-	actor flag bit 27 unaware	-	NO DATA	L
+r48_guards	0x00531870	ComputeGuardCrimeScore	aiActionAlarmWeighting	float aiActionAlarmWeighting(...)	CONFIRMED	M
+r48_guards	0x00531980	ConfrontPlayerOverBounty	aiBeginStateArrest	void aiBeginStateArrest(...)	CONFIRMED	M
+r48_guards	-	-	player +0x668 bountySuspendedFlag	byte bountySuspendedFlag	CONFIRMED	H
+r48_guards	-	-	actor +0xC0 persistedAIState	-	NO DATA	M

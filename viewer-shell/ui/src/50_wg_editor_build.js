@@ -74,8 +74,12 @@ Object.assign(WgEditor, {
    *  and OpenMW started on it past its menu, in the cell on screen. What the build and the
    *  game print goes to Messages as it comes; OpenMW not found, it asks where it is
    *  (remembered). `exe`: the executable or its folder, as typed. */
-  async testRun(exe, pose){
-    if(this._testing) return toast('OpenMW is running a test already - close it first','warn',3000);
+  async testRun(exe, pose, note){
+    // `note` (the MCP server's, 94_wg_mcp.js): told once, when the game has started or the test
+    // cannot start; with it OpenMW is never asked for (the server's dry run said it is not found).
+    let told=false;
+    const tell=ev=>{ if(note && !told){ told=true; note(ev); } };
+    if(this._testing){ tell({error:'OpenMW is running a test already - close it first'}); return toast('OpenMW is running a test already - close it first','warn',3000); }
     const c=this.currentCell();
     // `pose` (cameraPose): the player is put where the camera is, facing as it faces.
     const body=Object.assign({}, c? {cell:c.key} : {}, exe? {exe} : {}, pose? {position:pose.position, rotation:pose.rotation} : {});
@@ -83,10 +87,11 @@ Object.assign(WgEditor, {
     try{ job=(await this.ask('editTestRun', body)).job; }
     catch(e){
       const msg=String(e.message||e).replace(/^Wraithguard answered 400:\s*/,'');
-      if(/^needExe: /.test(msg)){
+      if(/^needExe: /.test(msg) && !note){
         const path=await WgUI.askText(msg.slice(9), exe||'', 'openmw.exe, or the folder it is in');
         return path? this.testRun(path, pose) : null;
       }
+      tell({error:msg});
       toast(msg,'err',6000);
       return null;
     }
@@ -98,17 +103,18 @@ Object.assign(WgEditor, {
       for(let i=0;;i++){
         await new Promise(r=>setTimeout(r, started? 1000 : (i<10? 150 : 400)));
         try{ st=await this.ask('editBuildStatus', {job, from:seen}); }
-        catch(e){ log('Test in OpenMW: '+String(e.message||e), 'err'); break; }
+        catch(e){ log('Test in OpenMW: '+String(e.message||e), 'err'); tell({error:String(e.message||e)}); break; }
         for(const l of st.lines||[]) log((started? 'OpenMW: ' : 'Test plugin: ')+l);
         seen=typeof st.total==='number'? st.total : seen+(st.lines||[]).length;
         if(!started && st.result && st.result.pid){
           started=true;
+          tell({started:true, pid:st.result.pid, records:st.result.records, output:st.result.output||null, note:st.result.note||''});
           toast('OpenMW started'+(c? ' in '+c.label : '')+(pose? ' at the camera' : '')+', the pool as '+st.result.records+' record'+(st.result.records===1? '' : 's')+' - what it prints is in Messages','ok',6000);
         }
         if(st.state!=='running') break;
       }
     }finally{ this._testing=false; }
-    if(st && st.state==='failed') toast('The test did not start: '+st.error,'err',8000);
+    if(st && st.state==='failed'){ tell({error:'The test did not start: '+st.error}); toast('The test did not start: '+st.error,'err',8000); }
     else if(st && st.state==='done'){
       const code=st.result && st.result.exit;
       toast('OpenMW closed'+(code? ' (exit code '+code+')' : ''), code? 'warn' : 'ok', 3000);

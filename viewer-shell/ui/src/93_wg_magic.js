@@ -77,7 +77,7 @@ const WgMagic={
   mag(A, name){ return (A && A._mgc && +A._mgc[name])||0; },
   /** Chameleon in percent (the game's +0x31c, not capped): the effects on it, and for the player the Scripts panel's
    *  test switch (77_wg_ai.js `playerChameleon`) as well. The AI's sight and greeting tests treat over 74 as unseen;
-   *  the hit roll takes min(100, 0.2 x it) off (r38.md 3, not done here). */
+   *  the hit roll takes min(100, fCombatInvisoMult x it) off (92_wg_combat.js `hitChance`, through the slot `resist` reads). */
   chameleon(A){
     let v=this.mag(A, 'chameleon');
     if(A && (A.key==='player' || A.player) && typeof WgAI==='object') v+=+WgAI.playerChameleon||0;
@@ -88,7 +88,7 @@ const WgMagic={
     if(this.mag(A, 'invisibility')>0) return true;
     return !!(A && (A.key==='player' || A.player) && typeof WgAI==='object' && WgAI.playerInvisible);
   },
-  /** Sanctuary's magnitude (+0x2f4): what an attacker's hit chance loses (the hit roll, not done here). */
+  /** Sanctuary's magnitude (+0x2f4): what an attacker's hit chance loses (`hitChance`, through the slot `resist` reads). */
   sanctuary(A){ return this.mag(A, 'sanctuary'); },
   /** Not seen by the AI's tests (r27.md 6, r42_fight.md 3): invisible, or Chameleon over 74. */
   unseen(A){ return this.invisible(A) || this.chameleon(A)>74; },

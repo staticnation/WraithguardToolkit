@@ -132,6 +132,9 @@ const WgMcp={
       else if(p.op==='render') out=await this.render(p.args||{});
       else if(p.op==='map') out=await this.mapShot(p.args||{});
       else if(p.op==='world') out=await this.world(p.args||{});
+      else if(p.op==='lua') out=await this.luaScan();
+      else if(p.op==='test') out=await this.test(p.args||{});
+      else if(p.op==='settings') out=await this.settings(p.args||{});
       else throw new Error('the window does not know "'+String(p.op)+'"');
     }catch(e){ ok=false; out=String(e && e.message || e); }
     try{ await Engine.call('mcp_gui_answer', {id, ok, text: ok? JSON.stringify(out) : out}); }catch(_){ }
@@ -226,6 +229,102 @@ const WgMcp={
     const cmd=String(a.cmd||'');
     if(!this.WORLD.has(cmd)) throw new Error('the window does not answer "'+cmd+'" for the server');
     return await Engine.call(cmd, a.args||{});
+  },
+
+  /* The Editor's Lua scan and Test in OpenMW (PLAN, merge-back step 6). The scan is the Lua
+     panel's own (`lua_scan`, read as `readLuaScan` reads it), without opening the panel. Test in
+     OpenMW goes through the Editor's own links: `setups` reads the launch setups, `plan` asks
+     `editTestPlan` what would start in the cell on screen (nothing started), `run` is the
+     toolbar button's `testRun`, answered once the game has started (not when it closes), and
+     never asking where OpenMW is: the server's dry run has said so already. */
+  async luaScan(){
+    if(typeof WgEditor!=='object' || typeof WgEditor.readLuaScan!=='function' || typeof unpackTables!=='function') throw new Error('this window has no Lua scan');
+    return WgEditor.readLuaScan(unpackTables(await Engine.bytes('lua_scan',{})));
+  },
+  async test(a){
+    const E=typeof WgEditor==='object'? WgEditor : null;
+    const L=E && E.links? E.links() : {};
+    if(!L.editTestRun || !L.editTestSetups) throw new Error('Test in OpenMW needs the Editor open on the setup (gui_navigate page editor), started from the program');
+    const step=String(a.step||'');
+    if(step==='setups') return await E.testSetups();
+    if(step==='plan'){
+      if(!L.editTestPlan) throw new Error('this window has no test plan');
+      const c=E.currentCell();
+      const plan=await E.ask('editTestPlan', c? {cell:c.key} : {});
+      return Object.assign({}, plan, {cell_label:c? c.label : null});
+    }
+    if(step==='run'){
+      let run;
+      const first=new Promise(res=>{ run=E.testRun(undefined, undefined, res); });
+      const ev=await Promise.race([first, run.then(()=>({error:'OpenMW closed before it reported a start'}), e=>({error:String(e && e.message || e)}))]);
+      if(ev && ev.error) throw new Error(String(ev.error));
+      return ev;
+    }
+    throw new Error('the window does not know the test step "'+step+'"');
+  },
+
+  /* The program's profile and settings (PLAN, merge-back step 7). The cell viewer has one profile,
+     Wraithguard's (23_viewer_profile.js), and its settings are `PrevSettings.native()`. `read` lists
+     them, and the Setup page's fields (paths: read only here). `plan` checks a change against the
+     controls and says what it would do, changing nothing. `apply` sets each through
+     `PrevSettings.setByKey`, as a click or a profile opening does, so the page's own listeners run
+     and the page saves the profile itself (`flush`); the settings file is never written from
+     here. Only the settings `applyNative` puts back through a control can be changed. */
+  settingRows(){
+    if(typeof PrevSettings!=='object') throw new Error('this window has no preview settings');
+    const nat=PrevSettings.native(), by=new Map(PrevSettings.applyKeys().map(a=>[a[0], a]));
+    const rows=(nat.viewport||[]).map(({key, value})=>{
+      const r={key, value:value==null? null : value, settable:false};
+      const a=by.get(key), el=a && $(a[1]);
+      if(el){
+        r.settable=true; r.kind=a[2];
+        if(a[2]==='num'){ if(el.min!=='' && isFinite(+el.min)) r.min=+el.min; if(el.max!=='' && isFinite(+el.max)) r.max=+el.max; }
+        if(a[2]==='val' && el.tagName==='SELECT') r.options=[...el.options].map(o=>String(o.value));
+      }
+      return r;
+    });
+    return {nat, rows};
+  },
+  /** `v` as the control `key` takes it, or the reason it will not. */
+  settingValue(row, v){
+    const k=row.key;
+    if(!row.settable) throw new Error(k+': not a setting the server can change (it is read only here)');
+    if(row.kind==='bool'){ if(typeof v!=='boolean') throw new Error(k+': true or false'); return v; }
+    if(row.kind==='num'){
+      if(typeof v!=='number' || !isFinite(v)) throw new Error(k+': a number');
+      if((row.min!=null && v<row.min) || (row.max!=null && v>row.max)) throw new Error(k+': from '+row.min+' to '+row.max);
+      return v;
+    }
+    const t=typeof v==='string'? v : (typeof v==='number'? String(v) : null);
+    if(t===null) throw new Error(k+': text');
+    if(row.options && !row.options.includes(t)) throw new Error(k+': one of '+row.options.join(', '));
+    return t;
+  },
+  async settings(a){
+    const step=String(a.step||'');
+    const {nat, rows}=this.settingRows();
+    if(step==='read'){
+      const f=((typeof WgSetup==='object' && WgSetup.state && WgSetup.state.fields) || {});
+      const setup=[];
+      if(typeof WgSetup==='object') for(const [section, fields] of WgSetup.SECTIONS) for(const [name, label] of fields) setup.push({name, label, section, value:String(f[name]==null? '' : f[name])});
+      return {profile:Profiles.activeName(), profiles:[Profiles.activeName()], language:nat.language||'', theme:nat.theme||'', viewport:rows, setup};
+    }
+    if(step!=='plan' && step!=='apply') throw new Error('the window does not know the settings step "'+step+'"');
+    const want=Array.isArray(a.changes)? a.changes : [];
+    if(!want.length || want.length>50) throw new Error('name 1 to 50 changes');
+    const byKey=new Map(rows.map(r=>[r.key, r])), bad=[], plan=[];
+    for(const c of want){
+      const row=byKey.get(String(c.key));
+      if(!row){ bad.push(String(c.key)+': no such setting (program_settings lists them)'); continue; }
+      try{ plan.push({key:row.key, from:row.value, to:this.settingValue(row, c.value), kind:row.kind, min:row.min, max:row.max, options:row.options}); }
+      catch(e){ bad.push(String(e.message||e)); }
+    }
+    if(bad.length) throw new Error(bad.join('; '));
+    if(step==='plan') return {changes:plan};
+    for(const c of plan) if(!PrevSettings.setByKey(c.key, c.to)) throw new Error(c.key+': the window has no control for it');
+    if(PrevSettings.flush) await PrevSettings.flush();
+    const after=new Map(this.settingRows().rows.map(r=>[r.key, r.value]));
+    return {applied:plan.map(c=>({key:c.key, value:after.has(c.key)? after.get(c.key) : c.to}))};
   },
 
   async render(a){

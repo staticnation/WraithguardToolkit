@@ -107,6 +107,10 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   reference speeds' writer (`calcRootMovement`, from the NIF's root travel), the blink and talk times as head-mesh text
   keys, the head tracking's targets, the unread magic effects and weather updates by name, the jump's G, and names that
   differ from these notes.
+- `r47_ida_names.md`, `r47_ida_names.tsv` (R47): MWSE's IDA names carried into the working programs by address
+  (9459 unnamed functions named, 2921 of our names replaced, 349 kept), the rules, and five IDA names the review doubts.
+- `r47_review.md`, `r47_review.tsv` (R47): the r30-r46 findings re-checked against MWSE's IDA names and source; verdict
+  per finding (confirmed, refined, contradicted, no data), what changes in the app, and what still needs reading.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
