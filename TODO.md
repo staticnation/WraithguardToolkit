@@ -62,6 +62,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   lists only the functions), and for dialogue (`r41_cs.md` 3, 0x4e84b0) the exact columns between the topic name and
   the response text, whether a header row is written, and the six condition columns' text. Every writer and reader is named in
   `cs-ghidra/ida_mwse_cs_names.md` (MWSE's IDA export), which has no code to give their columns.
+- **r49 answers part of the two bullets above** (`cs-ghidra/r49_cs_compare.md` 4): what puts a row in each report (Exterior Doors: DOOR references in exterior cells with no load-door attachment; Interior Doors: interior cells with no load door; the other proc: interior cells with no NorthMarker reference; Dialogue Conflicts: a topic whose id is also an object's id; Cells with Bad Land: exterior land whose edge vertices do not match a neighbour's), the dialogue export's columns (no header row, a topic row per response, six 4-field conditions), and a file drop's rules (needs `Data Files\Meshes\`, id = base name without extension). Left there: the leveled item list's drop rule and the dropped mesh's model, and the other tables' columns.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).

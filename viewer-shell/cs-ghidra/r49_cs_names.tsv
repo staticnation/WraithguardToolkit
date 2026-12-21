@@ -1,0 +1,13 @@
+address	old	new	how
+0x00401005	(no function)	thunk_Armor_copyBaseObject	created: IDA name copyBaseObject, class from this-type (Armor)
+0x004011f4	GUESS_ConstructRenderScene	NetImmerseInstance_ctor	IDA ctor with typed this; our guess named a stub
+0x00401069	RecordHandler_saveAutoBackup	RecordsHandler_saveAutoBackup	class qualifier from the IDA export (RecordsHandler::saveAutoBackup; this-type was RecordHandler)
+0x004010b9	thunk_Archive_t_invalidateNewerFiles	thunk_TES3Archive_invalidateNewerFiles	class qualifier from the IDA export
+0x00401104	thunk_undefined4_setOffset	thunk_vec3_setOffset	class qualifier from the IDA export (this-type was a bogus undef4)
+0x004014bf	Cell_dtor_2	Skill_dtor_2	class qualifier from the IDA export (low confidence: dtor of a different class than this-type; bytes not read)
+0x0040164f	ObjectWindowTabData_CreateNewObjectLogic	ObjectWindow_CreateNewObjectLogic	class qualifier from the IDA export
+0x00401b40	thunk_CreatureBase_getSoundId	thunk_Creature_getSoundId	class qualifier from the IDA export
+0x00401b77	thunk_Actor_clearOrProcessItems	thunk_Inventory_clearOrProcessItems	class qualifier from the IDA export
+0x00401fff	thunk_DialogueInfo_getID	thunk_Dialogue_getID	class qualifier from the IDA export
+0x004d3590	isBiped_004d3590	importRepairItemFromTSV	IDA mislabel (Actor::isBiped): bytes show a tab-text reader of repair items (opens the file named by its argument, reads rows up to CR LF), same shape as importArmorFromTSV 0x4c3900
+# The other ~12,500 functions named or created in this pass are not listed one by one (as in r47): see r49_cs_compare.md 3 for the rules and counts; their names equal MWSE's (with the class prefix rules) and are readable with find_functions.

@@ -9764,3 +9764,14 @@ program	address	old_name	new_name	plate	params_renamed	status
 /CS-Ghidra/Morrowind.Original.exe	0x00743fa0	FUN_00743fa0	NiPathController_dtor			renamed_ns
 /CS-Ghidra/Morrowind.Original.exe	0x00744f60	PathLength	ComputePathSpeed			renamed_g7
 /CS-Ghidra/Morrowind.Original.exe	0x00744fd0	PathSpeed	ComputePathLength			renamed_g7
+/CS-Ghidra/TES Construction Set.exe	0x00401005		thunk_Armor_copyBaseObject			created_ida
+/CS-Ghidra/TES Construction Set.exe	0x004011f4	GUESS_ConstructRenderScene	NetImmerseInstance_ctor			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x00401069	RecordHandler_saveAutoBackup	RecordsHandler_saveAutoBackup			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x004010b9	thunk_Archive_t_invalidateNewerFiles	thunk_TES3Archive_invalidateNewerFiles			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x00401104	thunk_undefined4_setOffset	thunk_vec3_setOffset			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x004014bf	Cell_dtor_2	Skill_dtor_2			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x0040164f	ObjectWindowTabData_CreateNewObjectLogic	ObjectWindow_CreateNewObjectLogic			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x00401b40	thunk_CreatureBase_getSoundId	thunk_Creature_getSoundId			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x00401b77	thunk_Actor_clearOrProcessItems	thunk_Inventory_clearOrProcessItems			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x00401fff	thunk_DialogueInfo_getID	thunk_Dialogue_getID			renamed_ida
+/CS-Ghidra/TES Construction Set.exe	0x004d3590	isBiped_004d3590	importRepairItemFromTSV			renamed_bytes
