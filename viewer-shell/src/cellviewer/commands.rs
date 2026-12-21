@@ -6020,12 +6020,12 @@ fn lua_run_stop() -> Result<String, String> {
     Ok("{}".into())
 }
 
-/// Wraithguard: the game state an OpenMW save holds, for the Dialogue window's In game tab
+/// Wraithguard: the game state an OpenMW save (or a Morrowind `.ess`) holds, for the Dialogue window's In game tab
 /// (`toolscore::save::game_state`): `{name, sex, race, class, level, factions: [[id, rank]],
 /// globals: [{name, kind, value}], journal: [[quest, index]]}`.
 /* Wraithguard: as bytes (`WGTB`, Static 2026-11-17: JSON only where it is needed): `save` `ssssi`
    (name, sex, race, class, level), `factions` `si`, `globals` `ssd` (name, kind, value),
-   `journal` `si`, `inventory` `si` and `bounty` `i`. Read by `WgScripts.readSave` (73_wg_scripts.js). */
+   `journal` `si`, `inventory` `si` and `bounty` `i` and, from a Morrowind save, `pcflags` `i` (the player's flag word). Read by `WgScripts.readSave` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String> {
     let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -6046,6 +6046,11 @@ fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String
     // Wraithguard: the player's bounty (GetPCCrimeLevel; the Preview's guards and arrest read it).
     tb.table("bounty", "i", 1);
     tb.i(g.bounty as i64);
+    // The player's flag word, from a Morrowind save only (an OpenMW save has none): the Preview reads bit 0x400, the guards' bounty-suspended byte.
+    if let Some(flags) = g.pc_flags {
+        tb.table("pcflags", "i", 1);
+        tb.i(i64::from(flags));
+    }
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 

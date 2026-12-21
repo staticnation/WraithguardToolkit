@@ -1143,7 +1143,7 @@ pub fn plugin_conflicts(
 
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SaveRow {
-    /// The save as `save_check` takes it: its path under the saves folder (`Character/1 - Balmora.omwsave`).
+    /// The save as `save_check` takes it: its path under the saves folder (`Character/1 - Balmora.omwsave`, or a Morrowind save's `Quicksave.ess`).
     pub save: String,
     /// The folder it is in (OpenMW keeps one per character).
     pub character: String,
@@ -1164,13 +1164,13 @@ fn saves_folder(config: &Config) -> Result<&PathBuf, String> {
     config.saves.as_ref().ok_or_else(|| "the server was started without --saves FOLDER (OpenMW's saves folder), so it reads no save".to_string())
 }
 
-/// Every `.omwsave` in the saves folder and the folders in it (one level, as OpenMW keeps them).
+/// Every `.omwsave` (OpenMW) and `.ess` (Morrowind) in the saves folder and the folders in it (one level, as OpenMW keeps them).
 fn saves_found(config: &Config) -> Result<Vec<(SaveRow, PathBuf)>, String> {
     let root = saves_folder(config)?;
     let entries = std::fs::read_dir(root).map_err(|e| format!("{}: {e}", root.display()))?;
     let mut out = Vec::new();
     let mut take = |p: PathBuf, character: String| {
-        let is_save = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("omwsave"));
+        let is_save = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("omwsave") || x.eq_ignore_ascii_case("ess"));
         if let (true, Ok(m)) = (is_save, std::fs::metadata(&p))
             && m.is_file()
         {
@@ -1256,6 +1256,8 @@ pub fn save_check(config: &Config, save: &str, compare_with: Option<&str>, detai
     let dirs = if l.kind == "openmw" { sv::DataDirs::from_cfg(std::path::Path::new(&config.setup)).ok() } else { None };
     let mut checks = Vec::new();
     let mut stats = Vec::new();
+    // Morrowind saves (.ess): toolscore::save_ess reads them and writes their report.
+    let mut ess = Vec::new();
     for (name, path) in &picked {
         let data = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
         match sv::content_files(&data) {
@@ -1265,9 +1267,19 @@ pub fn save_check(config: &Config, save: &str, compare_with: Option<&str>, detai
             }
             Err(e) => checks.push(SaveFiles { save: name.clone(), files: Vec::new(), missing: Vec::new(), error: Some(e) }),
         }
-        stats.push(sv::analyse(name, data, dirs.as_ref(), 4));
+        match toolscore::save_ess::read(&data) {
+            Some(parsed) => ess.push((name.clone(), data.len(), parsed)),
+            None => stats.push(sv::analyse(name, data, dirs.as_ref(), 4)),
+        }
     }
-    let report = if stats.len() == 2 {
+    if !ess.is_empty() && !stats.is_empty() {
+        return Err("a Morrowind save and an OpenMW save cannot be compared".into());
+    }
+    let report = if ess.len() == 2 {
+        toolscore::save_ess::report_diff(&ess[0].0, &ess[0].2, &ess[1].0, &ess[1].2)
+    } else if let Some((name, size, parsed)) = ess.first() {
+        toolscore::save_ess::report(name, *size, parsed)
+    } else if stats.len() == 2 {
         sv::report_diff(&stats[0], &stats[1], 30, mods)
     } else {
         let opt = sv::ReportOptions { details: details.unwrap_or(10), patterns: mods.to_vec(), full: all, ..Default::default() };

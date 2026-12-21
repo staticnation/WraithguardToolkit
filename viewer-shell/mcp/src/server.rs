@@ -260,7 +260,7 @@ pub struct ListSavesArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SaveCheckArgs {
-    /// The save, as `list_saves` lists it (`Character/1 - Balmora.omwsave`), never a path.
+    /// The save, as `list_saves` lists it (`Character/1 - Balmora.omwsave`, or a Morrowind `Quicksave.ess`), never a path.
     pub save: String,
     /// A second save to compare with: the report says what grew from the older to the newer.
     pub compare_with: Option<String>,

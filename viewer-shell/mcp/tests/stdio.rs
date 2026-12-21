@@ -1598,6 +1598,47 @@ fn the_saves_are_listed_and_checked_against_the_load_order() {
     for bad in [s(&saves.join("Nerevar/1 - WG Test Hall.omwsave")), "../openmw.cfg", "Nerevar/../../openmw.cfg"] {
         assert!(refused(&srv.call("save_check", json!({"save": bad}))).contains("list_saves"), "{bad}");
     }
+
+    // A Morrowind save (.ess), made here: two masters, the player named, a bounty with the guards' "suspended" bit set.
+    let sub = |tag: &[u8; 4], data: &[u8]| [&tag[..], &(data.len() as u32).to_le_bytes(), data].concat();
+    let rec = |tag: &[u8; 4], body: &[u8]| [&tag[..], &(body.len() as u32).to_le_bytes(), &[0u8; 8][..], body].concat();
+    let fixed = |text: &str, n: usize| {
+        let mut v = text.as_bytes().to_vec();
+        v.resize(n, 0);
+        v
+    };
+    let hedr = [&1.3f32.to_le_bytes()[..], &32u32.to_le_bytes(), &fixed("", 32), &fixed("", 256), &2u32.to_le_bytes()].concat();
+    let gmdt = [&[0u8; 24][..], &fixed("Balmora", 64), &[0u8; 4], &fixed("Oden Ilyas", 32)].concat();
+    let mut pnam = vec![0u8; 212];
+    pnam[..4].copy_from_slice(&0x404u32.to_le_bytes());
+    let ess = [
+        rec(
+            b"TES3",
+            &[
+                sub(b"HEDR", &hedr),
+                sub(b"MAST", b"WG_Base.esm\0"),
+                sub(b"DATA", &[0; 8]),
+                sub(b"MAST", b"WG_Gone.esp\0"),
+                sub(b"DATA", &[0; 8]),
+                sub(b"GMDT", &gmdt),
+            ]
+            .concat(),
+        ),
+        rec(b"PCDT", &[sub(b"PNAM", &pnam), sub(b"CNAM", &300i32.to_le_bytes())].concat()),
+    ]
+    .concat();
+    fs::write(saves.join("Quicksave.ess"), &ess).unwrap();
+    let v = structured(&srv.call("list_saves", json!({}))).clone();
+    assert!(v["saves"]["items"].as_array().unwrap().iter().any(|r| r["save"] == "Quicksave.ess"), "{v}");
+    let v = structured(&srv.call("save_check", json!({"save": "Quicksave.ess"}))).clone();
+    assert_eq!(v["saves"][0]["files"], json!(["WG_Base.esm", "WG_Gone.esp"]), "{v}");
+    assert_eq!(v["saves"][0]["missing"], json!(["WG_Gone.esp"]), "{v}");
+    let report = v["report"].as_str().unwrap();
+    assert!(report.contains("Player: Oden Ilyas - cell: Balmora - Morrowind save"), "{report}");
+    assert!(report.contains("Player flags: 0x404 - bounty 300 - bounty suspended: yes"), "{report}");
+    // An .ess and an .omwsave are not compared.
+    let r = refused(&srv.call("save_check", json!({"save": "Quicksave.ess", "compare_with": "Nerevar/1 - WG Test Hall.omwsave"})));
+    assert!(r.contains("cannot be compared"), "{r}");
     let _ = fs::remove_dir_all(d);
 }
 

@@ -1077,7 +1077,7 @@ const WgToolsPage={
   async saveCheck(n){
     const saves=[];
     for(let i=0;i<n;i++){
-      const p=await Engine.pick('open',{filters:[{name:'OpenMW saves', extensions:['omwsave']}]});
+      const p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]});
       if(!p) return;
       saves.push(String(p));
     }
@@ -1091,7 +1091,7 @@ const WgToolsPage={
       deps.className='';      // not the placeholder's dim text any more
       wgSet(deps, r.saves.map(sv=>{
         if(sv.error) return wgEl('div',{class:'warn FOGBUG'},wgEl('span',{class:'kind'},sv.name),sv.error);
-        if(sv.missing.length) return wgEl('div',{class:'warn FOGBUG'},wgEl('span',{class:'kind'},`${sv.name}: ${sv.missing.length} content file(s) missing - OpenMW will refuse to load it`),
+        if(sv.missing.length) return wgEl('div',{class:'warn FOGBUG'},wgEl('span',{class:'kind'},`${sv.name}: ${sv.missing.length} content file(s) missing - ${sv.engine==='Morrowind'? 'Morrowind' : 'OpenMW'} will refuse to load it`),
           sv.missing.map((m,i)=>[i? wgEl('br') : null, m]));
         return wgEl('div',{class:'warn',style:'border-color:var(--grow)'},wgEl('span',{class:'kind'},sv.name),`All ${sv.files.length} content files it depends on are in this load order.`);
       }));

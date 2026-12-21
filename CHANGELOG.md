@@ -169,6 +169,17 @@
 
 ### Added
 
+- **Morrowind saves (`.ess`) are read, and the bounty-suspended byte has a source** (`toolscore/src/save_ess.rs`,
+  `mcp/src/engine.rs`, `commands.rs`, `commands/tools.rs`, the fork's `esp::save` and its `SAVES.md`). The Save Check
+  (the Tools page and the MCP `list_saves` / `save_check`) lists and checks an `.ess`: its masters against the load
+  order, and a report of the player, the content files, the player's flag word with the bounty, and the space each
+  record type takes (two `.ess` compared: files, changed globals, record sizes; an `.ess` and an `.omwsave` are not
+  compared). The Preview's "From a save" reads an `.ess` for the player's name, the globals and the bounty, and sends
+  the player's flag word (`PCDT`'s `PNAM`) as the `pcflags` row, so the guards' bounty-suspended byte (bit 0x400,
+  `r48_crimes.md` 8.3) now has a source. An `.ess`'s journal, race, class, level, factions and items are not read
+  (records not modeled yet, `SAVES.md`). Built on the fork's new `tes3::esp::save`, so the lock must move to the
+  fork's new commit (`cargo update -p tes3 -p bytes_io`) before `--locked` builds. Tests in `save_ess.rs` and
+  `mcp/tests/stdio.rs`; no real `.ess` was available, so they run on bytes made to the format notes.
 - **A Bink 1 decoder crate, step 3: the audio** (`viewer-shell/bink`, `FORMAT.md` 4). Each `Frame` now carries its
   audio, one float buffer per track (interleaved, around -1 to 1), for both transforms Morrowind's files use: the real
   DFT (`bethesda logo`, stereo coded as one interleaved stream) and the DCT (the Bloodmoon `bm_*` files), with the band

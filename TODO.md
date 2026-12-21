@@ -43,8 +43,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   the load order (`WgAI.gs.crime` holds the exe's defaults; the engine's `AI_GMSTS` in `commands.rs` lists none of them, so
   forwarding them (adding the names to that list and moving `CRIME_GMSTS` into `AI_GMSTS`, which `speed.test.js` compares) is
   Static's call); the sneak roll behind `isTargetAttackable`'s test and `canReachPosition` (`r48_crimes.md` 8: the arrest
-  walk takes every path as there); the bounty-suspended byte from a save (the flag word is a Morrowind save's, OpenMW saves have
-  none, so nothing sends it: the page reads an optional `pcflags` row, `r48_crimes.md` 8.3); and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
+  walk takes every path as there); the bounty-suspended byte from a save (done: an `.ess`'s flag word goes to the page as `pcflags`; untested on a real save, `SAVES.md`
+  in the tes3 fork); and the potion twin's buffs (0x538850). Not modeled: the look's same-cell
   gate for interiors and the sneak roll in its notice test.
 - **The CS's Object Window** (`r42_cs.md`): the report lists (Interior Doors, Dialogue Conflicts, Cells with Bad Land)
   are not in the Editor. Their shape is known (r42 2: columns, sort, double-click), not what puts a row in each, so

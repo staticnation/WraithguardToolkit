@@ -165,19 +165,32 @@ pub(super) fn tools_save_check(cfg: String, saves: Vec<String>, details: usize, 
     let dirs = save::DataDirs::from_cfg(std::path::Path::new(&cfg)).ok();
     let mut checks = Vec::new();
     let mut stats = Vec::new();
+    // Morrowind saves (.ess), read by toolscore::save_ess: their report is its own.
+    let mut ess = Vec::new();
     for path in &saves {
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
         let data = std::fs::read(path).map_err(|e| format!("can't read save: {e}"))?;
+        let engine = if toolscore::save_ess::read(&data).is_some() { "Morrowind" } else { "OpenMW" };
         match save::content_files(&data) {
             Ok(files) => {
                 let missing = save::missing_from(&files, &order);
-                checks.push(serde_json::json!({"name": name, "files": files, "missing": missing, "error": null}));
+                checks.push(serde_json::json!({"name": name, "engine": engine, "files": files, "missing": missing, "error": null}));
             }
-            Err(e) => checks.push(serde_json::json!({"name": name, "files": [], "missing": [], "error": e})),
+            Err(e) => checks.push(serde_json::json!({"name": name, "engine": engine, "files": [], "missing": [], "error": e})),
         }
-        stats.push(save::analyse(&name, data, dirs.as_ref(), 4));
+        match toolscore::save_ess::read(&data) {
+            Some(parsed) => ess.push((name, data.len(), parsed)),
+            None => stats.push(save::analyse(&name, data, dirs.as_ref(), 4)),
+        }
     }
-    let report = if stats.len() == 2 {
+    if !ess.is_empty() && !stats.is_empty() {
+        return Err("a Morrowind save and an OpenMW save cannot be compared".into());
+    }
+    let report = if ess.len() == 2 {
+        toolscore::save_ess::report_diff(&ess[0].0, &ess[0].2, &ess[1].0, &ess[1].2)
+    } else if let Some((name, size, parsed)) = ess.first() {
+        toolscore::save_ess::report(name, *size, parsed)
+    } else if stats.len() == 2 {
         save::report_diff(&stats[0], &stats[1], 30, &mods)
     } else {
         let opt = save::ReportOptions { details, patterns: mods, full: all, dump, ..Default::default() };

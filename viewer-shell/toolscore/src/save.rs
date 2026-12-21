@@ -1232,6 +1232,9 @@ pub struct GameState {
     pub inventory: Vec<(String, i32)>,
     /// The player's bounty (the game's crime level: GetPCCrimeLevel): the NPC stats' `BOUN` in `PLAY`, 0 when absent.
     pub bounty: i32,
+    /// The player's flag word of a Morrowind save (`PCDT`'s `PNAM`); `None` from an OpenMW save, which has none.
+    /// Bit 0x400 is the guards' bounty-suspended byte (`cs-ghidra/r48_crimes.md` 8.3).
+    pub pc_flags: Option<u32>,
 }
 
 /// The player's record (`NPC_` named `player`: FNAM, RNAM, CNAM, FLAG, NPDT's level), the
@@ -1239,6 +1242,9 @@ pub struct GameState {
 /// skills and `WOLF`, as OpenMW's `ESM::NpcStats` writes it), the `GLOB` records and
 /// the `QUES` records (YETO the quest, QSTA its index).
 pub fn game_state(data: &[u8]) -> Result<GameState, String> {
+    if let Some(ess) = crate::save_ess::read(data) {
+        return Ok(crate::save_ess::game_state(&ess));
+    }
     if data.get(..4) != Some(b"TES3") {
         return Err("not an OpenMW save (no TES3 header)".into());
     }
@@ -1457,9 +1463,12 @@ pub fn analyse(name: &str, data: Vec<u8>, data_dirs: Option<&DataDirs>, key_dept
     p.s
 }
 
-/// The content files a save names in its `SAVE` record (`DEPE`; `read_savegame_content_files`),
-/// or why they cannot be read.
+/// The content files a save names in its `SAVE` record (`DEPE`; `read_savegame_content_files`), or
+/// a Morrowind save's masters, or why they cannot be read.
 pub fn content_files(data: &[u8]) -> Result<Vec<String>, String> {
+    if let Some(ess) = crate::save_ess::read(data) {
+        return Ok(crate::save_ess::content_files(&ess));
+    }
     if data.get(..4) != Some(b"TES3") {
         return Err("not an OpenMW save (no TES3 header)".into());
     }

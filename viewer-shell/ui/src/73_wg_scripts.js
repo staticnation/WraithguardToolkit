@@ -2487,7 +2487,7 @@ const WgScripts={
   suspendedOf(flags){ return ((flags|0)&0x400)!==0; },
   async fromSave(){
     let p;
-    try{ p=await Engine.pick('open',{filters:[{name:'OpenMW saves', extensions:['omwsave']}]}); }catch(_){ return null; }
+    try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return null; }
     if(!p) return null;
     let g;
     try{ g=this.readSave(unpackTables(await Engine.bytes('dialogue_state_from_save',{path:String(p)}))); }
@@ -2867,7 +2867,7 @@ const WgScripts={
     return {name, sex, race, class:cls, level, factions:tb.factions||[],
             globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), journal:tb.journal||[], inventory:tb.inventory||[],
             bounty:tb.bounty && tb.bounty[0]? +tb.bounty[0][0]||0 : null,
-            // The player's flag word of a Morrowind save, when the engine sends one (an OpenMW save has none: `pcflags`, one row of one int).
+            // The player's flag word of a Morrowind save, when the engine sends one (an OpenMW save has none: `pcflags`, one row of one int, sent from an `.ess`'s `PCDT`).
             pcFlags:tb.pcflags && tb.pcflags[0]? tb.pcflags[0][0]|0 : null};
   },
   /** `scene_scripts`' tables (WGTB, commands) as the object its JSON was: {objects:{id:

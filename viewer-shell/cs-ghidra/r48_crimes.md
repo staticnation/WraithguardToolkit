@@ -185,7 +185,9 @@ set to 0), `crimeWitnessed` (0x531065, to 0), `aiStopInTheNameOfTheLaw` (0x531a6
 0x56754d, which sets it to 1 when bit 0x400 of the player's saved flag word is set (and never clears it). Readers: the
 guard rule 0x530c07, the confront 0x53192c, the arrest walk 0x531a1e and 0x531ae5, and `MACP::save` 0x56693a, which sets bit
 0x400 of the word when it is not 0 (0x800 is the next byte, +0x669: not read). So the byte lives in a **Morrowind** save's
-player flag word. The Preview's "From a save" reads **OpenMW** saves (`toolscore::save::game_state`: no such word), and
-no Morrowind `.ess` reader exists in the program, so nothing feeds it; the Preview's `readSave` takes the word from an
-optional `pcflags` row (one int), `suspendedOf` reads bit 0x400 and `fromSave` applies it. Sending the word is a Rust change
-(Static's call), and only from a source that has it (an `.ess`).
+player flag word. The Preview's "From a save" reads **OpenMW** saves (`toolscore::save::game_state`: no such word) and now
+**Morrowind `.ess`** saves too (`toolscore::save_ess`, on the fork's `tes3::esp::save`): the word is the first four bytes
+of the `PCDT` record's `PNAM` subrecord (212 bytes; `MACP::save` is `FUN_00566770`, 0x566770), and `dialogue_state_from_save`
+sends it as the optional `pcflags` row (one int) when the save has one, which the page's `readSave` reads, `suspendedOf` reads
+bit 0x400 and `fromSave` applies. The same record's `CNAM` is the bounty (written when not 0). Read against the exe only: no real
+`.ess` was available to check it.
