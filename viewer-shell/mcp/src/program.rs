@@ -156,6 +156,52 @@ pub fn lua_answer(
     }
 }
 
+// ------------------------------------------------------------------ Verify's sound and date notes
+
+/// The note the standalone server's `verify_edits` carries: what it leaves out and where it is.
+pub const VERIFY_NOT_HERE: &str = "not available here: opening the sound files records name (which will not play) and the archive-date notes (loose files the original engine passes over for an archive's older copy) need the program's own readers; only the server the program hosts (the Tools page's Claude card) has them. Sound files are looked for here but not opened";
+
+/// What the program's own Verify finds that the server cannot (`editVerify` through the program's
+/// `editor_link`, read by the window's `verify` op): a sound that will not decode, is silent or
+/// clipped, or only OpenMW plays; and one note per archive whose entries loose files shadow.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct WindowVerify {
+    pub checked: u64,
+    pub sound: Vec<crate::editor::Finding>,
+    pub archive: Vec<crate::editor::Finding>,
+}
+
+/// Most findings of each kind `verify_edits` lists.
+pub const VERIFY_CAP: usize = 200;
+
+/// What `verify_edits` adds when the program hosts the server.
+#[derive(Debug, Default, Serialize, JsonSchema)]
+pub struct ProgramChecks {
+    /// Sound files opened as the program plays them: errors first, then warnings.
+    pub sound: Vec<crate::editor::Finding>,
+    pub sound_total: usize,
+    /// The original engine's older-loose-file notes, one per archive.
+    pub archive_dates: Vec<crate::editor::Finding>,
+    pub archive_dates_total: usize,
+    /// True when a list was cut to `VERIFY_CAP`.
+    pub truncated: bool,
+    /// What the program could not check (no install open in its window, or the Editor not open).
+    pub note: Option<String>,
+}
+
+/// The window's Verify cut to what is listed, sound findings with errors first.
+pub fn program_checks(w: WindowVerify) -> ProgramChecks {
+    let mut sound = w.sound;
+    sound.sort_by_key(|f| (f.level != "error", f.level != "warning"));
+    let (sound_total, archive_dates_total) = (sound.len(), w.archive.len());
+    let truncated = sound_total > VERIFY_CAP || archive_dates_total > VERIFY_CAP;
+    sound.truncate(VERIFY_CAP);
+    let mut archive_dates = w.archive;
+    archive_dates.truncate(VERIFY_CAP);
+    ProgramChecks { sound, sound_total, archive_dates, archive_dates_total, truncated, note: None }
+}
+
 // ------------------------------------------------------------------ Test in OpenMW
 
 /// One launch setup (OpenMW-CS's debug profiles): content files loaded before the test plugin

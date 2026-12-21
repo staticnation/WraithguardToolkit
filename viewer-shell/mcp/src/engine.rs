@@ -325,6 +325,13 @@ pub fn sort_plan(config: &Config, offset: Option<usize>, limit: Option<usize>) -
 
 /// The CLI's default sort (`plan::compute_plan`) over the setup, with the inputs named at start.
 pub(crate) fn momw_plan(config: &Config) -> Result<ordercore::plan::Computed, String> {
+    momw_plan_with(config, false)
+}
+
+/// [`momw_plan`], with the data= lines sorted into the order their plugins load when
+/// `sort_data_paths` (the Load order page's "Sort data paths": `PlanArgs::sort_data_paths`, which
+/// fills the plan's `data_result` that an export then writes).
+pub(crate) fn momw_plan_with(config: &Config, sort_data_paths: bool) -> Result<ordercore::plan::Computed, String> {
     use ordercore::plan::{self, PlanArgs, PlanError};
     if ordercore::install::spec(&config.setup).kind != ordercore::install::Kind::Openmw {
         return Err("the MOMW planner reads an openmw.cfg: start the server with --setup <openmw.cfg>".into());
@@ -340,6 +347,7 @@ pub(crate) fn momw_plan(config: &Config) -> Result<ordercore::plan::Computed, St
         list_name: m.list_name.clone(),
         data_paths_cache: m.data_paths_cache.clone(),
         rules: config.rules.clone(),
+        sort_data_paths,
         ..PlanArgs::default()
     };
     match plan::compute_plan(&args) {

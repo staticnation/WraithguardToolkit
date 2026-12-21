@@ -40,7 +40,7 @@ at first; written so the crate can merge back if it proves useful.
 | 3 | `apply_sort` (cfg and TOML), `restore_backup`, `append_user_rule`, Merge Lands / Merge objects as pollable tasks with progress; the dry-run + token flow. Read the local UTC offset before the runtime starts (`time` refuses it once a second thread exists) and install the CLI's counting allocator, or `.bak` stamps come out in UTC and Merge Lands loses its peak-memory line | done |
 | 4 | Streamable HTTP behind a cargo feature, for subagents sharing one warm process: 127.0.0.1 only, bearer token, `Origin` check, read-only unless `--allow-write`, one writer lock per cfg, shared immutable load-order snapshot | **done** |
 | 5 | Editor patch preview/generation, mesh batch optimizer, merge-back decision | done; merge-back decided: 4 (both 1 and 3), steps 1-8 below |
-| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | under way: Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects', Merge Lands' and the export's options, land metadata, many placed objects at once; what is left is the list at the end |
+| Gaps | What the program does that the server could not reach (the list below), a few tools at a time | **done** (G-01 to G-28): Editor undo/redo, the master tools, the Use Report and Verify, the conflict patch, new and deleted records, placed objects, the file tools, warning rules, the plugin view and CSV, the save checker, texture comparisons and land surfaces, tes3cmd, Merge to master, Merge objects', Merge Lands' and the export's options, land metadata, many placed objects at once; nothing is left but what is read only on purpose (step 9, G-28); **MCP complete** |
 
 Whether Claude Code subagents already inherit a parent's stdio servers was checked for Phase 4
 (2026-12-17, Claude Code's subagent docs at code.claude.com/docs/en/subagents): they do. A
@@ -304,8 +304,7 @@ snapshot, scans and tasks.
   run's diff is made by the same pure functions the writer uses (`cfg_with_data` is now public), and
   the token covers the options. For a MOMW plan `order` replaces `plan.final_order` in both the cfg
   and the TOML, `disabled_plugins` is for `target` `toml` (the cfg has no `removeContent`), and the
-  two data options are refused: a plan's data= lines come from the planner and its `data_order` and
-  `disabled_data` are lines of that plan, so naming them needs a listing the server does not give yet.
+  two data options are G-28's (below).
 
 - G-16: land metadata. `land_meta` and `land_meta_write` read and write a plugin's
   `.mergedlands.toml` through `landcore::meta`, as the Land page's Merge Settings editor does
@@ -322,6 +321,28 @@ snapshot, scans and tasks.
   the Editor's, `disabled` included once the tes3 fork has it), the links call is all or none, and
   the queue's batch makes it one undo step. At most 5000 changes a call (the Editor's own test moves
   about 600).
+
+- G-28: the last two gaps. **Verify's sound decoding and archive-date notes:** the program's own Verify
+  (`editor_link` for `editVerify`) opens the sounds records name with `viewcore::audio` and adds the original
+  engine's older-loose-file notes, which the standalone server cannot (no `viewcore`). The bridge's new `verify`
+  op asks the page's Editor for `editVerify` and sends back only the findings the server cannot make: the sound
+  ones (on `sound_path`) and the `Archive` notes. On the hosted server `verify_edits` gains `program`
+  (`sound` errors first, `archive_dates`, their totals, capped at 200 each; a note when the window could not
+  be read, e.g. the Editor not open there). No new tool, so the count stays 86. The standalone server's
+  `notes` say it is not available there and name the Claude card. **A MOMW plan's data= options:** they were
+  refused only because the plan had to be computed with `PlanArgs::sort_data_paths` (which fills
+  `plan.data_result`) and `disabled_data` needed lines to name; the program's export does both
+  (`loadorder_compute` with `sortDataPaths`, then `loadorder_export` with `dataOrder`, only when the plan has
+  a data result, and `disabledData`). `apply_sort` now does the same: `engine::momw_plan_with`, the data lines
+  the plan would write (`data_result`, else `data_order`), `disabled_data` matched to one of them by line or
+  by folder (`normalize_data_path`, never a path of its own), `dataOrder` the plan's lines without the
+  opted-out ones, and `disabledData` for the TOML's `removeData`. As in the program, the cfg's data= lines
+  are rewritten only when the plan inserts data= lines of its own (from the customizations TOML or MOMW's data
+  paths); with none, `sort_data_paths` says so in the notes and changes nothing, and `disabled_data` alone is
+  a `removeData` in the TOML (`target: toml`; on the cfg it is refused, saying why). The token covers both
+  options. Covered end to end on the fixture only for the case with no inserted lines (the cfg unchanged,
+  `removeData` in the TOML); a plan with inserted data= lines is covered by the core's tests, not by a
+  server test.
 
 ## Static's test (2026-12-18)
 
@@ -532,26 +553,32 @@ the program, a hidden window and loopback live control. The plan, a patch per st
    the token once and keeps it in `mcp_token.txt` in the program's own folder (`ordercore::appdir`), mode 0600 on
    Unix; "New token" replaces it. Off by default; while off nothing is written.
 
+9. **Last gaps (G-28, done):** Verify's sound and archive-date notes on the hosted server (`verify_edits`'
+   `program`, through the bridge's `verify` op) and a MOMW plan's `sort_data_paths` and `disabled_data` in
+   `apply_sort`, as the program's export does them. With these the server reaches everything the program does
+   except what is read only on purpose (the Setup page's paths, the language and the theme, tes3cmd's
+   `--run`/`--program-file`, and files a model names). **MCP is complete.**
+
 `--mcp-headless` starts the program with its window hidden and the server on: renders without a
 desk (Xvfb on Linux), and how the steps are tested in the cloud.
 
 ## Not reachable through the server yet
 
-What the program shows or does that no tool, resource or prompt reaches, by page, to plan the
-next phases from (Static: Claude should drive the program and read all its data):
+Nothing, but what is read only on purpose (G-28, 2026-12-21; MCP is complete). What the program shows or
+does that no tool, resource or prompt reaches, by page:
 
 - **Cell Preview:** nothing left from the program's own server. (The 3D cell and the map's heat
   modes are `preview_render` and `map_heat`, G-23; sounds, music and regions are `regions`,
   `music`, `sound_file` and `sound_records`, G-24.)
-- **Load order:** the export's data= options for a MOMW plan (`sort_data_paths` and `disabled_data`
-  are refused there). (The rule maker's warning rules are `append_warning_rule`; the export's other
-  options are `apply_sort`'s, G-15; MOMW's online rule and list updates are `update_rules`,
-  `update_plugin_order_yml` and `fetch_data_paths`, G-18.)
+- **Load order:** nothing left. (The rule maker's warning rules are `append_warning_rule`; the export's
+  options, a MOMW plan's data= options too, are `apply_sort`'s, G-15 and G-28; MOMW's online rule and list
+  updates are `update_rules`, `update_plugin_order_yml` and `fetch_data_paths`, G-18.)
 - **Conflicts:** nothing left. (Texture comparisons and land surfaces are `texture_compare` and
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
-- **Editor:** Verify's sound decoding and archive-date notes. (A
+- **Editor:** nothing left. (Verify's sound decoding and archive-date notes are `verify_edits`' `program`
+  answer on the program's own server, G-28. A
   script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, the Lua scan is
   `lua_scan`, and Test in OpenMW is `test_setups` and `test_in_openmw`, G-25.) (Finding and
   reading records, queuing field changes, new, copied and deleted records, a cell's placed objects and

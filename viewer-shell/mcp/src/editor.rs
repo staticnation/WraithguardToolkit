@@ -1224,7 +1224,8 @@ pub fn record_uses(config: &Config, id: &str, record_tag: Option<&str>, offset: 
 
 // ------------------------------------------------------------------ verify_edits
 
-#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Default, Serialize, serde::Deserialize, JsonSchema)]
+#[serde(default)]
 pub struct Finding {
     /// `error`, `warning` or `info`.
     pub level: String,
@@ -1245,6 +1246,10 @@ pub struct Verified {
     pub warnings: usize,
     /// What the server's Verify does not do that the program's does.
     pub notes: Vec<String>,
+    /// Sound decoding and the archive-date notes, which only the program's own server has
+    /// (`program::ProgramChecks`); absent on the standalone server, whose notes say so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<crate::program::ProgramChecks>,
     /// Errors first, then warnings, then the rest.
     pub page: Paged<Finding>,
 }
@@ -1295,15 +1300,13 @@ pub fn verify_edits(config: &Config, offset: Option<usize>, limit: Option<usize>
         _ => 2,
     };
     rows.sort_by_key(|f| rank(&f.level));
-    notes.push("sound files are looked for but not opened: the program's Verify also says which will not play".into());
-    if l.kind != "openmw" {
-        notes.push("the program's Verify also names loose files the original engine passes over for an archive's older copy; this one does not".into());
-    }
+    notes.push(crate::program::VERIFY_NOT_HERE.into());
     Ok(Verified {
         checked: v["checked"].as_u64().unwrap_or(0) as usize,
         errors: rows.iter().filter(|f| f.level == "error").count(),
         warnings: rows.iter().filter(|f| f.level == "warning").count(),
         notes,
+        program: None,
         page: page(&rows, offset, limit),
     })
 }

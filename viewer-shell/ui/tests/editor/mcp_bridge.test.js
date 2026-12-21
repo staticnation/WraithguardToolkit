@@ -10,13 +10,17 @@ module.exports = async (t) => {
   let polls = 0, needExe = false;
   const p = page({
     modules: EDITOR,
-    links: { editRecord: 'r', editPending: 'pend', editTestRun: 'run', editTestSetups: 'setups', editTestPlan: 'plan', editBuildStatus: 'st' },
+    links: { editRecord: 'r', editPending: 'pend', editTestRun: 'run', editTestSetups: 'setups', editTestPlan: 'plan', editBuildStatus: 'st', editVerify: 'ver' },
     engine: (c, a) => {
       if (c === 'mcp_gui_answer') { answers.push(a); return {}; }
       return c === 'editor_tags' ? [['WEAP', 1]] : c === 'editor_records' ? { plugins: [], rows: [] } : {};
     },
     answer: (url, b) => {
       if (url === 'pend') return [];
+      if (url === 'ver') return { checked: 2, findings: [
+        { level: 'error', check: 'Missing ID', tag: 'LEVI', id: 'a', path: 'items', message: 'gone' },
+        { level: 'error', check: 'Sound', tag: 'SOUN', id: 'bad', path: 'sound_path', message: 'bad.wav will not play: no data' },
+        { level: 'info', check: 'Archive', tag: '', id: 'M.bsa', path: '', message: '1 loose file shadows an entry' }] };
       if (url === 'setups') return { setups: { Mine: { content: ['A.esp'], script: 'tgm' } }, use: 'Mine' };
       if (url === 'plan') return { exe: '/g/openmw', cell: b.cell || null, setup: 'Mine', content: ['A.esp'], setup_script: 'tgm', script: null, command: '$ openmw', plugin: '/t/x.esp', summary: { records: 1 } };
       if (url === 'run') {
@@ -54,10 +58,19 @@ module.exports = async (t) => {
   const scan = JSON.parse(r.text);
   t.ok(r.ok && scan.openmw === '0.49.0' && scan.scripts[0].flags[0] === 'GLOBAL' && scan.findings[0].message === 'broken', 'the scan: ' + r.text);
 
+  // Verify: only the findings the server cannot make (sounds, the archives' dates), in the server's shape.
+  await E.enter();
+  r = await ask('verify', {});
+  const ver = JSON.parse(r.text);
+  t.ok(r.ok && ver.checked === 2 && ver.sound.length === 1 && ver.sound[0].field === 'sound_path' && ver.sound[0].id === 'bad' && ver.archive.length === 1 && ver.archive[0].id === 'M.bsa', 'verify: ' + r.text);
+  E.leave();
+
   // No Editor links (the Editor not open on an install): the test refuses and says what to do.
   const own = E._ownLinks; E._ownLinks = {};
   r = await ask('test', { step: 'setups' });
   t.ok(!r.ok && /Editor open/.test(r.text), 'no Editor: ' + r.text);
+  r = await ask('verify', {});
+  t.ok(!r.ok && /Editor open/.test(r.text), 'verify, no Editor: ' + r.text);
   E._ownLinks = own;
 
   await E.enter();

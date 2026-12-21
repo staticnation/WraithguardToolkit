@@ -403,10 +403,13 @@ pub struct ApplySortArgs {
     pub disabled_plugins: Option<Vec<String>>,
     /// An openmw.cfg's `data=` lines put in the order their plugins load (`--sort-data-paths`):
     /// a folder holding plugins goes as its first plugin does, the others keep their place.
-    /// `target` `cfg` on an openmw.cfg setup, not a MOMW plan.
+    /// `target` `cfg` on an openmw.cfg setup; for a MOMW plan the plan is computed with the data=
+    /// lines sorted, as the page's "Sort data paths" does.
     pub sort_data_paths: Option<bool>,
     /// Data folders to opt out (`#data=`), each exactly as `list_load_order` lists it in its `data`
-    /// section: a choice among the setup's folders, never a path of its own.
+    /// section: a choice among the setup's folders, never a path of its own. For a MOMW plan, a
+    /// folder (or `data=` line) of the plan's own lines: with `sort_data_paths` it leaves the cfg's
+    /// lines, and in the TOML it is a `removeData`; alone it is a `removeData` only (`target` `toml`).
     pub disabled_data: Option<Vec<String>>,
     /// Leave it out for the dry run (a diff and a token, nothing written). To write, the token
     /// that dry run returned, unchanged.
@@ -1829,7 +1832,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "Write the sorted load order (sort_plan's order) into the setup, in two calls. Without confirm_token it writes nothing: it returns each file's diff and a confirm_token. Show the diff to the user; only once they agree, call again with that token to write. A token fails if any file changed since, and each file written is copied first (name.bak-YYYYMMDD-HHMMSS). target `cfg` (default) or `toml`. Export options, as the Load order page has them: `order` (a hand adjusted order), `disabled_plugins`, `sort_data_paths` and `disabled_data` (an openmw.cfg's data= lines).",
+        description = "Write the sorted load order (sort_plan's order) into the setup, in two calls. Without confirm_token it writes nothing: it returns each file's diff and a confirm_token. Show the diff to the user; only once they agree, call again with that token to write. A token fails if any file changed since, and each file written is copied first (name.bak-YYYYMMDD-HHMMSS). target `cfg` (default) or `toml`. Export options, as the Load order page has them: `order` (a hand adjusted order), `disabled_plugins`, `sort_data_paths` and `disabled_data` (an openmw.cfg's data= lines; for a MOMW plan as the program's export does them: the plan's data= lines sorted with its plugins, a folder opted out leaving the cfg's lines and written as a removeData in the TOML).",
         annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false)
     )]
     async fn apply_sort(&self, Parameters(a): Parameters<ApplySortArgs>) -> Result<Json<write::WriteAnswer>, Refusal> {
@@ -1995,11 +1998,20 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "The Editor's Verify over its queue: each queued record as the patch would write it, through the Construction Set's and OpenMW-CS's checks, with the ids it names looked up in the load order and the files it names looked for in the data folders and archives. Findings errors first, then warnings. Paged. Read-only: run it before build_patch.",
+        description = "The Editor's Verify over its queue: each queued record as the patch would write it, through the Construction Set's and OpenMW-CS's checks, with the ids it names looked up in the load order and the files it names looked for in the data folders and archives. Findings errors first, then warnings. Paged. On the server the program hosts (its Tools page's Claude card) the answer also has `program`: the sound files records name opened as the program plays them (will not decode, silent or clipped, only OpenMW plays), and the original engine's notes on loose files an archive's older copy replaces, read from the program's own Verify (it needs the Editor open in the program's window, and an install open for sounds); the standalone server says in `notes` that these are not available there. Read-only: run it before build_patch.",
         annotations(read_only_hint = true, idempotent_hint = true, open_world_hint = false)
     )]
     async fn verify_edits(&self, Parameters(a): Parameters<PageArgs>) -> Result<Json<editor::Verified>, Refusal> {
-        self.blocking(move |c, _| editor::verify_edits(c, a.offset, a.limit)).await
+        let Json(mut v) = self.blocking(move |c, _| editor::verify_edits(c, a.offset, a.limit)).await?;
+        if self.gui.is_some() {
+            // The program's own Verify opens the sounds and reads the archives' dates.
+            v.notes.retain(|n| n != program::VERIFY_NOT_HERE);
+            match self.window_within::<program::WindowVerify>("verify", serde_json::json!({}), Some(std::time::Duration::from_secs(120))).await {
+                Ok(Json(w)) => v.program = Some(program::program_checks(w)),
+                Err(e) => v.notes.push(format!("the program's sound and archive-date checks were not read: {e}")),
+            }
+        }
+        Ok(Json(v))
     }
 
     #[tool(

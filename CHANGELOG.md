@@ -169,6 +169,18 @@
 
 ### Added
 
+- **The MCP server is complete: Verify's sound and archive-date notes, and a MOMW plan's data= options** (`wraithguard-mcp`,
+  `94_wg_mcp.js`, PLAN G-28 and step 9). On the server the program hosts, `verify_edits` also answers `program`: the
+  sound files records name, opened as the program plays them (will not decode, silent or clipped, only OpenMW plays), and
+  the original engine's notes on loose files an archive's older copy replaces, read from the program's own Verify through
+  a new `verify` bridge op (the Editor has to be open in its window). The standalone server says in `notes` that these
+  are not available there and names the Claude card. `apply_sort` now takes `sort_data_paths` and `disabled_data` for a
+  MOMW plan, as the Load order page's export does: the plan is computed with its data= lines sorted, an opted-out folder
+  (named as the plan lists it, never by a path of the model's own) leaves the cfg's lines and is a `removeData` in the
+  customizations TOML, and the cfg's lines change only when the plan inserts data= lines of its own (the notes say
+  when it has none). The token covers both. PLAN's "Not reachable" list is now only what is read only on purpose.
+  86 tools (no new tool). Tests: `tests/stdio.rs`, `tests/host.rs`, `ui/tests/editor/mcp_bridge.test.js`.
+
 - **A Bink 1 decoder crate, step 1: the container and the header tool** (`viewer-shell/bink`, crate `wg-bink`,
   `FORMAT.md`; PLAY_PLAN 5 "Bink video"). Plain Rust, no dependencies: an LSB-first bit reader, the file header (the
   `BIK` revision letter, size, frame rate, video flags, the audio track headers), the frame index with keyframes, and the

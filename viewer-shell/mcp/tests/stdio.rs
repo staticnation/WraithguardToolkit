@@ -472,9 +472,25 @@ fn the_momw_planner_adds_the_subset_to_the_curated_order() {
     assert!(hand_diff.iter().any(|l| l.ends_with("content=Alpha.esp")) && !hand_diff.contains(&"+4: content=Alpha.esp"), "{hand}");
     assert!(refused(&srv.call("apply_sort", json!({"order": ["Alpha.esp"]}))).contains("missing"));
     assert!(refused(&srv.call("apply_sort", json!({"disabled_plugins": ["Curated.esp"]}))).contains("removeContent"));
-    assert!(refused(&srv.call("apply_sort", json!({"sort_data_paths": true}))).contains("MOMW plan"));
+    // The data= options, as the program's export does them for a plan: sorted with the plan, a folder
+    // opted out leaves the cfg's lines, and without sorting it is a removeData in the TOML only.
+    let sorted = structured(&srv.call("apply_sort", json!({"sort_data_paths": true}))).clone();
+    assert_eq!(sorted["applied"], false, "{sorted}");
+    assert!(sorted["notes"].to_string().contains("inserts no data= lines"), "{sorted}");
+    let mods_dir = d.join("mods").join("A");
+    let mods_dir = mods_dir.to_string_lossy().into_owned();
+    let off = structured(&srv.call("apply_sort", json!({"sort_data_paths": true, "disabled_data": [mods_dir]}))).clone();
+    let text = off["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+    assert!(!text.contains("data=") && off["notes"].to_string().contains("data= opted out"), "{off}");
+    assert!(off["confirm_token"] != sorted["confirm_token"], "the token covers the data options");
+    let said = refused(&srv.call("apply_sort", json!({"disabled_data": [mods_dir]})));
+    assert!(said.contains("removeData") && said.contains("sort_data_paths"), "{said}");
+    assert!(refused(&srv.call("apply_sort", json!({"sort_data_paths": true, "disabled_data": ["/somewhere/else"]}))).contains("not a data= line of the MOMW plan"));
     let toml = d.join("customizations.toml");
     let mut with_toml = Server::start(&["--setup", s(&cfg), "--rules", s(&rules), "--subset", "Alpha.esp", "--toml", s(&toml)]);
+    let gone = structured(&with_toml.call("apply_sort", json!({"target": "toml", "disabled_data": [mods_dir]}))).clone();
+    let gone_text = gone["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+    assert!(gone_text.contains("removeData"), "{gone}");
     let off = structured(&with_toml.call("apply_sort", json!({"target": "toml", "disabled_plugins": ["curated.esp"]}))).clone();
     let text = off["changes"][0]["diff"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
     assert!(text.contains("removeContent") && text.contains("Curated.esp"), "{off}");
@@ -1819,6 +1835,10 @@ fn the_use_report_and_verify_answer_as_the_editors_do() {
     let first = &v["page"]["items"][0];
     assert_eq!((first["level"].clone(), first["check"].clone(), first["id"].clone()), (json!("error"), json!("Missing ID"), json!("wg_loot_list")), "{v}");
     assert!(first["message"].as_str().unwrap().contains("wg_nothing"), "{v}");
+    // The standalone server has no sound decoder or archive dates: it says so and names the card.
+    assert!(v.get("program").is_none(), "{v}");
+    let notes = v["notes"].as_array().unwrap();
+    assert!(notes.iter().any(|n| n.as_str().is_some_and(|n| n.contains("not available here") && n.contains("Claude card"))), "{v}");
     let _ = fs::remove_dir_all(d);
 }
 

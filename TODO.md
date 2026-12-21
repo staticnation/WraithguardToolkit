@@ -241,6 +241,8 @@ are done and marked so.)
 
 ## MCP server (`viewer-shell/mcp`, `PLAN.md`)
 
+The server is complete (PLAN step 9, G-28): it reaches everything but what is read only on purpose. What follows is open questions and Static's decisions, not gaps.
+
 - **Reachable from the GUI: what is left after G-21** (the program hosts the server from the Tools page's Claude card
   and `--serve-mcp`). The program's own message box before a start, or before allowing writes, if Static wants one
   (the card starts it on a click now); handing the server the program's own transport for the downloads in place of
@@ -250,12 +252,6 @@ are done and marked so.)
 - **Demo driving (PLAN step 8):** open: a
   native window screenshot in place of the page-side drawing (three platform calls), and which free buttons the
   word list refuses by mistake (mark them, or give them an allow mark).
-- **The Editor's links the server still lacks:** in Verify the sound decoding and the original engine's archive-date
-  notes (they need `viewcore`, which the standalone server does not link; the program-hosted server has it). Script
-  flowcharts, Lua charts, the Lua scan and Test in OpenMW are in (`script_flowchart`, `lua_chart`, `lua_scan`,
-  `test_setups`, `test_in_openmw`, PLAN step 6).
-- **The Load order's MOMW data options:** `sort_data_paths` and `disabled_data` are refused on a MOMW plan (its
-  `data=` lines come from the planner; naming them needs a listing the server does not give yet).
 
 ## Release and CI
 

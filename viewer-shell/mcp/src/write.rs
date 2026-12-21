@@ -682,19 +682,53 @@ fn apply_sort_plain(config: &Config, opt: &SortOptions, target: &str, token: Opt
     two_step(config, "apply_sort", &format!("plain {target} {options}"), token, work, apply)
 }
 
+/// The plan's own data= lines that `given` names, each one a choice among them and never a path of
+/// its own: the line as the plan writes it (`data=\"C:\\Mods\\A\"`), or just its folder, in any
+/// spelling the cores treat as the same folder (`export::normalize_data_path`).
+fn plan_data_lines(given: &[String], plan: &[String]) -> Result<Vec<String>, String> {
+    use ordercore::export::{extract_data_path_value, normalize_data_path};
+    let key = |line: &str| -> String {
+        let v = extract_data_path_value(line).ok().flatten().filter(|v| !v.is_empty()).unwrap_or_else(|| line.trim().to_string());
+        normalize_data_path(&v)
+    };
+    let mut out: Vec<String> = Vec::new();
+    for g in given {
+        let want = key(g.trim());
+        let found = plan.iter().find(|l| l.as_str() == g.trim()).or_else(|| plan.iter().find(|l| key(l) == want));
+        let Some(line) = found else {
+            let shown: Vec<&str> = plan.iter().take(3).map(String::as_str).collect();
+            return Err(format!("disabled_data: {g:?} is not a data= line of the MOMW plan (its lines come from the planner, e.g. {})", shown.join(" | ")));
+        };
+        if !out.contains(line) {
+            out.push(line.clone());
+        }
+    }
+    Ok(out)
+}
+
 fn apply_sort_momw(config: &Config, opt: &SortOptions, target: &str, token: Option<&str>) -> Result<WriteAnswer, String> {
     use ordercore::plan::{Counts, ExportArgs};
-    if opt.sort_data_paths || !opt.disabled_data.is_empty() {
-        return Err("sort_data_paths and disabled_data are not yet for a MOMW plan: its data= lines come from the planner".into());
+    // The page's own order of things: the plan is computed with `sortDataPaths` (which fills the
+    // plan's data result), and the export is handed the data= lines to write (`dataOrder`, only
+    // when that result exists) and the ones opted out (`disabledData`).
+    if !opt.disabled_data.is_empty() && !opt.sort_data_paths && target != "toml" {
+        return Err("disabled_data in a MOMW setup: the program's export leaves an openmw.cfg's data= lines as the cfg has them unless they are sorted (sort_data_paths), and otherwise writes an opted-out folder only as a removeData in the customizations TOML: add sort_data_paths, or use target `toml`".into());
     }
-    let got = engine::momw_plan(config)?;
+    let got = engine::momw_plan_with(config, opt.sort_data_paths)?;
+    let plan_data: Vec<String> = match &got.plan.data_result {
+        Some(r) => r.iter().map(|(l, _, _)| l.clone()).collect(),
+        None => got.plan.data_order.clone(),
+    };
+    let disabled_data = plan_data_lines(opt.disabled_data, &plan_data)?;
+    let data_order: Option<Vec<String>> = got.plan.data_result.as_ref().map(|_| plan_data.iter().filter(|l| !disabled_data.contains(l)).cloned().collect());
     // A hand adjusted order replaces the plan's; an opted-out plugin is a removeContent in the TOML.
     let final_order: Option<Vec<String>> = opt.order.map(|o| hand_order(o, &got.plan.final_order)).transpose()?;
     let disabled = named_in(&got.plan.final_order, opt.disabled_plugins, "disabled_plugins")?;
     if !disabled.is_empty() && target != "toml" {
         return Err("in a MOMW setup an opted-out plugin is a removeContent in the customizations TOML: use target `toml` (an openmw.cfg's own lines have no such thing)".into());
     }
-    let options = options_text(opt, &disabled, &[]);
+    let data_off: Vec<PathBuf> = disabled_data.iter().map(PathBuf::from).collect();
+    let options = options_text(opt, &disabled, &data_off);
     let toml = if target == "toml" { Some(toml_target(config)?) } else { None };
     let args = |dry: bool, stamp: &str| ExportArgs {
         write_cfg: toml.is_none(),
@@ -702,7 +736,7 @@ fn apply_sort_momw(config: &Config, opt: &SortOptions, target: &str, token: Opti
         emit_toml: toml.as_ref().map(|t| t.to_string_lossy().into_owned()),
         dry_run: dry,
         no_backup: false,
-        sort_data_paths: false,
+        sort_data_paths: opt.sort_data_paths,
         list_name: config.momw.list_name.clone(),
         stamp: stamp.to_string(),
         toml_line_ending: None,
@@ -717,14 +751,27 @@ fn apply_sort_momw(config: &Config, opt: &SortOptions, target: &str, token: Opti
         p.notes.extend(got.predicate_warnings.iter().cloned());
         p.notes.extend(got.yml_warnings.iter().cloned());
         p.notes.extend(got.master_warnings.iter().cloned());
+        if opt.sort_data_paths {
+            if got.plan.data_result.is_some() {
+                p.notes.push(format!("data= lines sorted into the order their plugins load ({} lines)", plan_data.len()));
+            } else {
+                // As the program's export: the plan sorts only the data= lines it inserts (from the
+                // customizations TOML and MOMW's data paths), and writes none of them when it has none.
+                p.notes.push("sort_data_paths: the plan inserts no data= lines, so the openmw.cfg's data= lines are left as they are (the program's export does the same)".into());
+            }
+        }
+        if !disabled_data.is_empty() {
+            let where_ = if data_order.is_some() { "left out of the cfg's data= lines" } else { "not in the cfg (the plan writes no data= lines); a removeData in the TOML" };
+            p.notes.push(format!("data= opted out ({where_}): {}", disabled_data.join("; ")));
+        }
         match &toml {
             None => {
-                let edits = ordercore::export::cfg_segments(&got.plan, final_order.as_deref(), None).map_err(|_| "the export holds something the writer does not write".to_string())?;
+                let edits = ordercore::export::cfg_segments(&got.plan, final_order.as_deref(), data_order.as_deref()).map_err(|_| "the export holds something the writer does not write".to_string())?;
                 let lines = ordercore::export::splice_cfg_lines(&edits.lines, &edits.segments);
                 p.file(PathBuf::from(&config.setup), ordercore::export::cfg_bytes(&lines));
             }
             Some(t) => {
-                let dry = ordercore::plan::export(&args(true, ""), &got.plan, counts, final_order.as_deref(), None, &disabled, &[]).map_err(failed)?;
+                let dry = ordercore::plan::export(&args(true, ""), &got.plan, counts, final_order.as_deref(), data_order.as_deref(), &disabled, &disabled_data).map_err(failed)?;
                 p.notes.extend(dry.written.messages.iter().cloned());
                 let text = dry.written.toml_text.unwrap_or_default();
                 let text = match ordercore::export::LineEnding::platform() {
@@ -737,7 +784,7 @@ fn apply_sort_momw(config: &Config, opt: &SortOptions, target: &str, token: Opti
         Ok(p)
     };
     let apply = |_: &Proposal, stamp: &str| -> Result<Vec<String>, String> {
-        let done = ordercore::plan::export(&args(false, stamp), &got.plan, counts, final_order.as_deref(), None, &disabled, &[]).map_err(failed)?;
+        let done = ordercore::plan::export(&args(false, stamp), &got.plan, counts, final_order.as_deref(), data_order.as_deref(), &disabled, &disabled_data).map_err(failed)?;
         let w = &done.written;
         let mut said = Vec::new();
         if w.wrote_cfg {

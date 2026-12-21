@@ -218,6 +218,15 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
                                          {"path": "scripts/A/global.lua", "severity": "error", "code": "e", "line": 9, "message": "broken"}]})
                         .to_string(),
                     ),
+                    "verify" => b.answer(
+                        id,
+                        true,
+                        &json!({"checked": 3,
+                            "sound": [{"level": "warning", "check": "Sound", "tag": "SOUN", "id": "wg_rain", "field": "sound_path", "message": "rain.ogg is OGG: OpenMW plays it, Morrowind.exe does not"},
+                                      {"level": "error", "check": "Sound", "tag": "SOUN", "id": "wg_bad", "field": "sound_path", "message": "bad.wav will not play: no data"}],
+                            "archive": [{"level": "info", "check": "Archive", "tag": "", "id": "Meshes.bsa", "field": "", "message": "1 loose file shadows an entry of Meshes.bsa"}]})
+                        .to_string(),
+                    ),
                     "controls" => b.answer(
                         id,
                         true,
@@ -371,6 +380,10 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     assert!(body.contains(r#""total":2"#) && body.contains(r#""next_offset":1"#) && body.contains("global.lua") && body.contains(r#""revision":76"#), "{body}");
     let body = call(&server.url, &auth, &sid, "lua_scan", json!({"what": "findings", "severity": "error"})).await;
     assert!(body.contains("broken") && !body.contains("a note") && body.contains(r#""notes":1"#), "{body}");
+    // Verify's sound and archive-date notes come from the window's own Verify, errors first.
+    let body = call(&server.url, &auth, &sid, "verify_edits", json!({})).await;
+    assert!(body.contains(r#""program":{"sound":[{"level":"error""#) && body.contains(r#""sound_total":2"#) && body.contains("Meshes.bsa") && body.contains(r#""archive_dates_total":1"#), "{body}");
+    assert!(!body.contains("not available here"), "{body}");
     let body = call(&server.url, &auth, &sid, "program_settings", json!({"key": "s"})).await;
     assert!(body.contains("Wraithguard") && body.contains("ssao") && !body.contains("panel_left") && body.contains(r#""total":1"#), "{body}");
     let body = call(&server.url, &auth, &sid, "program_settings", json!({"area": "setup"})).await;
@@ -471,6 +484,9 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
     let sid = session(&plain.url, &auth).await;
     let body = call(&plain.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{body}");
+    // verify_edits works there and says what is not available, naming the Claude card.
+    let body = call(&plain.url, &auth, &sid, "verify_edits", json!({})).await;
+    assert!(!body.contains(r#""program":"#) && body.contains("not available here") && body.contains("Claude card"), "{body}");
     for tool in ["lua_scan", "test_setups", "program_settings", "gui_controls", "gui_capture"] {
         let body = call(&plain.url, &auth, &sid, tool, json!({})).await;
         assert!(body.contains(r#""isError":true"#) && body.contains("Claude card"), "{tool}: {body}");

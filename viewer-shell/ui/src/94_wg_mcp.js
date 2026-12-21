@@ -149,6 +149,7 @@ const WgMcp={
       else if(p.op==='world') out=await this.world(p.args||{});
       else if(p.op==='lua') out=await this.luaScan();
       else if(p.op==='test') out=await this.test(p.args||{});
+      else if(p.op==='verify') out=await this.verify();
       else if(p.op==='settings') out=await this.settings(p.args||{});
       else if(p.op==='controls') out=this.controls(p.args||{});
       else if(p.op==='press') out=await this.press(p.args||{});
@@ -260,6 +261,25 @@ const WgMcp={
   async luaScan(){
     if(typeof WgEditor!=='object' || typeof WgEditor.readLuaScan!=='function' || typeof unpackTables!=='function') throw new Error('this window has no Lua scan');
     return WgEditor.readLuaScan(unpackTables(await Engine.bytes('lua_scan',{})));
+  },
+  /* Verify's sound decoding and archive-date notes (PLAN, G-28): the Editor's own `editVerify`
+     answered through the program's `editor_link`, which opens the sound files a record names with
+     `viewcore::audio` and adds the original engine's older-loose-file notes. The server keeps the
+     findings that come only from here: the sound ones (a finding on `sound_path`) and the
+     Archive notes; the rest it has worked out itself. `install` says whether the program has an
+     install open (without one, no sound is opened and no date is read). */
+  async verify(){
+    const E=typeof WgEditor==='object'? WgEditor : null;
+    const L=E && E.links? E.links() : {};
+    if(!L.editVerify) throw new Error('Verify needs the Editor open on the setup (gui_navigate page editor), started from the program');
+    const v=await E.ask('editVerify', {});
+    const all=Array.isArray(v && v.findings)? v.findings : [];
+    const pick=f=>({level:String(f.level||''), check:String(f.check||''), tag:String(f.tag||''), id:String(f.id||''), field:String(f.path||''), message:String(f.message||'')});
+    return {
+      checked:Number(v && v.checked)||0,
+      sound:all.filter(f=>f.path==='sound_path').map(pick),
+      archive:all.filter(f=>f.check==='Archive').map(pick),
+    };
   },
   async test(a){
     const E=typeof WgEditor==='object'? WgEditor : null;
