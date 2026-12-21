@@ -346,6 +346,11 @@ swing time and the sounds ids; the activate distance.
 
 ### P2: Activation and the dialogue window
 
+Status (2026-12-21): in: the shared engine's game mode (`editDialoguePlay` with `state.game`, `editcore`
+`dialogue_game.rs`). Next: the window (`cs-ghidra/r52_dialogue.md` 3), the result script run through `73_wg_scripts.js`,
+then the arrest (r52 7: no menu of its own; the guard's greeting is data with `Choice`, and `PayFine`, `PayFineThief`,
+`GoToJail` and `Goodbye` do the work), then voice and lip sync.
+
 Deliverables:
 
 - The crosshair tooltip and activate: items (take, with the theft rule left as a log line until P3), containers (a
@@ -375,6 +380,8 @@ index and adds a topic works end to end in Play; guard arrest gives the three ch
 Research: the topic list's heard coloring, the run-result order and what a
 result does when the player is in a menu, and the disposition terms beyond the base (TODO: the player's race,
 Personality and faction terms).
+
+Answered (2026-12-21): `cs-ghidra/r52_dialogue.md` (no heard coloring found; results run at once after their text; the disposition terms; also the filter, voice lines and lip sync).
 
 ### P3: Player combat, magic and crime
 
@@ -435,6 +442,9 @@ exe does; "Play from save" lands in the saved cell with the saved stats and jour
 
 Research: the barter, persuasion, training, travel and repair formulas; the rest function; the save's changed-reference
 records.
+
+Answered in part (2026-12-21): `cs-ghidra/r52_services.md` (barter, haggling, persuasion, training, travel, spells,
+repair, spellmaking, enchanting). The rest function is still open.
 
 ### Later (not scheduled)
 

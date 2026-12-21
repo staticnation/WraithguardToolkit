@@ -37,6 +37,7 @@ pub mod buildjob;
 pub mod cache;
 pub mod columns;
 pub mod dialogue;
+pub mod dialogue_game;
 pub mod dialogue_graph;
 pub mod edit;
 pub mod fields;

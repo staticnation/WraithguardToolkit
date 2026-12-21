@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Play mode: the dialogue engine's game mode** (`editcore` `dialogue_game.rs`, `dialogue_graph.rs`,
+  `cs-ghidra/r52_dialogue.md`; the first piece of Play's dialogue window, which is not there yet). `editDialoguePlay`,
+  which the Editor's In game tab calls, takes `state.game` and then answers as the running game does: every condition
+  has a value (what is not given is 0), a creature says only what names it, an unanswered choice shows nothing, the
+  speaker's disposition is the game's sum, and the globals for a guard's fine (`PCHasCrimeGold`, `CrimeGoldTurnIn`
+  and the rest) are set from the bounty and the gold carried. The In game tab itself behaves as before.
+
 - **Play mode: teleport doors** (`95_wg_play.js`). Aiming at a door within the game's reach (`iMaxActivateDist`) shows
   where it leads; Activate (Space) fades out, shows the loading bar, stands the player at the door's marker in the other
   cell and fades back in, with no splash picture, as the game does. A door a script has locked stays shut. Locks set by

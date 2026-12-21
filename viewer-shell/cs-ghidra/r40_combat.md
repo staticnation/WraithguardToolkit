@@ -63,6 +63,7 @@ with these sources entering as running effects:
 - **Constant-effect enchantments worn** (enchant type 3): applied by 0x52cf40 when an NPC/creature ENTERS combat (AddEnemy 0x530470 calls it)
   and removed by 0x558720 when it LEAVES combat (non-player only). So an NPC's worn Resist Fire ring counts only while it is in a fight
   (r39_settle 8). The player's stay always.
+  Corrected (`r52_followups.md` 1): they are also on from load; only the end of a fight takes them off.
 - A Resist/Weakness effect is NOT scaled by the target's own resist roll for itself in the Resist case (slot 0x1c = none); the
   Weakness effects ARE resisted by Resist Magicka (slot 2), so a target with Resist Magicka takes less of a Weakness to Fire.
 The resist used for an effect is a SNAPSHOT: it is rolled at the effect's start (state 4/8, once per target entry) and stored
@@ -115,7 +116,7 @@ effects, its +4 modifier and rescales current by the ratio (0x401100). Flags: Da
 not floor; Fortify no cap. (The last two flags were traced through stack slots; M-H.)
 
 Wraithguard: keep an accumulator per slot as above; resist applied to an effect = clamp(base + extra, <=100); only Fire/Frost/Shock/Poison/Paralyze consult their own slot, and
-the rest consult Resist Magicka; snapshot r at effect start; Weakness effects themselves take Resist Magicka; NPC constant-enchant resists only during a fight.
+the rest consult Resist Magicka; snapshot r at effect start; Weakness effects themselves take Resist Magicka; NPC constant-enchant resists only during a fight (wrong before the first fight: `r52_followups.md` 1).
 Resist Normal Weapons: dmg x (1 - R/100) for weapons only (never fists/claws), skip if weapon/ammo enchanted or flagged.
 
 ## 2. The AI heal and buff branch (Q2). H on structure; M-L on what two bytes are named

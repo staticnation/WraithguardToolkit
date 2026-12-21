@@ -38,7 +38,7 @@ Corrections to r44 1g: +0x2f8 is the talk start, not a blink time; +0x2ec is the
 Targets +0x24 `headLookTargetAngleX`, +0x28 `headLookTargetAngleZ` (written by `headTracking` 0x46f910), current
 +0x2c / +0x30: the game eases. The easing is likely in `proceduralAnimation` 0x46e970, at the four constants the Code
 Patch's fix 30 replaces (0.75 / 0.25 / 0.5 / 0.5 in the unpatched game, r40_mcp_a): a per-frame blend, so tied to the
-frame rate. **L-M** MACT+0x34c and +0x31c are `effectAttributes[Invisibility]` and `[Chameleon]`, +0x348 Paralyze. **H**
+frame rate. **L-M** (Wrong: those constants are the ranged aim over the spine, `r52_anim.md` 5.) MACT+0x34c and +0x31c are `effectAttributes[Invisibility]` and `[Chameleon]`, +0x348 Paralyze. **H**
 
 ## 5. Effects r45 left unread
 - Light 0x460ed0: `MobileObject::setLightEffectFalloff(radius)` 0x562490, colors by 0x5623c0 / 0x562350; formula not

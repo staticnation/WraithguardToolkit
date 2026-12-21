@@ -137,7 +137,22 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   of their own) and the potion choice's buffs.
 - `r51_game_functions.md`, `r51_game_functions.tsv` (R51): the functions Astra has that the game program lacked:
   2,706 created or named at Astra's entries, 503 prototypes set, the 17 that could not be created and what was skipped.
+- `r52_cs.md`, `r52_cs_data_labels.tsv` (R52): the leveled lists' drop rules and the level a dropped entry gets, a
+  dropped mesh becomes the model, bitmap 234 (splash and About), every text table's columns, the Count column as a use
+  count, and the IDA data labels that would name unlabeled data.
+- `OPEN.md`: what is still open across these notes, by area, with the app code that depends on each and a priority
+  (swept 2026-12-21; `r52_followups.md` answers what it could).
+- `r52_followups.md` (R52): worn constant enchantments, StopCombat, Lock and Open, Invisibility ending, ranks not
+  saved, the third-person camera and how the head takes its angles.
+- `r52_anim.md` (R52): `calcRootMovement`'s two text keys (Loop Start, Loop Stop), the movement rate and the slow-down
+  near a destination, the weapon rate, the AI running every frame and its timers, head tracking's ease, the ranged aim
+  split over the spine, and SkipAnim.
+- `r52_magic.md` (R52): Calm, Frenzy, Demoralize, Rally, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage and
+  Remove Curse; the jump's fatigue cost and Acrobatics uses; what Slow Fall does to the fall speed, above 200 too.
+- `r52_sky.md`: moon arc, phases and alpha, DaysPassed, wind, thunder flash, weather sounds, code defaults, Cloud Speed, snow and blizzard.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
 - `PLAN.md`: where Ghidra checks Wraithguard next.
+- `r52_dialogue.md` (R52): dialogue at run time for Play: the filter and every function condition, the disposition formula, the window, result scripts, Choice and Goodbye, voice lines and lip sync.
+- `r52_services.md` (R52): the game's barter price, haggling and persuasion formulas, training, travel, spell, repair, spellmaking and enchanting prices.

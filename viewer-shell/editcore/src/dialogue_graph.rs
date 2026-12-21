@@ -419,6 +419,10 @@ pub struct PlayState {
     /// The game state was given (the In game tab's): the speaker's script is read for
     /// Local and NotLocal. Without it they are only assumed, as before.
     pub given: bool,
+    /// Play mode: the game itself is asking, so every condition has an answer (what is not
+    /// given is 0, as a new game has it) and the game's own rules for creatures and choices
+    /// hold (`cs-ghidra/r52_dialogue.md` 1). `None` for the Editor's rehearsal.
+    pub game: Option<Box<crate::dialogue_game::GameFacts>>,
 }
 
 impl PlayState {
@@ -450,6 +454,7 @@ impl PlayState {
         p.factions = map("factions").into_iter().map(|(k, v)| (k, v.trunc() as i64)).collect();
         p.new_game = st.get("newGame").is_some_and(truthy);
         p.given = true;
+        p.game = st.get("game").filter(|g| g.is_object()).map(|g| Box::new(crate::dialogue_game::GameFacts::from_request(g)));
         p
     }
 
@@ -1060,6 +1065,11 @@ impl DialogueIndex {
     /// Whether a response could be said by this NPC, and what could not be checked here.
     fn speaker_ok(rec: &Value, npc: &Value, st: &PlayState, choice: i64, disposition_test: Disposition) -> (bool, Vec<String>) {
         let (cell, disposition) = (st.cell.as_str(), st.disposition);
+        let game = st.game.as_deref();
+        // In the game a creature says only what names it (r52 1).
+        if game.is_some() && npc.get("creature").is_some_and(truthy) && !rec.get("speaker_id").is_some_and(truthy) {
+            return (false, Vec::new());
+        }
         for (k, mine) in [("speaker_id", "id"), ("speaker_race", "race"), ("speaker_class", "class"), ("speaker_faction", "faction")] {
             if rec.get(k).is_some_and(truthy) && low(rec.get(k)) != low(npc.get(mine)) {
                 return (false, Vec::new());
@@ -1071,6 +1081,8 @@ impl DialogueIndex {
                 if !cell.trim().to_lowercase().starts_with(&low(rec.get("speaker_cell"))) {
                     return (false, Vec::new());
                 }
+            } else if game.is_some() {
+                return (false, Vec::new());
             } else {
                 unchecked.push(format!("NPC is in cell {}", str_of(&rec["speaker_cell"])));
             }
@@ -1114,6 +1126,8 @@ impl DialogueIndex {
                 if member && prank.is_some_and(|r| r > 0.0) && rank.is_none() {
                     unchecked.push(format!("player rank in faction {}", str_of(&rec["player_faction"])));
                 }
+            } else if game.is_some() {
+                return (false, Vec::new());
             } else {
                 unchecked.push(format!("player faction {}", str_of(&rec["player_faction"])));
             }
@@ -1183,6 +1197,10 @@ impl DialogueIndex {
                 Some("NotCell") if !cell.is_empty() => Some(if cell.trim().to_lowercase().starts_with(&low(flt.get("id"))) { 1.0 } else { 0.0 }),
                 _ => None,
             };
+            let known = match game {
+                Some(g) => g.answer(flt, known, npc, st.npc_rank),
+                None => known,
+            };
             if let Some(v) = known {
                 if !compare(v, &comp, want) {
                     return (false, Vec::new());
@@ -1225,7 +1243,7 @@ impl DialogueIndex {
         };
         let lines = self.lines.get(topic)?;
         let mut order: Vec<(usize, &Line)> = lines.iter().enumerate().collect();
-        if choice != 0 {
+        if choice != 0 && st.game.is_none() {
             // A choice just made: the responses answering it first.
             let (mut a, b): (Vec<_>, Vec<_>) = order.into_iter().partition(|(_, l)| choice_gate(&l.rec) == Some(choice));
             a.extend(b);
@@ -1260,7 +1278,13 @@ impl DialogueIndex {
         let got = if !asked.is_empty() {
             // No response passes: the game says its "Info Refusal" (a persuasion topic), if it has one.
             // (An Info Refusal with no text shows nothing.)
-            self.pick(&asked, npc, st, choice, true).or_else(|| self.pick("info refusal", npc, st, 0, true).filter(|(line, _, _)| !line.text().trim().is_empty()))
+            // A choice no response answers shows nothing in the game (r52 3).
+            self.pick(&asked, npc, st, choice, true).or_else(|| {
+                if choice != 0 && st.game.is_some() {
+                    return None;
+                }
+                self.pick("info refusal", npc, st, 0, true).filter(|(line, _, _)| !line.text().trim().is_empty())
+            })
         } else {
             // Only "Greeting 0" to "Greeting 9", the first with a passing response, even one with no text.
             (0..=9).find_map(|n| {
@@ -1270,7 +1294,7 @@ impl DialogueIndex {
         };
         let line = got.map(|(line, pos, unchecked)| {
             let eff = line.effects();
-            json!({
+            let mut said = json!({
                 "topic": line.topic,
                 "id": line.key,
                 "n": pos + 1,
@@ -1281,7 +1305,14 @@ impl DialogueIndex {
                 "unchecked": unchecked,
                 "addtopics": eff.addtopics,
                 "journal": eff.journal.iter().map(|(q, i)| json!({"quest": q, "index": i})).collect::<Vec<_>>(),
-            })
+            });
+            if st.game.is_some() {
+                // Play runs the result script itself, and shows the voice and the text.
+                said["script"] = json!(line.script());
+                said["text"] = json!(line.text());
+                said["sound"] = json!(text(line.rec.get("sound_path")));
+            }
+            said
         });
         json!({"topics": answers, "line": line})
     }
@@ -1361,8 +1392,37 @@ impl Editor {
             return err(format!("{speaker} is not an NPC or creature of this load order"));
         };
         let npc = npc_of(found.record());
+        let mut st = st.clone();
+        // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
+        let mut facts = None;
+        if let Some(g) = st.game.as_deref() {
+            let gmst = |id: &str| self.find("GMST", id, None).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
+            let num = |id: &str, d: f64| gmst(id).and_then(|v| v.as_f64()).unwrap_or(d);
+            let faction = text(found.record().get("faction"));
+            let fact = (!faction.is_empty()).then(|| self.find("FACT", &faction, None)).flatten();
+            let base = g.base_disposition.unwrap_or_else(|| found.record().get("data").and_then(|d| d.get("disposition")).and_then(Value::as_i64).unwrap_or(50));
+            let disposition = crate::dialogue_game::disposition(base, &npc, fact.as_ref().map(|f| f.record()), &st, num);
+            let globals = crate::dialogue_game::fine_globals(g.bounty, g.gold, num);
+            let mut said = serde_json::Map::new();
+            for id in crate::dialogue_game::PLAY_GMSTS {
+                if let Some(v) = gmst(id) {
+                    said.insert((*id).to_string(), v);
+                }
+            }
+            facts = Some((disposition, globals, said));
+        }
+        if let Some((disposition, globals, _)) = &facts {
+            st.disposition = *disposition;
+            for (name, v) in globals {
+                st.globals.insert(name.to_string(), *v);
+            }
+        }
+        let st = &st;
         // Their rank in their faction (the record's), for the conditions that ask.
         let mut checked = npc.clone();
+        if st.game.is_some() {
+            checked["creature"] = json!(found.record().get("type").and_then(Value::as_str) == Some("Creature"));
+        }
         checked["rank"] = json!(found.record().get("data").and_then(|d| d.get("rank")).and_then(Value::as_i64).unwrap_or(0));
         // Their script's locals (0 as it starts), with the scene's values over them.
         let script = text(found.record().get("script"));
@@ -1381,6 +1441,11 @@ impl Editor {
         }
         let mut out = self.dialogue_index().play(&checked, topic, choice, st);
         out["speaker"] = npc;
+        if let Some((disposition, globals, said)) = facts {
+            out["disposition"] = json!(disposition);
+            out["globals"] = Value::Object(globals.into_iter().map(|(n, v)| (n.to_string(), json!(v))).collect());
+            out["gmst"] = Value::Object(said);
+        }
         Ok(out)
     }
 

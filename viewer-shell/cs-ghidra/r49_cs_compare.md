@@ -190,9 +190,8 @@ The 33 addresses r47 left without a function are among the 11,518 created here, 
 TODO.md's "Decomp coverage next" lists (slot 1) that lived at IDA entries; r46's table A/B/C names are unchanged.
 
 ## 5. Still open (and what would settle it)
-- Per-table column orders of the other text exporters (0x44b870 ... 0x54dae0): read each writer's `sprintf` format
-  strings and field offsets as done for 0x4e84b0 above; the writers are listed in `ida_mwse_cs_names.md`.
-- Leveled Item drop rules and the model-from-drop question (4.3).
-- Which code shows bitmap 234 (no direct push of its id found).
-- Whether the 165 unnamed creations and 183 unapplied IDA names deserve names from callers.
-- The IDA data labels against ours (`r49_cs_data_labels.tsv`, unchecked).
+- Text table columns: settled, `r52_cs.md` 4.
+- Leveled list drop rules and the dropped mesh's model: settled, `r52_cs.md` 1 and 2.
+- Bitmap 234: the splash screen and About, `r52_cs.md` 3.
+- Whether the 165 unnamed creations and 183 unapplied IDA names deserve names from callers: still open.
+- The IDA data labels against ours: compared, `r52_cs.md` 5 and `r52_cs_data_labels.tsv` (none written).
