@@ -115,6 +115,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   the five confirmed MWSE mislabels fixed, a namespace audit against Astra's class names, the names new or renamed since
   r47, and 24 functions created (1099 changes, saved).
 - `r49_cs_compare.md`, `r49_cs_rsrc.tsv`, `r49_cs_names.tsv`, `r49_cs_data_labels.tsv` (R49): the two Construction Set programs compared (only the resources differ: a "Resdayn Revival UI" re-skin of all 77 dialogs, 2 bitmaps, 7 icons and the version info; menus and code identical), about 11,700 functions created or named from MWSE's IDA, and the settled report lists (what puts a row in each) and dialogue export columns.
+- `r50_play_research.md` (R50): the Play mode's research: the game's video player (`PlayBink`, the intro, logo and credits movies, Esc skip, what stops while one plays,
+  music), the load screens (Splash choice, the 5-second cycle, the progress bar, what triggers which), then (in the next part) character creation, the class quiz and a new game.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
