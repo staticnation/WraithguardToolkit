@@ -295,6 +295,9 @@
 
 ### Fixed
 
+- **Play mode: no rest on lava** (`95_wg_play_rest.js` `onLava`; `cs-ghidra/r58_open.md` 12). The Rest key opened its
+  menu while the player stood on lava. As in the game, standing on a reference whose script is `lava` shows the
+  in-air-or-water message instead. A bed's `ShowRestMenu` does not ask. Tests: `play_rest`.
 - **Play mode: the owned bed's trespass** (`95_wg_play_rest.js` `fromScript`, `95_wg_play_fight.js` `activateHook`;
   `cs-ghidra/r58_open.md` 11). Using another's bed filed a trespass whether or not anyone saw it, and the bed's own
   refusal filed none. As in the game, activating it files nothing; `ShowRestMenu` files it when an NPC sees the player, at

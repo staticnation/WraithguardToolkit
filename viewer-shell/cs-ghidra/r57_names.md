@@ -129,3 +129,41 @@ C runtime and exception handlers.
   procedure (0x45a3f0) is too large for the decompiler, so globals used only there were read from its instructions, and
   many are left.
 - Globals: parts of the hand effect slots (0x7cefcc-0x7cf0f4), the particle and D3D state blocks, string tails.
+
+## The CS's last 156, batch 1 (52 functions, 0x408e70-0x4a3880)
+
+Each was read in the decompiler with its callers (through the jump thunks) and its neighbors. Most have no caller:
+their thunk has no reference, so the name rests on the body and the class around it. Where the body is clear but the
+class is not, the name says what it does and ends in the address (`getStringField34_00481330`). `_body` marks the rest
+of a function Ghidra split off. Two are `GUESS_`. With their 20 thunks, 72 rows in `names.tsv`; saved.
+
+## Batch 2 (52 functions, 0x4a3b00-0x529b50)
+
+Read the same way. Also used: the writers of a field (the `RecordHandler` animation tables at 0x9b10-0xaba4, the
+`DataHandler` flags from 0xb57c up), the strings (spell failure sounds) and the vtables (`SetAppCulled` for the water's
+hide and show). Four are `GUESS_`. With their 10 thunks, 62 rows in `names.tsv`; saved.
+
+## Batch 3 (52 functions, 0x52b130-0x571a70), and where the CS stands
+
+Read the same way. `BNAM` and `KNAM` in the NPC loader give the head and hair setters; the cell writer's `NAM5` gives
+the map color; callers and field writers give the rest. Three are `GUESS_`. With their 18 thunks, 70
+rows in `names.tsv`; saved. Change tokens of the two `/MW` programs did not move.
+
+- The three batches: 156 functions (147 plain, 9 `GUESS_`) and 48 thunks, 204 rows.
+- Counted again in Ghidra: no `FUN_` function below 0x573000. 349 remain above it (library code), and 2 `thunk_FUN_`
+  whose targets are among them.
+- A random 10 checked against the bytes and disassembly held: 0x49eb10, 0x4b23c0, 0x4b48e0, 0x4b4f00, 0x4fe200,
+  0x509580, 0x539480, 0x54b1a0, 0x552b60, 0x571a70.
+- A plain name that ends in an address (`zeroField0_00571900`, `getFloatFieldAC_004dcc50`) says only what the body
+  does. Its class and the field's meaning are still unknown; "plain" does not mean they are settled.
+
+## Existing names that look wrong (not changed)
+
+- 0x56a0e0 `SoundGen_dtor`: it frees a binary tree node after calling itself on the children at +4 and +8, and the
+  tree's reset (0x56a730) calls it. It looks like the tree node's destructor. The sound generator's is apparently
+  `SoundGen_dtor_0056d500`.
+- 0x4d6340 `getAttributeBonus` and 0x4d6310 `getSkillBonus`: each takes a sex (0 or 1) and returns a float at +0xd0 or
+  +0xc8, else 1.0. 0x540370 scales an NPC's x and y by the first and z by the second, so they look like the race's
+  weight and height.
+- 0x52c770 `vanilla_NPCBase_getRaceId`: it reads the head (the loader's `BNAM` string at +0xc, or the object at +0xd4),
+  and the NPC writer puts its result in `BNAM`.

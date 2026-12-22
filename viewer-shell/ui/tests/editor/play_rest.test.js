@@ -79,6 +79,18 @@ module.exports = async (t) => {
   t.ok(R.key() === true && M.holds(), 'once the character is made it opens');
   M.undialog();
 
+  // ---- lava underfoot (r58_open.md 12): the Rest key only.
+  {
+    const R0 = w.App.R;
+    w.App.R = { _eye: () => [0, 0, 124], pickRay: () => ({ t: 124, obj: { refKey: 'floor' } }) };
+    S.inst = new Map([['floor', { script: 'Lava' }]]);
+    t.ok(R.onLava(), 'standing on a reference scripted `lava`');
+    S.inst.get('floor').script = 'lavaSteam'; t.ok(!R.onLava(), 'the whole name only');
+    S.inst.get('floor').script = 'lava'; w.App.R.pickRay = () => ({ t: 400, obj: { refKey: 'floor' } });
+    t.ok(!R.onLava(), 'lava far below is not stood on');
+    w.App.R = R0;
+  }
+
   // ---- another's bed (r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
   {
     const filed = [], F = w.WgPlayFight;

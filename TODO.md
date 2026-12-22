@@ -35,7 +35,7 @@ barter, containers, drop and pick up, scripts' `AddItem`/`RemoveItem`, and equip
 per distinct data, as the game; and save/reset of it. It touches `73_wg_scripts.js`, the fight, menus and services.
 
 **Menus (P4):** Menu Mode with the inventory, stats and magic windows is in (`95_wg_play_menus.js`). The readied spell is kept on the player (`A.readyMagic`, which casting takes). The look and layout are the game's (`95_wg_play_look.js`, `cs-ghidra/r58_menus.md`; tried on made-up records with the install's font and a few of its pictures, not yet in the app). Left: the map as the game draws it (a rendered local map, only explored cells, notes and markers; ours shows the cell tiles and, indoors, the placed things), level progress; pinning a window (the game's dock button); in the inventory: the character's picture, quantity prompt on drop, item condition after wear, using a potion, book or ingredient.
-**Rest and wait (P5):** in (`95_wg_play_rest.js`). Left: a run on the real install; standing on lava (the script of what is underfoot is named `lava`), containers' respawn and enchanted items' recharge over the hours (`cs-ghidra/r58_open.md` 12-14).
+**Rest and wait (P5):** in (`95_wg_play_rest.js`). Left: a run on the real install; containers' respawn and enchanted items' recharge over the hours (`cs-ghidra/r58_open.md` 12-14).
 **Character creation:** in (`95_wg_play_chargen.js`). Left: a run on the real install from the ship to the census office door (only the scripts' parsing, `CharGen` and `RaceCheck` were run outside the app); the birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; the start spells are tried in the records' id order, not the file's (matters only past `iAutoPCSpellMax`).
 
 ## The Editor beside the Construction Set
@@ -85,7 +85,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
-  - Left unnamed (`r57_names.md`): 156 of the CS's own functions, and the libraries in both programs.
+  - Left unnamed (`r57_names.md`): the libraries in both programs. Every CS function below 0x573000 has a name, some by behavior only.
 
 ## Security
 

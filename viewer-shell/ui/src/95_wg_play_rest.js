@@ -50,6 +50,15 @@ const WgPlayRest={
     if(typeof WgWalk==='object' && WgWalk.levitating && WgWalk.levitating()) return true;
     return !!(R && R.walk && R.walkSt && R.walkSt.ground===false && !this.wet());
   },
+  /** The reference under the player's feet has the script named `lava`, the whole name, case ignored: only the Rest key
+   *  asks (0x41aca8, cs-ghidra/r58_open.md 12). Read off the drawn mesh, from the head down to a step below the feet. */
+  onLava(){
+    const R=typeof App==='object' && App.R, S=this.S(); if(!R || !R._eye || !R.pickRay || !S || !S.inst) return false;
+    const w=typeof WALK==='object'? WALK : {}, h=R.pickRay(R._eye(), [0, 0, -1]);
+    if(!h || !h.obj || !(h.t<=(w.eye||124)+(w.step||34))) return false;
+    const it=S.inst.get(h.obj.refKey);
+    return !!it && String(it.script||'').toLowerCase()==='lava';
+  },
   /** Whether an actor keeps the player from resting (0x564fa0): in the scene, alive, not under water, and its fight
    *  weight toward the player 100 or more. */
   enemy(B){
@@ -79,7 +88,7 @@ const WgPlayRest={
   key(){
     if(!this.free() || (typeof WgScripts==='object' && WgScripts.controlsOff)) return false;
     const no=[];
-    if(this.airborne() || this.wet()) no.push(this.word('sNotifyMessage1', 'You cannot rest while in the air or in water.'));
+    if(this.airborne() || this.wet() || this.onLava()) no.push(this.word('sNotifyMessage1', 'You cannot rest while in the air or in water.'));
     if(this.enemiesNear()) no.push(this.word('sNotifyMessage2', 'You cannot rest with enemies nearby.'));
     if(no.length){ this.say(no.join(' ')); return true; }
     return this.open(!(this.noSleep() || this.werewolf()));
@@ -280,6 +289,6 @@ const WgPlayRest={
   wake(){ if(this.run && this.run.sleeping) this.stop(); },
   /** Play left: nothing goes on passing. */
   end(){ this.stop(); const M=this.M(); if(M && M.undialog) M.undialog('MenuRestWait'); },
-  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; containers do not respawn, standing on lava is not tested, and the Vampire\'s day sleep is as anyone\'s.'],
+  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; containers do not respawn, and the Vampire\'s day sleep is as anyone\'s.'],
 };
 if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayRest.FIDELITY);
