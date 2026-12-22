@@ -1,0 +1,242 @@
+/* Play's player in a fight (src/95_wg_play_fight.js; PLAY_PLAN.md P3): the player's blow gives the numbers an NPC's gives
+   with the sheets swapped, the critical strike on one unaware, the difficulty, the target under the view, draw, the
+   swing from press to release, a shot, and death. Seeded rolls. */
+'use strict';
+const { page } = require('./harness');
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+const UI = path.join(__dirname, '..', '..');
+const src = f => fs.readFileSync(path.join(UI, 'src', f), 'utf8').replace(/^const (\w+)=/mg, 'var $1=');
+
+module.exports = async (t) => {
+  const ref = (id, key, pos) => ({ id, key, pos, rot: [0, 0, Math.PI], scale: 1 });
+  const cells = [{ kind: 'ext', gx: 0, gy: 0, name: '', refs: [ref('duelist_a', 'a1', [0, -500, 0]), ref('duelist_b', 'b1', [0, 100, 0])] }];
+  const look = [0, 1, 0];
+  const ctx = {
+    console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite,
+    performance: { now: () => 0 }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: f => f(), clearTimeout() {},
+    localStorage: { _v: {}, getItem(k) { return this._v[k] || null; }, setItem(k, v) { this._v[k] = String(v); } }, document: { activeElement: null },
+    $: () => null, escHtml: s => String(s), schedulePreview() {}, toast() {},
+    App: { _scene: { origin: [0, 0], cells }, R: { _uvSecs: 5, groundZ: () => 0, cam: { tx: 0, ty: 0, tz: 116, dist: 0, el: 0, az: 0 }, pickables: [], cameraLook: () => look.slice() } },
+    WgSound: { place: { on: false } },
+    Engine: { async bytes() { throw new Error('none'); }, async call() { return {}; } },
+    WgPlay: { on: true, session: { form: {} }, say() {}, FIDELITY: [], stealth(base) { return ctx.WgPlayFight.stealthTerms(ctx.WgScripts.actors.get('player'), Object.assign({}, base, { sneaking: false })); } },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(['38_wg_cellkey.js', '73_wg_scripts.js', '77_wg_ai.js', '92_wg_combat.js', '95_wg_play_fight.js'].map(src).join('\n'), ctx);
+  const S = ctx.WgScripts, C = ctx.WgCombat, F = ctx.WgPlayFight;
+  S.say = () => {}; S.drawState = () => {}; S.los = () => true;
+  let died = 0; F.died = () => { died++; };
+  let rolls = []; C.rng = () => (rolls.length ? rolls.shift() : 0.5);
+  t.ok(ctx.WgPlay.FIDELITY.length === 4, 'the fight adds its lines to the Fidelity card');
+
+  const skills = (o) => { const s = new Array(27).fill(30); for (const [k, v] of Object.entries(o)) s[+k] = v; return s; };
+  const attrs = (str, agi, end, luck) => [str, 40, 40, agi, 50, end, 40, luck];
+  const got = S.readScene({
+    actors: [['duelist_a', 'NPC_', 1], ['duelist_b', 'NPC_', 1]],
+    actor_stats: [[0, 100], [0, 50], [0, 200], [1, 100], [1, 50], [1, 200]],
+    actor_fight: [[0, 0, 0, 0, ...attrs(60, 50, 50, 40), 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, ...attrs(40, 60, 50, 40), 0, 0, 0, 0, 0, 0]],
+    actor_skills: [[0, ...skills({ 5: 60 })], [1, ...skills({ 5: 55 })]],
+    actor_gear: [[0, 'iron longsword', 0, 0], [1, '', 0, 0]],
+    weapons: [['iron longsword', 1, 2, 12, 3, 10, 1, 8, 1.35, 1, 20, 400]],
+  });
+  for (const [id, d] of Object.entries(got.actors)) S.actorDefs.set(id, d);
+  for (const [id, w] of Object.entries(got.weapons)) S.weapons.set(id, w);
+  const A = S.actorOf({ key: 'a1', id: 'duelist_a', ref: cells[0].refs[0] }, true);
+  const B = S.actorOf({ key: 'b1', id: 'duelist_b', ref: cells[0].refs[1] }, true);
+
+  // The player with duelist_a's numbers.
+  const P = S.actorOf({ player: true }, true);
+  P.attr = attrs(60, 50, 50, 40); P.max = [100, 50, 200]; P.hp = 100; P.fp = 200;
+  F.spawned(P, { skills: { athletics: 30, sneak: 30, acrobatics: 30 } });
+  P.pcSkills[5] = 60;
+  P.items = new Map([['iron longsword', 1]]); P.equipped = new Set(['iron longsword']);
+  F.sheet(S, P); F.gear(S, P);
+  t.ok(P.fight.gear.weapon === 'iron longsword' && C.skill(P) === 60 && C.attr(P, 0) === 60 && C.strengthNow(P) === 60, 'the player\'s sheet, skills and weapon');
+
+  // ---- one damage function: player against B is A against B, and B against the player is B against A.
+  const sw = () => ({ lo: 2, hi: 12, type: 'chop', s: 0.7 });
+  const J = JSON.stringify;
+  t.ok(J(C.damage(P, B, sw(), 0.7)) === J(C.damage(A, B, sw(), 0.7)) && C.hitChance(P, B) === C.hitChance(A, B) && C.hitChance(B, P) === C.hitChance(B, A), 'the same numbers as an NPC with the same stats');
+  t.ok(J(C.damage(B, P, sw(), 1)) === J(C.damage(B, A, sw(), 1)) && C.swingCost(P) === C.swingCost(A), 'and taking a blow');
+  t.ok(F.scaled(A, B, 10) === 10 && F.scaled(P, B, 10) === 10, 'no difficulty between NPCs, none at 0');
+
+  // ---- the difficulty (0x557cf0): fDifficultyMult 5.
+  F.setDifficulty(100);
+  t.ok(F.scaled(B, P, 10) === 60 && Math.abs(F.scaled(P, B, 10) - 8) < 1e-9 && F.scaled(A, B, 10) === 10, 'hardest: taken x6, dealt x0.8');
+  F.setDifficulty(-100);
+  t.ok(Math.abs(F.scaled(B, P, 10) - 8) < 1e-9 && F.scaled(P, B, 10) === 60, 'easiest: taken x0.8, dealt x6');
+  F.setDifficulty(500); t.ok(F.difficulty() === 100, 'the slider\'s range');
+  F.setDifficulty(0);
+
+  // ---- the critical strike: x4 before armor, and only the player's.
+  const crit = C.damage(P, B, Object.assign(sw(), { crit: true }), 0.7);
+  t.ok(Math.abs(crit.raw - 4 * C.damage(P, B, sw(), 0.7).raw) < 1e-9, 'fCombatCriticalStrikeMult 4');
+
+  // ---- paralysis (r52_misc.md 1b): no double damage, and a fist goes to health.
+  B._ss = []; B._ss[22] = 1;
+  t.ok(C.damage(P, B, sw(), 0.7).raw === C.damage(P, A, sw(), 0.7).raw, 'a paralyzed target takes a blade\'s own damage');
+  const punch = C.damage(P, B, { lo: 10, hi: 10, fist: true }, 1);
+  t.ok(punch.fatigue === 0 && punch.health > 0 && Math.abs(punch.health - punch.raw * 0.1) < 1e-9, 'and a fist on its health: ' + J(punch));
+  delete B._ss;
+
+  // ---- the target under the view: B ahead at 100, A behind at 500.
+  t.ok(F.aimed(S, P, C.reach(P)) === B, 'the one ahead');
+  look[0] = 0; look[1] = -1;
+  t.ok(F.aimed(S, P, C.reach(P)) === null, 'behind: out of reach the other way');
+  look[1] = 0; look[0] = 1;
+  t.ok(F.aimed(S, P, C.reach(P)) === null, '90 degrees off: past fCombatAngleXY 60');
+  look[0] = 0; look[1] = 0; look[2] = 1; t.ok(F.aimed(S, P, C.reach(P)) === null, 'looking straight up');
+  look[1] = 1; look[2] = 0;
+
+  // ---- unaware: no alert, not noticing (the player sneaks behind it: B faces away, +y).
+  S.moved.set('b1', { pos: [0, 100, 0], rot: [0, 0, 0] });
+  ctx.App.R.walk = true; ctx.App.R._sneaking = true; P.pcSkills[19] = 100;
+  rolls = [0.0]; t.ok(F.unaware(S, B) === true, 'sneaking behind, a low roll: unnoticed');
+  ctx.App.R._sneaking = false;
+  rolls = [0.99]; t.ok(F.unaware(S, B) === false, 'walking up: noticed');
+  S.los = () => false; t.ok(F.unaware(S, B) === true, 'no line of sight: unnoticed'); S.los = () => true;
+  S.alertSet(B.t, 0); t.ok(F.unaware(S, B) === false, 'alerted'); if (S._alert) S._alert.clear();
+
+  // ---- draw, then press and release: the direction from the movement, the strength from the time held.
+  t.ok(F.press() === false, 'nothing drawn: Use is left to the Preview');
+  F.toggle(); for (let i = 0; i < 6; i++) F.frame(S, P, 0.1);
+  t.ok(P._cb.drawn === true && !P._cb.draw, 'drawn after the draw');
+  F.held.add('forward'); t.ok(F.press() === true && P._cb.swing.type === 'thrust' && P._cb.swing.hi === 8, 'forward: thrust'); P._cb.swing = null; F.held.clear();
+  F.held.add('left'); F.press(); t.ok(P._cb.swing.type === 'slash', 'a side: slash'); P._cb.swing = null; F.held.clear();
+  F.press(); t.ok(P._cb.swing.type === 'chop', 'else chop');
+  const hp0 = B.hp, fp0 = P.fp;
+  P._cb.swing.t = 0.175;   // half the wind-up
+  rolls = [0.0, 0.99, 0.99]; F.release();
+  t.ok(Math.abs(P._cb.swing.s - 0.175 * P._cb.swing.rate / 0.35) < 1e-9 && P._cb.swing.lands === true && P._cb.swing.target === B, 'the strength, the hit, the target: ' + P._cb.swing.s);
+  const s = P._cb.swing.s;
+  for (let i = 0; i < 12; i++) F.swingStep(S, P, 0.1), P._cb.swing || (i = 99);
+  const want = C.damage(P, B, { lo: 2, hi: 12, type: 'chop' }, s);
+  t.ok(Math.abs((hp0 - B.hp) - Math.round(want.health * 10) / 10) < 1e-9, 'B took the blow: ' + [hp0 - B.hp, want.health]);
+  t.ok(P.fp < fp0 && !P._cb.swing, 'the swing cost fatigue and ended');
+  t.ok(S.alertOf(B.t) != null, 'the assault alerts it');
+
+  // A swing at nothing costs fatigue too.
+  look[1] = -1; const fp1 = P.fp; F.press(); F.release(); for (let i = 0; i < 12 && P._cb.swing; i++) F.swingStep(S, P, 0.1);
+  t.ok(P.fp < fp1, 'a swing in the air'); look[1] = 1;
+
+  // ---- what the player carries: the armor rated by its own skill (rating x skill / 30), bare slots by Unarmored.
+  F.take(S, P, { item_rules: [[30, 0.0065]], item_defs: [['iron cuirass', 30, 1, 3, 10, 400], ['short bow', 8, -1, -1, 0, 0]], weapons: [['short bow', 9, 1, 10, 1, 10, 1, 10, 1, 1, 8, 200], ['iron arrow', 12, 1, 3, 1, 3, 1, 3, 1, 1, 0.1, 0]] });
+  P.pcSkills[3] = 60; P.items.set('iron cuirass', 1); P.items.set('short bow', 1); P.items.set('iron arrow', 2);
+  P.equipped = new Set(['iron cuirass', 'short bow', 'iron arrow']); F.gear(S, P);
+  const bare = 30 * 30 * 0.0065;
+  t.ok(Math.abs(P.fight.gear.ar - (0.3 * 20 + 0.7 * bare)) < 1e-9 && P.fight.armor.length === 1 && P.fight.gear.weapon === 'short bow' && P.fight.gear.ammo === 'iron arrow' && P.fight.gear.ammoCount === 2,
+    'armor rating, bow and arrows: ' + J(P.fight.gear));
+  P._cb.drawn = true;
+  F.press(); t.ok(P._cb.swing.type === 'shoot', 'a bow shoots'); P._cb.swing.t = 1; F.release();
+  for (let i = 0; i < 12 && P._cb.swing; i++) F.swingStep(S, P, 0.1);
+  t.ok(C.arrows.length === 1 && C.arrows[0].shooter === P && C.arrows[0].v[1] > 0 && P.items.get('iron arrow') === 1, 'an arrow flies where the view looks, one fewer carried');
+  C.arrows.length = 0;
+
+  // ---- magic: learned from the program's tables, readied, picked, cast on self and along the view.
+  F.take(S, P, {
+    spells: [['mend', 0, 10, 0], ['spark', 0, 8, 0], ['gift', 5, 0, 0]],
+    spell_all: [['mend', 75, -1, 0, 0, 0, 20, 20, -1], ['spark', 15, -1, 2, 0, 0, 7, 7, -1], ['gift', 75, -1, 0, 0, 0, 1, 1, -1]],
+    mgef_info: [[75, 5, 0, 5, 1], [15, 2, 0x10, 7, 1]],
+  });
+  ctx.WgPlay.session.form.spells = 'Mend, spark, gift, no such';
+  t.ok(J(F.spells(S, P)) === J(['mend', 'spark', 'gift']), 'the spells it has and the load order knows: ' + J(F.spells(S, P)));
+  P.fp = 200; P.mp = 50; P.hp = 40; P.pcSkills[15] = 100; P.pcSkills[10] = 100;
+  t.ok(F.toggleMagic() && P._cb.magic && !P._cb.drawn && P._cb.spell === 'mend', 'Ready Magic puts the weapon away');
+  const finish = () => { for (let i = 0; i < 12 && P._cb.cast; i++) F.castStep(S, P, 0.1); };
+  rolls = [0.0];
+  t.ok(F.press() && P.mp === 40 && P._cb.cast, 'Use casts: the magicka paid');
+  finish();
+  t.ok(P.hp === 60 && !P._cb.cast, 'the heal lands on itself: ' + P.hp);
+  P.mp = 3; F.press(); t.ok(P.mp === 3 && !P._cb.cast, 'not enough magicka: nothing paid');
+  P.mp = 50; P.hp = 40; rolls = [0.999]; P.pcSkills[15] = 5; F.press(); finish();
+  t.ok(P.mp === 40 && P.hp === 40, 'a failed cast costs its magicka and does nothing');
+  P.pcSkills[15] = 100;
+  t.ok(F.pick(2) && P._cb.spell === 'gift', 'the third spell');
+  rolls = [0.5]; F.press(); finish();
+  t.ok(P.mp === 40 && P.hp === 41, 'a power costs no magicka');
+  F.press(); t.ok(!P._cb.cast, 'and is once a day');
+  F.pick(1);
+  let bolt = null; S.launchBolt = (caster, named, k) => { bolt = { named, k }; };
+  S.spellBolts.set('spark', { effect: 15, speed: 1000, rgb: [1, 1, 1], model: '' });
+  rolls = [0.0]; F.press(); finish();
+  t.ok(bolt && bolt.k === 'spark' && bolt.named.base.pos[1] > 1000, 'a Target spell\'s bolt flies where the view looks');
+  t.ok(F.toggleMagic() && !P._cb.magic, 'and put away');
+  t.ok(F.selectSpell(P, { kind: 'spell', id: 'mend' }) && P._cb.spell === 'mend' && !F.selectSpell(P, { kind: 'item', id: 'ring' }), 'the magic window\'s choice');
+  ctx.WgMenus = { holds: () => true };
+  t.ok(F.toggleMagic() === false && F.press() === false, 'nothing is done behind a menu');
+  delete ctx.WgMenus;
+
+  // ---- whose a thing is, and a plugin's lock (0x52c010, 0x4de380).
+  P.factions = new Map([['guild', 1]]);
+  t.ok(F.owned(P, { owner: 'fargoth' }) === 'npc' && F.owned(P, { owner: 'player' }) === '' && F.owned(P, {}) === '', 'another\'s, and the player\'s own');
+  t.ok(F.owned(P, { faction: 'Guild', rank: 2 }) === 'faction' && F.owned(P, { faction: 'guild', rank: 1 }) === '' && F.owned(P, { faction: 'other' }) === 'faction', 'a faction\'s: joined and of the rank');
+  S.state.globals.set('rented', { v: 1, kind: 's' });
+  t.ok(F.owned(P, { owner: 'fargoth', ownerGlobal: 'rented' }) === '', 'the owner\'s global set: free to take');
+  F._ref.set('d1', { lock: 30, key: 'door key', keyFound: true, trap: 'spark' });
+  F._ref.set('d2', { lock: 0 }); F._ref.set('d3', { keyFound: true });
+  F.seed('d1'); F.seed('d2'); F.seed('d3');
+  t.ok(S.locks.get('d1') === 30 && S.locks.get('d2') === 0 && S.locks.get('d3') === 1 && F._noPick.has('d3'), 'a record\'s lock, its size, a key-only lock');
+
+  // ---- the door's order: rattles while locked; the key unlocks and disarms; else the trap fires.
+  const sounds = []; S.sound = id => { sounds.push(id); };
+  const door = { id: 'a door', refKey: 'd1', door: {} };
+  t.ok(F.blocked(S, P, door, 'd1') === true && sounds.pop() === 'LockedDoor', 'locked, no key');
+  P.items.set('door key', 1);
+  t.ok(F.blocked(S, P, door, 'd1') === false && S.locks.get('d1') === 0 && sounds.pop() === 'Disarm Trap' && !F.trapOf('d1'), 'the key unlocks and the trap goes');
+  F._noTrap.clear(); P.items.delete('door key');
+  t.ok(F.blocked(S, P, door, 'd1') === true && sounds.pop() === 'Open Lock Fail' && !F.trapOf('d1'), 'an unlocked, trapped door fires and stays shut');
+
+  // ---- lockpick and probe (0x4eb160), a use off each; another's: trespass.
+  const crimes = []; S.commitCrime = type => { crimes.push(type); return []; };
+  ctx.WgMenus = { holds: () => false, D: { gmst: {} }, rec: (tb, id) => ({ pick: { t: 'LOCK', quality: 1, health: 2 }, probe: { t: 'PROB', quality: 1, health: 5 } })[id] };
+  P.pcSkills[18] = 80; P.attr[3] = 50; P.attr[7] = 40; P.fp = 200;
+  P.items.set('pick', 1); P.equipped.add('pick');
+  F._ref.set('c1', { lock: 5, owner: 'fargoth' });
+  rolls = [0.99];
+  await F.useTool({ id: 'chest', refKey: 'c1' });
+  t.ok(S.locks.get('c1') === 5 && J(crimes) === '["Trespass"]', 'a failed pick on another\'s is trespass');
+  rolls = [0.0];
+  await F.useTool({ id: 'chest', refKey: 'c1' });
+  t.ok(S.locks.get('c1') === 0 && !P.items.has('pick') && !F.tool(P), 'picked, and the pick is used up');
+  P.items.set('probe', 1); P.equipped.add('probe');
+  F._ref.set('c2', { trap: 'spark' }); rolls = [0.0];
+  await F.useTool({ id: 'chest', refKey: 'c2' });
+  t.ok(!F.trapOf('c2') && crimes.length === 2, 'the probe disarms; no one\'s: no crime');
+  delete ctx.WgMenus;
+
+  // ---- skill gain and the level (r52_rest_level.md 4 and 5).
+  const recs = { skills: { 5: { attr: 0, spec: 0, use: [1] }, 26: { attr: 4, spec: 2, use: [1] } } };
+  ctx.WgMenus = { holds: () => false, D: { gmst: {} }, SKILL_IDS: [], ATTR_NAMES: [], rec: (tb, id) => (recs[tb] || {})[id], classOf: () => ({ spec: 0, major: [5], minor: [26] }) };
+  F.spawned(P, null); F.sheet(S, P);
+  t.ok(F.requirement(P, 5) === 31 * 0.75 * 0.8 && F.requirement(P, 26) === 31 && F.requirement(P, 8) === 31 * 1.25, 'the experience each takes');
+  t.ok(!F.skillUse(5, 17.9) && F.skillUse(5, 1) && P.pcSkills[5] === 31 && P.skillXp[5] === 0, 'one point at the whole requirement, nothing carried');
+  t.ok(P.levelProgress === 1 && P.attrCount[0] === 1 && P.specCount[0] === 1, 'a major skill counts toward the level');
+  F.skillUse(8, 100);
+  t.ok(P.levelProgress === 1, 'a misc skill does not');
+  P.pcSkills[26] = 100; t.ok(!F.skillUse(26, 1000) && P.pcSkills[26] === 100, 'none past 100');
+  P.attrCount = [10, 0, 5, 0, 0, 0, 0, 0]; P.attr = [60, 40, 40, 40, 96, 50, 40, 40]; P.levelProgress = 12; P.level = 1; P.max = [50, 80, 200]; P.hp = 50; P.mp = 80; P.fp = 200;
+  t.ok(F.levelDue(P) && F.bonus(P, 0) === 5 && F.bonus(P, 2) === 3 && F.bonus(P, 1) === 1, 'the gains by the counters');
+  P.attrCount[4] = 10; P.attrCount[3] = 10; P.attr[3] = 96;
+  t.ok(F.bonus(P, 4) === 4 && F.bonus(P, 3) === 1, 'at the cap: Speed keeps the gain capped, Agility gives 1');
+  t.ok(!F.levelUp([0, 2]) && F.levelUp([0, 2, 5]) && P.level === 2 && J(P.attr.slice(0, 6)) === J([65, 40, 43, 96, 96, 51]), 'three picks: ' + J(P.attr));
+  t.ok(P.levelProgress === 2 && P.attrCount.every(c => c === 0) && Math.abs(P.max[0] - 55.1) < 1e-9 && P.max[2] === 209 && Math.abs(P.hp - 55.1) < 1e-9, 'progress less 10, health by Endurance: ' + J(P.max));
+  F._hp = null; delete ctx.WgMenus;
+
+  // ---- death.
+  P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);
+  t.ok(P.dead && died === 1 && F.stuck(), 'dead: the panel, and the body stands still');
+  t.ok(F.press() === false && F.toggle() === false, 'the dead do nothing');
+
+  // ---- the start form's rows and the death panel, in a page.
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play.js', 'src/95_wg_play_fight.js'], html: '<div id="brand"><i>Cell Preview</i></div><div id="vpwrap"></div>' });
+  w.WgPlay.session = { form: { gear: 'iron dagger' } };
+  w.WgPlay.card();
+  t.ok(d.querySelector('#plDifficulty') && d.querySelector('#plGear').value === 'iron dagger' && w.WgPlay.readForm(w.WgPlay._card).gear === 'iron dagger', 'the form has the difficulty and what to equip');
+  w.WgPlayFight.died({ dead: true });
+  t.ok(d.querySelector('#wgPlayDead #plAgain') && d.querySelector('#wgPlayDead #plLoad'), 'the death panel: reload from the start, or a save');
+  w.WgPlayFight.spawned({}, null);
+  t.ok(!d.querySelector('#wgPlayDead'), 'a new character: the panel goes');
+};

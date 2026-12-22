@@ -130,7 +130,21 @@ module.exports = async (t) => {
   t.ok(vx0 > 200 && body.walkSt.ground, 'running before the jump: ' + vx0);
   run(1, { W: true, J: true });
   t.ok(near(body.walkSt.vz, top * Math.SQRT1_2 - W.GRAVITY * dt), 'moving jump: 0.707 up ' + body.walkSt.vz);
-  t.ok(body.fly.vel[0] > vx0 + top * Math.SQRT1_2 - 5 && Math.abs(body.fly.vel[1]) < 1e-6, 'and 0.707 forward, along +x: ' + vx0 + ' -> ' + body.fly.vel[0]);
+  t.ok(near(body.walkSt.mom[0], top * Math.SQRT1_2) && Math.abs(body.walkSt.mom[1]) < 1e-6, 'and 0.707 forward, along +x, kept as the momentum: ' + body.walkSt.mom[0]);
+
+  // In the air (r53_review.md): the jump's forward part is kept; the keys add their own move at the air's share, at once.
+  const air = W.speeds(), mom = body.walkSt.mom[0];
+  run(1, { W: true });
+  t.ok(near(body.fly.vel[0], mom + air.run * air.air), 'in the air, W held: momentum plus the air move: ' + body.fly.vel[0]);
+  run(1, {});
+  t.ok(near(body.fly.vel[0], mom), 'keys up: the momentum alone, not braked: ' + body.fly.vel[0]);
+  run(1, { S: true });
+  t.ok(near(body.fly.vel[0], mom - air.run * air.air), 'S takes its own move off, and no more: ' + body.fly.vel[0]);
+  run(400, {});
+  t.ok(body.walkSt.ground && body.walkSt.mom === null, 'landing drops the momentum');
+  body.walkSt.ground = false;
+  run(1, {});
+  t.ok(body.fly.vel[0] === 0 && body.fly.vel[1] === 0, 'off an edge with no key: straight down');
 
   // r28 3: the game clamps the fall speed at -4005.5 (settings +0x18). High above the floor, falling fast.
   body.cam.tz = 100000; body.walkSt.ground = false; body.walkSt.vz = -4000;

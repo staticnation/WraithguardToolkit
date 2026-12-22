@@ -16,7 +16,7 @@ module.exports = async (t) => {
   w.eval(`var App={_scene:{origin:[0,0], centre:{kind:'int', name:'Seyda Neen, Census and Excise Office'}, cells:[{kind:'int', name:'Seyda Neen, Census and Excise Office', refs:[
       {id:'fargoth', key:'f1', pos:[100,0,0], rot:[0,0,0], scale:1}, {id:'guard1', key:'g1', pos:[50,0,0], rot:[0,0,0], scale:1},
       {id:'PrisonMarker', key:'pm', pos:[400,0,0], rot:[0,0,0], scale:1, door:{cell:'Seyda Neen, Prison', pos:[1,2,3], rot:[0,0,0]}}]}]},
-    R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}}};`);
+    R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}, fly:{keys:{W:true}}}};`);
   w.eval(src('73_wg_scripts.js'));
   w.eval(src('95_wg_play_talk.js'));
   const S = w.WgScripts, T = w.WgTalk, J = JSON.stringify;
@@ -41,6 +41,8 @@ module.exports = async (t) => {
     script: 'Journal "MS_Test" 10\nAddTopic "Secret Place"' }));
   const ok = await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
   t.ok(ok && T.open && S.menuOpen() && T.holds(), 'the window is up: MenuMode, the world held');
+  t.ok(!w.App.R.fly.keys.W, 'a held walking key is let go: its release is not seen while the window is up');
+  t.ok(asked.length === 2, 'the greeting\'s result ran, so the topic list is asked again: ' + asked.length);
   const req = asked[0][1];
   t.ok(req.speaker === 'fargoth' && req.topic === '' && req.cell === 'Seyda Neen, Census and Excise Office' && req.state.pcSex === 'Male' && req.state.pcLevel === 3, 'the greeting asked with the cell and the player: ' + J(req).slice(0, 200));
   t.ok(req.state.game.values.pchealthpercent === 50 && req.state.game.values.pcpersonality === 65 && req.state.game.gold === 120 && req.state.game.personality === 65 && req.state.game.values.talkedtopc === 0, 'the game\'s answers: ' + J(req.state.game).slice(0, 200));
@@ -55,9 +57,9 @@ module.exports = async (t) => {
   t.ok(J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)) === '["apple","Écho","Edge","Zebra"]', 'case ignored, accents beside their letter: ' + J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)));
 
   // ---- a topic with Choice: topics are ignored while choices are up; a choice asks the same topic again.
-  answers.push(ans({ topic: 'latest rumors', id: 'r1', text: 'Want to hear it?', segments: seg('Want to hear it?'), script: 'Choice "Yes" 1 "No" 2' }));
+  answers.push(ans({ topic: 'latest rumors', id: 'r1', text: 'Want to hear it?', segments: seg('Want to hear it?'), script: 'Choice "Yes" 1\nChoice "No" 2' }));
   await T.topic('latest rumors');
-  t.ok(J(T.choices.map(c => c.label)) === '["Yes","No"]' && T.choiceTopic === 'latest rumors', 'the choices are up for their topic');
+  t.ok(J(T.choices.map(c => c.label)) === '["Yes","No"]' && T.choiceTopic === 'latest rumors', 'the choices are up for their topic, a second Choice under the first');
   const n0 = asked.length;
   await T.topic('Secret Place');
   t.ok(asked.length === n0, 'a topic click while choices are up is ignored');
@@ -74,10 +76,17 @@ module.exports = async (t) => {
 
   // ---- the arrest: the guard's greeting, Jail, the sentence once the window is closed.
   S.state.pcBounty = 250;
+  S.state.globals.set('gamehour', { name: 'GameHour', kind: 'f', v: 3 });
+  S.state.globals.set('dayspassed', { name: 'DaysPassed', kind: 's', v: 7 });
+  S.state.globals.set('crimegolddiscount', { name: 'CrimeGoldDiscount', kind: 's', v: 0 });
+  P.hp = 1; P.fp = 0;
   const G = S.actorOf({ key: 'g1', id: 'guard1' }, true); G._arrest = true;
-  answers.push(ans({ topic: 'Greeting 1', id: 'ga', text: 'Stop right there!', segments: seg('Stop right there!'), script: 'Choice "Pay" 1 "Jail" 2' }, { speaker: { id: 'guard1', name: 'Guard' } }));
+  answers.push(ans({ topic: 'Greeting 1', id: 'ga', text: 'Stop right there!', segments: seg('Stop right there!'), script: 'Choice "Pay" 1 "Jail" 2' }, { speaker: { id: 'guard1', name: 'Guard' }, globals: { pchascrimegold: 0, crimegolddiscount: 125.5 } }));
   await T.talkTo({ key: 'g1', id: 'guard1' }, { arrest: true });
-  t.ok(T.open && asked[asked.length - 1][1].state.game.bounty === 250, 'the guard greets; the bounty goes with the question');
+  const gq = asked.filter(q => q[1].speaker === 'guard1')[0][1];
+  t.ok(T.open && gq.state.game.bounty === 250, 'the guard greets; the bounty goes with the question');
+  t.ok(gq.state.globals.gamehour === 12, 'GameHour is the clock, not the record\'s start value: ' + gq.state.globals.gamehour);
+  t.ok(S.state.globals.get('crimegolddiscount').v === 125 && S.state.globals.get('pchascrimegold').v === 0, 'the fine\'s globals are set for the result scripts');
   answers.push(ans({ topic: 'Greeting 1', id: 'gj', text: '', segments: [], script: 'GoToJail' }, { speaker: { id: 'guard1', name: 'Guard' } }));
   await T.choose(2);
   t.ok(S.bounty() === 0 && !G._arrest && T._jail === 250, 'GoToJail: bounty 0, the arrest over, the sentence waiting for the window to close');
@@ -86,6 +95,7 @@ module.exports = async (t) => {
   await new Promise(r => setTimeout(r, 5));
   t.ok(doors.length === 1 && doors[0].cell === 'Seyda Neen, Prison', 'to the nearest prison marker\'s door: ' + J(doors));
   t.ok(S.state.day === day0 + 2, 'two days pass (250 / 100): ' + day0 + ' -> ' + S.state.day);
+  t.ok(S.state.globals.get('dayspassed').v === 9 && P.hp === 80 && P.fp === 200 && P.mp === 50, 'DaysPassed counts them and the player wakes restored: ' + J([S.state.globals.get('dayspassed').v, P.hp, P.fp]));
   const msg = d.getElementById('wgTalkMsg');
   t.ok(msg && !msg.hidden && /You spent 2 days in prison\./.test(msg.textContent) && T.holds(), 'the message, the world held until OK: ' + (msg && msg.textContent));
   msg.querySelector('#wgTalkOk').onclick();
@@ -112,6 +122,24 @@ module.exports = async (t) => {
   t.ok(await T.voiceLine(F, 'hello') === null, 'no line from one too tired');
   F.fp = 100;
   t.ok(T.odds('iVoiceHitOdds', () => 0) === false && T.odds('nothing') === false, 'odds of 0 never speak');
+
+  // ---- PlayBink in a result: the video plays, then the statements after it run (not an error, nothing lost).
+  let ended; const played = [];
+  w.WgVideo = { play: (file, opt) => { played.push([file, opt.esc]); return new Promise(done => { ended = done; }); } };
+  const who = { id: 'fargoth', t: F.t }, logged = S.log.length;
+  who.inst = { locals: new Map([['seen', { kind: 'short', v: 0 }]]) };
+  T.runResult('set seen to 1\nif ( seen == 1 )\nPlayBink "mw_cavern.bik" 1\nset seen to 2\nendif\nset seen to ( seen + 10 )', who, 'bink');
+  t.ok(J(played) === '[["mw_cavern.bik",true]]' && who.inst.locals.get('seen').v === 1, 'the result waits in its video: ' + J([played, who.inst.locals.get('seen').v]));
+  t.ok(!S.log.slice(logged).some(x => x.kind === 'error'), 'PlayBink is not a script error: ' + J(S.log.slice(logged)));
+  ended('ended');
+  await new Promise(r => setTimeout(r, 5));
+  t.ok(who.inst.locals.get('seen').v === 12, 'and goes on from the next statement: ' + who.inst.locals.get('seen').v);
+  who.inst.locals.get('seen').v = 0;
+  T.runResult('PlayBink "mw_cavern.bik" 0\nset seen to 5', who, 'bink2');
+  ended('stopped');
+  await new Promise(r => setTimeout(r, 5));
+  t.ok(who.inst.locals.get('seen').v === 0, 'a video stopped by leaving Play does not go on');
+  delete w.WgVideo;
 
   // ---- lip sync's level: the peak per 1152-sample frame, |peak| / 32768; a WAV 0.5; past the end -1.
   const ch2 = new Float32Array(2304); ch2[10] = -0.5; ch2[1500] = 0.25;

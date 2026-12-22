@@ -13,7 +13,7 @@
    - at the release (r38.md 3): still in reach and in front, the hit roll; a hit, the defender's block if it has a shield;
    - at the Hit key: the swing's fatigue, the damage (the attack's least + (most - least) x s, x (0.5 + Strength / 100) with a
      weapon - fDamageStrengthBase / Mult are the Code Patch's; a fist trunc(0.5 x Hand to Hand) to trunc(Hand to Hand), to
-     fatigue, not health, unless the target is down; x fCombatKODamageMult on a target that is down or paralyzed), the
+     fatigue, not health, unless the target is down or paralyzed; x fCombatKODamageMult on a target that is down or out), the
      armor (the total rating: d x d / (d + AR), at least d x fCombatArmorMinMult and 1; none for a creature), the health, then a knockdown
      (fKnockDownMult x Agility at most the damage before armor, and rand%100 at least iKnockDownOddsBase + Agility x
      iKnockDownOddsMult / 100) or else a stagger (Hit1 to Hit5); a death picks DeathKnockDown when down, else Death1-5 by
@@ -23,7 +23,8 @@
    follow-through's Stop by its strength), set on the actor's own links (18_cellpreview.js `WgAnimPool.set`); an actor the
    pool has not adopted fights by the same numbers, unanimated. The hit roll takes the effect slots (Attack Bonus, Sanctuary,
    Blind, Paralysis, Chameleon, Invisibility) and the armor rating the Shield slot (`hitChance`, `armorRating`; r10.md 3).
-   Not modeled: the critical strike on an unaware target and the difficulty (it scales only blows by or at the player). */
+   The critical strike on an unaware target and the difficulty are the player's: Play's fight (95_wg_play_fight.js) sets
+   `sw.crit` and `scaled`. */
 'use strict';
 
 const WgCombat={
@@ -39,7 +40,9 @@ const WgCombat={
       fAIMeleeArmorMult:1, fAIMeleeWeaponMult:2, fAIRangeMeleeWeaponMult:5, fEffectCostMult:0.5, fFatigueSpellBase:1,
       fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000,
       // r10.md 3: the hit roll's Chameleon and Invisibility terms.
-      fCombatInvisoMult:0.2},
+      fCombatInvisoMult:0.2,
+      // The player's critical strike on an unaware target (95_wg_play_fight.js).
+      fCombatCriticalStrikeMult:4},
   HEIGHT:128,           // an actor's height (the Preview has none per actor: the launch point and the aim take it)
   BODY:30,              // half an actor's width, as the reach test takes it off each body (the Preview has no size per actor)
   POTION_GAP:6,         // the Code Patch's fix 24: the gap between two potions (unit not read; seconds here)
@@ -157,10 +160,11 @@ const WgCombat={
    *  Sanctuary (slot 1)) + fatigue term x (0.2 Agility + 0.1 Luck), none when it cannot move (down, out, fatigue under 0,
    *  Paralysis (slot 22) 1 or more), and each of its Chameleon (11) and Invisibility (23) x fCombatInvisoMult, at most
    *  100 each. The slots are `resist`'s: constant effects, effects running, a script's Set / Mod. */
-  hitChance(A, D){
+  hitChance(A, D, unaware){
     const atk=this.resist(A, 0)+this.ft(A)*(this.skill(A)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7));
     const still=D.dead || D.down || D.out || (+D.fp||0)<0 || this.resist(D, 22)>=1;
-    const ev=still? 0 : Math.min(100, this.resist(D, 1))+this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
+    // `unaware`: the player's arrow at one who has not seen it (`MobileProjectile::onActorCollision` 0x573860).
+    const ev=still || unaware? 0 : Math.min(100, this.resist(D, 1))+this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
     // The Chameleon and Invisibility terms sit in the same block as the evasion: a target whose fatigue is under 0 has none
     // of the three (game_combatHitRoll 0x555290, r48_combat_stats.md 2); a knocked down or paralyzed one keeps them.
     const m=this.g('fCombatInvisoMult'), hid=(+D.fp||0)<0? 0 : Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
@@ -183,12 +187,14 @@ const WgCombat={
     if(w && !w.enchant) d*=1-this.resist(D, 12)/100;
     // The Code Patch's fix 40, when switched on: a fist's damage x Strength / 40 (the unpatched damage at 40, 2.5 x at 100).
     if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.strengthNow(A)/40;
+    // The critical strike on an unaware target, the player's only (`sw.crit`, 95_wg_play_fight.js).
+    if(sw.crit) d*=this.g('fCombatCriticalStrikeMult');
     const raw=d;
     const ko=D.down || D.out;
-    // x fCombatKODamageMult on a target knocked down or paralyzed (r10.md 3: Paralysis, effect slot 22, at 1 or more).
-    if(ko || this.resist(D, 22)>=1) d*=this.g('fCombatKODamageMult');
-    // The critical strike (x fCombatCriticalStrikeMult on an unaware target) is the player's only (r39.md 1): not here.
-    if(sw.fist && !ko) return {health:0, fatigue:d, raw};
+    // x fCombatKODamageMult on a target knocked down or out; not on a paralyzed one (r52_misc.md 1b).
+    if(ko) d*=this.g('fCombatKODamageMult');
+    // A fist goes to fatigue unless the target is down, out or paralyzed (effect slot 22 at 1 or more).
+    if(sw.fist && !ko && this.resist(D, 22)<1) return {health:0, fatigue:d, raw};
     if(sw.fist) d*=this.g('fHandtoHandHealthPer');
     // Armor: an NPC's (and the player's) total rating; a creature has none.
     const ar=this.armorRating(D), before=d;
@@ -198,6 +204,8 @@ const WgCombat={
     }
     return {health:d, fatigue:0, raw, absorbed:Math.max(0, before-d)};
   },
+  /** Physical damage after the difficulty (`applyHealthDamage` 0x557cf0): only Play's player has one. */
+  scaled(A, D, hp){ return typeof WgPlayFight==='object'? WgPlayFight.scaled(A, D, hp) : hp; },
   /** What a swing costs in fatigue (paid at its hit frame, hit or miss). */
   swingCost(A){
     const cap=this.capacity(A), w=this.weapon(A);
@@ -330,6 +338,7 @@ const WgCombat={
       D.fp=Math.max(0, (+D.fp||0)-(this.g('fFatigueBlockBase')+this.g('fFatigueBlockMult')*(cap>0? this.burden(D)/cap : 0)+this.g('fWeaponFatigueBlockMult')*(w? +w.weight||0 : 0)));
       S.say(who, 'do', on+' blocks '+who+'\'s '+sw.type);
       this.react(S, D, 'Shield');
+      this.practice(D, 0);
       return;
     }
     if(!sw.lands){ S.say(who, 'do', who+' misses '+on+' ('+sw.type+')'); return; }
@@ -337,9 +346,11 @@ const WgCombat={
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
     if(x.absorbed>0) this.armorWear(S, D, Math.trunc(x.absorbed));
+    if(x.fatigue>0 || x.health>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     if(x.health>0){
-      if(D.hp-x.health<=1) D._deathGroup=this.deathGroup(D);
-      S.hurt(D, Math.round(x.health*10)/10, A, null);
+      const hp=this.scaled(A, D, x.health);   // the difficulty, for a blow by or at Play's player
+      if(D.hp-hp<=1) D._deathGroup=this.deathGroup(D);
+      S.hurt(D, Math.round(hp*10)/10, A, null);
     }else if(x.fatigue>0) S.hurt(D, 0, A, null);
     if(D.dead) return;
     // A fist's fatigue at or under 0: knocked out (r39.md 1: the fatigue change's own test, 0 counts).
@@ -777,12 +788,16 @@ const WgCombat={
       if(typeof previewDrawWeapon==='function') previewDrawWeapon(A.key, false);
     }
   },
+  /** A skill used in a fight: Play's player only (95_wg_play_fight.js `used`, its first use value). */
+  practice(A, skill){ if(A && A.key==='player' && skill>=0 && typeof WgPlayFight==='object') WgPlayFight.used(skill, 0); },
   /** The slot a blow wears (r39.md 4: rand%100, cuirass 30, shield, the pauldrons, greaves, helmet and boots 10 each, the
    *  gauntlets 5 each): an empty slot nothing; a piece the armor took off the blow; at 0 it is taken off. */
   armorWear(S, D, n){
     if(!(n>0)) return;
     const r=this.r100(), slot=r<30? 1 : r<40? 8 : r<50? 2 : r<60? 3 : r<70? 4 : r<80? 0 : r<90? 5 : r<95? 6 : 7;
     const p=((D.fight && D.fight.armor)||[]).find(x=>x.slot===slot);
+    // Play's player hit there: the piece's skill, a bare slot's Unarmored.
+    const def=p && D._defs && D._defs.get(p.id); this.practice(D, p? (def? def.skill : -1) : 17);
     if(!p) return;
     p.cond-=n;
     if(p.cond<=0) this.breakPiece(S, D, p);
@@ -803,7 +818,7 @@ const WgCombat={
   shoot(S, A, fa, foe, sw){
     const w=this.weapon(A), am=this.ammo(A), gr=A.fight.gear;
     if(!w || !am) return;
-    const dir=this.aim(S, A, fa, foe, w.kind===11, am);
+    const dir=sw.dir || this.aim(S, A, fa, foe, w.kind===11, am);   // `dir`: where Play's player looks
     A.fp=Math.max(0, (+A.fp||0)-this.swingCost(A));
     gr.ammoCount--;
     const thrown=w.kind===11, lo=(+w.attack[0]||0)+(+am.attack[0]||0), hi=(+w.attack[1]||0)+(+am.attack[1]||0);
@@ -887,11 +902,15 @@ const WgCombat={
     const D=end.hit;
     // Only the shooter's enemies (a non-player's arrow): another actor it passes into makes it vanish.
     if(A.key!=='player' && !(A.enemies||[]).some(e=>S.sameRef(e, D.t))){ S.say(who, 'do', who+'\'s arrow vanishes into '+D.id); return; }
-    if(this.r100()>=this.hitChance(A, D)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
+    // The player's shot at one who has not seen it: no evasion, and the knocked down's multiplier (0x573860).
+    const unaware=A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.unaware(S, D);
+    if(this.r100()>=this.hitChance(A, D, unaware)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
     let d=a.dmg;
-    if(D.down || D.out || this.resist(D, 22)>=1) d*=this.g('fCombatKODamageMult');
+    if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
     if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
+    d=this.scaled(A, D, d);
+    if(d>1) this.practice(A, this.skillOf((this.weapon(A)||{}).kind));
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);
     S.hurt(D, Math.round(d*10)/10, A, null);
     // The arrow kept by whoever it hit, fProjectileThrownStoreChance of the time (never the player's).
@@ -926,9 +945,16 @@ const WgCombat={
     if(sp.kind===5 || (sp.flags&4)) return 100;
     const sk=A.fight && A.fight.skills;
     const skillOf=e=>{ const info=S.mgefInfo.get(e[0]); return sk? +sk[this.SCHOOL_SKILL[info? info.school : 2]]||0 : this.skill(A); };
-    let skill=50, least=Infinity;
-    for(const e of sp.effects){ const v=2*skillOf(e)-this.effectCost(e); if(v<least){ least=v; skill=skillOf(e); } }
+    const worst=this.castEffect(sp, skillOf), skill=worst? skillOf(worst) : 50;
     return this.ft(A)*(0.1*this.attr(A, 7)+(2*skill-sp.cost)+0.2*this.attr(A, 2));
+  },
+  /** The effect a spell's chance goes by: the least of twice its school's skill less its cost. */
+  castEffect(sp, skillOf){ let out=null, least=Infinity; for(const e of sp.effects){ const v=2*skillOf(e)-this.effectCost(e); if(v<least){ least=v; out=e; } } return out; },
+  /** The skill a cast of `k` practices: that effect's school's. */
+  castSkill(S, A, k){
+    const sp=S.spellDefs.get(k), sk=(A.fight && A.fight.skills)||[], of=e=>{ const info=S.mgefInfo.get(e[0]); return this.SCHOOL_SKILL[info? info.school : 2]; };
+    const e=sp && this.castEffect(sp, x=>+sk[of(x)]||0);
+    return e? of(e) : -1;
   },
   spellRange(k){ const sp=WgScripts.spellDefs.get(k); return sp && sp.effects.length? sp.effects[0][2] : 0; },
   boltSpeed(k){ const b=WgScripts.spellBolts.get(k); return b? (+b.speed||1000)/1000 : 1; },
@@ -951,12 +977,17 @@ const WgCombat={
     c.t+=dt;
     if(!c.released && c.t>=T.release-T.start){
       c.released=true;
-      const chance=this.castChance(A, c.k), roll=Math.min(32767, Math.floor(this.rng()*32768))*100/32767;
-      if(roll>chance){ S.say(A.id, 'do', A.id+'\'s '+c.k+' fails ('+Math.round(chance)+'%)'); }
-      else this.castLands(S, A, fa, foe, c.k);
+      this.castRoll(S, A, fa, foe, c.k);
     }
     if(c.t>=T.stop-T.start){ st.cast=null; if((+A.mp||0)<=0) st.mode=null; }
     this.anim(S, A);
+    return true;
+  },
+  /** The release: the roll against the cast chance, then what lands. False when the cast fails. */
+  castRoll(S, A, fa, foe, k){
+    const chance=this.castChance(A, k), roll=Math.min(32767, Math.floor(this.rng()*32768))*100/32767;
+    if(roll>chance){ S.say(A.id, 'do', A.id+'\'s '+k+' fails ('+Math.round(chance)+'%)'); return false; }
+    this.castLands(S, A, fa, foe, k);
     return true;
   },
   /** A successful cast: Self effects on the caster, Touch on its target, Target as bolts (`launchBolt`); the four effects

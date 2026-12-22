@@ -81,20 +81,46 @@ pub fn place(save: &SaveFile) -> Option<PlayerPlace> {
     Some(PlayerPlace { cell, interior, pos: [x, y, z], rot: [rx, ry, rz] })
 }
 
-/// The player's stats for the walking body: the 27 skills and 8 attributes as they are now
-/// (current values: `CHRD`, `ACDT` +80) and fatigue (current, maximum: `ACDT` +56), from the
-/// player's `REFR`.
+/// The player's base record as the save changed it (the `NPC_` named `player`, the plugin's
+/// layout): level (`NPDT`, its first two bytes), race (`RNAM`), class (`CNAM`) and sex (`FLAG`
+/// bit 0x1, female). Each `None` when the save has no such record or it lacks the part.
+fn player_base(save: &SaveFile, out: &mut PlayerStats) {
+    let found = save.raw_records().filter(|r| &r.tag == b"NPC_").find_map(|r| {
+        let subs = r.subrecords().ok()?;
+        subs.iter().any(|s| &s.tag == b"NAME" && s.string().eq_ignore_ascii_case("player")).then_some(subs)
+    });
+    for sub in found.into_iter().flatten() {
+        let text = || Some(sub.string()).filter(|s| !s.is_empty());
+        match &sub.tag {
+            b"RNAM" => out.race = text(),
+            b"CNAM" => out.class = text(),
+            b"NPDT" => out.level = sub.data.get(..2).map(|b| u32::from(u16::from_le_bytes([b[0], b[1]]))).filter(|l| *l > 0),
+            b"FLAG" => out.female = sub.data.first().map(|b| b & 0x1 != 0),
+            _ => {}
+        }
+    }
+}
+
+/// The player's stats for the walking body and Play's start: the 27 skills and 8 attributes as
+/// they are now (current values: `CHRD`, `ACDT` +80), health, magicka and fatigue (current,
+/// maximum: `ACDT` +40, +48, +56), from the player's `REFR`; level, race, class and sex from the
+/// player's `NPC_` record.
 pub fn player_stats(save: &SaveFile) -> Result<PlayerStats, String> {
     let r = save.player_reference().ok_or("the save has no player reference (REFR)")?;
     let (Some(skills), Some(attributes), Some(fatigue)) = (r.skills(), r.attributes(), r.fatigue()) else {
         return Err("the save's player reference is missing its skills (CHRD) or statistics (ACDT)".into());
     };
-    Ok(PlayerStats {
+    let mut out = PlayerStats {
         name: save.game_data().map(|g| g.player_name.to_string()).unwrap_or_default(),
         skills: skills.iter().map(|s| s.current.max(0) as f32).collect(),
         attributes: attributes.iter().map(|a| a.current.max(0.0)).collect(),
         fatigue: (fatigue.current, fatigue.base),
-    })
+        health: r.health().map(|s| (s.current, s.base)),
+        magicka: r.magicka().map(|s| (s.current, s.base)),
+        ..Default::default()
+    };
+    player_base(save, &mut out);
+    Ok(out)
 }
 
 /// What the dialogue rehearsal and Play read: the player's name, every global, the bounty, the
@@ -289,6 +315,8 @@ mod tests {
     /// in `GAME`, and the save's own record of that cell as an interior.
     fn player_records() -> Vec<u8> {
         let mut acdt = vec![0u8; 144];
+        acdt[40..48].copy_from_slice(&floats(&[31.5, 80.0]));
+        acdt[48..56].copy_from_slice(&floats(&[12.0, 90.0]));
         acdt[56..64].copy_from_slice(&floats(&[150.0, 200.0]));
         for i in 0..8 {
             let at = 80 + i * 8;
@@ -322,7 +350,10 @@ mod tests {
         let mut gmdt = fixed("Seyda Neen, Census and Excise Office", 64);
         gmdt.resize(96, 0);
         let cell = [sub(b"NAME", b"Seyda Neen, Census and Excise Office\0"), sub(b"DATA", &[&1u32.to_le_bytes()[..], &[0; 8]].concat())].concat();
-        [rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell)].concat()
+        let mut npdt = vec![0u8; 52];
+        npdt[..2].copy_from_slice(&7u16.to_le_bytes());
+        let base = [sub(b"NAME", b"player\0"), sub(b"RNAM", b"Khajiit\0"), sub(b"CNAM", b"Thief\0"), sub(b"NPDT", &npdt), sub(b"FLAG", &0x19u32.to_le_bytes())].concat();
+        [rec(b"NPC_", &base), rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell)].concat()
     }
 
     #[test]
@@ -338,6 +369,8 @@ mod tests {
         let s = crate::save::player_stats(&data).unwrap();
         assert_eq!(s.name, "Oden Ilyas");
         assert_eq!((s.attributes[4], s.skills[8], s.skills[20], s.fatigue), (44.0, 13.0, 25.0, (150.0, 200.0)));
+        assert_eq!((s.health, s.magicka, s.level), (Some((31.5, 80.0)), Some((12.0, 90.0)), Some(7)));
+        assert_eq!((s.race.as_deref(), s.class.as_deref(), s.female), (Some("Khajiit"), Some("Thief"), Some(true)));
         // No player reference: no place, and no stats to read.
         let bare = ess(&["Morrowind.esm"], 0x4, 0, 1);
         let g = crate::save::game_state(&bare).unwrap();

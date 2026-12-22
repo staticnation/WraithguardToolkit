@@ -12,7 +12,8 @@
    - doors: a pure plan for a teleport door and the cell change through it;
    - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
      way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
-   - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]);
+   - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]) and art: the
+     crosshair mesh's texture, the compass arrow and the sneak icon in the game's thin border;
    - the game's videos (96_wg_video.js): the two logos on entering, the intro on a new game when
      Morrowind.ini's [PreLoad] names a first cell, and the install's videos listed on the start form.
 
@@ -168,19 +169,23 @@ const WgPlay={
   },
   /** Where a teleport door leads, as the Preview's cell picker names it (18_cellpreview.js `doorTarget`). */
   leads(door){ return door && typeof doorTarget==='function'? doorTarget(door) : null; },
-  isLocked(obj){ return typeof WgScripts==='object' && WgScripts.locks && (WgScripts.locks.get(obj.refKey)||0)>0; },
+  isLocked(obj){ if(typeof WgPlayFight==='object') WgPlayFight.peek(obj);   // a placed reference's own lock
+    return typeof WgScripts==='object' && WgScripts.locks && (WgScripts.locks.get(obj.refKey)||0)>0; },
   /** The tooltip's lines for what is aimed at, or null. P1: teleport doors (names of other things come with activation, P2). */
   tipFor(hit){
     const o=hit && hit.obj, to=o && this.leads(o.door);
-    if(!to) return o && typeof WgTalk==='object'? WgTalk.tipFor(o) : null;   // an actor's name (95_wg_play_talk.js)
+    if(!to) return o && ((typeof WgMenus==='object' && WgMenus.tipFor(o)) || (typeof WgTalk==='object'? WgTalk.tipFor(o) : null));   // an actor's name (95_wg_play_talk.js)
     const lines=[to.label||to.name];
     if(this.isLocked(o)) lines.push('Locked');
     return lines;
   },
   /** The Activate key. */
-  activate(){
-    if(this._going) return false;
-    const h=this.target(), o=h && h.obj;
+  activate(obj){
+    if(!obj && typeof WgScripts==='object' && WgScripts.controlsOff) return false;   // DisablePlayerControls (as OpenMW gates it)
+    if(this._going || (typeof WgTalk==='object' && WgTalk.open) || (typeof WgMenus==='object' && WgMenus.holds())) return false;   // nothing behind a menu
+    const h=obj? null : this.target(), o=obj||(h && h.obj);
+    if(o && typeof WgPlayFight==='object' && WgPlayFight.activateHook(o)) return true;   // its lock, trap, owner
+    if(o && typeof WgMenus==='object' && WgMenus.activate(o)) return true;   // an item, a container, a body, a script's OnActivate
     if(o && !this.leads(o.door) && typeof WgTalk==='object') return WgTalk.activate(o);   // someone to talk to
     if(!o || !this.leads(o.door)) return false;
     if(this.isLocked(o)){ this.say('Locked'); return false; }
@@ -234,6 +239,19 @@ const WgPlay={
     if(frac!=null) box.querySelector('i').style.width=Math.round(Math.max(0, Math.min(1, frac))*100)+'%';
   },
 
+  /** A script's Position or PositionCell on the player (73_wg_scripts.js): `pos` in world units, `deg` the
+   *  heading in degrees, `cell` PositionCell's name (null for Position). False outside a Play session. */
+  scriptMove(pos, deg, cell){
+    if(!this.on || !this.session || !this.session.started) return false;
+    const rot=(+deg||0)*Math.PI/180, third=!!(App.R && App.R.thirdDist>0);
+    const at=App._scene && App._scene.centre, inside=!!(at && at.kind==='int');
+    const want=String(cell||'').trim(), here=inside && (cell==null || String(at.name||'').toLowerCase()===want.toLowerCase());
+    if(here) return this.place({pos, rot, third});
+    const name=want && this.isInterior(want)? want : '';
+    this.goDoor({cell:name, pos, rot:[0, 0, rot]});
+    return true;
+  },
+
   /* ---- the player ------------------------------------------------------------------------ */
 
   ATTRS:['Strength','Intelligence','Willpower','Agility','Speed','Endurance','Personality','Luck'],
@@ -251,7 +269,10 @@ const WgPlay={
   startPlan(f){
     f=Object.assign({}, this.FORM, f||{});
     const attr=(f.attr||this.FORM.attr).map(v=>Math.max(0, Math.min(255, Math.round(+v||0))));
-    const v=this.vitals(attr, f.level);
+    // A save's own health, magicka and fatigue (its maxima hold what the sums leave out: race, birthsign, spells),
+    // while the form's attributes and level are still the save's.
+    const now=f.now && f.now.level===Math.max(1, f.level|0) && f.now.attr.every((x, i)=>x===+attr[i])? f.now : null;
+    const v=now? {hp:now.max[0], mp:now.max[1], fp:now.max[2]} : this.vitals(attr, f.level);
     const spec=String(f.cell||'').trim();
     let target=null;
     if(/^-?\d+\s*,\s*-?\d+$/.test(spec)) target=spec.replace(/\s+/g, '');
@@ -261,7 +282,11 @@ const WgPlay={
     const rot=pos && f.rot!=null && isFinite(+f.rot)? +f.rot : null;
     const carry=f.carry && (f.carry.inventory || f.carry.equipped)? {inventory:f.carry.inventory||[], equipped:f.carry.equipped||[]} : null;
     return {target, pos, rot, carry, third:f.person==='third', name:String(f.name||'Player'), race:String(f.race||''), sex:f.sex==='m'? 'm' : 'f', cls:String(f.cls||''),
-      level:Math.max(1, f.level|0), attr, skills:{athletics:+f.athletics||0, acrobatics:+f.acrobatics||0, sneak:+f.sneak||0}, vitals:v};
+      level:Math.max(1, f.level|0), attr, skills:{athletics:+f.athletics||0, acrobatics:+f.acrobatics||0, sneak:+f.sneak||0}, vitals:v,
+      // What is left of each (health at least 1: a start is alive).
+      now:now? [Math.max(1, now.cur[0]), now.cur[1], now.cur[2]] : null,
+      // A save's 27 skills, with the form's three over them; null without (the dialogue then takes 30 for the rest).
+      pcSkills:Array.isArray(f.skills) && f.skills.length===27? f.skills.map((x, i)=>i===8? +f.athletics||0 : i===19? +f.sneak||0 : i===20? +f.acrobatics||0 : +x||0) : null};
   },
   /** The player as the Scripts' actor: stats, vitals and the walk body's sliders. */
   spawn(plan){
@@ -269,13 +294,18 @@ const WgPlay={
     const A=S? S.actorOf({player:true}, true) : null;
     if(A){
       A.name=plan.name; A.race=plan.race; A.cls=plan.cls; A.sex=plan.sex; A.level=plan.level;
-      A.max=[plan.vitals.hp, plan.vitals.mp, plan.vitals.fp]; A.hp=plan.vitals.hp; A.mp=plan.vitals.mp; A.fp=plan.vitals.fp; A.dead=false;
+      A.max=[plan.vitals.hp, plan.vitals.mp, plan.vitals.fp]; A.dead=false;
+      [A.hp, A.mp, A.fp]=plan.now || A.max;
+      // The skills the dialogue reads (95_wg_play_talk.js `pcSkills`): this character's, not the last one's.
+      if(plan.pcSkills) A.pcSkills=plan.pcSkills.slice(); else delete A.pcSkills;
       A.attr=plan.attr.slice(); A.fight=A.fight||{}; A.fight.level=plan.level; A.fight.str=plan.attr[0]; A.fight.agi=plan.attr[3];
       A.move=A.move||{}; A.move.speed=plan.attr[4]; A.move.athletics=plan.skills.athletics;
       if(S.state) S.state.pcLevel=plan.level;
+      if(typeof WgPlayFight==='object') WgPlayFight.spawned(A, plan);
     }
     if(typeof WgWalk==='object'){
-      Object.assign(WgWalk.st, {speed:plan.attr[4], athletics:plan.skills.athletics, acrobatics:plan.skills.acrobatics, fatigue:100});
+      const tired=plan.now && plan.vitals.fp>0? Math.round(Math.max(0, Math.min(1, plan.now[2]/plan.vitals.fp))*100) : 100;
+      Object.assign(WgWalk.st, {speed:plan.attr[4], athletics:plan.skills.athletics, acrobatics:plan.skills.acrobatics, fatigue:tired});
       if(WgWalk.keep) WgWalk.keep();
     }
     return A;
@@ -312,6 +342,108 @@ const WgPlay={
     return [row('health', A.hp, (A.max||[])[0], col.health), row('magic', A.mp, (A.max||[])[1], col.magic), row('fatigue', A.fp, (A.max||[])[2], col.fatigue)];
   },
 
+  /* ---- the install's own HUD art (r50_ui.md 2, 3): read at run time, never shipped ----------- */
+
+  _art:new Map(),
+  /** A texture of the install (loose or in a BSA) as an image URL, or null. */
+  art(path){
+    const k=String(path).toLowerCase().replace(/\\/g,'/');
+    if(this._art.has(k)) return this._art.get(k);
+    const p=(async()=>{
+      try{
+        const t=readTextureBytes(await Engine.bytes('texture_data',{path:k, bc:false, maxSize:512, bcx:[]}));
+        const l=t.levels[0];
+        if(t.kind==='file'){
+          const mime=l.data[0]===0xFF? 'image/jpeg' : l.data[0]===0x42? 'image/bmp' : 'image/png';
+          return URL.createObjectURL(new Blob([l.data], {type:mime}));
+        }
+        return rgbaToDataURL({w:l.w, h:l.h, data:l.data}, 512);
+      }catch(_){ return null; }
+    })();
+    this._art.set(k, p);
+    return p;
+  },
+  /** The crosshair is a mesh, `Meshes\menu_target.nif` (loaded by `TES3Game_initialize`): a flat 32 x 32 square. Its texture is
+   *  the name the file holds (a replacer may name another), else the stock `target.tga`. */
+  async crosshairTexture(){
+    let name='target.tga';
+    try{
+      const buf=await VFS.read('meshes/menu_target.nif');
+      const text=buf? new TextDecoder('latin1').decode(buf) : '';
+      const at=text.indexOf('NiSourceTexture'), m=at<0? null : /[\w \-.\\\/]+\.(tga|dds|bmp)/i.exec(text.slice(at+15));
+      if(m) name=m[0].trim().replace(/\\/g,'/').replace(/^textures\//i,'');
+    }catch(_){}
+    return 'textures/'+name;
+  },
+  /** The parts of the game's thin border (`menu_thin_border.nif`): four 2 x 2 corners, and edges 2 thick stretched along the side. */
+  BORDER:['top_left_corner','top','top_right_corner','left','right','bottom_left_corner','bottom','bottom_right_corner'],
+  /** A HUD frame: the eight border parts round what it holds. */
+  frameEl(cls, title){
+    const d=document.createElement('div'); d.className='nf '+cls; if(title) d.title=title;
+    for(const part of this.BORDER){ const i=document.createElement('i'); i.dataset.part=part; d.appendChild(i); }
+    return d;
+  },
+  /** Puts the art on the HUD's elements as it arrives; until it does (or without it) the plain lines stand in. */
+  async loadArt(){
+    const h=this._hud; if(!h || typeof Engine!=='object' || !Engine.bytes) return;
+    const set=(img, url)=>{ if(!url) return false; img.src=url; img.hidden=false; return true; };
+    const jobs=[
+      this.crosshairTexture().then(p=>this.art(p)).then(u=>{ const x=h.querySelector('.xh'); if(x && set(x.querySelector('img'), u)) x.classList.add('art'); }),
+      this.art('textures/compass.tga').then(u=>{ const i=h.querySelector('.map img'); if(i) set(i, u); }),
+      this.art('icons/k/stealth_sneak.tga').then(u=>{ const i=h.querySelector('.sneak img'); if(i) set(i, u); }),
+      Promise.all(this.BORDER.map(n=>this.art('textures/menu_thin_border_'+n+'.tga'))).then(urls=>{
+        if(!urls.every(Boolean)) return;
+        for(const f of h.querySelectorAll('.nf')){ f.classList.add('art');
+          for(const i of f.querySelectorAll('i[data-part]')) i.style.backgroundImage='url("'+urls[this.BORDER.indexOf(i.dataset.part)]+'")'; }
+      }),
+    ];
+    await Promise.all(jobs);
+  },
+
+  /* ---- the compass and the sneak icon ------------------------------------------------------ */
+
+  /** The player's heading (the ESM's: clockwise from north, +Y) from the camera's `az`; the inverse of `azFor`. */
+  headingFor(az){ return Math.atan2(-Math.cos(az), -Math.sin(az)); },
+  /** The compass arrow turned to the player's heading (the game's local map is north up outdoors). */
+  drawCompass(){
+    const i=this._hud && this._hud.querySelector('.map img'), R=App.R;
+    if(!i || !R || !R.cam) return;
+    const a=this.headingFor(R.cam.az);
+    if(a!==this._heading || !i.style.transform){ this._heading=a; i.style.transform='translate(-50%,-50%) rotate('+a.toFixed(4)+'rad)'; }
+  },
+  compassLoop(){
+    if(this._mapRaf || typeof requestAnimationFrame!=='function') return;
+    const frame=()=>{ this._mapRaf=0; if(!this.on) return; this.drawCompass(); this._mapRaf=requestAnimationFrame(frame); };
+    this._mapRaf=requestAnimationFrame(frame);
+  },
+  /** The sneak roll's player terms are the Play character's own (the Scripts panel's stand-in record is the Preview's). */
+  stealth(base){
+    const form=(this.session && this.session.plan) || null, A=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
+    if(!form) return base;
+    const out=Object.assign({}, base, {sneaking:false, sneak:form.skills.sneak, agility:form.attr[3], luck:form.attr[7],
+      fatigue:A && A.max && A.max[2]>0? Math.max(0, Math.min(1, A.fp/A.max[2])) : base.fatigue});
+    // What the character has now (a skill gained, the boots worn: 95_wg_play_fight.js).
+    return typeof WgPlayFight==='object'? WgPlayFight.stealthTerms(A, out) : out;
+  },
+  /** The icon shows while sneaking goes unnoticed: every fSneakUseDelay (1 s) each living actor within fSneakUseDist (500) that
+   *  sees the player rolls to notice (the rule of OpenMW's `Actors::updateSneaking`; the exe's timer was not traced). */
+  SNEAK:{dist:500, delay:1000},
+  _sneakAt:0, _sneakSeen:false,
+  sneakHidden(now){
+    const R=App.R; if(!R || !R._sneaking){ this._sneakAt=0; return false; }
+    now=now==null? Date.now() : now;
+    if(!this._sneakAt || now-this._sneakAt>=this.SNEAK.delay){
+      this._sneakAt=now; this._sneakSeen=false;
+      const S=typeof WgScripts==='object'? WgScripts : null, W=typeof WgAI==='object'? WgAI : null, P={player:true};
+      if(S && S.actors && W && W.sneakNoticed){
+        const mine=S.allies? S.allies(P) : [];
+        this._sneakSeen=[...S.actors.values()].some(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && S.disabled && S.disabled.has(B.t.key))
+          && !mine.includes(B) && S.dist(B.t, P)<=this.SNEAK.dist && (!S.los || S.los(B.t, P)) && W.sneakNoticed(S, B, P));
+      }
+    }
+    return !this._sneakSeen;
+  },
+
   /* ---- the button, the tab, the setting -------------------------------------------------- */
 
   button(){
@@ -346,7 +478,9 @@ const WgPlay={
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
     document.title='Wraithguard - Play';
     const b=$('#btnPlay'); if(b) b.classList.add('on');
+    this._art.clear(); this._sneakAt=0;
     this.styles(); this.readIni(); this.readReach();
+    if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
     this.restoreSession();
     if(this.session && this.session.started && this.session.plan){ this.place(Object.assign({}, this.session.plan, {pos:null})); this.hud(); this.begin(); }
     else { await this.logos(); if(this.on) this.card(); }
@@ -359,6 +493,7 @@ const WgPlay={
     document.title='Wraithguard - Cell Preview';
     const b=$('#btnPlay'); if(b) b.classList.remove('on');
     this.saveSession();
+    if(typeof WgPlayFight==='object') WgPlayFight.leave();
     if(typeof WgTalk==='object') WgTalk.close(true);
     if(typeof WgVideo==='object') WgVideo.stopAll();
     this.stop();
@@ -447,6 +582,7 @@ const WgPlay={
 
   /** Starts a session from a form: loads the cell, stands the player in it, shows the HUD. */
   async start(form){
+    if(typeof WgChargen==='object') WgChargen.reset();
     const plan=this.startPlan(form);
     this.session={form:Object.assign({}, form), started:true, plan};
     this.spawn(plan);
@@ -461,6 +597,7 @@ const WgPlay={
     if(!(form && form.carry)) await this.intro();
     this.place(plan);
     this.carry(plan.carry);
+    if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
     if(this._card) this._card.hidden=true;
     this.hud();
     this.begin();
@@ -486,6 +623,22 @@ const WgPlay={
     const inside=place.interior!=null? !!place.interior : !!(name && interior && interior(name));
     const cell=inside? name : Math.floor(x/8192)+','+Math.floor(y/8192);
     return {cell, spot:'xyz', x, y, z, rot:Array.isArray(place.rot)? +place.rot[2]||0 : 0};
+  },
+  /** A save's stats (`walk_player_from_save`) as the start form's fields: the eight attributes and the 27 skills, with
+   *  Athletics, Acrobatics and Sneak in their own boxes. From a Morrowind save also the level, race, class and sex, and
+   *  `now`: the save's health, magicka and fatigue (current, maximum), kept while the attributes and level are its. Pure. */
+  saveStats(r){
+    const n=v=>Math.round(+v||0), skills=(r.skills||[]).map(n);
+    const out={attr:(r.attributes||[]).map(n), skills};
+    if(skills.length===27) Object.assign(out, {athletics:skills[8], sneak:skills[19], acrobatics:skills[20]});
+    if(out.attr.length!==8) delete out.attr;
+    if(+r.level>0) out.level=+r.level|0;
+    if(r.race) out.race=String(r.race);
+    if(r.class) out.cls=String(r.class);
+    if(r.female!=null) out.sex=r.female? 'f' : 'm';
+    const three=[r.health, r.magicka, r.fatigue];
+    if(out.attr && three.every(Boolean)) out.now={cur:three.map(x=>+x[0]||0), max:three.map(x=>+x[1]||0), attr:out.attr.slice(), level:out.level||1};
+    return out;
   },
   /** An interior of the load order by its exact name (no case). */
   isInterior(name){
@@ -602,8 +755,14 @@ const WgPlay={
   keyHook(e){
     const c=e && e.code; if(!c) return null;
     if(typeof WgTalk==='object' && WgTalk.open) return null;   // a menu is up: the body stands still
+    if(typeof WgPlayFight==='object' && WgPlayFight.stuck()) return null;   // dead, knocked down or out
+    if(typeof WgMenus==='object' && WgMenus.holds()) return null;
     const acts=this.actionsFor(c);
+    // What a script turned off stops a press, never a release (a held key would stick).
+    const C=typeof WgChargen==='object' && e.type!=='keyup'? WgChargen : null;
+    if(C && typeof WgScripts==='object' && WgScripts.controlsOff) return null;
     for(const a of acts){
+      if(a==='jump' && C && C.off.has('jumping')) return null;
       if(a==='forward') return 'W'; if(a==='back') return 'S'; if(a==='left') return 'A'; if(a==='right') return 'D';
       if(a==='jump') return 'J'; if(a==='sneak') return 'C';
     }
@@ -618,16 +777,21 @@ const WgPlay={
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
       if(acts.includes('alwaysRun') && !e.repeat){ this._held.alwaysRun=!this._held.alwaysRun; }
-      if(acts.includes('pov') && !e.repeat){ e.preventDefault(); this.third(!(App.R && App.R.thirdDist>0)); }
+      if(acts.includes('pov') && !e.repeat && !(typeof WgChargen==='object' && WgChargen.off.has('viewswitch'))){ e.preventDefault(); this.third(!(App.R && App.R.thirdDist>0)); }
       if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); } };
     this._ku=e=>{ if(this.actionsFor(e.code).includes('run')) this._held.run=false; };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
     this._timer=setInterval(()=>this.tick(), 100);
+    this.compassLoop();
+    if(typeof WgPlayFight==='object') WgPlayFight.begin();
+    if(typeof WgMenus==='object') WgMenus.begin();
+    if(typeof WgChargen==='object') WgChargen.resume();
   },
   unlisten(){
     if(this._kd) window.removeEventListener('keydown', this._kd);
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
+    if(typeof WgMenus==='object') WgMenus.end();
     if(this._timer){ clearInterval(this._timer); this._timer=0; }
   },
   /** Play's hold on the walking body let go. */
@@ -636,6 +800,8 @@ const WgPlay={
     const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
     if(this._camRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._camRaf);
     this._camRaf=0;
+    if(this._mapRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._mapRaf);
+    this._mapRaf=0;
   },
   /** The body jumped (71_wg_walk.js `jumped`): its fatigue off the player's bar (cs-ghidra/r52_magic.md "The jump's
    *  cost and skill use"), and the body's Fatigue percent follows. */
@@ -644,6 +810,7 @@ const WgPlay={
     if(!A || !(A.max && A.max[2]>0)) return;
     A.fp=Math.max(0, (+A.fp||0)-(+cost||0));
     this.syncFatigue(A);
+    if(typeof WgPlayFight==='object') WgPlayFight.used(20, 0);   // Acrobatics for the jump
   },
   /** The walking body's Fatigue percent from the player's bar (the jump's height and the fall's cost read it). */
   syncFatigue(A){
@@ -651,7 +818,11 @@ const WgPlay={
     WgWalk.st.fatigue=Math.max(0, Math.min(100, 100*(+A.fp||0)/A.max[2]));
   },
   tick(){
+    // Controls off or a menu up: what was held when it began stops too.
+    const fly=App.R && App.R.fly;
+    if(this.on && fly && fly.keys && ((typeof WgScripts==='object' && WgScripts.controlsOff) || (typeof WgMenus==='object' && WgMenus.holds()))) for(const k of Object.keys(fly.keys)) delete fly.keys[k];
     if(this.on) this.syncFatigue((typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null);
+    if(this.on && typeof WgMenus==='object') WgMenus.encumber();
     if(this.on && this._hud && !this._hud.hidden){ this.drawHud(); this.drawTip(); }
   },
   drawTip(){
@@ -687,6 +858,8 @@ const WgPlay={
 #wgPlayHud .fb i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud .xh{position:absolute;left:50%;top:50%;width:0;height:0}
 #wgPlayHud .xh b{position:absolute;background:rgba(223,201,159,.85)}
+#wgPlayHud .xh.art b{display:none}
+#wgPlayHud .xh img{position:absolute;left:-16px;top:-16px;width:32px;height:32px;max-width:none}
 #wgPlayHud .tip{position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);padding:3px 8px;background:rgba(0,0,0,.7);border:1px solid rgba(223,201,159,.6);white-space:nowrap}
 #wgPlayHud .fade{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:0}
 #wgPlayHud .load{position:absolute;left:87%;top:91%;transform:translate(-50%,-50%);padding:4px 8px;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.75);text-align:center}
@@ -694,10 +867,22 @@ const WgPlay={
 #wgPlayHud .load div{width:130px;height:8px;margin-top:3px;background:#000}
 #wgPlayHud .load i{display:block;height:100%;width:0;background:currentColor}
 #wgPlayHud .msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;background:rgba(0,0,0,.65)}
-#wgPlayHud .map{position:absolute;right:8px;bottom:8px;width:65px;height:65px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55);border-radius:2px}
-#wgPlayHud .map img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:none}
-#wgPlayHud .sneak{position:absolute;left:8px;bottom:66px;width:32px;height:32px;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
-#wgPlayHud .sneak img{width:32px;height:32px}`;
+#wgPlayHud .nf{position:absolute;box-sizing:border-box;background:rgba(0,0,0,.55)}
+#wgPlayHud .nf i{position:absolute;background-repeat:no-repeat;background-size:100% 100%}
+#wgPlayHud .nf:not(.art){border:1px solid rgba(223,201,159,.55)}
+#wgPlayHud .nf i[data-part$=corner]{width:2px;height:2px}
+#wgPlayHud .nf i[data-part=top],#wgPlayHud .nf i[data-part=bottom]{left:2px;right:2px;height:2px}
+#wgPlayHud .nf i[data-part=left],#wgPlayHud .nf i[data-part=right]{top:2px;bottom:2px;width:2px}
+#wgPlayHud .nf i[data-part^=top]{top:0}
+#wgPlayHud .nf i[data-part^=bottom]{bottom:0}
+#wgPlayHud .nf i[data-part=left],#wgPlayHud .nf i[data-part$=left_corner]{left:0}
+#wgPlayHud .nf i[data-part=right],#wgPlayHud .nf i[data-part$=right_corner]{right:0}
+#wgPlayHud .map{right:8px;bottom:8px;width:65px;height:65px;overflow:hidden}
+#wgPlayHud .map img{position:absolute;left:50%;top:50%;width:32px;height:32px;max-width:none}
+#wgPlayHud .sneak{left:8px;bottom:60px;width:36px;height:36px}
+#wgPlayHud .sneak[hidden]{display:none}
+#wgPlayHud .sneak img{position:absolute;left:2px;top:2px;width:32px;height:32px}
+#wgPlayHud img[hidden]{display:none}`;
     document.head.appendChild(st);
   },
   card(){
@@ -719,13 +904,15 @@ const WgPlay={
       row('Camera', wgEl('select', {id:'plPerson', class:'fld'}, opt('first', 'First person', f.person==='first'), opt('third', 'Third person', f.person==='third'))),
       row('Videos', wgEl('label', {style:'padding:0', title:'The company and Morrowind logos when Play opens, and the intro on Start when Morrowind.ini\'s [PreLoad] names a first cell, as the game plays them. Esc skips each.'},
         wgEl('input', {type:'checkbox', id:'plVideosOn', checked:this.videosOn()}), ' The logos and the intro')),
+      typeof WgPlayFight==='object'? WgPlayFight.cardRows(f) : null,
       wgEl('div', {class:'att'}, attrs),
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
       f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped.') : null,
-      wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
-      wgEl('div', {class:'hint'}, 'The game starts on the prison ship and walks through character creation; that comes later. This form is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
+      wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
+      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
       wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
+    const fresh=d.querySelector('#plNew'); if(fresh) fresh.onclick=()=>WgChargen.newGame();
     d.querySelector('#plGo').onclick=()=>this.start(this.readForm(d));
     d.querySelector('#plVideosOn').onchange=e=>this.setVideos(e.target.checked);
     this.videoCard(d);
@@ -736,9 +923,14 @@ const WgPlay={
     const f={cell:g('plCell').value.trim(), spot:g('plSpot').value, x:n('pl_x'), y:n('pl_y'), z:n('pl_z'), name:g('plName').value, race:g('plRace').value, cls:g('plCls').value,
       sex:g('plSex').value, person:g('plPerson').value, attr:[...d.querySelectorAll('[data-a]')].map(i=>+i.value||0),
       athletics:n('pl_athletics'), acrobatics:n('pl_acrobatics'), sneak:n('pl_sneak')};
+    const gear=d.querySelector('#plGear'); if(gear && gear.value.trim()) f.gear=gear.value.trim();
+    const spells=d.querySelector('#plSpells'); if(spells && spells.value.trim()) f.spells=spells.value.trim();
     // A save's things stay with the character; its facing only while the spot is still the save's.
     const was=(this.session && this.session.form)||{};
     if(was.carry) f.carry=was.carry;
+    if(was.skills) f.skills=was.skills;
+    if(was.level) f.level=was.level;
+    if(was.now) f.now=was.now;
     if(was.rot!=null && f.spot==='xyz' && f.x===was.x && f.y===was.y && f.z===was.z) f.rot=was.rot;
     return f;
   },
@@ -750,9 +942,8 @@ const WgPlay={
     if(!p) return;
     const base=this.readForm(d), form=Object.assign({}, base);
     if(typeof WgWalk==='object'){
-      await WgWalk.fromSave(p);
-      const s=WgWalk.st;
-      Object.assign(form, {athletics:s.athletics, acrobatics:s.acrobatics, attr:base.attr.map((v, i)=>i===4? s.speed : v)});
+      const r=await WgWalk.fromSave(p);
+      if(r) Object.assign(form, this.saveStats(r));
     }
     const g=(typeof WgScripts==='object' && WgScripts.fromSave)? await WgScripts.fromSave(p) : null;
     if(g){
@@ -766,14 +957,16 @@ const WgPlay={
   },
   /** The Fidelity card: what Play does not do as the game does. Hidden until opened. */
   FIDELITY:[
-    'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50). Skill uses (Acrobatics for a jump or a fall) are not counted yet.',
+    'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Locks set by plugins are not checked yet (scripts\' locks are); swinging doors and items come later.',
-    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Services (Barter, Persuasion, Training, Travel and the rest), the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read). Other menus come in later phases (P4).',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. swinging doors and items come later.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). The other services (Training, Travel and the rest), the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. An auto-calculated NPC\'s attributes and skills follow the documented rules, not read in the exe. Barter scales only your worn weapons and armor by condition (Play keeps no uses, light time or souls), shows only what the merchant carries (not their containers), restocks when the window opens, and fills leveled lists once per session. A taunt or intimidate starts no fight of its own on the spot.',
+    'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, an interior\'s north marker does not turn the arrow, and the weapon and magic slots are not there yet.',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
-    'Character creation and the prison ship are not in P1 (the start form is the shortcut). From a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; the cells and references a save changed are not read yet.',
+    'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped; the cells and references a save changed are not read yet.',
     'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));
@@ -785,15 +978,20 @@ const WgPlay={
     let h=this._hud;
     if(!h){
       h=document.createElement('div'); h.id='wgPlayHud'; this._hud=h;
-      h.innerHTML='<div class="fade"></div><div class="bars"></div><div class="xh"></div><div class="tip" hidden></div><div class="msg" hidden></div><div class="load" hidden><span>Loading...</span><div><i></i></div></div>';
+      h.innerHTML='<div class="fade"></div><div class="bars"></div><div class="xh"><img alt="" hidden></div><div class="tip" hidden></div><div class="msg" hidden></div><div class="load" hidden><span>Loading...</span><div><i></i></div></div>';
       wrap.appendChild(h);
       const xh=h.querySelector('.xh');
       for(const [w, hh, l, t] of [[2, 8, -1, -12], [2, 8, -1, 4], [8, 2, -12, -1], [8, 2, 4, -1]]){
         const b=document.createElement('b'); b.style.cssText='width:'+w+'px;height:'+hh+'px;left:'+l+'px;top:'+t+'px'; xh.appendChild(b);
       }
+      for(const [cls, title] of [['map','Compass'], ['sneak','Sneaking unnoticed']]){
+        const f=this.frameEl(cls, title), img=document.createElement('img'); img.alt=''; img.hidden=true; f.appendChild(img); h.appendChild(f);
+      }
+      h.querySelector('.sneak').hidden=true;
     }
     h.hidden=false;
     this.drawHud();
+    this.loadArt();
   },
   drawHud(){
     const h=this._hud; if(!h) return;
@@ -805,6 +1003,8 @@ const WgPlay={
     while(box.children.length<rows.length){ const d=document.createElement('div'); d.className='fb'; d.appendChild(document.createElement('i')); box.appendChild(d); }
     rows.forEach((r, i)=>{ const d=box.children[i], bar=d.firstChild; d.dataset.id=r.id; d.title=r.id+' '+Math.round(r.cur)+' / '+Math.round(r.max);
       bar.style.width=(r.frac*100)+'%'; bar.style.background=this.css(r.color); });
+    this.drawCompass();
+    const sn=h.querySelector('.sneak'); if(sn) sn.hidden=!this.sneakHidden();
   },
   /** A line in the message strip. */
   say(text, ms){

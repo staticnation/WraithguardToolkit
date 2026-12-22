@@ -59,7 +59,7 @@ Groups: 0x22 KnockDown, 0x23 KnockOut, 0x29 SwimKnockOut, 0x2a SwimKnockDown (0x
   With the exe's own 1.5/1.0 the return is (1.5 + Endurance)/s, which no real game uses: the ESM sets both. I could not read the ESM defaults here (the only Morrowind.esm on this
   machine is a 324-byte stub); from memory of the CS the shipped values are about 2.5 and 0.02 (so about 3 per second at Endurance 25) - unverified.
 - **Time passing** (0x52b610, called by the player's hourly update 0x56a620 and by the rest/wait screen code 0x6350b0, and the rest UI estimate 0x60f900):
-  `fatigue += fEndFatigueMult(0x3f2, exe 0.01) x Endurance x (fFatigueReturnBase + fFatigueReturnMult x (1 - fatigue/max)) x 3600`, clamped to max. This is the only user of
+  `fatigue += fEndFatigueMult(0x3f2, exe 0.01) x Endurance x (fFatigueReturnBase + fFatigueReturnMult x (1 - encumbrance/capacity)) x 3600`, clamped to max (corrected, R53: the operand is the actor's encumbrance statistic, +0x2cc; 0x56a620 is the jail sentence, not an hourly update). This is the only user of
   fEndFatigueMult. With param 0 it also restores health (+0.1 x Endurance per call, only above 0 health) and magicka. Medium-high on the call frequency (the x3600 suggests the per-hour use); the formula itself is **high**.
 
 ## 3. The unaware (critical) hit and the werewolf fists

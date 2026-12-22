@@ -4,6 +4,68 @@
 
 ### Added
 
+- **Play mode: barter** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 1, 2, 10). The merchant's stock and your
+  things, the game's price formula (a stack priced as one), the offer box with the game's haggling roll and Mercantile
+  use, the disposition change for an accepted or refused offer, both gold checks, the merchant's barter gold and its
+  return after `fBarterGoldResetDelay` hours, restocking items, leveled lists in the stock, and only the items the
+  merchant's service flags trade (read in the game: enchanted items by the magic items flag, never keys or gold).
+
+- **Play mode: skills and levels** (`95_wg_play_fight.js`). Hits, blocks, hits on armor, casts, locks, probes, jumps and
+  persuasion now raise skills (the new `WgPlay.skillUse`) by the game's requirement and level counters; when a level is
+  due, the Rest key (there is no resting yet) or a script's `EnableLevelupMenu` opens a menu to pick three attributes.
+- **Play mode: locks and the player's crimes** (`95_wg_play_fight.js`). Doors and containers take the lock, key and trap
+  the plugins give them: the key unlocks, a locked one stays shut, a trap goes off on the player. A lockpick or probe is
+  equipped as a weapon and used with Use (Security, its quality and fatigue decide); picking another's lock or using
+  another's bed is trespass. A faction's things are theft below the needed rank, and a theft is counted as one item's
+  value.
+- **Play mode: casting** (`95_wg_play_fight.js`, `92_wg_combat.js` `castRoll`, `scene_scripts`). Ready Magic puts a
+  spell to hand (chosen in the magic window, a list on the HUD or the quick keys) and Use casts it by the NPCs' cost,
+  fatigue, cast chance and effects: on the player, on the one in reach under the view, or as a bolt where the view
+  looks. A power costs nothing and comes back the next day. The player's spells are the start form's ids and what
+  `AddSpell` gives.
+- **Play mode: the player fights** (new `95_wg_play_fight.js`, `92_wg_combat.js`). Ready Weapon draws and sheathes; Use
+  held winds a swing or a bow and its release strikes, the attack's direction taken from the movement held. The
+  player hits, blocks, is hit and pays fatigue by the very rules the NPCs fight by, with the critical strike on one who
+  has not noticed the player, arrows that skip that one's evasion, and a difficulty slider on the start form
+  (`fDifficultyMult`; blows by or at the player only). The nearest actor under the view within reach is the target; a
+  blow is an assault and a kill a murder, as before. Death shows a panel: reload from the start, or load a save. The
+  start form also takes item ids to have equipped, until there is an inventory. Play now runs the Preview's scripts and
+  AI while it is up (they pause on leaving).
+- **Play mode: persuasion** (`95_wg_play_services.js`, `editcore` `play_services.rs`, the `editPlayServices` link;
+  `cs-ghidra/r52_services.md`). The dialogue window's Persuasion button opens Admire, Intimidate, Taunt and the three
+  bribes: the game's three ratings and target, its rand 0..99 roll, the temporary and permanent disposition changes
+  (Goodbye keeps only the permanent part), Fight and Flee for Intimidate and Taunt, the skill uses (a paying bribe gives
+  Mercantile Speechcraft's failure value, as the game does), the gold, and the Persuasion topic's reply with its result
+  script. An auto-calculated NPC's attributes and skills are worked out from its race, class and level.
+
+- **Play mode: a new game and character creation** (`95_wg_play_chargen.js`). New game on the start card puts the
+  player on the prison ship, sets `CharGenState` and starts the load order's `Main` script, whose scripts run the rest:
+  name, race, sex, head and hair, class (the list, the ten questions from your `Morrowind.ini`, or a custom class),
+  birthsign and the stat review. Attributes, skills, health, magicka, fatigue and the starting spells are worked out as
+  the game does. The scripts' `Position` and `PositionCell` now move the player, `GetRace` answers for the player,
+  and `DisablePlayerControls` and the other chargen switches hold. A menu record with id 0 (the first skill or effect)
+  is no longer read as missing.
+- **Play mode: the map, MessageBox and containers** (`95_wg_play_menus.js`). Menu Mode shows a local and a world map
+  with the player's arrow and the doors. A script's `MessageBox` with buttons is the game's box over a held world;
+  without buttons it shows for its length x `fMessageTimePerChar`, three at once. Activate opens a container or a dead
+  body (take, put, Take All) and picks up an item; owned things count as theft. A script that asks `OnActivate` decides
+  what activating its object does, and its `Activate` then does the default; `OnPCAdd` answers after a pickup.
+- **Play mode: the stats and magic menus** (`95_wg_play_menus.js`). Menu Mode also shows the stats (health, magicka,
+  fatigue, level, race, class, birthsign, attributes, major, minor and misc skills, factions, reputation, bounty) and
+  the magic window: powers, spells with cost and chance to cast, used enchantments and abilities, with the effects'
+  icons and lines. A click readies a spell or an enchanted item.
+- **Play mode: Menu Mode and the inventory** (`95_wg_play_menus.js`, `viewcore` `playdata.rs`, the `play_data`
+  command). Right mouse (the game's Menu Mode button) opens the inventory and holds the world. It has the game's
+  filters (All, Weapon, Apparel, Magic, Misc), equips by the game's slots (a two-handed weapon and a shield never
+  together, shoes and boots share the feet, gloves and bracers the hands, two rings, no footwear for a beast race),
+  drops with Ctrl+click, and shows tooltips, armor rating and encumbrance. The weight carried against 5 x Strength
+  (`fEncumbranceStrMult`) slows the walking body and stops it when over. The frame, icons and title font are read
+  from your install at run time.
+- **Play mode: the HUD's art from your install** (`95_wg_play.js`, `cs-ghidra/r50_ui.md` 2, 3). The crosshair is the
+  texture of the game's crosshair mesh, the compass is the game's arrow in a 65 x 65 frame at the bottom right, turning
+  with the player, and sneaking unnoticed shows the Sneak icon; both frames use the game's thin border. All read at run
+  time from the data folders and archives. Play's sneak roll now uses the Play character's Sneak, Agility, Luck and
+  fatigue rather than the Scripts panel's stand-in.
 - **Play mode: the dialogue window** (`95_wg_play_talk.js`, `editcore` `dialogue_game.rs`, `cs-ghidra/r52_dialogue.md`).
   Activate (Space) on a person or creature opens the game's dialogue window; so do `ForceGreeting` and a guard that
   reaches the player to arrest. The world holds still while it is up (scripts see `MenuMode`). The greeting and each
@@ -92,6 +154,36 @@
 
 ### Fixed
 
+- **Fights: paralysis** (`92_wg_combat.js`, `cs-ghidra/r52_misc.md` 1b). A paralyzed target no longer takes double
+  damage from blows or arrows, and a fist on one goes to its health, as in the game. The player also faces where the
+  camera looks, and in the third person stands at the head rather than at the camera (`73_wg_scripts.js`).
+- **Play mode: a start from a Morrowind save takes health, magicka, fatigue, level, race, class and sex**
+  (`toolscore` `save_ess.rs`, `walk_player_from_save`, `95_wg_play.js`). The character started at full strength from the
+  level 1 sums, with the form's race and sex. The save's current and maximum values are used while the form's
+  attributes and level are still the save's. Tests: `save_ess.rs`, `play.test.js`.
+- **Dialogue Choice conditions use their comparison** (`editcore` `dialogue_graph.rs`; `cs-ghidra/r53_review.md`).
+  `Choice > 1` and the like were matched as `Choice = 1`; the game compares the number clicked by the condition's own
+  operator, and fails it when nothing was clicked. A second `Choice` in one result now adds its lines under the first
+  instead of replacing them. Tests: `dialogue_graph.rs`, `play_talk.test.js`.
+- **Air control is the game's** (`06_gl.js` `_walkStep`; `cs-ghidra/r53_review.md`). The Preview and Play eased the
+  whole horizontal velocity toward the keys in the air. The game keeps the momentum the body left the ground with (a
+  running jump's forward part; nothing after walking off an edge), which the keys cannot brake or turn, and adds the
+  keys' move at fJumpMoveBase + Acrobatics% of fJumpMoveMult. Slow Fall shrinks only the momentum. Test:
+  `walk_body.test.js`.
+- **Play: PlayBink in a dialogue result** (`95_wg_play_talk.js` `runResult`). It was reported as a script error: no
+  video played and the statements after it were lost. The video now plays and the result goes on when it ends.
+- **Play mode: starting from a save takes all the save's stats** (`95_wg_play.js`, `71_wg_walk.js`). Only Speed,
+  Athletics and Acrobatics reached the player; the eight attributes (so health, magicka, fatigue and disposition) and
+  the 27 skills (dialogue's conditions) now do. A new start also drops the last character's skills. Test: `play.test.js`.
+- **Play mode: paying a fine takes the gold** (`95_wg_play_talk.js`; `cs-ghidra/r52_dialogue.md` 7.1). The greeting's
+  fine globals (`PCHasCrimeGold`, `CrimeGoldDiscount`, `CrimeGoldTurnIn` and the rest) were used to pick the guard's
+  lines but never set in the running game, so its result script removed 0 gold.
+- **Play mode: dialogue conditions and the window** (`95_wg_play_talk.js`, `95_wg_play.js`, `editcore`
+  `dialogue_game.rs`). `GameHour`, `Day`, `Month` and `Year` conditions read the running clock instead of the records'
+  start values; the Weather condition reads the current weather outdoors and fails indoors; a walking key held when
+  the window opens no longer keeps the body walking; Activate does nothing behind the window; the topic list is made
+  again after a greeting's result; Travel is listed after Spells, or after Barter without them; a jail sentence adds
+  its days to `DaysPassed` and the player wakes restored. Tests: `play_talk.test.js`, `play.test.js`, `dialogue_game.rs`.
 - **PayFine and PayFineThief take no gold and leave the bounty** (`73_wg_scripts.js`, `cs-ghidra/r52_dialogue.md` 7.2), as
   in the game: they end every arrest and the fights with the player's side, and the guard's own result script clears the
   bounty with `SetPCCrimeLevel 0`. The Preview used to clear the bounty in PayFine. Stolen goods are not tracked, so

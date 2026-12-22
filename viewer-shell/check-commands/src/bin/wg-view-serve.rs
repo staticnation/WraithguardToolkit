@@ -722,7 +722,7 @@ mod registry {
     /// (a second viewer, the system's browser), ends this one, or opens a listener on a port
     /// (`mcp_start`, `mcp_stop`, `mcp_new_token`), which a test server must not.
     /// A new command goes into the dispatch, not onto this list.
-    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop", "mcp_new_token", "video_list", "video_open", "video_frames", "video_close"];
+    const NOT_SERVED: &[&str] = &["help_open_link", "editor_preview_patch", "app_restart", "mcp_start", "mcp_stop", "mcp_new_token", "video_list", "video_open", "video_frames", "video_close", "play_data"];
 
     #[test]
     fn every_command_is_reachable_through_serve_as_well() {

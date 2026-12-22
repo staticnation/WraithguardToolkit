@@ -4,7 +4,7 @@ Swept 2026-12-21: r1 to r51, q1 to q7, the TODO's open questions and the app's "
 the note and section, the question, its confidence when noted (H/M/L; "open" or "unread" = never read), the later
 note that settled it (empty = still open), what in the app depends on it, and priority by app impact. `r52_followups.md`
 holds the answers read in this pass; `r52_anim.md`, `r52_cs.md`, `r52_dialogue.md` and `r52_magic.md` the other r52 passes'. `r52_misc.md` answers the remaining game-side rows from MWSE, OpenMW and UESP (its "For OPEN.md" section says what
-fills each Settled by column; to confirm in Ghidra), and `r52_rest_level.md` covers rest, wait, skill gain and level-up. `.js` files are in `viewer-shell/ui/src`. CS editor items are listed only.
+fills each Settled by column; to confirm in Ghidra), and `r52_rest_level.md` covers rest, wait, skill gain and level-up (read in Morrowind.exe, R53). `.js` files are in `viewer-shell/ui/src`. CS editor items are listed only.
 
 **Applied in the app (2026-12-21, CHANGELOG 5.0.10):** worn constant enchantments, StopCombat, Lock and Open (the
 lock rules; Open's trespass waits on ownership data), Invisibility ending (the actions the Preview has), RaiseRank and
@@ -22,8 +22,8 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 |---|---|---|---|---|---|
 | r39_settle 8 / r40_combat 1.2 | Are an NPC's worn constant enchantments on before its first fight? The two notes disagree | contradicted | r52_followups 1 (H) | 92_wg_combat.js `resist`, `enchApply` | H |
 | r38 StopCombat; r39_backlog U8 | Does StopCombat 0x5564f0 end every actor's fight? | M | r40_combat 4.4, r52_followups 2 (H) | 73_wg_scripts.js `stopcombat` | H |
-| r10 4; TODO "Scripts in the scene" | Critical strike on an unaware target, difficulty scaling, paralyzed target's fist damage | M | r39_settle 7 (crit: only the player is unnoticed, H); difficulty and paralyzed fist open | 92_wg_combat.js header, blow damage | M |
-| r40 0 (TODO Arena) | Bound armor's rating: what a bound piece adds | unread |  | 92_wg_combat.js `boundPick`, armor rating | M |
+| r10 4; TODO "Scripts in the scene" | Critical strike on an unaware target, difficulty scaling, paralyzed target's fist damage | H | r39_settle 7, r52_misc 1 (H, R53; app TODO) | 92_wg_combat.js header, blow damage | M |
+| r40 0 (TODO Arena) | Bound armor's rating: what a bound piece adds | H | r52_misc 2 (H, R53) | 92_wg_combat.js `boundPick`, armor rating | M |
 | TODO Code Patch switches; r39_spells 5 | How often a voice line is picked (0x528f80; fix 119) | unread | r52_dialogue 4 (H) | 77_wg_ai.js Hello voice | M |
 | TODO Code Patch switches | Fix 24: the unit of the potion gap clock | unread |  | 92_wg_combat.js `POTION_GAP` | M |
 | r42_fight 1.4 rule 4; 1.1 | The player float in rule 4; the +0xac scan offset | M, L-M |  | 77_wg_ai.js look | L |
@@ -33,7 +33,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | r40_combat Q1, Q2 | Slot of Drain/Damage Attribute; writer of the global re-decide byte | M |  | 92_wg_combat.js pulse | L |
 | r39_wear 5 | Equip clip playback rate; ranged wear; per-frame AI cadence; instant heading snap | M/L | r52_anim 3-4 (rate, cadence, H); rest open | 92_wg_combat.js | L |
 | r39_ranged 7 | Arrow lead inputs (+0x12c, speed +0x64); water contact of projectiles; ammo weight in fatigue | M | r47_review (+0x64, +0x12c named, H) | 92_wg_combat.js bows | L |
-| r50_stealth 6 | How often the combat target choice asks for the sneak roll | unread |  | 92_wg_combat.js target choice | M |
+| r50_stealth 6 | How often the combat target choice asks for the sneak roll | H | r52_misc 4 (H, R53: every frame) | 92_wg_combat.js target choice | M |
 | r48_crimes 1.3 | The arithmetic of the reach test for crime witnesses (outdoors) | M | r50_stealth (canReachPosition, H) | 77_wg_ai.js crimes | L |
 | r48_guards 3 | Values of `aiAfterCombatEnds` (0..4); the arrest dialogue's choices | unread | r52_dialogue 7 (choices); aiAfterCombatEnds open | 95_wg_play.js P2 | L |
 | r16 1a; U5 | Faction-rank arithmetic in disposition; a record with no NPDT | M/L |  | 77_wg_ai.js disposition (term not used) | L |
@@ -47,7 +47,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 |---|---|---|---|---|---|
 | r45_magic 8.4 | Lock and Open: the lock level test, the trap, what each needs | partial | r52_followups 3 (H) | 93_wg_magic.js, 73_wg_scripts.js `lock` | H |
 | r45_magic 8.2 | Calm, Frenzy, Demoralize, Rally: what they write (Fight, Flee) and their sign | M | r52_magic (H) | 93_wg_magic.js, 77_wg_ai.js | H |
-| r45_magic 8.3 | Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage, Stunted Magicka, Extra Spell handlers | L | r52_magic (H); Stunted Magicka, Extra Spell open | 93_wg_magic.js | M |
+| r45_magic 8.3 | Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage, Stunted Magicka, Extra Spell handlers | H | r52_magic (H); r52_misc 5 (H, R53) | 93_wg_magic.js | M |
 | r45_magic row 100; TODO | Remove Curse's chance (taken as the magnitude) | M | r52_magic (H) | 93_wg_magic.js | M |
 | 93_wg_magic.js:28; TODO | Invisibility ending on the actor's own action | unread | r52_followups 4 (H) | 93_wg_magic.js `alpha` | H |
 | 93_wg_magic.js:98 | Chameleon's low-magnitude alpha ladder | M |  | 93_wg_magic.js `alpha` (not drawn) | L |
@@ -64,7 +64,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | Note | Question | Conf. | Settled by | App | Pri. |
 |---|---|---|---|---|---|
 | r37 1; r39_settle g; TODO Ghidra notes | Is RaiseRank / LowerRank saved in the unpatched game? | M | r52_followups 5 (H) | 73_wg_scripts.js; editcore mwscript/check.rs warning | H |
-| r45_magic; TODO Magic | Levitate refused while DisableLevitation is on; DisableTeleporting and friends | M |  | 73_wg_scripts.js, 93_wg_magic.js | M |
+| r45_magic; TODO Magic | Levitate refused while DisableLevitation is on; DisableTeleporting and friends | H | r45_magic rows 10, 60-63, r43_script, r52_misc 6 (H, R53); whether the switches are saved: open | 73_wg_scripts.js, 93_wg_magic.js | M |
 | r32 "Open" | StopSound and SayDone scope; GetAngle on an actor; MoveWorld Z (fixes 95, 143, 175) | unread | r46_todo (SayDone) | 73_wg_scripts.js | M |
 | r15 4; r12 rows 33, 35 | Negative AddItem; Enable/Disable persistence | open | r22 (H/M) | 73_wg_scripts.js | L |
 | r12 row 28 | GetSecondsPassed in menus | M | r22 (H) | 73_wg_scripts.js | L |
@@ -84,7 +84,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | TODO; r47_mwse_ida 1 | Writers of anim+0x4dc (weapon rate) and controller+0x34 (speed scale) | L | r52_anim 2-3 (H) | 77_wg_ai.js:1268, 92_wg_combat.js | H |
 | TODO; r47_mwse_ida 4 | Head tracking easing in proceduralAnimation 0x46e970: which axis takes 0.75/0.25 | L-M | r52_anim 5 (H) | 77_wg_ai.js `EASE` | H |
 | r9 4; 77_wg_ai.js:756 | How the head bone takes the two sines | unread | r52_followups 7 (H) | 77_wg_ai.js | M |
-| r29; r28 5; TODO Ghidra notes | Torch and Shield on the Special slot; drawn only with the off hand free | M-L | r39_backlog S10 (H, Special found); off-hand rule open | viewcore/src/anim.rs, npc.rs | M |
+| r29; r28 5; TODO Ghidra notes | Torch and Shield on the Special slot; drawn only with the off hand free | H | r39_backlog S10, r52_misc 8 (H, R53) | viewcore/src/anim.rs, npc.rs | M |
 | r44_anim 1b; TODO Idles | The AI tick rate; IdleSneak, IdleStorm, voice idle odds | M/L | r52_anim 4 (H) | 77_wg_ai.js `chooseIdle` | L |
 | r44_anim 1g; r47_review | Lipsync and blink fields | contradicted | r48_harmful 3 (H) | 18_cellpreview.js `WgBlink` | L |
 | r44_anim 109 | Blink keys from the head mesh | app work | r47_mwse_ida 3, r48_harmful 3 | 18_cellpreview.js `WgBlink` | L |
@@ -96,7 +96,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 
 | Note | Question | Conf. | Settled by | App | Pri. |
 |---|---|---|---|---|---|
-| r50_ui; TODO Play mode | Locks set by plugins, door sounds (load doors), crosshair, compass | app work | r50_ui 3 (crosshair, M) | 95_wg_play.js | M |
+| r50_ui; TODO Play mode | Locks set by plugins, door sounds (load doors), crosshair, compass | app work | r50_ui 3 (crosshair, M); r52_misc 9 (locks and doors H, R53; compass M) | 95_wg_play.js | M |
 | r44_cells 140 | Unread helpers (respawn test 0x4e28f0 and four more) | M/L |  | 18_cellpreview.js | L |
 | r44_cells; TODO Cells | Which ring-mask bit is which corner | unread |  | none | L |
 | r13 2.3 | The game's own ground-height query for actor placement | M | r39_backlog S3, r50_ui 6 (slope clamp) | 71_wg_walk.js | L |
@@ -109,11 +109,11 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 
 | Note | Question | Conf. | Settled by | App | Pri. |
 |---|---|---|---|---|---|
-| r43_sky 3; TODO Sky | Moon arc operands; third (daylight) alpha term; phase texture order | M |  | 25_sky.js:593 | M |
-| r43_sky; TODO Sky | Storm Threshold and Transition Delta code defaults; DaysPassed at a new game | unread |  | 25_sky.js:456, 523, 575 | M |
-| r43_sky 4; TODO | Rain wind jitter; what the thunder flash lights; loop sound weighting | unread |  | 25_sky.js, 43_wg_rain.js | M |
-| r43_sky; TODO; r47_mwse_ida 6 | Snow 0x4502a0, Blizzard 0x451380 updates; Cloud Speed arithmetic | unread | r47 (structure, M) | 44_wg_precip.js, 25_sky.js | M |
-| r23 3; r39_backlog U2; r20 | Sun light direction (x,75,-100) | M-L |  | 25_sky.js `sunDir` | M |
+| r43_sky 3; TODO Sky | Moon arc operands; third (daylight) alpha term; phase texture order | H | r52_sky 1 (H) | 25_sky.js:593 | M |
+| r43_sky; TODO Sky | Storm Threshold and Transition Delta code defaults; DaysPassed at a new game | H | r52_sky 2, 6 (H) | 25_sky.js:456, 523, 575 | M |
+| r43_sky 4; TODO | Rain wind jitter; what the thunder flash lights; loop sound weighting | H | r52_sky 3-5 (H) | 25_sky.js, 43_wg_rain.js | M |
+| r43_sky; TODO; r47_mwse_ida 6 | Snow 0x4502a0, Blizzard 0x451380 updates; Cloud Speed arithmetic | H | r52_sky 7-9 (H) | 44_wg_precip.js, 25_sky.js | M |
+| r23 3; r39_backlog U2; r20 | Sun light direction (x,75,-100) | H | r52_misc 13 (H, R53; app TODO) | 25_sky.js `sunDir` | M |
 | r20 rank 4-6; r23 | Sun Disc Sunset Color blend; fog depth to distance; water plane colour | L/M | r23 (fog, water partly) | 25_sky.js, 26_water.js | L |
 | r27 3 | Glare angle: camera heading vs view direction; occlusion ray and land | M |  | 25_sky.js glare | L |
 
@@ -136,17 +136,17 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | r16 5c | Backward walking 0.75, strafe | M-L | r39_backlog S1 (H); 71_wg_walk.js:18 comment stale | 71_wg_walk.js | L |
 | r16 5a; r47 7 | Jump split 0.707 and gravity | M | r39_backlog S2, S3 (H); 71_wg_walk.js:127 comment stale | 71_wg_walk.js | L |
 | r45_magic 4 | Airborne flag bits 0x1000 / 0x4000; which move vectors are sideways | M | r39_backlog S1 | 71_wg_walk.js | L |
-| r50_ui 1, 2, 5 | Mouse sensitivity units; rebound keys from registry; MenuStates numbers; HUD corner | L/M |  | 95_wg_play.js | M |
+| r50_ui 1, 2, 5 | Mouse sensitivity units; rebound keys from registry; MenuStates numbers; HUD corner | L/M | r50_ui 5 (keys, H); r52_misc 10 (sensitivity H, R53); MenuStates and HUD corner open | 95_wg_play.js | M |
 | r50_play 1 | Bink sound path; "state after" flag; retail INI Movies and PreLoad | M |  | viewer-shell/bink, Play videos | M |
 | r50_play 2 | saveGame2 splash; loading message texts; non-4:3 splash | unread |  | 95_wg_play.js load screen | L |
-| r50_play 3-4 | Race/birthsign list filters and sort; recompute on stat review; custom class guards; magicka multiplier base; new game global reset; release fee dialogue | unread/M |  | 95_wg_play.js chargen (P2) | M |
+| r50_play 3-4 | Race/birthsign list filters and sort; recompute on stat review; custom class guards; magicka multiplier base; new game global reset; release fee dialogue | H | r52_misc 12 (H, R53: lists, guards, magicka multiplier); review recompute, release fee open | 95_wg_play.js chargen (P2) | M |
 | r9 1; r16 | Encumbrance divisor (race weight) | M-L | r16 3 (H) | 77_wg_ai.js | L |
 
 ## UI
 
 | Note | Question | Conf. | Settled by | App | Pri. |
 |---|---|---|---|---|---|
-| r50_ui 2-3 | Notification timer durations; activate tooltip rows per item type | L |  | 95_wg_play.js HUD | M |
+| r50_ui 2-3 | Notification timer durations; activate tooltip rows per item type | H | r52_misc 11 (timers H, R53; tooltip rows M) | 95_wg_play.js HUD | M |
 | r50_ui 2 | Fill bar corner anchor value (0x5f57b0) | M |  | 95_wg_play.js bars | L |
 | r46_tables | UI element id stubs (named; no behavior open) | done | r46_tables | none | L |
 

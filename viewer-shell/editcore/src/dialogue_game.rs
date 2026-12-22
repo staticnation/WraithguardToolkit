@@ -43,16 +43,20 @@ pub fn services(record: &Value) -> Vec<&'static str> {
         _ => Vec::new(),
     };
     let mask: u32 = names.iter().filter_map(|n| BITS.iter().position(|b| b == n)).fold(0, |m, i| m | (1 << i));
-    let mut out = Vec::new();
-    for (bits, name) in [(0x27ff, "Barter"), (0x800, "Spells"), (0x4000, "Training"), (0x8000, "Spellmaking"), (0x10000, "Enchanting"), (0x20000, "Repair")] {
-        if mask & bits != 0 {
-            out.push(name);
-        }
-    }
-    if record.get("travel_destinations").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-        out.insert(out.iter().position(|s| *s == "Spells").map_or(out.len(), |i| i + 1).min(out.len()), "Travel");
-    }
-    out
+    let travels = record.get("travel_destinations").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    let has = |bits: u32| mask & bits != 0;
+    [
+        (has(0x27ff), "Barter"),
+        (has(0x800), "Spells"),
+        (travels, "Travel"),
+        (has(0x4000), "Training"),
+        (has(0x8000), "Spellmaking"),
+        (has(0x10000), "Enchanting"),
+        (has(0x20000), "Repair"),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
 }
 
 /// The running game, as far as Play knows it.
@@ -104,7 +108,9 @@ impl GameFacts {
                 if f == "factionrankdifference" {
                     return Some((-1 - npc_rank.or_else(|| npc.get("rank").and_then(Value::as_i64)).unwrap_or(0)) as f64);
                 }
-                Some(self.values.get(&f).copied().unwrap_or(0.0))
+                // The page sends no weather indoors, where the game fails the condition.
+                let none = if f == "weather" { f64::NAN } else { 0.0 };
+                Some(self.values.get(&f).copied().unwrap_or(none))
             }),
             _ => known,
         }
@@ -217,6 +223,7 @@ mod tests {
         assert_eq!(services(&json!({"ai_data": {"services": "BARTERS_ENCHANTED_ITEMS"}})), Vec::<&str>::new());
         assert_eq!(services(&json!({"ai_data": {"services": ["BARTERS_ALCHEMY", "OFFERS_SPELLS", "OFFERS_REPAIRS"]}, "travel_destinations": [{}]})), ["Barter", "Spells", "Travel", "Repair"]);
         assert_eq!(services(&json!({"ai_data": {"services": 0x4800}})), ["Spells", "Training"]);
+        assert_eq!(services(&json!({"ai_data": {"services": "BARTERS_WEAPONS | OFFERS_TRAINING"}, "travel_destinations": [{}]})), ["Barter", "Travel", "Training"]);
         assert!(services(&json!({})).is_empty());
     }
 
@@ -226,7 +233,8 @@ mod tests {
         let f = |ftype: &str, func: &str, id: &str| json!({"filter_type": ftype, "function": func, "id": id});
         let npc = json!({"rank": 2});
         assert_eq!(g.answer(&f("Function", "PcCrimeLevel", ""), None, &npc, None), Some(200.0));
-        assert_eq!(g.answer(&f("Function", "Weather", ""), None, &npc, None), Some(0.0));
+        assert!(g.answer(&f("Function", "Weather", ""), None, &npc, None).is_some_and(f64::is_nan), "indoors: no weather");
+        assert_eq!(g.answer(&f("Function", "PcVampire", ""), None, &npc, None), Some(0.0));
         assert_eq!(g.answer(&f("Function", "FactionRankDifference", ""), None, &npc, None), Some(-3.0));
         assert_eq!(g.answer(&f("Dead", "", "fargoth"), Some(0.0), &npc, None), Some(1.0));
         assert_eq!(g.answer(&f("Local", "", "noLore"), None, &npc, None), None);

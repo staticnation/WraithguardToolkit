@@ -1,0 +1,182 @@
+/* Play's menus (src/95_wg_play_menus.js, PLAY_PLAN.md P4): the inventory's filters and sort, the equip slots,
+   the weight against Strength (cs-ghidra/r16.md 4) and the windows' element names (r46_tables.md Table A). */
+'use strict';
+const { page } = require('./harness');
+
+/** A small load order's records, as `play_data` answers. */
+const DATA = () => ({
+  items: {
+    sword: { t: 'WEAP', id: 'sword', n: 'Sword', st: 1, w: 20, v: 100, health: 500, dmg: [1, 10, 2, 12, 3, 8] },
+    claymore: { t: 'WEAP', id: 'claymore', n: 'Claymore', st: 2, w: 27, v: 200, health: 900, dmg: [1, 20, 1, 21, 1, 16] },
+    arrow: { t: 'WEAP', id: 'arrow', n: 'Arrow', st: 12, w: 0.1, v: 1, dmg: [1, 2, 1, 2, 1, 2] },
+    shield: { t: 'ARMO', id: 'shield', n: 'Shield', st: 8, w: 15, v: 50, ar: 20, health: 400 },
+    boots: { t: 'ARMO', id: 'boots', n: 'Iron Boots', st: 5, w: 20, v: 30, ar: 18, health: 200 },
+    shoes: { t: 'CLOT', id: 'shoes', n: 'Shoes', st: 1, w: 3, v: 2 },
+    lbracer: { t: 'ARMO', id: 'lbracer', n: 'Bracer', st: 9, w: 3, v: 5, ar: 10, health: 100 },
+    lgaunt: { t: 'ARMO', id: 'lgaunt', n: 'Gauntlet', st: 6, w: 5, v: 9, ar: 10, health: 100 },
+    ring_a: { t: 'CLOT', id: 'ring_a', n: 'Ring A', st: 8, w: 0.1, v: 10 },
+    ring_b: { t: 'CLOT', id: 'ring_b', n: 'Ring B', st: 8, w: 0.1, v: 30, ench: 'e1' },
+    ring_c: { t: 'CLOT', id: 'ring_c', n: 'Ring C', st: 8, w: 0.1, v: 20 },
+    potion: { t: 'ALCH', id: 'potion', n: 'Potion', w: 1, v: 5, fx: [[75, -1, -1, 0, 0, 5, 1, 1]] },
+    torch: { t: 'LIGH', id: 'torch', n: 'Torch', w: 2, v: 1, carry: true },
+    gold_001: { t: 'MISC', id: 'Gold_001', n: 'Gold', w: 0, v: 1 },
+    gold_005: { t: 'MISC', id: 'Gold_005', n: 'Gold', w: 0, v: 5 },
+  },
+  ench: { e1: { type: 3, fx: [] } }, spells: {}, effects: {}, races: { khajiit: { id: 'Khajiit', n: 'Khajiit', beast: true } }, classes: {}, signs: {}, factions: {}, skills: {}, heads: {}, player: {},
+  gmst: { fencumbrancestrmult: 5, sinventory: 'Inventory' }, effectNames: [],
+});
+
+module.exports = async (t) => {
+  const J = JSON.stringify, said = [];
+  const { w, d, toasts } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js'], html: '<div id="vpwrap"></div>',
+    engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
+  w.eval(`var VFS={read:async()=>null}; var WgWalk={st:{encumbrance:0}};
+    var WgScripts={actors:new Map(), placed:[], _placeN:0, weapons:new Map(), actorOf(){ let A=this.actors.get('player'); if(!A){ A={attr:[40,50,50,50,50,50,50,50], items:new Map(), equipped:new Set(), pcSkills:new Array(27).fill(30)}; this.actors.set('player', A); } return A; },
+      posOf(){ return [10,20,30]; }, cellOf(){ return ''; }};`);
+  w.HTMLCanvasElement.prototype.getContext = () => null;
+  const M = w.WgMenus;
+  await M.load();
+  t.ok(M.D && M.D.items.sword, 'play_data read');
+  const A = M.player();
+  for (const [id, n] of [['sword', 1], ['claymore', 1], ['arrow', 20], ['shield', 1], ['boots', 1], ['shoes', 1], ['lbracer', 1], ['lgaunt', 1], ['ring_a', 1], ['ring_b', 1], ['ring_c', 1], ['potion', 3], ['torch', 1], ['gold_001', 100]]) A.items.set(id, n);
+
+  // ---- filters and sort
+  const ids = (f, s) => M.rows(A, f, s).map(r => r.id);
+  t.ok(J(ids('weapon')) === '["arrow","claymore","sword"]', 'weapons by name: ' + J(ids('weapon')));
+  t.ok(J(ids('magic')) === '["potion","ring_b"]', 'magic: potions and anything enchanted: ' + J(ids('magic')));
+  t.ok(ids('apparel').length === 8 && J(ids('misc')) === '["gold_001","torch"]', 'apparel and misc: ' + J([ids('apparel'), ids('misc')]));
+  t.ok(ids('all').length === 14, 'all of them');
+  t.ok(J(ids('weapon', { by: 'weight', desc: true })) === '["claymore","sword","arrow"]', 'heaviest first');
+  t.ok(J(ids('weapon', { by: 'value' })) === '["arrow","sword","claymore"]', 'cheapest first');
+
+  // ---- equip slots
+  const worn = () => [...A.equipped].sort().join();
+  M.equip('sword'); M.equip('shield');
+  t.ok(worn() === 'shield,sword', 'a one-handed sword and a shield: ' + worn());
+  M.equip('claymore');
+  t.ok(worn() === 'claymore', 'a two-handed weapon takes the sword and the shield off: ' + worn());
+  M.equip('shield');
+  t.ok(worn() === 'shield', 'a shield takes the two-handed weapon off: ' + worn());
+  M.equip('torch');
+  t.ok(worn() === 'torch', 'a torch is held in the shield\'s hand: ' + worn());
+  A.equipped.clear();
+  M.equip('boots'); M.equip('shoes');
+  t.ok(worn() === 'shoes', 'shoes and boots share the feet: ' + worn());
+  A.equipped.clear();
+  M.equip('lbracer'); M.equip('lgaunt');
+  t.ok(worn() === 'lgaunt', 'a bracer and a gauntlet share the hand: ' + worn());
+  A.equipped.clear();
+  M.equip('ring_a'); M.equip('ring_b'); M.equip('ring_c');
+  t.ok(worn() === 'ring_b,ring_c', 'two rings, the first worn comes off: ' + worn());
+  t.ok(M.equip('potion') === false && M.equip('gold_001') === false, 'a potion and gold are not worn');
+  A.equipped.clear();
+  M.equip('sword'); M.equip('arrow'); M.equip('shield'); M.equip('boots');
+  const g = A.fight.gear;
+  t.ok(g.weapon === 'sword' && g.ammo === 'arrow' && g.ammoCount === 20 && g.shield && w.WgScripts.weapons.get('sword').attack[3] === 12, 'the fight told: ' + J(g));
+  t.ok(A.fight.armor.length === 2 && A.fight.armor.some(p => p.slot === 8 && p.rating === 20) && g.ar > 0, 'armor pieces against skill 30 (the base): ' + J(A.fight.armor) + ' ' + g.ar);
+  A.race = 'Khajiit'; A.equipped.clear();
+  t.ok(M.equip('boots') === false && M.equip('shoes') === false && !A.equipped.size, 'a beast race wears no boots or shoes');
+  A.race = '';
+
+  // ---- weight: the sum of weight x count against 5 x Strength
+  const sum = 20 + 27 + 2 + 15 + 20 + 3 + 3 + 5 + 0.1 * 3 + 3 + 2;
+  t.ok(Math.abs(M.burden(A) - sum) < 1e-9 && M.capacity(A) === 200, 'burden ' + M.burden(A) + ' of ' + M.capacity(A));
+  M.encumber(A);
+  t.ok(Math.abs(w.WgWalk.st.encumbrance - 100 * sum / 200) < 1e-9, 'the walk is told: ' + w.WgWalk.st.encumbrance);
+  A.attr[0] = 10; M.encumber(A);
+  t.ok(w.WgWalk.st.encumbrance > 100, 'over the capacity: over 100 percent, the body stops');
+  A.attr[0] = 40;
+
+  // ---- dropping
+  A.equipped.clear(); M.equip('sword');
+  t.ok(M.drop('sword', 1) && !A.items.has('sword') && !A.equipped.has('sword') && w.WgScripts.placed.length === 1, 'dropped: gone, unequipped and on the ground');
+  M.drop('potion', 1);
+  t.ok(A.items.get('potion') === 2, 'one of a stack');
+
+  // ---- the window
+  await M.show();
+  t.ok(M.holds(), 'Menu Mode holds the world');
+  for (const n of ['MenuInventory', 'MenuInventory_Weightbar', 'MenuInventory_ArmorRating', 'MenuInventory_FilterOnOff', 'MenuInventory_weapon_filter',
+    'MenuInventory_apparel_filter', 'MenuInventory_magic_filter', 'MenuInventory_misc_filter', 'MenuInventory_button_layout', 'MenuInventory_scrollpane', 'MenuInventory_Thing', 'MenuInventory_count']) {
+    t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+  }
+  d.querySelector('[data-el="MenuInventory_weapon_filter"]').click();
+  t.ok([...d.querySelectorAll('[data-el="MenuInventory_Thing"]')].map(e => e.dataset.id).join() === 'arrow,claymore', 'the filter\'s click');
+  d.querySelector('[data-id="claymore"]').click();
+  t.ok(A.equipped.has('claymore') && d.querySelector('[data-id="claymore"]').classList.contains('on'), 'a click equips');
+  const tip = M.itemTip('ring_b', 1, A);
+  t.ok(tip[0] === 'Ring B' && tip.includes('Constant Effect') && tip.some(l => /Value: 30/.test(l)), 'the tooltip: ' + J(tip));
+  // ---- stats: the class's majors and minors first
+  Object.assign(A, { name: 'Ilen', cls: 'mine', level: 3, hp: 40, mp: 30, fp: 100, max: [50, 60, 200], factions: new Map([['guild', 1]]), reputation: 4 });
+  M.D.classes.mine = { id: 'Mine', n: 'My Class', major: [0, 1, 2, 3, 4], minor: [5, 6, 7, 8, 9] };
+  M.D.factions.guild = { n: 'The Guild', ranks: ['Recruit', 'Member'] };
+  const groups = M.skillGroups(A);
+  t.ok(J(groups[0][1]) === '[0,1,2,3,4]' && groups[2][1].length === 17 && groups[2][1][0] === 10, 'skill groups');
+  M.draw();
+  for (const n of ['MenuStat', 'MenuStat_left_main', 'MenuStat_health_layout', 'MenuStat_magica_layout', 'MenuStat_fatigue_layout', 'MenuStat_level_layout', 'MenuStat_race_layout',
+    'MenuStat_class_layout', 'MenuStat_attribute_layout', 'MenuStat_attribute_layout_intellegence', 'MenuStat_attribute_layout_luck', 'MenuStat_major_layout', 'MenuStat_minor_layout',
+    'MenuStat_misc_layout', 'MenuStat_faction_layout', 'MenuStat_Bounty_layout', 'MenuStat_scroll_pane', 'MenuMagic']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+  t.ok(/My Class/.test(d.querySelector('[data-el="MenuStat_class_layout"]').textContent) && /The Guild.*Member/.test(d.querySelector('[data-el="MenuStat_faction_layout"]').textContent), 'class and faction rank');
+
+  // ---- magic: powers, spells with cost and chance, used enchantments; a click readies one
+  M.D.effects = { 14: { school: 2, cost: 5 }, 75: { school: 5, cost: 5 } };
+  M.D.spells = { fire: { id: 'fire', n: 'Fire', type: 0, cost: 5, fx: [[14, -1, -1, 2, 0, 1, 10, 10]] }, power: { id: 'power', n: 'Power', type: 5, cost: 0, fx: [] }, gift: { id: 'gift', n: 'Gift', type: 1, cost: 0, fx: [] } };
+  M.D.ench.use = { type: 2, cost: 5, charge: 50, fx: [] };
+  M.D.items.amulet = { t: 'CLOT', id: 'amulet', n: 'Amulet', st: 9, w: 1, v: 1, ench: 'use' };
+  A.items.set('amulet', 1); A.spells = new Set(['fire', 'power', 'gift']);
+  const m = M.magicRows(A);
+  t.ok(m.powers.length === 1 && m.spells.length === 1 && J(m.items.map(x => x.id)) === '["amulet"]', 'powers, spells and used items (a constant ring is not listed)');
+  // (2 x 30 - 5 + 50/5 + 50/10) x (1.25 - 0.5 x 0.5)
+  t.ok(M.castChance(A, M.D.spells.fire) === 70 && M.castChance(A, M.D.spells.power) === 100, 'chance: ' + M.castChance(A, M.D.spells.fire));
+  M.draw();
+  d.querySelector('[data-el="MenuMagic_spell"][data-id="fire"]').click();
+  t.ok(A.readySpell === 'fire' && d.querySelector('[data-el="MenuMagic_spell"][data-id="fire"]').classList.contains('on'), 'the spell is readied');
+  d.querySelector('[data-el="MenuMagic_item"]').click();
+  t.ok(A.readyMagic.kind === 'item' && A.readySpell === null, 'an enchanted item readied instead');
+
+  // ---- the map: north up, the player at the middle
+  t.ok(J(M.mapPoint([100, 200], [0, 0], 1, 400, 300)) === '[300,-50]', 'east right, north up');
+  M.draw();
+  for (const n of ['MenuMap', 'MenuMap_panel', 'MenuMap_local', 'MenuMap_map_pane', 'MenuMap_switch', 'MenuMap_local_player']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+  d.querySelector('[data-el="MenuMap_switch"]').click();
+  for (const n of ['MenuMap_world', 'MenuMap_world_pane', 'MenuMap_world_player']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+
+  M.close();
+  t.ok(!M.holds() && d.getElementById('wgMenus').hidden, 'closed');
+  // ---- MessageBox with buttons, and without: its time by its length, three at once
+  w.WgPlay = { on: true, say: (x) => said.push(x), isLocked: () => false };
+  const picked = [], msg = { text: 'Sure?', buttons: ['Yes', 'No'] };
+  M.message(msg, i => { picked.push(i); M.message(null); });
+  t.ok(M.holds(), 'the box holds the world');
+  for (const n of ['MenuMessage', 'MenuMessage_message', 'MenuMessage_button_layout', 'MenuMessage_button']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+  d.querySelectorAll('[data-el="MenuMessage_button"]')[1].click();
+  t.ok(J(picked) === '[1]' && !M.holds() && !d.querySelector('[data-el="MenuMessage"]'), 'the button answers and the box goes');
+  t.ok(M.noteTime('x'.repeat(30)) === 3000, 'length x 0.1 s');
+  for (const x of ['one', 'two', 'three', 'four']) M.notify(x.repeat(20));
+  t.ok(d.querySelectorAll('[data-el="MenuNotify"]').length === 3 && !/^one/.test(d.querySelector('[data-el="MenuNotify"]').textContent), 'three slots, the oldest gone');
+
+  // ---- a container: take, put, and the theft of an owned one
+  const crimes = [];
+  w.WgScripts.commitCrime = (type, o) => crimes.push([type, o.value]);
+  w.WgScripts.actorDefs = new w.Map([['chest', { tag: 'CONT' }]]);
+  w.WgScripts.inst = new w.Map(); w.WgScripts.disabled = new w.Set(); w.WgScripts.deleted = new w.Set();
+  const chest = { items: new w.Map([['sword', 1], ['gold_005', 3]]) };
+  const actorOf = w.WgScripts.actorOf.bind(w.WgScripts);
+  w.WgScripts.actorOf = (x, q) => (x && x.key === 'c1' ? chest : actorOf(x, q));
+  w.listCellRefs = async () => ({ rows: [['c1', 'chest', 'CONT', [0, 0, 0], '', 'fargoth', false]] });
+  w.App._scene = { cells: [{ kind: 'int', name: 'Room', refs: [{ key: 'c1', id: 'chest', pos: [0, 0, 0] }, { key: 'i1', id: 'sword', pos: [1, 0, 0] }] }] };
+  A.items.clear(); A.equipped.clear();
+  t.ok(M.kindAt({ id: 'chest', refKey: 'c1' }) === 'container' && M.kindAt({ id: 'sword', refKey: 'i1' }) === 'item', 'what is under the crosshair');
+  await M.container({ id: 'chest', refKey: 'c1' });
+  for (const n of ['MenuContents', 'MenuContents_scrollpane', 'MenuContents_Thing', 'MenuContents_takeallbutton', 'MenuContents_closebutton', 'MenuContents_EncumbranceBar']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
+  d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
+  t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && J(crimes) === '[["Theft",100]]', 'taken, and it was owned: ' + J(crimes));
+  d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
+  t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && crimes.length === 1, 'put back');
+  d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
+  t.ok(A.items.get('gold_001') === 15 && A.items.get('sword') === 1 && !M.holds(), 'take all, the gold as gold_001: ' + J([...A.items]));
+  await M.take({ id: 'sword', refKey: 'i1' });
+  t.ok(A.items.get('sword') === 2 && w.WgScripts.disabled.has('i1'), 'picked up: off the ground');
+
+  t.ok(toasts.length === 2 && toasts.every(m => /beast/i.test(m)), 'only the beast race\'s refusals: ' + J(toasts));
+};

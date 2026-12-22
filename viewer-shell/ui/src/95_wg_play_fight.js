@@ -1,0 +1,807 @@
+/* =====================================================================================
+   Wraithguard: Play's player in a fight (PLAY_PLAN.md P3).
+
+   The player is the Scripts' actor `player` (73_wg_scripts.js) and fights by the very
+   functions the NPCs fight by (92_wg_combat.js `hitChance`, `blockChance`, `damage`,
+   `resolve`, `shoot`, `tick`): this file only gives it a sheet, skills and gear, reads the
+   keys, picks the target under the view, and adds what the game does for the player alone:
+   - Ready Weapon draws and sheathes; Use held winds the swing or the bow, its release
+     strikes. The attack's direction is the movement held (`playerGameInputHandler`
+     0x569bf1): forward or back thrusts, left or right slashes, else chops. Its strength
+     is the time held over the wind-up's length, at most 1 (`attackMeleeSwing` 0x541530);
+   - the target: the nearest actor in reach, within fCombatAngleXY of the view across and
+     fCombatAngleZ up and down, in sight (0x554960, 0x554f20);
+   - the critical strike (x fCombatCriticalStrikeMult) on one with no alert who fails to
+     notice the player (`combatWeaponStrike` 0x556f40); an arrow at such a one is rolled
+     without evasion and does the knocked down's multiplier (0x573860);
+   - the difficulty, on physical blows by or at the player (`applyHealthDamage` 0x557cf0);
+   - death: a panel to start again.
+   - magic: Ready Magic, a spell picked from a plain list (until the magic menu), Use casts it by the NPCs' own cost,
+     chance and effects (`castStart`, `castRoll`): a Touch spell on the one under the view, a Target spell's bolt where
+     the view looks;
+   The player has no body in first person, so the swing's and the draw's times are fixed
+   stand-ins, not the animation's text keys.
+
+   Facts come from the game's binary notes. Copyright (c) 2026 StaticNation, GPL-2.0 as
+   part of this page.
+   ===================================================================================== */
+
+const WgPlayFight={
+  SHARE:[0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1],   // armor slots' shares (helmet ... shield), as `armorRating`
+  held:new Set(),       // the movement actions held
+  _kd:null, _paused:false, _panel:null, _box:null, _list:null, _listSig:'', _hp:null, _everyone:'',
+
+  S(){ return typeof WgScripts==='object'? WgScripts : null; },
+  player(){ const S=this.S(); return S && S.actors? S.actors.get('player')||null : null; },
+
+  /* ---- the sheet, the skills, what is equipped --------------------------------------------- */
+
+  /** A new character (95_wg_play.js `spawn`): its 27 skills, the form's three over 30. */
+  spawned(A, plan){
+    if(!A) return;
+    // A save's 27 skills when the plan has them (`spawn` set them), else 30 with the form's three.
+    let sk=plan && plan.pcSkills && A.pcSkills;
+    if(!sk){
+      sk=new Array(27).fill(30); const s=(plan && plan.skills)||{};
+      if(s.athletics!=null) sk[8]=+s.athletics||0;
+      if(s.sneak!=null) sk[19]=+s.sneak||0;
+      if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
+    }
+    A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
+    A._cb=null; A._gearSig=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false;
+    this._hp=null; this.closePanel();
+  },
+  /** The player's actor as the fight reads it: the attributes and skills as its sheet (the very arrays, so a script's
+   *  SetStrength or a level gained shows), its Strength and inventory for the burden. */
+  sheet(S, A){
+    if(!A.attr) return false;
+    if(!A.pcSkills) this.spawned(A, null);
+    const f=A.fight||(A.fight={});
+    if(!f.sheet || f.sheet.attrs!==A.attr) f.sheet={attrs:A.attr, creature:false, combat:0, attacks:[]};
+    f.skills=A.pcSkills;
+    if(!A.stat || A.stat.attr!==A.attr || A.stat.skill!==A.pcSkills) A.stat={attr:A.attr, skill:A.pcSkills, guessAttr:false, guessSkill:false};
+    if(!A.items) A.items=new Map();
+    const m=A.move||(A.move={});
+    m.strength=+A.attr[0]||0; m.items=A.items;
+    if(!m.itemWeight) m.itemWeight=id=>S.itemWeights.get(String(id).toLowerCase())||0;
+    return true;
+  },
+  /** The start form's "Equipped" ids, once: carried (one of each, 20 of ammunition) and worn. */
+  formGear(A){
+    if(A._formGear) return;
+    A._formGear=true;
+    // The start form's spells are the character's (as AddSpell's: the magic window lists them).
+    const F=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.form;
+    for(const k of String((F && F.spells)||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)) (A.spells||(A.spells=new Set())).add(k);
+    const P=typeof WgPlay==='object' && WgPlay.session, text=(P && P.form && P.form.gear)||'';
+    for(const id of String(text).split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)){
+      if(!A.items.has(id)) A.items.set(id, /arrow|bolt|dart|star|knife/.test(id)? 20 : 1);
+      (A.equipped||(A.equipped=new Set())).add(id);
+    }
+  },
+  /** Every spell id the player has: the start form's, AddSpell's, what its actor lists. */
+  spellIds(A){
+    const P=typeof WgPlay==='object' && WgPlay.session, text=(P && P.form && P.form.spells)||'';
+    return [...new Set([...String(text).split(','), ...(A.spells||[]), ...((A.fight && A.fight.spells)||[])].map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
+  },
+  /** Those it can cast: spells (type 0) and powers (5) the load order has. */
+  spells(S, A){ return this.spellIds(A).filter(k=>{ const d=S.spellDefs.get(k); return d && (d.kind===0 || d.kind===5); }); },
+  /** What the items the player carries are (weapon numbers, weights, armor) and its spells, asked of the program once each. */
+  async learn(S, A){
+    const ids=[...new Set([...(A.items||new Map()).keys(), ...(A.equipped||[]), ...this.spellIds(A)])].filter(k=>!A._asked.has(k));
+    if(!ids.length || A._learning || typeof Engine!=='object') return false;
+    A._learning=true;
+    for(const k of ids) A._asked.add(k);
+    try{
+      const tb=unpackTables(await Engine.bytes('scene_scripts', {ids}));
+      this.take(S, A, tb);
+    }catch(_){ for(const k of ids) A._asked.delete(k); }
+    A._learning=false;
+    return true;
+  },
+  /** `scene_scripts`' tables for items (`item_defs`, `item_rules`, `weapons`) into the Scripts and the player. */
+  take(S, A, tb){
+    if(tb.spells && S.readScene){
+      const got=S.readScene(tb);
+      for(const m of ['spellDefs', 'mgefInfo', 'spellBolts', 'spellEffects', 'spellFx']) for(const [k, x] of Object.entries(got[m]||{})) S[m].set(m==='mgefInfo'? +k : k, x);
+    }
+    for(const r of tb.weapons||[]) if(!S.weapons.has(r[0])) S.weapons.set(r[0], {kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]});
+    const [base, bare]=(tb.item_rules && tb.item_rules[0])||[30, 0.0065];
+    A._rules={base:+base||30, bare:+bare||0};
+    for(const [id, weight, slot, skill, rating, health] of tb.item_defs||[]){
+      A._defs.set(id, {weight:+weight||0, slot:slot|0, skill:skill|0, rating:+rating||0, health:health|0});
+      if(+weight>0) S.itemWeights.set(id, +weight);
+    }
+    A._gearSig=null;
+  },
+  /** The gear the fight reads, from what is equipped: the weapon, its ammunition, the armor's rating against the player's
+   *  skills (as the game rates a piece: rating x its class's skill / iBaseArmorSkill; a bare slot Unarmored squared x the
+   *  two fUnarmoredBase). A weapon's and a piece's condition is kept while it is put away. */
+  gear(S, A){
+    const eq=[...(A.equipped||[])].sort(), sk=A.pcSkills;
+    const sig=eq.join('|')+'/'+[2, 3, 17, 21].map(i=>sk[i]).join(',')+'/'+A._defs.size+'/'+S.weapons.size;
+    if(sig===A._gearSig) return A.fight.gear;
+    A._gearSig=sig;
+    const W=S.weapons, kind=k=>W.get(k).kind, ammo=k=>kind(k)===12 || kind(k)===13;
+    const hand=eq.find(k=>W.has(k) && !ammo(k))||'';
+    const quiver=hand && kind(hand)===11? hand : eq.find(k=>W.has(k) && ammo(k))||'';
+    const rules=A._rules||{base:30, bare:0.0065}, old=A.fight.gear, pieces=[];
+    if(old && old.weapon && old.cond!=null) A._cond.set(old.weapon, old.cond);
+    for(const p of A.fight.armor||[]) if(p.id) A._cond.set(p.id, p.cond);
+    for(const id of eq){
+      const d=A._defs.get(id); if(!d || d.slot<0 || pieces.some(p=>p.slot===d.slot)) continue;
+      const rating=d.skill<0? d.rating : d.rating*(+sk[d.skill]||0)/rules.base;
+      pieces.push({id, slot:d.slot, rating, health:d.health, cond:A._cond.has(id)? A._cond.get(id) : d.health});
+    }
+    let ar=0;
+    if(pieces.length){
+      const bare=(+sk[17]||0)**2*rules.bare;
+      for(let i=0;i<9;i++){ const p=pieces.find(x=>x.slot===i); ar+=this.SHARE[i]*(p? p.rating : bare); }
+    }
+    A.fight.armor=pieces.filter(p=>p.cond>0 || !p.health);
+    A.fight.gear={weapon:hand, ar, shield:A.fight.armor.some(p=>p.slot===8), ammo:quiver, ammoCount:quiver? (A.items.get(quiver)|0) : 0,
+      cond:hand && A._cond.has(hand)? A._cond.get(hand) : null};
+    return A.fight.gear;
+  },
+  state(A){ return A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0}); },
+
+  /* ---- ready, use -------------------------------------------------------------------------- */
+
+  /** Whether the player can act (not dead, knocked down or out; no menu up). */
+  free(A){ return !(typeof WgChargen==='object' && WgChargen.blocked('fighting')) && !!A && !A.dead && !A.out && !(A.down>0) && !(typeof WgTalk==='object' && WgTalk.open) && !(typeof WgMenus==='object' && WgMenus.holds && WgMenus.holds()) && !(typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers()); },
+  /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
+  toggle(){
+    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    this.gear(S, A);
+    const st=this.state(A);
+    if(st.swing || st.draw || st.cast || st.away>0) return false;
+    if(st.drawn){ st.drawn=false; st.away=0.5; return true; }
+    st.magic=false;
+    WgCombat.drawStart(S, A);
+    return true;
+  },
+  /** Ready Magic: the chosen spell to hand, or put away; a drawn weapon is put away first. */
+  toggleMagic(){
+    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const st=this.state(A);
+    if(st.swing || st.cast) return false;
+    if(st.magic){ st.magic=false; return true; }
+    const list=this.spells(S, A);
+    if(!list.length){ this.say('No spells'); return false; }
+    st.magic=true; st.drawn=false; st.draw=null;
+    // The one chosen in the magic window, else the last one to hand.
+    if(A.readySpell && list.includes(A.readySpell)) st.spell=A.readySpell;
+    if(!list.includes(st.spell)) st.spell=list[0];
+    return true;
+  },
+  /** The nth spell of the list (the quick keys, or a click on it). */
+  pick(n){
+    const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast) return false;
+    const k=this.spells(S, A)[n]; if(!k) return false;
+    st.spell=k; A.readySpell=k; A.readyMagic={kind:'spell', id:k};
+    return true;
+  },
+  /** The magic window's choice (95_wg_play_menus.js `selectMagic`): a spell to hand. Enchanted items are not used yet. */
+  selectSpell(A, ready){
+    if(!A || !ready || ready.kind!=='spell') return false;
+    const st=this.state(A);
+    if(!st.cast) st.spell=ready.id;
+    return true;
+  },
+  /** Use with a spell readied: the cast begins, its magicka and fatigue paid (`castStart`). A power costs no magicka and
+   *  comes back the next day (OpenMW's rule). */
+  cast(){
+    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const st=this.state(A), k=st.spell, sp=S.spellDefs.get(k);
+    if(!st.magic || st.cast || !sp) return false;
+    const power=sp.kind===5, day=S.state? S.state.day+'/'+S.state.month+'/'+S.state.year : '';
+    if(power && A._powers && A._powers.get(k)===day){ this.say('That power has been used today'); return true; }
+    if(!power && (+A.mp||0)<sp.cost){ this.say('Not enough magicka'); return true; }
+    const mp=A.mp;
+    if(power) A.mp=(+mp||0)+sp.cost+1;
+    C.castStart(S, A, null, null);
+    if(power){ A.mp=mp; (A._powers||(A._powers=new Map())).set(k, day); }
+    st.magic=true;
+    return true;
+  },
+  /** The cast on its way: at the release the roll, then the effects (`castRoll`): Touch on the one in reach under the view,
+   *  Target as a bolt along it. */
+  castStep(S, A, dt){
+    const C=WgCombat, st=A._cb, c=st.cast, T=c.T;
+    c.t+=dt;
+    if(!c.released && c.t>=T.release-T.start){
+      c.released=true;
+      const range=C.spellRange(c.k), near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096) : null;
+      // The bolt flies where the view looks: aimed at a point far along it, at the height `launchBolt` adds back.
+      const R=App.R, l=R.cameraLook(), p=S.posOf(A.t), H=(S.BOLT_BODY && S.BOLT_BODY.h)||128;
+      const at=[p[0]+l[0]*4096, p[1]+l[1]*4096, p[2]+0.7*H+l[2]*4096-H/2];
+      this.everyone(S);
+      if(C.castRoll(S, A, near? near : null, {key:'wg:aim', id:'the view', base:{pos:at, rot:[0, 0, 0]}}, c.k)){
+        // A spell (not a power) cast: its school's skill.
+        const sp=S.spellDefs.get(c.k); if(sp && !sp.kind) this.used(C.castSkill(S, A, c.k), 0);
+        this.openAt(S, A, c.k);
+      }
+    }
+    if(c.t>=T.stop-T.start) st.cast=null;
+  },
+  /** The attack's kind from the movement held (0x569bf1). */
+  attackType(){
+    const h=this.held;
+    if(h.has('forward') || h.has('back')) return 'thrust';
+    if(h.has('left') || h.has('right')) return 'slash';
+    return 'chop';
+  },
+  /** Use pressed: the swing or the bow begins to wind. False when there is nothing to swing (not readied). */
+  press(){
+    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    this.gear(S, A);
+    const st=this.state(A);
+    if(st.magic) return this.cast();
+    if(!st.drawn) return false;
+    if(st.swing) return true;
+    if(this.tool(A)){ const h=WgPlay.target && WgPlay.target(); if(h && h.obj) this.useTool(h.obj); return true; }
+    const w=C.weapon(A), shot=!!(w && (w.kind===9 || w.kind===10 || w.kind===11));
+    if(shot && !C.shoots(A)){ this.say('No ammunition readied'); return true; }
+    const sw={type:shot? 'shoot' : this.attackType(), shot, phase:'wind', t:0, s:1};
+    if(!w){
+      const h=+A.fight.skills[26]||0;
+      Object.assign(sw, {lo:Math.trunc(0.5*h), hi:Math.trunc(h), fist:true});
+    }else if(!shot){
+      const i={chop:0, slash:2, thrust:4}[sw.type];
+      sw.lo=+w.attack[i]||0; sw.hi=+w.attack[i+1]||0;
+    }
+    sw.T=C.times(S, A, sw);
+    const G=typeof WgAI==='object' && WgAI.gameRate? WgAI : null, rate=G? G.gameRate({group:sw.T.group, weaponRate:G.weaponRate(A)}) : 1;
+    sw.rate=rate>0? rate : 1;
+    st.swing=sw;
+    return true;
+  },
+  /** Use released: the strength is the time held over the wind-up, at most 1; then the blow's roll (or the shot). */
+  release(){
+    const S=this.S(), A=this.player(), st=A && A._cb, sw=st && st.swing; if(!S || !sw || sw.phase!=='wind') return false;
+    const span=sw.T.max-sw.T.start;
+    sw.s=span>0 && sw.T.max? Math.min(1, sw.t*sw.rate/span) : 1;
+    sw.phase='swing'; sw.t=0;
+    if(sw.shot) return true;
+    const C=WgCombat, D=this.aimed(S, A, C.reach(A));
+    sw.target=D; sw.inReach=!!D; sw.blocked=false;
+    sw.lands=!!D && C.r100()<C.hitChance(A, D);
+    if(sw.lands && D.fight && D.fight.gear && D.fight.gear.shield && C.inFront(S, D, A.t)){
+      sw.blocked=C.r100()<C.blockChance(A, D, sw.s, !D._moved);
+      if(sw.blocked) sw.lands=false;
+    }
+    return true;
+  },
+  /** The blow or the shot on its way, each frame. */
+  swingStep(S, A, dt){
+    const C=WgCombat, st=A._cb, sw=st.swing, T=sw.T, r=sw.rate||1;
+    sw.t+=dt;
+    if(sw.phase!=='swing') return;
+    if(sw.shot){
+      if(!sw.resolved && sw.t>=Math.max(0, T.hit-T.max)/r){
+        sw.resolved=true;
+        this.everyone(S);
+        const gr=A.fight.gear, id=gr.ammo, had=gr.ammoCount, l=App.R.cameraLook();
+        sw.dir=[l[0], l[1], l[2]];
+        C.shoot(S, A, null, null, sw);
+        if(gr.ammoCount<had){
+          const left=(A.items.get(id)||0)-1;
+          if(left>0) A.items.set(id, left); else{ A.items.delete(id); A.equipped.delete(id); A._gearSig=null; }
+        }
+      }
+    }else if(!sw.resolved && sw.t>=Math.max(0, T.hit-T.minHit)/r){
+      sw.resolved=true;
+      const D=sw.target;
+      if(D && !D.dead){
+        if(sw.lands) sw.crit=this.unaware(S, D);
+        if(sw.crit) this.say('Critical hit');
+        C.resolve(S, A, D, sw);
+        // A blow that misses or is blocked still assaults (a blow that lands does in `hurt`).
+        if(!sw.lands && !D.dead) S.struck(D, A);
+      }else A.fp=Math.max(0, (+A.fp||0)-C.swingCost(A));
+    }
+    if(sw.t>=Math.max(0.05, (T.stop-(sw.shot? T.max : T.minHit))/r)) st.swing=null;
+  },
+  /** Every actor the scene places, as the Scripts' actors: a target of a blow or an arrow, a witness of a crime. */
+  everyone(S){
+    const sc=typeof App==='object' && App._scene; if(!sc) return;
+    for(const c of sc.cells||[]) for(const r of c.refs||[]){
+      if(!r || !r.id || r.gc || S.actors.has(r.key) || (S.disabled && S.disabled.has(r.key))) continue;
+      const id=String(r.id).toLowerCase(), d=S.actorDefs.get(id);
+      if(!d || (d.tag!=='NPC_' && d.tag!=='CREA')) continue;
+      S.actorOf((S.inst && S.inst.get(r.key))||{key:r.key, id, ref:r}, true);
+    }
+  },
+  /** The nearest actor the view's blow reaches. */
+  aimed(S, A, reach){
+    this.everyone(S);
+    const C=WgCombat, R=App.R, l=R.cameraLook(), p=S.posOf(A.t), eye=p[2]+116;
+    const yaw=Math.atan2(l[0], l[1]), pitch=Math.asin(Math.max(-1, Math.min(1, l[2])));
+    const ax=C.g('fCombatAngleXY')*Math.PI/180, az=C.g('fCombatAngleZ')*Math.PI/180;
+    let best=null, bd=Infinity;
+    for(const B of S.actors.values()){
+      if(B===A || B.dead || !B.t || (S.disabled && S.disabled.has(B.key))) continue;
+      const q=S.posOf(B.t), dx=q[0]-p[0], dy=q[1]-p[1], flat=Math.hypot(dx, dy);
+      if(flat-2*C.BODY>=reach || Math.abs(q[2]-p[2])>=reach || flat>=bd) continue;
+      let turn=Math.abs(Math.atan2(dx, dy)-yaw); if(turn>Math.PI) turn=2*Math.PI-turn;
+      if(turn>ax) continue;
+      // Up and down: the view against the body, its feet to its head.
+      const feet=Math.atan2(q[2]-eye, flat), head=Math.atan2(q[2]+C.HEIGHT-eye, flat);
+      if(Math.max(0, feet-pitch, pitch-head)>az) continue;
+      if(S.los && !S.los(A.t, B.t)) continue;
+      best=B; bd=flat;
+    }
+    return best;
+  },
+  /** Whether a blow on D is a critical strike: D with no alert, the player's side not the criminal's, and D not noticing the
+   *  player (sight, then the sneak roll: `checkIfDetectedByActor` 0x570960). */
+  unaware(S, D){
+    if(!D || !D.t || S.alertOf(D.t)!=null || S.alertOf({player:true})===2) return false;
+    const sees=!S.los || S.los(D.t, {player:true});
+    return !(sees && typeof WgAI==='object' && WgAI.sneakNoticed(S, D, {player:true}, WgCombat.r100()));
+  },
+  /** The player's side of the sneak roll (95_wg_play.js `stealth`): what the character has now, and its boots' weight. */
+  stealthTerms(A, base){
+    if(!A || !A.pcSkills || !A.attr) return base;
+    let boots=0;
+    for(const id of A.equipped||[]){ const d=A._defs && A._defs.get(id); if(d && d.slot===5) boots=d.weight; }
+    return Object.assign({}, base, {sneak:A.pcSkills[19], agility:A.attr[3], luck:A.attr[7], boots});
+  },
+
+  /* ---- the difficulty ----------------------------------------------------------------------- */
+
+  /** The slider, -100 to 100 (the game's own range), 0 by default. */
+  difficulty(){ let v=0; try{ v=+localStorage.getItem('wgPlayDifficulty')||0; }catch(_){} return Math.max(-100, Math.min(100, Math.round(v))); },
+  setDifficulty(v){ try{ localStorage.setItem('wgPlayDifficulty', String(Math.round(+v||0))); }catch(_){} },
+  /** Physical damage after it (`applyHealthDamage` 0x557cf0): with d the slider over 100 and f fDifficultyMult, a blow at
+   *  the player x (1 + (d <= 0 ? d / f : f x d)), one by the player x (1 + (d <= 0 ? -f x d : -d / f)). */
+  scaled(A, D, hp){
+    const me=D && D.key==='player', mine=A && A.key==='player';
+    if(me===mine || !(typeof WgPlay==='object' && WgPlay.on)) return hp;
+    const d=this.difficulty()/100, f=WgCombat.g('fDifficultyMult');
+    if(!d || !f) return hp;
+    return hp*(1+(me? (d<0? d/f : f*d) : (d<0? -f*d : -d/f)));
+  },
+
+  /* ---- locks, traps, whose things these are -------------------------------------------------- */
+
+  _ref:new Map(),       // key -> the placed reference's own fields as the plugins give them (`ori`'s refData)
+  _asking:new Map(), _noPick:new Set(), _noTrap:new Set(),
+  /** A placed object's own fields, asked of the program once: {owner, ownerGlobal, faction, rank, key, trap, lock, keyFound}. */
+  refData(o){
+    const key=o && (o.refKey||o.key); if(!key || typeof Engine!=='object') return Promise.resolve({});
+    if(this._ref.has(key)) return Promise.resolve(this._ref.get(key));
+    let p=this._asking.get(key);
+    if(!p){
+      p=Promise.resolve().then(()=>Engine.call('ori', {key, model:o.model||''})).then(r=>{ if(typeof r==='string') r=JSON.parse(r); return (r && r.refData)||{}; }).catch(()=>({}))
+        .then(d=>{ this._ref.set(key, d); this._asking.delete(key); this.seed(key); return d; });
+      this._asking.set(key, p);
+    }
+    return p;
+  },
+  /** The record's lock into the Scripts' locks, unless a script or the player has set it since (`loadReference` 0x4de380: a
+   *  level above 0 locks; a key that names a record locks whatever the level, which is then its size). A key-only lock of
+   *  level 0 is kept as 1 and cannot be picked. */
+  seed(key){
+    const S=this.S(), d=this._ref.get(key); if(!S || !S.locks || !d || S.locks.has(key)) return;
+    const lv=+d.lock||0;
+    if(d.keyFound){ const n=Math.abs(lv); if(!n) this._noPick.add(key); S.locks.set(key, n||1); }
+    else if(d.lock!=null) S.locks.set(key, Math.max(0, lv));
+  },
+  /** Asked as the object is aimed at (95_wg_play.js `isLocked`), so activating it later need not wait. */
+  peek(o){ const key=o && (o.refKey||o.key); if(!key) return; if(this._ref.has(key)) this.seed(key); else this.refData(o); },
+  trapOf(key){ const d=this._ref.get(key); return d && d.trap && !this._noTrap.has(key)? String(d.trap).toLowerCase() : ''; },
+  /** Whose a placed thing is, to the player: 'npc', 'faction' or '' (`checkTheft` 0x52c010: another's, the reference's
+   *  global 0 or none; a faction's, the player not in it or under the rank). */
+  owned(A, d){
+    const owner=String((d && d.owner)||'').toLowerCase(), f=String((d && d.faction)||'').toLowerCase();
+    if(owner && owner!=='player'){
+      const S=this.S(), g=d.ownerGlobal && S && S.global? S.global(d.ownerGlobal) : null;
+      return g && +g.v? '' : 'npc';
+    }
+    if(!f) return '';
+    const mine=A && A.factions;
+    return !mine || !mine.has(f) || (mine.get? +mine.get(f)||0 : 0)<(+d.rank||0)? 'faction' : '';
+  },
+  /** A crime by the player, every placed actor able to witness it. */
+  crime(type, o){ const S=this.S(); if(!S || !S.commitCrime) return; this.everyone(S); S.commitCrime(type, o||{}); },
+  gmst(name, dflt){ const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g[name.toLowerCase()] : null; return v==null || v===''? dflt : v; },
+  itemRec(id){ return typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('items', id) : null; },
+  sound(id){ const S=this.S(); if(S && S.sound) S.sound(id, 1, null, 1); },
+  /* ---- skills and levels (cs-ghidra/r52_rest_level.md 4 and 5) ------------------------------- */
+
+  /** A skill used: the record's use value for `action`, into `WgPlay.skillUse`. */
+  used(skill, action){
+    if(typeof WgPlay!=='object' || typeof WgPlay.skillUse!=='function') return;
+    const r=this.skillRec(skill), u=r && r.use, v=u? +u[action]||0 : typeof WgPlaySvc==='object' && WgPlaySvc.useValue? WgPlaySvc.useValue(skill, action) : 1;
+    WgPlay.skillUse(skill, v);
+  },
+  skillRec(i){ return typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('skills', String(i)) : null; },
+  skillName(i){
+    const id=(typeof WgMenus==='object' && WgMenus.SKILL_IDS && WgMenus.SKILL_IDS[i])||'';
+    return id? this.gmst('sSkill'+id, id.replace(/([a-z])([A-Z])/g, '$1 $2')) : 'skill '+i;
+  },
+  /** 'major', 'minor' or 'misc' to the player's class, and whether the skill is of its specialization. */
+  skillType(A, i){
+    const c=typeof WgMenus==='object' && WgMenus.classOf? WgMenus.classOf(A) : null, r=this.skillRec(i);
+    return {type:c && (c.major||[]).includes(i)? 'major' : c && (c.minor||[]).includes(i)? 'minor' : 'misc', special:!!(c && r && c.spec===r.spec), attr:r? r.attr : -1, spec:r? r.spec : -1};
+  },
+  /** The experience the next point takes (`getSkillProgressRequirement` 0x56a520). */
+  requirement(A, i){
+    const t=this.skillType(A, i), mult={major:['fMajorSkillBonus', 0.75], minor:['fMinorSkillBonus', 1], misc:['fMiscSkillBonus', 1.25]}[t.type];
+    return ((+A.pcSkills[i]||0)+1)*(+this.gmst(mult[0], mult[1]))*(t.special? +this.gmst('fSpecialSkillBonus', 0.8) : 1);
+  },
+  /** Experience into a skill (`exerciseSkill` 0x56a5d0), and its point when whole experience reaches the whole requirement
+   *  (0x56bbe0: one point, nothing carried over), with what that counts toward the level. */
+  skillUse(i, amount){
+    const S=this.S(), A=this.player(); if(!S || !A || !A.pcSkills || !(i>=0 && i<27) || !amount) return false;
+    const X=A.skillXp||(A.skillXp=new Array(27).fill(0));
+    X[i]=Math.max(0, X[i]+(+amount||0));
+    const base=+A.pcSkills[i]||0;
+    if(base>=100 || Math.trunc(X[i])<Math.trunc(this.requirement(A, i))) return false;
+    A.pcSkills[i]=base+1; X[i]=0; A._gearSig=null;
+    const t=this.skillType(A, i), n=(k, d)=>+this.gmst(k, d), counts=A.attrCount||(A.attrCount=new Array(8).fill(0));
+    const mult=t.type==='major'? 'iLevelupMajorMult' : t.type==='minor'? 'iLevelupMinorMult' : null;
+    if(mult) A.levelProgress=(A.levelProgress|0)+n(mult, 1);
+    if(t.attr>=0 && t.attr<8) counts[t.attr]+=n(t.type==='major'? 'iLevelupMajorMultAttribute' : t.type==='minor'? 'iLevelupMinorMultAttribute' : 'iLevelupMiscMultAttriubte', 1);
+    if(t.spec>=0 && t.spec<3) (A.specCount||(A.specCount=[0, 0, 0]))[t.spec]+=n('iLevelupSpecialization', 1);
+    let text='Your '+this.skillName(i)+' skill rose to '+(base+1);
+    if(this.levelDue(A)) text+='. A level is due: press Rest.';
+    this.say(text); this.sound('skillraise');
+    return true;
+  },
+  levelDue(A){ return !!A && (A.levelProgress|0)>=+this.gmst('iLevelupTotal', 10); },
+  /** The attribute's gain for this level (0x5db2b0): by its skills' increases; Strength to Agility give +1 when the gain
+   *  would reach 100, the others are capped there. */
+  bonus(A, i){
+    const c=((A.attrCount||[])[i])|0, v=+A.attr[i]||0;
+    let b=1;
+    if(c>0) b=+this.gmst(c>=10? 'iLevelUp10Mult' : 'iLevelUp0'+c+'Mult', c>=10? 5 : [2, 2, 2, 2, 3, 3, 3, 4, 4][c-1]);
+    if(i<4 && v+b>=100) b=1;
+    return Math.max(0, Math.min(100-v, b));
+  },
+  /** The picks applied (0x5da190, `postLevelUp` 0x56bdd0): the attributes, the level, the counters, the vitals, and health
+   *  by fLevelUpHealthEndMult x the new Endurance. */
+  levelUp(picks){
+    const S=this.S(), A=this.player(); if(!S || !A || !A.attr) return false;
+    const want=Math.min(3, A.attr.filter(v=>v<100).length), list=[...new Set(picks)].filter(i=>i>=0 && i<8 && A.attr[i]<100);
+    if(list.length!==want) return false;
+    const was=A.attr.slice();
+    for(const i of list) A.attr[i]=A.attr[i]+this.bonus(A, i);
+    A.level=(A.level|0||1)+1; if(A.fight) A.fight.level=A.level; if(S.state) S.state.pcLevel=A.level;
+    if((A.levelProgress|0)>9){ A.attrCount=new Array(8).fill(0); A.levelProgress=Math.max(0, (A.levelProgress|0)-(+this.gmst('iLevelupTotal', 10))); }
+    if(A.max){
+      const fat=[0, 2, 3, 5].reduce((n, i)=>n+A.attr[i]-was[i], 0), mp=was[1]>0? (+A.max[1]||0)*(A.attr[1]/was[1]-1) : 0;
+      const hp=(+this.gmst('fLevelUpHealthEndMult', 0.1))*A.attr[5];
+      A.max=[(+A.max[0]||0)+hp, (+A.max[1]||0)+mp, (+A.max[2]||0)+fat];
+      A.hp=(+A.hp||0)+hp; A.mp=(+A.mp||0)+mp; A.fp=(+A.fp||0)+fat;
+    }
+    this._hp=A.hp;
+    return true;
+  },
+  /** The level-up menu: three attributes to pick. */
+  levelMenu(){
+    const A=this.player(); if(!A || !A.attr || typeof WgMenus!=='object' || !WgMenus.dialog) return false;
+    const names=WgMenus.ATTR_NAMES, want=Math.min(3, A.attr.filter(v=>v<100).length), picks=new Set();
+    const ok=wgEl('button', {class:'btn pri', id:'plLevelOk'}, this.gmst('sOK', 'OK'));
+    const rows=names.map((n, i)=>{
+      const row=wgEl('button', {class:'btn dim', 'data-attr':String(i), style:'display:block;width:100%;text-align:left'},
+        this.gmst('sAttribute'+n, n)+'  '+A.attr[i]+(A.attr[i]<100? '  +'+this.bonus(A, i) : ''));
+      row.disabled=A.attr[i]>=100;
+      row.onclick=()=>{
+        if(picks.has(i)) picks.delete(i); else if(picks.size<want) picks.add(i); else return;
+        row.style.background=picks.has(i)? 'rgba(223,201,159,.3)' : '';
+        ok.disabled=picks.size!==want;
+      };
+      return row;
+    });
+    ok.disabled=want>0;
+    ok.onclick=()=>{ if(this.levelUp([...picks])) WgMenus.undialog('MenuLevelUp'); };
+    WgMenus.dialog('MenuLevelUp', 'Level '+((A.level|0||1)+1), [...rows, ok]);
+    return true;
+  },
+  /** The Rest key. There is no resting in Play yet: it opens the level-up menu when a level is due and no one is fighting. */
+  rest(){
+    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.levelDue(A)) return false;
+    if([...S.actors.values()].some(B=>B!==A && !B.dead && B.combat && B.combat.player)){ this.say('You cannot rest with enemies nearby'); return false; }
+    return this.levelMenu();
+  },
+
+  /* ---- activating: the lock, the trap, a thing that is another's ------------------------------ */
+
+  /** Before the default activation (95_wg_play.js `activate`): true when it goes no further. Asks the reference's fields
+   *  first when they are not known yet, then activates again. */
+  activateHook(o){
+    const S=this.S(), A=this.player(); if(!S || !A || !o || !o.id) return false;
+    const key=o.refKey||o.key, M=typeof WgMenus==='object'? WgMenus : null;
+    const kind=M? M.kindAt(o) : null, inst=S.inst && S.inst.get(key), scripted=!!(M && M.scripted && M.scripted(inst));
+    if(kind==='actor' || kind==='body' || kind==='item' || (!o.door && kind!=='container' && !scripted)) return false;
+    if(!this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
+    this.seed(key);
+    if(!o.door && kind!=='container'){
+      // An owned activator (a bed) used: trespass (`Reference::activate` 0x4e9610).
+      if(this.owned(A, this._ref.get(key))) this.crime('Trespass');
+      return false;
+    }
+    return scripted? false : this.blocked(S, A, o, key);
+  },
+  /** The activation gone on with once the fields are in. */
+  activateWith(o){ if(typeof WgPlay==='object' && WgPlay.activate) WgPlay.activate(o); },
+  /** A door or a container in the game's order (cs-ghidra/r52_misc.md 9): the key unlocks; still locked, the rattle and no
+   *  more; trapped, disarmed by the key just used, else the trap goes off and it stays shut. */
+  blocked(S, A, o, key){
+    const d=this._ref.get(key)||{}, id=String(d.key||'').toLowerCase();
+    let used=false;
+    if((S.locks.get(key)||0)>0 && id && A.items && (A.items.get(id)|0)>0){
+      S.locks.set(key, 0); used=true;
+      const r=this.itemRec(id);
+      this.say(((r && r.n)||id)+' '+this.gmst('sKeyUsed', 'was used to unlock it'));
+    }
+    if((S.locks.get(key)||0)>0){ this.sound('LockedDoor'); return true; }
+    const trap=this.trapOf(key);
+    if(!trap) return false;
+    this._noTrap.add(key);
+    if(used){ this.sound('Disarm Trap'); return false; }
+    this.sound('Open Lock Fail');
+    this.spring(S, A, trap);
+    return true;
+  },
+  /** The spell of a trap, asked for when it is not among the scene's. */
+  async spell(S, A, k){
+    if(!S.spellDefs.get(k) && typeof Engine==='object'){
+      try{ this.take(S, A, unpackTables(await Engine.bytes('scene_scripts', {ids:[k]}))); }catch(_){}
+    }
+    return S.spellDefs.get(k)||null;
+  },
+  async spring(S, A, k){
+    const sp=await this.spell(S, A, k);
+    if(sp) WgCombat.effects(S, A, A, sp.effects, k);
+  },
+
+  /* ---- lockpicks and probes ------------------------------------------------------------------ */
+
+  /** The lockpick or probe to hand: {id, r}, or null. */
+  tool(A){
+    for(const id of (A && A.equipped)||[]){ const r=this.itemRec(id); if(r && (r.t==='LOCK' || r.t==='PROB')) return {id, r}; }
+    return null;
+  },
+  /** One use off it; the last one breaks it. */
+  wear(A, t){
+    const M=A._tools||(A._tools=new Map()), left=(M.has(t.id)? M.get(t.id) : (t.r.health|0)||1)-1;
+    if(left>0){ M.set(t.id, left); return; }
+    M.delete(t.id);
+    const n=(A.items.get(t.id)|0)-1;
+    if(n>0) A.items.set(t.id, n); else{ A.items.delete(t.id); A.equipped.delete(t.id); A._gearSig=null; }
+  },
+  /** Use with one readied on what stands under the crosshair (`attemptPickProbe` 0x4eb160). */
+  async useTool(o){
+    const S=this.S(), A=this.player(), t=A && this.tool(A); if(!S || !t || !o || !o.id) return false;
+    const key=o.refKey||o.key, def=S.actorDefs.get(String(o.id).toLowerCase());
+    if(def && def.tag!=='CONT') return false;
+    const d=await this.refData(o);
+    this.seed(key);
+    const q=+t.r.quality||0, skill=(+A.pcSkills[18]||0)+0.2*(+A.attr[3]||0)+0.1*(+A.attr[7]||0), ft=WgCombat.ft(A);
+    if(t.r.t==='LOCK'){
+      if(!S.locks.has(key)) return false;
+      this.wear(A, t);
+      const lv=S.locks.get(key)||0;
+      if(lv>0){
+        const chance=this._noPick.has(key)? 0 : (+this.gmst('fPickLockMult', -10))*lv+ft*q*skill;
+        if(chance>0 && WgCombat.r100()<=chance){
+          S.locks.set(key, 0); this.say(this.gmst('sLockSuccess', 'The lock opens')); this.sound('Open Lock'); this.used(18, 1);
+        }else{
+          this.say(chance>0? this.gmst('sLockFail', 'The lockpick fails') : this.gmst('sLockImpossible', 'That lock cannot be picked')); this.sound('Open Lock Fail');
+        }
+      }
+    }else{
+      const trap=this.trapOf(key); if(!trap) return false;
+      const sp=await this.spell(S, A, trap);
+      this.wear(A, t);
+      const x=(skill+(+this.gmst('fTrapCostMult', -0.5))*((sp && +sp.cost)||0))*q*ft;
+      if(x>0 && !(x<WgCombat.r100())){
+        this._noTrap.add(key); this.say(this.gmst('sTrapSuccess', 'The trap is disarmed')); this.sound('Disarm Trap'); this.used(18, 0);
+      }else{
+        this.say(this.gmst('sTrapFail', 'The probe fails')); this.sound('Disarm Trap Fail');
+      }
+    }
+    // Done to another's: trespass; and it ends Invisibility.
+    if(this.owned(A, d)==='npc') this.crime('Trespass');
+    if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it works a lock');
+    return true;
+  },
+  /** The player's Lock or Open on the door or container under the view (93_wg_magic.js `castAtObject`). */
+  async openAt(S, A, k){
+    const fx=S.spellFx && S.spellFx.get(k);
+    if(!fx || !fx.list.some(([e, rg])=>(e===12 || e===13) && rg>0) || typeof WgMagic!=='object') return false;
+    const h=typeof WgPlay==='object' && WgPlay.target && WgPlay.target(), o=h && h.obj; if(!o || !o.id) return false;
+    const key=o.refKey||o.key, data=await this.refData(o);
+    this.seed(key);
+    const had=S.locks.get(key)||0, txt=WgMagic.castAtObject(S, {key, id:o.id}, k);
+    if(had>0 && !(S.locks.get(key)>0) && this.owned(A, data)==='npc') this.crime('Trespass');
+    return !!txt;
+  },
+
+  /* ---- each frame (73_wg_scripts.js `actorsFrame`) ------------------------------------------ */
+
+  frame(S, A, dt){
+    if(!(typeof WgPlay==='object' && WgPlay.on) || !this.sheet(S, A)) return;
+    this.formGear(A);
+    this.learn(S, A);
+    this.gear(S, A);
+    const sig=(S._sceneKey||'')+'/'+(S.actorDefs? S.actorDefs.size : 0);
+    if(sig!==this._everyone){ this._everyone=sig; this.everyone(S); }
+    if(this._hp!=null && A.hp<this._hp) this.hurtFlash();
+    this._hp=A.hp;
+    if(A.dead){ if(A._cb) A._cb.swing=null; this.died(A); this.draw(A); return; }
+    const st=this.state(A);
+    WgCombat.tick(S, A, dt);
+    if(A.dead){ this.died(A); return; }
+    if(A.out || A.down>0){ st.swing=null; st.cast=null; }
+    if(st.away>0) st.away=Math.max(0, st.away-dt);
+    if(st.draw) WgCombat.drawStep(S, A, dt);
+    if(st.swing) this.swingStep(S, A, dt);
+    if(st.cast) this.castStep(S, A, dt);
+    this.draw(A);
+    this.drawSpells(S, A);
+  },
+
+  /* ---- the screen: the weapon's box, the red flash, death ---------------------------------- */
+
+  say(text){ if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(text); },
+  /** The readied weapon at the bars' side, and how far the swing is wound. */
+  draw(A){
+    const h=typeof WgPlay==='object' && WgPlay._hud; if(!h) return;
+    let b=this._box;
+    if(!b || b.parentNode!==h){
+      b=this._box=document.createElement('div'); b.className='wpn';
+      b.style.cssText='position:absolute;left:80px;bottom:8px;padding:2px 6px;background:rgba(0,0,0,.55);border:1px solid rgba(223,201,159,.55);font-size:11px';
+      b.innerHTML='<div></div><div style="width:65px;height:4px;margin-top:2px"><i style="display:block;height:4px;width:0;background:currentColor"></i></div>';
+      h.appendChild(b);
+    }
+    const st=A._cb, sw=st && st.swing, gr=A.fight && A.fight.gear;
+    b.hidden=!(st && (st.drawn || st.draw || st.magic));
+    if(b.hidden) return;
+    if(st.magic){
+      const S=this.S(), sp=S && S.spellDefs.get(st.spell);
+      b.firstChild.textContent=st.spell+(sp? ' ('+Math.round(sp.kind===5? 0 : sp.cost)+' magicka, '+Math.round(Math.max(0, Math.min(100, WgCombat.castChance(A, st.spell))))+'%)' : '');
+      b.querySelector('i').style.width=(st.cast? Math.round(100*Math.min(1, st.cast.t/Math.max(0.01, st.cast.T.release-st.cast.T.start))) : 0)+'%';
+      return;
+    }
+    const t=this.tool(A), name=(t && (t.r.n||t.id)) || (gr && gr.weapon) || 'hand to hand';
+    b.firstChild.textContent=name+(gr && gr.ammo && gr.ammo!==gr.weapon? ' / '+gr.ammo : '')+(gr && gr.ammo? ' ('+gr.ammoCount+')' : '');
+    const span=sw? sw.T.max-sw.T.start : 0;
+    b.querySelector('i').style.width=Math.round(100*(sw && sw.phase==='wind' && span>0? Math.min(1, sw.t*sw.rate/span) : 0))+'%';
+  },
+  /** The spell list while magic is readied: the quick keys or a click choose. */
+  drawSpells(S, A){
+    const h=typeof WgPlay==='object' && WgPlay._hud; if(!h) return;
+    const st=A._cb, list=st && st.magic? this.spells(S, A) : [];
+    let box=this._list;
+    if(!box || box.parentNode!==h){
+      box=this._list=document.createElement('div'); box.className='spl';
+      box.style.cssText='position:absolute;left:8px;bottom:104px;max-height:40%;overflow:auto;pointer-events:auto;background:rgba(0,0,0,.65);border:1px solid rgba(223,201,159,.55);font-size:11px';
+      h.appendChild(box); this._listSig='';
+    }
+    box.hidden=!list.length;
+    const sig=list.join('|')+'/'+(st && st.spell);
+    if(sig===this._listSig) return;
+    this._listSig=sig;
+    wgSet(box, list.map((k, i)=>{
+      const row=wgEl('div', {'data-spell':k, style:'padding:1px 8px;cursor:pointer'+(k===st.spell? ';background:rgba(223,201,159,.3)' : '')}, (i<10? ((i+1)%10)+'  ' : '')+k);
+      row.addEventListener('click', ()=>this.pick(i));
+      return row;
+    }));
+  },
+  hurtFlash(){
+    const h=typeof WgPlay==='object' && WgPlay._hud; if(!h || !h.animate) return;
+    const d=document.createElement('div');
+    d.style.cssText='position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(160,0,0,.35)';
+    h.appendChild(d);
+    d.animate([{opacity:1}, {opacity:0}], 400).onfinish=()=>d.remove();
+  },
+  died(A){
+    if(this._panel) return;
+    const d=this._panel=document.createElement('div'); d.id='wgPlayDead';
+    d.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:320;background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:var(--r-box);padding:14px 18px;text-align:center';
+    const again=wgEl('button', {class:'btn pri', id:'plAgain'}, 'Reload from the start'), load=wgEl('button', {class:'btn dim', id:'plLoad'}, 'Load a save…');
+    again.onclick=()=>this.restart();
+    load.onclick=()=>this.loadSave();
+    wgSet(d, [wgEl('h2', null, 'You have died'), wgEl('div', {style:'display:flex;gap:8px;justify-content:center'}, again, load)]);
+    document.body.appendChild(d);
+  },
+  closePanel(){ if(this._panel){ this._panel.remove(); this._panel=null; } },
+  /** The world back as the load order has it: the Scripts' state, the arrows in flight, the player's actor. */
+  reset(){
+    this.closePanel();
+    const S=this.S(); if(S && S.reset) S.reset(false);
+    if(typeof WgCombat==='object') WgCombat.arrows.length=0;
+    this._noTrap.clear(); this._noPick.clear(); this._ref.clear(); this._asking.clear();
+    this._everyone=''; this._hp=null;
+  },
+  async restart(){
+    const form=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.form; if(!form) return false;
+    this.reset();
+    await WgPlay.start(form);
+    return true;
+  },
+  async loadSave(){
+    this.reset();
+    WgPlay.card();
+    await WgPlay.fromSave(WgPlay._card);
+  },
+
+  /* ---- Play's hooks (95_wg_play.js) --------------------------------------------------------- */
+
+  /** Whether the body may not move (dead, knocked down or out). */
+  stuck(){ const A=this.player(); return !!(A && (A.dead || A.out || A.down>0)); },
+  /** Play holds the screen: the Scripts run (its AI and the fight are theirs), and Use and Ready Weapon are read. */
+  begin(){
+    const S=this.S();
+    if(S){
+      if(!S.on && S.setOn){ S.setOn(true); if(S._el) S._el.hidden=true; }
+      else if(this._paused) S.paused=false;
+      this._paused=false;
+    }
+    this.end();
+    const move=['forward', 'back', 'left', 'right'];
+    const typing=t=>t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable);
+    this._kd=e=>{
+      if(typing(e.target)) return;
+      const acts=WgPlay.actionsFor(e.code);
+      for(const a of acts) if(move.includes(a)) this.held.add(a);
+      if(e.repeat) return;
+      if(acts.includes('readyItem')){ e.preventDefault(); this.toggle(); }
+      if(acts.includes('rest') && this.rest()) e.preventDefault();
+      if(acts.includes('readyMagic')){ e.preventDefault(); this.toggleMagic(); }
+      for(const a of acts) if(/^quick\d+$/.test(a) && this.pick(+a.slice(5)-1)) e.preventDefault();
+      if(acts.includes('use') && this.press()) e.preventDefault();
+    };
+    this._ku=e=>{ const acts=WgPlay.actionsFor(e.code); for(const a of acts) this.held.delete(a); if(acts.includes('use')) this.release(); };
+    // The mouse: a button pressed while another is down (the look) comes as a pointermove that names it.
+    this._pd=e=>{
+      const b=WgPlay.mouseOf('use'), dom=b===1? 2 : b===2? 1 : b;
+      if(dom==null || e.button!==dom) return;
+      const bit=dom===2? 2 : dom===1? 4 : 1;
+      if(!(e.buttons&bit)){ this.release(); return; }
+      if(!(App.R && e.target===App.R.cv)) return;
+      if(this.press()){ e.preventDefault(); e.stopPropagation(); }
+    };
+    this._pu=e=>{ const b=WgPlay.mouseOf('use'), dom=b===1? 2 : b===2? 1 : b; if(e.button===dom) this.release(); };
+    this._blur=()=>this.held.clear();
+    window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
+    window.addEventListener('pointerdown', this._pd, true); window.addEventListener('pointermove', this._pd, true);
+    window.addEventListener('pointerup', this._pu, true); window.addEventListener('blur', this._blur);
+  },
+  end(){
+    if(this._kd){
+      window.removeEventListener('keydown', this._kd); window.removeEventListener('keyup', this._ku);
+      window.removeEventListener('pointerdown', this._pd, true); window.removeEventListener('pointermove', this._pd, true);
+      window.removeEventListener('pointerup', this._pu, true); window.removeEventListener('blur', this._blur);
+      this._kd=null;
+    }
+    this.held.clear();
+  },
+  /** Leaving Play: the world it started stands still until Play is entered again. */
+  leave(){
+    this.end(); this.closePanel();
+    const S=this.S(); if(S && S.on){ S.paused=true; this._paused=true; }
+  },
+  /** The start form's rows: the difficulty, and what to have equipped. */
+  cardRows(form){
+    const out=wgEl('span', {class:'hint'}, ' '+this.difficulty());
+    const slider=wgEl('input', {type:'range', id:'plDifficulty', min:-100, max:100, step:1, value:this.difficulty()});
+    slider.oninput=()=>{ this.setDifficulty(slider.value); out.textContent=' '+this.difficulty(); };
+    const row=(l, c)=>wgEl('div', {class:'pr'}, wgEl('label', null, l), c);
+    return [row('Difficulty', wgEl('div', null, slider, out)),
+      row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated (until the inventory)', spellcheck:'false'})),
+      row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
+  },
+  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; with no first-person body the draw and the swing take fixed times, not the animation\'s, and there are no weapon sounds. The hit cone\'s up and down test is taken as the view against the target\'s body.',
+    'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
+    'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, jumps and persuasion raise skills by the game\'s requirement and counters; running, falls and sneaking do not yet. With no resting in Play, the Rest key opens the level-up menu when a level is due. Which use value an armor or block hit counts, and the magicka gain at level up, are not read in the exe.',
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, and a power\'s once a day is OpenMW\'s rule (not yet read in the exe). Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],
+};
+if(typeof WgPlay==='object'){
+  WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);
+  if(WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayFight.FIDELITY);
+}

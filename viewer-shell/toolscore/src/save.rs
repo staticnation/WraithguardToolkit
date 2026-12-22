@@ -1186,7 +1186,7 @@ impl Parser {
 
 /// The player's stats as a save keeps them, for the viewer's first-person body: the 27 skills
 /// and 8 attributes (base plus modifier) and fatigue (current, maximum).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlayerStats {
     pub name: String,
     /// By the game's skill index (Block 0 ... Hand-to-hand 26).
@@ -1195,6 +1195,14 @@ pub struct PlayerStats {
     pub attributes: Vec<f32>,
     /// `(current, maximum)`.
     pub fatigue: (f32, f32),
+    /// The rest is read from a Morrowind save only (`save_ess`): `(current, maximum)` health
+    /// and magicka, and the player's level, race, class and sex.
+    pub health: Option<(f32, f32)>,
+    pub magicka: Option<(f32, f32)>,
+    pub level: Option<u32>,
+    pub race: Option<String>,
+    pub class: Option<String>,
+    pub female: Option<bool>,
 }
 
 /// A 4-byte stat that a save may hold as a float or (older saves) as an integer: the
@@ -1453,7 +1461,7 @@ pub fn player_stats(data: &[u8]) -> Result<PlayerStats, String> {
             return Err("the save's player is missing skills or attributes: not a layout this reads".into());
         };
         let max = f.base + f.modi.unwrap_or(0.0);
-        return Ok(PlayerStats { name, skills, attributes, fatigue: (f.cur.unwrap_or(max), max) });
+        return Ok(PlayerStats { name, skills, attributes, fatigue: (f.cur.unwrap_or(max), max), ..Default::default() });
     }
     if n < 38 {
         return Err(format!("the save's player has {n} stats where 38 were expected: not a layout this reads"));
@@ -1465,6 +1473,7 @@ pub fn player_stats(data: &[u8]) -> Result<PlayerStats, String> {
         skills: stats[..27].iter().map(value).collect(),
         attributes: stats[n - 11..n - 3].iter().map(value).collect(),
         fatigue: (fatigue.cur.unwrap_or(max), max),
+        ..Default::default()
     })
 }
 

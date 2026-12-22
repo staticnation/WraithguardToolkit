@@ -66,6 +66,29 @@ module.exports = async (t) => {
   const outside = P.saveStart({ cell: 'Bitter Coast Region', pos: [-8100, 8193, 64], rot: [0, 0, 0], interior: null }, () => false);
   t.ok(outside.cell === '-1,1' && outside.spot === 'xyz', 'a region\'s name is not a cell: the grid under the position');
   t.ok(P.saveStart({ cell: 'Vivec, Arena', pos: [0, 0, 0], interior: null }, n => n === 'Vivec, Arena').cell === 'Vivec, Arena' && P.saveStart(null) === null, 'the load order says interior when the save does not');
+  const stats = P.saveStats({ attributes: [40, 41, 42, 43, 44, 45, 46, 47], skills: Array.from({ length: 27 }, (_, i) => i + 5) });
+  t.ok(J(stats.attr) === '[40,41,42,43,44,45,46,47]' && stats.athletics === 13 && stats.sneak === 24 && stats.acrobatics === 25, 'a save\'s eight attributes and its skills: ' + J(stats.attr));
+  const sp = P.startPlan(Object.assign({}, stats, { sneak: 90 }));
+  t.ok(sp.attr[0] === 40 && sp.vitals.mp === 41 && sp.pcSkills[0] === 5 && sp.pcSkills[19] === 90 && P.startPlan({}).pcSkills === null, 'the plan takes them, the form\'s boxes over the three');
+  w.WgScripts = { A: {}, actorOf() { return this.A; } };
+  const who = P.spawn(sp);
+  t.ok(who.pcSkills[0] === 5, 'on the player');
+  P.spawn(P.startPlan({}));
+  t.ok(who.pcSkills === undefined, 'a new character does not keep the last one\'s skills');
+  delete w.WgScripts;
+  // A Morrowind save's level, race, sex and what is left of health, magicka and fatigue.
+  const sheet = P.saveStats({ attributes: [40, 41, 42, 43, 44, 45, 46, 47], skills: Array(27).fill(5), level: 7, race: 'Khajiit', class: 'Thief', female: false, health: [31.5, 80], magicka: [12, 90], fatigue: [150, 200] });
+  t.ok(sheet.level === 7 && sheet.race === 'Khajiit' && sheet.cls === 'Thief' && sheet.sex === 'm', 'a save\'s level, race, class and sex');
+  const worn = P.startPlan(sheet);
+  t.ok(J(worn.now) === '[31.5,12,150]' && J(worn.vitals) === J({ hp: 80, mp: 90, fp: 200 }) && worn.level === 7, 'its health, magicka and fatigue, current and most: ' + J(worn.now));
+  t.ok(P.startPlan(Object.assign({}, sheet, { level: 8 })).now === null && P.startPlan(Object.assign({}, sheet, { attr: Array(8).fill(50) })).now === null, 'another level or attributes: the sums again');
+  w.WgScripts = { A: {}, actorOf() { return this.A; } };
+  const walk0 = w.WgWalk;
+  w.WgWalk = { st: {} };
+  const hurt = P.spawn(worn);
+  t.ok(J([hurt.hp, hurt.mp, hurt.fp, hurt.max]) === '[31.5,12,150,[80,90,200]]' && w.WgWalk.st.fatigue === 75, 'the player starts as hurt and tired as the save: ' + J([hurt.hp, hurt.fp]));
+  delete w.WgScripts;
+  w.WgWalk = walk0;
   const fromSave = P.startPlan({ spot: 'xyz', x: 1, y: 2, z: 3, rot: 1.5, carry: { inventory: [['gold_001', 27]], equipped: ['iron dagger'] } });
   t.ok(fromSave.rot === 1.5 && J(fromSave.carry) === J({ inventory: [['gold_001', 27]], equipped: ['iron dagger'] }), 'the plan keeps the facing and the save\'s things');
   t.ok(P.startPlan({ spot: 'view', rot: 1.5 }).rot === null && P.startPlan({}).carry === null, 'no facing without the spot, nothing carried without a save');
@@ -82,6 +105,30 @@ module.exports = async (t) => {
   const bars = P.bars({ hp: 25, mp: 80, fp: -5, max: [50, 40, 0] }, {});
   t.ok(J(bars.map(b => b.id)) === '["health","magic","fatigue"]' && J(bars.map(b => b.frac)) === '[0.5,1,0]' && J(bars[1].color) === '[53,69,159]', 'three bars in the game\'s order');
   t.ok(P.HUD.bar[0] === 65 && P.HUD.bar[1] === 12, 'the game\'s bar size');
+
+  // ---- the HUD's art, compass and sneak icon.
+  t.ok([0, 1, 2.5, -2].every(r => Math.abs(Math.atan2(Math.sin(P.headingFor(P.azFor(r)) - r), Math.cos(P.headingFor(P.azFor(r)) - r))) < 1e-9), 'the compass heading is the inverse of the camera\'s');
+  const vfs = w.VFS, latin = str => Uint8Array.from(str, c => c.charCodeAt(0)).buffer;
+  w.VFS = { read: async () => latin('NiTexturingProperty\0\0NiSourceTexture\0\0\0\0\x01\x0a\0\0\0target.tga\0') };
+  t.ok(await P.crosshairTexture() === 'textures/target.tga', 'the crosshair mesh\'s own texture name');
+  w.VFS = { read: async () => null };
+  t.ok(await P.crosshairTexture() === 'textures/target.tga', 'and the stock one without the mesh');
+  w.VFS = vfs;
+  P.session = { plan: { skills: { sneak: 70 }, attr: [50, 50, 50, 40, 50, 50, 50, 30] } };
+  const st = P.stealth({ sneaking: true, sneak: 50, agility: 50, luck: 50, boots: 3, fatigue: 1 });
+  t.ok(J([st.sneaking, st.sneak, st.agility, st.luck, st.boots]) === '[false,70,40,30,3]', 'the sneak roll reads the Play character: ' + J(st));
+  P.session = null;
+  let sees = false, rolls = 0;
+  const appR = w.App.R;
+  w.WgScripts = { actors: new Map([['player', { key: 'player' }], ['g', { key: 'g', t: { key: 'g' } }]]), dist: () => 300 };
+  w.WgAI = { sneakNoticed: () => { rolls++; return sees; } };
+  w.App.R = { _sneaking: false };
+  t.ok(!P.sneakHidden(1000), 'no icon standing up');
+  w.App.R._sneaking = true;
+  t.ok(P.sneakHidden(1000) && P.sneakHidden(1500) && rolls === 1, 'unnoticed: the icon, one roll a second');
+  sees = true;
+  t.ok(!P.sneakHidden(2000) && rolls === 2, 'noticed at the next roll: no icon');
+  delete w.WgScripts; delete w.WgAI; w.App.R = appR;
 
   // ---- the walking body's key hook.
   const key = code => P.keyHook({ code });
@@ -125,6 +172,8 @@ module.exports = async (t) => {
   t.ok(A.fp === 195 && w.WgWalk.st.fatigue === 97.5, 'a jump at a fifth of the load: 5 fatigue: ' + [A.fp, w.WgWalk.st.fatigue]);
   delete w.WgWalk;
   t.ok(d.querySelector('#wgPlayHud .bars').children.length === 3 && !d.getElementById('wgPlayHud').hidden && d.getElementById('wgPlayCard').hidden, 'three bars, the form put away');
+  const hud = d.getElementById('wgPlayHud');
+  t.ok(hud.querySelectorAll('.nf').length === 2 && hud.querySelectorAll('.map i[data-part]').length === 8 && hud.querySelector('.map img') && hud.querySelector('.xh img') && hud.querySelector('.sneak').hidden, 'the compass frame and the sneak icon stand on the HUD, the icon hidden');
   w.WgScripts.state.globals.set('chargenstate', -1); w.WgScripts.state.journal.set('a1_1_findspymaster', 10);
   P.leave();
   t.ok(R.playKeys === null && R.playRules === null && !(R.thirdDist > 0) && !Object.prototype.hasOwnProperty.call(R, 'fovY'), 'left: the body and the FOV are the Preview\'s again');
@@ -147,6 +196,9 @@ module.exports = async (t) => {
   w.WgScripts.locks.set('d1', 50);
   t.ok(!P.activate() && asked === 0 && J(P.tipFor(aim)).includes('Locked'), 'a locked door does not open');
   w.WgScripts.locks.clear();
+  w.WgTalk = { open: true, close() {} };
+  t.ok(!P.activate() && asked === 0, 'nothing is activated behind the dialogue window');
+  delete w.WgTalk;
   await P.goDoor(aim.obj.door);
   t.ok(asked === 1 && w.App.cellSel.name === 'Balmora, Council Club', 'the other cell is asked for');
   t.ok(R.cam.tx === 10 && R.cam.ty === 20 && R.cam.tz === 30 + 116 && !P._going, 'the player stands at the door marker: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));

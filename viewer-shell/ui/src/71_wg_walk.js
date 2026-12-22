@@ -11,8 +11,9 @@
      fJumpAcroMultiplier a point past 50, 64 a point of Jump, by the encumbrance, the run and
      fatigue terms, then (x - G) / 3 with G the world's gravity, -627.2 (the exe's G at
      [[world+0x5c]+0xc] is unresolved, cs-ghidra/r45_magic.md 5.2: taking it as the gravity is the
-     inference OpenMW's (x + 627.2) / 3 agrees with); in the air the move is fJumpMoveBase +
-     Acrobatics% of fJumpMoveMult of it, at most all (5.1); a fall past fFallDamageDistanceMin
+     inference OpenMW's (x + 627.2) / 3 agrees with); in the air the keys move the body at
+     fJumpMoveBase + Acrobatics% of fJumpMoveMult of its pace, at most all (5.1), on top of the momentum it left the
+     ground with (the jump's forward part), which they cannot brake or turn (r53_review.md); a fall past fFallDamageDistanceMin
      costs health by the exe's fall rule (`fall`, 5.3); a jump costs fFatigueJumpBase + fFatigueJumpMult
      x the encumbrance in Play's fatigue (`jumped`); Slow Fall scales the whole fall speed by 1 -
      magnitude / 200 every frame, and no fall hurts while it runs (`fallSpeed`, cs-ghidra/r52_magic.md); Water Walking stands on the water; a sideways step is 3/4 (OpenMW's strafing; the exe's integrator has a literal 0.75 too, but which axis
@@ -130,7 +131,7 @@ const WgWalk={
   /** How a jump's launch speed `vz` splits (the exe, FUN_00541ca0, r16.md 5a; medium confidence on
    *  the split): a standing jump goes straight up; one while walking or running goes 0.707 up and
    *  0.707 forward along the move direction. Returns {up, fwd}, both in the units of `vz`. The
-   *  walking camera (06_gl.js `_walkStep`) uses it, adding `fwd` to its horizontal velocity, at the moment of the
+   *  walking camera (06_gl.js `_walkStep`) uses it, keeping `fwd` as the airborne momentum, at the moment of the
    *  jump: the jump's fatigue is taken then (`jumped`). */
   launch(vz, moving){ this.jumped(); const k=moving? Math.SQRT1_2 : 1; return {up:vz*k, fwd:moving? vz*Math.SQRT1_2 : 0}; },
   /** A jump's fatigue (`fatigueUseJump`, cs-ghidra/r52_magic.md "The jump's cost and skill use"): fFatigueJumpBase +
@@ -175,7 +176,7 @@ const WgWalk={
   /** One frame in the air (06_gl.js `_walkStep`): the vertical speed `w.vz` (units a second, up) after `dt` seconds.
    *  Plain gravity, held at the terminal fall speed. Under Slow Fall (cs-ghidra/r52_magic.md "Slow Fall") every frame of
    *  a fall (`vz` below 0) takes speed = (speed - gravity x dt) x k, k = 1 - magnitude / 200, and no other gravity; the
-   *  horizontal velocity `vel` is x k too while in the air, and the fall height is reset (`w.z0` to `feet`), so no fall
+   *  momentum `vel` (not the keys' move) is x k too while in the air, and the fall height is reset (`w.z0` to `feet`), so no fall
    *  hurts. So it is a top fall speed that depends on the frame time; at 200 the body creeps down at a frame's gravity,
    *  and past it k is negative: a fall turns upward, gravity brakes it, and it bobs (the arithmetic as the game has it). */
   fallSpeed(w, vel, dt, feet){
@@ -528,6 +529,7 @@ const WgWalk={
       const f=r.fatigue||[1,1]; s.fatigue=f[1]>0? Math.round(Math.max(0, Math.min(1, f[0]/f[1]))*100) : 100;
       this.keep(); this.draw();
       toast((r.name||'The player')+': Speed '+s.speed+', Athletics '+s.athletics+', Acrobatics '+s.acrobatics,'ok',4000);
+      return r;   // {name, skills: [27], attributes: [8], fatigue}: Play's start form takes them all
     }catch(e){ toast(String(e.message||e),'err',6000); }
   },
 };

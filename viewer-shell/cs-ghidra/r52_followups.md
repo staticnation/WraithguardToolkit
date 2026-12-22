@@ -52,6 +52,8 @@ Updates r37 1 (right), r39_settle 9 g and the TODO.
 
 ## 7. How the head takes the two angles
 Adds to r52_anim 5 (easing).
-- **H** `headTracking` 0x46f910: the X target is minus the sine of the vertical angle, held within 0.6; the Z target is
-  the same for the other angle, within 0.8. Both are used as radians: the head's local rotation times a turn about X,
-  then about Z (**M** for the order).
+- **H** `headTracking` 0x46f910 (re-read for r53; this entry had the two angles the other way round): the field at +0x24
+  takes minus the sine of the horizontal angle, held within 0.6; the field at +0x28 minus the sine of the vertical
+  angle, within 0.8. Nothing is set when the target is behind, or when both the horizontal sine is over 0.7 and the
+  vertical over 0.9. Both are used as radians: the head's local rotation times a turn about X, then about Z (**M** for
+  the order; which field turns which axis was not re-read).

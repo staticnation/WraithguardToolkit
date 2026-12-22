@@ -61,7 +61,7 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
 - Offered: the trainer's three highest skills.
 - Price: section 1 (paying) applied to `trunc(iTrainingMod * player's current skill)`. Too dear: greyed, and a click does nothing.
 - Refused in this order: player's skill above the trainer's (equal is allowed); not enough gold; player's skill not below the governing attribute.
-- Effect: base skill +1; level progress and the attribute's counter rise as for a normal skill increase (`iLevelupMajorMult`, `iLevelupMinorMult`, `iLevelupMiscMultAttriubte`; misc adds nothing to level progress). Gold goes to the trainer's barter gold. Dialogue closes, fade, 2 hours pass as waiting, level-up message if progress reached `iLevelupTotal`.
+- Effect (corrected, R53, 0x618190): base skill +1; level progress and the attribute's counter rise by the class settings **swapped**: `iLevelupMajorMult` for the class's minor skills (first of a pair), `iLevelupMinorMult` for its major ones; misc adds only `iLevelupMiscMultAttriubte` to the counter. No specialization count, experience kept (`r52_rest_level.md` 0). Gold goes to the trainer's barter gold. Dialogue closes, fade, 2 hours pass as waiting, level-up message if progress reached `iLevelupTotal`.
 
 ## 6. Travel (`ui_showTravelService` 0x619170, `onClickDestination` 0x6195f0) [H]
 
@@ -93,3 +93,18 @@ Per effect, with area A, duration D, magnitudes lo and hi (each 0 counts as 1) a
 ## Unread
 
 Item base value in barter (condition, soul gems, `ui_getInventoryTileBarterValue` 0x5a46e0); which items a merchant buys; spell list type filter; the enchanting and spell-creation success rolls; NPC repair list; whether intimidate or taunt start combat on the spot.
+
+## 10. The barter window (read in the decompiler, 2026-12-21) [H unless noted]
+
+- What the merchant trades (`ui_MenuBarter_serviceActorCanTradeTile` 0x5a5f00): an item with an enchantment passes on
+  the service bit 0x1000; otherwise (and for an enchanted item without that bit) its type's bit decides: WEAP and AMMO
+  0x1, ARMO 0x2, CLOT 0x4, BOOK 0x8, INGR 0x10, LOCK 0x20, PROB 0x40, LIGH 0x80, APPA 0x100, REPA 0x200, MISC 0x400
+  (never a key), ALCH 0x2000. Any other type does not.
+- The merchant's pane lists what passes (`ui_MenuBarter_updateTiles` 0x5a5620). Dropping one of the player's things the
+  merchant does not trade says `sBarterDialog4` (`ui_MenuBarter_onDropFromCursor` 0x5a4820).
+- A tile's price is `determineBarterPrice` of count x the tile's value, added to a running total (0x5a4820).
+- Tile value (`ui_getInventoryTileBarterValue` 0x5a46e0) [M on the field names]: weapons and armor scaled by condition,
+  lockpicks, probes and repair tools by uses left, lights by time left; a filled soul gem is its value x the soul.
+- Offer (`ui_onBarter` 0x5a6f90): a total at or below 0 needs the player's gold (`sBarterDialog1`), above 0 the merchant's
+  barter gold (`sBarterDialog2`); gold moves between the player and the barter gold.
+

@@ -167,6 +167,26 @@
     "topic": "Background"
    }
   },
+  "editPlayServices": {
+   "req": [],
+   "opt": [
+    "speaker",
+    "items",
+    "spells",
+    "class"
+   ],
+   "ans": [
+    "speaker",
+    "items",
+    "spells",
+    "class",
+    "gmst",
+    "skills"
+   ],
+   "example": {
+    "speaker": "fargoth"
+   }
+  },
   "editDuplicate": {
    "req": [
     "tag",

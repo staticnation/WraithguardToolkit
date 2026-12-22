@@ -3565,6 +3565,23 @@ fn asset_providers(path: String, kind: String, state: State) -> Result<String, S
     Ok(format!("[{}]", rows.join(",")))
 }
 
+/// Wraithguard: the records Play's menus and character creation read (`viewcore::playdata`): items,
+/// spells, enchantments, effects, races, classes, birthsigns, factions, skills, heads and hair, the
+/// player's record, the load order's GMSTs and the effects' GMST names by index.
+#[tauri::command(async)]
+fn play_data(state: State) -> Result<String, String> {
+    let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    let mut data = viewcore::playdata::read(&w.plugin_paths);
+    let mut gmst: serde_json::Map<String, serde_json::Value> = w.gmst.iter().map(|(k, v)| (k.clone(), serde_json::json!(v))).collect();
+    gmst.extend(w.gmst_text.iter().map(|(k, v)| (k.clone(), serde_json::json!(v))));
+    let effects: Vec<String> = editcore::mwscript::data::EFFECT_IDS.iter().map(|n| String::from_utf8_lossy(n).to_ascii_lowercase()).collect();
+    if let Some(o) = data.as_object_mut() {
+        o.insert("gmst".into(), serde_json::Value::Object(gmst));
+        o.insert("effectNames".into(), serde_json::json!(effects));
+    }
+    Ok(data.to_string())
+}
+
 /// Wraithguard: the game settings the overlays use, from the load order's GMSTs (the
 /// game's defaults where no plugin sets one).
 #[tauri::command(async)]
@@ -3592,7 +3609,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 83] = [
+const AI_GMSTS: [&str; 87] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3683,6 +3700,11 @@ const AI_GMSTS: [&str; 83] = [
     "iFightPickpocket",
     "iFightTrespass",
     "iFightKilling",
+    // Play's player in a fight (95_wg_play_fight.js): the critical strike, the difficulty, the reach's cone.
+    "fCombatCriticalStrikeMult",
+    "fDifficultyMult",
+    "fCombatAngleXY",
+    "fCombatAngleZ",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
@@ -3802,7 +3824,11 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
         }
     }
     actor_body_tables(&w, &actors, &mut tb);
-    actor_fight_tables(&w, &actors, &mut tb);
+    // The ids asked about that are items, with no actor: what Play's player carries (95_wg_play_fight.js).
+    let mut asked: Vec<String> = seen.iter().cloned().collect();
+    asked.sort();
+    actor_fight_tables(&w, &actors, &asked, &mut tb);
+    item_tables(&w, &asked, &mut tb);
     actor_magic_tables(&w, &actors, &mut tb);
     /* Wraithguard: the AI ratings, `actor_rates` `uuuuu` (row; hello, fight, flee, alarm), for
        the Preview's AI (77_wg_ai.js): an auto-calculated NPC has them too. */
@@ -3850,7 +3876,7 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
 ///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
 /// - `mgef_info` `iiidd`: each effect those spells have: id, school, flags, base cost, bolt speed (r39.md 3).
-fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
+fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &mut Tables) {
     let rows: Vec<(usize, &viewcore::world::FightDef)> = actors.iter().enumerate().filter_map(|(i, a)| w.actor_fight.get(&a.0).map(|f| (i, f))).collect();
     tb.table("actor_fight", "uuuiiiiiiiiiiiiiiii", rows.len());
     for (row, f) in &rows {
@@ -3893,6 +3919,7 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     // The Bound weapons' (120-125) too: an actor's Bound effect equips one (93_wg_magic.js).
     let bound: Vec<String> = magic_ids(w).into_iter().filter(|(e, _)| (120..=125).contains(e)).map(|(_, id)| id).collect();
     ids.extend(bound.iter());
+    ids.extend(asked.iter().filter(|id| w.npc.wear.get(*id).is_some_and(|d| d.weapon)));
     ids.sort();
     ids.dedup();
     let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
@@ -3946,6 +3973,8 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
         tb.u(*row as u64).s(k);
     }
     let mut ks: Vec<&String> = cast.iter().map(|c| &c.1).collect();
+    // The spells among the ids asked about: the ones Play's player knows (95_wg_play_fight.js).
+    ks.extend(asked.iter().filter(|k| w.npc.spells.get(*k).is_some_and(|d| matches!(d.kind, 0 | 5))));
     ks.sort();
     ks.dedup();
     let defs: Vec<(&String, &viewcore::npc::SpellDef)> = ks.into_iter().filter_map(|k| w.npc.spells.get(k).map(|d| (k, d))).collect();
@@ -4081,6 +4110,47 @@ fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
             tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64).i(*skill as i64);
         }
     }
+}
+
+/// `scene_scripts`' tables for the items among the ids asked about (Play's player, who has no record of its own to
+/// auto-equip from): `item_defs` `sdiiii`: id, weight, the armor slot (`ARMOR_SHARE`'s index, -1 for no armor), the skill its
+/// weight class is rated by (21 Light, 2 Medium, 3 Heavy, -1 for none), its raw rating and its condition at its best;
+/// `item_rules` `dd`: iBaseArmorSkill and fUnarmoredBase1 x fUnarmoredBase2.
+fn item_tables(w: &World, asked: &[String], tb: &mut Tables) {
+    let rules = EquipRules::new(w);
+    let mut rows: Vec<(&String, f32, i32, i32, i32, i32)> = Vec::new();
+    for id in asked {
+        let weight = w.item_weights.get(id).copied().unwrap_or(0.0);
+        let d = w.npc.wear.get(id);
+        if weight <= 0.0 && d.is_none() {
+            continue;
+        }
+        let (mut slot, mut skill, mut rating, mut health) = (-1, -1, 0, 0);
+        if let Some(d) = d {
+            health = d.health;
+            if d.armor {
+                slot = match d.kind {
+                    0..=8 => d.kind as i32,
+                    9 | 10 => d.kind as i32 - 3,
+                    _ => -1,
+                };
+                skill = match rules.class(d.kind, weight) {
+                    1 => 21,
+                    2 => 2,
+                    3 => 3,
+                    _ => -1,
+                };
+                rating = d.rank;
+            }
+        }
+        rows.push((id, weight, slot, skill, rating, health));
+    }
+    tb.table("item_defs", "sdiiii", rows.len());
+    for (id, weight, slot, skill, rating, health) in &rows {
+        tb.s(id).d(*weight as f64).i(*slot as i64).i(*skill as i64).i(*rating as i64).i(*health as i64);
+    }
+    tb.table("item_rules", "dd", 1);
+    tb.d(rules.base_skill as f64).d((rules.unarmored[0] * rules.unarmored[1]) as f64);
 }
 
 /// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
@@ -5974,12 +6044,16 @@ fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String
 }
 
 /// Wraithguard: the player's stats from an OpenMW save or a Morrowind `.ess`, for the first-person body
-/// (`toolscore::save::player_stats`): `{name, skills: [27], attributes: [8], fatigue: [cur, max]}`.
+/// (`toolscore::save::player_stats`): `{name, skills: [27], attributes: [8], fatigue: [cur, max]}`, and from a Morrowind save
+/// `health`, `magicka` (`[cur, max]`), `level`, `race`, `class` and `female` (null otherwise).
 #[tauri::command(async)]
 fn walk_player_from_save(path: String) -> Result<String, String> {
     let data = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
     let p = toolscore::save::player_stats(&data)?;
-    Ok(serde_json::json!({"name": p.name, "skills": p.skills, "attributes": p.attributes, "fatigue": [p.fatigue.0, p.fatigue.1]}).to_string())
+    let pair = |v: Option<(f32, f32)>| v.map(|(a, b)| [a, b]);
+    Ok(serde_json::json!({"name": p.name, "skills": p.skills, "attributes": p.attributes, "fatigue": [p.fatigue.0, p.fatigue.1],
+        "health": pair(p.health), "magicka": pair(p.magicka), "level": p.level, "race": p.race, "class": p.class, "female": p.female})
+    .to_string())
 }
 
 /* Wraithguard: requests whose body is raw bytes (the page's `Engine.send`, Static 2026-11-17:
@@ -6175,6 +6249,35 @@ mod actor_body_tests {
         let iw: Vec<(&str, f64)> = table(&t, "item_weights").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
         assert_eq!(iw, vec![("iron_cuirass", 30.0), ("dagger", 3.0)]);
         assert!(matches!(table(&t, "item_weights").rows[0][1], Val::D(_)));
+    }
+
+    #[test]
+    fn the_items_asked_about_send_their_weights_and_armor_numbers() {
+        let w = equip_world(skills(30, 30, 30, 10), false);
+        let asked: Vec<String> = ["heavy_boots", "no_such_thing"].iter().map(|x| x.to_string()).collect();
+        let mut tb = Tables::new();
+        item_tables(&w, &asked, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        let rows = &table(&t, "item_defs").rows;
+        assert_eq!(rows.len(), 1);
+        // The id, its weight, the boots' slot, Heavy Armor (skill 3) rating it.
+        assert_eq!((rows[0][0].str(), rows[0][1].num(), rows[0][2].num(), rows[0][3].num()), ("heavy_boots", 30.0, 5.0, 3.0));
+        assert_eq!(table(&t, "item_rules").rows[0][0].num(), 30.0);
+    }
+
+    #[test]
+    fn the_spells_asked_about_are_sent_with_their_effects() {
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        w.npc.spells.insert("mend".into(), viewcore::npc::SpellDef { kind: 0, cost: 10, ..Default::default() });
+        w.npc.spells.insert("vigor".into(), viewcore::npc::SpellDef { kind: 1, ..Default::default() });
+        let asked: Vec<String> = ["mend", "vigor"].iter().map(|x| x.to_string()).collect();
+        let mut tb = Tables::new();
+        actor_fight_tables(&w, &[], &asked, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        // The spell, not the ability.
+        let rows = &table(&t, "spells").rows;
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0][0].str(), rows[0][2].num()), ("mend", 10.0));
     }
 
     /* The boots an NPC wears sound its steps (r16.md): the class by the Boots slot's limits
@@ -6958,6 +7061,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             where_used,
             asset_providers,
             game_settings,
+            play_data,
             walk_player_from_save,
             scene_scripts,
             script_texts,

@@ -117,6 +117,9 @@ const WgScripts={
     positioncell:5, placeatme:4, placeatpc:4, setscale:1, modscale:1, changeweather:2, forceweather:1, modregion:11, fadein:1, fadeout:1,
     fadeto:2, startscript:1, stopscript:1, setjournalindex:2, journal:2, messagebox:-1, lock:-1, unlock:0, activate:0,
     setdelete:1, additem:2, removeitem:2, playgroup:-1, loopgroup:-1, enableplayercontrols:0, disableplayercontrols:0,
+    enablenamemenu:0, enableracemenu:0, enableclassmenu:0, enablebirthmenu:0, enablestatreviewmenu:0, enablestatsmenu:0, enableinventorymenu:0,
+    enablemagicmenu:0, enablemapmenu:0, enableplayerfighting:0, disableplayerfighting:0, enableplayermagic:0, disableplayermagic:0,
+    enableplayerjumping:0, disableplayerjumping:0, enableplayerviewswitch:0, disableplayerviewswitch:0, enablevanitymode:0, disablevanitymode:0, enablerest:0,
     togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
     aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, playbink:-1,
     modpcfacrep:2, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
@@ -294,7 +297,7 @@ const WgScripts={
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
     // A menu up in Play (the dialogue window): scripts run with MenuMode on, the world holds still (r52 3: time stops).
-    if(typeof WgTalk==='object' && WgTalk.holds()){ this._mwNow.clear(); this.keepLive(); return; }
+    if((typeof WgTalk==='object' && WgTalk.holds()) || (typeof WgMenus==='object' && WgMenus.holds())){ this._mwNow.clear(); this.keepLive(); return; }
     for(const k of new Set([...this._mwNow.keys(), ...this.mwCost.keys()])) this.mwCost.set(k, (this.mwCost.get(k)||0)*0.9+(this._mwNow.get(k)||0)*0.1);
     this._mwNow.clear();
     // OpenMW Lua (74_wg_lua.js), against the same scene.
@@ -579,6 +582,7 @@ const WgScripts={
   /** Whether a menu is up, as MenuMode sees one (r12 row 27): a MessageBox with buttons, or the game's Dialogue window (the Dialogue window's In game tab). */
   menuOpen(){
     if(this.msg) return true;
+    if(typeof WgMenus==='object' && WgMenus.holds()) return true;   // Play's menus (95_wg_play_menus.js)
     if(typeof WgTalk==='object' && WgTalk.open) return true;   // Play's dialogue window (95_wg_play_talk.js)
     return typeof WgDial==='object' && !!WgDial.E && !!WgDial.E.dial && !WgDial.E.dial.hidden && WgDial.view==='play';
   },
@@ -621,12 +625,15 @@ const WgScripts={
   /** Where something stands now: its position as the scripts have left it. */
   posOf(t){
     if(!t) return [0,0,0];
-    if(t.player){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0]; if(!R || !R.cam) return [0,0,0]; const c=R.cam, ce=Math.cos(c.el);
-      return [c.tx+c.dist*ce*Math.cos(c.az)+o[0], c.ty+c.dist*ce*Math.sin(c.az)+o[1], c.tz+c.dist*Math.sin(c.el)-116]; }
+    if(t.player){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0]; if(!R || !R.cam) return [0,0,0]; const c=R.cam, ce=Math.cos(c.el),
+      d=R.thirdDist>0? 0 : c.dist;   // the third person's pivot is the head; the camera stands behind it
+      return [c.tx+d*ce*Math.cos(c.az)+o[0], c.ty+d*ce*Math.sin(c.az)+o[1], c.tz+d*Math.sin(c.el)-116]; }
     const m=this.moved.get(t.key); if(m && m.pos) return m.pos.slice();
     const r=this.refOf(t); return r && r.pos? r.pos.slice() : (t.base && t.base.pos? t.base.pos.slice() : [0,0,0]);
   },
   rotOf(t){
+    // The player faces where the camera looks (its heading, clockwise from +Y, as an actor's z rotation).
+    if(t && t.player){ const R=App.R, l=R && R.cam && R.cameraLook? R.cameraLook() : null; return [0, 0, l? Math.atan2(l[0], l[1]) : 0]; }
     const m=t && this.moved.get(t.key); if(m && m.rot) return m.rot.slice();
     const r=this.refOf(t); return r && r.rot? r.rot.slice() : (t && t.base && t.base.rot? t.base.rot.slice() : [0,0,0]);
   },
@@ -768,6 +775,7 @@ const WgScripts={
       case 'getsecondspassed': return this._dt||0;
       case 'menumode': return this.menuOpen()? 1 : 0;
       // Read and clear, on the call (r12 row 29): the flag stays set until some script asks.
+      case 'onpcadd': if(t && t._pcAdded){ t._pcAdded=false; return 1; } return 0;
       case 'onactivate': if(t && t._activate){ t._activate=false; return 1; } return 0;
       case 'cellchanged': { const was=ctx.run._cellSeen, now=this._sceneKey||''; ctx.run._cellSeen=now; return was!==undefined && was!==now? 1 : (was===undefined? 1 : 0); }
       case 'getdisabled': return t && this.disabled.has(t.key) && !this._away.has(t.key)? 1 : 0;
@@ -840,6 +848,10 @@ const WgScripts={
       case 'gethello': case 'getfight': case 'getflee': case 'getalarm': { const A=this.actorOf(t); return A? (A.rates[this.RATE[name]]||0) : 0; }
       case 'getweapondrawn': { const A=this.actorOf(t); return A && A._cb && A._cb.drawn && (A._cb.mode==='melee' || A._cb.mode==='ranged')? 1 : 0; }
       case 'getspellreadied': { const A=this.actorOf(t); return A && A._cb && A._cb.drawn && (A._cb.mode==='spell' || A._cb.mode==='util')? 1 : 0; }
+      // The player's race is Play's character (95_wg_play_chargen.js); RaceCheck asks.
+      case 'getrace': { const A=t && t.player? this.actors.get('player') : null;
+        if(A && A.race) return String(A.race).toLowerCase()===String(a[0]).toLowerCase()? 1 : 0;
+        break; }
       case 'getlocked': return t && (this.locks.get(t.key)||0)>0? 1 : 0;
       // The Preview's player has no body or input: it never stands on, touches, runs, sneaks, jumps or sleeps.
       case 'getstandingpc': case 'getstandingactor': case 'getcollidingpc': case 'getcollidingactor': case 'getpcrunning':
@@ -936,6 +948,9 @@ const WgScripts={
       case 'position': case 'positioncell': {
         if(!t) return;
         // The player: the game teleports it; the Preview has a free camera, so it says so (r43_script.md 2).
+        if(t.player && typeof WgPlay==='object' && WgPlay.scriptMove
+          && WgPlay.scriptMove([this.num(a[0]), this.num(a[1]), this.num(a[2])], this.num(a[3]), fn==='positioncell'? String(a[4]||'') : null)){
+          did((fn==='positioncell'? 'PositionCell ' : 'Position ')+a.slice(0, 4).join(' ')+' '+(a[4]||'')); return; }
         if(t.player){ did((fn==='positioncell'? 'PositionCell' : 'Position')+': the game moves the player to '+a.slice(0, 3).join(' ')+(a[4]? ' in '+a[4] : '')+' (the Preview\'s camera stays)'); return; }
         // PositionCell (0x5063b3, ScriptHelpers::relocateReference 0x50edd0 in MWSE's IDA names; r43_script.md 2.2, the
         // audit's F-03): the destination is the reference's own cell when the name is its cell's (case-insensitive),
@@ -1021,6 +1036,7 @@ const WgScripts={
         const buttons=a.slice(k).map(String);
         did('MessageBox '+text+(buttons.length? ' ['+buttons.join(' | ')+']' : ''));
         if(buttons.length){ this.msg={run:ctx.run, text, buttons}; this.drawMsg(); }
+        else if(typeof WgMenus==='object') WgMenus.notify(text);
         return;
       }
       case 'choice': did('Choice '+a.filter((_, i)=>i%2===0).join(' | ')+' (only in a dialogue result)'); return;
@@ -1164,8 +1180,10 @@ const WgScripts={
       }
       // The game runs the object's own activation here (a door opens, an item is taken, an NPC talks) and leaves
       // OnActivate at 0 (r43_script.md 2: so "if OnActivate ... Activate" does not loop).
-      case 'activate': if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
+      case 'activate': if(t && typeof WgMenus==='object' && WgMenus.scriptActivate(t)){ did('Activate: '+(t.id||'it')); return; }
+        if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
       case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : (this.locks.get(t.key)||100); this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
+      case 'enablelevelupmenu': if(typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) WgPlayFight.levelMenu(); did('EnableLevelupMenu'); return;
       case 'unlock': if(t && !t.player){ this.locks.set(t.key, 0); did('Unlock'); } return;
       case 'setfight': case 'setflee': case 'sethello': case 'setalarm': case 'modfight': case 'modflee': case 'modhello': case 'modalarm': {
         const A=this.actorOf(t); if(!A) return;
@@ -1203,6 +1221,13 @@ const WgScripts={
         throw {bink:true, file, esc, path:ctx.pos.slice(0, ctx.depth+1).map(p=>({i:p.i, b:p.b}))};
       }
       case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
+      // Character creation and what a new game turns off and on: Play's (95_wg_play_chargen.js).
+      case 'enablenamemenu': case 'enableracemenu': case 'enableclassmenu': case 'enablebirthmenu': case 'enablestatreviewmenu':
+      case 'enablestatsmenu': case 'enableinventorymenu': case 'enablemagicmenu': case 'enablemapmenu': case 'enableplayerfighting':
+      case 'disableplayerfighting': case 'enableplayermagic': case 'disableplayermagic': case 'enableplayerjumping': case 'disableplayerjumping':
+      case 'enableplayerviewswitch': case 'disableplayerviewswitch': case 'enablevanitymode': case 'disablevanitymode': case 'enablerest':
+        if(typeof WgChargen==='object') WgChargen.script(fn);
+        did(fn); return;
     }
     this.unknown(ctx.run.script, fn);
   },
@@ -1344,7 +1369,8 @@ const WgScripts={
   actorsFrame(dt){
     const walk=150, run=300, W=typeof WgAI==='object'? WgAI : null;
     for(const A of this.actors.values()){
-      if(A.key==='player') continue;
+      // The player has no AI: Play's fight takes its step (its tick, swing and death, 95_wg_play_fight.js).
+      if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); continue; }
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
       let pace=W? W.speeds(A) : {walk, run};
@@ -3650,6 +3676,8 @@ const WgScripts={
   /** A MessageBox's buttons, waiting for the person: the choice is that script's next
    *  GetButtonPressed. */
   drawMsg(){
+    // Play: the buttons as the game's MessageBox menu (95_wg_play_menus.js).
+    if(typeof WgMenus==='object') WgMenus.message(this.msg, i=>this.choose(i));
     const box=this._el && this._el.querySelector('#wgScrMsg'); if(!box) return;
     const m=this.msg;
     box.hidden=!m;

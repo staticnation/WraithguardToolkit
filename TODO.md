@@ -11,15 +11,27 @@ not kept here, unless it is the only way an item gets closed.
 A Play tab beside Editor (character creation from the prison ship, walk, talk, fight with the game's controls and
 menus): the plan and phases are in `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. P1 is under way: the tab, the
 start form, the game's default keys, the step and slope rules and the three bars are in (`95_wg_play.js`, `cs-ghidra/r50_ui.md`);
-teleport doors with the fade, loading bar and tooltip are in; left in P1: locks set by plugins (the Preview's scene
-data carries none), door sounds, the crosshair mesh and compass, the third-person camera's
+teleport doors with the fade, loading bar and tooltip are in; the crosshair, compass arrow, sneak icon and thin borders are the install's art (the
+compass frame holds no local map yet and ignores an interior's north marker; the weapon and magic slots are not there);
+left in P1: locks set by plugins (the Preview's scene
+data carries none), door sounds, the third-person camera's
 pivot height (race height x 124, `cs-ghidra/r52_followups.md` 6; the Preview pivots on its eye, 116, and the page has no
 race height), reading rebound keys from the registry; the Acrobatics uses of a jump and of a fall past
 fFallDamageDistanceMin (`r52_magic.md`: no skill-use counter yet).
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
 and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`), and so is the page's player (`96_wg_video.js`: the logos, the intro and `PlayBink`). Left: the load screens (`Splash\*.tga`, r50 2), the credits video and the menu logo's place behind the main menu (no main menu yet), and whether the game's volume setting reaches Bink's sound (unread, r50 1).
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
-**Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Left: the services' windows (Barter, Persuasion and its temporary disposition dropped at Goodbye, Training, Travel, Spells, Spellmaking, Enchanting, Repair, Companion Share); the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest.md`) and a skill gain counting toward the level; macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
+Read in the exe since (`cs-ghidra/r52_misc.md` 9, 11, 12), all in `95_wg_play.js`: the door's open sound through a load door; message boxes last length x fMessageTimePerChar seconds, three at once (`say` shows one for 2.5 s); weapon, spell and cell names 4 s; chargen lists playable races and all birthsigns by name, warns sNotifyMessage26 (no specialization) and 10 (no name), and takes magicka from fPCbaseMagickaMult x Intelligence. Mouse look, when it is made the game's: radians = mouse counts x sensitivity (0.002 by default, horizontal and vertical apart; `r52_misc.md` 10).
+**Player combat (P3):** the player's draw, swing, bow, critical strike, difficulty and death are in
+(`95_wg_play_fight.js`), casting, locks, traps, lockpicks, probes, theft and trespass,
+and skill gain with a simple level-up menu. Left: the level-up after
+a sleep (with resting; the Rest key opens it until then), Athletics and Sneak gain, a fall's Acrobatics, which use value an
+armor or block hit counts and the magicka gain at level up (both unread in the exe); marking stolen goods; a scripted container's lock and trap (its script's OnActivate is run without them);
+enchanted items' use; a save's spells; a power's once a day read in the exe; swing, draw and cast times from the first-person animation's text keys and the weapon sounds; elemental shields (no fight deals their
+damage yet); the "always use best attack" option.
+**Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Persuasion and Barter are in (`95_wg_play_services.js`). Left: in barter, tile values scaled by uses, light time and soul (weapon and armor condition is in), owned items in the merchant's cell containers, and stolen goods; the other services' windows (Training, Travel, Spells, Spellmaking, Enchanting, Repair, Companion Share); the auto-calculated NPC's numbers read in the exe; whether intimidate or taunt start combat on the spot; the service windows in the game's own layout and `.fnt` fonts; the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest_level.md` 3: hourly, magicka not when stunted) and a jail Security or Sneak gain counting toward the level when it is a class skill (+1 progress, +1 attribute count); the game's month lengths in `95_wg_play_talk.js` `addDays` (0x40ff50 uses the previous month's length, month 0 has none, after month 11 comes month 1; `r52_rest_level.md` 0); macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
+**Menus (P4):** Menu Mode with the inventory, stats and magic windows is in (`95_wg_play_menus.js`). The readied spell is kept on the player (`A.readyMagic`, which casting takes). Left: the map as the game draws it (a rendered local map, only explored cells, notes and markers; ours shows the cell tiles and, indoors, the placed things), leveled lists in containers (not rolled, hidden), the active effects window, level progress (no skill gain yet); in the inventory: the character's picture, quantity prompt on drop, item condition after wear, using a potion, book or ingredient.
+**Character creation:** in (`95_wg_play_chargen.js`). Left: a run on the real install from the ship to the census office door (only the scripts' parsing, `CharGen` and `RaceCheck` were run outside the app); the race menu's 3D head; the game's menu layouts; `EnableRest` and `ShowRestMenu` (no rest menu yet); the birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; the start spells are tried in the records' id order, not the file's (matters only past `iAutoPCSpellMax`); race and class edits from the review recompute everything (r52_misc 12: not confirmed in the exe).
 
 ## The Editor beside the Construction Set
 
@@ -192,6 +204,8 @@ are done and marked so.)
 
 ## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
 
+- `25_sky.js` `sunLight`: the game's sun light comes from (-x, -75, 100) (x from -400 at sunrise; `cs-ghidra/r52_misc.md`
+  13), a fixed lean south and up, not from the disc: use normalize(lx, -75, 100).
 - Moons (`cs-ghidra/r52_sky.md` 1-2; phases, fades, the arc's times and DaysPassed are in): the arc's frame (the game
   turns progress x 180 about X, then Axis Offset about Z; the moon node's start is not read, so the Preview keeps its
   arc from the east), which angle key is which field (M), and the moon-phase script functions.
@@ -226,8 +240,11 @@ are done and marked so.)
   INFO's six condition slots and the player's factions are not evaluated (no dialogue state), and it needs the Editor
   open on an OpenMW setup.
 - MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
-  adds the running magic effects); combat: the critical strike on an unaware target, the difficulty, and whether a
-  paralyzed target's fist damage goes to health (`r10.md` 3 does not say).
+  adds the running magic effects).
+- Combat against the exe (`cs-ghidra/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`: the elemental shields' damage, with
+  the difficulty when by or at the player (the fight deals none yet); a bound armor piece counts its record's rating,
+  unscaled. Smaller: the target choice starts at 4000 units
+  and rolls the sneak check for a hidden player every step (`73_wg_scripts.js` / `77_wg_ai.js`).
 
 ## MWScript compiler
 

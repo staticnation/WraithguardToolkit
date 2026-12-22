@@ -8138,7 +8138,7 @@ class Renderer{
     this.fly.keys={}; this.fly.vel=[0,0,0];
     FOV = this.walk? WALK_FOV : VIEW_FOV;
     if(this.walk && !walked) this._walkLand();
-    this.walkSt.vz=0;
+    this.walkSt.vz=0; this.walkSt.mom=null;
     this.dirty=true;
     // Round 17g: a turn still catching up belongs to the scheme it started in.
     this._turn=null; this._turnLast=0;
@@ -8252,7 +8252,7 @@ class Renderer{
       const a=1-Math.exp(-dt*8);
       for(let i=0;i<3;i++){ f.vel[i]+=(v[i]-f.vel[i])*a; if(Math.abs(f.vel[i])<1 && !v[i]) f.vel[i]=0; }
       dx=f.vel[0]*dt; dy=f.vel[1]*dt; dz=f.vel[2]*dt;
-      w.vz=0; w.ground=false; w.z0=null;   // swimming or flying: no fall is counted (r45_magic.md 5.3)
+      w.vz=0; w.ground=false; w.z0=null; w.mom=null;   // swimming or flying: no fall is counted (r45_magic.md 5.3)
     }else{
       const fwd=[-ca, -sa], right=[-sa, ca];
       let wx=0, wy=0;
@@ -8266,11 +8266,20 @@ class Renderer{
       if(keyed && !k.W && !k.S) top*=sp.strafe||1;   // OpenMW: a sideways step is slower
       if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (r45_magic.md 5.1)
       if(wl>0){ const s=top/(keyed? wl : Math.max(1, wl)); wx*=s; wy*=s; }
-      // On the ground the legs answer at once; in the air the body keeps what it had.
-      const a=w.ground? 1-Math.exp(-dt*20) : 1-Math.exp(-dt*1.5);
-      f.vel[0]+=(wx-f.vel[0])*a; f.vel[1]+=(wy-f.vel[1])*a; f.vel[2]=0;
-      if(Math.abs(f.vel[0])<1 && !wx) f.vel[0]=0;
-      if(Math.abs(f.vel[1])<1 && !wy) f.vel[1]=0;
+      // On the ground the legs answer at once. In the air the game adds the keys' move (scaled above) to the momentum
+      // the body left the ground with, which the keys cannot brake or turn (`movementPhysics`, `jumpActor`,
+      // cs-ghidra/r53_review.md): a jump's forward part, or nothing after walking off an edge.
+      if(w.ground){
+        w.mom=null;
+        const a=1-Math.exp(-dt*20);
+        f.vel[0]+=(wx-f.vel[0])*a; f.vel[1]+=(wy-f.vel[1])*a;
+        if(Math.abs(f.vel[0])<1 && !wx) f.vel[0]=0;
+        if(Math.abs(f.vel[1])<1 && !wy) f.vel[1]=0;
+      }else{
+        const m=w.mom||(w.mom=[0, 0]);
+        f.vel[0]=m[0]+wx; f.vel[1]=m[1]+wy;
+      }
+      f.vel[2]=0;
       dx=f.vel[0]*dt; dy=f.vel[1]*dt;
     }
     if((dx||dy) && this._blocked(e, feet, dx, dy)){
@@ -8278,7 +8287,8 @@ class Renderer{
       if(!this._blocked(e, feet, dx, 0)) dy=0;
       else if(!this._blocked(e, feet, 0, dy)) dx=0;
       else { dx=0; dy=0; }
-      if(!dx) f.vel[0]=0; if(!dy) f.vel[1]=0;
+      if(!dx){ f.vel[0]=0; if(w.mom) w.mom[0]=0; }
+      if(!dy){ f.vel[1]=0; if(w.mom) w.mom[1]=0; }
     }
     let floor=this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
     if(onWater && (floor==null || floor<water)) floor=water;
@@ -8295,14 +8305,14 @@ class Renderer{
         const vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump, hv=Math.hypot(f.vel[0], f.vel[1]);
         const L=(B && B.launch)? B.launch(vz, hv>1) : {up:vz, fwd:0};
         w.vz=L.up; w.ground=false;
-        if(L.fwd && hv>0){ f.vel[0]+=f.vel[0]/hv*L.fwd; f.vel[1]+=f.vel[1]/hv*L.fwd; }
+        w.mom=L.fwd && hv>0? [f.vel[0]/hv*L.fwd, f.vel[1]/hv*L.fwd] : [0, 0];
       }
       if(w.ground && floor!=null && floor<feet-WALK.step) w.ground=false;   // walked off an edge
       if(w.ground && floor!=null){ feet=floor; w.vz=0; }
       else if(floor==null && w.ground){ w.vz=0; }   // nothing loaded under: stand where it is
       else{
         // r28 3: the game's terminal fall speed; Slow Fall scales the fall speed itself (71_wg_walk.js `fallSpeed`, r52_magic.md).
-        w.vz=(B && B.fallSpeed)? B.fallSpeed(w, f.vel, dt, feet) : Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));
+        w.vz=(B && B.fallSpeed)? B.fallSpeed(w, w.mom, dt, feet) : Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));
         feet+=w.vz*dt;
         let under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
         if(onWater && (under==null || under<water)) under=water;

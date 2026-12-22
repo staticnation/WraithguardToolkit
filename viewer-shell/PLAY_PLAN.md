@@ -336,7 +336,9 @@ Deliverables:
 - Controls: the game's key map and mouse look; pointer lock; Esc opens a pause card.
 - Collision and gravity as now, plus the slope and step rules (after the Ghidra pass).
 - Doors: activate a door, swing or teleport, fade, new cell loaded (interiors first, then exterior border streaming).
-- HUD: health, magicka and fatigue bars, crosshair and a message line (the app's own style, A in 2.6).
+- HUD: health, magicka and fatigue bars, crosshair and a message line (the app's own style, A in 2.6). Since done in the
+  game's art (B): the crosshair, the compass arrow and its frame, the sneak icon. The sneak icon shows while unnoticed
+  (OpenMW's rule, `fSneakUseDelay` 1 s and `fSneakUseDist` 500; the exe's timer is untraced).
 - AI and scripts start with the cell; the player is a target and a witness.
 
 Tests (ui/tests patterns: `boot.js`, node tests with fixtures in `ui/tests/fixture`, `vis_controller.test.js`): a test
@@ -358,7 +360,7 @@ Status (2026-12-21): in: the shared engine's game mode (`editDialoguePlay` with 
 `dialogue_game.rs`); the window (`95_wg_play_talk.js`, `WgTalk`: Activate on an actor, ForceGreeting, the arrest; the
 greeting, topics the player knows, links that teach, Choice, Goodbye, the disposition bar, the services listed); result
 scripts through `73_wg_scripts.js` with the speaker's locals; the arrest from the data and jail; voice lines (Hello,
-Idle, Hit, Attack, Flee) through `editDialoguePlay`'s `voice`; the lip sync level. Next: the services' windows, the
+Idle, Hit, Attack, Flee) through `editDialoguePlay`'s `voice`; the lip sync level. The Persuasion and Barter windows are in (`95_wg_play_services.js`, P5). Next: the other services' windows, the
 journal menu, the head's talk keys for lip sync. The Editor's In game tab keeps its own call (`52_wg_dialogue_views.js`);
 both ask the same engine.
 
@@ -396,6 +398,11 @@ Answered (2026-12-21): `cs-ghidra/r52_dialogue.md` (no heard coloring found; res
 
 ### P3: Player combat, magic and crime
 
+Status (2026-12-21): the player's attack is in (`95_wg_play_fight.js`: draw and sheathe, swing, bow and hand to hand
+through the NPCs' blow and hit roll, the critical strike, the difficulty slider, death and its panel) and casting
+(Ready Magic, the NPCs' cost, chance and effects), crime (theft, trespass, locks, traps, lockpicks and probes), and
+skill gain with a simple level-up menu (opened by the Rest key until there is resting).
+
 Deliverables:
 
 - The player's attack (weapon swing, bow draw, hand to hand, the hit roll vs the target, damage with strength, fatigue
@@ -421,6 +428,11 @@ Research: `crimeReport` 0x521eb0, `processCrimes` 0x522040, `isTargetAttackable`
 level up, jail.
 
 ### P4: Menus
+
+Status (2026-12-21): in: Menu Mode (right mouse), the inventory, stats, magic and map windows, MessageBox and Container (`95_wg_play_menus.js`; records by the new
+`play_data` command), and a new game with character creation (`95_wg_play_chargen.js`: New game on the start card,
+the load order's CharGen scripts, the name, race, class, birthsign and stat review menus). Its frame, icons and title font come from the install; menu layouts are the app's arrangement
+with the game's element names (the exe builds its menus in code, r50_ui.md 1).
 
 Deliverables: Inventory (sort, filter, equip, drop, tooltips, weight and encumbrance), Magic (spells and powers, the
 selected spell, enchanted items, the icons), Map (local and world, with the player marker; the cell map `31_cellmap.js`
@@ -461,7 +473,7 @@ section 7 lists what to confirm in Ghidra).
 ### Later (not scheduled)
 
 Enchanting, Spellmaking, Alchemy (the Preview may already hold the potion math for potions NPCs drink; the table of
-ingredients' effects is data), the class / race / birthsign creation flow, OpenMW Lua mods (5.3), controller play,
+ingredients' effects is data), OpenMW Lua mods (5.3), controller play,
 recording a Play session for replay.
 
 ## 5. Risks and open questions for Static

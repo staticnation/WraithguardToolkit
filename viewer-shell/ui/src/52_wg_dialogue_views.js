@@ -113,10 +113,16 @@ const WgDial={
       onClick:n=>{ if(n.info) this.E.openRecord('INFO', n.info, null); else if(n.flag) this.flags(n.flag); },
       onDbl:n=>{ if(n.topic) this.show('graph', n.topic); else if(n.quest) this.show('graph', n.quest); }});
   },
+  /** Whether a response's Choice condition holds for choice `n` (`gateOp`: its comparison when not equality). */
+  answersChoice(r, n){
+    if(r.gate==null) return false;
+    const g=r.gate;
+    switch(r.gateOp){ case '!=': return n!==g; case '>': return n>g; case '>=': return n>=g; case '<': return n<g; case '<=': return n<=g; default: return n===g; }
+  },
   /** The tree WgGraph draws for a topic's responses (`editDialogueFlow`'s). */
   graphTree(topic, rows){
     const nested=new Set(), kids=new Map();
-    for(const r of rows) for(const c of r.choices||[]){ const ans=rows.filter(x=>x!==r && x.gate===c.n); kids.set(r.id+':'+c.n, ans); ans.forEach(a=>nested.add(a.id)); }
+    for(const r of rows) for(const c of r.choices||[]){ const ans=rows.filter(x=>x!==r && this.answersChoice(x, c.n)); kids.set(r.id+':'+c.n, ans); ans.forEach(a=>nested.add(a.id)); }
     const words=segs=>(segs||[]).map(x=>x.t).join('');
     const ord=i=>String(i+1);
     const resp=(r, i, depth, label)=>{
@@ -155,7 +161,7 @@ const WgDial={
     rows.forEach(r=>{
       if(!r.choices.length) return;
       for(const c of r.choices){
-        const ans=rows.filter(x=>x!==r && x.gate===c.n);
+        const ans=rows.filter(x=>x!==r && this.answersChoice(x, c.n));
         kids.set(r.id+':'+c.n, ans);
         ans.forEach(a=>nested.add(a.id));
       }
@@ -173,7 +179,7 @@ const WgDial={
     const between=(list, sep)=>list.map((x,i)=>[i? sep() : null, x]);
     const card=(r, depth)=>wgEl('div',{class:'edDCard'+(r.orphan? ' orphan' : '')+(this.E.isEditedInfo(r.id)? ' edited' : '')+(this.E.infoModified(r)? ' edMod' : ''),'data-rid':r.id},
       wgEl('div',{class:'edDHead'},wgEl('b',null,'#'+r.n),wgEl('span',{class:'from'},r.speaker),
-        r.gate!=null? wgEl('span',{class:'edChip gate',title:'Said only after this choice'},'Choice '+r.gate) : null,
+        r.gate!=null? wgEl('span',{class:'edChip gate',title:'Said only after this choice'},'Choice '+(r.gateOp? r.gateOp+' ' : '')+r.gate) : null,
         r.orphan? wgEl('span',{class:'bad',title:'Its predecessor is not in the topic: the engine reads it last'},'read last') : null,
         wgEl('span',{style:'flex:1'}),wgEl('span',{class:'from',title:r.plugins.join(' > ')},r.plugins[r.plugins.length-1]||''),
         wgEl('button',{class:'btn dim ic','data-dedit':r.id,title:'Open it in the record dialog'},'✎')),

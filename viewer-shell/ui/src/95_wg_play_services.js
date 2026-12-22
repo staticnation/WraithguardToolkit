@@ -1,0 +1,473 @@
+/* =====================================================================================
+   Wraithguard: Play's service windows (PLAY_PLAN.md P5; the game's rules in
+   cs-ghidra/r52_services.md), opened from the dialogue window's service buttons and closed
+   back to it.
+
+   - The load order's side comes from `editPlayServices` (editcore play_services.rs): the
+     speaker's numbers (worked out for an auto-calculated NPC), what it carries, the skills'
+     use values and the settings.
+   - A conversation's disposition change is partly temporary (`NPC::getDisposition`, r52
+     dialogue 2): it shows while the window is up and only the permanent part stays after
+     Goodbye (`settle`).
+   - The frame is the install's thin menu border and the colors Morrowind.ini's [FontColor],
+     read at run time; no art is shipped.
+
+   Words on screen are the install's own GMSTs. Copyright (c) 2026 StaticNation, GPL-2.0 as
+   part of this page.
+   ===================================================================================== */
+const WgPlaySvc={
+  open:false, kind:'', who:null, data:null, _el:null, _busy:false, _frame:null,
+  rand:Math.random,
+
+  /** The services that have a window here. */
+  KINDS:{Persuasion:'persuasion', Barter:'barter'},
+  has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
+  /** The vanilla settings, for a load order whose answer lacks one. */
+  DEFAULTS:{fFatigueBase:1.25, fFatigueMult:0.5, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
+    fPerDieRollMult:0.3, fPerTempMult:1, fBribe10Mod:35, fBribe100Mod:75, fBribe1000Mod:150, fDispositionMod:1, fBargainOfferBase:50,
+    fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24},
+  gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
+  word(id, dflt){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && String(v).trim()? String(v) : dflt; },
+
+  /* ---- the two sides -------------------------------------------------------------------- */
+
+  /** The fatigue term: max(0, fFatigueBase - fFatigueMult x (1 - fatigue / maximum)). */
+  fatigueTerm(A){
+    const max=A && A.max? +A.max[2] : 0, part=max>0? (+A.fp||0)/max : 1;
+    return Math.max(0, this.gm('fFatigueBase')-this.gm('fFatigueMult')*(1-part));
+  },
+  /** The player as the formulas read it: the eight attributes, the 27 skills, level, reputation, fatigue term. */
+  pc(){
+    const T=WgTalk, P=T.player()||{};
+    const attr=(P.attr && P.attr.length===8)? P.attr.slice() : [50,50,50,50,50,50,50,50];
+    return {P, attr, skills:T.pcSkills(P), level:+P.level||1, rep:+P.reputation||0, fp:this.fatigueTerm(P)};
+  },
+  /** The speaker the same way. */
+  npc(){
+    const n=(this.data && this.data.speaker)||{}, A=this.who && this.who.A;
+    return {attr:n.attributes||[50,50,50,50,50,50,50,50], skills:n.skills||new Array(27).fill(30), level:+n.level||1, rep:+n.reputation||0,
+      fp:this.fatigueTerm(A)};
+  },
+  /** A skill used: handed to Play's skill counter when it has one (`WgPlay.skillUse`), else kept on the player
+   *  (`skillUses[skill]`, the sum of the use values). */
+  useSkill(skill, amount){
+    if(!(amount>0)) return;
+    if(typeof WgPlay==='object' && typeof WgPlay.skillUse==='function'){ WgPlay.skillUse(skill, amount); return; }
+    const P=WgTalk.player(); if(!P) return;
+    P.skillUses=P.skillUses||{};
+    P.skillUses[skill]=(P.skillUses[skill]||0)+amount;
+  },
+  /** A skill's use value (SKIL), `which` 0 to 3. */
+  useValue(skill, which){ const s=this.data && this.data.skills && this.data.skills[skill]; return s && s.uses? +s.uses[which]||0 : 1; },
+
+  /* ---- gold ------------------------------------------------------------------------------ */
+
+  gold(){ return WgTalk.gold(WgTalk.player()); },
+  /** `n` of the player's gold moved (negative takes it). */
+  addGold(n){
+    const P=WgTalk.player(); if(!P) return 0;
+    if(!P.items) P.items=new Map();
+    const now=Math.max(0, (P.items.get('gold_001')||0)+n);
+    if(now) P.items.set('gold_001', now); else P.items.delete('gold_001');
+    return now;
+  },
+
+  /* ---- disposition ------------------------------------------------------------------------ */
+
+  /** A change the conversation made: `temp` shows now, `perm` is what stays after Goodbye. */
+  shiftDisposition(temp, perm){
+    const w=this.who; if(!w || !w.A) return;
+    const A=w.A, W=typeof WgAI==='object'? WgAI : null;
+    let byte=W && W.dispOf? W.dispOf(A) : null;
+    if(byte==null) byte=A.disp!=null? +A.disp : +((this.data && this.data.speaker && this.data.speaker.disposition)!=null? this.data.speaker.disposition : 50);
+    if(temp){ A.disp=byte+temp; if(w.disposition!=null) w.disposition=Math.max(0, Math.min(100, w.disposition+temp)); }
+    w.dispTemp=(w.dispTemp||0)+temp;
+    w.dispPerm=(w.dispPerm||0)+perm;
+  },
+  /** Goodbye (95_wg_play_talk.js `close`): the temporary change is dropped and the permanent one added. */
+  settle(w){
+    if(!w || !w.A || !(w.dispTemp || w.dispPerm)) return;
+    const A=w.A;
+    if(A.disp!=null) A.disp=+A.disp-(w.dispTemp||0)+(w.dispPerm||0);
+    else if(w.dispPerm){ const d=this.data && this.data.speaker; A.disp=(d && d.disposition!=null? +d.disposition : 50)+w.dispPerm; }
+    w.dispTemp=0; w.dispPerm=0;
+  },
+  /** The dialogue window closed. */
+  closed(who){ this.settle(who); this.hide(); },
+
+  /* ---- persuasion (`persuade` 0x529d10, `ui_onPersuade` 0x600230; r52_services.md 3) ------- */
+
+  /** The three ratings of one side; `npc` picks the NPC's column. */
+  ratings(s, npc){
+    const P=s.attr[6]/this.gm('fPersonalityMod'), L=s.attr[7]/this.gm('fLuckMod'), R=s.rep*this.gm('fReputationMod'), V=s.level*this.gm('fLevelMod');
+    const speech=s.skills[25], merc=s.skills[24];
+    const r1=(R+L+P+speech)*s.fp;
+    return {r1, r2:npc? (V+R+L+P+speech)*s.fp : r1+V, r3:(merc+(npc? R : 0)+L+P)*s.fp};
+  },
+  /** The chance (a target for rand 0..99) of one kind: admire, intimidate, taunt, bribe10, bribe100, bribe1000. */
+  target(kind, pc, npc, disp){
+    const a=this.ratings(pc, false), b=this.ratings(npc, true), d=1-0.02*Math.abs(disp-50);
+    const r=kind==='intimidate'? 'r2' : kind.startsWith('bribe')? 'r3' : 'r1';
+    let t=d*(a[r]-b[r]+50);
+    if(kind.startsWith('bribe')) t+=this.gm('f'+'Bribe'+kind.slice(5)+'Mod');
+    return Math.max(this.gm('iPerMinChance'), t);
+  },
+  /** One attempt, from a roll 0..99: {success, roll, target, temp, perm, fight, flee}. `temp` is the disposition
+   *  change shown (held so that `disp` stays within 0..100), `perm` what stays; fight and flee are changes. Pure. */
+  outcome(kind, target, roll, disp){
+    const die=this.gm('fPerDieRollMult'), tm=this.gm('fPerTempMult')||1, least=this.gm('iPerMinChange');
+    const success=roll<=target, T=Math.trunc;
+    const held=t=>Math.max(0, Math.min(100, disp+t))-disp;
+    let temp=0, perm=0, fight=0, flee=0;
+    if(kind==='intimidate'){
+      let m=T(target-roll); if(m===0) m=1;
+      const f=m*die*tm, c=-Math.abs(T(m*die));
+      if(success){
+        const step=Math.max(least, T(f)); flee=step; fight=-step;
+        if(Math.abs(c)>=least){ temp=held(Math.abs(T(c*tm))); perm=-T(temp/tm); }
+      }else{ temp=held(T(c*tm)); perm=c; }
+    }else if(kind==='taunt'){
+      const m=Math.abs(T(target-roll)), f=m*die*tm;
+      let c=T(-m*die);
+      if(success){ const step=Math.max(least, T(f)); fight=step; flee=-step; c=Math.min(c, -least); }
+      temp=held(T(c*tm)); perm=T(temp/tm);
+    }else{
+      let c=T(die*(target-roll));
+      if(success) c=Math.max(c, least);
+      temp=held(T(c*tm)); perm=T(temp/tm);
+    }
+    // -0 reads as 0.
+    return {success, roll, target, temp:temp||0, perm:perm||0, fight:fight||0, flee:flee||0};
+  },
+  /** The choices of the Persuasion window: [kind, GMST, fallback, gold it needs]. */
+  PERSUADE:[['admire','sAdmire','Admire',0], ['intimidate','sIntimidate','Intimidate',0], ['taunt','sTaunt','Taunt',0],
+    ['bribe10','sBribe10Gold','Bribe 10 Gold',10], ['bribe100','sBribe100Gold','Bribe 100 Gold',100], ['bribe1000','sBribe1000Gold','Bribe 1000 Gold',1000]],
+  /** A choice made: the roll, the changes, the skill use, the gold, then the reply (the Persuasion topic for that
+   *  outcome) with its result script. */
+  async persuade(kind){
+    const row=this.PERSUADE.find(r=>r[0]===kind), w=this.who, T=WgTalk;
+    if(!row || !w || this._busy || this.gold()<row[3]) return null;
+    this._busy=true;
+    try{
+      const disp=w.disposition==null? 50 : w.disposition;
+      const roll=Math.floor(this.rand()*100);
+      const o=this.outcome(kind, this.target(kind, this.pc(), this.npc(), disp), roll, disp);
+      const A=w.A;
+      this.shiftDisposition(o.temp, o.perm);
+      if(o.fight || o.flee){
+        const r=(A.rates||[0,0,0,0]).slice(), held=v=>Math.max(0, Math.min(100, v));
+        r[1]=held((+r[1]||0)+o.fight); r[2]=held((+r[2]||0)+o.flee); A.rates=r;
+      }
+      const bribe=row[3]>0;
+      if(!o.success) this.useSkill(25, this.useValue(25, 1));
+      else{
+        this.useSkill(25, this.useValue(25, 0));
+        if(bribe){
+          // The game gives Mercantile Speechcraft's failure value here, not one of its own.
+          this.useSkill(24, this.useValue(25, 1));
+          this.addGold(-row[3]);
+          if(A.items) A.items.set('gold_001', (A.items.get('gold_001')||0)+row[3]);
+        }
+      }
+      this.hide();
+      const word=kind.startsWith('bribe')? 'Bribe' : row[2];
+      const topic=word+(o.success? ' Success' : ' Fail');
+      const r=await T.ask(w, topic, 0);
+      T.take(r);
+      const line=r && r.line;
+      // An Info Refusal in its place is not the persuasion's reply.
+      if(line && String(line.topic||'').toLowerCase()===topic.toLowerCase()){ T.say(line, this.word(row[1], row[2])); await T.refresh(); }
+      else T.log.push({notice:this.word(row[1], row[2])+': '+(o.success? 'success' : 'failure')});
+      T.draw();
+      return o;
+    }catch(e){ T.log.push({error:String(e && e.message || e)}); T.draw(); return null; }
+    finally{ this._busy=false; }
+  },
+  drawPersuasion(body){
+    const gold=this.gold();
+    for(const [kind, id, dflt, need] of this.PERSUADE){
+      body.appendChild(wgEl('a', {class:'row'+(gold<need? ' off' : ''), 'data-pk':kind}, this.word(id, dflt)));
+    }
+    body.querySelectorAll('[data-pk]').forEach(a=>a.onclick=()=>this.persuade(a.dataset.pk));
+  },
+
+  /* ---- the price of a trade or service (`determineBarterPrice` 0x52aa50; r52_services.md 1) ---- */
+
+  /** `base` gold as this speaker asks it (`paying`) or gives it. A creature takes the base price. Pure. */
+  priceFrom(base, paying, pc, npc, disp, creature){
+    base=Math.trunc(base);
+    if(creature) return base;
+    const side=(s, add)=>(add+Math.min(100, s.skills[24])+Math.min(10, 0.1*s.attr[7])+Math.min(10, 0.2*s.attr[6]))*s.fp;
+    const a=side(pc, disp-50), b=side(npc, 0);
+    const buy=0.01*(100-0.5*(a-b)), sell=0.01*(50-0.5*(b-a));
+    const m=Math.fround(paying? buy : Math.min(buy, sell));   // the game holds it in single precision
+    return Math.max(1, m<1? Math.trunc(Math.fround(base*m)) : base+Math.trunc(Math.fround(Math.fround(m-1)*base)));
+  },
+  isCreature(){ const n=this.data && this.data.speaker; return !!(n && n.creature); },
+  disposition(){ const w=this.who; return w && w.disposition!=null? w.disposition : 50; },
+  price(base, paying){ return this.priceFrom(base, paying, this.pc(), this.npc(), this.disposition(), this.isCreature()); },
+
+  /* ---- barter (`ui_showBarterMenu`; r52_services.md 2, 10) ------------------------------------ */
+
+  /** The record types each service flag trades (`ui_MenuBarter_serviceActorCanTradeTile` 0x5a5f00). */
+  TRADES:{WEAP:'BARTERS_WEAPONS', ARMO:'BARTERS_ARMOR', CLOT:'BARTERS_CLOTHING', BOOK:'BARTERS_BOOKS', INGR:'BARTERS_INGREDIENTS',
+    LOCK:'BARTERS_LOCKPICKS', PROB:'BARTERS_PROBES', LIGH:'BARTERS_LIGHTS', APPA:'BARTERS_APPARATUS', REPA:'BARTERS_REPAIR_ITEMS',
+    MISC:'BARTERS_MISC_ITEMS', ALCH:'BARTERS_ALCHEMY'},
+  /** Whether a merchant with these flags trades the item: an enchanted one with the magic items flag, else by its type; never
+   *  gold or a key. */
+  canTrade(id, item, flags){
+    if(!item || /^gold_(001|005|010|025|100)$/.test(id)) return false;
+    if(item.enchanted && flags.includes('BARTERS_ENCHANTED_ITEMS')) return true;
+    if(item.tag==='MISC' && item.key) return false;
+    const f=this.TRADES[item.tag];
+    return !!f && flags.includes(f);
+  },
+  info(id){ return (this.data && this.data.items && this.data.items[String(id).toLowerCase()]) || null; },
+  /** What a leveled list gives a player of `level`: an item id, or null. */
+  leveled(id, level, depth){
+    const x=this.info(id);
+    if(!x || x.tag!=='LEVI') return id;
+    if((depth||0)>8 || this.rand()*100<x.chanceNone) return null;
+    let open=(x.list||[]).filter(e=>+e[1]<=level);
+    if(!open.length) return null;
+    if(!x.allLevels){ const top=Math.max(...open.map(e=>+e[1])); open=open.filter(e=>+e[1]===top); }
+    const got=open[Math.floor(this.rand()*open.length)];
+    return this.leveled(String(got[0]).toLowerCase(), level, (depth||0)+1);
+  },
+  /** Game time in hours, for the barter gold's reset. */
+  hours(){
+    const S=typeof WgScripts==='object'? WgScripts : null, st=S && S.state; if(!st) return 0;
+    let d=(+st.year||427)*365+(+st.day||1);
+    for(let m=0; m<(+st.month||0); m++) d+=WgTalk.MONTH_DAYS[m]||30;
+    const h=S.global? S.global('gamehour') : null;
+    return d*24+(h? +h.v : 12);
+  },
+  merchants:new Map(),
+  /** The merchant's barter gold and stock, kept by reference across cells: leveled lists picked once, the record's restocking
+   *  entries (negative counts) filled up, and the gold back to the record's after fBarterGoldResetDelay hours. */
+  merchant(){
+    const w=this.who, A=w.A, n=this.data.speaker||{}, key=A.key||w.id;
+    let m=this.merchants.get(key);
+    if(!m){
+      const stock=new Map(), level=+(WgTalk.player()||{}).level||1;
+      for(const [id, signed] of A.items||[]){
+        const count=Math.abs(signed), x=this.info(id);
+        if(x && x.tag==='LEVI'){
+          let got=null;
+          for(let i=0; i<count; i++){ if(i===0 || x.each) got=this.leveled(id, level); if(got) stock.set(got, (stock.get(got)||0)+1); }
+        }else stock.set(id, (stock.get(id)||0)+count);
+      }
+      m={id:w.id, gold:+n.gold||0, base:+n.gold||0, stamp:0, stock};
+      this.merchants.set(key, m);
+    }
+    A.items=m.stock;
+    for(const [count, id] of n.inventory||[]){
+      const k=String(id).toLowerCase(), x=this.info(k);
+      if(count<0 && !(x && x.tag==='LEVI')) m.stock.set(k, Math.max(m.stock.get(k)||0, -count));
+    }
+    if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
+    return m;
+  },
+  /** One item's worth on a tile (0x5a46e0): the player's worn weapon or armor by its condition over its best. */
+  worth(side, id){
+    const x=this.info(id)||{}, value=x.value||0;
+    if(side!=='sell' || !(x.health>0) || (x.tag!=='WEAP' && x.tag!=='ARMO') || typeof WgMenus!=='object') return value;
+    return Math.trunc(value*Math.min(x.health, WgMenus.condition(WgTalk.player(), id, x.health))/x.health);
+  },
+  /** The net gold the price formula gives for what is on the table (positive: the player is paid). A stack is priced as one. */
+  total(){
+    let net=0;
+    for(const [id, n] of this.deal.sell) net+=this.price(n*this.worth('sell', id), false);
+    for(const [id, n] of this.deal.buy) net-=this.price(n*this.worth('buy', id), true);
+    return net;
+  },
+  /** Moves `n` of an item onto (or, negative, off) the table: side 'buy' (the merchant's) or 'sell' (the player's). */
+  pick(side, id, n){
+    const have=side==='buy'? this.merchant().stock : (WgTalk.player()||{}).items;
+    if(side==='sell' && n>0 && !this.canTrade(id, this.info(id), this.data.speaker.serviceFlags||[])){
+      this.note=this.word('sBarterDialog4', 'I don\'t trade in that sort of thing.'); this.draw(); return false;
+    }
+    const d=this.deal[side], now=Math.max(0, Math.min((have && have.get(id))||0, (d.get(id)||0)+n));
+    if(now) d.set(id, now); else d.delete(id);
+    this.offer=null; this.note='';
+    this.draw();
+    return true;
+  },
+  /** The chance's target for an offer (`barterBargainAdjust` 0x52ad30): percent is how far the offer is from the asking total. */
+  haggleTarget(asked, offered){
+    const percent=asked<0? Math.trunc(100*((-asked)-(-offered))/(-asked)) : Math.trunc(100*(offered-asked)/offered);
+    const side=(s, add)=>(add+s.skills[24]+0.1*s.attr[7]+0.2*s.attr[6])*s.fp;
+    const a=side(this.pc(), this.gm('fDispositionMod')*(this.disposition()-50)), b=side(this.npc(), 0);
+    return {percent, target:this.gm('fBargainOfferBase')+this.gm('fBargainOfferMulti')*percent+Math.abs(Math.trunc(a-b))};
+  },
+  /** The Offer button: `offer` is the net gold (positive: to the player). The gold checks, then the game's haggle. */
+  makeOffer(offer){
+    if(!this.deal.buy.size && !this.deal.sell.size) return false;
+    const m=this.merchant(), asked=this.total(), P=WgTalk.player(), T=WgTalk;
+    offer=offer==null? asked : Math.trunc(offer);
+    if(offer<=0 && this.gold()< -offer){ this.note=this.word('sBarterDialog1', 'You don\'t have enough gold.'); this.draw(); return false; }
+    if(offer>0 && m.gold<offer){ this.note=this.word('sBarterDialog2', 'The merchant doesn\'t have enough gold.'); this.draw(); return false; }
+    let ok=offer<=asked;
+    if(!ok && !this.isCreature()){
+      const h=this.haggleTarget(asked, offer);
+      ok=Math.floor(this.rand()*100)<=h.target;
+      if(ok) this.useSkill(24, h.percent*this.useValue(24, 0));
+    }
+    if(!this.isCreature()){
+      const d=this.disposition(), by=this.gm(ok? 'iBarterSuccessDisposition' : 'iBarterFailDisposition');
+      this.shiftDisposition(Math.max(0, Math.min(100, d+by))-d, 0);
+    }
+    if(!ok){ this.note=this.word('sBarterFailure', 'The offer is refused.'); this.draw(); if(T.open) T.draw(); return false; }
+    const mine=P.items||(P.items=new Map());
+    const move=(from, to, id, n)=>{ const left=(from.get(id)||0)-n; if(left>0) from.set(id, left); else from.delete(id); to.set(id, (to.get(id)||0)+n); };
+    for(const [id, n] of this.deal.buy) move(m.stock, mine, id, n);
+    for(const [id, n] of this.deal.sell){ move(mine, m.stock, id, n); if(!mine.has(id) && P.equipped) P.equipped.delete(id); }
+    this.addGold(offer);
+    m.gold-=offer; m.stamp=this.hours();
+    this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
+    this.note=this.word('sBarterSuccess', 'Done.');
+    this.draw(); if(T.open) T.draw();
+    return true;
+  },
+  prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; this.merchant(); },
+  drawBarter(body){
+    const m=this.merchant(), flags=this.data.speaker.serviceFlags||[], mine=(WgTalk.player()||{}).items||new Map();
+    const name=id=>(this.info(id)||{}).name||id;
+    const column=(title, side, stock, shows)=>{
+      const rows=[...stock].filter(([id, n])=>n>0 && shows(id)).sort((a, b)=>name(a[0]).localeCompare(name(b[0]))).map(([id, n])=>{
+        const out=this.deal[side].get(id)||0, open=this.canTrade(id, this.info(id), flags);
+        return wgEl('a', {class:'row'+(open? '' : ' off'), 'data-bi':id, 'data-bs':side, title:'Click moves one onto the table, Shift+click all'},
+          name(id)+(n-out>1? ' ('+(n-out)+')' : '')+'  '+this.worth(side, id)+(out? '  ['+out+' on the table]' : ''));
+      });
+      return wgEl('div', {class:'col'}, wgEl('div', {class:'sub'}, title), wgEl('div', {class:'list'}, rows));
+    };
+    const table=[];
+    for(const side of ['buy', 'sell']) for(const [id, n] of this.deal[side]){
+      table.push(wgEl('a', {class:'row', 'data-bb':id, 'data-bs':side, title:'Click takes one back, Shift+click all'},
+        (side==='buy'? this.word('sBuy', 'Buy') : this.word('sSell', 'Sell'))+': '+name(id)+(n>1? ' ('+n+')' : '')));
+    }
+    const asked=this.total(), offer=this.offer==null? asked : this.offer;
+    body.appendChild(wgEl('div', {class:'cols'},
+      column(this.who.name||this.who.id, 'buy', m.stock, id=>this.canTrade(id, this.info(id), flags)),
+      column((WgTalk.player()||{}).name||'You', 'sell', mine, id=>id!=='gold_001' && !!this.info(id))));
+    body.appendChild(wgEl('div', {class:'deal'}, table));
+    body.appendChild(wgEl('div', {class:'of'},
+      wgEl('span', null, asked<0? this.word('sTotalCost', 'Total Cost') : this.word('sTotalSold', 'Total Sold')),
+      wgEl('input', {type:'number', id:'wgSvcOffer', min:0, value:Math.abs(offer)}),
+      wgEl('button', {id:'wgSvcMake'}, this.word('sOffer', 'Offer')),
+      wgEl('span', {class:'mg'}, this.word('sSellerGold', 'Seller Gold')+': '+m.gold)));
+    if(this.note) body.appendChild(wgEl('div', {class:'nt'}, this.note));
+    body.querySelectorAll('[data-bi]').forEach(a=>a.onclick=e=>this.pick(a.dataset.bs, a.dataset.bi, e && e.shiftKey? 1e9 : 1));
+    body.querySelectorAll('[data-bb]').forEach(a=>a.onclick=e=>this.pick(a.dataset.bs, a.dataset.bb, e && e.shiftKey? -1e9 : -1));
+    const input=body.querySelector('#wgSvcOffer');
+    // The box holds the gold without its direction, which is the asking total's.
+    const read=()=>(asked<0? -1 : 1)*Math.abs(Math.trunc(+input.value||0));
+    input.onchange=()=>{ this.offer=read(); };
+    body.querySelector('#wgSvcMake').onclick=()=>this.makeOffer(read());
+  },
+
+  /* ---- the window ------------------------------------------------------------------------- */
+
+  /** What the load order says of the speaker, the player's things and the settings. */
+  async load(who, items, spells){
+    const E=WgEditor, P=WgTalk.player()||{};
+    if(E.nativeLinks) await E.nativeLinks();
+    const mine=P.items? [...P.items.keys()] : [];
+    return E.ask('editPlayServices', {speaker:who? who.id : '', items:[...new Set(mine.concat(items||[]))], spells:spells||[], class:P.cls||''});
+  },
+  /** A service button: the game's "Service Refusal" for this speaker first (not for persuasion), then the window. */
+  async show(id){
+    const T=WgTalk, who=T.who;
+    if(!this.has(id) || !who || this.open || this._busy || (T.choices && T.choices.length)) return false;
+    this._busy=true;
+    try{
+      if(id!=='Persuasion' && await this.refused(who)) return false;
+      this.who=who;
+      this.data=await this.load(who);
+      this.kind=this.KINDS[id]; this.title=id; this.open=true;
+      if(typeof this['prepare'+id]==='function') this['prepare'+id]();
+      this.draw();
+      return true;
+    }catch(e){ T.log.push({error:String(e && e.message || e)}); T.draw(); return false; }
+    finally{ this._busy=false; }
+  },
+  async refused(who){
+    const T=WgTalk, r=await T.ask(who, 'Service Refusal', 0), line=r && r.line;
+    if(!line || String(line.topic||'').toLowerCase()!=='service refusal' || !String(line.text||'').trim()) return false;
+    T.take(r); T.say(line, '');
+    return true;
+  },
+  hide(){ this.open=false; if(this._el) this._el.hidden=true; },
+
+  styles(){
+    if(typeof $==='function' && $('#wgSvcCss')) return;
+    const st=document.createElement('style'); st.id='wgSvcCss';
+    st.textContent=`
+#wgSvc{position:absolute;left:0;top:0;right:0;bottom:0;z-index:62;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);pointer-events:auto;font-size:13px}
+#wgSvc[hidden]{display:none}
+#wgSvc .box{display:flex;flex-direction:column;gap:6px;min-width:240px;max-width:min(720px,94%);max-height:88%;padding:10px 14px;box-sizing:border-box;
+  background-color:#000;border:1px solid var(--wgt-normal);color:var(--wgt-normal)}
+#wgSvc .box.art{border-color:transparent}
+#wgSvc .ttl{color:var(--wgt-header);text-align:center}
+#wgSvc .bd{overflow:auto}
+#wgSvc a.row{display:block;cursor:pointer;color:var(--wgt-normal);padding:2px 4px}
+#wgSvc a.row:hover{color:var(--wgt-normal-over)}
+#wgSvc a.row.off{color:var(--wgt-disabled);cursor:default}
+#wgSvc .ft{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#wgSvc button{background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal);padding:2px 10px;cursor:pointer}
+#wgSvc button:hover{color:var(--wgt-normal-over)}
+#wgSvc .cols{display:flex;gap:10px;min-width:min(640px,80vw)}
+#wgSvc .col{flex:1;min-width:0;display:flex;flex-direction:column}
+#wgSvc .sub{color:var(--wgt-header)}
+#wgSvc .list{height:200px;overflow:auto;border:1px solid var(--wgt-normal);padding:2px}
+#wgSvc .deal{max-height:80px;overflow:auto;margin-top:4px}
+#wgSvc .of{display:flex;gap:8px;align-items:center;margin-top:4px}
+#wgSvc .of input{width:90px;background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal)}
+#wgSvc .of .mg{margin-left:auto}
+#wgSvc .nt{color:var(--wgt-notify);margin-top:4px}`;
+    document.head.appendChild(st);
+  },
+  /** The install's thin menu border pieces (`Textures\menu_thin_border_*`), as CSS backgrounds; null when absent. */
+  async frame(){
+    if(this._frame!==null) return this._frame||null;
+    this._frame=false;
+    if(typeof loadTexture!=='function') return null;
+    const PIECES=[['top_left_corner','left top','no-repeat'], ['top_right_corner','right top','no-repeat'], ['bottom_left_corner','left bottom','no-repeat'],
+      ['bottom_right_corner','right bottom','no-repeat'], ['left','left top','repeat-y'], ['right','right top','repeat-y'],
+      ['top','left top','repeat-x'], ['bottom','left bottom','repeat-x']];
+    try{
+      const got=await Promise.all(PIECES.map(([n])=>loadTexture('textures\\menu_thin_border_'+n+'.dds')));
+      if(got.every(t=>t && t.thumb && /^data:image\//.test(t.thumb))){
+        this._frame={image:got.map(t=>'url("'+t.thumb+'")').join(','), position:PIECES.map(p=>p[1]).join(','), repeat:PIECES.map(p=>p[2]).join(',')};
+      }
+    }catch(_){ }
+    return this._frame||null;
+  },
+  dress(box){
+    this.frame().then(f=>{
+      if(!f) return;
+      box.classList.add('art');
+      box.style.backgroundImage=f.image; box.style.backgroundPosition=f.position; box.style.backgroundRepeat=f.repeat;
+    });
+  },
+  draw(){
+    if(typeof document!=='object') return;
+    this.styles();
+    let el=this._el;
+    if(!el){ el=document.createElement('div'); el.id='wgSvc'; this._el=el; WgTalk.host().appendChild(el); }
+    el.hidden=!this.open;
+    if(!this.open) return;
+    WgTalk.paint(el);
+    const body=wgEl('div', {class:'bd'});
+    const box=wgEl('div', {class:'box'},
+      wgEl('div', {class:'ttl'}, this.word('s'+this.title, this.title)),
+      body,
+      wgEl('div', {class:'ft'}, wgEl('span', {class:'gd'}, this.word('sGold', 'Gold')+': '+this.gold()),
+        wgEl('button', {id:'wgSvcClose'}, this.word('sCancel', 'Cancel'))));
+    wgSet(el, box);
+    this.dress(box);
+    const draw='draw'+this.title;
+    if(typeof this[draw]==='function') this[draw](body);
+    el.querySelector('#wgSvcClose').onclick=()=>this.hide();
+  },
+};

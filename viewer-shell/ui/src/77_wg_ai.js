@@ -58,6 +58,8 @@ const AI_GMSTS={
   fSneakSpeedMultiplier:0.5, fMinFlySpeed:5, fMaxFlySpeed:300,
   // The sneak roll (r50_stealth.md 1, `sneakNoticed`) and the fall distance `canReach` stands within: the exe's own defaults.
   fSneakDistanceBase:0.5, fSneakDistanceMultiplier:0.0005, fSneakViewMult:1.5, fSneakNoViewMult:0.5, fSneakSkillMult:1, fSneakBootMult:-0.5, fFallDamageDistanceMin:300,
+  // Play's player in a fight (95_wg_play_fight.js): the critical strike, the difficulty, the reach's cone.
+  fCombatCriticalStrikeMult:4, fDifficultyMult:5, fCombatAngleXY:60, fCombatAngleZ:60,
   // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
   // A low-level NPC's flee from a werewolf (r16.md 1c, r42_fight.md 2.1) and the bounty confront (r42_fight.md 1.2).
@@ -625,7 +627,8 @@ const WgAI={
    *  `roll`: that roll, for a test (else a random one). */
   sneakNoticed(S, A, T, roll){
     if(!T || !T.player || !S || !A) return true;
-    const g=this.gs.ai, ps=this.playerStealth, st=this.playerStatus(), R=typeof App==='object'? App.R : null, sneaking=ps.sneaking || !!(R && R.walk && R._sneaking);
+    const g=this.gs.ai, P=typeof WgPlay==='object' && WgPlay.on? WgPlay : null, ps=P? P.stealth(this.playerStealth) : this.playerStealth, st=this.playerStatus(),
+      R=typeof App==='object'? App.R : null, sneaking=ps.sneaking || !!(R && R.walk && R._sneaking);
     const p=S.posOf(A.t), q=S.posOf(T), rot=S.rotOf? S.rotOf(A.t) : [0, 0, 0];
     const diff=Math.abs(S.angleTo? S.angleTo(+rot[2]||0, Math.atan2(q[0]-p[0], q[1]-p[1])) : 0)*180/Math.PI;
     const view=diff<90? +g.fSneakViewMult : +g.fSneakNoViewMult;

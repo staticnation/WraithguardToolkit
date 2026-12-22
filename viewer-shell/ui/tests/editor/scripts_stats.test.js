@@ -190,10 +190,10 @@ module.exports = async (t) => {
   t.ok(C.hitChance(A, D) === Math.round(atk0 + 20 - 15 - (10 + 100)), 'Paralysis 1: no evasion, Sanctuary\'s included; Chameleon and Invisibility still count: ' + [C.hitChance(A, D), atk0]);
   const ar0 = C.armorRating(D); was(18, D, 12);
   t.ok(C.armorRating(D) === ar0 + 12, 'Shield (ArmorBonus) 12 adds to the armor rating: ' + [ar0, C.armorRating(D)]);
-  // The blow on a paralyzed target: x fCombatKODamageMult, as on one knocked down (r10.md 3). The rat wears no armor.
+  // The blow on a paralyzed target: no x fCombatKODamageMult, which is the knocked down's and out's alone (r52_misc.md 1b).
   const Rt = S.actorOf(rat, true), sw = { lo: 10, hi: 10 };
   const h0 = C.damage(A, Rt, sw, 1).health; was(22, Rt, 1);
-  t.ok(h0 > 0 && C.damage(A, Rt, sw, 1).health === h0 * 2, 'Paralysis on the target: the damage x 2: ' + [h0, C.damage(A, Rt, sw, 1).health]);
+  t.ok(h0 > 0 && C.damage(A, Rt, sw, 1).health === h0, 'Paralysis on the target: the damage unchanged: ' + [h0, C.damage(A, Rt, sw, 1).health]);
 
   // GetEffect reads the magic effects running on the actor when the page has them (93_wg_magic.js `WgMagic.has`).
   ctx.WgMagic = { has: (who, e) => who === S.actorOf(guard2, true) && e === 45 };

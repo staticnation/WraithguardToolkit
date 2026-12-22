@@ -79,6 +79,7 @@ pub const ANSWERS: &[&str] = &[
     "editDialogueMap",
     "editDialogueFlags",
     "editDialoguePlay",
+    "editPlayServices",
     "editWhoCanSay",
     "editVerify",
     // 7c
@@ -396,6 +397,8 @@ impl Links {
                 self.session.warm(&["PGRD"]);
                 self.session.warm_ids(&["LAND", "CELL"]);
             }));
+        } else if name == "editPlayServices" {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm(crate::play_services::WARM)));
         } else if name == "editLandPending" {
             // Only when the patch has landscape changes, which are looked up in every plugin's LAND.
             let pending = {
@@ -1454,6 +1457,13 @@ pub fn answer(ed: &mut Editor, name: &str, body: &str, ctx: &Ctx) -> Res<Answer>
             let mut st = crate::dialogue_graph::PlayState::from_request(&text_or_empty(req.get("cell")), num(req.get("disposition"), 50), strict, req.get("state"));
             st.voice = req.get("voice").is_some_and(crate::session::truthy);
             Json(edit(ed.dialogue_play(speaker, &text_or_empty(req.get("topic")), num(req.get("choice"), 0), &st))?)
+        }
+        "editPlayServices" => {
+            let req = body_of(body)?;
+            let list = |k: &str| -> Vec<String> {
+                req.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+            };
+            Json(edit(ed.play_services(&text_or_empty(req.get("speaker")), &list("items"), &list("spells"), &text_or_empty(req.get("class"))))?)
         }
         "editWhoCanSay" => {
             let req = body_of(body)?;

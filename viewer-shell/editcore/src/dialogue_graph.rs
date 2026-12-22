@@ -328,19 +328,36 @@ pub fn script_effects(source: &str) -> Effects {
     out
 }
 
-/// The `Choice` a response answers (its `Function Choice = n` condition), if any.
-pub fn choice_gate(rec: &Value) -> Option<i64> {
-    for flt in rec.get("filters").and_then(Value::as_array).into_iter().flatten() {
-        if flt.get("filter_type").and_then(Value::as_str) == Some("Function") && flt.get("function").and_then(Value::as_str) == Some("Choice") {
-            let v = flt.get("value");
-            let data = match v {
-                Some(Value::Object(m)) => m.get("data"),
-                other => other,
-            };
-            return data.and_then(Value::as_f64).map(|x| x.trunc() as i64);
+/// The `Choice` conditions of a response: `(comparison, number)`, the number clicked on the
+/// left (`DialogueInfo::filter` 0x4b0190 case 50 compares as any function condition does).
+fn choice_conditions(rec: &Value) -> impl Iterator<Item = (String, i64)> + '_ {
+    rec.get("filters").and_then(Value::as_array).into_iter().flatten().filter_map(|flt| {
+        if flt.get("filter_type").and_then(Value::as_str) != Some("Function") || flt.get("function").and_then(Value::as_str) != Some("Choice") {
+            return None;
         }
+        let comp = flt.get("comparison").map(str_of).unwrap_or_default();
+        let data = match flt.get("value") {
+            Some(Value::Object(m)) => m.get("data"),
+            other => other,
+        };
+        Some((comp, data.and_then(Value::as_f64)?.trunc() as i64))
+    })
+}
+
+/// The first `Choice` condition of a response, if any: `(number, comparison)`.
+pub fn choice_gate(rec: &Value) -> Option<(i64, String)> {
+    choice_conditions(rec).next().map(|(comp, n)| (n, comp))
+}
+
+/// Whether a response's `Choice` conditions hold for the number clicked (`None`: it has
+/// none). With nothing clicked (0) each of them fails, whatever its comparison.
+fn choice_passes(rec: &Value, choice: i64) -> Option<bool> {
+    let mut any = None;
+    for (comp, n) in choice_conditions(rec) {
+        let ok = choice != 0 && compare(choice as f64, &comp, n as f64);
+        any = Some(any.unwrap_or(true) && ok);
     }
-    None
+    any
 }
 
 /// The named things a response's conditions test: `(kind, name, clause)`.
@@ -496,6 +513,10 @@ pub fn declared_locals(source: &str) -> Vec<String> {
 
 /// A condition's comparison, on numbers.
 fn compare(a: f64, comp: &str, b: f64) -> bool {
+    // Nothing to compare (Play: the weather indoors): the condition fails.
+    if a.is_nan() {
+        return false;
+    }
     match comp {
         "Equal" => a == b,
         "NotEqual" => a != b,
@@ -828,12 +849,12 @@ impl DialogueIndex {
         let rec = &line.rec;
         let text = line.text();
         let disposition = rec.get("data").filter(|d| d.is_object()).map(|d| d.get("disposition").cloned().unwrap_or(Value::Null)).unwrap_or(Value::Null);
-        json!({
+        let mut view = json!({
             "id": line.key,
             "n": index + 1,
             "speaker": speaker_line(rec),
             "conditions": condition_lines(rec),
-            "gate": choice_gate(rec),
+            "gate": choice_gate(rec).map(|(n, _)| n),
             "text": text,
             "segments": self.segments(&text, None),
             "script": line.script(),
@@ -849,7 +870,12 @@ impl DialogueIndex {
             "orphan": line.orphan,
             "quest": crate::dialogue_graph::text(rec.get("quest_state")),
             "disposition": disposition,
-        })
+        });
+        // The Choice condition's comparison, when it is not equality (`Choice > 1`).
+        if let Some((_, c)) = choice_gate(rec).filter(|(_, c)| c != "Equal") {
+            view["gateOp"] = json!(COMPARISONS.iter().find(|(k, _)| *k == c).map(|(_, s)| *s));
+        }
+        view
     }
 
     /// One topic as a flow: `{id, type, responses, outof, into}` - its responses in engine
@@ -1135,7 +1161,7 @@ impl DialogueIndex {
                 unchecked.push(format!("player faction {}", str_of(&rec["player_faction"])));
             }
         }
-        if choice_gate(rec).is_some_and(|g| g != choice) {
+        if choice_passes(rec, choice) == Some(false) {
             return (false, Vec::new());
         }
         for flt in rec.get("filters").and_then(Value::as_array).into_iter().flatten() {
@@ -1248,7 +1274,7 @@ impl DialogueIndex {
         let mut order: Vec<(usize, &Line)> = lines.iter().enumerate().collect();
         if choice != 0 && st.game.is_none() {
             // A choice just made: the responses answering it first.
-            let (mut a, b): (Vec<_>, Vec<_>) = order.into_iter().partition(|(_, l)| choice_gate(&l.rec) == Some(choice));
+            let (mut a, b): (Vec<_>, Vec<_>) = order.into_iter().partition(|(_, l)| choice_passes(&l.rec, choice) == Some(true));
             a.extend(b);
             order = a;
         }
@@ -1548,6 +1574,25 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
+    /// A `Choice` condition compares the number clicked with its own by its comparison, and
+    /// fails with nothing clicked.
+    #[test]
+    fn a_choice_condition_uses_its_comparison() {
+        use super::{choice_gate, choice_passes};
+        let rec = |comp: &str, v: i64| serde_json::json!({"filters": [{"filter_type": "Function", "function": "Choice", "comparison": comp, "value": {"type": "Integer", "data": v}}]});
+        assert_eq!(choice_passes(&rec("Equal", 2), 2), Some(true));
+        assert_eq!(choice_passes(&rec("Equal", 2), 3), Some(false));
+        assert_eq!(choice_passes(&rec("Greater", 1), 2), Some(true));
+        assert_eq!(choice_passes(&rec("Greater", 1), 1), Some(false));
+        assert_eq!(choice_passes(&rec("GreaterEqual", 2), 2), Some(true));
+        assert_eq!(choice_passes(&rec("Less", 3), 2), Some(true));
+        assert_eq!(choice_passes(&rec("LessEqual", 1), 2), Some(false));
+        assert_eq!(choice_passes(&rec("NotEqual", 1), 2), Some(true));
+        assert_eq!(choice_passes(&rec("Less", 3), 0), Some(false), "nothing clicked");
+        assert_eq!(choice_passes(&serde_json::json!({"filters": []}), 0), None);
+        assert_eq!(choice_gate(&rec("Greater", 1)), Some((1, "Greater".into())));
+    }
+
     /// The In game rehearsal's game state: NotCell checked against the cell given; the
     /// player's sex, level, faction and rank; the speaker's rank; globals, quests and items,
     /// and with a new game what is not set at 0.

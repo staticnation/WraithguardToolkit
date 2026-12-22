@@ -1,0 +1,145 @@
+/* Play's character creation (src/95_wg_play_chargen.js, PLAY_PLAN.md P4): the class quiz's scoring
+   (cs-ghidra/r50_play_research.md 3.4), the numbers a new character gets (3.3), the Morrowind.ini questions and the
+   menus' element names (r46_tables.md Table A), driven through the menus. */
+'use strict';
+const { page } = require('./harness');
+
+const skill = (i, spec) => [String(i), { id: String(i), attr: 0, spec }];
+const DATA = () => ({
+  items: { common_shirt_01: { t: 'CLOT', id: 'common_shirt_01', n: 'Shirt', st: 2, w: 1, v: 1 } },
+  ench: {}, factions: {},
+  spells: {
+    gift: { id: 'gift', n: 'Gift', type: 1, fx: [[84, -1, -1, 0, 0, 0, 5, 5], [79, -1, 3, 0, 0, 0, 25, 25]] },
+    spark: { id: 'spark', n: 'Spark', type: 0, flags: 2, cost: 5, fx: [[14, -1, -1, 2, 0, 1, 1, 1]] },
+    dear: { id: 'dear', n: 'Dear', type: 0, flags: 2, cost: 500, fx: [[14, -1, -1, 2, 0, 1, 1, 1]] },
+    plain: { id: 'plain', n: 'Plain', type: 0, flags: 0, cost: 1, fx: [[14, -1, -1, 0, 0, 1, 1, 1]] },
+  },
+  effects: { 14: { id: '14', school: 2, cost: 1 } },
+  races: {
+    elf: { id: 'Elf', n: 'Elf', playable: true, attr: [[40, 30], [50, 50], [30, 30], [40, 40], [50, 50], [30, 30], [30, 30], [40, 40]], skills: [[10, 10], [0, 5]], spells: [], wt: [1, 0.9] },
+    ape: { id: 'Ape', n: 'Ape', playable: true, attr: [], skills: [] },
+    ghost: { id: 'Ghost', n: 'Ghost', playable: false },
+  },
+  classes: {
+    warrior: { id: 'Warrior', n: 'Warrior', playable: true, spec: 0, fav: [0, 5], major: [0, 1, 2, 3, 4], minor: [5, 6, 7, 8, 9], desc: 'W' },
+    mage: { id: 'Mage', n: 'Mage', playable: true, spec: 1, fav: [1, 2], major: [10, 11, 12, 13, 14], minor: [15, 16, 17, 18, 19], desc: 'M' },
+  },
+  signs: { b: { id: 'B', n: 'Beta', spells: ['gift'] }, a: { id: 'A', n: 'alpha', spells: [] } },
+  skills: Object.fromEntries(Array.from({ length: 27 }, (_, i) => skill(i, i < 9 ? 0 : i < 18 ? 1 : 2))),
+  heads: {
+    h1: { id: 'b_n_elf_m_head_01', race: 'Elf', part: 0, female: false, playable: true, vampire: false },
+    h1v: { id: 'b_v_elf_m_head_01', race: 'Elf', part: 0, female: false, playable: true, vampire: true },
+    h2: { id: 'b_n_elf_f_head_01', race: 'Elf', part: 0, female: true, playable: true, vampire: false },
+    hr: { id: 'b_n_elf_m_hair_01', race: 'Elf', part: 1, female: false, playable: true, vampire: false },
+  },
+  player: { player: { id: 'player', items: [['common_shirt_01', 1]] } },
+  gmst: { fpcbasemagickamult: 1, iautospellattskillmin: 70, fautopcspellchance: 50, iautopcspellmax: 100, swarrior: 'Warrior', smage: 'Mage' }, effectNames: [],
+});
+const INI = Array.from({ length: 10 }, (_, i) => `[Question ${i + 1}]\r\nQuestion=Q${i + 1}?\r\nAnswerOne=fight\r\nAnswerTwo=magic\r\nAnswerThree=steal\r\nSound=Vo\\x.wav\r\n`).join('\r\n');
+
+module.exports = async (t) => {
+  const J = JSON.stringify;
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_chargen.js'], html: '<div id="vpwrap"></div>',
+    engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
+  w.eval(`var WgWalk={st:{encumbrance:0}};
+    var WgPlay={on:true, session:null, say(){}};
+    var WgScripts={actors:new Map(), weapons:new Map(), state:{}, controlsOff:false, actorOf(){ let A=this.actors.get('player'); if(!A){ A={attr:[30,30,30,30,30,30,30,30], items:new Map(), equipped:new Set()}; this.actors.set('player', A); } return A; }};`);
+  w.VFS = { read: async (p) => (p === 'Morrowind.ini' ? new w.TextEncoder().encode(INI) : null) };
+  w.TextDecoder = TextDecoder;
+  const C = w.WgChargen, M = w.WgMenus;
+  await M.load();
+
+  // ---- the quiz: ten answers, the first rule that matches
+  const table = [[8, 1, 1, 'Warrior'], [1, 8, 1, 'Mage'], [1, 1, 8, 'Thief'], [7, 2, 1, 'Warrior'], [6, 3, 1, 'Barbarian'], [6, 1, 3, 'Crusader'], [6, 2, 2, 'Knight'],
+    [5, 2, 3, 'Scout'], [5, 3, 2, 'Archer'], [4, 3, 3, 'Rogue'], [2, 7, 1, 'Mage'], [2, 6, 2, 'Sorcerer'], [3, 6, 1, 'Healer'], [1, 6, 3, 'Battlemage'], [2, 5, 3, 'Witchhunter'],
+    [3, 4, 3, 'Spellsword'], [2, 1, 7, 'Thief'], [3, 1, 6, 'Agent'], [1, 3, 6, 'Assassin'], [2, 2, 6, 'Acrobat'], [2, 3, 5, 'Monk'], [3, 2, 5, 'Pilgrim'], [3, 3, 4, 'Warrior']];
+  for (const [c, m, s, want] of table) t.ok(C.quizClass(c, m, s) === want, `quiz ${c}/${m}/${s} is ${want}, got ${C.quizClass(c, m, s)}`);
+  const all = new Set();
+  for (let c = 0; c <= 10; c++) for (let m = 0; m <= 10 - c; m++) all.add(C.quizClass(c, m, 10 - c - m));
+  t.ok(!all.has('Bard'), 'Bard never comes out');
+  const q = C.parseQuiz(INI);
+  t.ok(q && q.length === 10 && q[9].q === 'Q10?' && J(q[0].answers) === '["fight","magic","steal"]' && q[0].sound === 'Vo\\x.wav', 'the ten questions read');
+  t.ok(C.parseQuiz('[Question 1]\nQuestion=a') === null, 'a partial set is refused');
+
+  // ---- lists
+  t.ok(J(C.races(M.D).map(r => r.id)) === '["Ape","Elf"]', 'playable races by name');
+  t.ok(J(C.signs(M.D).map(r => r.id)) === '["A","B"]', 'every birthsign, by name without case');
+  t.ok(J(C.parts(M.D, 'elf', false, 0)) === '["b_n_elf_m_head_01"]', 'no vampire or other sex\'s head');
+
+  // ---- the numbers (3.3): female Elf warrior under the sign with Fortify Maximum Magicka and Agility
+  const r = C.compute({ race: 'elf', female: true, cls: M.rec('classes', 'warrior'), sign: 'b' });
+  t.ok(J(r.attr) === '[40,50,30,65,50,40,30,40]', 'race by sex, +10 favored, the ability\'s Fortify: ' + J(r.attr));
+  t.ok(r.skills[0] === 40 && r.skills[5] === 20 && r.skills[10] === 15 && r.skills[9] === 15 && r.skills[20] === 5, 'major, minor, other, specialization, race: ' + J(r.skills));
+  t.ok(r.hp === 40 && r.mp === 75 && r.fp === 175, 'health (Str+End)/2, magicka Int x (1 + 0.1 x 5), fatigue: ' + J([r.hp, r.mp, r.fp]));
+  t.ok(J(r.spells) === '[]', 'no start spell under iAutoSpellAttSkillMin\'s cast chance');
+  const good = C.startSpells(M.D, { attr: new Array(8).fill(50), skills: new Array(27).fill(60), mp: 100, known: [] });
+  t.ok(J(good) === '["spark"]', 'start spells: flagged, affordable, castable: ' + J(good));
+
+  // ---- through the menus
+  const q1 = (el) => d.querySelector('[data-el="' + el + '"]');
+  const click = (el) => q1(el).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  C.c = { name: '', race: '', female: false, head: '', hair: '', cls: null, sign: '' };
+  C.script('disableplayerfighting'); C.script('disableplayerjumping');
+  t.ok(C.blocked('fighting') && C.off.has('jumping'), 'turned off');
+  C.script('enableplayerfighting');
+  t.ok(!C.blocked('fighting'), 'and on');
+  M.allowed.inventory = false; C.script('enableinventorymenu');
+  t.ok(M.allowed.inventory, 'the inventory allowed');
+
+  await C.script('enablenamemenu');
+  t.ok(M.holds() && q1('MenuName') && q1('MenuName_NameSpace') && q1('MenuName_OkNextbutton'), 'the name menu holds the world');
+  click('MenuName_OkNextbutton');
+  t.ok(C.menu === 'name', 'an empty name is not taken');
+  q1('MenuName_NameSpace').value = 'Ada'; click('MenuName_OkNextbutton');
+  const A = M.player();
+  t.ok(A.name === 'Ada' && !M.holds(), 'named, and gone');
+
+  await C.script('enableracemenu');
+  for (const el of ['MenuRaceSex', 'MenuRaceSex_RaceList', 'MenuRaceSex_ChangeSexbuttonForward', 'MenuRaceSex_ChangeFacebuttonBack', 'MenuRaceSex_ChangeHairbuttonForward', 'MenuRaceSex_Skills', 'MenuRaceSex_Specials', 'MenuRaceSex_Okbutton']) t.ok(q1(el), el);
+  d.querySelector('[data-id="elf"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  click('MenuRaceSex_ChangeSexbuttonForward');
+  t.ok(A.sex === 'f' && A.head === 'b_n_elf_f_head_01', 'sex changed, a head of that sex: ' + A.head);
+  click('MenuRaceSex_Okbutton');
+  t.ok(A.race === 'Elf' && !C.menu, 'the race taken');
+
+  await C.script('enableclassmenu');
+  for (const el of ['MenuClassChoice_Questionbutton', 'MenuClassChoice_PickClassbutton', 'MenuClassChoice_CreateClassbutton']) t.ok(q1(el), el);
+  await C.startQuiz();
+  for (let i = 0; i < 10; i++) {
+    t.ok(q1('MenuQuestionAnswer_question').textContent === 'Q' + (i + 1) + '?', 'question ' + (i + 1));
+    d.querySelector('[data-answer="1"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  }
+  t.ok(q1('MenuClassMessage_class').textContent === 'Mage', 'ten magic answers make a Mage');
+  click('MenuClassMessage_cancel_button');
+  click('MenuClassChoice_PickClassbutton');
+  d.querySelector('[data-id="Warrior"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  click('MenuChooseClass_Okbutton');
+  t.ok(A.cls === 'Warrior' && !C.menu, 'a class picked');
+
+  C.show('create');
+  for (const el of ['MenuCreateClass_Classname', 'MenuCreateClass_AttributeOne', 'MenuCreateClass_MajorSkillFive', 'MenuCreateClass_MinorSkillOne', 'MenuCreateClass_Special']) t.ok(q1(el), el);
+  C.close();
+  const base = { name: 'x', spec: 0, fav: [0, 1], major: [0, 1, 2, 3, 4], minor: [5, 6, 7, 8, 9] };
+  t.ok(C.customProblem(base) === '' && C.customProblem(Object.assign({}, base, { fav: [2, 2] })) && C.customProblem(Object.assign({}, base, { minor: [0, 6, 7, 8, 9] }))
+    && C.customProblem(Object.assign({}, base, { spec: -1 })) && C.customProblem(Object.assign({}, base, { name: ' ' })), 'the custom class guards');
+
+  await C.script('enablebirthmenu');
+  t.ok(C.c.sign === 'a' && q1('MenuBirthSign_BirthSignScroll'), 'the first sign is taken');
+  d.querySelector('[data-id="b"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  click('MenuBirthSign_Okbutton');
+  t.ok(A.sign === 'b' && J(A.attr) === '[40,50,30,65,50,40,30,40]' && A.hp === 40 && A.mp === 75 && A.spells.has('gift'), 'computed at the birthsign: ' + J([A.attr, A.hp, A.mp]));
+
+  await C.script('enablestatreviewmenu');
+  for (const el of ['MenuStatReview_race', 'MenuStatReview_class', 'MenuStatReview_birth', 'MenuStatReview_health_layout', 'MenuStatReview_magica_layout', 'MenuStatReview_fatigue_layout',
+    'MenuStatReview_major_layout', 'MenuStatReview_minor_layout', 'MenuStatReview_misc_layout', 'MenuStatReview_Okbutton']) t.ok(q1(el), el);
+  click('MenuStatReview_class');
+  click('MenuClassChoice_PickClassbutton');
+  d.querySelector('[data-id="Mage"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  click('MenuChooseClass_Okbutton');
+  t.ok(C.menu === 'review' && A.cls === 'Mage' && A.attr[0] === 30 && A.attr[1] === 60, 'a class changed from the review: back to it, computed anew: ' + J(A.attr));
+  click('MenuStatReview_Okbutton');
+  t.ok(!C.menu && !M.holds(), 'done');
+
+  C.script('disableplayermagic'); C.reset();
+  t.ok(!C.off.size && M.allowed.stats && !C.c, 'a form start: everything on');
+};

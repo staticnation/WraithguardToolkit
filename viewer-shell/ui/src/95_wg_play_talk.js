@@ -131,8 +131,14 @@ const WgTalk={
     const base=A && W && W.dispOf? W.dispOf(A) : null;
     if(base!=null) game.baseDisposition=base;
     const st=S? S.state : null;
+    const globals=st? Object.fromEntries([...st.globals].map(([k, g])=>[k, g.v])) : {};
+    // The clock's globals are the running clock, not their records' start values.
+    if(st) for(const k of ['gamehour','day','month','year']){ const g=S.global(k); if(g) globals[k]=g.v; }
+    // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
+    const sc=(typeof App==='object' && App._scene)||{}, sky=typeof $==='function'? $('#p_weather') : null;
+    if(!(sc.centre && sc.centre.kind==='int')) values.weather=sky? Math.max(0, sky.selectedIndex) : 0;
     return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:'', pcRank:null, pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
-      globals:st? Object.fromEntries([...st.globals].map(([k, g])=>[k, g.v])) : {}, journal:st? Object.fromEntries(st.journal) : {}, items, factions:{}, locals, game};
+      globals, journal:st? Object.fromEntries(st.journal) : {}, items, factions:{}, locals, game};
   },
   /** The cell the player is in, by name (the conditions' Cell and NotCell). */
   cellName(){
@@ -149,6 +155,18 @@ const WgTalk={
     if(r && r.gmst) Object.assign(this.gm, r.gmst);
     return r;
   },
+  /** The fine's globals a greeting sets (`crimeCalcFineGlobals` 0x52d7a0, r52 7.1), into the running game, so the guard's
+   *  result scripts can take CrimeGoldDiscount and the rest from the player. */
+  setGlobals(values){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!values || !S || !S.state) return;
+    for(const [name, v] of Object.entries(values)){
+      const k=name.toLowerCase(), g=S.state.globals.get(k);
+      if(g) g.v=g.kind==='f'? Math.fround(+v) : Math.trunc(+v);
+      else S.state.globals.set(k, {name, kind:'f', v:+v});
+    }
+  },
+  /** A menu is up: the keys held for walking are let go (their release is not seen while it is). */
+  halt(){ const R=typeof App==='object' && App.R; if(R && R.fly) R.fly.keys={}; },
   word(id, dflt){ const v=this.gm[id]; return v!=null && String(v).trim()? String(v) : dflt; },
 
   /* ---- the speaker ------------------------------------------------------------------------ */
@@ -201,12 +219,15 @@ const WgTalk={
     this._arrest=!!(opt && opt.arrest);
     this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
     this.open=true;
+    this.halt();
     this.draw();
     try{
       const r=await this.ask(who, '', 0);
       this.take(r);
-      if(r && r.line) this.say(r.line, '');
+      this.setGlobals(r && r.globals);
       who.A._talked=true;
+      // The topic list again when the greeting's result ran: it may have set what their responses test.
+      if(r && r.line){ this.say(r.line, ''); if(String(r.line.script||'').trim()) await this.refresh(); }
     }catch(e){
       this.log.push({error:String(e && e.message || e).replace(/^Wraithguard answered 400:\s*/, '')});
       this.draw();
@@ -291,6 +312,7 @@ const WgTalk={
   /** The window closed: the world goes on; a jail sentence given in it runs now. */
   close(quiet){
     if(!this.open && !this._el) return;
+    if(typeof WgPlaySvc==='object') WgPlaySvc.closed(this.who);   // its temporary disposition dropped
     this.open=false; this.choices=null; this._busy=false;
     if(this._el) this._el.hidden=true;
     const b=this._jail; this._jail=null;
@@ -308,10 +330,27 @@ const WgTalk={
     const sc=S.parse(String(src));
     const run={script:name, locals:(who.inst && who.inst.locals) || new Map()};
     const ctx={run, self:who.inst || who.t, sc, steps:0, line:0, dialogue:true};
-    this._inResult=true;
-    try{ S.block(sc.body, ctx); }
-    catch(e){ if(e!==S.RETURN) S.say(name, 'error', String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : '')); }
-    finally{ this._inResult=false; }
+    // PlayBink (r50_play_research.md 1.2) returns when its video ends: the result then goes on from the next statement,
+    // as a running script does (73_wg_scripts.js `binkWait`), and the topic list is made again.
+    const go=resumed=>{
+      const J=(S.state && S.state.journal) || new Map(), before=new Map(J);
+      this._inResult=true;
+      try{ S.block(sc.body, ctx); }
+      catch(e){
+        if(e && e.bink){
+          const next=how=>{ if(how==='stopped') return; ctx.resume=e.path; ctx.pos=[]; ctx.steps=0; go(true); };
+          Promise.resolve(WgVideo.play(e.file, {esc:e.esc, pauseMusic:true})).then(next, next);
+          return;
+        }
+        if(e!==S.RETURN) S.say(name, 'error', String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : ''));
+      }
+      finally{ this._inResult=false; }
+      if(resumed && this.open){
+        if([...J].some(([q, i])=>i>(before.get(q)||0))) this.log.push({notice:this.word('sJournalEntry', 'Your journal has been updated.')});
+        this.draw(); this.refresh().then(()=>this.draw());
+      }
+    };
+    go(false);
     return true;
   },
   /** Choice, Goodbye, ModDisposition, SetDisposition (73_wg_scripts.js `call` asks): true when answered here. */
@@ -320,11 +359,12 @@ const WgTalk={
     if(fn==='choice' || fn==='goodbye'){
       if(!ctx || !ctx.dialogue || !this.open) return false;
       const bye=this.word('sGoodbye', 'Goodbye');
-      if(fn==='goodbye') this.choices=[{label:bye, n:1, bye:true}];
+      if(fn==='goodbye') this.choices=(this.choices||[]).concat([{label:bye, n:1, bye:true}]);
       else{
         const out=[];
         for(let i=0; i+1<a.length; i+=2){ const label=String(a[i]), n=+a[i+1]|0; out.push({label, n, bye:label===bye && n===1}); }
-        this.choices=out;
+        // Each Choice adds its lines under those already up (0x5bff00 appends them).
+        this.choices=(this.choices||[]).concat(out);
       }
       this.choiceTopic=this.choiceTopicOf();
       if(did) did(fn==='goodbye'? 'Goodbye' : 'Choice '+this.choices.map(c=>c.label).join(' | '));
@@ -393,6 +433,9 @@ const WgTalk={
     if(S){
       const st=S.state, d=this.addDays(st.day, st.month, st.year, plan.days);
       st.day=d.day; st.month=d.month; st.year=d.year;
+      const passed=st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+plan.days;
+      // The player sleeps the sentence through (a day or more of recovery fills all three).
+      if(P && P.max){ P.hp=P.max[0]; P.mp=P.max[1]; P.fp=P.max[2]; }
       // Other actors' health, magicka and fatigue back (r52 7.3; Stunted Magicka is not read here).
       for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.max){ A.hp=A.max[0]; A.mp=A.max[1]; A.fp=A.max[2]; }
       if(S.drawState) S.drawState();
@@ -581,6 +624,8 @@ const WgTalk={
     if(comp && comp.kind==='short' && +comp.v>0) out.push('Companion Share');
     return out.map(s=>({id:s, label:this.word(words[s], s)}));
   },
+  /** Whether a service has its window (95_wg_play_services.js). */
+  hasService(id){ return typeof WgPlaySvc==='object' && WgPlaySvc.has(id); },
   draw(){
     if(typeof document!=='object') return;
     this.styles();
@@ -600,7 +645,7 @@ const WgTalk={
     if(this.choices && this.choices.length) for(const c of this.choices) txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n}, c.label));
     const disp=w.disposition==null? null : Math.max(0, Math.min(100, w.disposition));
     const tp=wgEl('div', {class:'tp'});
-    for(const s of this.serviceRows()) tp.appendChild(wgEl('a', {class:'sv', 'data-ts':s.id, title:'Comes in a later phase of Play'}, s.label));
+    for(const s of this.serviceRows()) tp.appendChild(this.hasService(s.id)? wgEl('a', {'data-ts':s.id}, s.label) : wgEl('a', {class:'sv', 'data-ts':s.id, title:'Comes in a later phase of Play'}, s.label));
     tp.appendChild(wgEl('hr'));
     for(const t of this.listed(this.topics, all)) tp.appendChild(wgEl('a', {'data-tt':t}, t));
     wgSet(el,
@@ -613,7 +658,7 @@ const WgTalk={
     txt.scrollTop=txt.scrollHeight;
     el.querySelectorAll('[data-tt]').forEach(a=>a.onclick=()=>this.topic(a.dataset.tt));
     el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc));
-    el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
+    el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(this.hasService(a.dataset.ts)) WgPlaySvc.show(a.dataset.ts); else if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
     el.querySelector('#wgTalkBye').onclick=()=>this.goodbye();
     el.querySelector('#wgTalkAll').onchange=e=>{ try{ localStorage.setItem('wgTalkAllTopics', e.target.checked? '1' : '0'); }catch(_){} this.draw(); };
   },
@@ -624,7 +669,7 @@ const WgTalk={
     let m=typeof $==='function'? $('#wgTalkMsg') : null;
     if(!m){ m=document.createElement('div'); m.id='wgTalkMsg'; this.host().appendChild(m); }
     this.paint(m);
-    m.hidden=false; this.open=true; this._msg=true;
+    m.hidden=false; this.open=true; this._msg=true; this.halt();
     wgSet(m, (lines||[]).map(l=>wgEl('p', null, l)), wgEl('button', {id:'wgTalkOk'}, this.word('sOK', 'OK')));
     m.querySelector('#wgTalkOk').onclick=()=>{ m.hidden=true; this._msg=false; this.open=false; };
   },

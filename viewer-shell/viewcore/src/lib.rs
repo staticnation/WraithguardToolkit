@@ -37,6 +37,7 @@ pub mod nif;
 pub mod nifx;
 pub mod npc;
 pub mod openinstall;
+pub mod playdata;
 pub mod objects;
 pub mod plugins;
 pub mod pool;
