@@ -48,7 +48,7 @@ const WgPlayFight={
       if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
     }
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
-    A._cb=null; A._gearSig=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false;
+    A._cb=null; A._gearSig=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
     this._hp=null; this.closePanel();
     // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
     if(A.attr && this.S()) this.sheet(this.S(), A);
@@ -103,9 +103,9 @@ const WgPlayFight={
   },
   /** `scene_scripts`' tables for items (`item_defs`, `item_rules`, `weapons`) into the Scripts and the player. */
   take(S, A, tb){
-    if(tb.spells && S.readScene){
+    if((tb.spells || tb.item_ench) && S.readScene){
       const got=S.readScene(tb);
-      for(const m of ['spellDefs', 'mgefInfo', 'spellBolts', 'spellEffects', 'spellFx']) for(const [k, x] of Object.entries(got[m]||{})) S[m].set(m==='mgefInfo'? +k : k, x);
+      for(const m of ['spellDefs', 'mgefInfo', 'spellBolts', 'spellEffects', 'spellFx', 'itemEnch']) for(const [k, x] of Object.entries(got[m]||{})) S[m].set(m==='mgefInfo'? +k : k, x);
     }
     for(const r of tb.weapons||[]) if(!S.weapons.has(r[0])) S.weapons.set(r[0], {kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]});
     const [base, bare]=(tb.item_rules && tb.item_rules[0])||[30, 0.0065];
@@ -121,9 +121,10 @@ const WgPlayFight={
    *  two fUnarmoredBase). A weapon's and a piece's condition is kept while it is put away. */
   gear(S, A){
     const eq=[...(A.equipped||[])].sort(), sk=A.pcSkills;
-    const sig=eq.join('|')+'/'+[2, 3, 17, 21].map(i=>sk[i]).join(',')+'/'+A._defs.size+'/'+S.weapons.size;
+    const sig=eq.join('|')+'/'+[2, 3, 17, 21].map(i=>sk[i]).join(',')+'/'+A._defs.size+'/'+S.weapons.size+'/'+(A.spells? A.spells.size : 0)+(typeof WgMenus==='object' && WgMenus.D? '+' : '');
     if(sig===A._gearSig) return A.fight.gear;
     A._gearSig=sig;
+    this.constants(S, A);
     const W=S.weapons, kind=k=>W.get(k).kind, ammo=k=>kind(k)===12 || kind(k)===13;
     const hand=eq.find(k=>W.has(k) && !ammo(k))||'';
     const quiver=hand && kind(hand)===11? hand : eq.find(k=>W.has(k) && ammo(k))||'';
@@ -144,6 +145,32 @@ const WgPlayFight={
     A.fight.gear={weapon:hand, ar, shield:A.fight.armor.some(p=>p.slot===8), ammo:quiver, ammoCount:quiver? (A.items.get(quiver)|0) : 0,
       cond:hand && A._cond.has(hand)? A._cond.get(hand) : null};
     return A.fight.gear;
+  },
+  /** The player's constant effects, from the records the menus read: the resistances and elemental shields of its
+   *  abilities, afflictions and curses (their other effects are in its numbers already), and every effect of what it
+   *  wears with a constant enchantment, off and on again as that changes (92_wg_combat.js `enchApply`). A save's numbers
+   *  hold what was worn then: that is only counted, to be taken back. */
+  constants(S, A){
+    const M=typeof WgMenus==='object'? WgMenus : null, C=WgCombat, f=A.fight; if(!M || !M.D || !f) return;
+    const worn=[...(A.equipped||[])].map(id=>{ const r=this.itemRec(id), en=r && r.ench && M.rec('ench', r.ench); return en && en.type===3? id : null; }).filter(Boolean).sort();
+    const own=[...(A.spells||[])].filter(k=>{ const sp=M.rec('spells', k); return sp && sp.type>=1 && sp.type<=4; }).sort();
+    const sig=worn.join('|')+'/'+own.join('|');
+    if(A._constSig===sig) return;
+    A._constSig=sig;
+    if(A._enchDid) C.enchApply(S, A, false);
+    const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(+e[6]||0); } return out; };
+    // [effect, skill, attribute, range, area, duration, least, most]
+    const mine=own.flatMap(k=>M.rec('spells', k).fx||[]), on=worn.flatMap(id=>M.rec('ench', this.itemRec(id).ench).fx||[]);
+    f.resist=slots(mine); f.resistEn=slots(on);
+    f.shields=mine.map(e=>[e[0], e[6], false]).concat(on.map(e=>[e[0], e[6], true])).filter(s=>s[0]>=4 && s[0]<=6);
+    f.enchFx=on.map(e=>[e[0], e[2], e[1], +e[6]||0]);
+    A._enchOn=true;
+    if(A._numbersHold){
+      A._numbersHold=false;
+      A._enchDid=f.enchFx.filter(e=>e[0]===79 || e[0]===17 || e[0]===83 || e[0]===21).map(([e, attr, skill, m])=>e===79 || e===17? ['attr', attr, e===79? m : -m] : ['skill', skill, e===83? m : -m]);
+      const held=A._enchDid, rest=f.enchFx.filter(e=>![79, 17, 83, 21, 80, 81, 82, 18, 19, 20].includes(e[0])), all=f.enchFx;
+      f.enchFx=rest; C.enchApply(S, A, true); A._enchDid=held.concat(A._enchDid); f.enchFx=all;
+    }else C.enchApply(S, A, true);
   },
   state(A){ return A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0}); },
 
@@ -191,26 +218,73 @@ const WgPlayFight={
     const st=this.state(A);
     if(st.swing || st.cast) return false;
     if(st.magic){ st.magic=false; return true; }
-    const list=this.spells(S, A);
+    const list=this.castables(S, A);
     if(!list.length){ this.say('No spells'); return false; }
+    // The one chosen in the magic window, else the last one to hand, else the first.
+    const m=A.readyMagic, want=m? (m.kind==='item'? 'item:' : '')+m.id : A.readySpell||'', cur=this.inHand(st);
+    this.ready(S, A, list.includes(want)? want : list.includes(cur)? cur : list[0]);
     st.magic=true; st.drawn=false; st.draw=null;
-    // The one chosen in the magic window, else the last one to hand.
-    if(A.readySpell && list.includes(A.readySpell)) st.spell=A.readySpell;
-    if(!list.includes(st.spell)) st.spell=list[0];
+    return true;
+  },
+  /** What Ready Magic can have to hand: the spells and powers, then 'item:' + each carried item whose enchantment casts
+   *  once or when used (92_wg_combat.js `enchOf`). */
+  castables(S, A){
+    const items=[...(A.items||new Map())].filter(([id, n])=>{ const x=n && WgCombat.enchOf(S, id); return x && (x.sp.type===0 || x.sp.type===2); });
+    return this.spells(S, A).concat(items.map(([id])=>'item:'+id).sort());
+  },
+  inHand(st){ return st.item? 'item:'+st.item : st.spell||''; },
+  /** One of `castables` to hand: a spell, or an item, which is put on first (a scroll is not worn: 0x5e2060). */
+  ready(S, A, entry){
+    const st=this.state(A);
+    if(!entry.startsWith('item:')){ st.item=null; st.spell=entry; A.readySpell=entry; A.readyMagic={kind:'spell', id:entry}; return true; }
+    const id=entry.slice(5), x=WgCombat.enchOf(S, id), M=typeof WgMenus==='object'? WgMenus : null;
+    if(!x) return false;
+    st.item=id; st.spell=x.k; A.readySpell=null; A.readyMagic={kind:'item', id};
+    if(M && M.slotOf && M.slotOf(M.item(id)) && !(A.equipped && A.equipped.has(id))) M.equip(id);
     return true;
   },
   /** The nth spell of the list (the quick keys, or a click on it). */
   pick(n){
     const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast) return false;
-    const k=this.spells(S, A)[n]; if(!k) return false;
-    st.spell=k; A.readySpell=k; A.readyMagic={kind:'spell', id:k};
+    const k=this.castables(S, A)[n]; if(!k) return false;
+    return this.ready(S, A, k);
+  },
+  /** The magic window's choice (95_wg_play_menus.js `selectMagic`): a spell or an enchanted item to hand. */
+  selectSpell(A, ready){
+    const S=this.S(); if(!S || !A || !ready || this.state(A).cast) return false;
+    return this.ready(S, A, (ready.kind==='item'? 'item:' : '')+ready.id);
+  },
+  /** Use with an enchanted item readied (`playerGameInputHandler` 0x568910, `process` 0x514380; cs-ghidra/r60_enchanted_items.md
+   *  1): it ends Invisibility, the charge is paid and it casts at once, with no roll, magicka or fatigue; the cast
+   *  animation plays on. One that casts once is used up and no longer readied. */
+  useItem(S, A, st){
+    const C=WgCombat, id=st.item, x=C.enchOf(S, id);
+    if(!x || !(Math.abs(A.items.get(id)|0)>0)){ this.unready(A); return true; }
+    if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it uses an enchanted item');
+    const range=C.spellRange(x.k), paid=C.payCharge(S, A, id, x.sp);
+    st.cast={k:x.k, t:0, range:['self', 'touch', 'target'][range]||'self', released:true};
+    st.cast.T=C.castTimes(A, st.cast.range);
+    if(!paid) return true;
+    this.landCast(S, A, x.k, ()=>{ C.castLands(S, A, this._near, this._far, x.k); return true; });
+    if(x.sp.type===0){
+      const n=Math.abs(A.items.get(id)|0)-1;
+      if(n>0) A.items.set(id, n); else{ A.items.delete(id); if(A.equipped) A.equipped.delete(id); A._gearSig=null; }
+      this.unready(A);
+    }
     return true;
   },
-  /** The magic window's choice (95_wg_play_menus.js `selectMagic`): a spell to hand. Enchanted items are not used yet. */
-  selectSpell(A, ready){
-    if(!A || !ready || ready.kind!=='spell') return false;
-    const st=this.state(A);
-    if(!st.cast) st.spell=ready.id;
+  /** Nothing readied any more, the magic hand down. */
+  unready(A){ const st=this.state(A); st.item=null; st.spell=''; st.magic=false; A.readyMagic=null; A.readySpell=null; },
+  /** A cast's release: whom a Touch effect reaches, where a Target one flies (as the view looks: aimed at a point far
+   *  along it, at the height `launchBolt` adds back), then `go`, and the door or container under the view. */
+  landCast(S, A, k, go){
+    const C=WgCombat, range=C.spellRange(k), near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096) : null;
+    const R=App.R, l=R.cameraLook(), p=S.posOf(A.t), H=(S.BOLT_BODY && S.BOLT_BODY.h)||128;
+    const at=[p[0]+l[0]*4096, p[1]+l[1]*4096, p[2]+0.7*H+l[2]*4096-H/2];
+    this.everyone(S);
+    this._near=near? near : null; this._far={key:'wg:aim', id:'the view', base:{pos:at, rot:[0, 0, 0]}};
+    if(!go()) return false;
+    this.openAt(S, A, k);
     return true;
   },
   /** The game's hour count (`getSimulationTimestamp` 0x411000). */
@@ -224,6 +298,7 @@ const WgPlayFight={
     const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
     const st=this.state(A), k=st.spell, sp=S.spellDefs.get(k);
     if(!st.magic || st.cast || !sp) return false;
+    if(st.item) return this.useItem(S, A, st);
     const power=sp.kind===5, at=power && A._powers? A._powers.get(k) : null;
     if(at!=null && !(at+24<this.hours(S))){ this.say(this.gmst('sPowerAlreadyUsed', 'That power has been used today')); return true; }
     if(!power && (+A.mp||0)<sp.cost){ this.say('Not enough magicka'); return true; }
@@ -242,16 +317,10 @@ const WgPlayFight={
     if(T.keyed){ if(c.heard==null) c.heard=T.start-1e-6; this.hear(S, c, 'SpellCast', Math.min(T.stop, T.start+c.t)); }
     if(!c.released && c.t>=T.release-T.start){
       c.released=true;
-      const range=C.spellRange(c.k), near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096) : null;
-      // The bolt flies where the view looks: aimed at a point far along it, at the height `launchBolt` adds back.
-      const R=App.R, l=R.cameraLook(), p=S.posOf(A.t), H=(S.BOLT_BODY && S.BOLT_BODY.h)||128;
-      const at=[p[0]+l[0]*4096, p[1]+l[1]*4096, p[2]+0.7*H+l[2]*4096-H/2];
-      this.everyone(S);
-      if(C.castRoll(S, A, near? near : null, {key:'wg:aim', id:'the view', base:{pos:at, rot:[0, 0, 0]}}, c.k)){
+      if(this.landCast(S, A, c.k, ()=>C.castRoll(S, A, this._near, this._far, c.k))){
         // A spell (not a power) cast: its school's skill.
         const sp=S.spellDefs.get(c.k); if(sp && !sp.kind) this.used(C.castSkill(S, A, c.k), 0);
         if(sp && sp.kind===5) (A._powers||(A._powers=new Map())).set(c.k, this.hours(S));
-        this.openAt(S, A, c.k);
       }
     }
     if(c.t>=T.stop-T.start) st.cast=null;
@@ -303,7 +372,7 @@ const WgPlayFight={
     const C=WgCombat, D=this.aimed(S, A, C.reach(A));
     sw.target=D; sw.inReach=!!D; sw.blocked=false;
     sw.lands=!!D && C.r100()<C.hitChance(A, D);
-    if(sw.lands) C.shieldBurn(S, A, D);
+    if(sw.lands){ C.strikeCast(S, A, D); C.shieldBurn(S, A, D); }
     if(sw.lands && D.fight && D.fight.gear && D.fight.gear.shield && C.inFront(S, D, A.t)){
       sw.blocked=C.r100()<C.blockChance(A, D, sw.s, !D._moved);
       if(sw.blocked) sw.lands=false;
@@ -409,32 +478,26 @@ const WgPlayFight={
 
   /* ---- locks, traps, whose things these are -------------------------------------------------- */
 
-  _ref:new Map(),       // key -> the placed reference's own fields as the plugins give them (`ori`'s refData)
-  _asking:new Map(), _noPick:new Set(), _noTrap:new Set(),
-  /** A placed object's own fields, asked of the program once: {owner, ownerGlobal, faction, rank, key, trap, lock, keyFound}. */
+  // Locks, keys and traps come with the cell data (`o.lock`); `locks` (73_wg_scripts.js `lockState`) holds what changed.
+  _ref:new Map(),       // key -> the placed reference's owner fields (`ori`'s refData)
+  _asking:new Map(), _noTrap:new Set(),
+  /** Whose a placed object is, asked of the program once: {owner, ownerGlobal, faction, rank}. */
   refData(o){
     const key=o && (o.refKey||o.key); if(!key || typeof Engine!=='object') return Promise.resolve({});
     if(this._ref.has(key)) return Promise.resolve(this._ref.get(key));
     let p=this._asking.get(key);
     if(!p){
       p=Promise.resolve().then(()=>Engine.call('ori', {key, model:o.model||''})).then(r=>{ if(typeof r==='string') r=JSON.parse(r); return (r && r.refData)||{}; }).catch(()=>({}))
-        .then(d=>{ this._ref.set(key, d); this._asking.delete(key); this.seed(key); return d; });
+        .then(d=>{ this._ref.set(key, d); this._asking.delete(key); return d; });
       this._asking.set(key, p);
     }
     return p;
   },
-  /** The record's lock into the Scripts' locks, unless a script or the player has set it since (`loadReference` 0x4de380: a
-   *  level above 0 locks; a key that names a record locks whatever the level, which is then its size). A key-only lock of
-   *  level 0 is kept as 1 and cannot be picked. */
-  seed(key){
-    const S=this.S(), d=this._ref.get(key); if(!S || !S.locks || !d || S.locks.has(key)) return;
-    const lv=+d.lock||0;
-    if(d.keyFound){ const n=Math.abs(lv); if(!n) this._noPick.add(key); S.locks.set(key, n||1); }
-    else if(d.lock!=null) S.locks.set(key, Math.max(0, lv));
-  },
   /** Asked as the object is aimed at (95_wg_play.js `isLocked`), so activating it later need not wait. */
-  peek(o){ const key=o && (o.refKey||o.key); if(!key) return; if(this._ref.has(key)) this.seed(key); else this.refData(o); },
-  trapOf(key){ const d=this._ref.get(key); return d && d.trap && !this._noTrap.has(key)? String(d.trap).toLowerCase() : ''; },
+  peek(o){ if(o && (o.refKey||o.key)) this.refData(o); },
+  /** A placed object as `lockState` and `unlockRef` take it. */
+  lockRef(o){ return {key:o.refKey||o.key, id:o.id, _ref:{lock:o.lock}}; },
+  trapOf(o){ const t=o && o.lock && o.lock.trap; return t && !this._noTrap.has(o.refKey||o.key)? String(t).toLowerCase() : ''; },
   /** Whose a placed thing is, to the player: 'npc', 'faction' or '' (`checkTheft` 0x52c010: another's, the reference's
    *  global 0 or none; a faction's, the player not in it or under the rank). */
   owned(A, d){
@@ -446,6 +509,50 @@ const WgPlayFight={
     if(!f) return '';
     const mine=A && A.factions;
     return !mine || !mine.has(f) || (mine.get? +mine.get(f)||0 : 0)<(+d.rank||0)? 'faction' : '';
+  },
+  /** The owner a thing is taken from, as its mark: 'n:' + an NPC's id or 'f:' + a faction's, '' when taking it is no theft. */
+  ownerMark(A, d){
+    const o=this.owned(A, d); if(!o) return '';
+    return o==='npc'? 'n:'+String(d.owner).toLowerCase() : 'f:'+String(d.faction).toLowerCase();
+  },
+  /** A stolen thing marked with whom it was stolen from (`crimeAddStolenFlag` 0x4efee0): the mark is the kind of thing's,
+   *  as the game keeps it on the item's record, so every one like it carries it. Gold takes none (0x49a7d0). */
+  markStolen(A, id, mark){
+    const k=String(id).toLowerCase(); if(!A || !mark || /^gold_\d+$/.test(k)) return false;
+    const M=A._stolen||(A._stolen=new Map()); if(!M.has(k)) M.set(k, new Set());
+    M.get(k).add(mark);
+    return true;
+  },
+  /** Whether a thing like this was stolen from any of `marks`; from anyone, without them. */
+  stolenFrom(A, id, marks){
+    const s=A && A._stolen && A._stolen.get(String(id).toLowerCase()); if(!s || !s.size) return '';
+    return marks? marks.find(m=>s.has(m))||'' : [...s][0];
+  },
+  /** Every carried thing with a mark into the prison's stolen goods chest (`crimePayFine` 0x56ae70, `crimePrisonTime`
+   *  0x56a620), taken off first; the marks stay. The chest holds them once it is opened (95_wg_play_menus.js `container`)
+   *  and is locked at 50. How many kinds went. */
+  confiscate(A){
+    if(!A || !A.items) return 0;
+    const C=A._confiscated||(A._confiscated=new Map()); let kinds=0;
+    for(const [id, n] of [...A.items]){
+      if(!this.stolenFrom(A, id)) continue;
+      A.items.delete(id); C.set(id, (C.get(id)||0)+Math.abs(n|0)); kinds++;
+      if(A.equipped) A.equipped.delete(id);
+      if(A._tools) A._tools.delete(id);
+    }
+    if(kinds){
+      A._chestLock=true; A._gearSig=null;
+      const st=this.state(A); st.drawn=false; st.draw=null; st.swing=null; st.magic=false;
+      if(typeof WgMenus==='object' && WgMenus.applyGear) WgMenus.applyGear(A);
+    }
+    return kinds;
+  },
+  /** PayFine and PayFineThief to someone a stolen thing was offered to: nothing is marked as theirs any more (0x56b3a0). */
+  forgive(A, mark){ if(A && A._stolen && mark) for(const s of A._stolen.values()) s.delete(mark); },
+  /** The chest the confiscated things are in, as the player tries it: locked at 50 once after each confiscation. */
+  goodsChest(S, A, o){
+    if(!A || !A._chestLock || String(o.id||'').toLowerCase()!=='stolen_goods') return;
+    A._chestLock=false; S.locks.set(o.refKey||o.key, 50);
   },
   /** A crime by the player, every placed actor able to witness it. */
   crime(type, o){ const S=this.S(); if(!S || !S.commitCrime) return; this.everyone(S); S.commitCrime(type, o||{}); },
@@ -544,24 +651,62 @@ const WgPlayFight={
   },
   /** The level-up menu: three attributes to pick. */
   levelMenu(){
-    const A=this.player(); if(!A || !A.attr || typeof WgMenus!=='object' || !WgMenus.dialog) return false;
-    const names=WgMenus.ATTR_NAMES, want=Math.min(3, A.attr.filter(v=>v<100).length), picks=new Set();
-    const ok=wgEl('button', {class:'btn pri', id:'plLevelOk'}, this.gmst('sOK', 'OK'));
-    const rows=names.map((n, i)=>{
-      const row=wgEl('button', {class:'btn dim', 'data-attr':String(i), style:'display:block;width:100%;text-align:left'},
-        this.gmst('sAttribute'+n, n)+'  '+A.attr[i]+(A.attr[i]<100? '  +'+this.bonus(A, i) : ''));
-      row.disabled=A.attr[i]>=100;
-      row.onclick=()=>{
-        if(picks.has(i)) picks.delete(i); else if(picks.size<want) picks.add(i); else return;
-        row.style.background=picks.has(i)? 'rgba(223,201,159,.3)' : '';
-        ok.disabled=picks.size!==want;
-      };
-      return row;
+    const A=this.player(), M=typeof WgMenus==='object'? WgMenus : null; if(!A || !A.attr || !M || !M.dialog) return false;
+    const names=M.ATTR_NAMES, want=Math.min(3, A.attr.filter(v=>v<100).length), picks=new Set(), next=(A.level|0||1)+1;
+    // The game's layout (cs-ghidra/r58_menus.md 5): the picture, the level, its text, a coin for each pick left, two
+    // columns of four attributes each with its multiplier before it.
+    const ok=wgEl('button', {id:'plLevelOk', 'data-el':'MenuLevelUp_Okbutton'}, this.gmst('sOK', 'OK'));
+    const coins=wgEl('div', {'data-el':'MenuLevelUp_IconTop', style:'display:flex;justify-content:center;gap:20px;height:32px;align-items:center'});
+    const coin=()=>{ const i=M.icon('tx_goldicon.tga', ''); i.width=30; i.height=20; return i; };
+    const slots=names.map((n, i)=>{
+      const b=A.attr[i]<100? this.bonus(A, i) : 0, mark=wgEl('span', {style:'flex:0 0 30px;height:20px'}), row=wgEl('div', {class:'wg-pick', role:'button', tabindex:0, 'data-attr':String(i), style:'flex:1'},
+        this.gmst('sAttribute'+n, n)+' '+A.attr[i]);
+      if(A.attr[i]>=100){ row.classList.add('off'); row.setAttribute('aria-disabled', 'true'); }
+      const pick=()=>{ if(A.attr[i]>=100) return; if(picks.has(i)) picks.delete(i); else if(picks.size<want) picks.add(i); else return; show(); };
+      row.onclick=pick; row.onkeydown=e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); pick(); } };
+      return {row, mark, el:wgEl('div', {style:'display:flex;align-items:center;height:20px'}, mark, wgEl('span', {style:'flex:0 0 28px'}, b>1? 'x'+b : ''), row)};
     });
-    ok.disabled=want>0;
-    ok.onclick=()=>{ if(this.levelUp([...picks])) WgMenus.undialog('MenuLevelUp'); };
-    WgMenus.dialog('MenuLevelUp', 'Level '+((A.level|0||1)+1), [...rows, ok]);
+    const show=()=>{
+      wgSet(coins, Array.from({length:want-picks.size}, coin));
+      slots.forEach((s, i)=>{ const on=picks.has(i); s.row.classList.toggle('on', on); s.row.setAttribute('aria-pressed', String(on)); wgSet(s.mark, on? coin() : null); });
+      ok.disabled=picks.size!==want;
+    };
+    show();
+    ok.onclick=()=>{ if(this.levelUp([...picks])) M.undialog('MenuLevelUp'); };
+    const art=wgEl('img', {alt:'', width:384, height:192, style:'display:block'}), text=wgEl('div', {'data-el':'MenuLevelUp_Message', style:'width:400px;max-width:100%;margin:10px 0;box-sizing:border-box'});
+    const frame=wgEl('div', {class:'gm-box', 'data-el':'MenuLevelUp_Picture', style:'width:max-content;margin:0 auto', hidden:''}, art);
+    if(M.image) M.image('textures/levelup/'+this.levelPicture(A)+'.bmp').then(u=>{ if(u){ art.src=u; frame.hidden=false; } });
+    this.levelText(next).then(t=>{ text.textContent=t; });
+    M.dialog('MenuLevelUp', '', [frame, wgEl('div', {style:'text-align:center'}, this.gmst('sLevelUpMenu1', 'Level')+' '+next), text, coins,
+      wgEl('div', {style:'display:flex;justify-content:center;gap:20px'}, wgEl('div', {'data-el':'MenuLevelUp_FirstAttributes', style:'width:190px'}, slots.slice(0, 4).map(s=>s.el)),
+        wgEl('div', {'data-el':'MenuLevelUp_SecondAttributes', style:'width:190px'}, slots.slice(4).map(s=>s.el))),
+      wgEl('div', {class:'gm-end', style:'margin-top:8px'}, ok)], 'max-width:min(94vw,460px);max-height:92vh');
     return true;
+  },
+  /** The level's text of Morrowind.ini: `[Level Up]`, the key `Level<n>`, else its `Default`. */
+  async levelText(level){
+    try{
+      const b=typeof VFS==='object'? await VFS.read('Morrowind.ini') : null; if(!b) return '';
+      let sec='', other='';
+      for(const raw of new TextDecoder('latin1').decode(b).split(/\r?\n/)){
+        const l=raw.trim(), h=/^\[(.+)\]$/.exec(l); if(h){ sec=h[1].trim().toLowerCase(); continue; }
+        const eq=l.indexOf('='); if(sec!=='level up' || eq<0) continue;
+        const k=l.slice(0, eq).replace(/\s+/g, '').toLowerCase(), v=l.slice(eq+1).trim();
+        if(k==='level'+level) return v; if(k==='default') other=v;
+      }
+      return other;
+    }catch(_){ return ''; }
+  },
+  /** The level-up picture (`ui_MenuLevelUp_setLevelUpImage` 0x5dbb00): the specializations' increases as tenths of them all, a
+   *  later match in place of an earlier one; three tests look at the counts themselves. */
+  levelPicture(A){
+    const n=(A.specCount||[0, 0, 0]).map(v=>+v||0), all=n[0]+n[1]+n[2], [c, m, s]=n.map(v=>all>0? Math.trunc(10*v/all) : 0);
+    let p='acrobat';
+    if(c>=8) p='warrior'; else if(m>=8) p='mage'; else if(s>=8) p='thief';
+    if(c===4) p='rogue'; else if(c===5) p=s===3? 'scout' : 'archer'; else if(c===6) p=s===1? 'barbarian' : s===3? 'crusader' : 'knight'; else if(c===7) p='warrior';
+    if(m===4) p='spellsword'; else if(m===5) p='witchhunter'; else if(m===6) p=c===2? 'sorcerer' : n[0]===3? 'healer' : 'battlemage'; else if(m===7) p='mage';
+    if(s===3 && m===3) p='bard'; else if(s===5) p=n[1]===3? 'monk' : 'pilgrim'; else if(s===6) p=m===1? 'agent' : n[1]===3? 'assassin' : 'acrobat'; else if(s===7) p='thief';
+    return p;
   },
   /** The Rest key: the rest and wait menu (95_wg_play_rest.js). */
   rest(){ return typeof WgPlayRest==='object' && WgPlayRest.key(); },
@@ -576,7 +721,7 @@ const WgPlayFight={
     const kind=M? M.kindAt(o) : null, inst=S.inst && S.inst.get(key), scripted=!!(M && M.scripted && M.scripted(inst));
     if(kind==='actor' || kind==='body' || kind==='item' || (!o.door && kind!=='container' && !scripted)) return false;
     if(!this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
-    this.seed(key);
+    this.goodsChest(S, A, o);
     if(!o.door && kind!=='container'){
       // An owned activator (a bed) used: trespass (`Reference::activate` 0x4e9610).
       if(this.owned(A, this._ref.get(key))) this.crime('Trespass');
@@ -584,20 +729,26 @@ const WgPlayFight={
     }
     return scripted? false : this.blocked(S, A, o, key);
   },
+  /** A scripted door's or container's lock and trap, as its script's `Activate` opens it: true when it stays shut. */
+  scriptedLock(o){
+    const S=this.S(), A=this.player(), key=o && (o.refKey||o.key), M=typeof WgMenus==='object'? WgMenus : null; if(!S || !A || !key) return false;
+    if(!o.door && !(M && M.kindAt(o)==='container')) return false;
+    return this.blocked(S, A, o, key);
+  },
   /** The activation gone on with once the fields are in. */
   activateWith(o){ if(typeof WgPlay==='object' && WgPlay.activate) WgPlay.activate(o); },
   /** A door or a container in the game's order (cs-ghidra/r52_misc.md 9): the key unlocks; still locked, the rattle and no
    *  more; trapped, disarmed by the key just used, else the trap goes off and it stays shut. */
   blocked(S, A, o, key){
-    const d=this._ref.get(key)||{}, id=String(d.key||'').toLowerCase();
+    const ref=this.lockRef(o), id=String((o.lock && o.lock.key)||'').toLowerCase();
     let used=false;
-    if((S.locks.get(key)||0)>0 && id && A.items && (A.items.get(id)|0)>0){
-      S.locks.set(key, 0); used=true;
+    if(S.lockState(ref).locked && id && A.items && (A.items.get(id)|0)>0){
+      S.unlockRef(ref); used=true;
       const r=this.itemRec(id);
-      this.say(((r && r.n)||id)+' '+this.gmst('sKeyUsed', 'was used to unlock it'));
+      this.say(((r && r.n)||o.lock.keyName||id)+' '+this.gmst('sKeyUsed', 'was used to unlock it'));
     }
-    if((S.locks.get(key)||0)>0){ this.sound('LockedDoor'); return true; }
-    const trap=this.trapOf(key);
+    if(S.lockState(ref).locked){ this.sound(o.door? 'LockedDoor' : 'LockedChest'); return true; }
+    const trap=this.trapOf(o);
     if(!trap) return false;
     this._noTrap.add(key);
     if(used){ this.sound('Disarm Trap'); return false; }
@@ -638,21 +789,20 @@ const WgPlayFight={
     const key=o.refKey||o.key, def=S.actorDefs.get(String(o.id).toLowerCase());
     if(def && def.tag!=='CONT') return false;
     const d=await this.refData(o);
-    this.seed(key);
     const q=+t.r.quality||0, skill=(+A.pcSkills[18]||0)+0.2*(+A.attr[3]||0)+0.1*(+A.attr[7]||0), ft=WgCombat.ft(A);
     if(t.r.t==='LOCK'){
-      // Only a locked lock with a level takes the pick (`canPickProbeObject` 0x4eb0d0).
-      const lv=S.locks.get(key)||0;
-      if(!(lv>0) || this._noPick.has(key)) return false;
+      // Only a locked lock with a level takes the pick (`canPickProbeObject` 0x4eb0d0); a key-only one has none.
+      const ref=this.lockRef(o), st=S.lockState(ref);
+      if(!st.locked || !st.level) return false;
       this.wear(A, t);
-      const chance=(+this.gmst('fPickLockMult', -10))*lv+ft*q*skill;
+      const chance=(+this.gmst('fPickLockMult', -10))*st.level+ft*q*skill;
       if(chance>0 && WgCombat.r100()<=chance){
-        S.locks.set(key, 0); this.say(this.gmst('sLockSuccess', 'The lock opens')); this.sound('Open Lock'); this.used(18, 1);
+        S.unlockRef(ref); this.say(this.gmst('sLockSuccess', 'The lock opens')); this.sound('Open Lock'); this.used(18, 1);
       }else{
         this.say(chance>0? this.gmst('sLockFail', 'The lockpick fails') : this.gmst('sLockImpossible', 'That lock cannot be picked')); this.sound('Open Lock Fail');
       }
     }else{
-      const trap=this.trapOf(key); if(!trap) return false;
+      const trap=this.trapOf(o); if(!trap) return false;
       const sp=await this.spell(S, A, trap);
       this.wear(A, t);
       const x=(skill+(+this.gmst('fTrapCostMult', -0.5))*((sp && +sp.cost)||0))*q*ft;
@@ -673,9 +823,8 @@ const WgPlayFight={
     if(!fx || !fx.list.some(([e, rg])=>(e===12 || e===13) && rg>0) || typeof WgMagic!=='object') return false;
     const h=typeof WgPlay==='object' && WgPlay.target && WgPlay.target(), o=h && h.obj; if(!o || !o.id) return false;
     const key=o.refKey||o.key, data=await this.refData(o);
-    this.seed(key);
-    const had=S.locks.get(key)||0, txt=WgMagic.castAtObject(S, {key, id:o.id}, k);
-    if(had>0 && !(S.locks.get(key)>0) && this.owned(A, data)==='npc') this.crime('Trespass');
+    const ref=this.lockRef(o), had=S.lockState(ref).locked, txt=WgMagic.castAtObject(S, ref, k);
+    if(had && !S.lockState(ref).locked && this.owned(A, data)==='npc') this.crime('Trespass');
     return !!txt;
   },
 
@@ -724,7 +873,8 @@ const WgPlayFight={
     if(b.hidden) return;
     if(st.magic){
       const S=this.S(), sp=S && S.spellDefs.get(st.spell);
-      b.firstChild.textContent=st.spell+(sp? ' ('+Math.round(sp.kind===5? 0 : sp.cost)+' magicka, '+Math.round(Math.max(0, Math.min(100, WgCombat.castChance(A, st.spell))))+'%)' : '');
+      if(st.item) b.firstChild.textContent=this.label('item:'+st.item)+(sp && sp.type? ' ('+Math.trunc(WgCombat.enchCost(A, sp))+' of '+Math.trunc(WgCombat.chargeOf(A, st.item, sp))+' charge)' : '');
+      else b.firstChild.textContent=st.spell+(sp? ' ('+Math.round(sp.kind===5? 0 : sp.cost)+' magicka, '+Math.round(Math.max(0, Math.min(100, WgCombat.castChance(A, st.spell))))+'%)' : '');
       b.querySelector('i').style.width=(st.cast? Math.round(100*Math.min(1, st.cast.t/Math.max(0.01, st.cast.T.release-st.cast.T.start))) : 0)+'%';
       return;
     }
@@ -736,7 +886,7 @@ const WgPlayFight={
   /** The spell list while magic is readied: the quick keys or a click choose. */
   drawSpells(S, A){
     const h=typeof WgPlay==='object' && WgPlay._hud; if(!h) return;
-    const st=A._cb, list=st && st.magic? this.spells(S, A) : [];
+    const st=A._cb, list=st && st.magic? this.castables(S, A) : [];
     let box=this._list;
     if(!box || box.parentNode!==h){
       box=this._list=document.createElement('div'); box.className='spl';
@@ -744,15 +894,16 @@ const WgPlayFight={
       h.appendChild(box); this._listSig='';
     }
     box.hidden=!list.length;
-    const sig=list.join('|')+'/'+(st && st.spell);
+    const on=st? this.inHand(st) : '', sig=list.join('|')+'/'+on;
     if(sig===this._listSig) return;
     this._listSig=sig;
     wgSet(box, list.map((k, i)=>{
-      const row=wgEl('div', {'data-spell':k, style:'padding:1px 8px;cursor:pointer'+(k===st.spell? ';background:rgba(223,201,159,.3)' : '')}, (i<10? ((i+1)%10)+'  ' : '')+k);
+      const row=wgEl('div', {'data-spell':k, style:'padding:1px 8px;cursor:pointer'+(k===on? ';background:rgba(223,201,159,.3)' : '')}, (i<10? ((i+1)%10)+'  ' : '')+this.label(k));
       row.addEventListener('click', ()=>this.pick(i));
       return row;
     }));
   },
+  label(k){ if(!k.startsWith('item:')) return k; const r=this.itemRec(k.slice(5)); return (r && r.n)||k.slice(5); },
   hurtFlash(){
     const h=typeof WgPlay==='object' && WgPlay._hud; if(!h || !h.animate) return;
     const d=document.createElement('div');
@@ -776,7 +927,7 @@ const WgPlayFight={
     this.closePanel();
     const S=this.S(); if(S && S.reset) S.reset(false);
     if(typeof WgCombat==='object') WgCombat.arrows.length=0;
-    this._noTrap.clear(); this._noPick.clear(); this._ref.clear(); this._asking.clear();
+    this._noTrap.clear(); this._ref.clear(); this._asking.clear();
     this._everyone=''; this._hp=null;
   },
   async restart(){
@@ -858,9 +1009,9 @@ const WgPlayFight={
       row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
   },
   FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
-    'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
+    'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. A stolen thing marks every one like it, as the game does; who it is from knows it when it is offered, and paying a fine or jail takes it to the prison\'s stolen goods chest (any one: which prison is not kept).',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
-    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, an enchanted item is used or strikes with its own charge, one for all copies, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
 };
 if(typeof WgPlay==='object'){
   WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);

@@ -5,7 +5,7 @@
 const { page } = require('./harness');
 
 module.exports = async (t) => {
-  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_rest.js'], html: '<div id="vpwrap"></div><input id="p_hour" value="23">' });
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_rest.js'], html: '<div id="vpwrap"></div><input id="p_hour" value="23">' });
   w.eval(`var $=s=>document.querySelector(s); var said=[]; var tunes=[]; var levels=0;
     var WgPlay={on:true, say(x){ said.push(x); }};
     var WgTalk={open:false, MONTH_DAYS:[31,28,31,30,31,30,31,31,30,31,30,31]};
@@ -28,6 +28,8 @@ module.exports = async (t) => {
   // ---- the menu's forms; until healed
   t.ok(R.key() === true && q('MenuRestWait_rest_button') && q('MenuRestWait_untilhealed_button') && !q('MenuRestWait_wait_button'), 'the Rest form');
   t.ok(R.healHours() === 8, 'until healed: health 40 / 5, magicka 30 / 6, fatigue within the hour: ' + R.healHours());
+  t.ok(q('MenuRestWait_date').textContent === '28 Lastseed (Day 1) 11 p.m.', 'the date line: ' + q('MenuRestWait_date').textContent);
+  { const sl = q('MenuRestWait_slider'); d.querySelector('.gm-arrow.r').click(); t.ok(+sl.value === 2 && /^2 /.test(q('MenuRestWait_hour_text').textContent), 'the arrow moves the slider by one'); }
   M.undialog();
   M.D.cells['0,0'] = { flags: 4 };
   R.key();

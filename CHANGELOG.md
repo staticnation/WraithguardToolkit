@@ -4,6 +4,38 @@
 
 ### Added
 
+- **Play mode: stolen goods** (`95_wg_play_fight.js`, `95_wg_play_services.js`, `cs-ghidra/r61_stolen_goods.md`). A stolen
+  thing marks its kind with whom it is from, a save's marks too; its owner, or a merchant of the owning faction, keeps it
+  when it is offered and calls it theft; paying a fine or jail takes every marked thing to the prison's stolen goods
+  chest, locked at 50. Emptying another's container is one theft of all of it as the menu closes, not one a click.
+- **Play mode: scripted doors' and containers' locks and traps** stand when their script activates them.
+- **Fights: Bound armor counts** (`92_wg_combat.js` `wearBound`, `cs-ghidra/r52_misc.md` 2). A Bound piece goes on in place
+  of what fills its slot, for the player too, adds its rating as any piece does (a weightless one its own, whatever the
+  skill), and what it replaced comes back at its end. A beast-race player is refused the helm and boots.
+- **Play mode: enchanted items** (`95_wg_play_fight.js`, `92_wg_combat.js`, `cs-ghidra/r60_enchanted_items.md`). Pick one
+  in the magic window or with Ready Magic and Use casts it at the game's charge cost by Enchant, scrolls are used up,
+  used items recharge with time and rest, and what is worn with a constant effect takes hold on the player, with the
+  race's and birthsign's resistances. Weapons, arrows and thrown weapons cast on strike, NPCs' too.
+- **Play mode: the menus look and are laid out as the game's** (`95_wg_play_look.js`, `95_wg_play_menus.js`,
+  `cs-ghidra/r58_menus.md`). The frames, title rows, buttons, scroll bars, fill bars, dividers and item tiles are drawn from
+  the install's own pictures, and all text in its own font (`Fonts\*.fnt`), made into a font of the page as Play starts.
+  Inventory, stats, magic, map, container and message boxes have the game's parts, sizes and colors; items fill their pane
+  by columns. An install without a part keeps the plain look.
+- **Play mode: the dialogue window as the game's** (`95_wg_play_talk.js`): its frame, disposition bar, panes, colors and
+  Goodbye button; it moves, sizes and is remembered as the menu windows are.
+- **Play mode: the service windows as the game's** (`95_wg_play_services.js`): persuasion, training, travel, spells and
+  repair at its sizes, and barter as two windows of item tiles, the player's and the merchant's, with the five filters;
+  what is on the table stands in the other's pane until the offer is taken. The dialogue window steps aside meanwhile.
+- **Play mode: rest, wait and level-up as the game's** (`95_wg_play_rest.js`, `95_wg_play_fight.js`). The rest menu has its
+  date line and slider, the passing hours their bar. The level-up menu shows the picture the game picks from what you
+  trained (`cs-ghidra/r58_menus.md` 5), the level's text from Morrowind.ini, coins to spend and the multipliers.
+- **Play mode: character creation as the game's** (`95_wg_play_chargen.js`): the name, race, class, quiz, birthsign and
+  stat review menus at its sizes, with the class and birthsign pictures. The custom class's lists now show what each
+  holds (all ten skills read as the first).
+- **Play mode: the race menu shows the head** (`95_wg_play_chargen.js`): the chosen face and hair in 3D, turned by the slider.
+- **Play mode: windows where Morrowind left them**. Until you move one, a window stands where Morrowind.ini's
+  `[MenuStates]` has it. They now size by any edge, a click brings one to the front, and a double click on its title puts
+  it back.
 - **Fights: a swing's length** (`92_wg_combat.js`, `cs-ghidra/r55_weapon_sounds.md`). After the hit a swing plays only the
   follow-through of its own strength, as the game does (light and medium swings ran through the others' too), and one let
   go early comes down from where the game takes it. Found by reading a real install's first-person animation.
@@ -26,7 +58,7 @@
   Both fade a square only into its north and west neighbors, over 256 units; the game takes one neighbor at most, so some
   corners are hard. Until now it was an even fade across the line, which neither does, and showed seams between cells.
   Saved with the view settings; the Editor and Play follow it, as do the grass tint, the texture highlight and the land
-  brush's "As drawn" mask. Where grass is placed is unchanged.
+  brush's "As drawn" mask.
 
 - **Fights: struck armor sounds** (`cs-ghidra/r55_weapon_sounds.md`). Every hit on an NPC or the player sounds the
   piece it lands on by that piece's weight class, and a block the shield's own class, NPCs' too; the sound names are
@@ -89,11 +121,14 @@
   persuasion now raise skills (the new `WgPlay.skillUse`) by the game's requirement and level counters; when a level is
   due, the Rest key (there is no resting yet) or a script's `EnableLevelupMenu` opens a menu to pick three attributes.
 
-- **Play mode: door sounds and tooltips, the game's message timing** (`95_wg_play.js`, `viewcore`, `commands.rs`;
-  `cs-ghidra/r52_misc.md` 9, 11). A load door plays its record's open sound and a locked one rattles (`LockedDoor`).
-  A door's tooltip shows its name and destination; activating ends Invisibility. Messages last their length x
-  fMessageTimePerChar seconds, three at once, and the cell's name shows for 4 seconds when it changes. Swinging doors
-  are not in yet.
+- **Play mode: plugin locks in the cell data, door sounds and tooltips, the game's message timing** (`95_wg_play.js`, `viewcore`,
+  `gardenfell-tes3`, `commands.rs`; `cs-ghidra/r52_misc.md` 9, 11). The cell data carries each reference's lock level,
+  key and trap (FLTV, KNAM, TNAM), so plugin locks hold in Play, for `GetLocked` and for the Lock and Open spells; an
+  unlock keeps the level. A load door plays its record's open sound. The door tooltip shows its name, destination, lock level and trap; activating ends
+  Invisibility. Messages last their length x fMessageTimePerChar seconds, three at once, and the cell's name shows for
+  4 seconds when it changes. Swinging doors are not in yet.
+- **Play mode: the third-person camera's pivot** is the player's race height x 124 above the feet, as the game's is
+  (`cs-ghidra/r58_open.md` 8), sneaking or not; it was the Preview's eye height.
 - **Play mode: locks and the player's crimes** (`95_wg_play_fight.js`). Doors and containers take the lock, key and trap
   the plugins give them: the key unlocks, a locked one stays shut, a trap goes off on the player. A lockpick or probe is
   equipped as a weapon and used with Use (Security, its quality and fatigue decide); picking another's lock or using
@@ -246,6 +281,26 @@
 
 ### Fixed
 
+- **Where a summon appears** (`93_wg_magic.js` `placeBy`; `cs-ghidra/r58_open.md` 2). It was put 128 units ahead, through
+  walls and over drops. As in the game it goes 132.6 ahead, else left, right or behind, wherever no wall is in the way and
+  there is ground, is set on that ground, and else appears on the caster. The player's summons now use the player's
+  heading. Tests: `magic`.
+- **After a fight an NPC goes back to its post** (`73_wg_scripts.js` `backToPost`; `cs-ghidra/r58_open.md` 15). It stayed
+  where the fight ended. As in the game, one that wanders or has no package puts its weapon away, walks back to where the
+  fight found it and turns to its old heading; Travel, Escort and Follow just go on. Tests: `ai_routes`.
+- **Wandering goes where the game's does** (`77_wg_ai.js` `wanderPoint`, `73_wg_scripts.js`; `cs-ghidra/r58_open.md` 10).
+  A wanderer picked only path-grid points inside its distance. As in the game, it now picks any point of its cell's grid,
+  walks toward it, stops as soon as it is its distance from where it started, and goes back there next. Without a grid it
+  takes a point 128 to the distance off its start on each axis. Tests: `ai_routes`.
+- **Reflect and Spell Absorption** (`92_wg_combat.js` `wards`, `turnAway`; `commands.rs` `constant_shields`;
+  `cs-ghidra/r58_open.md` 3). Neither did anything. Each effect of another actor's spell now rolls against each of the
+  target's Reflects and Absorptions (from abilities, worn enchantments on NPCs, spells and potions): absorbed, the target
+  gets the spell's cost in magicka; reflected, it lands on the caster. Calm, Frenzy, Demoralize, Rally and Turn Undead no
+  longer land on the player. Burden, Feather and the Strength effects are not turned away yet. Tests: `magic`.
+- **A recast ends the earlier copy** (`92_wg_combat.js` `recast`, `73_wg_scripts.js` `castSpell`;
+  `cs-ghidra/r58_open.md` 4). Two casts of one fire spell burned twice, and a recast that was fully resisted left the old
+  one running. As in the game, the same caster's earlier copy of a spell (or of the same potion) ends on the target, all
+  its effects, before resistance is rolled; a Bound effect still does not restart. Tests: `magic`.
 - **Play mode: a jail sentence counts toward the level** (`95_wg_play_talk.js`, `95_wg_play_fight.js` `jailGains`). A
   Security or Sneak point gained in prison, when the skill is major or minor, adds 1 to the level's progress and to its
   attribute's count, and the two skills stop at 100, as in the game (`crimePrisonTime` 0x56a620). Tests: `play_talk`,

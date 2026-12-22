@@ -224,8 +224,7 @@ may be outside this list. OpenMW: the Mercantile bribe action is listed in the d
   `levelup/<class>` pictures from the table at 0x7b7b34; the start value is Acrobat. 8 or more tenths gives Warrior,
   Mage or Thief. Raw-count tests: at magic 6 tenths with combat not 2, Healer when the **raw combat** count is 3
   (else Battlemage); at stealth 6 with magic not 1, Assassin when the **raw magic** count is 3; at stealth 5 the raw
-  magic count 3 picks one of two pictures. Read the function for the full table when Play builds it; do not reuse the
-  chargen quiz table.
+  magic count 3 picks one of two pictures. The full table is in `r58_menus.md` 5; it is not the chargen quiz's.
 
 ### 5.4 Applying (0x5da190) (H)
 - Each pick: attribute + bonus (capped at 100), derived stats recalculated. Level + 1. `postLevelUp` 0x56bdd0: if

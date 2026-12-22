@@ -229,7 +229,7 @@ again, abilities started again; then the review opens anew. So a full recompute 
 
 ## 22. Suspected mislabels in `r57_names.md`: does the evidence hold?
 
-Read only; nothing was renamed.
+Renamed since, in our two programs (Static, 2026-12-22; `r57_names.md`, `names.tsv`).
 
 - **The seven `GetRTTI` names: yes, all seven wrong (H).** Each is one instruction returning a static class object, and the
   constructor call that fills that object is given the class's name. 0x5be770 NiClusterAccumulator, 0x5c0960 NiSkinData,
@@ -280,11 +280,90 @@ Read only; nothing was renamed.
 - **The glare's angle** (0x452f30) is between the camera's full view direction, up and down included, and the line from
   the camera to the sun, not the heading alone.
 
+## 24. A script's bolt, and Touch (H)
+
+- **No bolt falls.** Launching a spell's projectile turns its gravity off (0x516afd, 0x561630 clears mobile flag bit 4, the one
+  0x55edd0 needs), whoever casts it. It keeps one speed: the average MGEF speed of all the spell's effects (1 if that is 0)
+  x `fTargetSpellMaxSpeed` (1000 if that is 0 or less). App `launchBolt`, `bolt_speed`: right. Water: section 16.
+- **Whom Touch finds** (0x554c30, 0x554ba0): the nearest actor the melee test (0x554f20) accepts, so within the reach x
+  `fCombatDistance`, body to body, and anywhere in the front half circle (the angle setting is compared with a sine, r10).
+  For any actor the game also checks a line of sight, from the player. The weapon's part in the reach: M.
+- **Then a second limit** (0x5147d5-0x51485f): the two positions at most the larger of `iMaxActivateDist` and the caster's
+  width apart. +0x364 is that width, in units x 32. Farther: nothing is hit.
+- **Nobody found**: the player's Touch goes to the reference under the crosshair (0x5148b1-0x514907), such as a door or a
+  chest, with no distance test there.
+- The failure sound is that of the school of the spell's **first** effect (0x515210, 0x5155b1, 0x51570c).
+- App `95_wg_play_fight.js` `castStep`: `fCombatDistance` is right. Missing: the second limit, the crosshair's reference.
+  `aimed` also narrows the front to 60 degrees each way, for blows and Touch; the game takes the whole front half.
+
+## 25. StopSound's scope (H)
+
+0x505f6b, 0x48c0d0 go through three lists: lights' sounds (same reference and same sound), loops and record sounds (same
+reference and same sound, lip sync reset), voices and one-shots (same reference, **whatever sound is named**). With no
+reference it stops only sounds that have none, not the sound everywhere as r43_script says. App: right with a reference;
+without one it does nothing (`73_wg_scripts.js`), which leaves a script's own `PlaySound` one-shots playing.
+
+## 26. No blending between animation groups (H)
+
+The engine blends two sequences only in states 2 and 4 (0x711470). Starting one writes state 1 (0x711360), and no write of 2
+or 4 was found in the game's animation code or the manager's. 0x710230 only detaches the old sequence's controllers as a body
+part changes source (0x470df0). So the game snaps from group to group; `78_wg_animblend.js` is OpenMW's behavior.
+
+## 27. Swim footsteps and SoundGen keys (H)
+
+- **A key's sound is chosen as the animation file loads** (0x4c30f0, 0x4c37cf-0x4c3838): from the first creature record using
+  that model, else the default sound generator of that type, the one with no creature (0x4c7e60).
+- **As it plays** (0x46f4e0) an NPC or the player gets its boots' sound for Left and Right (the water ones with the feet below
+  the surface, none flying). Moan, Roar, Scream and Land are silent. **SwimLeft and SwimRight play the default generator's
+  sound.**
+- Volume: a step x 0.95 when sneaking (0x74761c); the player's also x the INI's PC Footstep Volume.
+- App: **wrong.** `91_wg_animsound.js` `sound()` drops the swim keys for NPCs and `71_wg_walk.js` `step` is silent in water.
+  Both need the creature-less generators of types 2 and 3, which `world.rs` `creature_sound_gens` does not send. A creature
+  without a type should fall to the default too. Which sounds those are is data, not read here.
+
+## 28. UV sets, vertex color, and the REPLACE mode (H)
+
+- **UV sets** (0x6b41b0): the base map always takes set 0, whatever it names. Dark, detail, glow and decal maps take the set
+  they name or, past the end, the shape's **last** set (0x6b439c-0x6b43a4). `nif.rs` `uv_set_of` and the glow map fall to
+  set 0: it differs only with two or more sets and a map naming one past the end.
+- **Vertex color**: r26's reading of lighting mode 0 holds (0x6bb200). With no property a mesh inherits the world root's:
+  ambient and diffuse from the colors, lit (0x418740-0x418780). App: right on both.
+- **Apply mode REPLACE** (0x6bb200, 0x6b56b0): with a base map it turns the lighting off and shows the texture alone, with no
+  light and no vertex color. App: **missing**, `nif.rs` never reads the apply mode.
+
+## 29. The root's transform, and the depth test (H)
+
+- **The mesh root's own placement is thrown away** (0x4e81a0, 0x4e8450): the reference's position, rotation and scale (x the
+  object's) overwrite it. App `node_trafo`: right.
+- **Depth is less-or-equal** (0x6b7d70, 0x6b8321-0x6b833f), so of two surfaces at one depth the later drawn wins; with the
+  property's test bit off, always. The world root sets test, write and less-or-equal (0x4180c0). App's main pass: the same.
+- **Cell ring bits** (0x486620): 1 south, 2 north, 4 west, 8 east, 0x10 south-west, 0x20 north-west, 0x40 south-east,
+  0x80 north-east (the last by the pattern, M).
+
+## 30. Random under 256, and tag letters
+
+- The CS writes Random's maximum in two bytes (CS 0x55ff50). A condition's reader (0x4ffcc0; tables 0x500298, 0x5002f4,
+  0x50034c) copies one as a number and takes the other as text. Under 256 that byte is 0 and **ends the expression** (H).
+- So in `if` and `while`, what follows `Random N` is lost, the comparison included, and the test is true when the roll is not
+  0. With Random last (`if ( 50 > Random 100 )`) the comparison is kept (M: the closing parentheses).
+- `set` reads the number whole (0x479903) but also stops at the first zero byte (0x47912b-0x479164), so an operator after it
+  is likely lost too (M). A maximum that is a multiple of 256 reads as 0 in a condition (M: a division by zero).
+- Letters that start a tag, with a short length byte after them: A B C D F G L M O R S T. X starts a function; s, l, f a local.
+- r32 30, where a script's value is lost: r33 and r40_mcp_a settled it; `script.var` reads the reading script's own local.
+- App: `check.rs` `game_bugs` could warn when anything follows a Random under 256 in a condition.
+
+## 31. Movies, and the retail INI
+
+- **Movies ignore the volume settings** (H): the game imports no volume call from Bink, and 0x424cb0 only hands it
+  DirectSound. App `96_wg_video.js` uses the Preview's master volume; keeping that is Static's choice.
+- **Retail `[Movies]`** names another file for the company logo than the exe's default, and keeps the default logo and intro.
+  Its Loading and Options Menu entries are never read. It has no Credits entry, so the exe's default plays.
+- **Retail `[PreLoad]`** lists two cells, the prison ship and then Seyda Neen; the intro plays after the first. App: right.
+- The retail INI also keeps 32 exterior and 10 interior cells cached (the exe's defaults are 25 and 5: 0x48377c, 0x48378f)
+  and sets PC Footstep Volume to 0.7.
+
 ## Still open
 
-- r39_spells 5 (Touch's +0x364), r37 1 (a script bolt's gravity), r32 (StopSound's scope), r37 2 and r32 30 (the game's own
-  compiler), r19 (sequence blending), r44_cells (which ring bit is which corner), r16 U10 (the swim footstep ids), r50_ui
-  (what the `[MenuStates]` numbers mean one by one; they are the version, the size and place as shares of the screen,
-  twice, and three flags: M), r26 (detail map UV set, unlit vertex color mode, root transform), r37 4 (the depth test):
-  not reached in this pass, no obstacle found.
-- Retail `[Movies]` and `[PreLoad]`: needs the install's INI, not Ghidra. The count of changed land tiles needs the masters.
+- `[MenuStates]`: `r58_menus.md`.
+- Data, not code: the default swim sounds' names, and how many Tribunal and Bloodmoon land tiles change.
+- M above: the weapon's part in Touch's reach, Random before closing parentheses and in `set`.

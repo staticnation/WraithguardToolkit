@@ -27,7 +27,8 @@ Read in `/CS-Ghidra/Morrowind.Original.exe`, for Play. All **H** (read in the by
 ## 3. Recharging (`rechargeMagicItems` 0x4107f0, `rechargerAddItem` 0x410790)
 
 - Each used item gains GMST 0x43c (`fMagicItemRechargePerSecond`) a second, real time, up to its best, then leaves the list.
-- An hour's rest or wait gives it 3600 / timescale seconds' worth (`game_restOneHour`, 0x6352a6).
+- An hour's rest or wait gives it 3600 / timescale seconds' worth (`game_restOneHour`, 0x6352a6). `r58_open.md` 14 has
+  the exe's own rate (0.00277777) and which items join the list.
 
 ## 4. Worn constant effects and Enchant (`applyEquippedConstantEffectEnchs` 0x52cf40)
 

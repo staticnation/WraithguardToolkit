@@ -28,7 +28,7 @@ const DATA = () => ({
 
 module.exports = async (t) => {
   const J = JSON.stringify, said = [];
-  const { w, d, toasts } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js'], html: '<div id="vpwrap"></div>',
+  const { w, d, toasts } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js'], html: '<div id="vpwrap"></div>',
     engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
   w.eval(`var VFS={read:async()=>null}; var WgWalk={st:{encumbrance:0}};
     var WgScripts={actors:new Map(), placed:[], _placeN:0, weapons:new Map(), actorOf(){ let A=this.actors.get('player'); if(!A){ A={attr:[40,50,50,50,50,50,50,50], items:new Map(), equipped:new Set(), pcSkills:new Array(27).fill(30)}; this.actors.set('player', A); } return A; },
@@ -181,11 +181,12 @@ module.exports = async (t) => {
   await M.container({ id: 'chest', refKey: 'c1' });
   for (const n of ['MenuContents', 'MenuContents_scrollpane', 'MenuContents_Thing', 'MenuContents_takeallbutton', 'MenuContents_closebutton', 'MenuContents_EncumbranceBar']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
-  t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && J(crimes) === '[["Theft",100]]', 'taken, and it was owned: ' + J(crimes));
+  t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && !crimes.length, 'taken; the theft waits for the menu to close: ' + J(crimes));
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
-  t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && crimes.length === 1, 'put back');
+  t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && !crimes.length, 'put back');
   d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
   t.ok(A.items.get('gold_001') === 15 && A.items.get('sword') === 1 && !M.holds(), 'take all, the gold as gold_001: ' + J([...A.items]));
+  t.ok(crimes.length === 1 && crimes[0][0] === 'Theft' && crimes[0][1] >= 200, 'one theft of all that was taken: ' + J(crimes));
   await M.take({ id: 'sword', refKey: 'i1' });
   t.ok(A.items.get('sword') === 2 && w.WgScripts.disabled.has('i1'), 'picked up: off the ground');
 

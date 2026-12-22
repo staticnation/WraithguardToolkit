@@ -211,7 +211,7 @@ const WgLua={
       model:pk && pk.model || undefined, m:pk && pk.m? pk.m.map(x=>Math.round(x*1e4)/1e4) : undefined,
       scale:m && m.scale!=null? m.scale : (r.scale||1), enabled:!S.disabled.has(key),
       // A teleport door's destination (types.Door.destPosition...), and a lock MWScript set (types.Lockable).
-      door:r.door? {pos:r.door.pos, rot:r.door.rot, cell:r.door.cell||''} : undefined, lock:S.locks.has(key)? S.locks.get(key) : undefined,
+      door:r.door? {pos:r.door.pos, rot:r.door.rot, cell:r.door.cell||''} : undefined, lock:S.locks.has(key) || r.lock? (st=>st.locked? st.level||1 : 0)(S.lockState({key, _ref:r})) : undefined,
       cell:ext? {name:(cell && cell.name)||'', ext:true, gx:Math.floor(p[0]/8192), gy:Math.floor(p[1]/8192), region:(cell && cell.region)||''} : {name:cell.name||'', ext:false}};
   },
   t(key, r){ return WgScripts.inst.get(key) || {key, id:String(r.id).toLowerCase(), _ref:r, base:{pos:(r.pos||[0,0,0]).slice(), rot:(r.rot||[0,0,0]).slice()}}; },

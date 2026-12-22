@@ -14,7 +14,7 @@ module.exports = async (t) => {
   w.eval(`var App={_scene:{origin:[0,0], centre:{kind:'int', name:'Balmora, Shop'}, cells:[{kind:'int', name:'Balmora, Shop', refs:[{id:'ra', key:'r1', pos:[0,0,0], rot:[0,0,0], scale:1}]}]},
     R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}}};`);
   w.eval(src('73_wg_scripts.js'));
-  w.eval(src('95_wg_play_talk.js'));
+  w.eval(src('95_wg_play_look.js')); w.eval(src('95_wg_play_talk.js'));
   w.eval(src('95_wg_play_services.js'));
   w.eval(src('95_wg_play_rest.js'));
   w.eval(src('95_wg_play_menus.js'));
@@ -168,6 +168,15 @@ module.exports = async (t) => {
   t.ok(P.items.get('dart') === 3 && P.items.get('cup') === 1 && P.items.get('gold_001') === before + asked2 && m.gold === 100 - asked2 && m.stock.get('cup') === 1, 'items and gold move: ' + J([...P.items]) + ' ' + m.gold);
   t.ok(M.disp === d0 + 1, 'an accepted offer adds iBarterSuccessDisposition for the talk: ' + M.disp);
   t.ok(V.merchant().stock.get('dart') === 3, 'restocked');
+  // Something stolen from this merchant, offered: kept for nothing, a theft, the window closed.
+  {
+    const crimes = [], cc = S.commitCrime; S.commitCrime = (c, o) => crimes.push([c, o.value, o.known]);
+    w.WgPlayFight = { stolenFrom: (A, id, marks) => (id === 'cup' ? marks.find(m => m === 'n:' + String(V.who.id).toLowerCase()) || '' : ''), itemRec: () => ({ v: 30, n: 'Cup' }), everyone() {}, say() {} };
+    P.items.set('cup', 2); V.pick('sell', 'cup', 1); const gold = P.items.get('gold_001'), had = V.merchant().stock.get('cup') || 0;
+    t.ok(V.makeOffer(V.total()) === false && P.items.get('cup') === 1 && P.items.get('gold_001') === gold && V.merchant().stock.get('cup') === had + 1 && J(crimes) === '[["Theft",30,true]]' && !V.open, 'stolen from it: ' + J(crimes));
+    S.commitCrime = cc; delete w.WgPlayFight; P._offered = null; P.items.set('cup', 1); V.merchant().stock.set('cup', had);
+    await V.show('Barter');
+  }
   // A worse offer is rolled; a refusal costs disposition and moves nothing.
   V.pick('buy', 'club', 1);
   const want = V.total(), h = V.haggleTarget(want, want + 20);

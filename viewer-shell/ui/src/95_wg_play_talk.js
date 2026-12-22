@@ -448,6 +448,8 @@ const WgTalk={
       for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.max){ A.hp=A.max[0]; A.mp=A.max[1]; A.fp=A.max[2]; }
       if(S.drawState) S.drawState();
     }
+    // The stolen goods go to the prison's chest (`crimePrisonTime` 0x56a620).
+    if(P && typeof WgPlayFight==='object' && WgPlayFight.confiscate) WgPlayFight.confiscate(P);
     const where=this.prisonDoor();
     if(where && typeof WgPlay==='object' && WgPlay.goDoor) await WgPlay.goDoor(where);
     const lines=[this.fmt(plan.days===1? this.word('sNotifyMessage42', 'You have been in prison for 1 day.') : this.word('sNotifyMessage43', 'You have been in prison for %d days.'), plan.days)];
@@ -591,38 +593,34 @@ const WgTalk={
   styles(){
     if(typeof $==='function' && $('#wgTalkCss')) return;
     const st=document.createElement('style'); st.id='wgTalkCss';
+    // The frame, panes, buttons and font are the shared look's (95_wg_play_look.js); the parts and sizes the game's
+    // (cs-ghidra/r58_menus.md 4).
     st.textContent=`
-#wgTalk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92%);height:min(480px,80%);z-index:60;display:flex;gap:8px;
-  padding:8px;box-sizing:border-box;background:rgba(0,0,0,.82);border:1px solid var(--wgt-normal);font-size:13px;pointer-events:auto}
-#wgTalk[hidden]{display:none}
-#wgTalk .tl{flex:1;display:flex;flex-direction:column;min-width:0}
-#wgTalk .tn{color:var(--wgt-header);text-align:center;padding:2px 0 6px;border-bottom:1px solid var(--wgt-normal)}
-#wgTalk .tx{flex:1;overflow:auto;padding:6px 4px;color:var(--wgt-normal);line-height:1.35}
-#wgTalk .tx .h{color:var(--wgt-header);margin-top:8px}
-#wgTalk .tx p{margin:2px 0}
+#wgTalk{position:absolute;inset:0;z-index:60;pointer-events:none}
+#wgTalk[hidden],#wgTalkMsg[hidden]{display:none}
+#wgTalk .wg-win{position:absolute;pointer-events:auto;left:max(4%,calc(50% - 380px));top:10%;width:min(760px,92%);height:min(480px,80%)}
+#wgTalk .cols{flex:1;min-height:0;display:flex}
+#wgTalk .tx{flex:1;margin:4px}
+#wgTalk .tx .h{color:var(--wgt-header);margin-top:.5em}
+#wgTalk .tx p{margin:0}
 #wgTalk .tx .ln{color:var(--wgt-link);cursor:pointer}
 #wgTalk .tx .ln:hover{color:var(--wgt-link-over)}
-#wgTalk .tx .ch{display:block;color:var(--wgt-answer);cursor:pointer;margin:2px 0 2px 8px}
+#wgTalk .tx .ch{display:block;color:var(--wgt-answer);cursor:pointer}
+#wgTalk .tx .ch:first-of-type{margin-top:1em}
 #wgTalk .tx .ch:hover{color:var(--wgt-answer-over)}
-#wgTalk .tx .nt{color:var(--wgt-notify);font-style:italic}
+#wgTalk .tx .nt{color:var(--wgt-notify);margin-top:1em}
 #wgTalk .tx .er{color:#e5534b}
-#wgTalk .tr{width:190px;display:flex;flex-direction:column;gap:4px}
-#wgTalk .dp{color:var(--wgt-normal);font-size:12px}
-#wgTalk .dp div{height:10px;border:1px solid var(--wgt-normal);background:#000;margin-top:2px}
-#wgTalk .dp i{display:block;height:100%;background:var(--wgt-health)}
-#wgTalk .tp{flex:1;overflow:auto;border:1px solid var(--wgt-normal);padding:4px}
-#wgTalk .tp a{display:block;color:var(--wgt-normal);cursor:pointer;padding:1px 2px}
+#wgTalk .tr{flex:0 0 174px;min-width:0;display:flex;flex-direction:column}
+#wgTalk .dp{height:19px;margin:4px}
+#wgTalk .tp{flex:1;margin:4px}
+#wgTalk .tp a{display:block;color:var(--wgt-normal);cursor:pointer}
 #wgTalk .tp a:hover{color:var(--wgt-normal-over)}
 #wgTalk .tp a.sv{color:var(--wgt-disabled)}
-#wgTalk .tp hr{border:0;border-top:1px solid var(--wgt-normal);margin:3px 0}
-#wgTalk .bt{display:flex;justify-content:space-between;align-items:center;gap:6px}
-#wgTalk .bt label{color:var(--wgt-disabled);font-size:11px}
-#wgTalk button{background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal);padding:2px 10px;cursor:pointer}
-#wgTalk button:hover{color:var(--wgt-normal-over)}
-#wgTalkMsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:61;max-width:min(520px,90%);padding:10px 14px;background:rgba(0,0,0,.85);
-  border:1px solid var(--wgt-normal);color:var(--wgt-normal);text-align:center;pointer-events:auto}
-#wgTalkMsg[hidden]{display:none}
-#wgTalkMsg p{margin:3px 0}`;
+#wgTalk .all{color:var(--wgt-disabled);margin:0 4px;white-space:nowrap;overflow:hidden}
+#wgTalk .bye{margin:4px}
+#wgTalkMsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:61;max-width:min(428px,90%);text-align:center;pointer-events:auto}
+#wgTalkMsg p{margin:3px 5px}
+#wgTalkMsg button{margin:5px auto 0}`;
     document.head.appendChild(st);
   },
   /** The window's CSS colors on `el`: the install's [FontColor]. */
@@ -630,6 +628,8 @@ const WgTalk={
     const c=this.colors();
     for(const k of ['normal','normal_over','header','link','link_over','answer','answer_over','notify','health','disabled']) el.style.setProperty('--wgt-'+k.replace('_', '-'), this.css(c[k]||this.COLORS[k]));
   },
+  /** The colors, and the shared look with the menus' own rules. */
+  dress(el){ if(typeof WgMenus==='object' && WgMenus.prepare) WgMenus.prepare(); else WgLook.prepare(); this.paint(el); },
   host(){ return (typeof $==='function' && $('#vpwrap')) || document.body; },
   /** The left pane's services (Persuasion first, not for a creature; Companion Share when the speaker's script has `companion`
    *  above 0), in the install's words. */
@@ -652,9 +652,9 @@ const WgTalk={
     if(!el){ el=document.createElement('div'); el.id='wgTalk'; this._el=el; this.host().appendChild(el); }
     el.hidden=!this.open;
     if(!this.open) return;
-    this.paint(el);
+    this.dress(el);
     const w=this.who||{}, all=this.allTopics();
-    const txt=wgEl('div', {class:'tx'});
+    const txt=wgEl('div', {class:'tx gm-pane', 'data-el':'MenuDialog_scroll_pane'});
     for(const x of this.log){
       if(x.error){ txt.appendChild(wgEl('p', {class:'er'}, x.error)); continue; }
       if(x.notice){ txt.appendChild(wgEl('p', {class:'nt'}, x.notice)); continue; }
@@ -663,17 +663,27 @@ const WgTalk={
     }
     if(this.choices && this.choices.length) for(const c of this.choices) txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n}, c.label));
     const disp=w.disposition==null? null : Math.max(0, Math.min(100, w.disposition));
-    const tp=wgEl('div', {class:'tp'});
+    const tp=wgEl('div', {class:'tp gm-pane', 'data-el':'MenuDialog_topics_pane'}), at=el.querySelector('.tp');
     for(const s of this.serviceRows()) tp.appendChild(this.hasService(s.id)? wgEl('a', {'data-ts':s.id}, s.label) : wgEl('a', {class:'sv', 'data-ts':s.id, title:'Comes in a later phase of Play'}, s.label));
-    tp.appendChild(wgEl('hr'));
+    tp.appendChild(WgLook.divider());
     for(const t of this.listed(this.topics, all)) tp.appendChild(wgEl('a', {'data-tt':t}, t));
-    wgSet(el,
-      wgEl('div', {class:'tl'}, wgEl('div', {class:'tn'}, w.name||w.id||''), txt),
-      wgEl('div', {class:'tr'},
-        w.creature || disp==null? null : wgEl('div', {class:'dp', title:'Disposition '+disp}, this.word('sDisposition', 'Disposition'), wgEl('div', null, wgEl('i', {style:'width:'+disp+'%'}))),
-        tp,
-        wgEl('div', {class:'bt'}, wgEl('label', {title:'Not the game\'s rule: the game lists only the topics the player has learned'}, wgEl('input', {type:'checkbox', id:'wgTalkAll', checked:all}), ' all topics'),
-          wgEl('button', {id:'wgTalkBye'}, this.word('sGoodbye', 'Goodbye')))));
+    const win=wgEl('div', {class:'wg-win drag', 'data-el':'MenuDialog'}, WgLook.title(w.name||w.id||''),
+      wgEl('div', {class:'in'}, wgEl('div', {class:'cols'}, txt,
+        wgEl('div', {class:'tr'},
+          w.creature || disp==null? null : WgLook.bar(disp, 100, 'magic', disp+'/100', {class:'wg-wbar dp', 'data-el':'MenuDialog_disposition', title:this.word('sDisposition', 'Disposition')+' '+disp}),
+          tp,
+          wgEl('label', {class:'all', title:'Not the game\'s rule: the game lists only the topics the player has learned'}, wgEl('input', {type:'checkbox', id:'wgTalkAll', checked:all}), ' all topics'),
+          wgEl('button', {id:'wgTalkBye', class:'bye', 'data-el':'MenuDialog_button_bye'}, this.word('sGoodbye', 'Goodbye'))))));
+    // Moved and sized as Menu Mode's windows are, and remembered with them (95_wg_play_menus.js).
+    const M=typeof WgMenus==='object'? WgMenus : null, W=el.clientWidth, H=el.clientHeight;
+    if(M && M.movable && W>0 && H>0){
+      if(!M._states && M.readStates) M.readStates().then(()=>{ if(this.open && !this._msg) this.draw(); });
+      const pw=Math.min(760/W, 0.92), ph=Math.min(480/H, 0.8);
+      M.movable('talk', win, [(1-pw)/2, (1-ph)/2, pw, ph], el);
+    }
+    const scroll=at? at.scrollTop : 0;
+    wgSet(el, win);
+    tp.scrollTop=scroll;
     txt.scrollTop=txt.scrollHeight;
     el.querySelectorAll('[data-tt]').forEach(a=>a.onclick=()=>this.topic(a.dataset.tt));
     el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc));
@@ -687,7 +697,7 @@ const WgTalk={
     this.styles();
     let m=typeof $==='function'? $('#wgTalkMsg') : null;
     if(!m){ m=document.createElement('div'); m.id='wgTalkMsg'; this.host().appendChild(m); }
-    this.paint(m);
+    this.dress(m); m.className='wg-win fix';
     m.hidden=false; this.open=true; this._msg=true; this.halt();
     wgSet(m, (lines||[]).map(l=>wgEl('p', null, l)), wgEl('button', {id:'wgTalkOk'}, this.word('sOK', 'OK')));
     m.querySelector('#wgTalkOk').onclick=()=>{ m.hidden=true; this._msg=false; this.open=false; };

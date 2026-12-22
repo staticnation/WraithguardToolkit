@@ -324,8 +324,8 @@ and 46 degree slope (r50 6), the health / magicka / fatigue bars, the kept globa
 are built in the exe's code, not in data files (r50 1); the install supplies art, fonts and colors. Door and teleport
 changes show the loading bar with a one second fade, not a splash image (`cs-ghidra/r50_play_research.md` 2.4).
 Teleport doors are in too (Activate on the door within reach, its tooltip, fade, loading bar, the door marker).
-Since done: locks, keys and traps set by plugins (`95_wg_play_fight.js`) and a load door's open sound (`cs-ghidra/r52_misc.md` 9), the crosshair
-and compass art, and the game's message timing. Left: the third-person camera's pivot height.
+Since done: locks, keys and traps set by plugins and a load door's open sound (`cs-ghidra/r52_misc.md` 9), the crosshair
+and compass art, the game's message timing, and the third-person camera's pivot at race height x 124.
 
 Deliverables:
 
@@ -405,7 +405,8 @@ Answered (2026-12-21): `cs-ghidra/r52_dialogue.md` (no heard coloring found; res
 
 Status (2026-12-21): the player's attack is in (`95_wg_play_fight.js`: draw and sheathe, swing, bow and hand to hand
 through the NPCs' blow and hit roll, the critical strike, the difficulty slider, death and its panel) and casting
-(Ready Magic, the NPCs' cost, chance and effects), crime (theft, trespass, locks, traps, lockpicks and probes), and
+(Ready Magic, the NPCs' cost, chance and effects), enchanted items (used, on strike, recharging, worn constant effects:
+`cs-ghidra/r60_enchanted_items.md`), crime (theft, trespass, locks, traps, lockpicks and probes), and
 skill gain with a simple level-up menu (after a sleep).
 
 Deliverables:
@@ -436,8 +437,11 @@ level up, jail.
 
 Status (2026-12-21): in: Menu Mode (right mouse), the inventory, stats, magic and map windows, MessageBox and Container (`95_wg_play_menus.js`; records by the new
 `play_data` command), and a new game with character creation (`95_wg_play_chargen.js`: New game on the start card,
-the load order's CharGen scripts, the name, race, class, birthsign and stat review menus). Its frame, icons and title font come from the install; menu layouts are the app's arrangement
-with the game's element names (the exe builds its menus in code, r50_ui.md 1).
+the load order's CharGen scripts, the name, race, class, birthsign and stat review menus). The menus' look and
+layout are the game's (2026-12-22): `95_wg_play_look.js` reads the frames, bars and font from the install and
+`cs-ghidra/r58_menus.md` has every menu's parts and sizes (the exe builds its menus in code). In so far: inventory,
+stats, magic, map, container, message box, dialogue, the services, rest, level-up and character creation, the race
+menu with its 3D head. Left: the player's figure in the inventory (its box holds only the armor rating), pinned windows.
 
 Deliverables: Inventory (sort, filter, equip, drop, tooltips, weight and encumbrance), Magic (spells and powers, the
 selected spell, enchanted items, the icons), Map (local and world, with the player marker; the cell map `31_cellmap.js`

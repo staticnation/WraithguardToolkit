@@ -1,14 +1,9 @@
 //! Land-texture coverage over a cell.
 //!
 //! A LAND record paints one texture per 512-unit sub-cell, 16 across, and the ground
-//! fades from one to the next instead of changing on a line. Grass has to read a
-//! gradient too, or it stops dead on a line nobody can see.
-//!
-//! The fade here is even on both sides of the line: linear between the centers of the
-//! two sub-cells. That is Gardenfell's own rule for where a texture's grass may stand,
-//! not how the ground looks: Morrowind.exe, the Construction Set and OpenMW all fade a
-//! sub-cell only into its north and west neighbors, over the 256 units inside it
-//! (Wraithguard `cs-ghidra/r56_land_blend.md`).
+//! fades from one to the next instead of changing on a line. The page does the fading, by the
+//! rule picked there (`06_wg_landblend.js`; Morrowind's or OpenMW's, Wraithguard
+//! `cs-ghidra/r56_land_blend.md`); this says which texture each sub-cell wears.
 //!
 //! Two things follow from that, and both live here so there is one copy:
 //!
@@ -20,13 +15,9 @@
 //! 2. **The neighbour is the *world's*, not the viewer's.** The engine can always
 //!    see every landscape it loaded. That matters because the page can not: it
 //!    holds one cell, or nine, and clamps at the edge of what it happens to have
-//!    open. Deriving the ring page-side therefore drew a border the engine never
-//!    scattered against.
+//!    open.
 //!
-//! `poisson` samples these fields directly. The shell ships them to the page to say
-//! which texture each sub-cell and ring texel wears; the page fades them its own way
-//! (`06_wg_landblend.js`), so grass can stand up to 256 units outside its texture as
-//! drawn, or stop short of it.
+//! Wraithguard places no grass; Gardenfell, which this comes from, also scattered by these fields.
 
 use crate::land::{Land, SUBDIV};
 use crate::world::World;

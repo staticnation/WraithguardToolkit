@@ -111,15 +111,26 @@ const WgPlayRest={
     const r=this.rates(A), need=(cur, max, per)=>per>0 && max-cur>0? Math.ceil((max-cur)/per-0.001) : 0;
     return Math.max(need(+A.hp||0, +A.max[0]||0, r.hp), need(+A.mp||0, +A.max[1]||0, r.mp), need(+A.fp||0, +A.max[2]||0, r.fp));
   },
+  MONTHS:['Morningstar', 'Sunsdawn', 'Firstseed', 'Rainshand', 'Secondseed', 'Midyear', 'Sunsheight', 'Lastseed', 'Heartfire', 'Frostfall', 'Sunsdusk', 'Eveningstar'],
+  /** The menu's first line (0x60fc40): the day and month, the days passed, the hour on a twelve-hour clock. */
+  dateLine(){
+    const S=this.S(), st=(S && S.state)||{}, g=k=>{ const v=S && S.global? S.global(k) : null; return v? +v.v||0 : null; };
+    let h=Math.trunc(g('gamehour')||0), pm=false;
+    if(h>12){ h-=12; pm=true; } if(h===12) pm=true; else if(h===0) h=12;
+    const m=this.MONTHS[(+st.month||0)%12]||'', passed=g('dayspassed')==null && st.globals && st.globals.get? (st.globals.get('dayspassed')||{}).v : g('dayspassed');
+    return (+st.day||1)+' '+this.word('sMonth'+m, m)+' ('+this.word('sDay', 'Day')+' '+Math.trunc(+passed||0)+') '+h+' '+this.word(pm? 'sSaveMenuHelp05' : 'sSaveMenuHelp04', pm? 'p.m.' : 'a.m.');
+  },
   open(allowRest){
     const M=this.M(); if(!M || !M.dialog) return false;
     if(!this.enabled()) return false;
     let hours=1;
-    const label=wgEl('div', {'data-el':'MenuRestWait_hour_text', style:'text-align:center'});
-    const slider=wgEl('input', {type:'range', 'data-el':'MenuRestWait_slider', min:1, max:24, step:1, value:1, style:'width:100%'});
+    const label=wgEl('div', {'data-el':'MenuRestWait_hour_text', style:'text-align:center;margin:3px'});
+    const slider=wgEl('input', {type:'range', 'data-el':'MenuRestWait_slider', min:1, max:24, step:1, value:1});
     const show=()=>{ label.textContent=hours+' '+(hours===1? this.word('sHour', 'hour') : this.word('sHours', 'hours')); };
     slider.oninput=()=>{ hours=Math.max(1, Math.min(24, +slider.value|0)); show(); };
     show();
+    // The game's slider: an arrow at each end moves it by one.
+    const arrow=(cls, by, text)=>{ const b=wgEl('button', {class:'gm-arrow '+cls, 'aria-label':text}, by<0? '<' : '>'); b.onclick=()=>{ slider.value=Math.max(1, Math.min(24, hours+by)); slider.oninput(); }; return b; };
     const button=(el, text, go)=>{ const b=wgEl('button', {'data-el':el}, text); b.onclick=go; return b; };
     const start=(sleeping, n)=>{ M.undialog('MenuRestWait'); this.start(sleeping, n); };
     const buttons=[];
@@ -131,8 +142,11 @@ const WgPlayRest={
     buttons.push(button('MenuRestWait_cancel_button', this.word('sCancel', 'Cancel'), ()=>M.undialog('MenuRestWait')));
     const text=this.werewolf()? this.word('sWerewolfRestMessage', 'You cannot rest as a werewolf.')
       : allowRest? this.word('sRestMenu3', 'Rest for how long?') : this.word('sRestIllegal', 'Resting here is illegal. You may wait.');
-    M.dialog('MenuRestWait', '', [wgEl('div', {'data-el':'MenuRestWait_label', style:'text-align:center'}, text), label, slider,
-      wgEl('div', {'data-el':'MenuRestWait_buttonlayout', style:'display:flex;justify-content:flex-end;gap:8px'}, buttons)]);
+    M.dialog('MenuRestWait', '', [wgEl('div', {'data-el':'MenuRestWait_date', style:'text-align:center'}, this.dateLine()),
+      wgEl('div', {'data-el':'MenuRestWait_label', style:'text-align:center;margin:3px'}, text), label,
+      wgEl('div', {class:'gm-slide', 'data-el':'MenuRestWait_scrollbar', style:'min-width:250px;margin:3px'}, arrow('l', -1, 'Less'), slider, arrow('r', 1, 'More')),
+      wgEl('div', {'data-el':'MenuRestWait_buttonlayout', class:'gm-end', style:'gap:3px;margin:3px'}, buttons)], 'max-width:min(92vw,428px)');
+    slider.focus();
     return true;
   },
 
@@ -153,8 +167,8 @@ const WgPlayRest={
   draw(){
     const M=this.M(), r=this.run; if(!M || !M.dialog || !r) return;
     const done=r.total-r.left;
-    M.dialog('MenuTimePass', '', [wgEl('div', {'data-el':'MenuTimePass_label', style:'text-align:center'}, (r.sleeping? this.word('sRest', 'Rest') : this.word('sWait', 'Wait'))+': '+done+' / '+r.total),
-      wgEl('div', {class:'wg-wbar', 'data-el':'MenuTimePass_bar'}, wgEl('i', {style:'width:'+Math.round(100*done/r.total)+'%'}))]);
+    M.dialog('MenuTimePass', '', [wgEl('div', {'data-el':'MenuTimePass_label', style:'text-align:center'}, r.sleeping? this.word('sRest', 'Rest') : this.word('sWait', 'Wait')),
+      WgLook.bar(done, r.total, 'magic', done+'/'+r.total, {class:'wg-wbar', 'data-el':'MenuTimePass_scrollbar', style:'width:200px;margin:0 auto'})], 'min-width:228px');
   },
   /** One hour: the clock, everyone's recovery, the interruption, then an hour of the magic in force. */
   hour(){
@@ -170,6 +184,8 @@ const WgPlayRest={
     }
     const scale=S.global? S.global('timescale') : null, seconds=3600/((scale && +scale.v>0)? +scale.v : 30);
     for(const B of S.actors.values()) if(B._cb) B._cb.cast=null;
+    // Used enchanted items gain the hour too (`game_restOneHour`, cs-ghidra/r60_enchanted_items.md 3).
+    if(typeof WgCombat==='object' && WgCombat.recharge) for(const B of S.actors.values()) WgCombat.recharge(S, B, seconds);
     if(typeof WgMagic==='object' && WgMagic.frame) WgMagic.frame(S, seconds);
     r.left--;
     if(r.left<=0){ this.finish(); return false; }
@@ -254,6 +270,6 @@ const WgPlayRest={
   wake(){ if(this.run && this.run.sleeping) this.stop(); },
   /** Play left: nothing goes on passing. */
   end(){ this.stop(); const M=this.M(); if(M && M.undialog) M.undialog('MenuRestWait'); },
-  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; containers do not respawn, enchanted items do not recharge, standing on lava is not tested, and the Vampire\'s day sleep is as anyone\'s.'],
+  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; containers do not respawn, standing on lava is not tested, and the Vampire\'s day sleep is as anyone\'s.'],
 };
 if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayRest.FIDELITY);

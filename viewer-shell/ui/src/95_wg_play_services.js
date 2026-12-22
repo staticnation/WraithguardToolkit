@@ -9,14 +9,14 @@
    - A conversation's disposition change is partly temporary (`NPC::getDisposition`, r52
      dialogue 2): it shows while the window is up and only the permanent part stays after
      Goodbye (`settle`).
-   - The frame is the install's thin menu border and the colors Morrowind.ini's [FontColor],
-     read at run time; no art is shipped.
+   - The windows have the game's parts and sizes (cs-ghidra/r58_menus.md 4, 5) in the shared look
+     (95_wg_play_look.js), read from the install at run time; no art is shipped.
 
    Words on screen are the install's own GMSTs. Copyright (c) 2026 StaticNation, GPL-2.0 as
    part of this page.
    ===================================================================================== */
 const WgPlaySvc={
-  open:false, kind:'', who:null, data:null, _el:null, _busy:false, _frame:null,
+  open:false, kind:'', who:null, data:null, _el:null, _busy:false,
   rand:Math.random,
 
   /** The services that have a window here. */
@@ -30,7 +30,10 @@ const WgPlaySvc={
     fFatigueReturnMult:0.02, fRestMagicMult:0.15, fTravelMult:4000,
     fTravelTimeMult:16000, fMagesGuildTravel:10, fSpellValueMult:10, fRepairMult:3, fRepairAmountMult:3},
   gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
-  word(id, dflt){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && String(v).trim()? String(v) : dflt; },
+  word(id, dflt){
+    const v=this.data && this.data.gmst? this.data.gmst[id] : null;
+    return v!=null && String(v).trim()? String(v) : typeof WgMenus==='object'? WgMenus.word(id, dflt) : dflt;
+  },
 
   /* ---- the two sides -------------------------------------------------------------------- */
 
@@ -188,9 +191,8 @@ const WgPlaySvc={
   },
   drawPersuasion(body){
     const gold=this.gold();
-    for(const [kind, id, dflt, need] of this.PERSUADE){
-      body.appendChild(wgEl('a', {class:'row'+(gold<need? ' off' : ''), 'data-pk':kind}, this.word(id, dflt)));
-    }
+    body.appendChild(wgEl('div', {class:'gm-box', 'data-el':'MenuPersuasion_ServiceList', style:'margin:4px'},
+      this.PERSUADE.map(([kind, id, dflt, need])=>wgEl('a', {class:'row'+(gold<need? ' off' : ''), 'data-pk':kind}, this.word(id, dflt)))));
     body.querySelectorAll('[data-pk]').forEach(a=>a.onclick=()=>this.persuade(a.dataset.pk));
   },
 
@@ -364,11 +366,33 @@ const WgPlaySvc={
     const a=side(this.pc(), this.gm('fDispositionMod')*(this.disposition()-50)), b=side(this.npc(), 0);
     return {percent, target:this.gm('fBargainOfferBase')+this.gm('fBargainOfferMulti')*percent+Math.abs(Math.trunc(a-b))};
   },
+  /** Whether a thing the player offers was stolen from this merchant or its faction (`checkOffersForStolenGoods` 0x5a6a60, an
+   *  NPC's only, before the gold is looked at): the merchant keeps that stack for nothing, a theft of its worth is reported,
+   *  seen by whoever is within the alarm's reach, and the barter closes. */
+  offeredStolen(P){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, T=WgTalk, w=T.who; if(!F || !F.stolenFrom || !w || this.isCreature()) return false;
+    const marks=['n:'+String(w.id||'').toLowerCase()]; const fac=(w.speaker && w.speaker.faction)||(this.data && this.data.speaker && this.data.speaker.faction); if(fac) marks.push('f:'+String(fac).toLowerCase());
+    for(const [id, n] of this.deal.sell){
+      const mark=F.stolenFrom(P, id, marks); if(!mark) continue;
+      const m=this.merchant(), left=(P.items.get(id)||0)-n, r=F.itemRec(id), S=WgScripts;
+      if(left>0) P.items.set(id, left); else{ P.items.delete(id); if(P.equipped) P.equipped.delete(id); P._gearSig=null; }
+      m.stock.set(id, (m.stock.get(id)||0)+n);
+      P._offered={mark, id:w.id, key:w.key};
+      this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
+      if(F.everyone) F.everyone(S);
+      if(S.commitCrime) S.commitCrime('Theft', {value:+(r && r.v)||0, victim:w.t||null, known:true});
+      F.say(T.fmt(this.word('sNotifyMessage49', 'The %s was stolen from this merchant'), (r && r.n)||id));
+      this.hide(); if(T.open) T.draw();
+      return true;
+    }
+    return false;
+  },
   /** The Offer button: `offer` is the net gold (positive: to the player). The gold checks, then the game's haggle. */
   makeOffer(offer){
     if(!this.deal.buy.size && !this.deal.sell.size) return false;
     const m=this.merchant(), asked=this.total(), P=WgTalk.player(), T=WgTalk;
     offer=offer==null? asked : Math.trunc(offer);
+    if(this.offeredStolen(P)) return false;
     if(offer<=0 && this.gold()< -offer){ this.note=this.word('sBarterDialog1', 'You don\'t have enough gold.'); this.draw(); return false; }
     if(offer>0 && m.gold<offer){ this.note=this.word('sBarterDialog2', 'The merchant doesn\'t have enough gold.'); this.draw(); return false; }
     let ok=offer<=asked;
@@ -399,40 +423,56 @@ const WgPlaySvc={
     return true;
   },
   prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; this.merchant(); },
-  drawBarter(body){
+  /** The filter of the merchant's window, the inventory's own five. */
+  BARTER_FILTERS:[['all','MenuBarter_Wornfilter','sAllTab','All'], ['weapon','MenuBarter_WeaponFilter','sWeaponTab','Weapon'], ['apparel','MenuBarter_ApparelFilter','sApparelTab','Apparel'],
+    ['magic','MenuBarter_MagicFilter','sMagicTab','Magic'], ['misc','MenuBarter_MiscFilter','sMiscTab','Misc']],
+  filter:'all',
+  /** A tile of the trade: `table` one that has changed sides, marked as the game marks it; a click sends one back. */
+  barterTile(side, id, n, table, open){
+    const x=this.info(id)||{}, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, P=WgTalk.player()||{};
+    const attrs=Object.assign({'data-bs':side}, table? {'data-bb':id} : {'data-bi':id});
+    const it={id, count:n, name:x.name||id, r:M? M.item(id) : {}, equipped:!table && side==='sell' && !!(P.equipped && P.equipped.has(id))};
+    const el=M? M.tile('MenuBarter_Thing', it, attrs, P, ()=>['Price: '+this.price(this.stackWorth(side, id, n), side==='buy'), 'Click moves one, Shift+click all'])
+      : wgEl('div', Object.assign({class:'wg-cell'}, attrs), it.name+(n>1? ' ('+n+')' : ''));
+    if(table) el.classList.add('deal'); else if(!open) el.classList.add('off');
+    el.onclick=e=>{ if(M) M.hideTip(); this.pick(side, id, (table? -1 : 1)*(e && e.shiftKey? 1e9 : 1)); };
+    return el;
+  },
+  /** The two windows: the player's goods at the left, the merchant's at the right with what the trade comes to. What is
+   *  on the table stands in the other one's pane until the offer is taken. */
+  barterWindows(){
     const m=this.merchant(), flags=this.data.speaker.serviceFlags||[], mine=(WgTalk.player()||{}).items||new Map();
-    const name=id=>(this.info(id)||{}).name||id;
-    const column=(title, side, stock, shows)=>{
-      const rows=[...stock].filter(([id, n])=>n>0 && shows(id)).sort((a, b)=>name(a[0]).localeCompare(name(b[0]))).map(([id, n])=>{
-        const out=this.deal[side].get(id)||0, open=this.canTrade(id, this.info(id), flags);
-        return wgEl('a', {class:'row'+(open? '' : ' off'), 'data-bi':id, 'data-bs':side, title:'Click moves one onto the table, Shift+click all'},
-          name(id)+(n-out>1? ' ('+(n-out)+')' : '')+'  '+this.worth(side, id)+(out? '  ['+out+' on the table]' : ''));
-      });
-      return wgEl('div', {class:'col'}, wgEl('div', {class:'sub'}, title), wgEl('div', {class:'list'}, rows));
+    const M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, name=id=>(this.info(id)||{}).name||id;
+    const cells=(side, stock, other, shows)=>{
+      const out=[];
+      for(const [id, n] of stock){ const left=n-(this.deal[side].get(id)||0); if(left>0 && shows(id)) out.push([id, this.barterTile(side, id, left, false, this.canTrade(id, this.info(id), flags))]); }
+      out.sort((a, b)=>name(a[0]).localeCompare(name(b[0])));
+      return [...this.deal[other]].map(([id, n])=>this.barterTile(other, id, n, true)).concat(out.map(x=>x[1]));
     };
-    const table=[];
-    for(const side of ['buy', 'sell']) for(const [id, n] of this.deal[side]){
-      table.push(wgEl('a', {class:'row', 'data-bb':id, 'data-bs':side, title:'Click takes one back, Shift+click all'},
-        (side==='buy'? this.word('sBuy', 'Buy') : this.word('sSell', 'Sell'))+': '+name(id)+(n>1? ' ('+n+')' : '')));
-    }
+    const pane=(el, list)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:58px;margin:4px'}, list);
+    const passes=id=>this.filter==='all' || !M || M.passes(M.item(id), this.filter);
+    const filters=wgEl('div', {class:'fl'}, this.BARTER_FILTERS.map(([id, el, k, d])=>{
+      const b=wgEl('button', {'data-el':el, class:this.filter===id? 'on' : ''}, this.word(k, d)); b.onclick=()=>{ this.filter=id; this.draw(); }; return b; }));
     const asked=this.total(), offer=this.offer==null? asked : this.offer;
-    body.appendChild(wgEl('div', {class:'cols'},
-      column(this.who.name||this.who.id, 'buy', this.shelf(), id=>this.canTrade(id, this.info(id), flags)),
-      column((WgTalk.player()||{}).name||'You', 'sell', mine, id=>id!=='gold_001' && !!this.info(id))));
-    body.appendChild(wgEl('div', {class:'deal'}, table));
-    body.appendChild(wgEl('div', {class:'of'},
-      wgEl('span', null, asked<0? this.word('sTotalCost', 'Total Cost') : this.word('sTotalSold', 'Total Sold')),
-      wgEl('input', {type:'number', id:'wgSvcOffer', min:0, value:Math.abs(offer)}),
-      wgEl('button', {id:'wgSvcMake'}, this.word('sOffer', 'Offer')),
-      wgEl('span', {class:'mg'}, this.word('sSellerGold', 'Seller Gold')+': '+m.gold)));
-    if(this.note) body.appendChild(wgEl('div', {class:'nt'}, this.note));
-    body.querySelectorAll('[data-bi]').forEach(a=>a.onclick=e=>this.pick(a.dataset.bs, a.dataset.bi, e && e.shiftKey? 1e9 : 1));
-    body.querySelectorAll('[data-bb]').forEach(a=>a.onclick=e=>this.pick(a.dataset.bs, a.dataset.bb, e && e.shiftKey? -1e9 : -1));
-    const input=body.querySelector('#wgSvcOffer');
     // The box holds the gold without its direction, which is the asking total's.
+    const input=wgEl('input', {type:'number', id:'wgSvcOffer', min:0, value:Math.abs(offer), 'data-el':'MenuBarter_Price'});
     const read=()=>(asked<0? -1 : 1)*Math.abs(Math.trunc(+input.value||0));
     input.onchange=()=>{ this.offer=read(); };
-    body.querySelector('#wgSvcMake').onclick=()=>this.makeOffer(read());
+    const step=by=>e=>{ input.value=Math.max(0, Math.abs(Math.trunc(+input.value||0))+by*(e && e.shiftKey? 10 : 1)); this.offer=read(); };
+    const arrow=(el, cls, text, by)=>{ const b=wgEl('button', {class:'gm-arrow '+cls, 'data-el':el, 'aria-label':text, title:'Shift: by 10'}, cls==='u'? '\u25b2' : '\u25bc'); b.onclick=step(by); return b; };
+    const make=wgEl('button', {id:'wgSvcMake', 'data-el':'MenuBarter_Offerbutton'}, this.word('sBarterDialog8', this.word('sOffer', 'Offer'))); make.onclick=()=>this.makeOffer(read());
+    const close=wgEl('button', {id:'wgSvcClose', 'data-el':'MenuBarter_Cancelbutton'}, this.word('sCancel', 'Cancel'));
+    const win=(el, title, kids)=>wgEl('div', {class:'wg-win drag box barter', 'data-el':el}, WgLook.title(title), wgEl('div', {class:'in'}, kids));
+    return [
+      win('MenuInventory', (WgTalk.player()||{}).name||'You', [M? wgEl('div', {class:'fl'}, M.weightBar('MenuInventory_Weightbar', M.player())) : null,
+        pane('MenuInventory_scrollpane', cells('sell', mine, 'buy', id=>id!=='gold_001' && !!this.info(id)))]),
+      win('MenuBarter', this.who.name||this.who.id, [filters, pane('MenuBarter_scrollpane', cells('buy', this.shelf(), 'sell', id=>this.canTrade(id, this.info(id), flags) && passes(id))),
+        wgEl('div', {class:'of gm-row'}, wgEl('div', {class:'ar'}, arrow('MenuBarter_arrowup', 'u', 'More', 1), arrow('MenuBarter_arrowdown', 'd', 'Less', -1)),
+          wgEl('div', {class:'tt'}, wgEl('div', null, asked<0? this.word('sTotalCost', 'Total Cost') : this.word('sTotalSold', 'Total Sold')), input),
+          wgEl('div', null, wgEl('div', {class:'gd', 'data-el':'MenuBarter_yourgold'}, this.word('sYourGold', 'Your Gold')+': '+this.gold()),
+            wgEl('div', {class:'mg', 'data-el':'MenuBarter_BarterGold'}, this.word('sSellerGold', 'Seller Gold')+': '+m.gold))),
+        this.note? wgEl('div', {class:'nt'}, this.note) : null,
+        wgEl('div', {class:'gm-end', style:'margin:4px'}, make, close)])];
   },
 
   /* ---- time (`game_restOneHour` 0x6350b0; r52_rest_level.md 3) --------------------------------- */
@@ -447,6 +487,9 @@ const WgPlaySvc={
       R.clockHour();
       if(P) R.recover(P, !!asleep);
       if(asleep && S.actors) for(const B of S.actors.values()) if(B!==P && !B.dead && B.max) R.recover(B, true);
+      // Used enchanted items gain each hour as well (cs-ghidra/r58_open.md 14).
+      const scale=S.global? S.global('timescale') : null, secs=3600/((scale && +scale.v>0)? +scale.v : 30);
+      if(typeof WgCombat==='object' && WgCombat.recharge && S.actors) for(const B of S.actors.values()) WgCombat.recharge(S, B, secs);
     }
   },
 
@@ -490,10 +533,10 @@ const WgPlaySvc={
   prepareTraining(){ this.note=''; },
   drawTraining(body){
     const theirs=this.data.speaker.skills||[], gold=this.gold();
-    const list=wgEl('div', {class:'list'}, this.trained().map(i=>{
+    const list=wgEl('div', {class:'list gm-pane'}, this.trained().map(i=>{
       const price=this.trainingPrice(i);
       return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-train':String(i), title:'Trainer: '+theirs[i]+'. Yours: '+WgTalk.pcSkills(WgTalk.player())[i]},
-        this.skillName(i)+' - '+price+' '+this.word('sGold', 'gold'));
+        this.skillName(i)+' - '+price+' '+this.word('sgp', 'gp'));
     }));
     body.appendChild(list);
     if(this.note) body.appendChild(wgEl('div', {class:'nt'}, this.note));
@@ -576,9 +619,9 @@ const WgPlaySvc={
   },
   drawTravel(body){
     const gold=this.gold();
-    body.appendChild(wgEl('div', {class:'list'}, ((this.data.speaker||{}).travel||[]).map((d, i)=>{
+    body.appendChild(wgEl('div', {class:'list gm-pane'}, ((this.data.speaker||{}).travel||[]).map((d, i)=>{
       const f=this.fare(i);
-      return wgEl('a', {class:'row'+(f.listed>gold? ' off' : ''), 'data-go':String(i)}, this.placeName(d)+' - '+f.listed+' '+this.word('sGold', 'gold'));
+      return wgEl('a', {class:'row'+(f.listed>gold? ' off' : ''), 'data-go':String(i)}, this.placeName(d)+' - '+f.listed+' '+this.word('sgp', 'gp'));
     })));
     body.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>this.travel(+a.dataset.go));
   },
@@ -606,9 +649,9 @@ const WgPlaySvc={
   },
   drawSpells(body){
     const gold=this.gold(), data=this.data.spells||{};
-    body.appendChild(wgEl('div', {class:'list'}, this.forSale().map(id=>{
+    body.appendChild(wgEl('div', {class:'list gm-pane'}, this.forSale().map(id=>{
       const price=this.spellPrice(id);
-      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-spell':id}, (data[id].name||id)+' - '+price+' '+this.word('sGold', 'gold'));
+      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-spell':id}, (data[id].name||id)+' - '+price+' '+this.word('sgp', 'gp'));
     })));
     body.querySelectorAll('[data-spell]').forEach(a=>a.onclick=()=>this.buySpell(a.dataset.spell));
   },
@@ -716,15 +759,19 @@ const WgPlaySvc={
   },
   prepareRepair(){ this.toolId=null; this.note=''; },
   drawRepair(body){
-    const tool=this.toolId, gold=this.gold(), P=WgTalk.player()||{};
+    const tool=this.toolId, gold=this.gold(), P=WgTalk.player()||{}, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null;
+    const icon=id=>M? M.icon(M.item(id).icon, (this.info(id)||{}).name||id) : null;
     if(tool){
+      // The tool's picture, uses and quality in a row; under them each piece's picture with its condition's bar.
       const x=this.info(tool)||{}, left=P._tools && P._tools.has(tool)? P._tools.get(tool) : (+x.uses||+x.health||1);
-      body.appendChild(wgEl('div', {class:'sub'}, (x.name||tool)+' ('+left+')'));
+      body.appendChild(wgEl('div', {class:'gm-row', title:x.name||tool, style:'margin:0 4px'}, icon(tool)||wgEl('span', null, x.name||tool), wgEl('span', {'data-el':'MenuRepair_uses'}, this.word('sUses', 'Uses')+' '+left),
+        wgEl('span', {'data-el':'MenuRepair_quality'}, this.word('sQuality', 'Quality')+' '+(+x.quality||0).toFixed(2))));
     }
-    body.appendChild(wgEl('div', {class:'list'}, this.damaged().map(id=>{
-      const c=this.condOf(id), price=tool? 0 : this.repairPrice(id);
-      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-fix':id},
-        (this.info(id).name||id)+'  '+Math.floor(c.now)+'/'+c.max+(tool? '' : ' - '+price+' '+this.word('sGold', 'gold')));
+    body.appendChild(wgEl('div', {class:'list gm-pane'}, this.damaged().map(id=>{
+      const c=this.condOf(id), name=this.info(id).name||id, at=Math.floor(c.now)+'/'+c.max;
+      if(tool) return wgEl('a', {class:'row fix', 'data-fix':id, title:name}, icon(id)||name, WgLook.bar(c.now, c.max, 'health', at, {class:'wg-wbar', style:'width:200px'}));
+      const price=this.repairPrice(id);
+      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-fix':id}, name+'  '+at+' - '+price+' '+this.word('sgp', 'gp'));
     })));
     body.querySelectorAll('[data-fix]').forEach(a=>a.onclick=()=>tool? this.useTool(a.dataset.fix) : this.repairBy(a.dataset.fix));
   },
@@ -766,58 +813,44 @@ const WgPlaySvc={
     T.take(r); T.say(line, '');
     return true;
   },
-  hide(){ this.open=false; if(this._el) this._el.hidden=true; },
+  hide(){ this.open=false; if(this._el) this._el.hidden=true; this.aside(false); },
+  /** The game puts the dialogue window away while a service's is up, Persuasion's apart. */
+  aside(on){ const t=typeof WgTalk==='object' && WgTalk._el; if(t) t.style.visibility=on? 'hidden' : ''; },
 
   styles(){
     if(typeof $==='function' && $('#wgSvcCss')) return;
     const st=document.createElement('style'); st.id='wgSvcCss';
     st.textContent=`
-#wgSvc{position:absolute;left:0;top:0;right:0;bottom:0;z-index:62;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);pointer-events:auto;font-size:13px}
+#wgSvc{position:absolute;inset:0;z-index:62;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:auto}
 #wgSvc[hidden]{display:none}
-#wgSvc .box{display:flex;flex-direction:column;gap:6px;min-width:240px;max-width:min(720px,94%);max-height:88%;padding:10px 14px;box-sizing:border-box;
-  background-color:#000;border:1px solid var(--wgt-normal);color:var(--wgt-normal)}
-#wgSvc .box.art{border-color:transparent}
-#wgSvc .ttl{color:var(--wgt-header);text-align:center}
-#wgSvc .bd{overflow:auto}
-#wgSvc a.row{display:block;cursor:pointer;color:var(--wgt-normal);padding:2px 4px}
+#wgSvc .box{max-width:94%;max-height:92%;background:#000}
+#wgSvc .barter{width:min(46%,430px);height:min(80%,360px)}
+#wgSvc .bd{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
+#wgSvc .list{flex:1}
+#wgSvc a.row{display:block;margin:0;padding:0;min-height:0;cursor:pointer;color:var(--wgt-normal)}
 #wgSvc a.row:hover{color:var(--wgt-normal-over)}
 #wgSvc a.row.off{color:var(--wgt-disabled);cursor:default}
-#wgSvc .ft{display:flex;justify-content:space-between;align-items:center;gap:12px}
-#wgSvc button{background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal);padding:2px 10px;cursor:pointer}
-#wgSvc button:hover{color:var(--wgt-normal-over)}
-#wgSvc .cols{display:flex;gap:10px;min-width:min(640px,80vw)}
-#wgSvc .col{flex:1;min-width:0;display:flex;flex-direction:column}
+#wgSvc a.fix{display:flex;margin-bottom:7px;align-items:center;gap:20px}
+#wgSvc .ft{margin-top:4px}
 #wgSvc .sub{color:var(--wgt-header)}
-#wgSvc .list{height:200px;overflow:auto;border:1px solid var(--wgt-normal);padding:2px}
-#wgSvc .deal{max-height:80px;overflow:auto;margin-top:4px}
-#wgSvc .of{display:flex;gap:8px;align-items:center;margin-top:4px}
-#wgSvc .of input{width:90px;background:#000;color:var(--wgt-normal);border:1px solid var(--wgt-normal)}
-#wgSvc .of .mg{margin-left:auto}
-#wgSvc .nt{color:var(--wgt-notify);margin-top:4px}`;
+#wgSvc .fl{display:flex;flex-wrap:wrap;gap:2px;margin:0 4px}
+#wgSvc .of{margin:4px}
+#wgSvc .of .ar{display:flex;flex-direction:column;gap:2px}
+#wgSvc .of .tt{text-align:center}
+#wgSvc .of input{width:90px;font:inherit;text-align:center;background:#000;color:var(--wgt-normal);border:1px solid #6d5f3d}
+#wgSvc .wg-cell.deal{outline:1px solid var(--wgt-header);outline-offset:-2px}
+#wgSvc .wg-cell.off{opacity:.45}
+#wgSvc .nt{color:var(--wgt-notify);text-align:center}`;
     document.head.appendChild(st);
   },
-  /** The install's thin menu border pieces (`Textures\menu_thin_border_*`), as CSS backgrounds; null when absent. */
-  async frame(){
-    if(this._frame!==null) return this._frame||null;
-    this._frame=false;
-    if(typeof loadTexture!=='function') return null;
-    const PIECES=[['top_left_corner','left top','no-repeat'], ['top_right_corner','right top','no-repeat'], ['bottom_left_corner','left bottom','no-repeat'],
-      ['bottom_right_corner','right bottom','no-repeat'], ['left','left top','repeat-y'], ['right','right top','repeat-y'],
-      ['top','left top','repeat-x'], ['bottom','left bottom','repeat-x']];
-    try{
-      const got=await Promise.all(PIECES.map(([n])=>loadTexture('textures\\menu_thin_border_'+n+'.dds')));
-      if(got.every(t=>t && t.thumb && /^data:image\//.test(t.thumb))){
-        this._frame={image:got.map(t=>'url("'+t.thumb+'")').join(','), position:PIECES.map(p=>p[1]).join(','), repeat:PIECES.map(p=>p[2]).join(',')};
-      }
-    }catch(_){ }
-    return this._frame||null;
-  },
-  dress(box){
-    this.frame().then(f=>{
-      if(!f) return;
-      box.classList.add('art');
-      box.style.backgroundImage=f.image; box.style.backgroundPosition=f.position; box.style.backgroundRepeat=f.repeat;
-    });
+  /** Each window: [the game's name for it, its size, heading, the line under it, the word on its button]. */
+  LOOK:{
+    Persuasion:['MenuPersuasion', 'width:220px', ['sPersuasionMenuTitle', 'Persuasion'], null, ['sCancel', 'Cancel']],
+    Training:['MenuServiceTraining', 'width:320px;height:200px', ['sServiceTrainingTitle', 'Training'], ['sTrainingServiceTitle', ''], ['sOK', 'OK']],
+    Travel:['MenuServiceTravel', 'width:500px;height:250px', ['sServiceTravelTitle', 'Travel'], ['sTravelServiceTitle', ''], ['sCancel', 'Cancel']],
+    Spells:['MenuServiceSpells', 'width:450px;height:290px', ['sServiceSpellsTitle', 'Spells'], ['sSpellServiceTitle', ''], ['sOK', 'OK']],
+    Repair:['MenuServiceRepair', 'width:420px;height:250px', ['sServiceRepairTitle', 'Repair'], ['sRepairServiceTitle', ''], ['sOK', 'OK']],
+    tool:['MenuRepair', 'width:330px;height:250px', null, null, ['sCancel', 'Cancel']],
   },
   draw(){
     if(typeof document!=='object') return;
@@ -830,17 +863,17 @@ const WgPlaySvc={
     el.style.position=tooled? 'fixed' : ''; el.style.zIndex=tooled? '325' : '';
     el.hidden=!this.open;
     if(!this.open) return;
-    WgTalk.paint(el);
-    const body=wgEl('div', {class:'bd'});
-    const box=wgEl('div', {class:'box'},
-      wgEl('div', {class:'ttl'}, this.word('s'+this.title, this.title)),
-      body,
-      wgEl('div', {class:'ft'}, wgEl('span', {class:'gd'}, this.word('sGold', 'Gold')+': '+this.gold()),
-        wgEl('button', {id:'wgSvcClose'}, this.word('sCancel', 'Cancel'))));
-    wgSet(el, box);
-    this.dress(box);
-    const draw='draw'+this.title;
-    if(typeof this[draw]==='function') this[draw](body);
+    WgTalk.dress(el); this.aside(this.title!=='Persuasion' && !tooled);
+    const at=[...el.querySelectorAll('.gm-pane')].map(p=>[p.scrollLeft, p.scrollTop]);
+    if(this.title==='Barter') wgSet(el, this.barterWindows());
+    else{
+      const [name, size, head, line, done]=this.LOOK[tooled? 'tool' : this.title], body=wgEl('div', {class:'bd'}), sub=line && this.word(line[0], line[1]);
+      wgSet(el, wgEl('div', {class:'wg-win fix box', 'data-el':name, style:size},
+        head? wgEl('div', {class:'gh'}, this.word(head[0], head[1])) : null, sub? wgEl('div', null, sub) : null, body,
+        wgEl('div', {class:'ft gm-row'}, wgEl('span', {class:'gd'}, tooled? '' : this.word('sGold', 'Gold')+': '+this.gold()), wgEl('button', {id:'wgSvcClose'}, this.word(done[0], done[1])))));
+      this['draw'+this.title](body);
+    }
+    [...el.querySelectorAll('.gm-pane')].forEach((p, i)=>{ if(at[i]){ p.scrollLeft=at[i][0]; p.scrollTop=at[i][1]; } });
     el.querySelector('#wgSvcClose').onclick=()=>this.hide();
   },
 };

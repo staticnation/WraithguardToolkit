@@ -5800,7 +5800,7 @@ class Renderer{
      * thin band with air above and below it. Looking further down turns the footprint into
      * the picture. Tall things keep the low angle, where their height is the point. */
     const flat=Math.min(1,h.rz/Math.max(1,h.rxy));
-    const el=0.36+0.36*(1-flat), az=angle||0;
+    const el=opts && opts.el!=null? opts.el : 0.36+0.36*(1-flat), az=angle||0;   // `opts.el`: a height of the caller's own (Play's race menu looks level)
     /* How much has to fit, and how far back that puts the eye.
      *
      * Across the screen the mesh reaches `rxy` whatever the angle. Up the screen it reaches
@@ -6714,11 +6714,14 @@ class Renderer{
    *  The same arithmetic `rayAt` does for its origin, said once so the brush and the
    *  picker cannot end up with two ideas of where you are standing.
    */
+  /** How far above `cam`'s target the third person's pivot stands (Play sets `thirdLift`: the target is the walking
+   *  body's eye, the game's pivot is race height x 124 above the feet); 0 otherwise. */
+  camLift(){ return this.walk && this.thirdDist>0? this.thirdLift||0 : 0; }
   cameraEye(){
     const c=this.cam;
     const ce=Math.cos(c.el), se=Math.sin(c.el);
     const ca=Math.cos(c.az), sa=Math.sin(c.az);
-    return [c.tx+c.dist*ce*ca, c.ty+c.dist*ce*sa, c.tz+c.dist*se];
+    return [c.tx+c.dist*ce*ca, c.ty+c.dist*ce*sa, c.tz+this.camLift()+c.dist*se];
   }
   /** Round 18ht: the way the camera faces, a unit vector from the eye towards its
       target — what the brush is told so that, standing inside the sphere with nothing
@@ -7313,8 +7316,8 @@ class Renderer{
     const px=clientX-rect.left, py=clientY-rect.top;
     const c=this.cam;
     const ce=Math.cos(c.el), se=Math.sin(c.el);
-    const eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
-    const V=M4.lookAt(eye,[c.tx,c.ty,c.tz],[0,0,1]);
+    const tz=c.tz+this.camLift(), eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), tz+c.dist*se];
+    const V=M4.lookAt(eye,[c.tx,c.ty,tz],[0,0,1]);
     // The same planes the frame was drawn with (round 17m), so this projects where the
     // arrows actually are rather than where a differently-clipped camera would put them.
     const [anP,afP]=this.nearFar();
@@ -9200,8 +9203,8 @@ class Renderer{
     gl.disable(gl.BLEND);
 
     const ce=Math.cos(c.el), se=Math.sin(c.el);
-    const eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), c.tz+c.dist*se];
-    const V=M4.lookAt(eye,[c.tx,c.ty,c.tz],[0,0,1]);
+    const tz=c.tz+this.camLift(), eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), tz+c.dist*se];
+    const V=M4.lookAt(eye,[c.tx,c.ty,tz],[0,0,1]);
     const [nearP,farP]=this.nearFar();
     const P=M4.persp(this.fovY(), this.cv.width/this.cv.height, nearP, farP);
     const VP=M4.mul(P,V);
@@ -9322,7 +9325,7 @@ class Renderer{
        reflection pass looks from under the water at the pivot's mirror image). The same
        basis the sky builds below. */
     const camBasis=(pass)=>{
-      const tgt=(pass&&pass.target)||[c.tx,c.ty,c.tz];
+      const tgt=(pass&&pass.target)||[c.tx,c.ty,c.tz+this.camLift()];
       const f=[tgt[0]-curEye[0],tgt[1]-curEye[1],tgt[2]-curEye[2]];
       const fl=Math.hypot(f[0],f[1],f[2])||1; f[0]/=fl; f[1]/=fl; f[2]/=fl;
       const r=[f[1], -f[0], 0];   // f × up(0,0,1)
@@ -9539,7 +9542,7 @@ class Renderer{
          changes its height, so the sky in the sea swung about while the sea itself stood
          still. It was wrong for the whole life of the reflection pass; moving the pivot is
          just the first thing that made it obvious. */
-      const tgt=(pass&&pass.target)||[c.tx,c.ty,c.tz];
+      const tgt=(pass&&pass.target)||[c.tx,c.ty,c.tz+this.camLift()];
       const f=[tgt[0]-eye[0],tgt[1]-eye[1],tgt[2]-eye[2]];
       const fl=Math.hypot(f[0],f[1],f[2])||1; f[0]/=fl; f[1]/=fl; f[2]/=fl;
       const r=[f[1]*1-f[2]*0, f[2]*0-f[0]*1, 0];   // f × up(0,0,1)

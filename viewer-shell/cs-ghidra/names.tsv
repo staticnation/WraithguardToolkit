@@ -9775,3 +9775,61 @@ program	address	old_name	new_name	plate	params_renamed	status
 /CS-Ghidra/TES Construction Set.exe	0x00401b77	thunk_Actor_clearOrProcessItems	thunk_Inventory_clearOrProcessItems			renamed_ida
 /CS-Ghidra/TES Construction Set.exe	0x00401fff	thunk_DialogueInfo_getID	thunk_Dialogue_getID			renamed_ida
 /CS-Ghidra/TES Construction Set.exe	0x004d3590	isBiped_004d3590	importRepairItemFromTSV			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004014bf	Skill_dtor_2	thunk_Skill_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x00404237	Class_dtor	thunk_Class_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x0060efa0	NiMaterialColorController_GetRTTI	NiMorphData_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x00613180	NiFloatController_GetRTTI	NiMaterialColorController_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005b32e0	NiNode_GetRTTI	NiObjectNET_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005be770	NiLines_GetRTTI	NiClusterAccumulator_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005c0960	NiPalette_GetRTTI	NiSkinData_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005c7330	NiRTTI_GetRTTI	NiBSPNode_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005ceb20	NiStringExtraData_GetRTTI	NiRotatingParticles_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005b90d0	NiNode_GetRTTI_005b90d0	NiNode_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005c4df0	NiPalette_GetRTTI_005c4df0	NiPalette_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005cbb20	NiLines_GetRTTI_005cbb20	NiLines_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x005d2d30	NiStringExtraData_GetRTTI_005d2d30	NiStringExtraData_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x0061f930	NiFloatController_GetRTTI_0061f930	NiFloatController_GetRTTI			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x00443170	readRegistrySettingsAndGetProcAddress	initMultipleMonitorStubs			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004433b0	validateDisplayMode	monitorFromRectStub			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x00443500	loadDisplaySettingsFromSystem	getMonitorInfoStub			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004d6430	Cell_dtor	Class_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004d72d0	Cell_dtor_2	Skill_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004f9b90	Cell_dtor_3	GameSetting_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004e4670	Cell_dtor_004e4670	Faction_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004ee510	Cell_dtor_004ee510	DialogueInfo_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004e1a80	strstreambuf_dtor	Alchemy_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004f2a60	_Locimp_dtor	Dialogue_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004ceeb0	PhysicalObject_dtor	Lockpick_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004d19a0	PhysicalObject_dtor_004d19a0	Probe_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x004d3010	PhysicalObject_dtor_004d3010	RepairTool_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x00610c50	NiParticleModifier_dtor	NiLightColorController_dtor			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x006a3410	global_soulGemData	data_itemListSoulgems_0_item			renamed_bytes
+/CS-Ghidra/TES Construction Set.exe	0x006a33f8	PTR_s_Misc_SoulGem_Petty_006a33f8	data_itemListSoulgems			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x006777ab	bink_process_frame	jpeg_start_decompress			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067dbb3	bink_div_shift	jpeg_div_round_up			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067dbc3	bink_mul_shift	jpeg_round_up			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067ec48	bink_check_fast_path	jpeg_use_merged_upsample			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067ecb9	bink_setup_frame_params	jpeg_calc_output_dimensions			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067eea8	bink_init_quant_tables	jpeg_prepare_range_limit_table			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067ef17	bink_decode_frame	jpeg_master_selection			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067f0c4	bink_close_decoder	jpeg_prepare_for_output_pass			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067f1f1	bink_free_decoder	jpeg_finish_output_pass			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0067f212	bink_init_decoder	jpeg_init_master_decompress			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00689bef	bink_init_plane_decode	jpeg_init_d_main_controller			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068a82e	bink_init_block_decode	jpeg_init_d_coef_controller			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068be0d	bink_select_idct_method	jpeg_idct_start_pass			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068bfc4	bink_init_idct_context	jpeg_init_inverse_dct			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068c25f	bink_init_output_buffer	jpeg_init_d_post_controller			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068ceaa	bink_init_video_decode	jpeg_init_color_deconverter			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068d4a3	bink_init_fast_path_decode	jpeg_init_merged_upsampler			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068e418	bink_init_alpha_decode	jpeg_init_2pass_quantizer			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x0068eeaa	bink_init_audio_decode	jpeg_init_1pass_quantizer			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00690a38	bink_idct_4x4_highprec	jpeg_idct_4x4			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00690d4d	bink_idct_2x4_simple	jpeg_idct_2x2			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00690f0b	bink_idct_dc_only	jpeg_idct_1x1			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00690f48	bink_idct_8x8_dispatch	jpeg_idct_islow			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00691fb5	bink_idct_8x8_scalar	jpeg_idct_islow_c			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00692417	bink_idct_8x8_mmx	jpeg_idct_islow_mmx			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00690f94	bink_idct_4x8_dispatch	jpeg_idct_ifast			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00692acf	bink_idct_4x8_scalar	jpeg_idct_ifast_c			renamed_bytes
+/CS-Ghidra/Morrowind.Original.exe	0x00692e2a	bink_idct_4x8_mmx	jpeg_idct_ifast_mmx			renamed_bytes

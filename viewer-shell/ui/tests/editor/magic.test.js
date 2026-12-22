@@ -21,6 +21,7 @@ module.exports = async (t) => {
     $: () => null, escHtml: s => String(s), schedulePreview() {}, toast() {},
     App: { _scene: { origin: [0, 0], cells }, R: { _uvSecs: 5, groundZ: () => 0, cam: { tx: 0, ty: -9000, tz: 116, dist: 0, el: 0, az: 0 }, pickables: [] } },
     WgSound: { place: { on: false } },
+    WALK: { step: 34, radius: 29, eye: 116 },   // 06_gl.js's, for the walk's rays (a summon's place)
     Engine: { async bytes() { throw new Error('none'); }, async call() { return {}; } },
   };
   vm.createContext(ctx);
@@ -72,6 +73,41 @@ module.exports = async (t) => {
   spell('sanct_more', 0, [42, -1, 1, 0, 10, 10, 10]); rolls = [0]; cast('sanct_more', B); rolls = [0]; cast('sanct_more', B);
   t.ok(M.sanctuary(B) === 10 && B._mg.filter(x => x.e === 42).length === 1, 'recast: one instance, 10 not 20');
 
+  // ---- a recast ends the caster's earlier copy, all of it, before resistance (r58_open.md 4).
+  {
+    const E = { key: 'e1', id: 'e', t: tb, dots: [], _mg: [], max: [100, 100, 100], hp: 100, mp: 100, fp: 100 };
+    spell('burn', 0, [14, -1, 1, 0, 10, 5, 5], [40, -1, 1, 0, 10, 20, 20]);
+    cast('burn', E); cast('burn', E);
+    t.ok(E.dots.length === 1 && M.chameleon(E) === 20, 'two casts of one fire spell burn once: ' + E.dots.length);
+    const was = C.resistRoll; C.resistRoll = () => 100; cast('burn', E); C.resistRoll = was;
+    t.ok(E.dots.length === 0, 'a recast resisted whole still ends the old one: ' + E.dots.length);
+    C.effects(S, B, E, S.spellDefs.get('burn').effects, 'burn'); cast('burn', E);
+    t.ok(E.dots.length === 2, 'another caster\'s copy stays: ' + E.dots.length);
+    E.dots = [];
+    const n = C.newCast(); C.effects(S, A, E, S.spellDefs.get('burn').effects, 'burn', 'burn', n); C.effects(S, A, E, S.spellDefs.get('burn').effects, 'burn', 'burn', n);
+    t.ok(E.dots.length === 2, 'the parts of one cast are one spell in force: ' + E.dots.length);
+  }
+
+  // ---- Spell Absorption and Reflect (r58_open.md 3): each effect rolls; absorption pays the spell's cost.
+  {
+    const E = { key: 'e2', id: 'e2', t: tb, dots: [], _mg: [], max: [100, 100, 100], hp: 100, mp: 10, fp: 100, fight: { shields: [[67, 50, false]] } };
+    spell('zap', 0, [23, -1, 1, 0, 0, 7, 7], [23, -1, 1, 0, 0, 7, 7]);
+    let n = 0; const was = C.r100; C.r100 = () => (n++ ? 51 : 50);
+    cast('zap', E);
+    t.ok(E.mp === 15 && E.hp === 93, 'one of two absorbed, 5 magicka back: ' + [E.mp, E.hp]);
+    E.fight.shields = [[68, 100, false]]; C.r100 = () => 0; A.hp = 100; E.hp = 100;
+    cast('zap', E);
+    t.ok(E.hp === 100 && A.hp === 86, 'reflected onto the caster: ' + [E.hp, A.hp]);
+    A.hp = 100; E.fight.shields = [];
+    spell('mirror', 0, [68, -1, 0, 0, 5, 100, 100]); C.effects(S, E, E, S.spellDefs.get('mirror').effects, 'mirror');
+    t.ok(C.wards(S, E).length === 1, 'a Reflect in force is a ward');
+    for (let i = 0; i < 6; i++) C.dotsFrame(S, E, 1);
+    t.ok(!C.wards(S, E).length && E.hp === 100, 'and ends with its time');
+    C.r100 = was;
+    spell('calm', 0, [49, -1, 1, 0, 10, 50, 50]); C.effects(S, A, P, S.spellDefs.get('calm').effects, 'calm');
+    t.ok(!M.has(P, 49), 'no Calm on the player');
+  }
+
   // ---- Paralyze: Resist Paralysis as a chance; landed, the actor does nothing; Cure Paralyzation ends it.
   spell('para', 0, [45, -1, 1, 0, 10, 0, 0]);
   rolls = [0]; cast('para', R);
@@ -108,6 +144,35 @@ module.exports = async (t) => {
   cast('cmd5', R); t.ok(R.ai.kind === 'follow' && R.ai.who === ta, 'Command 5: the rat follows the mage');
   cast('cmd5', B); t.ok(!M.has(B, 118), 'Command Creature on an NPC: nothing');
   M.frame(S, 5); t.ok(R.ai.kind === 'wander', 'at the end its own package again');
+
+  // ---- Bound armor in place of what fills its slot, rated as any piece: its own, a heavy one's by the skill; and off again.
+  {
+    const a = S.readScene({ item_defs: [['bound_cuirass', 0, 1, -1, 80, 0], ['bound_boots', 30, 5, 3, 60, 0]], item_rules: [[30, 0.0065]] });
+    for (const [id, d] of Object.entries(a.armorDefs)) S.armorDefs.set(id, d);
+    M.ids.set(127, ['bound_cuirass']); M.ids.set(129, ['bound_boots']); S.armorRules = a.armorRules;
+    const f = A.fight, was = [f.armor, f.gear, f.skills];
+    f.skills = new Array(27).fill(0); f.skills[17] = 20; f.skills[3] = 15;
+    f.armor = [{ slot: 1, rating: 10, health: 50, cond: 50 }]; f.gear = { ...f.gear, ar: 0 }; C.rateGear(S, A);
+    const bare = 400 * 0.0065, before = f.gear.ar;
+    t.ok(Math.abs(before - (3 + 0.7 * bare)) < 1e-9, 'worn and bare: ' + before);
+    spell('bcui', 0, [127, -1, 0, 0, 3, 1, 1]); spell('bboot', 0, [129, -1, 0, 0, 3, 1, 1]); cast('bcui', A); cast('bboot', A);
+    t.ok(Math.abs(f.gear.ar - (24 + 3 + 0.6 * bare)) < 1e-9 && f.armor.length === 2, 'the bound ones: ' + f.gear.ar);
+    M.frame(S, 4);
+    t.ok(f.gear.ar === before && f.armor.length === 1 && f.armor[0].rating === 10 && !A.items.has('bound_cuirass'), 'its own back: ' + f.gear.ar);
+    [f.armor, f.gear, f.skills] = was; M.ids.delete(127); M.ids.delete(129);
+  }
+
+  // ---- where a summon appears (r58_open.md 2): 132.6 ahead, else left, right, behind, else on the caster; on the ground.
+  {
+    const G = ctx.App.R.groundZ, was = [ctx.WgWalk.aiBlocked, ctx.WgWalk.aiFloor], at = S.posOf(A.t), turn = S.rotOf;
+    S.rotOf = () => [0, 0, 0]; ctx.WgWalk.aiFloor = () => at[2] - 5; ctx.App.R.groundZ = () => at[2] - 5;
+    const spot = (blocked) => { let n = 0; ctx.WgWalk.aiBlocked = () => n++ < blocked; return M.placeBy(S, A.t).map((v, i) => Math.round((v - at[i]) * 10) / 10).join(); };
+    const got = [0, 1, 2, 3, 4].map(spot);
+    t.ok(got.join(' ') === '0,132.6,-5 -132.6,0,-5 132.6,0,-5 0,-132.6,-5 0,0,0', 'front, left, right, behind, the caster: ' + got.join(' '));
+    ctx.WgWalk.aiBlocked = () => false; ctx.App.R.groundZ = () => at[2] - 1000; ctx.WgWalk.aiFloor = () => at[2] - 1000;
+    t.ok(M.placeBy(S, A.t).join() === at.join(), 'a drop on every side: on the caster');
+    S.rotOf = turn; ctx.App.R.groundZ = G; [ctx.WgWalk.aiBlocked, ctx.WgWalk.aiFloor] = was;
+  }
 
   // ---- a Summon: the GMST's creature placed by the caster, following it once read; gone at the end.
   spell('scamp', 0, [102, -1, 0, 0, 4, 1, 1]);
@@ -199,9 +264,13 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   S.locks.set('d1', 30);
   M.lockOpen(S, door, 12, 20); t.ok(S.locks.get('d1') === 30, 'Lock 20 on a level 30: never lowered');
   M.lockOpen(S, door, 13, 20); t.ok(S.locks.get('d1') === 30, 'Open 20 on 30: too weak');
-  M.lockOpen(S, door, 13, 30); t.ok(S.locks.get('d1') === 0, 'Open 30 on 30: at most the magnitude, unlocked');
+  M.lockOpen(S, door, 13, 30); t.ok(S.locks.get('d1') === -30 && !S.lockState(door).locked && S.lockState(door).level === 30, 'Open 30 on 30: at most the magnitude, unlocked, the level kept');
   M.lockOpen(S, door, 12, 10); t.ok(S.locks.get('d1') === 10, 'Lock 10 on an unlocked object: locked at 10');
   S.locks.delete('d1');
+  const chest = { key: 'c9', id: 'chest', _ref: { lock: { level: 40, locked: true, key: '', trap: '' } } };
+  t.ok(S.lockState(chest).locked && /too weak/.test(M.lockOpen(S, chest, 13, 20)), 'a plugin\'s lock: Open takes it');
+  M.lockOpen(S, chest, 13, 40); t.ok(!S.lockState(chest).locked && S.lockState(chest).level === 40, 'and opens it');
+  S.locks.delete('c9');
 
   // ---- the player's body (r45_magic.md 5): the fall rule, the air, Slow Fall, the player's effects.
   Object.assign(W.st, { acrobatics: 0, fatigue: 100, jump: 0, slowFall: 0, levitate: 0, levOn: false });

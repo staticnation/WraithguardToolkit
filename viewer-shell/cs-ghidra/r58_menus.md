@@ -67,7 +67,9 @@ Uses that surprise: the encumbrance, disposition and time-passing bars are `colo
   left kerning, width, right kerning. A block of `n` lines is `n` line heights plus the font's overhang (the largest
   `line height - ascent + height`, less the line height). Bytes above 127 go through a table first.
 - Glyph color is the label's, multiplied in. Wrapping breaks at the last space that fits.
-- In the stock fonts nothing above 127 has a picture.
+- That table (0x775a3c + byte) turns Windows-1252 into the DOS page 437, which is how the glyphs are numbered: é is 130.
+  A letter with no glyph falls back to its plain form (À to A).
+- The stock fonts carry the 437 page's western accented letters and little else above 127.
 
 ## 2. `[MenuStates]` (`ui_saveMenuPosition` 0x596fa0, `ui_loadMenuPosition` 0x5972c0; arithmetic read in assembly)
 
@@ -147,7 +149,13 @@ Sizes "W x H" are what the builder sets before the saved place replaces it.
 | Level-up | 0x5d90a0 | 400 | picture 384 x 192 (`Textures\levelup\<class>`), `sLevelUpMenu1` and the level, the `[Level Up]` text (width 400, border 10), three coins 30 x 20 (`Icons\Tx_goldicon`), attributes in two columns of four 150 wide, 20 high rows each with the multiplier before it, OK at the right |
 
 - **The date line** (0x60fc40): day, month name (`sMonth...`), then `(` `sDay` days passed `)`, the hour and `sSaveMenuHelp04` or `05`
-  (a.m. or p.m.): hours above 12 lose 12, 12 takes p.m., 0 is written 12 with a.m.
+  (a.m. or p.m.): hours above 12 lose 12, 12 takes p.m., 0 is written 12 with a.m. The pieces stand as `16 Month (Day 12) 2 p.m.`.
+- **The level-up picture** (0x5dbb00, table 0x7b7b34): combat, magic and stealth increases as tenths of their total (C, M, S,
+  truncated); start Acrobat; 8 or more: Warrior, Mage, Thief (the first that holds). Then, each replacing what came before:
+  C 4 Rogue; 5 Scout if S 3, else Archer; 6 Barbarian if S 1, Crusader if S 3, else Knight; 7 Warrior. M 4 Spellsword;
+  5 Witchhunter; 6 Sorcerer if C 2, Healer if the combat *count* is 3, else Battlemage; 7 Mage. S 3 with M 3 Bard; 5 Monk if
+  the magic *count* is 3, else Pilgrim; 6 Agent if M 1, Assassin if the magic count is 3, else Acrobat; 7 Thief. Nightblade's
+  picture is in the table but no mix reaches it. The text is the INI's section `sLevelUp`, key `sLevel` + the level, else `Default`.
 - A row in a service list is `name - price sgp`; one that costs too much is in the disabled color and does nothing.
 
 ## 6. What the install holds for this
@@ -158,6 +166,7 @@ block also `_middle`; 4, 2, 4 and 2 px thick), `menu_scroll_up / down / left / r
 
 ## 7. Not read
 
-The figure's and the race menu's camera (`ui_updateCharacterImage` 0x5cd2a0, `ui_MenuRaceSex_setupScenegraph` 0x60aeb0,
+The body parts of one head share an origin: upright, the face toward -Y (measured on a stock head and hair), so Play draws the
+two meshes together. Not read: the figure's and the race menu's camera (`ui_updateCharacterImage` 0x5cd2a0, `ui_MenuRaceSex_setupScenegraph` 0x60aeb0,
 `_renderHead` 0x60c730); which pictures the frame and scroll NIFs name (taken from the texture names, M); the code page
 table for bytes above 127; the tile background choice.

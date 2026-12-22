@@ -9,7 +9,7 @@
    - the game's key map (the 34 actions, their default scan codes, the registry's packed form),
      for the walking body (`R.playKeys`);
    - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/r50_ui.md 6);
-   - doors: a pure plan for a teleport door and the cell change through it; their names and sounds;
+   - doors: a pure plan for a teleport door and the cell change through it; locks, keys, traps and sounds;
    - message boxes and the cell's name, timed as the game times them (r52_misc.md 11);
    - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
      way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
@@ -169,7 +169,7 @@ const WgPlay={
     }catch(_){}
   },
   /** A game setting's word (the load order's), else the game's English. */
-  WORDS:{sTo:'to'},
+  WORDS:{sTo:'to', sLockLevel:'Lock Level', sUnlocked:'Unlocked', sTrapped:'Trapped', sKeyUsed:'used to open lock'},
   word(k){ return (this._words && this._words[k]) || this.WORDS[k]; },
   /** What stands under the crosshair within reach of the head: the Preview's pick, or null. */
   target(){
@@ -179,16 +179,30 @@ const WgPlay={
   },
   /** Where a teleport door leads, as the Preview's cell picker names it (18_cellpreview.js `doorTarget`). */
   leads(door){ return door && typeof doorTarget==='function'? doorTarget(door) : null; },
-  isLocked(obj){ if(typeof WgPlayFight==='object') WgPlayFight.peek(obj);   // a placed reference's own lock
-    return typeof WgScripts==='object' && WgScripts.locks && (WgScripts.locks.get(obj.refKey)||0)>0; },
-  /** The tooltip's lines for what is aimed at, or null: a door's name and where a load door leads; an actor's name. */
+  /** The aimed thing's lock now (73_wg_scripts.js `lockState`: the plugins' and what scripts did). */
+  lockOf(obj){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    return S && S.lockState && obj? S.lockState({key:obj.refKey, _ref:{lock:obj.lock}}) : {locked:false, level:0, data:false};
+  },
+  isLocked(obj){ if(typeof WgPlayFight==='object') WgPlayFight.peek(obj);   // the reference's own fields, asked ahead
+    return this.lockOf(obj).locked; },
+  /** Whether the reference's trap is still set. */
+  isTrapped(obj){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null;   // 95_wg_play_fight.js takes traps off
+    return !!(obj && obj.lock && obj.lock.trap && !(F && F._noTrap && F._noTrap.has(obj.refKey)));
+  },
+  /** The tooltip's lines for what is aimed at, or null: a door's name, where a load door leads, its lock and trap
+   *  (r52_misc.md 9, the rows' order M); an actor's name. */
   tipFor(hit){
     const o=hit && hit.obj, to=o && this.leads(o.door);
     // An item or container's (95_wg_play_menus.js), else an actor's name (95_wg_play_talk.js).
     if(!to && !(o && o.doorDef)) return o && ((typeof WgMenus==='object' && WgMenus.tipFor(o)) || (typeof WgTalk==='object'? WgTalk.tipFor(o) : null));
     const name=(o.doorDef && o.doorDef.name) || '', lines=name? [name] : [];
     if(to){ if(name) lines.push(this.word('sTo')); lines.push(to.label||to.name); }
-    if(this.isLocked(o)) lines.push('Locked');
+    const st=this.lockOf(o);
+    if(st.locked) lines.push(this.word('sLockLevel')+': '+st.level);
+    else if(st.level>0) lines.push(this.word('sUnlocked'));
+    if(this.isTrapped(o)) lines.push(this.word('sTrapped'));
     return lines.length? lines : null;
   },
   /** A sound record of the load order, at the player, through the Preview's sound. */
@@ -640,6 +654,8 @@ const WgPlay={
     // What the save's player knows (its race's and birthsign's are among them), and the charges left.
     if(c.spells && c.spells.length) A.spells=new Set(c.spells.map(x=>String(x).toLowerCase()));
     A._charge=new Map((c.charges||[]).map(([id, n])=>[String(id).toLowerCase(), +n||0]));
+    A._stolen=new Map(); if(typeof WgPlayFight==='object') for(const [id, faction, owner] of c.stolen||[]) WgPlayFight.markStolen(A, id, (faction? 'f:' : 'n:')+String(owner).toLowerCase());
+    A._numbersHold=true;   // its attributes and skills are what they were with this worn (95_wg_play_fight.js `constants`)
     return A;
   },
   /** Where a save's player stands, as the start form's fields: an interior by its name, an exterior as the grid cell under the
@@ -712,13 +728,22 @@ const WgPlay={
   /** The game's camera (`updateCameraMode` 0x542570, cs-ghidra/r52_followups.md 6): the third person stands 180 units
    *  behind the pivot, with no wheel zoom (the walking camera ignores the wheel); FOV 75 degrees, across (r5.md 3). What
    *  is in the way (0x5434f0) scales the offset by the hit's fraction of it, at least 0.1, then pulls it 3 units toward
-   *  the pivot. The game's pivot is the player's position plus race height x 124; the Preview's is its eye (116). */
-  CAM:{dist:180, minFrac:0.1, pull:3, fov:75},
+   *  the pivot. The pivot is the player's position plus race height x 124 (`lift`: that over the walking body's eye). */
+  CAM:{dist:180, minFrac:0.1, pull:3, fov:75, height:124, eye:116},
+  /** How far above the walking eye the third person's pivot stands, for the player's race and sex (RACE's height;
+   *  1 while the records are not read). */
+  lift(){
+    const S=typeof WgScripts==='object'? WgScripts : null, A=S && S.actors && S.actors.get('player');
+    const r=A && typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('races', A.race) : null;
+    const h=r && r.h? +r.h[A.sex==='f'? 1 : 0] : 0;
+    return (h>0? h : 1)*this.CAM.height-this.CAM.eye;
+  },
   /** First or third person. The pivot is the head and the camera stands `d` behind it in the third. */
   third(on, d){
     const R=App.R; if(!R) return;
     d=d||this.CAM.dist;
     const was=R.thirdDist>0;
+    if(on && typeof WgMenus==='object' && WgMenus.load) WgMenus.load();   // the race's height, for the pivot
     if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camLoop(); }
     // Back to the head: the pivot, not where the camera stood behind it.
     else if(!on && was){ const c=R.cam, e=[c.tx, c.ty, c.tz], ce=Math.cos(c.el); R.thirdDist=0; c.dist=1;
@@ -761,7 +786,9 @@ const WgPlay={
       const R=App.R;
       if(!this.on || !R || !R.cam || !(R.thirdDist>0)) return;
       const c=R.cam, ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)];
-      const d=this.cameraDist([c.tx, c.ty, c.tz], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
+      const up=this.lift();
+      if(R.thirdLift!==up){ R.thirdLift=up; R.dirty=true; }
+      const d=this.cameraDist([c.tx, c.ty, c.tz+up], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
       if(Math.abs(c.dist-d)>1e-3){ c.dist=d; R.dirty=true; }
       this._camRaf=requestAnimationFrame(frame);
     };
@@ -1034,8 +1061,8 @@ const WgPlay={
   /** The Fidelity card: what Play does not do as the game does. Hidden until opened. */
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
-    'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. A load door plays its open sound; swinging doors do not swing.',
+    'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; swinging doors do not swing.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',

@@ -348,6 +348,11 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   (`ltex_for_with(.., true)`), which Morrowind.exe never does; only a viewer switch used it, and that is gone too. An
   index its plugin has no LTEX for draws the default land texture, always; `ltex_misses` still lists those lands.
   Evidence: Wraithguard's `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-22). Test: `tests/ltex.rs`, updated.
+- `patches/0043-cellref-lock.patch`: `CellRef::lock` (`RefLock`: the lock level `FLTV`, the key `KNAM` and the trap
+  `TNAM`, as the plugin wrote them; none when a reference has none of the three), so Play mode's doors and containers
+  carry their lock in the cell data. Evidence: `loadReference` 0x4de380 (Wraithguard `cs-ghidra/r52_misc.md` 9). Test:
+  `ui/tests/editor/play_fight.test.js` and `magic.test.js` on the fields. Static approved Gardenfell changes made as
+  patches (2026-12-22).
 
 ## File hashes (SHA-256)
 
@@ -560,7 +565,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE
-41ebebf0630b20593ad48b0476f3b5add5843d9d45009f0a6dfc5975b84cf21d  ./crates/gardenfell-tes3/src/esp.rs
+05e442aa3b087ab814398c96f249ba82df0595446142a5f4c10699aa28ffdeb9  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
 1f5feb98e04376458cc3f60e9928367d5bc0aba942ea945aeeb16cc5d3a6f66f  ./crates/gardenfell-tes3/src/land.rs

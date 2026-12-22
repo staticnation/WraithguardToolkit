@@ -18,7 +18,7 @@ module.exports = async (t) => {
       {id:'PrisonMarker', key:'pm', pos:[400,0,0], rot:[0,0,0], scale:1, door:{cell:'Seyda Neen, Prison', pos:[1,2,3], rot:[0,0,0]}}]}]},
     R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}, fly:{keys:{W:true}}}};`);
   w.eval(src('73_wg_scripts.js'));
-  w.eval(src('95_wg_play_talk.js'));
+  w.eval(src('95_wg_play_look.js')); w.eval(src('95_wg_play_talk.js'));
   const S = w.WgScripts, T = w.WgTalk, J = JSON.stringify;
   clearInterval(T._tick);
   S.drawState = () => {}; S.drawLog = () => {};

@@ -246,39 +246,37 @@ module.exports = async (t) => {
   t.ok(F.owned(P, { faction: 'Guild', rank: 2 }) === 'faction' && F.owned(P, { faction: 'guild', rank: 1 }) === '' && F.owned(P, { faction: 'other' }) === 'faction', 'a faction\'s: joined and of the rank');
   S.state.globals.set('rented', { v: 1, kind: 's' });
   t.ok(F.owned(P, { owner: 'fargoth', ownerGlobal: 'rented' }) === '', 'the owner\'s global set: free to take');
-  F._ref.set('d1', { lock: 30, key: 'door key', keyFound: true, trap: 'spark' });
-  F._ref.set('d2', { lock: 0 }); F._ref.set('d3', { keyFound: true });
-  F.seed('d1'); F.seed('d2'); F.seed('d3');
-  t.ok(S.locks.get('d1') === 30 && S.locks.get('d2') === 0 && S.locks.get('d3') === 1 && F._noPick.has('d3'), 'a record\'s lock, its size, a key-only lock');
-
+  const lk = (lock) => Object.assign({ level: 0, locked: false, key: '', trap: '' }, lock);
+  const lockOf = o => S.lockState(F.lockRef(o));
   // ---- the door's order: rattles while locked; the key unlocks and disarms; else the trap fires.
   const sounds = []; S.sound = id => { sounds.push(id); };
-  const door = { id: 'a door', refKey: 'd1', door: {} };
+  const door = { id: 'a door', refKey: 'd1', door: {}, lock: lk({ level: 30, locked: true, key: 'Door Key', trap: 'spark' }) };
   t.ok(F.blocked(S, P, door, 'd1') === true && sounds.pop() === 'LockedDoor', 'locked, no key');
   P.items.set('door key', 1);
-  t.ok(F.blocked(S, P, door, 'd1') === false && S.locks.get('d1') === 0 && sounds.pop() === 'Disarm Trap' && !F.trapOf('d1'), 'the key unlocks and the trap goes');
+  t.ok(F.blocked(S, P, door, 'd1') === false && !lockOf(door).locked && lockOf(door).level === 30 && sounds.pop() === 'Disarm Trap' && !F.trapOf(door), 'the key unlocks and the trap goes');
   F._noTrap.clear(); P.items.delete('door key');
-  t.ok(F.blocked(S, P, door, 'd1') === true && sounds.pop() === 'Open Lock Fail' && !F.trapOf('d1'), 'an unlocked, trapped door fires and stays shut');
+  t.ok(F.blocked(S, P, door, 'd1') === true && sounds.pop() === 'Open Lock Fail' && !F.trapOf(door), 'an unlocked, trapped door fires and stays shut');
 
   // ---- lockpick and probe (0x4eb160), a use off each; another's: trespass.
   const crimes = []; S.commitCrime = type => { crimes.push(type); return []; };
   ctx.WgMenus = { holds: () => false, D: { gmst: {} }, rec: (tb, id) => ({ pick: { t: 'LOCK', quality: 1, health: 2 }, probe: { t: 'PROB', quality: 1, health: 5 } })[id] };
   P.pcSkills[18] = 80; P.attr[3] = 50; P.attr[7] = 40; P.fp = 200;
   P.items.set('pick', 1); P.equipped.add('pick');
-  F._ref.set('c1', { lock: 5, owner: 'fargoth' });
+  F._ref.set('c1', { owner: 'fargoth' });
+  const chest = { id: 'chest', refKey: 'c1', lock: lk({ level: 5, locked: true }) };
   rolls = [0.99];
-  await F.useTool({ id: 'chest', refKey: 'c1' });
-  t.ok(S.locks.get('c1') === 5 && J(crimes) === '["Trespass"]', 'a failed pick on another\'s is trespass');
+  await F.useTool(chest);
+  t.ok(lockOf(chest).level === 5 && lockOf(chest).locked && J(crimes) === '["Trespass"]', 'a failed pick on another\'s is trespass');
   rolls = [0.0];
-  await F.useTool({ id: 'chest', refKey: 'c1' });
-  t.ok(S.locks.get('c1') === 0 && !P.items.has('pick') && !F.tool(P), 'picked, and the pick is used up');
+  await F.useTool(chest);
+  t.ok(!lockOf(chest).locked && !P.items.has('pick') && !F.tool(P), 'picked, and the pick is used up');
   P.items.set('pick', 1); P.equipped.add('pick'); P._tools = null;
-  t.ok(await F.useTool({ id: 'chest', refKey: 'c1' }) === false && P.items.get('pick') === 1 && crimes.length === 2, 'an open lock takes no pick, and no crime');
+  t.ok(await F.useTool(chest) === false && P.items.get('pick') === 1 && crimes.length === 2, 'an open lock takes no pick, and no crime');
   P.items.delete('pick'); P.equipped.delete('pick');
   P.items.set('probe', 1); P.equipped.add('probe');
-  F._ref.set('c2', { trap: 'spark' }); rolls = [0.0];
-  await F.useTool({ id: 'chest', refKey: 'c2' });
-  t.ok(!F.trapOf('c2') && crimes.length === 2, 'the probe disarms; no one\'s: no crime');
+  const trapped = { id: 'chest', refKey: 'c2', lock: lk({ trap: 'spark' }) }; rolls = [0.0];
+  await F.useTool(trapped);
+  t.ok(!F.trapOf(trapped) && crimes.length === 2, 'the probe disarms; no one\'s: no crime');
   delete ctx.WgMenus;
 
   // ---- skill gain and the level (r52_rest_level.md 4 and 5).
@@ -320,6 +318,67 @@ module.exports = async (t) => {
   t.ok(J(by) === J([[8, 0, 0.5], [8, 0, 0.25], [8, 1, 0.25], [8, 1, 1]]), 'by the second: ' + J(by));
   F.used = u0;
 
+  // ---- enchanted items: used with their own charge, struck with, thrown, recharged, worn (r60).
+  {
+    const keep = { used: F.used, spells: ctx.WgPlay.session.form.spells, items: P.items, eq: P.equipped, noise: C.noise, menus: ctx.WgMenus };
+    const uses = [], said = []; F.used = (k, a) => uses.push([k, a]); C.noise = (s, a, id) => said.push(id);
+    ctx.WgPlay.session.form.spells = '';
+    F.take(S, P, {
+      item_ench: [['ring', 'heal_en'], ['scroll', 'once_en'], ['iron longsword', 'burn_en'], ['iron arrow', 'burn_en']],
+      ench_defs: [['heal_en', 2, 50, 60], ['once_en', 0, 90, 90], ['burn_en', 1, 100, 40]],
+      ench_all: [['heal_en', 75, -1, 0, 0, 0, 10, 10, -1], ['once_en', 75, -1, 0, 0, 0, 5, 5, -1], ['burn_en', 14, -1, 1, 0, 0, 6, 6, -1]],
+      mgef_info: [[14, 2, 0x10, 5, 1]],
+    });
+    P.items = new Map([['ring', 1], ['scroll', 1], ['iron longsword', 1]]); P.equipped = new Set(['iron longsword']);
+    P.pcSkills[9] = 10; P.hp = 40; P.mp = 0; P._charge = new Map(); P.readyMagic = null; F.state(P).cast = null; P._cb.magic = false; P.spells = new Set();
+    t.ok(J(F.castables(S, P)) === J(['item:ring', 'item:scroll']), 'to hand: ' + J(F.castables(S, P)));
+    const past = () => { P._cb.cast = null; };
+    F.selectSpell(P, { kind: 'item', id: 'ring' }); F.toggleMagic();
+    t.ok(F.press() && P.hp === 50 && P._charge.get('ring') === 10 && P._cb.cast && P.mp === 0, 'cast at once, (110 - 10)% of 50 off the charge: ' + J([P.hp, P._charge.get('ring')]));
+    past(); F.press();
+    t.ok(P.hp === 50 && P._charge.get('ring') === 10 && said.includes('Spell Failure Restoration'), 'too little charge: ' + J(said));
+    t.ok(J(uses) === J([[9, 1]]), 'Enchant trained by the paid use alone: ' + J(uses));
+    past(); C.recharge(S, P, 45 / C.g('fMagicItemRechargePerSecond')); t.ok(Math.abs(P._charge.get('ring') - 55) < 1e-6, 'recharging');
+    C.recharge(S, P, 1e6); t.ok(!P._charge.has('ring') && C.chargeOf(P, 'ring', { charge: 60 }) === 60, 'full again');
+    F.pick(1); t.ok(F.press() && P.hp === 55 && !P.items.has('scroll') && !P._cb.magic && !P.readyMagic, 'a scroll: used up, nothing readied');
+    past();
+    F.gear(S, P); const hp = B.hp; B.fight.resist = null; rolls = [0.99, 0.99];
+    t.ok(C.strikeCast(S, P, B) === false && B.hp === hp, 'on strike: 100 asked of 40, nothing');
+    P.pcSkills[9] = 90; rolls = [1]; t.ok(C.strikeCast(S, P, B) && B.hp < hp && P._charge.get('iron longsword') === 20 && J(uses[1]) === '[9,3]', 'on strike with the skill: ' + J([B.hp, uses]));
+    const h2 = B.hp; P._charge = new Map(); rolls = [1]; C.shotCast(S, P, B, 'iron arrow'); t.ok(B.hp < h2 && !P._charge.size, 'an arrow brings its own charge');
+    // Worn constant effects, on with the thing and off with it.
+    ctx.WgMenus = { D: {}, rec: (tb, id) => ({ items: { belt: { ench: 'str_en' } }, ench: { str_en: { type: 3, fx: [[79, -1, 0, 0, 0, 0, 10, 10], [90, -1, -1, 0, 0, 0, 25, 25], [4, -1, -1, 0, 0, 0, 7, 7], [8, -1, -1, 0, 0, 0, 30, 30]] } }, spells: { stone: { type: 1, fx: [[93, -1, -1, 0, 0, 0, 20, 20]] } } }[tb] || {})[id] || null };
+    const str = P.attr[0]; P.spells = new Set(['stone']); P.equipped = new Set(['belt']); P.move.burdenMod = 0; F.gear(S, P);
+    t.ok(P.attr[0] === str + 10 && C.resist(P, 3) === 32 && C.resist(P, 2) === 20 && P.move.burdenMod === -30 && J(P.fight.shields) === '[[4,7,true]]', 'worn: ' + J([P.attr[0] - str, C.resist(P, 3), C.resist(P, 2), P.move.burdenMod, P.fight.shields]));
+    P.equipped = new Set(); F.gear(S, P);
+    t.ok(P.attr[0] === str && C.resist(P, 3) === 0 && P.move.burdenMod === 0, 'taken off');
+    P._numbersHold = true; P._constSig = null; P.equipped = new Set(['belt']); P._gearSig = null; F.gear(S, P);
+    t.ok(P.attr[0] === str && C.resist(P, 3) === 32, 'a save\'s numbers hold it already'); P.equipped = new Set(); F.gear(S, P); t.ok(P.attr[0] === str - 10, 'and lose it when it comes off'); P.attr[0] = str;
+    F.used = keep.used; C.noise = keep.noise; P.items = keep.items; P.equipped = keep.eq; ctx.WgPlay.session.form.spells = keep.spells; ctx.WgMenus = keep.menus; if (!keep.menus) delete ctx.WgMenus; P.spells = new Set();
+  }
+
+  // ---- stolen things: marked by kind and owner, taken to the prison's chest, forgiven.
+  {
+    const it = P.items, eq = P.equipped; P._stolen = new Map(); P.items = new Map([['cup', 2], ['gold_001', 9], ['knife', 1]]); P.equipped = new Set(['cup']);
+    t.ok(F.ownerMark(P, { owner: 'Arrille' }) === 'n:arrille' && F.ownerMark(P, { faction: 'Hlaalu', rank: 1 }) === 'f:hlaalu' && F.ownerMark(P, {}) === '', 'whose');
+    F.markStolen(P, 'Cup', 'n:arrille'); F.markStolen(P, 'cup', 'f:hlaalu'); F.markStolen(P, 'gold_001', 'n:arrille');
+    t.ok(F.stolenFrom(P, 'cup', ['f:hlaalu']) && !F.stolenFrom(P, 'cup', ['n:other']) && !F.stolenFrom(P, 'gold_001') && !F.stolenFrom(P, 'knife'), 'gold is never marked');
+    t.ok(F.confiscate(P) === 1 && !P.items.has('cup') && !P.equipped.has('cup') && P.items.get('knife') === 1 && P._confiscated.get('cup') === 2, 'taken away');
+    const chest = { id: 'Stolen_Goods', key: 'sg' }; F.goodsChest(S, P, { id: 'chest', key: 'x' }); t.ok(!S.locks.has('x'), 'no other chest'); F.goodsChest(S, P, chest);
+    t.ok(S.locks.get('sg') === 50 && !P._chestLock, 'the chest locked at 50'); S.locks.delete('sg');
+    F.forgive(P, 'n:arrille'); t.ok(!F.stolenFrom(P, 'cup', ['n:arrille']) && !!F.stolenFrom(P, 'cup'), 'forgiven by the one alone');
+    P.items = it; P.equipped = eq; P._stolen = new Map(); P._confiscated = null;
+  }
+
+  // ---- a scripted container's lock and trap stand when its script activates it.
+  {
+    const noises = [], snd = F.sound; F.sound = (id) => noises.push(id);
+    const lk = { locked: true, level: 20 }, M0 = ctx.WgMenus; ctx.WgMenus = Object.assign({}, M0, { kindAt: () => 'container' });
+    t.ok(F.scriptedLock({ id: 'crate', key: 'sc1', lock: lk }) === true && noises[0] === 'LockedChest', 'locked: ' + J(noises));
+    S.locks.set('sc1', 0); t.ok(F.scriptedLock({ id: 'crate', key: 'sc1', lock: lk }) === false, 'open');
+    F.sound = snd; S.locks.delete('sc1'); if (M0) ctx.WgMenus = M0; else delete ctx.WgMenus;
+  }
+
   // ---- death.
   P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);
   t.ok(P.dead && died === 1 && F.stuck(), 'dead: the panel, and the body stands still');
@@ -334,4 +393,11 @@ module.exports = async (t) => {
   t.ok(d.querySelector('#wgPlayDead #plAgain') && d.querySelector('#wgPlayDead #plLoad'), 'the death panel: reload from the start, or a save');
   w.WgPlayFight.spawned({}, null);
   t.ok(!d.querySelector('#wgPlayDead'), 'a new character: the panel goes');
+
+  // ---- the level-up picture: tenths of the specializations' increases, a later match in place of an earlier one
+  {
+    const { w: v } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_fight.js'], html: '' }), pic = (...n) => v.WgPlayFight.levelPicture({ specCount: n });
+    const got = [pic(9, 1, 0), pic(5, 3, 2), pic(5, 2, 3), pic(3, 6, 1), pic(6, 12, 2), pic(3, 3, 3), pic(3, 1, 6), pic(0, 0, 0)].join();
+    t.ok(got === 'warrior,archer,scout,healer,battlemage,bard,agent,acrobat', 'the picture for each mix: ' + got);
+  }
 };

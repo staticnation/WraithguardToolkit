@@ -5,7 +5,7 @@ const { page } = require('./harness');
 
 module.exports = async (t) => {
   const J = JSON.stringify;
-  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js', 'src/95_wg_play.js'], html: '<div id="brand"><i>Cell Preview</i></div><button id="btnEditor"></button><div id="vpwrap"><canvas id="cv" tabindex="0"></canvas></div>',
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js', 'src/95_wg_play.js'], html: '<div id="brand"><i>Cell Preview</i></div><button id="btnEditor"></button><div id="vpwrap"><canvas id="cv" tabindex="0"></canvas></div>',
     engine: (c) => (c === 'play_data' ? '{"items":{},"spells":{},"effects":{},"races":{},"classes":{},"signs":{},"factions":{},"skills":{},"heads":{},"player":{},"gmst":{},"ench":{},"effectNames":[]}' : {}) });
   const cv = d.getElementById('cv');
   cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800, right: 1000, bottom: 800 });

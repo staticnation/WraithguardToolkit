@@ -236,6 +236,11 @@ pub struct NpcTables {
     /// ENCH: a constant-effect enchantment's (ENDT type 3) every effect whole, as `SpellDef::effects` has them; an
     /// enchantment of any other type has none. By lowercased id.
     pub enchant_fx: HashMap<String, Vec<[i32; 8]>>,
+    /// ENCH that cast (ENDT type 0 once, 1 on strike, 2 when used): type, cost, charge and every effect whole; a
+    /// constant-effect one has `None` (`enchant_fx`), so a later plugin's takes the earlier one's place. By lowercased id.
+    pub castable: HashMap<String, Option<CastDef>>,
+    /// BOOK: a scroll's enchantment (ENAM), empty for a plain book, by lowercased id.
+    pub scrolls: HashMap<String, String>,
     /// The base animation and skeleton files (`settings.cfg`'s `[Models]`); the defaults until
     /// the setup's are read (`Models::read`). Not a record: `merge` leaves it.
     pub models: crate::models::Models,
@@ -270,6 +275,15 @@ pub struct SpellDef {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PotionDef {
     pub value: i32,
+    pub effects: Vec<[i32; 8]>,
+}
+
+/// ENCH: ENDT's type (0 cast once, 1 on strike, 2 when used), cost and charge, and its effects as `SpellDef::effects`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CastDef {
+    pub kind: i32,
+    pub cost: i32,
+    pub charge: i32,
     pub effects: Vec<[i32; 8]>,
 }
 
@@ -308,6 +322,10 @@ impl NpcTables {
                 b"ENCH" => {
                     self.enchants.remove(&k);
                     self.enchant_fx.remove(&k);
+                    self.castable.remove(&k);
+                }
+                b"BOOK" => {
+                    self.scrolls.remove(&k);
                 }
                 b"ALCH" => {
                     self.potions.remove(&k);
@@ -336,7 +354,14 @@ impl NpcTables {
         self.spells.extend(raw.tables.spells);
         self.potions.extend(raw.tables.potions);
         self.enchant_fx.extend(raw.tables.enchant_fx);
+        self.castable.extend(raw.tables.castable);
+        self.scrolls.extend(raw.tables.scrolls);
     }
+}
+
+/// The i32 at `at`, 0 past the end.
+fn i32_or(d: &[u8], at: usize) -> i32 {
+    d.get(at..at + 4).map_or(0, |b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]))
 }
 
 fn f32le(d: &[u8], at: usize) -> f32 {
@@ -348,7 +373,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH" | b"BOOK")
 }
 
 /// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
@@ -410,6 +435,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut spell = SpellDef::default();
     // ENCH: whether it is a constant-effect one (ENDT type 3).
     let mut constant = false;
+    // ENCH: its type, cost and charge.
+    let mut endt = [0i32; 3];
     // ALCH: its value.
     let mut potion_value = 0;
     for s in Subs::new(body) {
@@ -470,10 +497,13 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                     spell.flags = i32le(s.data, 8);
                 }
             }
-            b"ENDT" if &tag == b"ENCH" && s.data.len() >= 4 => constant = i32le(s.data, 0) == 3,
+            b"ENDT" if &tag == b"ENCH" && s.data.len() >= 4 => {
+                constant = i32le(s.data, 0) == 3;
+                endt = [i32le(s.data, 0), i32_or(s.data, 4), i32_or(s.data, 8)];
+            }
             // ALCH: weight, value, auto-calculate.
             b"ALDT" if &tag == b"ALCH" && s.data.len() >= 8 => potion_value = i32le(s.data, 4),
-            b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP") => w.enchant = cstring(s.data),
+            b"ENAM" if matches!(&tag, b"ARMO" | b"CLOT" | b"WEAP" | b"BOOK") => w.enchant = cstring(s.data),
             b"ENAM" if matches!(&tag, b"SPEL" | b"ENCH" | b"ALCH") && s.data.len() >= 24 => {
                 let id = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
                 effect_count += 1;
@@ -577,7 +607,12 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             raw.tables.spells.insert(k.clone(), spell);
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
+        b"BOOK" => {
+            raw.tables.scrolls.insert(k, w.enchant);
+        }
         b"ENCH" => {
+            let cast = (!constant).then(|| CastDef { kind: endt[0], cost: endt[1], charge: endt[2], effects: spell.effects.clone() });
+            raw.tables.castable.insert(k.clone(), cast);
             raw.tables.enchant_fx.insert(k.clone(), if constant { spell.effects } else { Vec::new() });
             raw.tables.enchants.insert(k, if constant { effects } else { Vec::new() });
         }
@@ -1289,6 +1324,12 @@ mod tests {
         collect(&mut raw, *b"ENCH", &rec(&[(b"NAME", b"fire_ring\0".to_vec()), (b"ENDT", endt(3)), (b"ENAM", effect(90, -1, 30, 30)), (b"ENAM", effect(8, -1, 5, 5))]));
         assert!(raw.tables.enchants["fire_ring"] == vec![[8, -1, 5, 5]] && raw.tables.enchant_fx["fire_ring"] == vec![[90, 0, -1, 0, 0, 0, 30, 30], [8, 0, -1, 0, 0, 0, 5, 5]]);
         assert!(raw.tables.enchant_fx["cast_ench"].is_empty());
+        // One that casts is kept whole in `castable`, a constant one there as none; a scroll names its enchantment.
+        let c = raw.tables.castable["cast_ench"].as_ref().expect("a castable one");
+        assert_eq!((c.kind, c.effects.len(), c.effects[0][0]), (2, 1, 8));
+        assert!(raw.tables.castable["fire_ring"].is_none());
+        collect(&mut raw, *b"BOOK", &rec(&[(b"NAME", b"Sc_Fire\0".to_vec()), (b"ENAM", b"cast_ench\0".to_vec())]));
+        assert_eq!(raw.tables.scrolls["sc_fire"], "cast_ench");
         // A potion: ALDT's value and its effects (cs-ghidra/r40_combat.md 2.6); not an item to wear.
         let aldt = [0f32.to_le_bytes(), 35i32.to_le_bytes(), 0i32.to_le_bytes()].concat();
         collect(&mut raw, *b"ALCH", &rec(&[(b"NAME", b"P_Restore_Health_S\0".to_vec()), (b"ALDT", aldt), (b"ENAM", effect(75, -1, 10, 20))]));

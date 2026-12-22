@@ -172,6 +172,16 @@ module.exports = async (t) => {
   t.ok(J(nav) === '["walk"]' && typeof R.playKeys === 'function' && R.playRules === P, 'walking, with the game\'s keys and rules');
   t.ok(R.thirdDist > 0 && R.cam.tx === 50 && R.cam.ty === 60 && R.cam.tz === 124, 'third person about the head at the spot: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
   t.ok(R.thirdDist === 180 && R.cam.dist === 180 && typeof R.fovY === 'function', 'the game\'s 180 units behind, and its FOV');
+  // The pivot: race height x 124 over the feet, the walking eye standing 116 over them (r52_followups.md 6).
+  w.WgScripts.actors = w.WgScripts.actors || new Map();
+  const was = w.WgScripts.actors.get('player'), menus = w.WgMenus;
+  w.WgScripts.actors.set('player', { race: 'High Elf', sex: 'f' });
+  w.WgMenus = { rec: (tb, id) => (tb === 'races' && id === 'High Elf' ? { h: [1.1, 1.25] } : null) };
+  t.ok(P.lift() === 39, 'a woman of height 1.25: 155 over the feet, ' + P.lift());
+  w.WgScripts.actors.set('player', { race: 'Nobody', sex: 'm' });
+  t.ok(P.lift() === 8, 'no record: height 1');
+  if (was) w.WgScripts.actors.set('player', was); else w.WgScripts.actors.delete('player');
+  if (menus) w.WgMenus = menus; else delete w.WgMenus;
   // A jump (r52_magic.md): 3 + 10 x the load off the fatigue bar, and the body's Fatigue percent follows.
   w.WgWalk = { st: { encumbrance: 0, fatigue: 100 } };
   P.jumped(3 + 10 * 0.2);
@@ -192,7 +202,9 @@ module.exports = async (t) => {
   w.doorTarget = door => (door && door.pos ? { kind: 'int', name: door.cell, label: door.cell } : null);
   let aim = { t: 100, obj: { refKey: 'd1', door: { cell: 'Balmora, Council Club', pos: [10, 20, 30], rot: [0, 0, 0] } } };
   R.pickRay = () => aim; R._eye = () => [0, 0, 0]; R.cameraLook = () => [1, 0, 0];
-  w.WgScripts.locks = new Map();
+  w.WgScripts.locks = new Map(); w.WgScripts.sprung = new Set();
+  w.WgScripts.lockState = function (x) { const l = x._ref && x._ref.lock; if (this.locks.has(x.key)) { const v = this.locks.get(x.key); return { locked: v > 0, level: Math.abs(v), data: true }; } return l ? { locked: l.locked, level: Math.abs(l.level), data: true } : { locked: false, level: 0, data: false }; };
+  w.WgScripts.unlockRef = function (x) { this.locks.set(x.key, -this.lockState(x).level); };
   const heard = []; w.WgScripts.sound = id => heard.push(id);
   let asked = 0; w.schedulePreview = () => { asked++; w.App._scene = { origin: [0, 0], cells: [] }; };
   P.FADE = 1;
@@ -201,7 +213,7 @@ module.exports = async (t) => {
   t.ok(P.target() === aim && J(P.tipFor(P.target())) === '["Balmora, Council Club"]', 'the door under the crosshair and where it leads');
   aim.t = 1000; t.ok(P.target() === null && !P.activate(), 'out of reach'); aim.t = 100;
   w.WgScripts.locks.set('d1', 50);
-  t.ok(!P.activate() && asked === 0 && J(P.tipFor(aim)).includes('Locked'), 'a locked door does not open');
+  t.ok(!P.activate() && asked === 0 && J(P.tipFor(aim)).includes('Lock Level: 50'), 'a locked door does not open');
   t.ok(J(heard) === '["LockedDoor"]', 'and rattles: ' + J(heard));
   w.WgScripts.locks.clear();
   w.WgTalk = { open: true, close() {} };
@@ -211,10 +223,10 @@ module.exports = async (t) => {
   t.ok(asked === 1 && w.App.cellSel.name === 'Balmora, Council Club', 'the other cell is asked for');
   t.ok(R.cam.tx === 10 && R.cam.ty === 20 && R.cam.tz === 30 + 116 && !P._going, 'the player stands at the door marker: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
   t.ok(d.querySelector('#wgPlayHud .load').hidden && d.querySelector('#wgPlayHud .fade').style.opacity === '0', 'the bar and the black are gone');
-  // ---- a door's name in the tooltip, and its open sound.
-  const door = { refKey: 'd2', doorDef: { name: 'Wooden Door', open: 'Door Open', close: '' }, door: null };
+  // ---- a plugin's lock and trap in the tooltip (r52_misc.md 9; activating takes them in 95_wg_play_fight.js).
+  const door = { refKey: 'd2', doorDef: { name: 'Wooden Door', open: 'Door Open', close: '' }, lock: { level: 20, locked: true, key: 'key_a', trap: 'trap_x' }, door: null };
   aim = { t: 100, obj: door };
-  t.ok(J(P.tipFor(aim)) === '["Wooden Door"]', 'the tooltip of a swinging door: ' + J(P.tipFor(aim)));
+  t.ok(J(P.tipFor(aim)) === '["Wooden Door","Lock Level: 20","Trapped"]', 'the tooltip of a locked, trapped door: ' + J(P.tipFor(aim)));
   heard.length = 0;
   P.FADE = 1; await P.goDoor({ cell: 'Balmora, Council Club', pos: [1, 2, 3] }, door.doorDef);
   t.ok(J(heard) === '["Door Open"]', 'a load door plays its open sound: ' + J(heard));

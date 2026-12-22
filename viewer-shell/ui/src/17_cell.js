@@ -93,12 +93,18 @@ const CellWire={
       if(f&1) r.still=true;
       if(f&2) r.gc=1;
       if(f&4) r.door={pos:[x[13],x[14],x[15]], rot:[x[16],x[17],x[18]], cell:x[19]};
+      // Its lock and trap (FLTV, KNAM, TNAM; flag 16: locked as the game loads it).
+      if(f&16 || x[20] || x[21] || x[22]) r.lock={level:x[20]|0, locked:!!(f&16), key:x[21]||'', trap:x[22]||''};
       if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/r41_cs.md 2, corrected)
       return r;
     });
-    // A door record's name and sounds, onto each reference of it.
+    // A door record's name and sounds, and a lock's key's name, onto each reference that has them.
     const doors=new Map((tb.doors||[]).map(([id,name,open,close])=>[id, {name, open, close}]));
-    if(doors.size) for(const r of d.refs){ const dd=doors.get(String(r.id).toLowerCase()); if(dd) r.doorDef=dd; }
+    const keys=new Map(tb.keys||[]);
+    if(doors.size || keys.size) for(const r of d.refs){
+      const dd=doors.get(String(r.id).toLowerCase()); if(dd) r.doorDef=dd;
+      if(r.lock && r.lock.key) r.lock.keyName=keys.get(r.lock.key.toLowerCase())||'';
+    }
     d.models={};
     for(const [id,mesh] of tb.models||[]) d.models[id]=mesh;
     d.lights={};
@@ -266,7 +272,7 @@ const CellData={
                             from:(r.from==null? -1 : r.from|0),
                             // Round 17y: where a door leads - {pos, rot, cell} - or absent.
                             door:r.door||null,
-                            doorDef:r.doorDef||null,
+                            lock:r.lock||null, doorDef:r.doorDef||null,
                             /* Round 18ez: a reference the game never animates - its
                                class gets no animation object, so its `.kf` is never
                                opened. Sent only when true; see `refs_json`. */

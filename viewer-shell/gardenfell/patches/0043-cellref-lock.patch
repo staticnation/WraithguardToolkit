@@ -1,0 +1,50 @@
+diff --git a/crates/gardenfell-tes3/src/esp.rs b/crates/gardenfell-tes3/src/esp.rs
+--- a/crates/gardenfell-tes3/src/esp.rs
++++ b/crates/gardenfell-tes3/src/esp.rs
+@@ -187,6 +187,30 @@ pub struct CellRef {
+     /// exterior, whose cell is wherever the position falls). Robin: a button in the object
+     /// dialogue that "loads the cell that is connected to the teleporter".
+     pub door: Option<DoorDest>,
++    /// Patch 0043: the reference's lock and trap (`FLTV`, `KNAM`, `TNAM`), or none of the three. Boxed: few references
++    /// have one.
++    pub lock: Option<Box<RefLock>>,
++}
++
++/// A reference's lock and trap as the plugin wrote them.
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct RefLock {
++    /// `FLTV`: above 0 the reference is locked at that level; 0 or less it is not, and the size is kept.
++    pub level: i32,
++    /// `KNAM`: the key's object id; a key that names a record locks the reference whatever the level.
++    pub key: String,
++    /// `TNAM`: the trap's spell id.
++    pub trap: String,
++}
++
++impl RefLock {
++    /// None when a reference has none of the three.
++    pub fn of(level: Option<i32>, key: Option<String>, trap: Option<String>) -> Option<Box<RefLock>> {
++        if level.is_none() && key.is_none() && trap.is_none() {
++            return None;
++        }
++        Some(Box::new(RefLock { level: level.unwrap_or(0), key: key.unwrap_or_default(), trap: trap.unwrap_or_default() }))
++    }
+ }
+ 
+ /// A door's destination (round 17y).
+@@ -212,6 +236,7 @@ impl Default for CellRef {
+             temporary: false,
+             plugin: -1,
+             door: None,
++            lock: None,
+         }
+     }
+ }
+@@ -241,6 +266,7 @@ impl CellRef {
+             temporary: r.temporary,
+             plugin: -1,
+             door: r.destination.map(|d| DoorDest { pos: d.translation, rot: d.rotation, cell: d.cell }),
++            lock: RefLock::of(r.lock_level, r.key, r.trap),
+         }
+     }
+ }

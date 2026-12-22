@@ -34,7 +34,7 @@
    A recast of the same spell by the same caster replaces what it had on that actor (r30.md 2); a Bound effect is
    NonRecastable (flag 0x4000): the one running stays and the recast lands nothing.
    Not modeled: the fade of an invisible or chameleon model (`alpha` gives the game's numbers, nothing draws them),
-   Levitate refused by DisableLevitation (no such switch in the Preview), bound armor's rating, and these effects the
+   Levitate refused by DisableLevitation (no such switch in the Preview), and these effects the
    game was read for but the Preview has no place for (r52_magic.md, r46_todo.md 6): Light's radius, Night Eye,
    Soultrap's gem, Corprus, Vampirism, Sun Damage. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
 'use strict';
@@ -190,13 +190,33 @@ const WgMagic={
   },
 
   /* ---- summons and bound items ---- */
-  /** A summon starts (0x4664c0): its creature placed by the caster (in front of it, 128 units: the Preview's place, the
-   *  game's was not read), taken by the scene like a PlaceAtMe; it follows the caster once its record is read (`frame`). */
+  /** Where a summon appears (`game_summonCreature` 0x4664c0, `game_placeAtActor_pickLogic` 0x45d7a0; r58_open.md 2):
+   *  132.6 units from the caster, in front, else to its left, its right, behind, the first with no wall on the way and
+   *  ground under it, set down on that ground; with none, the caster's own place. The creature's width (which lengthens
+   *  the game's rays) is not known here. */
+  PLACE:132.6,
+  placeBy(S, t){
+    const p=S.posOf(t), r=S.rotOf(t), d=this.PLACE, W=typeof WgWalk==='object'? WgWalk : null, A=typeof App==='object'? App : null;
+    const o=(A && A._scene && A._scene.origin)||[0,0], drop=(typeof WgAI==='object' && +WgAI.gs.ai.fFallDamageDistanceMin)||300;
+    for(const [x, y] of [[0, 1], [-1, 0], [1, 0], [0, -1]]){
+      const v=S.local? S.local(r, [x*d, y*d, 0]) : [x*d, y*d, 0], q=[p[0]+v[0], p[1]+v[1], p[2]];
+      if(W && W.aiBlocked && W.aiBlocked([p[0]-o[0], p[1]-o[1], p[2]], v[0], v[1])) continue;
+      const gz=A && A.R && A.R.groundZ? A.R.groundZ(q[0]-o[0], q[1]-o[1]) : null;
+      const floor=W && W.aiFloor? W.aiFloor(q[0]-o[0], q[1]-o[1], p[2]+100, gz) : gz;
+      // Outdoors a spot passes when the land is not a damaging fall below; otherwise something must be right under it.
+      if(gz!=null? p[2]-gz>=drop && !(floor!=null && p[2]-floor<64) : floor!=null && p[2]-floor>=64) continue;
+      if(floor!=null) q[2]=floor;
+      return q;
+    }
+    return p.slice();
+  },
+  /** A summon starts (0x4664c0): its creature placed by the caster (`placeBy`), taken by the scene like a PlaceAtMe; it
+   *  follows the caster once its record is read (`frame`). */
   spawn(S, A, D, x){
     const id=(this.ids.get(x.e)||[])[0];
     if(!id){ S.say(D.id, 'do', this.label(x.e)+': its GMST names no creature (the load order sets none)'); return false; }
-    const t=D.t, p=S.posOf(t), r=t.player? [0, 0, 0] : S.rotOf(t), w=S.local? S.local(r, [0, 128, 0]) : [0, 128, 0];
-    const ref={id, pos:[p[0]+w[0], p[1]+w[1], p[2]], rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++S._placeN), cell:S.cellOf? S.cellOf(t) : null,
+    const t=D.t, r=S.rotOf(t);
+    const ref={id, pos:this.placeBy(S, t), rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++S._placeN), cell:S.cellOf? S.cellOf(t) : null,
       from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
     S.placed.push(ref); S._dirtyScene=true;
     x.ref=ref; x.joined=false;
@@ -207,13 +227,17 @@ const WgMagic={
   equip(S, D, x){
     const list=this.ids.get(x.e)||[];
     if(!list.length){ S.say(D.id, 'do', this.label(x.e)+': its GMST names no item (the load order sets none)'); return false; }
-    if((x.e===128 || x.e===129) && D.key!=='player'){
-      const d=this.def(S, D);
-      if(d && d.beast){ S.say(D.id, 'do', this.name(D)+' cannot wear '+(x.e===128? 'the Bound Helm' : 'the Bound Boots')+' (a beast race)'); return false; }
+    if(x.e===128 || x.e===129){
+      const M=typeof WgMenus==='object'? WgMenus : null, d=D.key==='player'? M && M.rec && M.rec('races', D.race) : this.def(S, D);
+      if(d && d.beast){
+        if(D.key==='player') M.say(M.word(x.e===128? 'sNotifyMessage13' : 'sNotifyMessage14', 'A beast race cannot wear this.'));
+ S.say(D.id, 'do', this.name(D)+' cannot wear '+(x.e===128? 'the Bound Helm' : 'the Bound Boots')+' (a beast race)'); return false; }
     }
     if(D.items) for(const id of list) D.items.set(id, (D.items.get(id)||0)+1);
     x.items=list.slice();
-    if(x.e<=125){
+    const C=this.C();
+    if(C && (x.e>=127 || D.key==='player')) x.was=C.wearBound(S, D, x.items);
+    else if(x.e<=125){
       const gr=D.fight && (D.fight.gear=D.fight.gear||{weapon:'', ar:0, shield:false, ammo:'', ammoCount:0, _bare:true});
       if(gr){ x.held={weapon:gr.weapon, cond:gr.cond}; gr.weapon=list[0]; gr.cond=null; if(D._cb){ D._cb.mode=null; D._cb.drawn=false; } }
     }
@@ -236,6 +260,7 @@ const WgMagic={
       S._dirtyScene=true;
     }else if(x.items){
       if(D.items) for(const id of x.items){ const n=(D.items.get(id)||0)-1; if(n>0) D.items.set(id, n); else D.items.delete(id); }
+      if(x.was && this.C()) this.C().endBound(S, D, x.items, x.was);
       const gr=D.fight && D.fight.gear;
       if(x.held && gr && gr.weapon===x.items[0]){
         if(gr._bare) D.fight.gear=null; else { gr.weapon=x.held.weapon; gr.cond=x.held.cond; }
@@ -297,21 +322,21 @@ const WgMagic={
     return n;
   },
   /** Lock (12) and Open (13) land on reference `t` with magnitude `m` (cs-ghidra/r52_followups.md 3), on the Preview's
-   *  lock levels (73_wg_scripts.js `locks`, a script's Lock and Unlock; a level over 0 is locked). The game takes a door or
+   *  lock levels (73_wg_scripts.js `lockState`: the plugins', then a script's Lock and Unlock). The game takes a door or
    *  a container; the Preview has no object type for other references, so any reference that is no actor. Lock locks at
    *  the magnitude when the object is unlocked or its level is lower, never lowering one. Open needs lock data already
-   *  (here: a level a script set) and unlocks when the level is at most the magnitude ("Open Lock", sMagicOpenSuccess);
+   *  (a plugin's, or a level a script set) and unlocks when the level is at most the magnitude ("Open Lock", sMagicOpenSuccess);
    *  it leaves the trap alone. Answers the log text. */
   lockOpen(S, t, e, m){
     if(!t || !t.key || !(m>0)) return '';
-    const lv=S.locks.get(t.key)||0, who=t.id||'it';
+    const st=S.lockState(t), lv=st.locked? st.level : 0, who=t.id||'it';
     if(e===12){
       if(lv>0 && lv>=m) return 'Lock '+m+': '+who+' stays locked at '+lv;
       S.locks.set(t.key, m); return 'Lock '+m+': '+who+' locked at '+m;
     }
-    if(!S.locks.has(t.key)) return 'Open '+m+': '+who+' has no lock';
+    if(!st.data) return 'Open '+m+': '+who+' has no lock';
     if(lv>m) return 'Open '+m+': too weak for '+who+'\'s lock ('+lv+')';
-    S.locks.set(t.key, 0); return 'Open '+m+': '+who+' unlocked (sMagicOpenSuccess)';
+    S.unlockRef(t); return 'Open '+m+': '+who+' unlocked (sMagicOpenSuccess)';
   },
   /** A script's Cast at a reference that is no actor: the spell's Touch and Target Lock and Open land on it (`lockOpen`),
    *  each magnitude rolled once. The magnitudes come with the spells the scene's actors cast (`spellDefs`); a spell only

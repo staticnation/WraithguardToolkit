@@ -72,7 +72,17 @@ module.exports = async (t) => {
   t.ok(across.some(p => p[0] === 8250) && across.some(p => p[0] === 8100), 'across the border by the join ' + JSON.stringify(across));
 
   // Wander: a grid point within range of home; the idle by the chances.
-  for (let i = 0; i < 20; i++) { const p = W.wanderPoint([100, 100, 0], 3000); t.ok(Math.hypot(p[0] - 100, p[1] - 100) <= 3000 && [100, 2000].includes(p[0]), 'a grid point in range'); if (i > 2) break; }
+  {
+    const was = Math.random, seen = new Set();
+    for (let i = 0; i < 5; i++) { Math.random = () => i / 5; seen.add(W.wanderPoint([100, 100, 0], 500).join()); }
+    Math.random = was;
+    t.ok(seen.size === 5 && seen.has('8100,100,0') && !seen.has('8250,100,0'), 'any point of the cell\'s grid, whatever the distance: ' + [...seen].join(' | '));
+    t.ok(W.wanderPoint([100, 100, 0], 500, [700, 100, 0]).join() === '100,100,0', 'at its distance or more: home');
+    t.ok(W.strayed([100, 100, 600], [100, 100, 0], 500) && !W.strayed([100, 100, 600], [100, 100, 0], 500, true), 'height counts, not for a flyer');
+    const G = W.grid; W.grid = null;
+    const p = W.wanderPoint([0, 0, 0], 500); W.grid = G;
+    t.ok(Math.abs(p[0]) >= 128 && Math.abs(p[0]) < 500 && Math.abs(p[1]) >= 128 && Math.abs(p[1]) < 500, 'no grid: 128 to the distance off home on each axis: ' + p);
+  }
   t.ok(W.pickIdle([0, 0, 0, 0, 0, 0, 0, 0]) === null, 'no chances, no idle');
   { const q = [0.5, 0.1, 0.7, 0, 0, 0, 0, 0]; const seq = () => q.shift() ?? 0.99;
     // The exe's pick (r8): slot 1 rolls 50 < 60, slot 3 rolls 70 < 20 is not; the highest roll below its threshold wins.
@@ -311,4 +321,14 @@ module.exports = async (t) => {
   G2.ctl = { m: 1, s: 0, y: 0, run: false }; const q3 = S.posOf(guard); S.actorsFrame(1);
   t.ok(S.posOf(guard)[0] > q3[0] + 100, 'and forward is where it now faces');
   G2.luaAI = true; G2.ai = null;
+
+  // After a fight (r58_open.md 15): the fight's start keeps its spot, its end walks it back and turns it.
+  S.place(guard, { pos: [1000, 1000, 0], rot: [0, 0, 1] });
+  G2.dead = false; G2.combat = { player: true }; G2.enemies = [{ player: true }]; G2._post = null; G2._reactUntil = 0;
+  S.actorStep(G2, 0.1, 150, 300, W);
+  t.ok(G2._post && Math.abs(G2._post.yaw - 1) < 1e-6 && G2._post.p[0] === 1000, 'kept as the fight starts');
+  S.combatEnd(G2); S.place(guard, { pos: [1300, 1000, 0] });
+  for (let i = 0; i < 2000 && G2._back; i++) S.actorStep(G2, 0.1, 150, 300, W);
+  const home = S.posOf(guard);
+  t.ok(!G2._back && !G2._post && Math.abs(home[0] - 1000) <= 17 && Math.abs(S.rotOf(guard)[2] - 1) < 1e-6, 'walked back and turned: ' + JSON.stringify([home, S.rotOf(guard)[2]]));
 };

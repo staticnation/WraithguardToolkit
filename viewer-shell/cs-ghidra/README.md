@@ -156,6 +156,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   addresses, for Play.
 - `r60_enchanted_items.md` (R60): using an enchanted item (charge, cost, Enchant), cast on strike, recharging, why worn
   constant effects do not train the player's Enchant, and the elemental shields' burn.
+- `r61_stolen_goods.md` (R61): the owners a stolen kind of item is marked with, a container's one theft, offering a thing
+  to whom it was stolen from, confiscation, and the locks of scripted things.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
@@ -169,7 +171,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   shared parts, the font files, and what `[MenuStates]`' numbers mean.
 - `r58_open.md` (R58): open game questions read in the exe: the potion gap clock, where a summon lands, Reflect and Absorption,
   recasts, chameleon's alpha, the third-person pivot, Hello, wander, the owned bed, lava, container respawn, recharge; the walk
-  back after a fight, projectiles and water, small combat rows, NoSorter, TryArchiveFirst; and the verdicts on r57's suspected mislabels.
+  back after a fight, projectiles and water, small combat rows, NoSorter, TryArchiveFirst; the verdicts on r57's suspected
+  mislabels; Touch, StopSound, swim footsteps, UV sets, the REPLACE mode, the depth test, Random under 256, movies and the retail INI.
 - `PLAN.md`: where Ghidra checks Wraithguard next.
 - `r52_dialogue.md` (R52): dialogue at run time for Play: the filter and every function condition, the disposition formula, the window, result scripts, Choice and Goodbye, voice lines and lip sync.
 - `r52_services.md` (R52): the game's barter price, haggling and persuasion formulas, training, travel, spell, repair, spellmaking and enchanting prices.

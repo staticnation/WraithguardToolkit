@@ -204,12 +204,16 @@ const WgChargen={
   show(name){
     const M=this.M();
     M.undialog('chargen');
+    if(name!=='race') this.dropHead();
     this.menu=name;
-    const [el, title, nodes]=this['ui_'+name]();
-    const d=M.dialog('chargen', title, wgEl('div', {'data-el':el, style:'display:flex;flex-direction:column;gap:6px;min-width:300px'}, nodes));
+    // The parts and sizes are the game's (cs-ghidra/r58_menus.md 5).
+    const [el, title, nodes]=this['ui_'+name](), at=[...document.querySelectorAll('[data-dlg="chargen"] .gm-pane')].map(p=>[p.dataset.el, p.scrollTop]);
+    const d=M.dialog('chargen', title, wgEl('div', {'data-el':el, style:'display:flex;flex-direction:column;gap:4px'}, nodes), 'max-width:96vw;max-height:94vh');
+    for(const x of d.body.querySelectorAll('.gm-pane .on')) if(x.scrollIntoView) x.scrollIntoView({block:'nearest'});
+    for(const [k, top] of at){ const p=k && d.body.querySelector('[data-el="'+k+'"]'); if(p) p.scrollTop=top; }
     const first=d.body.querySelector('input, [data-first]'); if(first && first.focus) try{ first.focus(); }catch(_){}
   },
-  close(){ this.menu=null; this._review=false; this._quiz=null; if(typeof WgMenus==='object') WgMenus.undialog('chargen'); },
+  close(){ this.menu=null; this._headAsk=null; this.dropHead(); this._review=false; this._quiz=null; if(typeof WgMenus==='object') WgMenus.undialog('chargen'); },
   /** Play entered again with a menu still to answer. */
   resume(){ if(this.menu) this.show(this.menu); },
   /** After a menu's OK: back to the stat review it came from, else gone. */
@@ -254,34 +258,89 @@ const WgChargen={
     b.onclick=()=>run();
     return b;
   },
-  bar(...buttons){ return wgEl('div', {style:'display:flex;justify-content:flex-end;gap:8px;margin-top:6px'}, buttons); },
+  bar(...buttons){ return wgEl('div', {class:'gm-end', style:'margin-top:4px'}, buttons); },
+  /** A picture 256 x 128 in the game's thin frame (`Textures\<path>`), the frame hidden while there is none. */
+  picture(el, path){
+    const i=wgEl('img', {alt:'', width:256, height:128, style:'display:block'}), box=wgEl('div', {class:'gm-box', 'data-el':el, style:'width:max-content;height:max-content;visibility:hidden'}, i);
+    if(path && typeof Engine==='object' && Engine.bytes) this.M().image('textures/'+path).then(u=>{ if(u){ i.src=u; box.style.visibility=''; } });
+    return box;
+  },
+  /** A class's picture: the level-up one of its name, the Warrior's for a class with none. */
+  classArt(cls){
+    const box=this.picture('MenuChooseClass_description', ''), i=box.firstChild, M=this.M();
+    if(typeof Engine==='object' && Engine.bytes) M.image('textures/levelup/'+String((cls && (cls.id||cls.n))||'').toLowerCase()+'.bmp').then(u=>u||M.image('textures/levelup/warrior.bmp')).then(u=>{ if(u){ i.src=u; box.style.visibility=''; } });
+    return cls && cls.desc? M.tip(box, ()=>[cls.n||cls.id, cls.desc]) : box;
+  },
   /** A list to choose one of: rows [{id, name}], the chosen one marked. */
-  list(el, rows, chosen, pick){
-    const box=wgEl('div', {'data-el':el, style:'min-width:170px;max-height:44vh;overflow:auto;border:1px solid #6d5f3d;padding:2px'});
+  list(el, rows, chosen, pick, size){
+    const box=wgEl('div', {class:'gm-pane', 'data-el':el, style:size||'width:170px;height:160px'});
     for(const r of rows){
-      const it=wgEl('div', {class:'wg-pick'+(r.id===chosen? ' on' : ''), 'data-id':r.id, role:'button'}, r.name);
+      const it=wgEl('div', {class:'wg-pick'+(r.id===chosen? ' on' : ''), 'data-id':r.id, role:'button', tabindex:0}, r.name);
+      it.onkeydown=e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); pick(r.id); } };
       it.onclick=()=>pick(r.id);
       box.appendChild(it);
     }
     return box;
   },
-  lines(head, items){ return items.length? [wgEl('div', {class:'wg-head'}, head), items.map(t=>wgEl('div', null, t))] : null; },
-  spellLines(ids){
+  /** Abilities, powers or spells as the birthsign menu lists them: the name, then each effect with its icon. */
+  spellRows(ids){
     const M=this.M();
-    return (ids||[]).map(id=>{ const sp=M.rec('spells', id); return sp? (sp.n||sp.id)+((sp.fx||[]).length? ': '+sp.fx.map(e=>M.effectText(e)).join(', ') : '') : id; });
+    return (ids||[]).map(id=>M.rec('spells', id)).filter(Boolean).map(sp=>wgEl('div', null, wgEl('div', {class:'gm-hd'}, sp.n||sp.id), (sp.fx||[]).map(e=>{
+      const m=M.rec('effects', e[0]), i=M.icon(m && m.icon, ''); i.width=i.height=16;
+      return wgEl('div', {style:'display:flex;gap:5px;margin:2px 4px'}, i, wgEl('span', null, M.effectText(e)));
+    })));
   },
 
   ui_name(){
-    const input=wgEl('input', {type:'text', 'data-el':'MenuName_NameSpace', maxlength:31, value:this.c.name, spellcheck:'false'});
+    const input=wgEl('input', {type:'text', 'data-el':'MenuName_NameSpace', maxlength:31, value:this.c.name, spellcheck:'false', style:'flex:1;min-width:0;border:0;margin:0 5px;outline:none'});
     const ok=()=>{
       const v=String(input.value||'').trim();
       if(!v){ this.M().say(this.w('sNotifyMessage37', 'You need to type in your name.')); return; }
       this.c.name=v; this.apply(false); this.done();
     };
     input.addEventListener('keydown', e=>{ if(e.key==='Enter') ok(); e.stopPropagation(); });
-    return ['MenuName', this.w('sName', 'Name'), [input, this.bar(this.button('MenuName_OkNextbutton', this.w('sOK', 'OK'), ok))]];
+    return ['MenuName', this.w('sName', 'Name'), [wgEl('div', {class:'gm-box', style:'width:300px;height:30px;display:flex;align-items:center'}, input), this.bar(this.button('MenuName_OkNextbutton', this.w('sOK', 'OK'), ok))]];
   },
 
+  /** The head in its frame, drawn by the Preview's renderer from the head's and the hair's own meshes (they share one
+   *  origin, upright, the face toward -Y), and the slider that turns it. Without a renderer the chosen parts' names stand
+   *  there. */
+  turn:60,
+  head(c){
+    const cv=wgEl('canvas', {width:222, height:222, hidden:''}), names=wgEl('div', null, c.female? 'Female' : 'Male', wgEl('div', null, c.head), wgEl('div', null, c.hair));
+    const slide=wgEl('input', {type:'range', 'data-el':'MenuRaceSex_Slider', min:0, max:100, step:2, value:this.turn, 'aria-label':'Turn the head'});
+    slide.oninput=()=>{ this.turn=+slide.value; this.drawHead(cv); };
+    const arrow=(cls, by, text)=>{ const b=wgEl('button', {class:'gm-arrow '+cls, 'aria-label':text}, by<0? '<' : '>'); b.onclick=()=>{ slide.value=this.turn+by; slide.oninput(); }; return b; };
+    this.headMesh(cv, names, c);
+    return [wgEl('div', {class:'gm-box', 'data-el':'MenuRaceSex_Head', style:'width:240px;height:230px;margin:4px;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere'}, cv, names),
+      wgEl('div', {class:'gm-slide', style:'margin:4px'}, arrow('l', -2, 'Turn left'), slide, arrow('r', 2, 'Turn right'))];
+  },
+  dropHead(){ const h=this._head; this._head=null; if(h && typeof App==='object' && App.R===h.R) h.R.thumbEnd(h.h); },
+  async headMesh(cv, names, c){
+    const ask=this._headAsk={}, M=this.M(), R=typeof App==='object' && App.R;
+    if(!R || !R.thumbBegin || typeof loadMeshes!=='function') return;
+    const path=id=>{ const m=(M.rec('heads', id)||{}).model; return m? {path:/^meshes[\\/]/i.test(m)? m : 'Meshes\\'+m, still:true} : null; };
+    const want=[path(c.head), path(c.hair)]; if(!want[0]) return;
+    let got; try{ got=await loadMeshes(want.filter(Boolean)); }catch(_){ return; }
+    if(this._headAsk!==ask || App.R!==R || !cv.isConnected) return;
+    const parts=got.map(m=>(m && !m.err && m.parts)||[]); if(!parts[0].length) return;
+    this.dropHead();
+    const h=R.thumbBegin(parts.flat()); if(!h) return;
+    // Framed on the head alone, so that long hair does not make it small.
+    const lo=[Infinity, Infinity, Infinity], hi=[-Infinity, -Infinity, -Infinity];
+    for(const p of parts[0]) for(let i=0; i<p.pos.length; i++){ const k=i%3, v=p.pos[i]; if(v<lo[k]) lo[k]=v; if(v>hi[k]) hi[k]=v; }
+    h.c=[0, 1, 2].map(k=>(lo[k]+hi[k])/2); h.rz=(hi[2]-lo[2])/2*1.1; h.rxy=h.rz;
+    this._head={h, R};
+    if(this.drawHead(cv)){ cv.hidden=false; names.hidden=true; }
+  },
+  drawHead(cv){
+    const h=this._head; if(!h || App.R!==h.R) return false;
+    try{
+      const p=h.R.thumbDraw(h.h, -Math.PI/2+(this.turn-50)/50*Math.PI, cv.width, {el:0}); if(!p) return false;
+      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data.buffer, p.data.byteOffset||0, p.w*p.h*4), p.w, p.h), 0, 0);
+      return true;
+    }catch(_){ return false; }
+  },
   ui_race(){
     const M=this.M(), c=this.c, races=this.races(M.D);
     if(!races.some(r=>r.id.toLowerCase()===c.race) && races[0]) c.race=races[0].id.toLowerCase();
@@ -290,28 +349,35 @@ const WgChargen={
     if(!heads.includes(c.head)) c.head=heads[0]||'';
     if(!hairs.includes(c.hair)) c.hair=hairs[0]||'';
     const again=()=>{ this.show('race'); this.apply(false); };
-    const step=(el, text, list, key, by)=>this.button(el, (by<0? '< ' : '')+text+(by>0? ' >' : ''), ()=>{
-      if(list.length) c[key]=list[(list.indexOf(c[key])+by+list.length)%list.length]; again(); });
-    const flip=(el, text)=>this.button(el, text, ()=>{ c.female=!c.female; again(); });
-    const row=(back, forward, shown)=>wgEl('div', {style:'display:flex;gap:4px;align-items:center'}, back, forward, wgEl('span', null, shown));
+    const step=(list, key, by)=>()=>{ if(list.length) c[key]=list[(list.indexOf(c[key])+by+list.length)%list.length]; again(); };
+    const flip=()=>{ c.female=!c.female; again(); };
     const sex=this.w('sRaceMenu2', 'Change Sex'), face=this.w('sRaceMenu3', 'Change Face'), hair=this.w('sRaceMenu4', 'Change Hair');
-    return ['MenuRaceSex', this.w('sRaceMenu1', 'Appearance'), [
-      wgEl('div', {style:'display:flex;gap:10px;flex-wrap:wrap'},
-        this.list('MenuRaceSex_RaceList', races.map(r=>({id:r.id.toLowerCase(), name:r.n||r.id})), c.race, id=>{ c.race=id; again(); }),
-        wgEl('div', {'data-el':'MenuRaceSex_Skills', style:'min-width:170px'},
-          this.lines(this.w('sBonusSkillTitle', 'Skill Bonus'), ((race.skills)||[]).filter(([, b])=>b).map(([s, b])=>M.skillName(s)+' +'+b))),
-        wgEl('div', {'data-el':'MenuRaceSex_Specials', style:'max-width:240px'}, this.lines(this.w('sRaceMenu7', 'Specials'), this.spellLines(race.spells)))),
-      wgEl('div', {'data-el':'MenuRaceSex_Head', style:'display:flex;flex-direction:column;gap:3px'},
-        row(flip('MenuRaceSex_ChangeSexbuttonBack', '< '+sex), flip('MenuRaceSex_ChangeSexbuttonForward', sex+' >'), c.female? 'Female' : 'Male'),
-        row(step('MenuRaceSex_ChangeFacebuttonBack', face, heads, 'head', -1), step('MenuRaceSex_ChangeFacebuttonForward', face, heads, 'head', 1), c.head),
-        row(step('MenuRaceSex_ChangeHairbuttonBack', hair, hairs, 'hair', -1), step('MenuRaceSex_ChangeHairbuttonForward', hair, hairs, 'hair', 1), c.hair)),
+    // Each row: an arrow, the words, an arrow; what is chosen now is their tooltip.
+    const row=(name, text, now, back, forward)=>wgEl('div', {style:'display:flex;align-items:center'},
+      this.button('MenuRaceSex_Change'+name+'buttonBack', '<', back, {class:'gm-arrow l', 'aria-label':text+' (back)', style:'margin:4px'}),
+      wgEl('div', {class:'gm-hd', title:now, style:'flex:1;text-align:center'}, text),
+      this.button('MenuRaceSex_Change'+name+'buttonForward', '>', forward, {class:'gm-arrow r', 'aria-label':text, style:'margin:4px'}));
+    return ['MenuRaceSex', '', [
+      wgEl('div', {style:'display:flex;gap:4px;flex-wrap:wrap'},
+        wgEl('div', {style:'width:248px'}, wgEl('div', {class:'gm-hd', style:'margin:4px'}, this.w('sRaceMenu1', 'Appearance')),
+          this.head(c),
+          row('Sex', sex, c.female? 'Female' : 'Male', flip, flip),
+          row('Face', face, c.head, step(heads, 'head', -1), step(heads, 'head', 1)),
+          row('Hair', hair, c.hair, step(hairs, 'hair', -1), step(hairs, 'hair', 1))),
+        wgEl('div', {style:'width:330px'}, wgEl('div', {class:'gm-hd', style:'margin:4px'}, this.w('sRaceMenu5', 'Race')),
+          wgEl('div', {style:'display:flex;gap:8px'},
+            this.list('MenuRaceSex_RaceList', races.map(r=>({id:r.id.toLowerCase(), name:r.n||r.id})), c.race, id=>{ c.race=id; again(); }, 'width:146px;height:160px;margin:4px 0 4px 8px'),
+            wgEl('div', {'data-el':'MenuRaceSex_Skills', style:'width:160px;margin-top:4px'}, wgEl('div', {class:'gm-hd'}, this.w('sBonusSkillTitle', 'Skill Bonus')),
+              ((race.skills)||[]).filter(([, b])=>b).map(([s, b])=>M.row(M.skillName(s), b, null, ()=>{ const r=M.rec('skills', String(s)); return r? [M.skillName(s), r.desc||''] : null; })))),
+          wgEl('div', {'data-el':'MenuRaceSex_Specials', style:'margin:10px 4px 4px;min-height:120px'}, wgEl('div', {class:'gm-hd'}, this.w('sRaceMenu7', 'Specials')),
+            (race.spells||[]).map(id=>M.rec('spells', id)).filter(Boolean).map(sp=>M.tip(wgEl('div', null, sp.n||sp.id), ()=>[sp.n||sp.id].concat((sp.fx||[]).map(e=>M.effectText(e)))))))),
       this.bar(this._review? this.button('MenuRaceSex_Backbutton', this.w('sBack', 'Back'), ()=>this.done()) : null,
         this.button('MenuRaceSex_Okbutton', this.w('sOK', 'OK'), ()=>{ this.apply(this._review); this.done(); }))]];
   },
 
   ui_choice(){
-    const go=(el, key, dflt, run)=>this.button(el, this.w(key, dflt), run);
-    return ['MenuClassChoice', this.w('sClass', 'Class'), [
+    const go=(el, key, dflt, run)=>this.button(el, this.w(key, dflt), run, {style:'padding:0 8px 3px;margin:0 auto'});
+    return ['MenuClassChoice', '', [
       go('MenuClassChoice_Questionbutton', 'sClassChoiceMenu1', 'Answer questions', ()=>this.startQuiz()),
       go('MenuClassChoice_PickClassbutton', 'sClassChoiceMenu2', 'Pick from the class list', ()=>this.show('pick')),
       go('MenuClassChoice_CreateClassbutton', 'sClassChoiceMenu3', 'Create a custom class', ()=>this.show('create')),
@@ -336,9 +402,10 @@ const WgChargen={
     const order=this.ORDERS[Math.floor(Math.random()*6)%6];
     this.voice(q.sound);
     const names=['MenuQuestionAnswer_answerone', 'MenuQuestionAnswer_answertwo', 'MenuQuestionAnswer_answerthree'];
-    return ['MenuQuestionAnswer', this.w('sClass', 'Class'), [
-      wgEl('div', {'data-el':'MenuQuestionAnswer_question', style:'max-width:520px;white-space:pre-wrap'}, q.q),
-      order.map((k, i)=>this.button(names[i], q.answers[k], ()=>this.answer(k), {'data-answer':k, style:'max-width:520px;white-space:normal;text-align:left'}))]];
+    return ['MenuQuestionAnswer', '', [
+      wgEl('div', {class:'gm-box', style:'margin:4px'}, wgEl('div', {'data-el':'MenuQuestionAnswer_question', style:'width:500px;max-width:80vw;text-align:center;white-space:pre-wrap;margin:4px'}, q.q)),
+      wgEl('div', {style:'width:424px;max-width:80vw;margin:8px auto 4px;display:flex;flex-direction:column;gap:8px'},
+        order.map((k, i)=>this.button(names[i], q.answers[k], ()=>this.answer(k), {'data-answer':k, style:'width:400px;max-width:100%;white-space:normal;text-align:left;padding:0 8px 3px'})))]];
   },
   answer(k){
     const Q=this._quiz; if(!Q) return;
@@ -364,20 +431,23 @@ const WgChargen={
   },
   hush(){ if(this._voice){ try{ this._voice.pause(); }catch(_){} this._voice=null; } },
 
+  /** A class in the game's three columns, 155 wide: what it favors, its major skills, its minor ones. */
   classFacts(cls){
     const M=this.M(); if(!cls) return null;
     const spec=['Combat', 'Magic', 'Stealth'][cls.spec]||'';
-    return [this.lines(this.w('sChooseClassMenu1', 'Specialization:'), [this.w('sSpecialization'+spec, spec)]),
-      this.lines(this.w('sChooseClassMenu2', 'Favorite Attributes:'), (cls.fav||[]).map(i=>M.attrName(i))),
-      this.lines(this.w('sSkillClassMajor', 'Major Skills'), (cls.major||[]).map(i=>M.skillName(i))),
-      this.lines(this.w('sSkillClassMinor', 'Minor Skills'), (cls.minor||[]).map(i=>M.skillName(i)))];
+    const col=(el, kids)=>wgEl('div', {'data-el':el, style:'width:155px;margin:4px'}, kids), head=(k, d)=>wgEl('div', {class:'gm-hd'}, this.w(k, d));
+    const skills=ids=>(ids||[]).map(i=>M.tip(wgEl('div', null, M.skillName(i)), ()=>{ const r=M.rec('skills', String(i)); return r? [M.skillName(i)+' ('+M.attrName(r.attr)+')', r.desc||''] : null; }));
+    return wgEl('div', {style:'display:flex'},
+      col('MenuChooseClass_Favorite', [head('sChooseClassMenu1', 'Specialization:'), wgEl('div', null, this.w('sSpecialization'+spec, spec)),
+        wgEl('div', {class:'gm-hd', style:'margin-top:5px'}, this.w('sChooseClassMenu2', 'Favorite Attributes:')), (cls.fav||[]).map(i=>wgEl('div', null, M.attrName(i)))]),
+      col('MenuChooseClass_Major', [head('sSkillClassMajor', 'Major Skills'), skills(cls.major)]), col('MenuChooseClass_Minor', [head('sSkillClassMinor', 'Minor Skills'), skills(cls.minor)]));
   },
   ui_result(){
     const cls=this._result;
-    return ['MenuClassMessage', this.w('sClass', 'Class'), [
-      wgEl('div', {'data-el':'MenuClassMessage_class_text'}, this.w('sMessageQuestionAnswer1', 'Your class:')),
-      wgEl('div', {'data-el':'MenuClassMessage_class', class:'wg-head'}, cls.n||cls.id),
-      wgEl('div', {style:'max-width:420px'}, cls.desc||''),
+    return ['MenuClassMessage', '', [
+      wgEl('div', {style:'width:310px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center'}, this.classArt(cls),
+        wgEl('div', {'data-el':'MenuClassMessage_class_text'}, this.w('sMessageQuestionAnswer1', 'Your class:')),
+        wgEl('div', {'data-el':'MenuClassMessage_class'}, cls.n||cls.id), wgEl('div', null, cls.desc||'')),
       this.bar(this.button('MenuClassMessage_cancel_button', this.w('sCancel', 'Cancel'), ()=>this.show('choice')),
         this.button('MenuClassMessage_ok_button', this.w('sOK', 'OK'), ()=>this.takeClass(cls)))]];
   },
@@ -387,11 +457,11 @@ const WgChargen={
     const M=this.M(), list=this.classes(M.D);
     if(!this._picked || !list.includes(this._picked)) this._picked=(this.c.cls && list.find(x=>x.id===this.c.cls.id))||list[0]||null;
     const cls=this._picked;
-    return ['MenuChooseClass', this.w('sClass', 'Class'), [
-      wgEl('div', {style:'display:flex;gap:12px;flex-wrap:wrap'},
-        this.list('MenuChooseClass_ClassScroll', list.map(x=>({id:x.id, name:x.n||x.id})), cls && cls.id, id=>{ this._picked=list.find(x=>x.id===id); this.show('pick'); }),
-        wgEl('div', {'data-el':'MenuChooseClass_Special', style:'min-width:200px'}, this.classFacts(cls)),
-        wgEl('div', {style:'max-width:240px'}, (cls && cls.desc)||'')),
+    return ['MenuChooseClass', '', [
+      wgEl('div', {style:'display:flex;gap:8px;margin:4px'},
+        this.list('MenuChooseClass_ClassScroll', list.map(x=>({id:x.id, name:x.n||x.id})), cls && cls.id, id=>{ this._picked=list.find(x=>x.id===id); this.show('pick'); }, 'width:190px;height:136px'),
+        this.classArt(cls)),
+      this.classFacts(cls),
       this.bar(this.button('MenuChooseClass_Backbutton', this.w('sBack', 'Back'), ()=>this.show('choice')),
         this.button('MenuChooseClass_Okbutton', this.w('sOK', 'OK'), ()=>{ if(cls) this.takeClass(cls); }))]];
   },
@@ -409,16 +479,16 @@ const WgChargen={
     const M=this.M();
     const d=this._custom||(this._custom={name:'', spec:-1, fav:[0, 1], major:[0, 1, 2, 3, 4], minor:[5, 6, 7, 8, 9], desc:''});
     const select=(el, options, value, set)=>{
-      const s=wgEl('select', {'data-el':el}, options.map(([v, t])=>wgEl('option', Object.assign({value:v}, v===value? {selected:''} : {}), t)));
+      const s=wgEl('select', {'data-el':el}, options.map(([v, t])=>wgEl('option', Object.assign({value:v}, v===value? {selected:true} : {}), t)));
       s.onchange=()=>set(+s.value);
       return s;
     };
     const attrs=M.ATTR_NAMES.map((_, i)=>[i, M.attrName(i)]), skills=M.SKILL_IDS.map((_, i)=>[i, M.skillName(i)]);
     const specs=[[-1, this.w('sSpecialization', 'Specialization')]].concat(['Combat', 'Magic', 'Stealth'].map((n, i)=>[i, this.w('sSpecialization'+n, n)]));
     const five=['One', 'Two', 'Three', 'Four', 'Five'];
-    const col=(head, el, list)=>wgEl('div', {style:'display:flex;flex-direction:column;gap:3px'}, wgEl('div', {class:'wg-head'}, head),
+    const col=(head, el, list)=>wgEl('div', {style:'width:150px;margin:4px;display:flex;flex-direction:column;gap:3px'}, wgEl('div', {class:'wg-head'}, head),
       list.map((v, i)=>select(el+five[i], skills, v, x=>{ list[i]=x; })));
-    const name=wgEl('input', {type:'text', 'data-el':'MenuCreateClass_Classname', maxlength:31, value:d.name, spellcheck:'false'});
+    const name=wgEl('input', {type:'text', 'data-el':'MenuCreateClass_Classname', maxlength:31, value:d.name, spellcheck:'false', style:'flex:1;min-width:0;border:0;outline:none'});
     name.oninput=()=>{ d.name=name.value; };
     const desc=wgEl('textarea', {'data-el':'MenuCreateClass_DescriptionButton', rows:3, placeholder:this.w('sCreateClassMenu1', 'Class Description')});
     desc.value=d.desc; desc.oninput=()=>{ d.desc=desc.value; };
@@ -428,11 +498,12 @@ const WgChargen={
       this.takeClass({id:d.name.trim(), n:d.name.trim(), spec:d.spec, fav:d.fav.slice(), major:d.major.slice(), minor:d.minor.slice(),
         desc:d.desc.trim()||this.w('sUserDefinedClass', 'User Defined Class'), playable:true});
     };
-    return ['MenuCreateClass', this.w('sClass', 'Class'), [
-      name,
-      wgEl('div', {style:'display:flex;gap:10px;flex-wrap:wrap'},
-        wgEl('div', {style:'display:flex;flex-direction:column;gap:3px'},
-          wgEl('div', {class:'wg-head'}, this.w('sSpecialization', 'Specialization')), select('MenuCreateClass_Special', specs, d.spec, v=>{ d.spec=v; }),
+    return ['MenuCreateClass', '', [
+      wgEl('div', {style:'display:flex;align-items:center'}, wgEl('span', {class:'gm-hd', style:'margin:4px'}, this.w('sName', 'Name')),
+        wgEl('div', {class:'gm-box', style:'width:250px;height:30px;display:flex;align-items:center'}, name)),
+      wgEl('div', {style:'display:flex;flex-wrap:wrap'},
+        wgEl('div', {style:'width:150px;margin:4px;display:flex;flex-direction:column;gap:3px'},
+          wgEl('div', {class:'wg-head'}, this.w('sChooseClassMenu1', 'Specialization:')), select('MenuCreateClass_Special', specs, d.spec, v=>{ d.spec=v; }),
           wgEl('div', {class:'wg-head'}, this.w('sChooseClassMenu2', 'Favorite Attributes:')),
           select('MenuCreateClass_AttributeOne', attrs, d.fav[0], v=>{ d.fav[0]=v; }), select('MenuCreateClass_AttributeTwo', attrs, d.fav[1], v=>{ d.fav[1]=v; })),
         col(this.w('sSkillClassMajor', 'Major Skills'), 'MenuCreateClass_MajorSkill', d.major),
@@ -446,16 +517,15 @@ const WgChargen={
     const M=this.M(), c=this.c, signs=this.signs(M.D);
     if(!signs.some(s=>s.id.toLowerCase()===c.sign) && signs[0]) c.sign=signs[0].id.toLowerCase();
     const sign=M.rec('signs', c.sign)||{};
-    const of=types=>this.spellLines((sign.spells||[]).filter(id=>{ const sp=M.rec('spells', id); return sp && types.includes(sp.type); }));
-    const art=wgEl('img', {'data-el':'MenuBirthSign_Image', alt:sign.n||'', style:'max-width:260px'});
-    if(sign.tex && typeof Engine==='object' && Engine.bytes) M.image('textures/'+sign.tex).then(u=>{ if(u) art.src=u; });
-    return ['MenuBirthSign', this.w('sBirthSign', 'Sign'), [
-      wgEl('div', {style:'display:flex;gap:12px;flex-wrap:wrap'},
-        this.list('MenuBirthSign_BirthSignScroll', signs.map(s=>({id:s.id.toLowerCase(), name:s.n||s.id})), c.sign, id=>{ c.sign=id; this.show('birth'); }),
-        wgEl('div', {style:'max-width:320px'}, art,
-          wgEl('div', {'data-el':'MenuBirthSign_Abilities'}, this.lines(this.w('sBirthSignmenu1', 'Abilities:'), of([1]))),
-          wgEl('div', {'data-el':'MenuBirthSign_Spells'}, this.lines(this.w('sPowers', 'Powers'), of([5])), this.lines(this.w('sSpells', 'Spells'), of([0]))),
-          wgEl('div', {'data-el':'MenuBirthSign_Description'}, sign.desc||''))),
+    const of=types=>(sign.spells||[]).filter(id=>{ const sp=M.rec('spells', id); return sp && types.includes(sp.type); });
+    const part=(el, list)=>wgEl('div', {'data-el':el}, list);
+    const art=this.picture('MenuBirthSign_DescriptionLayout', sign.tex||'');
+    if(sign.desc) M.tip(art, ()=>[sign.n||'', sign.desc]);
+    return ['MenuBirthSign', '', [
+      wgEl('div', {style:'display:flex;gap:6px'},
+        this.list('MenuBirthSign_BirthSignScroll', signs.map(s=>({id:s.id.toLowerCase(), name:s.n||s.id})), c.sign, id=>{ c.sign=id; this.show('birth'); }, 'width:195px;height:136px'), art),
+      wgEl('div', {class:'gm-sb', 'data-el':'MenuBirthSign_Description', style:'width:465px;max-width:90vw;height:180px;overflow:auto'},
+        part('MenuBirthSign_Abilities', this.spellRows(of([1]))), part('MenuBirthSign_Spells', this.spellRows(of([0]))), part('MenuBirthSign_Powers', this.spellRows(of([5])))),
       this.bar(this._review? this.button('MenuBirthSign_Backbutton', this.w('sBack', 'Back'), ()=>this.done()) : null,
         this.button('MenuBirthSign_Okbutton', this.w('sOK', 'OK'), ()=>{ this.apply(true); this.done(); }))]];
   },
@@ -463,29 +533,26 @@ const WgChargen={
   ui_review(){
     const M=this.M(), c=this.c, A=this.apply(true)||M.player();
     const race=M.rec('races', c.race), sign=M.rec('signs', c.sign);
-    const pick=(el, label, value, menu)=>{
-      const b=this.button(el, label+': '+(value||'-'), ()=>{ this._review=true; this.show(menu); }, {style:'text-align:left'});
-      return b;
-    };
-    const line=(el, name, v)=>wgEl('div', {class:'wg-row', 'data-el':el}, wgEl('span', null, name), wgEl('span', null, String(v)));
-    const skills=(A && A.pcSkills)||[];
-    const group=(el, head, ids)=>wgEl('div', {'data-el':el}, wgEl('div', {class:'wg-head'}, head), ids.map(i=>line('MenuStatReview_skill', M.skillName(i), Math.floor(skills[i]||0))));
-    const cls=c.cls||{}, taken=new Set([...(cls.major||[]), ...(cls.minor||[])]);
-    const max=(A && A.max)||[0, 0, 0];
-    return ['MenuStatReview', this.w('sCharacterSheet', 'Stat Review'), [
-      wgEl('div', {style:'display:flex;gap:14px;flex-wrap:wrap;max-height:60vh;overflow:auto'},
-        wgEl('div', {style:'display:flex;flex-direction:column;gap:3px;min-width:190px'},
-          pick('MenuStatReview_name', this.w('sName', 'Name'), c.name, 'name'),
-          pick('MenuStatReview_race', this.w('sRace', 'Race'), race && (race.n||race.id), 'race'),
-          pick('MenuStatReview_class', this.w('sClass', 'Class'), cls.n||cls.id, 'choice'),
-          pick('MenuStatReview_birth', this.w('sBirthSign', 'Sign'), sign && (sign.n||sign.id), 'birth'),
-          wgEl('div', {'data-el':'MenuStatReview_health_layout'}, line('MenuStatReview_health', this.w('sHealth', 'Health'), max[0]+'/'+max[0])),
-          wgEl('div', {'data-el':'MenuStatReview_magica_layout'}, line('MenuStatReview_magica', this.w('sMagic', 'Magicka'), max[1]+'/'+max[1])),
-          wgEl('div', {'data-el':'MenuStatReview_fatigue_layout'}, line('MenuStatReview_fatigue', this.w('sFatigue', 'Fatigue'), max[2]+'/'+max[2])),
-          M.ATTR_NAMES.map((n, i)=>line('MenuStatReview_attribute_'+n.toLowerCase(), M.attrName(i), Math.floor(M.attr(A, i))))),
-        wgEl('div', {style:'min-width:190px'}, group('MenuStatReview_major_layout', this.w('sSkillClassMajor', 'Major Skills'), cls.major||[]),
-          group('MenuStatReview_minor_layout', this.w('sSkillClassMinor', 'Minor Skills'), cls.minor||[])),
-        wgEl('div', {style:'min-width:190px'}, group('MenuStatReview_misc_layout', this.w('sSkillClassMisc', 'Misc. Skills'), M.SKILL_IDS.map((_, i)=>i).filter(i=>!taken.has(i))))),
+    // Four buttons with what each chose at the right, the bars, the attributes; the skills and spells in a pane (r58_menus.md 5).
+    const pick=(el, label, value, menu)=>wgEl('div', {class:'gm-row'}, this.button(el, label, ()=>{ this._review=true; this.show(menu); }), wgEl('span', null, value||'-'));
+    const skills=(A && A.pcSkills)||[], cls=c.cls||{}, taken=new Set([...(cls.major||[]), ...(cls.minor||[])]), max=(A && A.max)||[0, 0, 0];
+    const box=(...kids)=>wgEl('div', {class:'gm-box', style:'flex:none'}, kids), list=[];
+    const group=(el, head, rows)=>{ if(list.length) list.push(WgLook.divider()); list.push(wgEl('div', {'data-el':el}, wgEl('div', {class:'wg-head'}, head), wgEl('div', {class:'wg-in'}, rows))); };
+    const of=ids=>ids.map(i=>M.row(M.skillName(i), Math.floor(skills[i]||0), 'MenuStatReview_skill', ()=>{ const r=M.rec('skills', String(i)); return r? [M.skillName(i)+' ('+M.attrName(r.attr)+')', r.desc||''] : null; }));
+    const spells=types=>[...((A && A.spells)||[])].map(id=>M.rec('spells', id)).filter(sp=>sp && types.includes(sp.type)).map(sp=>M.tip(wgEl('div', null, sp.n||sp.id), ()=>[sp.n||sp.id].concat((sp.fx||[]).map(e=>M.effectText(e)))));
+    group('MenuStatReview_major_layout', this.w('sSkillClassMajor', 'Major Skills'), of(cls.major||[]));
+    group('MenuStatReview_minor_layout', this.w('sSkillClassMinor', 'Minor Skills'), of(cls.minor||[]));
+    group('MenuStatReview_misc_layout', this.w('sSkillClassMisc', 'Misc. Skills'), of(M.SKILL_IDS.map((_, i)=>i).filter(i=>!taken.has(i))));
+    for(const [k, d, types] of [['sTypeAbility', 'Abilities', [1]], ['sTypePower', 'Powers', [5]], ['sTypeSpell', 'Spells', [0]]]){ const l=spells(types); if(l.length) group('MenuStatReview_spellslayout', this.w(k, d), l); }
+    return ['MenuStatReview', '', [
+      wgEl('div', {style:'display:flex;gap:4px;height:min(368px,74vh)'},
+        wgEl('div', {class:'gm-sb', 'data-el':'MenuStatReview_left_main', style:'width:262px;overflow:hidden auto;display:flex;flex-direction:column;gap:8px;padding:4px;box-sizing:border-box'},
+          box(pick('MenuStatReview_name', this.w('sName', 'Name'), c.name, 'name'), pick('MenuStatReview_race', this.w('sRace', 'Race'), race && (race.n||race.id), 'race'),
+            pick('MenuStatReview_class', this.w('sClass', 'Class'), cls.n||cls.id, 'choice'), pick('MenuStatReview_birth', this.w('sBirthSign', 'Sign'), sign && (sign.n||sign.id), 'birth')),
+          box(M.bar(this.w('sHealth', 'Health'), max[0], max[0], 'health', 'MenuStatReview_health_layout'), M.bar(this.w('sMagic', 'Magicka'), max[1], max[1], 'magic', 'MenuStatReview_magica_layout'),
+            M.bar(this.w('sFatigue', 'Fatigue'), max[2], max[2], 'fatigue', 'MenuStatReview_fatigue_layout')),
+          box(M.ATTR_NAMES.map((n, i)=>M.row(M.attrName(i), Math.floor(M.attr(A, i)), 'MenuStatReview_attribute_'+n.toLowerCase())))),
+        wgEl('div', {class:'gm-pane', 'data-el':'MenuStatReview_scroll_pane', style:'width:262px;margin:4px'}, list)),
       this.bar(this.button('MenuStatReview_Okbutton', this.w('sOK', 'OK'), ()=>this.close()))]];
   },
 };

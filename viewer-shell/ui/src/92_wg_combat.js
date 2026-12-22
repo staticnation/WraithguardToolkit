@@ -29,7 +29,7 @@
 
 const WgCombat={
   /** The unpatched exe's own values (editcore/data/gmst_names.txt); the load order's replace them (`g`). */
-  GS:{fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fElementalShieldMult:0.1,
+  GS:{fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fElementalShieldMult:0.1, fMagicItemRechargePerSecond:0.00277777,
       fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25,
       iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1,
       fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1,
@@ -231,6 +231,7 @@ const WgCombat={
     this.track(S, A, dt);
     this.dotsFrame(S, A, dt);
     if(A.dead) return;
+    this.recharge(S, A, dt);
     const mx=(A.max && +A.max[2])||0;
     if(mx>0 && dt>0) A.fp=Math.min(mx, (+A.fp||0)+dt*(this.g('fFatigueReturnBase')+this.g('fFatigueReturnMult')*this.attr(A, 5)));
     if(!A.out && (+A.fp||0)<0) this.knockOut(S, A);
@@ -336,7 +337,7 @@ const WgCombat={
       sw.lands=inReach && front && !fa.dead && this.r100()<this.hitChance(A, fa);
       sw.inReach=inReach;
       sw.blocked=false;
-      if(sw.lands) this.shieldBurn(S, A, fa);
+      if(sw.lands){ this.strikeCast(S, A, fa); this.shieldBurn(S, A, fa); }
       if(sw.lands && fa.fight && fa.fight.gear && fa.fight.gear.shield && this.inFront(S, fa, A.t)){
         sw.blocked=this.r100()<this.blockChance(A, fa, sw.s, !fa._moved);
         if(sw.blocked) sw.lands=false;
@@ -364,7 +365,7 @@ const WgCombat={
   shieldBurn(S, A, D){
     if(!A || !D || A.dead) return;
     const f=D.fight, on=(D.dots||[]).filter(x=>x.e>=4 && x.e<=6 && x.left>0).map(x=>[x.e, x.mag])
-      .concat(((f && f.shields)||[]).filter(x=>!x[2] || D._enchOn));
+      .concat(((f && f.shields)||[]).filter(x=>x[0]>=4 && x[0]<=6 && (!x[2] || D._enchOn)));
     for(const [e, m] of on){
       if(!(m>0) || A.dead) continue;
       const full=(A.max && +A.max[2])||0, tired=full>0? Math.max(0, +A.fp||0)/full : 1, sk=A.fight && A.fight.skills;
@@ -377,6 +378,62 @@ const WgCombat={
       S.say(A.id||'?', 'do', (D.id||'?')+'\'s '+['fire', 'lightning', 'frost'][e-4]+' shield burns '+(A.id||'?')+': '+Math.round(d*10)/10);
       this.noise(S, A, 'Health Damage');
       S.hurt(A, Math.round(d*10)/10, null, null);
+    }
+  },
+  /* ---- enchantments that cast (cs-ghidra/r60_enchanted_items.md) ---- */
+  /** An item's enchantment that casts, as a spell: {k, sp}, or null. */
+  enchOf(S, id){ const k=S.itemEnch && S.itemEnch.get(id), sp=k && S.spellDefs.get(k); return sp? {k, sp} : null; },
+  /** The charge an actor's item has left (its best until it is used). The Preview keeps one for all copies of an item. */
+  chargeOf(A, id, sp){ const m=A && A._charge; return m && m.has(id)? m.get(id) : +sp.charge||0; },
+  /** What one use costs it: (110 - Enchant) x the enchantment's cost / 100, at least 1; cast once, nothing. */
+  enchCost(A, sp){
+    if(sp.type===0) return 0;
+    const sk=A.fight && A.fight.skills;
+    return Math.max(1, 0.01*(110-(sk? +sk[9]||0 : this.skill(A)))*(+sp.cost||0));
+  },
+  /** The use paid (0x514ed7): both cut to whole numbers and compared; the player's Enchant trained (use value 1 when used,
+   *  3 on strike). False when the charge falls short: the first effect's school's failure sound, and the player told. */
+  payCharge(S, A, id, sp){
+    const cost=this.enchCost(A, sp), left=this.chargeOf(A, id, sp);
+    if(sp.type!==0 && Math.trunc(left)<Math.trunc(cost)){
+      if(A.key==='player'){
+        const e=sp.effects[0], info=e && S.mgefInfo.get(e[0]);
+        this.noise(S, A, 'Spell Failure '+['Alteration', 'Conjuration', 'Destruction', 'Illusion', 'Mysticism', 'Restoration'][info? info.school|0 : 2]);
+        if(typeof WgPlayFight==='object') WgPlayFight.say(WgPlayFight.gmst('sMagicInsufficientCharge', 'The item has too little charge left'));
+      }
+      return false;
+    }
+    if(sp.type!==0){
+      (A._charge||(A._charge=new Map())).set(id, left-cost);
+      if(A.key==='player' && typeof WgPlayFight==='object') WgPlayFight.used(9, sp.type===2? 1 : 3);
+    }
+    return true;
+  },
+  /** A blow's hit roll succeeded: a readied weapon of type 0-8 that casts on strike does, blocked or not (0x555290). */
+  strikeCast(S, A, D){
+    const id=A.fight && A.fight.gear && A.fight.gear.weapon, w=this.weapon(A), x=w && w.kind<9? this.enchOf(S, id) : null;
+    if(!x || x.sp.type!==1 || !this.payCharge(S, A, id, x.sp)) return false;
+    this.castLands(S, A, D, D.t, x.k);
+    return true;
+  },
+  /** An arrow, a bolt or a thrown weapon that hit casts its own on-strike enchantment, at a fresh one's full charge: all of
+   *  it lands there (0x573860). */
+  shotCast(S, A, D, id){
+    const x=this.enchOf(S, id); if(!x || x.sp.type!==1) return false;
+    S.say(A.id, 'do', A.id+'\'s '+id+' casts '+x.k.slice(5));
+    const own=x.sp.effects.filter(e=>e[2]===0), on=x.sp.effects.filter(e=>e[2]!==0);
+    if(own.length) this.effects(S, A, A, own, x.k);
+    if(on.length) this.effects(S, A, D, on, x.k);
+    if(S.inForceAdd){ S.inForceAdd(A, x.k, 0); S.inForceAdd(D, x.k, 1); S.inForceAdd(D, x.k, 2); }
+    return true;
+  },
+  /** Used items gain fMagicItemRechargePerSecond a second up to their best (0x4107f0). */
+  recharge(S, A, secs){
+    const m=A && A._charge; if(!m || !m.size || !(secs>0)) return;
+    const per=this.g('fMagicItemRechargePerSecond')*secs;
+    for(const [id, v] of m){
+      const x=this.enchOf(S, id); if(!x) continue;
+      if(v+per>=x.sp.charge) m.delete(id); else m.set(id, v+per);
     }
   },
   /** The Hit key: the fatigue it cost, then what lands. */
@@ -742,7 +799,7 @@ const WgCombat={
     if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it drinks a potion');
     const dur=Math.max(0, ...d.effects.map(e=>+e[4]||0));
     if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
-    this.effects(S, A, A, d.effects, null);
+    this.effects(S, A, A, d.effects, null, 'potion:'+k);
   },
   /** The game's controller mode (+0x28, cs-ghidra/r42_fight.md) for the Preview's: 1 a weapon in hand, 2 a bow or thrown
    *  weapon, 3 bare hands (a creature's own attacks too), 4 / 5 a Touch / Target attack spell, 7 fleeing, 8 a heal or
@@ -887,8 +944,57 @@ const WgCombat={
     return k===3 || k===2? k : 21;
   },
   armorSound(D, p){ const k=this.armorSkill(D, p); return (k===3? 'Heavy' : k===2? 'Medium' : 'Light')+' Armor Hit'; },
+  /** An actor's whole rating at full condition worked out again after a piece goes on or off (`gear.ar`): each slot's share
+   *  of its piece or of the bare skin (Unarmored squared x the two fUnarmoredBase). Play's player's is its own `gear`'s. */
+  rateGear(S, D){
+    const f=D.fight, sk=f && f.skills; if(!sk || !f.gear || D.key==='player') return;
+    const SH=[0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1], list=f.armor||[], bare=(+sk[17]||0)**2*S.armorRules.bare;
+    f.gear.ar=list.length? SH.reduce((t, s, i)=>{ const p=list.find(x=>x.slot===i); return t+s*(p? p.rating : bare); }, 0) : 0;
+    f.gear.shield=list.some(p=>p.slot===8);
+  },
+  /** Bound armor put on in place of what fills its slots (0x465de0); its rating as any piece's (`calcItemARWithNPCBase`
+   *  0x4a0fd0): its own x the skill of its weight class / iBaseArmorSkill, a weightless one's its own, unscaled. What came
+   *  off is returned, for `endBound`. */
+  wearBound(S, D, ids){
+    const was=[], f=D.fight; if(!f) return was;
+    if(D.key==='player'){
+      const eq=D.equipped||(D.equipped=new Set()), slot=id=>{ const d=S.armorDefs.get(id)||(D._defs && D._defs.get(id)); return d? d.slot : -1; };
+      const arm=id=>S.weapons.has(id) && !(S.weapons.get(id).kind>=12);
+      for(const id of ids){
+        for(const x of [...eq]) if(x!==id && (arm(id)? arm(x) : slot(id)>=0 && slot(x)===slot(id))){ eq.delete(x); was.push(x); }
+        eq.add(id);
+      }
+      D._gearSig=null;
+      return was;
+    }
+    const sk=f.skills; if(!sk || this.creature(D)) return was;
+    if(!f.gear) f.gear={weapon:'', ar:0, shield:false, ammo:'', ammoCount:0};
+    const list=f.armor=(f.armor||[]).slice();
+    for(const id of ids){
+      const d=S.armorDefs.get(id); if(!d) continue;
+      const i=list.findIndex(p=>p.slot===d.slot); if(i>=0) was.push(list.splice(i, 1)[0]);
+      list.push({id, slot:d.slot, rating:d.skill<0? d.rating : d.rating*(+sk[d.skill]||0)/S.armorRules.base, health:d.health, cond:d.health, skill:d.skill});
+    }
+    this.rateGear(S, D);
+    return was;
+  },
+  /** The Bound things off again and what they took the place of back on, as far as its slot is still free and it is still had. */
+  endBound(S, D, ids, was){
+    if(D.key==='player'){
+      const eq=D.equipped; if(!eq) return;
+      for(const id of ids) if(!(D.items && D.items.get(id)>0)) eq.delete(id);
+      for(const id of was||[]) if(D.items && D.items.get(id)>0) eq.add(id);
+      D._gearSig=null;
+      return;
+    }
+    const f=D.fight; if(!f || !f.armor) return;
+    f.armor=f.armor.filter(p=>!ids.includes(p.id));
+    for(const p of was||[]) if(!f.armor.some(x=>x.slot===p.slot)) f.armor.push(p);
+    this.rateGear(S, D);
+  },
   breakPiece(S, D, p){
     const list=D.fight.armor, i=list.indexOf(p); if(i>=0) list.splice(i, 1);
+    this.rateGear(S, D);
     if(p.slot===8 && D.fight.gear) D.fight.gear.shield=false;
     S.say(D.id, 'do', D.id+'\'s armor ('+['helmet', 'cuirass', 'left pauldron', 'right pauldron', 'greaves', 'boots', 'left gauntlet', 'right gauntlet', 'shield'][p.slot]+') breaks');
   },
@@ -991,6 +1097,7 @@ const WgCombat={
     const unaware=A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.unaware(S, D);
     if(this.r100()>=this.hitChance(A, D, unaware)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
     this.shieldBurn(S, A, D);
+    this.shotCast(S, A, D, a.ammo);
     let d=a.dmg;
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
@@ -1002,7 +1109,7 @@ const WgCombat={
     if(d>0) this.noise(S, D, 'Health Damage');
     S.hurt(D, Math.round(d*10)/10, A, null);
     // The arrow kept by whoever it hit, fProjectileThrownStoreChance of the time (never the player's).
-    if(D.key!=='player' && D.items && this.r100()<this.g('fProjectileThrownStoreChance')) D.items.set(a.ammo, (D.items.get(a.ammo)||0)+1);
+    if(D.key!=='player' && D.items && !(S.weapons.get(a.ammo)||{}).enchant && this.r100()<this.g('fProjectileThrownStoreChance')) D.items.set(a.ammo, (D.items.get(a.ammo)||0)+1);
     if(D.dead) return;
     if(!D.down && !D.out && raw>0 && this.knocks(D, raw)){ D.down=this.downFor(D); this.react(S, D, 'KnockDown', true); }
     else if(!D.down && !D.out) this.react(S, D, 'Hit'+(1+this.r100()%5));
@@ -1029,6 +1136,7 @@ const WgCombat={
   castChance(A, k){
     const S=typeof WgScripts==='object'? WgScripts : null, sp=S && S.spellDefs.get(k); if(!sp) return 0;
     // Silenced (effect 46, the actor's +0x340 non-zero; r39_spells.md 2.1): 0, before a power or a sure spell's 100.
+    if(sp.kind===10) return 100;   // an enchantment's never fails (r60 1)
     if(typeof WgMagic==='object' && WgMagic.silenced(A)) return 0;
     if(sp.kind===5 || (sp.flags&4)) return 100;
     const sk=A.fight && A.fight.skills;
@@ -1055,9 +1163,13 @@ const WgCombat={
     if((+A.mp||0)<sp.cost){ S.say(A.id, 'do', A.id+' tries '+k+': not enough magicka'); st.mode=null; return; }
     A.mp-=sp.cost;
     const cap=this.capacity(A); A.fp=Math.max(0, (+A.fp||0)-sp.cost*this.g('fFatigueSpellBase')*this.g('fFatigueSpellMult')*(cap>0? this.burden(A)/cap : 0));
+    st.cast={k, t:0, range, T:this.castTimes(A, range), target:fa, foe};
+  },
+  /** The cast animation's times by its range ('self', 'touch', 'target'), from its text keys, or a stand-in. */
+  castTimes(A, range){
     const K=this.model(A) && typeof WgAnimPool==='object'? WgAnimPool.keys(this.model(A), 'SpellCast') : null;
     const kk=n=>K && K.has(n)? K.get(n) : null, a=kk(range+' start'), rel=kk(range+' release'), b=kk(range+' stop');
-    st.cast={k, t:0, range, T:a!=null && rel!=null? {start:a, release:rel, stop:b ?? rel+0.3, keyed:true} : {start:0, release:0.5, stop:0.9, keyed:false}, target:fa, foe};
+    return a!=null && rel!=null? {start:a, release:rel, stop:b ?? rel+0.3, keyed:true} : {start:0, release:0.5, stop:0.9, keyed:false};
   },
   castStep(S, A, fa, foe, dt){
     const st=A._cb, c=st.cast, T=c.T;
@@ -1088,12 +1200,13 @@ const WgCombat={
     if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
     // In force for the scripts' GetEffect and GetSpellEffects (73_wg_scripts.js `inForceAdd`): Self on it, Touch on its target.
     if(S.inForceAdd){ S.inForceAdd(A, k, 0); S.inForceAdd(fa, k, 1); }
-    this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k);
-    if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k);
+    const cast=this.newCast();
+    this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k, k, cast);
+    if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k, k, cast);
     if(sp.effects.some(e=>e[2]===2)){
-      const cast=++this._cast; this.pending.set(cast, {k, A, fx:sp.effects.filter(e=>e[2]===2)});
+      this.pending.set(cast, {k, A, fx:sp.effects.filter(e=>e[2]===2)});
       const spec=S.spellBolts.get(k);
-      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else{ if(S.inForceAdd) S.inForceAdd(fa, k, 2); this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k); }
+      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else{ if(S.inForceAdd) S.inForceAdd(fa, k, 2); this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k, k, cast); }
     }
   },
   _cast:0,
@@ -1102,7 +1215,7 @@ const WgCombat={
   boltHit(S, b, hit){
     const p=this.pending.get(b.cast); if(!p) return;
     this.pending.delete(b.cast);
-    const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx, p.k);
+    const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx, p.k, p.k, b.cast);
   },
   /** The resistance slot each effect consults (cs-ghidra/r40_combat.md 1.3): Fire, Frost, Shock, Poison and Paralyze
    *  their own only; Burden, Drain, Damage, Weakness, Charm, Silence, Blind, Sound, Calm to Rally, Absorb and Turn Undead
@@ -1155,6 +1268,7 @@ const WgCombat={
     if(!on){
       for(const [k, i, d] of A._enchDid||[]){
         if(k==='attr' || k==='skill') S.famSet({kind:k, i, op:'mod'}, A.t, -d);
+        else if(k==='burden'){ if(A.move) A.move.burdenMod=(+A.move.burdenMod||0)-d; }
         else if(k==='mg' && typeof WgMagic==='object') WgMagic.add(A, i, -d);
         else if(!A.dead){ A[k]=(+A[k]||0)-d; if(k==='hp' && A.hp<1) S.hurt(A, 0, null, null); }
       }
@@ -1164,7 +1278,9 @@ const WgCombat={
     const did=A._enchDid=[], fx=(A.fight && A.fight.enchFx)||[], M=typeof WgMagic==='object'? WgMagic : null;
     for(const [e, attr, skill, m] of fx){
       if(!(m>0) || A.dead) continue;
-      const fam=(e===79 || e===17) && attr>0 && attr<8? {kind:'attr', i:attr} : (e===83 || e===21) && skill>=0 && skill<27? {kind:'skill', i:skill} : null;
+      // Play's player has no `actor_consts` of its own: its Strength, Burden and Feather go on and off here too.
+      if(A.key==='player' && (e===7 || e===8)){ if(A.move){ const v=e===7? m : -m; A.move.burdenMod=(+A.move.burdenMod||0)+v; did.push(['burden', 0, v]); } continue; }
+      const fam=(e===79 || e===17) && attr>=(A.key==='player'? 0 : 1) && attr<8? {kind:'attr', i:attr} : (e===83 || e===21) && skill>=0 && skill<27? {kind:'skill', i:skill} : null;
       if(fam){
         const arr=fam.kind==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=arr[fam.i];
         S.famSet({kind:fam.kind, i:fam.i, op:'mod'}, A.t, e===79 || e===83? m : -m);
@@ -1202,11 +1318,29 @@ const WgCombat={
    *  (min + trunc(rand / 32767 x (max - min))); one with a duration is rolled again every frame and applied x the frame's
    *  seconds for its duration (`dotsFrame`). Each is resisted by the share it rolled as it started (`resistRoll`); one
    *  resisted whole does not land. `k`: the spell, when it is one (its caster's cast chance enters the saving throw). */
-  effects(S, A, D, list, k){
+  effects(S, A, D, list, k, src, cast, reflected){
     if(!D || D.dead) return;
+    // `src`: what a later use of the same thing replaces (the spell; a potion its own name); `cast`: one cast's number,
+    // its Self, Touch and Target parts one spell in force (cs-ghidra/r58_open.md 4).
+    if(src==null) src=k;
+    if(cast==null) cast=this.newCast();
+    // Another actor's effects meet the target's Spell Absorption and Reflect first (`turnAway`).
+    const back=[];
+    if(A && A!==D && !reflected) list=this.turnAway(S, A, D, list, k, back);
+    const before=new Set([...(D.dots||[]), ...(D._mg||[])]);
     // A harmful effect from another actor is a hit for the fight's sides (the spell hit 0x516d90: 73_wg_scripts.js `struck`).
     if(A && A!==D && S.struck && list.some(e=>((S.mgefInfo.get(e[0])||{}).flags|0)&0x10)) S.struck(D, A);
     for(const [e, attr, , , dur, lo, hi, skill] of list){
+      // The caster's earlier copy of it ends first, all its effects, whether or not this one is resisted (0x516d90); a
+      // NonRecastable effect instead does not land while that one runs.
+      if(src!=null && !this.recast(S, A, D, src, cast, e)) continue;
+      // Calm to Rally and Turn Undead never land on the player (effect flag 0x10000, cs-ghidra/r58_open.md 3).
+      if(D.key==='player' && ((e>=49 && e<=56) || e===101)) continue;
+      // Spell Absorption and Reflect in force: what `turnAway` rolls against.
+      if(e===67 || e===68){
+        if(dur>=1) (D.dots=D.dots||[]).push({ward:true, mag:this.roll(lo, hi), left:dur, dur, by:A, e, spell:!!k, k});
+        continue;
+      }
       const res=this.resistOf(e);
       const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp'
         : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
@@ -1234,6 +1368,62 @@ const WgCombat={
       if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
       (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, dur, by:A, keep, absorb, e, spell:!!k, k});
     }
+    if(src!=null) for(const x of [...(D.dots||[]), ...(D._mg||[])]) if(!before.has(x)){ x.src=src; x.cast=cast; }
+    // What was reflected lands on the caster, whose own Reflect and Absorption are not asked.
+    if(back.length) this.effects(S, A, A, back, k, src, cast, true);
+  },
+  /** The Spell Absorption (67) and Reflect (68) on `D`, one entry each, `[effect, magnitude]`: its abilities', blights',
+   *  diseases' and curses', its worn constant enchantments' while they are on, and those running on it. They do not add
+   *  up (cs-ghidra/r58_open.md 3). */
+  wards(S, D){
+    const out=[];
+    if(D.key==='player'){
+      const P=typeof WgPlayFight==='object'? WgPlayFight : null;
+      for(const k of P? P.spellIds(D) : D.spells||[]){
+        const sp=S.spellDefs.get(k);
+        if(sp && sp.kind>=1 && sp.kind<=4) for(const x of sp.effects) if(x[0]===67 || x[0]===68) out.push([x[0], x[5]]);
+      }
+    }else for(const x of (D.fight && D.fight.shields)||[]) if((x[0]===67 || x[0]===68) && (!x[2] || D._enchOn)) out.push([x[0], x[1]]);
+    for(const x of D.dots||[]) if(x.ward && x.left>0) out.push([x.e, x.mag]);
+    return out;
+  },
+  /** Each effect of `list` from `A` rolls against each of `D`'s wards in turn (`spellHit` 0x516d90): rand % 100 at or under
+   *  the magnitude. Absorbed: it does not land, and D gets the whole spell's cost in magicka, up to its most (none from a
+   *  potion). Reflected (never the player's own effects of flag 0x10000): put on `back`. Answers what still lands. */
+  turnAway(S, A, D, list, k, back){
+    const wards=this.wards(S, D); if(!wards.length) return list;
+    const sp=k!=null? S.spellDefs.get(k) : null;
+    return list.filter(row=>{
+      const e=row[0], kept=A.key==='player' && (e===12 || e===13 || (e>=49 && e<=56) || e===58 || e===101);
+      for(const [w, mag] of wards){
+        if(!(this.r100()<=mag) || (w===68 && kept)) continue;
+        if(w===68){ S.say(D.id, 'do', D.id+' reflects '+(k||'the effect')+' back at '+A.id); back.push(row); return false; }
+        const cost=sp? +sp.cost||0 : 0, most=D.max && D.max[1]!=null? +D.max[1] : Infinity;
+        if(cost>0) D.mp=Math.min(most, (+D.mp||0)+cost);
+        S.say(D.id, 'do', D.id+' absorbs '+(k||'the effect')+(cost>0? ' (+'+cost+' magicka)' : ''));
+        return false;
+      }
+      return true;
+    });
+  },
+  /** A cast's number: below zero, apart from the scripts' own (73_wg_scripts.js `castSpell`). */
+  newCast(){ return --this._cast; },
+  /** Before effect `e` of `src` from `A` lands on `D` (cs-ghidra/r58_open.md 4): the same caster's earlier copy of it on D
+   *  is ended, every effect of it (what `effects` put there, and `castSpell`'s Burden, Feather and Strength). False: `e`
+   *  is NonRecastable and a copy is running, so it does not land and the copy stays. */
+  recast(S, A, D, src, cast, e){
+    const old=x=>x.src===src && x.by===A && x.cast!==cast;
+    const dots=(D.dots||[]).filter(old), mg=(D._mg||[]).filter(old);
+    const fk=A? src+'|'+A.key : null, fx=fk && D.fx && D.fx.get(fk), fxOld=!!fx && fx.cast!==cast;
+    if(!dots.length && !mg.length && !fxOld) return true;
+    const magic=typeof WgMagic==='object'? WgMagic : null;
+    if((((S.mgefInfo.get(e)||{}).flags|0)&0x4000) || (magic && magic.bound(e))){
+      S.say(D.id, 'do', src+' is already on '+D.id+' (not recast)'); return false;
+    }
+    for(const x of dots){ this.dotOff(S, D, x); D.dots.splice(D.dots.indexOf(x), 1); }
+    for(const x of mg) if(magic) magic.end(S, D, x, 'recast');
+    if(fxOld){ D.move.burdenMod-=fx.b; D.move.strengthMod-=fx.st; D.fx.delete(fk); }
+    return true;
   },
   roll(lo, hi){
     const draw=Math.min(32767, Math.floor(this.rng()*32768)), span=Math.max(lo, hi)-lo;
@@ -1283,7 +1473,7 @@ const WgCombat={
       const t=Math.min(dt, x.left); x.left-=t;
       // A Resist or Weakness: in the slot while it runs, taken back exactly at its end; an Absorb Attribute or Skill
       // given back at its end.
-      if(x.slot!=null || x.fam){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      if(x.slot!=null || x.fam || x.ward){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
       if(t>0 && !A.dead){
         x.mag=this.roll(x.lo, x.hi);
         const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t;

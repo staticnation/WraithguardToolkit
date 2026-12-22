@@ -231,7 +231,7 @@ const WgMenus={
     return pct;
   },
 
-  /* ---- art: the install's frame, icons and font ------------------------------------------- */
+  /* ---- art: the install's pictures (the frames, bars and font: 95_wg_play_look.js) --------------- */
 
   /** A texture of the install as a data URL (decoded by the engine), or null. */
   image(path){
@@ -250,83 +250,9 @@ const WgMenus={
   },
   /** An img element for an icon path of a record ("w\\x.tga" under Icons), filled when the texture is read. */
   icon(path, title){
-    const im=wgEl('img', {class:'mi', alt:title||'', width:32, height:32});
+    const im=wgEl('img', {class:'mi', alt:'', title:title||null, width:32, height:32});
     if(path) this.image('icons/'+path).then(u=>{ if(u) im.src=u; else this.image('icons/default icon.tga').then(d=>{ if(d) im.src=d; }); });
     return im;
-  },
-  /** The thick border's eight pieces put together as one CSS border-image, once. */
-  async frame(){
-    if(this._frame!==undefined) return this._frame;
-    this._frame=null;
-    const names=['top_left_corner','top','top_right_corner','left',null,'right','bottom_left_corner','bottom','bottom_right_corner'];
-    const urls=await Promise.all(names.map(n=>n? this.image('textures/menu_thick_border_'+n+'.dds') : null));
-    if(urls.some((u, i)=>names[i] && !u) || typeof Image!=='function') return null;
-    try{
-      const imgs=await Promise.all(urls.map(u=>u? new Promise((ok, no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=u; }) : null));
-      const b=imgs[0].width||4, mid=64, cv=document.createElement('canvas'); cv.width=cv.height=2*b+mid;
-      const g=cv.getContext('2d');
-      const x=[0, b, b+mid], size=[b, mid, b];
-      imgs.forEach((im, i)=>{ if(im) g.drawImage(im, x[i%3], x[(i/3)|0], size[i%3], size[(i/3)|0]); });
-      this._frame={url:cv.toDataURL(), b};
-      const root=document.documentElement;
-      root.style.setProperty('--wg-frame', 'url('+this._frame.url+')'); root.style.setProperty('--wg-frame-w', String(b));
-    }catch(_){ this._frame=null; }
-    return this._frame;
-  },
-
-  /** The game's bitmap font (`Fonts\*.fnt` with its `.tex` page), for titles. The .fnt is the size, two counts, the
-   *  page's name (284 bytes), then 256 glyphs of 14 floats: unused, four corner uvs, width, height, unused, kerning,
-   *  ascent. The .tex is width, height, then RGBA. */
-  parseFnt(buf){
-    if(!buf || buf.byteLength<296+256*56) return null;
-    const v=new DataView(buf instanceof ArrayBuffer? buf : buf.buffer, buf.byteOffset||0, buf.byteLength);
-    const size=v.getFloat32(0, true);
-    let page=''; for(let i=12;i<296;i++){ const c=v.getUint8(i); if(!c) break; page+=String.fromCharCode(c); }
-    const glyphs=[];
-    for(let i=0;i<256;i++){
-      const f=[]; for(let j=0;j<14;j++) f.push(v.getFloat32(296+i*56+j*4, true));
-      glyphs.push({u:f[1], v:f[2], width:f[9], height:f[10], kerning:f[12], ascent:f[13]});
-    }
-    return {size, page, glyphs};
-  },
-  /** The advance of a string in the font's pixels. */
-  textWidth(font, text){ let w=0; for(const ch of String(text)){ const g=font.glyphs[ch.charCodeAt(0)&255]; if(g) w+=g.width+g.kerning; } return Math.ceil(Math.max(1, w)); },
-  async font(){
-    if(this._font!==undefined) return this._font;
-    this._font=null;
-    try{
-      const fnt=this.parseFnt(await VFS.read('Fonts/magic_cards_regular.fnt'));
-      if(!fnt || !fnt.page) return null;
-      const t=await VFS.read('Fonts/'+fnt.page+'.tex'); if(!t) return null;
-      const d=new DataView(t instanceof ArrayBuffer? t : t.buffer, t.byteOffset||0, t.byteLength), w=d.getInt32(0, true), h=d.getInt32(4, true);
-      if(!(w>0 && h>0 && w<=4096 && h<=4096) || d.byteLength<8+w*h*4) return null;
-      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-      const id=cv.getContext('2d').createImageData(w, h);
-      id.data.set(new Uint8Array(d.buffer, d.byteOffset+8, w*h*4));
-      cv.getContext('2d').putImageData(id, 0, 0);
-      this._font=Object.assign(fnt, {canvas:cv});
-    }catch(_){ this._font=null; }
-    return this._font;
-  },
-  /** A window title: the words as text, drawn over with the game's glyphs when the font is read. */
-  title(text){
-    const s=wgEl('span', {class:'mt-text'}, text), el=wgEl('div', {class:'mt', 'aria-label':text}, s);
-    this.font().then(F=>{
-      if(!F || !el.isConnected) return;
-      const cv=document.createElement('canvas'), h=Math.ceil(F.size)+4;
-      cv.width=this.textWidth(F, text); cv.height=h;
-      const g=cv.getContext('2d'); if(!g) return;
-      let x=0;
-      for(const ch of String(text)){
-        const q=F.glyphs[ch.charCodeAt(0)&255]; if(!q) continue;
-        if(q.width>0 && q.height>0) g.drawImage(F.canvas, q.u*F.canvas.width, q.v*F.canvas.height, q.width, q.height, x, Math.max(0, Math.ceil(F.size)-q.ascent), q.width, q.height);
-        x+=q.width+q.kerning;
-      }
-      // The glyphs are white: tinted with the header color.
-      g.globalCompositeOperation='source-in'; g.fillStyle=this.css('header'); g.fillRect(0, 0, cv.width, cv.height);
-      s.hidden=true; el.appendChild(cv);
-    });
-    return el;
   },
   css(name){ const c=(typeof WgPlay==='object' && WgPlay.colors)? WgPlay.colors()[name] : null; return c? 'rgb('+c.join(',')+')' : '#caa560'; },
 
@@ -336,53 +262,66 @@ const WgMenus={
     if($('#wgMenuCss')) return;
     const st=document.createElement('style'); st.id='wgMenuCss';
     st.textContent=`
-#wgMenus,.wg-dlg-back{position:fixed;left:0;top:var(--top-h,40px);right:0;bottom:0;z-index:310;font-family:"Magic Cards","OpenMW Mystic Cards","Pelagiad",Georgia,serif;font-size:13px}
+#wgMenus,.wg-dlg-back{position:fixed;left:0;top:var(--top-h,40px);right:0;bottom:0;z-index:310}
 #wgMenus[hidden],.wg-dlg-back[hidden]{display:none}
-.wg-dlg-back{display:flex;align-items:center;justify-content:center;z-index:320}
-.wg-win{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--wg-normal,#caa560);border:4px solid #8b7a4f;
-  border-image:var(--wg-frame,none) var(--wg-frame-w,4) repeat;padding:4px 6px}
+.wg-dlg-back{display:flex;align-items:center;justify-content:center;gap:8px;z-index:320}
+.wg-win{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
-#wgMenus .mt{cursor:move;user-select:none;touch-action:none}
-.wg-grip{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize;touch-action:none}
-.wg-win .mt{text-align:center;color:var(--wg-header,#dfc99f);border-bottom:1px solid #6d5f3d;margin-bottom:4px;min-height:18px}
+.wg-win .mt[data-move]{cursor:move;user-select:none;touch-action:none}
+.wg-grip{position:absolute;touch-action:none;z-index:1}
 .wg-win .body{flex:1;min-height:0;overflow:auto}
 .wg-win button{font:inherit;background:#000;color:inherit;border:1px solid #8b7a4f;padding:2px 10px;cursor:pointer}
-.wg-win button:hover{color:var(--wg-normal-over,#dfc99f)}
-.wg-win button.on{background:#3a2f16;color:var(--wg-header,#dfc99f)}
-.wg-win button:disabled{opacity:.45;cursor:default}
-.wg-win input,.wg-win select{font:inherit;background:#000;color:inherit;border:1px solid #8b7a4f}
+.wg-win button:disabled{cursor:default}
+.wg-win input,.wg-win select,.wg-win textarea{font:inherit;background:#000;color:inherit;border:1px solid #8b7a4f}
 .wg-row{display:flex;justify-content:space-between;gap:8px}
-.wg-row>span:last-child{text-align:right}
-.wg-head{color:var(--wg-header,#dfc99f);margin-top:6px}
-.wg-pick{cursor:pointer;padding:0 4px}
-.wg-pick:hover{color:var(--wg-normal-over,#dfc99f)}
-.wg-pick.on{background:#3a2f16;color:var(--wg-header,#dfc99f)}
-.wg-grid{display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start}
-.wg-cell{position:relative;width:40px;height:40px;border:1px solid transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.wg-row>span:last-child{text-align:right;flex:none}
+.wg-row>span:last-child:not(.wg-wbar){white-space:nowrap}
+.wg-row .hd{color:var(--gm-header)}
+.wg-head{color:var(--gm-header)}
+.wg-in{padding-left:10px;padding-right:5px}
+.wg-pick{cursor:pointer}
+.wg-pick:hover{color:var(--gm-normal-over)}
+.wg-pick.on{color:var(--gm-active)}
+.wg-pick.on:hover{color:var(--gm-active-over)}
+.wg-pick.off{color:var(--gm-disabled);cursor:default}
+.wg-grid{display:flex;flex-flow:column wrap;align-content:flex-start;overflow-x:auto;overflow-y:hidden}
+.wg-cell{position:relative;box-sizing:border-box;width:44px;height:44px;flex:none;border:1px solid transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .wg-cell:hover{border-color:#8b7a4f}
-.wg-cell.on{border-color:var(--wg-header,#dfc99f);background:#3a2f16}
-.wg-cell .n{position:absolute;right:1px;bottom:0;font-size:11px;text-shadow:0 0 2px #000,0 0 2px #000}
-.wg-wbar{position:relative;height:14px;border:1px solid #8b7a4f;background:#000;text-align:center;font-size:11px;line-height:13px}
-.wg-wbar i{position:absolute;left:0;top:0;bottom:0;background:var(--wg-weapon_fill,#c83c1e);opacity:.7}
-.wg-wbar span{position:relative}
-#wgNotes{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:330;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;font-family:"Magic Cards",Georgia,serif;font-size:13px}
-#wgNotes .wg-win{max-width:min(70vw,520px);text-align:center;white-space:pre-wrap}
-#wgTip{position:fixed;z-index:340;pointer-events:none;max-width:280px;padding:4px 8px;background:#000;border:2px solid #8b7a4f;color:#caa560;font-family:"Magic Cards",Georgia,serif;font-size:12px;text-align:center}
+.wg-cell.on{border-color:var(--gm-header);background:#3a2f16}
+.wg-cell img{filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5))}
+:root[data-gm~="tile"] .wg-cell{border:0}
+:root[data-gm~="tile"] .wg-cell:hover{outline:1px solid rgba(139,122,79,.6);outline-offset:-1px}
+:root[data-gm~="tile"] .wg-cell.on{background:var(--gm-tile-equip) 0 0 no-repeat}
+:root[data-gm~="tile"] .wg-cell.ench{background:var(--gm-tile-magic) 0 0 no-repeat}
+:root[data-gm~="tile"] .wg-cell.ench.on{background:var(--gm-tile-both) 0 0 no-repeat}
+.wg-cell .n{position:absolute;right:5px;bottom:3px;line-height:1;color:var(--gm-count);text-shadow:0 0 2px #000,0 0 2px #000}
+.wg-wbar{position:relative;box-sizing:border-box;height:20px;border:1px solid #8b7a4f;background:#000;text-align:center;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.wg-wbar i{position:absolute;left:0;top:0;bottom:0;background-color:var(--gm-magic);opacity:.7}
+.wg-wbar span{position:relative;line-height:1;white-space:nowrap}
+.wg-wbar.v{width:130px;height:18px}
+.wg-wbar.w{width:100px;height:24px}
+:root[data-gm~="thick"] .wg-win.map .in{padding:4px 0 0}
+.wg-fx{display:flex;flex-wrap:wrap;min-height:16px}
+.wg-fx img{width:16px;height:16px}
+#wgNotes{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:330;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#wgNotes .wg-win{width:min(70vw,340px);text-align:center;white-space:pre-wrap;padding:2px 2px 4px}
+#wgTip{position:fixed;z-index:340;pointer-events:none;max-width:min(420px,60vw);min-width:50px;box-sizing:border-box;padding:4px 8px;background:#000;border:2px solid #8b7a4f;color:var(--gm-normal,#caa560);text-align:center}
 #wgTip[hidden]{display:none}
-#wgTip div:first-child{color:#dfc99f}`;
+#wgTip div:first-child{color:var(--gm-header,#dfc99f)}
+:root[data-gm~="thin"] #wgTip{border-image:var(--gm-thin) 2 repeat;padding:4px}`;
     document.head.appendChild(st);
   },
-  /** The install's [FontColor] as the windows' CSS variables. */
-  colors(){
-    const col=(typeof WgPlay==='object' && WgPlay.colors)? WgPlay.colors() : {}, root=document.documentElement;
-    for(const k of ['normal','normal_over','header','weapon_fill']) if(col[k]) root.style.setProperty('--wg-'+k, 'rgb('+col[k].join(',')+')');
-  },
-  prepare(){ this.styles(); this.colors(); this.frame(); this.tipEl(); },
+  /** The windows dressed: the shared look first (its rules stand under these). */
+  prepare(){ if(typeof WgLook==='object') WgLook.prepare(); this.styles(); this.tipEl(); },
   say(text){ if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(text); else toast(text, 'warn', 3000); },
-  /** A window: the game's menu element by name, a title and a body. */
-  win(name, title, style){
-    const body=wgEl('div', {class:'body'});
-    const el=wgEl('div', {class:'wg-win', 'data-el':name, style:style||''}, this.title(title), body);
+  /** One of the game's two frames (r58_menus.md 1.1): the drag menu, with its title row and a second frame around the
+   *  content, or the fixed frame, whose heading is a line of its own. `fill`: the content keeps to the window and scrolls
+   *  in its own panes. */
+  win(name, title, style, o){
+    o=o||{};
+    const body=wgEl('div', {class:'body gm-sb'+(o.fill? ' fill' : '')});
+    const el=o.fixed? wgEl('div', {class:'wg-win fix', 'data-el':name, style:style||''}, title? wgEl('div', {class:'gh'}, title) : null, body)
+      : wgEl('div', {class:'wg-win drag', 'data-el':name, style:style||''}, WgLook.title(title), wgEl('div', {class:'in'}, body));
     return {el, body};
   },
   /** A tooltip on an element: `lines()` answers its lines when the pointer comes. */
@@ -451,33 +390,44 @@ const WgMenus={
     if(en){
       out.push([W('sItemCastOnce', 'Cast Once'), W('sItemCastWhenStrikes', 'Cast When Strikes'), W('sItemCastWhenUsed', 'Cast When Used'), W('sItemCastConstant', 'Constant Effect')][en.type|0]||'');
       for(const e of en.fx||[]) out.push(this.effectText(e));
-      if(en.type!==3 && en.charge>0) out.push(W('sCharges', 'Charge')+': '+en.charge+'/'+en.charge);
+      if(en.type!==3 && en.charge>0) out.push(W('sCharges', 'Charge')+': '+this.chargeLeft(A||this.player(), id, en)+'/'+en.charge);
     }
     return out;
   },
 
   /* ---- the inventory window --------------------------------------------------------------- */
 
+  /** A stack's tile (r58_menus.md 1.2): the icon on its background, the count at the bottom right (10000 and up in K). */
+  tile(el, it, attrs, A, more){
+    const n=it.count<10000? String(it.count) : Math.floor(it.count/1000)+'K';
+    const c=wgEl('div', Object.assign({class:'wg-cell'+(it.equipped? ' on' : '')+(it.r.ench? ' ench' : ''), 'data-el':el, 'data-id':it.id, role:'button', 'aria-label':it.name+(it.count>1? ' ('+it.count+')' : '')}, attrs||{}),
+      this.icon(it.r.icon, it.name), it.count>1? wgEl('span', {class:'n', 'data-el':el.replace('Thing', 'count')}, n) : null);
+    return this.tip(c, ()=>this.itemTip(it.id, it.count, A).concat(more? more() : []));
+  },
+  /** The weight carried of the weight that can be, as the game's 100 x 24 bar. */
+  weightBar(el, A){
+    const cap=this.capacity(A), b=this.burden(A), t=Math.floor(b)+'/'+Math.floor(cap);
+    return WgLook.bar(b, cap, 'magic', t, {class:'wg-wbar w', 'data-el':el, title:this.word('sEncumbrance', 'Encumbrance')+' '+t});
+  },
+  /** The inventory's caption is the readied weapon's name, as the game's. */
+  readied(A){ const id=[...((A && A.equipped)||[])].find(k=>this.slotOf(this.item(k))==='weapon'); return id? this.itemName(id) : this.word('sSkillHandtohand', 'Hand to Hand'); },
   inventory(style){
     const A=this.player(), W=(k, d)=>this.word(k, d);
-    const win=this.win('MenuInventory', W('sInventory', 'Inventory'), style);
-    const bar=wgEl('div', {class:'wg-wbar', 'data-el':'MenuInventory_Weightbar'});
-    const ar=wgEl('div', {'data-el':'MenuInventory_ArmorRating'});
-    const filters=wgEl('div', {'data-el':'MenuInventory_button_layout', style:'display:flex;gap:2px;flex-wrap:wrap'});
+    const win=this.win('MenuInventory', this.readied(A), style, {fill:true});
+    win.el.setAttribute('aria-label', W('sInventory', 'Inventory'));
+    const filters=wgEl('div', {'data-el':'MenuInventory_button_layout', style:'display:flex;gap:2px;flex-wrap:wrap;flex:1'});
     for(const [id, el, k, d] of [['all','MenuInventory_FilterOnOff','sAllTab','All'], ['weapon','MenuInventory_weapon_filter','sWeaponTab','Weapon'],
       ['apparel','MenuInventory_apparel_filter','sApparelTab','Apparel'], ['magic','MenuInventory_magic_filter','sMagicTab','Magic'], ['misc','MenuInventory_misc_filter','sMiscTab','Misc']]){
       const b=wgEl('button', {'data-el':el, 'data-f':id, class:this.filter===id? 'on' : ''}, W(k, d));
       b.onclick=()=>{ this.filter=id; this.draw(); };
       filters.appendChild(b);
     }
-    const sort=wgEl('select', {'data-s':'by', title:'Order of the items (the game lists them by name; the other orders are Wraithguard\'s)'},
-      [['name','Name'], ['type','Type'], ['weight','Weight'], ['value','Value']].map(([v, t])=>wgEl('option', Object.assign({value:v}, this.sort.by===v? {selected:''} : {}), t)));
+    const sort=wgEl('select', {'data-s':'by', style:'margin-left:auto', title:'Order of the items (the game lists them by name; the other orders are Wraithguard\'s)'},
+      [['name','Name'], ['type','Type'], ['weight','Weight'], ['value','Value']].map(([v, t])=>wgEl('option', Object.assign({value:v}, this.sort.by===v? {selected:true} : {}), t)));
     sort.onchange=()=>{ this.sort={by:sort.value, desc:sort.value==='weight' || sort.value==='value'}; this.draw(); };
     filters.appendChild(sort);
-    const grid=wgEl('div', {class:'wg-grid', 'data-el':'MenuInventory_scrollpane'});
-    for(const it of this.rows(A)){
-      const c=wgEl('div', {class:'wg-cell'+(it.equipped? ' on' : ''), 'data-el':'MenuInventory_Thing', 'data-id':it.id, role:'button', 'aria-label':it.name+(it.count>1? ' ('+it.count+')' : '')},
-        this.icon(it.r.icon, it.name), it.count>1? wgEl('span', {class:'n', 'data-el':'MenuInventory_count'}, String(it.count)) : null);
+    const cells=this.rows(A).map(it=>{
+      const c=this.tile('MenuInventory_Thing', it, null, A, ()=>['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : '')]);
       c.onclick=e=>{
         this.hideTip();
         if(e.ctrlKey){ this.drop(it.id, e.shiftKey? it.count : 1); }
@@ -486,14 +436,15 @@ const WgMenus={
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.id);
         this.draw();
       };
-      this.tip(c, ()=>this.itemTip(it.id, it.count, A).concat(it.equipped? [] : [], ['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : '')]));
-      grid.appendChild(c);
-    }
-    const cap=this.capacity(A), b=this.burden(A);
-    wgSet(bar, wgEl('i', {style:'width:'+(cap>0? Math.min(100, 100*b/cap) : 0)+'%'}), wgEl('span', null, W('sEncumbrance', 'Encumbrance')+' '+Math.floor(b)+' / '+Math.floor(cap)));
-    const a=this.armor(A);
-    ar.textContent=W('sArmor', 'Armor')+': '+Math.floor(a.ar);
-    wgSet(win.body, bar, ar, filters, grid);
+      return c;
+    });
+    // The figure's box holds the armor rating; the figure itself is not drawn yet.
+    wgSet(win.body,
+      wgEl('div', {style:'display:flex;gap:6px;align-items:flex-start;padding:0 4px'}, this.weightBar('MenuInventory_Weightbar', A), filters),
+      wgEl('div', {style:'flex:1;min-height:0;display:flex;gap:4px;padding:0 4px 4px'},
+        wgEl('div', {class:'gm-box', 'data-el':'MenuInventory_character_box', style:'display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:96px;flex:none'},
+          wgEl('div', {'data-el':'MenuInventory_ArmorRating'}, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
+        WgLook.tiles({'data-el':'MenuInventory_scrollpane', 'data-keep':'', style:'flex:1'}, cells)));
     return win.el;
   },
 
@@ -507,43 +458,46 @@ const WgMenus={
     const rest=[]; for(let i=0;i<27;i++) if(!major.includes(i) && !minor.includes(i)) rest.push(i);
     return [['major', major], ['minor', minor], ['misc', rest]];
   },
-  row(label, value, el, lines){
-    const r=wgEl('div', {class:'wg-row', 'data-el':el||null}, wgEl('span', null, label), wgEl('span', null, String(value)));
+  row(label, value, el, lines, head){
+    const r=wgEl('div', {class:'wg-row', 'data-el':el||null}, wgEl('span', head? {class:'hd'} : null, label), wgEl('span', null, String(value)));
     if(lines) this.tip(r, lines);
     return r;
   },
   bar(label, cur, max, color, el){
-    return wgEl('div', {class:'wg-row', 'data-el':el},
-      wgEl('span', null, label), wgEl('span', {class:'wg-wbar', style:'width:130px'}, wgEl('i', {style:'width:'+(max>0? Math.max(0, Math.min(100, 100*cur/max)) : 0)+'%;background:'+color}), wgEl('span', null, Math.floor(cur)+'/'+Math.floor(max))));
+    return wgEl('div', {class:'gm-row', 'data-el':el}, wgEl('span', {class:'gm-hd'}, label), WgLook.bar(cur, max, color, Math.floor(cur)+'/'+Math.floor(max), {class:'wg-wbar v'}));
   },
   stats(style){
     const A=this.player(), W=(k, d)=>this.word(k, d), S=typeof WgScripts==='object'? WgScripts : null;
-    const win=this.win('MenuStat', A.name||W('sStats', 'Stats'), style);
+    const win=this.win('MenuStat', A.name||W('sStats', 'Stats'), style, {fill:true});
     const max=A.max||[0, 0, 0];
     const race=this.rec('races', A.race), sign=this.rec('signs', A.sign), cls=this.classOf(A);
-    const left=wgEl('div', {'data-el':'MenuStat_left_main'},
-      this.bar(W('sHealth', 'Health'), +A.hp||0, +max[0]||0, this.css('health'), 'MenuStat_health_layout'),
-      this.bar(W('sMagic', 'Magicka'), +A.mp||0, +max[1]||0, this.css('magic'), 'MenuStat_magica_layout'),
-      this.bar(W('sFatigue', 'Fatigue'), +A.fp||0, +max[2]||0, this.css('fatigue'), 'MenuStat_fatigue_layout'),
-      this.row(W('sLevel', 'Level'), A.level||1, 'MenuStat_level_layout', ()=>[W('sLevelProgress', 'Level progress')+': '+((A.levelProgress|0))+'/'+this.gm('iLevelUpTotal', 10)]),
-      this.row(W('sRace', 'Race'), (race && race.n)||A.race||'-', 'MenuStat_race_layout', ()=>race && race.desc? [race.n, race.desc] : null),
-      this.row(W('sClass', 'Class'), (cls && cls.n)||A.cls||'-', 'MenuStat_class_layout', ()=>cls && cls.desc? [cls.n, cls.desc] : null),
-      sign? this.row(W('sBirthSign', 'Birthsign'), sign.n, 'MenuStat_birth_layout', ()=>[sign.n, sign.desc||'']) : null,
-      wgEl('div', {'data-el':'MenuStat_attribute_layout', style:'margin-top:6px'},
+    const box=(...kids)=>wgEl('div', {class:'gm-box', style:'flex:none'}, kids);
+    // Three boxes at the left (r58_menus.md 3): the bars, who the player is, the attributes.
+    const left=wgEl('div', {class:'gm-sb', 'data-el':'MenuStat_left_main', 'data-keep':'', style:'flex:0 0 228px;min-width:0;overflow:hidden auto;display:flex;flex-direction:column;gap:8px;padding:4px'},
+      box(this.bar(W('sHealth', 'Health'), +A.hp||0, +max[0]||0, 'health', 'MenuStat_health_layout'),
+        this.bar(W('sMagic', 'Magicka'), +A.mp||0, +max[1]||0, 'magic', 'MenuStat_magica_layout'),
+        this.bar(W('sFatigue', 'Fatigue'), +A.fp||0, +max[2]||0, 'fatigue', 'MenuStat_fatigue_layout')),
+      box(this.row(W('sLevel', 'Level'), A.level||1, 'MenuStat_level_layout', ()=>[W('sLevelProgress', 'Level progress')+': '+((A.levelProgress|0))+'/'+this.gm('iLevelUpTotal', 10)], true),
+        this.row(W('sRace', 'Race'), (race && race.n)||A.race||'-', 'MenuStat_race_layout', ()=>race && race.desc? [race.n, race.desc] : null, true),
+        this.row(W('sClass', 'Class'), (cls && cls.n)||A.cls||'-', 'MenuStat_class_layout', ()=>cls && cls.desc? [cls.n, cls.desc] : null, true)),
+      wgEl('div', {class:'gm-box', 'data-el':'MenuStat_attribute_layout', style:'flex:none'},
         this.ATTR_NAMES.map((n, i)=>this.row(this.attrName(i), Math.floor(this.attr(A, i)), 'MenuStat_attribute_layout_'+(i===1? 'intellegence' : n.toLowerCase())))));
     const list=[];
+    const part=(el, head, rows)=>{ if(list.length) list.push(WgLook.divider()); list.push(wgEl('div', {'data-el':el}, wgEl('div', {class:'wg-head'}, head), wgEl('div', {class:'wg-in'}, rows))); };
     const heads={major:['sSkillClassMajor', 'Major Skills', 'MenuStat_major_layout'], minor:['sSkillClassMinor', 'Minor Skills', 'MenuStat_minor_layout'], misc:['sSkillClassMisc', 'Misc Skills', 'MenuStat_misc_layout']};
     for(const [key, ids] of this.skillGroups(A)){
       const [k, d, el]=heads[key];
-      list.push(wgEl('div', {'data-el':el}, wgEl('div', {class:'wg-head'}, W(k, d)), ids.map(i=>this.row(this.skillName(i), Math.floor(this.skill(A, i)), null,
-        ()=>{ const r=this.rec('skills', String(i)); return r? [this.skillName(i)+' ('+this.attrName(r.attr)+')', r.desc||''] : null; }))));
+      part(el, W(k, d), ids.map(i=>this.row(this.skillName(i), Math.floor(this.skill(A, i)), null,
+        ()=>{ const r=this.rec('skills', String(i)); return r? [this.skillName(i)+' ('+this.attrName(r.attr)+')', r.desc||''] : null; })));
     }
     const factions=[...((A.factions && A.factions.entries && A.factions.entries())||[])];
-    list.push(wgEl('div', {'data-el':'MenuStat_faction_layout'}, wgEl('div', {class:'wg-head'}, W('sFaction', 'Factions')),
-      factions.length? factions.map(([id, rank])=>{ const f=this.rec('factions', id); return this.row((f && f.n)||id, (f && f.ranks && f.ranks[rank])||''); }) : wgEl('div', null, '-')));
-    list.push(this.row(W('sReputation', 'Reputation'), A.reputation|0),
-      this.row(W('sBounty', 'Bounty'), S && S.bounty? S.bounty() : 0, 'MenuStat_Bounty_layout'));
-    wgSet(win.body, wgEl('div', {style:'display:grid;grid-template-columns:1fr 1fr;gap:10px'}, left, wgEl('div', {'data-el':'MenuStat_scroll_pane'}, list)));
+    part('MenuStat_faction_layout', W('sFaction', 'Factions'),
+      factions.length? factions.map(([id, rank])=>{ const f=this.rec('factions', id); const r=f && f.ranks && f.ranks[rank]; return wgEl('div', null, ((f && f.n)||id)+(r? ', '+r : '')); }) : wgEl('div', null, '-'));
+    if(sign) part('MenuStat_birth_layout', W('sBirthSign', 'Birthsign'), this.tip(wgEl('div', null, sign.n), ()=>[sign.n, sign.desc||'']));
+    list.push(WgLook.divider(), wgEl('div', {class:'wg-in'}, this.row(W('sReputation', 'Reputation'), A.reputation|0),
+      this.row(W('sBounty', 'Bounty'), S && S.bounty? S.bounty() : 0, 'MenuStat_Bounty_layout')));
+    wgSet(win.body, wgEl('div', {style:'flex:1;min-height:0;display:flex'}, left,
+      wgEl('div', {class:'gm-pane', 'data-el':'MenuStat_scroll_pane', 'data-keep':'', style:'flex:1;margin:4px'}, list)));
     return win.el;
   },
 
@@ -588,6 +542,9 @@ const WgMenus={
     const by=(a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'});
     return {powers:powers.sort(by), spells:spells.sort(by), items:items.sort(by)};
   },
+  /** What one use of an enchanted item costs this character, and the charge it has left (92_wg_combat.js, r60). */
+  useCost(A, en){ return typeof WgCombat==='object' && WgCombat.enchCost? Math.trunc(WgCombat.enchCost(A, en)) : en.cost|0; },
+  chargeLeft(A, id, en){ return Math.trunc(typeof WgCombat==='object' && WgCombat.chargeOf? WgCombat.chargeOf(A, String(id).toLowerCase(), en) : +en.charge||0); },
   /** The readied magic: {kind:'spell'|'item', id}, or null. Kept on the player (`A.readyMagic`; a spell's id also
    *  in `A.readySpell`), and handed to the fight when it casts (`WgPlayFight.selectSpell`). */
   selectMagic(kind, id){
@@ -599,40 +556,49 @@ const WgMenus={
     return A.readyMagic;
   },
   effectIcon(e){ const m=this.rec('effects', e[0]); return this.icon(m && m.icon, this.effectText(e)); },
+  /** The magic effects in force on the player, by effect id: what was cast on it, and its abilities'. */
+  inForce(A){
+    const ids=new Set([...((A && A._mg)||[]), ...((A && A.dots)||[])].map(x=>+x.e).filter(e=>e>=0));
+    for(const k of (A && A.spells)||[]){ const sp=this.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) for(const e of sp.fx||[]) ids.add(e[0]); }
+    return [...ids].filter(e=>this.rec('effects', e));
+  },
   magic(style){
-    const A=this.player(), W=(k, d)=>this.word(k, d), m=this.magicRows(A);
-    const win=this.win('MenuMagic', W('sMagicMenu', 'Magic'), style);
-    const on=(kind, id)=>A.readyMagic && A.readyMagic.kind===kind && A.readyMagic.id===id;
+    const A=this.player(), W=(k, d)=>this.word(k, d), m=this.magicRows(A), R=A.readyMagic;
+    // The caption is what is readied, as the game's.
+    const ready=R && (R.kind==='item'? this.itemName(R.id) : (this.rec('spells', R.id)||{}).n);
+    const win=this.win('MenuMagic', ready||W('sNone', 'None'), style, {fill:true});
+    win.el.setAttribute('aria-label', W('sMagicMenu', 'Magic'));
+    const on=(kind, id)=>R && R.kind===kind && R.id===id;
     const line=(kind, x, right, lines)=>{
-      const fx=(x.sp||x.en).fx||[];
       const el=wgEl('div', {class:'wg-pick wg-row'+(on(kind, x.id)? ' on' : ''), 'data-el':'MenuMagic_'+kind, 'data-id':x.id, role:'button'},
-        wgEl('span', null, fx[0]? this.effectIcon(fx[0]) : null, ' '+x.name), wgEl('span', null, right));
+        wgEl('span', null, x.name), wgEl('span', null, right));
       el.onclick=()=>{ this.hideTip(); this.selectMagic(kind, x.id); this.draw(); };
       return this.tip(el, lines);
     };
-    const out=[];
-    const head=(k, d)=>wgEl('div', {class:'wg-head'}, W(k, d));
-    if(m.powers.length) out.push(head('sPowers', 'Powers'), m.powers.map(x=>line('spell', x, '', ()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e))))));
-    out.push(wgEl('div', {class:'wg-head wg-row'}, wgEl('span', null, W('sSpells', 'Spells')), wgEl('span', null, W('sCostChance', 'Cost/Chance'))),
-      m.spells.map(x=>line('spell', x, (x.sp.cost|0)+'/'+Math.floor(this.castChance(A, x.id)), ()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e))))));
-    if(m.items.length) out.push(head('sMagicItem', 'Magic Items'),
-      m.items.map(x=>line('item', x, x.en.type===0? '' : (x.en.cost|0)+'/'+(x.en.charge|0), ()=>this.itemTip(x.id, 1, A))));
-    // The effects in force from abilities and the race: shown so a person can read them.
+    const spell=x=>()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e)));
+    const head=(k, d, k2, d2)=>wgEl('div', {class:'wg-head wg-row'}, wgEl('span', null, W(k, d)), k2? wgEl('span', null, W(k2, d2)) : null);
+    // One pane, three lists with dividers between them (r58_menus.md 3); the abilities after them are ours.
+    const out=[head('sTypePower', 'Powers'), m.powers.map(x=>line('spell', x, '', spell(x))), WgLook.divider(),
+      head('sTypeSpell', 'Spells', 'sCostChance', 'Cost/Chance'), m.spells.map(x=>line('spell', x, (x.sp.cost|0)+'/'+Math.floor(this.castChance(A, x.id)), spell(x))), WgLook.divider(),
+      head('sMagicItem', 'Magic Items', 'sCostCharge', 'Cost/Charge'), m.items.map(x=>line('item', x, x.en.type===0? '' : this.useCost(A, x.en)+'/'+this.chargeLeft(A, x.id, x.en), ()=>this.itemTip(x.id, 1, A)))];
     const abil=[...(A.spells||[])].map(k=>this.rec('spells', k)).filter(sp=>sp && sp.type>=1 && sp.type<=4);
-    if(abil.length) out.push(head('sTypeAbility', 'Abilities'), abil.map(sp=>this.tip(wgEl('div', {class:'wg-pick'}, sp.n||sp.id), ()=>[sp.n||sp.id].concat((sp.fx||[]).map(e=>this.effectText(e))))));
-    wgSet(win.body, out);
+    if(abil.length) out.push(WgLook.divider(), head('sTypeAbility', 'Abilities'), abil.map(sp=>this.tip(wgEl('div', null, sp.n||sp.id), ()=>[sp.n||sp.id].concat((sp.fx||[]).map(e=>this.effectText(e))))));
+    const force=this.inForce(A).map(e=>{ const r=this.rec('effects', e), name=W(((this.D && this.D.effectNames)||[])[e]||'', 'Effect '+e), i=this.icon(r.icon, name); i.width=i.height=16; return this.tip(i, ()=>[name]); });
+    wgSet(win.body, wgEl('div', {class:'gm-box', 'data-el':'MagicMenu_icons_list', style:'flex:none;margin:4px 4px 0'}, wgEl('div', {class:'wg-fx'}, force)),
+      wgEl('div', {class:'gm-pane', 'data-el':'MagicMenu_spells_list', 'data-keep':'', style:'flex:1;margin:4px'}, out));
     return win.el;
   },
 
   /* ---- dialogs ------------------------------------------------------------------------------ */
 
   _dlg:[],              // the modal windows up, the last on top: [{name, el}]
-  /** A modal window over the game (MessageBox, Container, character creation's menus): the world holds under it. */
-  dialog(name, title, nodes, style){
+  /** A modal window over the game (MessageBox, Container, character creation's menus): the world holds under it. `wins`:
+   *  windows made already, in place of the one built here. */
+  dialog(name, title, nodes, style, wins){
     this.prepare(); this.undialog(name);
-    const win=this.win(name, title, style||'min-width:320px;max-width:min(92vw,760px);max-height:86vh');
+    const win=this.win(name, title, style||'min-width:320px;max-width:min(92vw,760px);max-height:86vh', {fixed:true});
     wgSet(win.body, nodes);
-    const back=wgEl('div', {class:'wg-dlg-back', 'data-dlg':name}, win.el);
+    const back=wgEl('div', {class:'wg-dlg-back', 'data-dlg':name}, wins||win.el);
     document.body.appendChild(back);
     this._dlg.push({name, el:back});
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
@@ -655,8 +621,9 @@ const WgMenus={
       el.onclick=()=>choose(i);
       return el;
     });
-    this.dialog('MenuMessage', '', [wgEl('div', {'data-el':'MenuMessage_message', style:'text-align:center;white-space:pre-wrap;margin:6px 10px'}, m.text),
-      wgEl('div', {'data-el':'MenuMessage_button_layout', style:'display:flex;flex-direction:column;align-items:center;gap:4px'}, buttons)]);
+    this.dialog('MenuMessage', '', [wgEl('div', {'data-el':'MenuMessage_message', style:'text-align:center;white-space:pre-wrap;margin:5px'}, m.text),
+      wgEl('div', {'data-el':'MenuMessage_button_layout', style:'display:flex;flex-direction:'+(buttons.length>3? 'column' : 'row')+';flex-wrap:wrap;justify-content:center;align-items:center;gap:8px'}, buttons)],
+      'min-width:200px;max-width:min(92vw,428px);max-height:86vh');
   },
   _notes:[],
   /** How long a message stays: its length x fMessageTimePerChar seconds, with no minimum (cs-ghidra/r52_misc.md 11). */
@@ -665,10 +632,10 @@ const WgMenus={
    *  outside Play or before the records are read. */
   notify(text){
     if(!this.D || !(typeof WgPlay==='object' && WgPlay.on) || !String(text).trim()) return false;
-    this.styles();
+    this.prepare();
     let box=$('#wgNotes');
     if(!box){ box=wgEl('div', {id:'wgNotes'}); document.body.appendChild(box); }
-    const el=wgEl('div', {class:'wg-win', 'data-el':'MenuNotify'}, String(text));
+    const el=wgEl('div', {class:'wg-win fix', 'data-el':'MenuNotify'}, String(text));
     box.appendChild(el); this._notes.push(el);
     while(this._notes.length>3) this._notes.shift().remove();
     setTimeout(()=>{ el.remove(); const i=this._notes.indexOf(el); if(i>=0) this._notes.splice(i, 1); }, this.noteTime(text));
@@ -716,6 +683,9 @@ const WgMenus={
   scriptActivate(t){
     const o=this._asked; if(!o || !t || t.key!==o.key) return false;
     this._asked=null;
+    // Its lock and trap stand before the default action all the same (0x4e9610: the script is asked first, then its
+    // `Activate` runs the rest).
+    if(typeof WgPlayFight==='object' && WgPlayFight.scriptedLock && WgPlayFight.scriptedLock(o)) return true;
     if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goDoor(o.door, o.doorDef); return true; }
     return this.open_(o) || (typeof WgTalk==='object' && !!WgTalk.activate(o));
   },
@@ -730,11 +700,17 @@ const WgMenus={
     S.disabled.add(key); if(S.deleted) S.deleted.add(key); S._dirtyScene=true;
     A.items.set(id, (A.items.get(id)||0)+n);
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
-    if(owner) this.theft(+this.item(id).v||0);
+    if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
     this.encumber(A);
     return true;
   },
   theft(value){ const S=WgScripts; if(!(value>0) || !S.commitCrime) return; if(typeof WgPlayFight==='object') WgPlayFight.everyone(S); S.commitCrime('Theft', {value}); },
+  /** A thing taken from `o` marked as stolen from its owner (95_wg_play_fight.js `markStolen`). */
+  stole(id, o, name){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, A=this.player(); if(!F || !F.markStolen) return;
+    const d=F._ref && F._ref.get(o.refKey||o.key), mark=(d && F.ownerMark(A, d)) || (name? (this.rec('factions', name)? 'f:' : 'n:')+String(name).toLowerCase() : '');
+    F.markStolen(A, id, mark);
+  },
   /** Who owns a placed thing, from the cell's records, or '' (the player's own and a faction of theirs are no theft). */
   async ownerOf(o){
     // The reference's own fields when the program has them: a faction's and its rank, the owner's global.
@@ -761,7 +737,10 @@ const WgMenus={
     const body=this.kindAt(o)==='body', owner=body? '' : await this.ownerOf(o);
     await this.load();
     this.rollLists(C);
-    this._cont={C, name:o.name||o.id, body, owner};
+    // The prison's chest holds what was confiscated (95_wg_play_fight.js `confiscate`).
+    const P=this.player();
+    if(id==='stolen_goods' && P && P._confiscated){ for(const [k, n] of P._confiscated) C.items.set(k, Math.abs(C.items.get(k)|0)+n); P._confiscated=null; }
+    this._cont={C, name:o.name||o.id, body, owner, o, worth:0};
     this.drawContainer();
     return true;
   },
@@ -801,37 +780,37 @@ const WgMenus={
     if(count>=have){ from.delete(id); if(!take) A.equipped.delete(id); } else from.set(id, have-count);
     const [to_id, each]=take? this.stack(id) : [id, 1];
     to.set(to_id, Math.abs(to.get(to_id)|0)+count*each);
-    if(take && c.owner) this.theft(+this.item(id).v||0);
+    // Theft from a container is one crime of the whole worth, seen or not as the menu closes (`game_checkForTheftWitnesses`
+    // 0x5b7c50); each thing is marked at once.
+    if(take && c.owner){ this.stole(to_id, c.o||{}, c.owner); c.worth=(c.worth||0)+(+this.item(id).v||0)*count; }
     this.applyGear(A);
     return true;
   },
   drawContainer(){
     const c=this._cont; if(!c) return;
     const A=this.player(), W=(k, d)=>this.word(k, d);
-    const grid=(items, take, el)=>{
-      const g=wgEl('div', {class:'wg-grid', 'data-el':el, style:'width:300px;min-height:120px;max-height:40vh;overflow:auto;border:1px solid #6d5f3d'});
-      for(const it of this.rows({items, equipped:take? new Set() : A.equipped}, 'all', {by:'name'})){
-        if(it.r.unknown) continue;   // an id the load order's records lack
-        const cell=wgEl('div', {class:'wg-cell'+(it.equipped? ' on' : ''), 'data-el':'MenuContents_Thing', 'data-id':it.id, 'data-take':take? '1' : '0', role:'button', 'aria-label':it.name},
-          this.icon(it.r.icon, it.name), it.count>1? wgEl('span', {class:'n'}, String(it.count)) : null);
+    const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
+      this.rows({items, equipped:take? new Set() : A.equipped}, 'all', {by:'name'}).filter(it=>!it.r.unknown).map(it=>{   // an id the load order's records lack is left out
+        const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
         cell.onclick=e=>{ this.hideTip(); this.move(it.id, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
-        g.appendChild(this.tip(cell, ()=>this.itemTip(it.id, it.count, A)));
-      }
-      return g;
-    };
+        return cell;
+      }));
     const all=wgEl('button', {'data-el':'MenuContents_takeallbutton'}, W('sTakeAll', 'Take All'));
     all.onclick=()=>{ for(const [id, n] of [...c.C.items]) if(!this.item(id).unknown) this.move(id, Math.abs(n), true); this.closeContainer(); };
     const close=wgEl('button', {'data-el':'MenuContents_closebutton'}, W('sClose', 'Close'));
     close.onclick=()=>this.closeContainer();
-    const bar=wgEl('div', {class:'wg-wbar', 'data-el':'MenuContents_EncumbranceBar'},
-      wgEl('i', {style:'width:'+Math.min(100, 100*this.burden(A)/Math.max(1, this.capacity(A)))+'%'}), wgEl('span', null, Math.floor(this.burden(A))+' / '+Math.floor(this.capacity(A))));
-    this.dialog('MenuContents', c.name, [
-      wgEl('div', {style:'display:flex;gap:10px;flex-wrap:wrap'},
-        wgEl('div', null, c.owner? wgEl('div', {style:'color:#c8503c'}, W('sOwned', 'Owned')) : null, grid(c.C.items, true, 'MenuContents_scrollpane')),
-        wgEl('div', null, bar, grid(A.items, false, 'MenuInventory_scrollpane'))),
-      wgEl('div', {style:'display:flex;justify-content:flex-end;gap:8px;margin-top:6px'}, all, close)]);
+    // The pack at the left, the container at the right, as the game opens its inventory beside it (r58_menus.md 4).
+    const size='width:min(46vw,420px);height:min(70vh,320px)';
+    const mine=this.win('MenuInventory', this.readied(A), size, {fill:true}), its=this.win('MenuContents', c.name, size, {fill:true});
+    wgSet(mine.body, wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_EncumbranceBar', A), wgEl('span', null, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
+      pane(A.items, false, 'MenuInventory_scrollpane'));
+    wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, pane(c.C.items, true, 'MenuContents_scrollpane'),
+      wgEl('div', {class:'gm-end'}, all, close));
+    const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
+    const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
+    [...d.el.querySelectorAll('[data-keep]')].forEach((p, i)=>{ p.scrollLeft=at[i]||0; });
   },
-  closeContainer(){ this._cont=null; this.undialog('MenuContents'); },
+  closeContainer(){ const c=this._cont; this._cont=null; this.undialog('MenuContents'); if(c && c.worth>0) this.theft(c.worth); },
 
   /* ---- the map -------------------------------------------------------------------------------- */
 
@@ -849,15 +828,19 @@ const WgMenus={
   map(style){
     const W=(k, d)=>this.word(k, d), at=this.playerPlace();
     const world=this.mapMode==='world';
-    const win=this.win('MenuMap', at.name||(at.inside? '' : W('sDefaultCellname', 'Wilderness')), style);
-    const cv=wgEl('canvas', {width:420, height:300, 'data-el':world? 'MenuMap_world' : 'MenuMap_local', style:'width:100%;background:#1b2a33;cursor:pointer'});
-    const sw=wgEl('button', {'data-el':'MenuMap_switch', style:'align-self:flex-end'}, world? W('sLocal', 'Local') : W('sWorld', 'World'));
+    const win=this.win('MenuMap', at.name||(at.inside? '' : W('sDefaultCellname', 'Wilderness')), style, {fill:true});
+    win.el.classList.add('map');
+    // The map fills the window; one button stands 10 from its bottom right corner (r58_menus.md 3).
+    const cv=wgEl('canvas', {width:420, height:300, 'data-el':world? 'MenuMap_world' : 'MenuMap_local', style:'display:block;width:100%;height:100%;background:rgb('+(world? '25,36,33' : '0,0,0')+');cursor:pointer'});
+    const sw=wgEl('button', {'data-el':'MenuMap_switch', style:'position:absolute;right:10px;bottom:10px;background:#000'}, world? W('sLocal', 'Local') : W('sWorld', 'World'));
     sw.onclick=()=>{ this.mapMode=world? 'local' : 'world'; this.draw(); };
     cv.addEventListener('wheel', e=>{ e.preventDefault(); const m=this.mapMode;
       this.mapZoom[m]=Math.max(0.25, Math.min(8, this.mapZoom[m]*(e.deltaY<0? 1.25 : 0.8))); this.paintMap(cv); }, {passive:false});
-    wgSet(win.body, wgEl('div', {'data-el':'MenuMap_panel', style:'display:flex;flex-direction:column;gap:3px'},
-      wgEl('div', {'data-el':world? 'MenuMap_world_pane' : 'MenuMap_map_pane'}, cv), sw,
+    wgSet(win.body, wgEl('div', {'data-el':'MenuMap_panel', style:'position:relative;flex:1;min-height:0'},
+      wgEl('div', {'data-el':world? 'MenuMap_world_pane' : 'MenuMap_map_pane', style:'position:absolute;inset:0'}, cv), sw,
       wgEl('span', {'data-el':world? 'MenuMap_world_player' : 'MenuMap_local_player', hidden:''})));
+    win.el._sized=()=>{ const w=cv.clientWidth, h=cv.clientHeight; if(w>0 && h>0 && (cv.width!==w || cv.height!==h)){ cv.width=w; cv.height=h; } this.paintMap(cv); };
+    if(!this._compass) this.image('textures/compass.tga').then(u=>u && typeof WgLook==='object'? WgLook.img(u) : null).then(i=>{ if(i){ this._compass=i; if(this.open) this.paintMap(cv); } });
     this.paintMap(cv);
     // The world's tiles may still be on their way.
     if(typeof CellMap==='object' && CellMap.load && !(CellMap.world && CellMap.world.done)) CellMap.load().then(()=>{ if(this.open) this.paintMap(cv); }).catch(()=>{});
@@ -894,8 +877,11 @@ const WgMenus={
     }
     const p=this.mapPoint(world && at.inside? center : at.pos, center, scale, w, h);
     g.save(); g.translate(p[0], p[1]); g.rotate(at.heading);
-    g.fillStyle='#fff'; g.strokeStyle='#000';
-    g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
+    if(this._compass) g.drawImage(this._compass, -16, -16, 32, 32);
+    else{
+      g.fillStyle='#fff'; g.strokeStyle='#000';
+      g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
+    }
     g.restore();
     return true;
   },
@@ -904,13 +890,37 @@ const WgMenus={
 
   /** Whether a window of Play's is up, so that the world holds still and the body stands. */
   holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu); },
-  /** The windows Menu Mode shows, by the allowed flags: [builder, style]. */
   /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the screen
-   *  [left, top, width, height]. The player moves them by the title and sizes them by the corner; the game keeps the
-   *  same in Morrowind.ini's [MenuStates] (cs-ghidra/r50_ui.md 1), whose numbers are not read yet, so these are the
-   *  Preview's own arrangement and are kept in the browser. */
+   *  [left, top, width, height]: the Preview's own arrangement, unless Morrowind.ini's [MenuStates] has the player's
+   *  (r58_menus.md 2). Moved by the title and sized by any edge, as the game's; a double click on the title puts it back.
+   *  The places are kept in the browser: the INI is only read. */
   WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.02, 0.31, 0.97]]],
   MIN:[0.16, 0.18],     // no window smaller than this (width, height)
+  STATES:{stats:'menustat', map:'menumap', inventory:'menuinventory', magic:'menumagic', talk:'menudialog'},
+  /** [MenuStates] of a Morrowind.ini: {menu (lower case): {home, moved, hidden}}, each place [left, top, width, height] in
+   *  fractions of the screen. The file holds the size, then the share of the room it leaves; `home` 1 uses the first. */
+  parseStates(text){
+    const out={}; let sec='';
+    for(const raw of String(text||'').split(/\r?\n/)){
+      const l=raw.trim(), h=/^\[(.+)\]$/.exec(l); if(h){ sec=h[1].toLowerCase(); continue; }
+      const eq=l.indexOf('='); if(sec!=='menustates' || eq<0) continue;
+      const v=l.slice(eq+1).trim().split(/\s+/).map(Number);
+      if(v.length<12 || !v.every(Number.isFinite) || Math.abs(v[0]-1.7)>0.001) continue;
+      const at=([w, h, x, y])=>w>0 && h>0 && w<=1 && h<=1? [x*(1-w), y*(1-h), w, h] : null;
+      const home=at(v.slice(1, 5)), moved=at(v.slice(5, 9));
+      out[l.slice(0, eq).trim().toLowerCase()]={home, moved, place:v[9]? home : moved, hidden:!!v[11]};
+    }
+    return out;
+  },
+  /** The INI's places read once, before the windows first open. */
+  async readStates(){
+    if(this._states) return this._states;
+    this._states={};
+    try{ const b=await VFS.read('Morrowind.ini'); if(b) this._states=this.parseStates(new TextDecoder('latin1').decode(b)); }catch(_){}
+    return this._states;
+  },
+  /** Where a window first stands: the game's own saved place, else ours. */
+  firstAt(key, first){ const s=this._states && this._states[this.STATES[key]]; return s && s.place? this.fitRect(s.place) : first; },
   rects(){
     if(!this._rects){
       this._rects={};
@@ -918,37 +928,56 @@ const WgMenus={
     }
     return this._rects;
   },
+  keepRects(){ try{ localStorage.setItem('wgPlayWindows', JSON.stringify(this.rects())); }catch(_){} },
   /** A rectangle kept on the screen and no smaller than the least. */
   fitRect(r){
     const w=Math.max(this.MIN[0], Math.min(1, r[2])), h=Math.max(this.MIN[1], Math.min(1, r[3]));
     return [Math.max(0, Math.min(1-w, r[0])), Math.max(0, Math.min(1-h, r[1])), w, h];
   },
   place(el, r){ const pc=v=>(Math.round(v*10000)/100)+'%'; el.style.left=pc(r[0]); el.style.top=pc(r[1]); el.style.width=pc(r[2]); el.style.height=pc(r[3]); },
-  /** A window placed, its title made the handle that moves it and a corner that sizes it. */
-  movable(key, el, first){
+  /** The edges that size a window: [sides, CSS]; the corner first. */
+  EDGES:[['rb', 'right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize'], ['l', 'left:0;top:14px;bottom:14px;width:5px;cursor:ew-resize'],
+    ['r', 'right:0;top:14px;bottom:14px;width:5px;cursor:ew-resize'], ['t', 'left:14px;right:14px;top:0;height:4px;cursor:ns-resize'],
+    ['b', 'left:14px;right:14px;bottom:0;height:5px;cursor:ns-resize'], ['lt', 'left:0;top:0;width:14px;height:6px;cursor:nwse-resize'],
+    ['rt', 'right:0;top:0;width:14px;height:6px;cursor:nesw-resize'], ['lb', 'left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize']],
+  _front:[],            // the windows clicked last, the topmost at the end
+  toFront(key, el){ this._front=this._front.filter(k=>k!==key).concat(key); el.style.zIndex=String(this._front.length+1); for(const w of el.parentNode? el.parentNode.children : []) if(w!==el && w.dataset.win) w.style.zIndex=String(this._front.indexOf(w.dataset.win)+1); },
+  /** A window placed: its title is the handle that moves it, its edges size it, a click brings it to the front. `box` is
+   *  what it moves in (Menu Mode's root unless given). */
+  movable(key, el, first, box){
+    first=this.firstAt(key, first);
+    el.dataset.win=key;
     this.place(el, this.rects()[key]||first);
-    const grip=wgEl('div', {class:'wg-grip', 'data-grip':key});
-    el.appendChild(grip);
-    const drag=(e, size)=>{
+    el.style.zIndex=String(this._front.indexOf(key)+1);
+    const live=()=>{ const root=box||this._el; return [...root.children].find(w=>w.dataset && w.dataset.win===key) || el; };
+    const drag=(e, sides)=>{
       if(e.button) return;
       e.preventDefault();
-      const box=this._el, W=box.clientWidth||window.innerWidth, H=box.clientHeight||window.innerHeight;
+      const root=box||this._el, W=root.clientWidth||window.innerWidth, H=root.clientHeight||window.innerHeight;
       const from=(this.rects()[key]||first).slice(), x=e.clientX, y=e.clientY;
       const move=m=>{
-        const dx=(m.clientX-x)/W, dy=(m.clientY-y)/H;
-        const to=size? [from[0], from[1], Math.min(from[2]+dx, 1-from[0]), Math.min(from[3]+dy, 1-from[1])] : [from[0]+dx, from[1]+dy, from[2], from[3]];
-        const r=this.fitRect(to); this.rects()[key]=r;
-        const live=box.querySelector('[data-grip="'+key+'"]'); if(live) this.place(live.parentNode, r);
+        const dx=(m.clientX-x)/W, dy=(m.clientY-y)/H; let [l, t, w, h]=from;
+        if(!sides){ l+=dx; t+=dy; }
+        if(sides.includes('r')) w=Math.min(w+dx, 1-l);
+        if(sides.includes('b')) h=Math.min(h+dy, 1-t);
+        if(sides.includes('l')){ const d=Math.max(-l, Math.min(w-this.MIN[0], dx)); l+=d; w-=d; }
+        if(sides.includes('t')){ const d=Math.max(-t, Math.min(h-this.MIN[1], dy)); t+=d; h-=d; }
+        const r=this.fitRect([l, t, w, h]); this.rects()[key]=r;
+        const on=live(); this.place(on, r); if(on._sized) on._sized();
       };
-      const up=()=>{
-        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
-        try{ localStorage.setItem('wgPlayWindows', JSON.stringify(this.rects())); }catch(_){}
-      };
+      const up=()=>{ window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); this.keepRects(); };
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
     };
+    for(const [sides, css] of this.EDGES){
+      const g=wgEl('div', {class:'wg-grip', 'data-grip':key, 'data-sides':sides, style:css});
+      g.addEventListener('pointerdown', e=>drag(e, sides));
+      el.appendChild(g);
+    }
+    el.addEventListener('pointerdown', ()=>this.toFront(key, el), true);
     const title=el.querySelector('.mt');
-    title.addEventListener('pointerdown', e=>drag(e, false));
-    grip.addEventListener('pointerdown', e=>drag(e, true));
+    title.dataset.move='1';
+    title.addEventListener('pointerdown', e=>drag(e, ''));
+    title.addEventListener('dblclick', ()=>{ delete this.rects()[key]; this.keepRects(); this.place(live(), first); const on=live(); if(on._sized) on._sized(); });
     return el;
   },
   async show(){
@@ -958,6 +987,7 @@ const WgMenus={
     if(!await this.load()){ this.say('The menus need the load order\'s records, and none could be read.'); return false; }
     if(!this.WINDOWS.some(([k])=>this.allowed[k])) return false;
     this.prepare();
+    await this.readStates();
     this.open=true;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     this.draw();
@@ -975,11 +1005,13 @@ const WgMenus={
     let root=this._el;
     if(!root){ root=this._el=wgEl('div', {id:'wgMenus'}); document.body.appendChild(root); }
     root.hidden=false;
-    // Each window's scroll kept over a redraw.
-    const at=new Map([...root.querySelectorAll('.wg-win')].map(w=>[w.dataset.el, w.querySelector('.body').scrollTop]));
+    // Each pane's scroll kept over a redraw.
+    const panes=()=>[...root.querySelectorAll('.wg-win')].flatMap(w=>[...w.querySelectorAll('.body, [data-keep]')].map((p, i)=>[w.dataset.el+' '+i, p]));
+    const at=new Map(panes().map(([k, p])=>[k, [p.scrollLeft, p.scrollTop]]));
     const wins=this.WINDOWS.filter(([k])=>this.allowed[k]).map(([k, first])=>this.movable(k, this[k](), first));
     wgSet(root, wins);
-    for(const w of wins){ const t=at.get(w.dataset.el); if(t) w.querySelector('.body').scrollTop=t; }
+    for(const [k, p] of panes()){ const t=at.get(k); if(t){ p.scrollLeft=t[0]; p.scrollTop=t[1]; } }
+    for(const w of wins) if(w._sized) w._sized();
   },
 
   /* ---- hooks from Play ----------------------------------------------------------------------- */
@@ -988,6 +1020,7 @@ const WgMenus={
   begin(){
     this.end();
     this.load().then(()=>this.encumber());
+    if(typeof WgLook==='object') WgLook.prepare();   // the look read ahead, so the first window opens dressed
     const button=()=>{ const m=(typeof WgPlay==='object' && WgPlay.mouseOf)? WgPlay.mouseOf('menu') : 1; return m<0? -1 : [0, 2, 1][m]!=null? [0, 2, 1][m] : m; };
     this._md=e=>{
       // Pressed while another button is down, it comes as a pointermove that names it.
@@ -1020,5 +1053,5 @@ const WgMenus={
     while(this._notes.length) this._notes.shift().remove();
   },
   /** Another install or load order: the records are read again. */
-  forget(){ this.D=null; this._refs=null; this._art.clear(); this._font=undefined; this._frame=undefined; },
+  forget(){ this.D=null; this._states=null; this._compass=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); },
 };

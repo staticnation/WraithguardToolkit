@@ -1040,10 +1040,10 @@ const WgAI={
   /** One graph from the grids: each grid's points and edges (both ways), and the exterior
    *  grids' points that meet across a border joined. */
   build(grids){
-    const pts=[], adj=[], ext=[];
+    const pts=[], adj=[], ext=[], cell=[];
     for(const g of grids){
       const base=pts.length, isExt=!!CellKey.grid(g.spec);
-      for(const p of g.points){ pts.push(p); adj.push([]); ext.push(isExt? base : -1); }
+      for(const p of g.points){ pts.push(p); adj.push([]); ext.push(isExt? base : -1); cell.push(g.spec); }
       for(const [a,b] of g.edges){
         const i=base+a, j=base+b;
         if(i===j || i>=pts.length || j>=pts.length) continue;
@@ -1066,7 +1066,7 @@ const WgAI={
         }
       }
     }
-    return {pts, adj};
+    return {pts, adj, cell};
   },
   /** The grid point nearest `p`, a height difference counting double (the floor above is
    *  not the one to walk from). -1 with no grid. */
@@ -1117,17 +1117,25 @@ const WgAI={
     path.push(to.slice());
     return path;
   },
-  /** Where a wanderer goes next: a grid point within `range` of `home` (and near its
-   *  height), as the game picks; with none, a spot in that circle. */
-  wanderPoint(home, range){
+  /** Where a wanderer at `pos` goes next (`AIPackageWander` 0x533d00, cs-ghidra/r58_open.md 10). `range` or more from
+   *  `home`: back to it. Else any point of its cell's path grid, with no test of range or height (the walk itself stops
+   *  at `range`: `strayed`); with no grid, 128 + rand % (range - 128) off home on x and on y, either way on each. */
+  wanderPoint(home, range, pos){
+    const at=pos||home;
+    if(this.strayed(at, home, range)) return home.slice();
     const G=this.grid;
     if(G){
-      const c=[];
-      for(const q of G.pts) if(Math.hypot(q[0]-home[0], q[1]-home[1])<=range && Math.abs(q[2]-home[2])<512) c.push(q);
+      const spec=Math.floor(at[0]/8192)+','+Math.floor(at[1]/8192);
+      let c=G.pts.filter((q, i)=>G.cell[i]===spec);
+      if(!c.length) c=G.pts.filter((q, i)=>String(G.cell[i]).startsWith('int:'));
       if(c.length) return c[Math.floor(Math.random()*c.length)].slice();
     }
-    const r=Math.random()*range, th=Math.random()*Math.PI*2;
-    return [home[0]+r*Math.cos(th), home[1]+r*Math.sin(th), home[2]];
+    const span=Math.max(1, Math.trunc(range)-128), off=()=>(128+Math.floor(Math.random()*32768)%span)*(Math.random()<0.5? -1 : 1);
+    return [home[0]+off(), home[1]+off(), home[2]];
+  },
+  /** Whether `pos` is the wander's distance or more from `home` (`flat`: height left out, for a flyer). */
+  strayed(pos, home, range, flat){
+    return Math.hypot(pos[0]-home[0], pos[1]-home[1], flat? 0 : pos[2]-home[2])>=range;
   },
   /** The idle a wanderer plays when none is playing (FUN_00533be0): each of the package's 8
    *  idle slots (Idle2 ... Idle9) rolls rand % 100 (`rand`: a function giving [0, 1), else

@@ -3,7 +3,7 @@
 //! reader when `esp` became Gardenfell's (whose raw layer is `gardenfell_tes3::tes3::raw`):
 //! the inspector, the NPC assembly and the object index read records this way.
 
-use crate::esp::{cstring, f32le, i32le, is_interior, u32le, Ambi, CellRef, DoorDest, RefNum, Tag};
+use crate::esp::{cstring, f32le, i32le, is_interior, u32le, Ambi, CellRef, DoorDest, RefLock, RefNum, Tag};
 
 /// One record's header plus a borrow of its body.
 pub struct Record<'a> {
@@ -163,6 +163,23 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
                     if let Some(d) = c.door.as_mut() {
                         d.cell = cstring(s.data);
                     }
+                }
+            }
+            b"FLTV" => {
+                if let Some(c) = cur.as_mut() {
+                    if s.data.len() >= 4 {
+                        c.lock.get_or_insert_with(Box::<RefLock>::default).level = i32le(s.data, 0);
+                    }
+                }
+            }
+            b"KNAM" => {
+                if let Some(c) = cur.as_mut() {
+                    c.lock.get_or_insert_with(Box::<RefLock>::default).key = cstring(s.data);
+                }
+            }
+            b"TNAM" => {
+                if let Some(c) = cur.as_mut() {
+                    c.lock.get_or_insert_with(Box::<RefLock>::default).trap = cstring(s.data);
                 }
             }
             b"DATA" => {

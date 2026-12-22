@@ -59,6 +59,9 @@ const WgScripts={
   abilityConsts:new Map(), // ability id -> [Burden, Feather, change to Strength, Resist Magicka], for AddSpell / RemoveSpell (r27.md 5, r31.md)
   rng:Math.random,         // a test fixes this: the roll of a Cast's magnitude (`castSpell`)
   spellEffects:new Map(),  // spell id -> {others, list:[[effect, low, high, duration s, range, area ft]]}: the effects a Cast / ExplodeSpell works out (`castSpell`)
+  armorDefs:new Map(),     // armor id -> {slot, skill, rating (its own), health}: the Bound armor's (92_wg_combat.js `wearBound`)
+  armorRules:{base:30, bare:0.0065},   // iBaseArmorSkill, and fUnarmoredBase1 x fUnarmoredBase2
+  itemEnch:new Map(),      // item id -> its enchantment that casts, as a key of `spellDefs` ('ench:' + its id)
   spellDefs:new Map(),     // spell id -> {kind, cost, flags, effects:[[effect, attribute, range, area, duration, least, most, skill]]}: what actors cast in a fight (92_wg_combat.js)
   mgefInfo:new Map(),      // effect id -> {school, flags, base, speed}: the magic effects of those spells
   potionDefs:new Map(),    // potion id -> {value, effects:[as spellDefs']}: the potions actors carry, drunk in a fight (92_wg_combat.js)
@@ -579,6 +582,14 @@ const WgScripts={
     if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run.script, 'warn', ref+'-> is not in the scene (the game says "Unable to find referenced object" and stops the script)'); }
     return null;
   },
+  /** A reference's lock now: what a script or a spell left (`locks`: over 0 locked at it, 0 or less unlocked with that
+   *  size kept), else the plugins' (`lock`, cs-ghidra/r52_misc.md 9). `data`: whether it has lock data at all. */
+  lockState(t){
+    const r=this.refOf(t), l=(r && r.lock) || (t && t._ref && t._ref.lock) || null;
+    if(t && this.locks.has(t.key)){ const v=this.locks.get(t.key); return {locked:v>0, level:Math.abs(v), data:true}; }
+    return l? {locked:!!l.locked, level:Math.abs(l.level|0), data:true} : {locked:false, level:0, data:false};
+  },
+  unlockRef(t){ this.locks.set(t.key, -this.lockState(t).level); },
   /** Whether a menu is up, as MenuMode sees one (r12 row 27): a MessageBox with buttons, or the game's Dialogue window (the Dialogue window's In game tab). */
   menuOpen(){
     if(this.msg) return true;
@@ -852,7 +863,7 @@ const WgScripts={
       case 'getrace': { const A=t && t.player? this.actors.get('player') : null;
         if(A && A.race) return String(A.race).toLowerCase()===String(a[0]).toLowerCase()? 1 : 0;
         break; }
-      case 'getlocked': return t && (this.locks.get(t.key)||0)>0? 1 : 0;
+      case 'getlocked': return t && this.lockState(t).locked? 1 : 0;
       // The Preview's player has no body or input: it never stands on, touches, runs, sneaks, jumps or sleeps.
       case 'getstandingpc': case 'getstandingactor': case 'getcollidingpc': case 'getcollidingactor': case 'getpcrunning':
       case 'getpcsleep': return typeof WgPlayRest==='object' && WgPlayRest.sleeping? 1 : 0;   // asleep in Play (95_wg_play_rest.js)
@@ -1183,9 +1194,9 @@ const WgScripts={
       // OnActivate at 0 (r43_script.md 2: so "if OnActivate ... Activate" does not loop).
       case 'activate': if(t && typeof WgMenus==='object' && WgMenus.scriptActivate(t)){ did('Activate: '+(t.id||'it')); return; }
         if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
-      case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : (this.locks.get(t.key)||100); this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
+      case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : this.lockState(t).level; this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
       case 'enablelevelupmenu': if(typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) WgPlayFight.levelMenu(); did('EnableLevelupMenu'); return;
-      case 'unlock': if(t && !t.player){ this.locks.set(t.key, 0); did('Unlock'); } return;
+      case 'unlock': if(t && !t.player){ this.unlockRef(t); did('Unlock'); } return;
       case 'setfight': case 'setflee': case 'sethello': case 'setalarm': case 'modfight': case 'modflee': case 'modhello': case 'modalarm': {
         const A=this.actorOf(t); if(!A) return;
         const i=this.RATE[fn], v=this.num(a[0])|0;
@@ -1194,16 +1205,21 @@ const WgScripts={
       }
       // The level is the base record's (r43_script.md 3), so every reference of that NPC; the player's too.
       case 'setlevel': { const A=this.actorOnly(t); if(!A || A.tag!=='NPC_') return; if(A.key==='player') this.state.pcLevel=this.num(a[0])|0; else this._levelSet.set(A.id, this.num(a[0])|0); did(s.raw); return; }
-      // The player's bounty (r42_fight.md 1.2: the guards' confront reads it). PayFine clears it (the stolen goods it also
-      // takes are not modeled).
+      // The player's bounty (r42_fight.md 1.2: the guards' confront reads it). PayFine takes the stolen goods.
       case 'setpccrimelevel': case 'modpccrimelevel': {
         const v=this.num(a[0])|0;
         this.state.pcBounty=Math.max(0, fn==='modpccrimelevel'? this.bounty()+v : v); did(fn+' '+a[0]+' (bounty '+this.state.pcBounty+')'); return;
       }
       // PayFine and PayFineThief (`crimePayFine` 0x56ae70, `crimePayFineThief` 0x56b3a0; cs-ghidra/r52_dialogue.md 7.2): no gold
       // taken and the bounty kept (the guard's result script removes the gold and runs SetPCCrimeLevel 0 itself); every
-      // arrest and the fights with the player's side end. PayFine also confiscates the stolen goods (not tracked here).
-      case 'payfine': case 'payfinethief': this.arrestOver(); did((fn==='payfine'? 'PayFine' : 'PayFineThief')+' (the arrest ends; bounty '+this.bounty()+')'); return;
+      // arrest and the fights with the player's side end. PayFine also confiscates the stolen goods (95_wg_play_fight.js), and
+      // either ends the marks of whoever the player talks to and offered a thing stolen from them.
+      case 'payfine': case 'payfinethief': this.arrestOver();
+        if(typeof WgPlayFight==='object' && WgPlayFight.confiscate){
+          const P=this.actors.get('player');
+          if(fn==='payfine') WgPlayFight.confiscate(P);
+          if(P && P._offered){ const who=typeof WgTalk==='object' && WgTalk.who; if(!who || who.key===P._offered.key || who.id===P._offered.id) WgPlayFight.forgive(P, P._offered.mark); P._offered=null; }
+        } did((fn==='payfine'? 'PayFine' : 'PayFineThief')+' (the arrest ends; bounty '+this.bounty()+')'); return;
       // GoToJail (`goToJail` 0x56b5d0, r52 7.3): the bounty 0 and the arrest over at once; the days in prison are Play's.
       case 'gotojail': {
         const b=this.bounty(); this.state.pcBounty=0; this.arrestOver();
@@ -1575,7 +1591,7 @@ const WgScripts={
     const V=o.victim? this.actorOf(o.victim, true) : null;
     const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)));
     const near=B=>this.dist(B.t, P)<=rad;
-    const seen=live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
+    const seen=o.known || live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);
@@ -1816,6 +1832,8 @@ const WgScripts={
     // Its worn constant enchantments come off with the fight, for anyone but the player (stopCombat 0x558720,
     // cs-ghidra/r52_followups.md 1; the Code Patch's fix 190 keeps them).
     if(!this.patched(190) && A.key!=='player' && A._enchOn){ A._enchOn=false; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, false); }
+    // An NPC that wanders or has no package goes back to where the fight found it (`backToPost`).
+    if(A.dead) A._post=null; else if(A._post) A._back=true;
     A.enemies=[]; A.combat=null; A._route=null; A._fleeing=false; A._fleeTo=null; A._pulse=null; A._hunted=false;
     // Its alert state cleared unless its group holds the crime state (2), and its idle flag (+0xc0) set while it lives
     // (EndActorCombat, r40_combat.md 4.4): that flag keeps it from stepping away from later fights (`WgAI.avoidScore`).
@@ -1826,12 +1844,37 @@ const WgScripts={
     // A fight over: its weapon put away (r39.md 4), unless it died.
     if(!A.dead && typeof WgCombat==='object') WgCombat.sheathe(this, A);
   },
+  /** An actor's place and heading. */
+  pose(A){ return {p:this.posOf(A.t).slice(), yaw:this.rotOf(A.t)[2]}; },
+  /** After a fight (`aiAfterCombatEnds` 0x52f010, cs-ghidra/r58_open.md 15), one frame of it: a Travel, Escort or Follow
+   *  package just goes on; otherwise, its weapon put away, the actor walks back to where the fight found it and turns to
+   *  the heading it had. True while it is at this. */
+  backToPost(A, dt, walk){
+    const ai=A.ai, post=A._post, done=()=>{ A._back=false; A._post=null; A._atPost=false; };
+    if(!post || (ai && !ai.done && (ai.kind==='travel' || ai.kind==='escort' || ai.kind==='follow'))){ done(); return false; }
+    if(ai) ai.goal=ai.kind==='wander'? null : ai.goal;
+    const R=typeof App==='object' && App.R;
+    if(A._reactUntil>((R && R._uvSecs)||0)){ A._state='putting away'; return true; }
+    A._state='returning';
+    if(!A._atPost){
+      A._running=false;
+      if(this.go(A, post.p, walk, 16, dt, false)) A._atPost=true;
+      return true;
+    }
+    const r=this.rotOf(A.t), [yaw, left]=this.turned(r[2], post.yaw, dt);
+    r[2]=yaw; this.place(A.t, {rot:r});
+    if(!left) done();
+    return true;
+  },
   actorStep(A, dt, walk, run, W){
     // Every actor's fatigue comes back, and one at or under 0 is knocked out (92_wg_combat.js `tick`, r39.md 1).
     if(typeof WgCombat==='object' && !A.dead) WgCombat.tick(this, A, dt);
     // Knocked out, or paralyzed (93_wg_magic.js; r45_magic.md 2: its actions stop): it does nothing.
     if(A.out || (typeof WgMagic==='object' && WgMagic.paralyzed(A))) return;
     if(A.combat){
+      // Where it stands and faces as a fight starts, before a greeting turned it.
+      if(!A._post) A._post=A._state==='greeting' && A._greetPose? A._greetPose : this.pose(A);
+      A._back=false;
       let foe=A.combat, fa=this.actorOf(foe);
       if(!fa || fa.dead || (foe.key && this.disabled.has(foe.key)) || (A.enemies && A.enemies.length>1) || A._hunted){
         foe=this.retarget(A); if(!foe) return;
@@ -1916,9 +1959,13 @@ const WgScripts={
       }
     }
     if(A.ai && A.ai.done) this.nextPackage(A);
+    if(A._back && this.backToPost(A, dt, walk)) return;
     const ai=A.ai;
     // A greeting: within its Hello's reach of the player, one standing or wandering turns to it and stands.
-    if(W && (!ai || ai.done || ai.kind==='wander') && W.greet(A, dt)){ A._state='greeting'; return; }
+    if(W && (!ai || ai.done || ai.kind==='wander')){
+      const was=A._state==='greeting'? null : this.pose(A);
+      if(W.greet(A, dt)){ if(was) A._greetPose=was; A._state='greeting'; return; }
+    }
     if(!ai || ai.done) return;
     if(ai.left!=null && ai.left!==Infinity){ ai.left-=dt; if(ai.left<=0){ ai.done=true; A._route=null; return; } }
     switch(ai.kind){
@@ -1929,10 +1976,15 @@ const WgScripts={
         // stays and rolls again). No timer between them.
         if(!ai.goal){
           if((W? W.wanderTick(A, ai) : 'walk')!=='walk' || !ai.range){ A._state='waiting'; break; }
-          ai.goal=W? W.wanderPoint(ai.home, ai.range) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
+          ai.goal=W? W.wanderPoint(ai.home, ai.range, this.posOf(A.t)) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
+          ai.homing=ai.goal.every((x, i)=>x===ai.home[i]);
         }
         A._state='walking';
         if(this.go(A, ai.goal, walk, 32, dt, false)) ai.goal=null;
+        // Out to its distance and it stops there, wherever the point was (r58_open.md 10); not on the way home.
+        else if(!ai.homing && W && W.strayed(this.posOf(A.t), ai.home, ai.range, W.flying && W.flying(A))){
+          ai.goal=null; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false;
+        }
         break;
       }
       case 'follow': case 'escort': {
@@ -2755,22 +2807,28 @@ const WgScripts={
     // (0x516d90, r40_combat.md 4.3): the player's `player->Cast` included, with its friendly-fire count and OnPCHitMe.
     const by=caster && this.actorOf(caster, true);
     for(const [A, r] of mine) if(r.left && r.harm && by && A!==by && !A.dead) this.struck(A, by);
+    const WC=typeof WgCombat==='object'? WgCombat : null;
     for(const [A, r] of mine){
-      // All of it resisted: nothing lands, and nothing it had from this caster's spell is touched.
-      if(!r.left){ out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')); continue; }
       A.fx=A.fx||new Map();
-      const was=A.fx.get(fk);
-      if(was && cast!=null && was.cast===cast){
+      let was=A.fx.get(fk);
+      // A recast ends the earlier copy even when all of it is resisted (cs-ghidra/r58_open.md 4).
+      const again=was && !(cast!=null && was.cast===cast);
+      if(WC && WC.recast && by) WC.recast(this, by, A, k, cast, 0);
+      if(again){
+        if(A.fx.get(fk)===was){ A.move.burdenMod-=was.b; A.move.strengthMod-=was.st; A.fx.delete(fk); }
+      }
+      was=A.fx.get(fk);
+      if(!r.left){ out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')); continue; }
+      if(was){
         // The same cast's other phase (its bolt landing where its Touch did): one spell in force, both parts of it.
         was.b+=r.b; was.st+=r.st; was.left=Math.max(was.left, r.left); was.dur=Math.max(was.dur, r.left);
         A.move.burdenMod=(A.move.burdenMod||0)+r.b; A.move.strengthMod=(A.move.strengthMod||0)+r.st;
         out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s');
         continue;
       }
-      if(was){ A.move.burdenMod-=was.b; A.move.strengthMod-=was.st; }
       A.fx.set(fk, {left:r.left, dur:r.left, b:r.b, st:r.st, cast});
       A.move.burdenMod=(A.move.burdenMod||0)+r.b; A.move.strengthMod=(A.move.strengthMod||0)+r.st;
-      out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s'+(was? ', restarted' : ''));
+      out.push((mine.size>1? (A.id||'?')+': ' : '')+r.parts.join(', ')+' for '+r.left+' s'+(again? ', restarted' : ''));
     }
     return out.join('; ')+(lost? '; an effect on a reference that is no actor is lost' : '')+(sp.others>0 && phase!=='bolt'? '; its other effects are not worked out' : '');
   },
@@ -3076,7 +3134,8 @@ const WgScripts={
     }
     // Its worn constant enchantments' other effects, on from load and off after a fight (92_wg_combat.js `enchApply`): [effect,
     // attribute, skill, magnitude].
-    // Its constant elemental shields: [effect 4-6, magnitude, whether a worn enchantment gives it] (92_wg_combat.js `shieldBurn`).
+    // Its constant elemental shields (effects 4-6, 92_wg_combat.js `shieldBurn`), Spell Absorption and Reflect (67, 68, `wards`):
+    // [effect, magnitude, whether a worn enchantment gives it].
     for(const [row, e, m, worn] of tb.actor_shields||[]) if(rows[row]) (rows[row].shields=rows[row].shields||[]).push([e, m, !!worn]);
     for(const [row, e, attr, skill, m] of tb.actor_ench_fx||[]) if(rows[row]) (rows[row].enchFx=rows[row].enchFx||[]).push([e, attr, skill, m]);
     // The level (NPDT; an auto-calculated NPC's too) and the spells in force from the start: an NPC's own and its race's
@@ -3119,6 +3178,20 @@ const WgScripts={
     const spellDefs={}, mgefInfo={};
     for(const [k, kind, cost, flags] of tb.spells||[]) spellDefs[k]={kind, cost, flags, effects:[]};
     for(const [k, e, attr, range, area, dur, lo, hi, skill] of tb.spell_all||[]) if(spellDefs[k]) spellDefs[k].effects.push([e, attr, range, area, dur, lo, hi, skill==null? -1 : skill]);
+    // What enchantments cast (cs-ghidra/r60_enchanted_items.md): {item id: 'ench:' + the enchantment's id}, and each as a
+    // spell of kind 10 {cost, charge, type: 0 cast once, 1 on strike, 2 when used} that never fails (92_wg_combat.js `castChance`).
+    const itemEnch={}, armorDefs={}, rules=tb.item_rules && tb.item_rules[0];
+    for(const [id, , slot, skill, rating, health] of tb.item_defs||[]) if(slot>=0) armorDefs[id]={slot, skill, rating:+rating||0, health:health|0};
+    for(const [k, type, cost, charge] of tb.ench_defs||[]){
+      spellDefs['ench:'+k]={kind:10, type, cost, charge, flags:4, effects:[]}; spellFx['ench:'+k]={kind:10, list:[]};
+    }
+    for(const [k, e, attr, range, area, dur, lo, hi, skill] of tb.ench_all||[]) if(spellDefs['ench:'+k]){
+      spellDefs['ench:'+k].effects.push([e, attr, range, area, dur, lo, hi, skill==null? -1 : skill]); spellFx['ench:'+k].list.push([e, range, dur]);
+      // Its Burden, Feather and Strength effects as a Cast's (`castSpell`), whose other effects the fight lands.
+      (spellEffects['ench:'+k]=spellEffects['ench:'+k]||{others:0, list:[]}); if(e===7 || e===8 || ((e===79 || e===17) && attr===0)) spellEffects['ench:'+k].list.push([e, lo, hi, dur, range, area|0]);
+    }
+    for(const [k, e, milli, r, g, b, model] of tb.ench_bolts||[]) spellBolts['ench:'+k]={effect:e, speed:milli, rgb:[r,g,b], model:String(model||'')};
+    for(const [id, k] of tb.item_ench||[]) itemEnch[id]='ench:'+k;
     for(const [e, school, flags, base, speed] of tb.mgef_info||[]) mgefInfo[e]={school, flags, base:+base||0, speed:+speed||1};
     // The potions they carry (ALCH: value and effects; r40_combat.md 2.6).
     const potionDefs={};
@@ -3127,7 +3200,7 @@ const WgScripts={
     // The magic effects' data (93_wg_magic.js): beast races, own afflictions, the Summon and Bound GMSTs' records.
     const magic=typeof WgMagic==='object'? WgMagic.readTables(tb, rows) : null;
     return {magic, objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
-            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo, spellFx, potionDefs};
+            start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo, spellFx, potionDefs, itemEnch, armorDefs, armorRules:rules? {base:+rules[0]||30, bare:+rules[1]||0} : null};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
   async gather(){
@@ -3157,6 +3230,9 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.spellBolts||{})) this.spellBolts.set(id, x);
     for(const [id, x] of Object.entries(got.weapons||{})) this.weapons.set(id, x);
     for(const [id, x] of Object.entries(got.spellDefs||{})) this.spellDefs.set(id, x);
+    for(const [id, x] of Object.entries(got.itemEnch||{})) this.itemEnch.set(id, x);
+    for(const [id, x] of Object.entries(got.armorDefs||{})) this.armorDefs.set(id, x);
+    if(got.armorRules) this.armorRules=got.armorRules;
     for(const [id, x] of Object.entries(got.mgefInfo||{})) this.mgefInfo.set(+id, x);
     for(const [id, x] of Object.entries(got.potionDefs||{})) this.potionDefs.set(id, x);
     if(got.magic && typeof WgMagic==='object') WgMagic.learn(got.magic);
@@ -3382,7 +3458,7 @@ const WgScripts={
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

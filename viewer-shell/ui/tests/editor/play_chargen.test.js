@@ -39,7 +39,7 @@ const INI = Array.from({ length: 10 }, (_, i) => `[Question ${i + 1}]\r\nQuestio
 
 module.exports = async (t) => {
   const J = JSON.stringify;
-  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_chargen.js'], html: '<div id="vpwrap"></div>',
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_chargen.js'], html: '<div id="vpwrap"></div>',
     engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
   w.eval(`var WgWalk={st:{encumbrance:0}};
     var WgPlay={on:true, session:null, say(){}};
@@ -99,8 +99,20 @@ module.exports = async (t) => {
   d.querySelector('[data-id="elf"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   click('MenuRaceSex_ChangeSexbuttonForward');
   t.ok(A.sex === 'f' && A.head === 'b_n_elf_f_head_01', 'sex changed, a head of that sex: ' + A.head);
+  // The head: the head's and the hair's meshes together, level, turned by the slider, given back when the menu goes.
+  {
+    const log = [], elf = Object.values(M.D.heads).find(h => h.id === A.head); M.D.heads[A.head.toLowerCase()] = elf; elf.model = 'b\\elf_head.nif';
+    w.eval('var App={R:null}; var loadMeshes=null;');
+    w.App.R = { thumbBegin: p => { log.push('begin ' + p.length); return { batches: [] }; }, thumbDraw: (h, a, n, o) => { log.push('draw ' + a.toFixed(2) + ' ' + o.el); return null; }, thumbEnd: () => log.push('end') };
+    w.loadMeshes = async l => { log.push(l.map(x => x.path).join()); return l.map(() => ({ parts: [{ pos: [-4, -8, -11, 4, 6, 7] }] })); };
+    C.show('race'); await new Promise(r => setTimeout(r, 5));
+    q1('MenuRaceSex_Slider').value = 50; q1('MenuRaceSex_Slider').oninput();
+    t.ok(log[0].startsWith('Meshes\\b\\elf_head.nif') && /^begin [12]$/.test(log[1]) && log[2] === 'draw -0.94 0' && log[3] === 'draw -1.57 0', 'the head drawn and turned: ' + J(log));
+    t.ok(C._head.h.c.join() === '0,-1,-2', 'framed on the head');
+    C._logHead = log;
+  }
   click('MenuRaceSex_Okbutton');
-  t.ok(A.race === 'Elf' && !C.menu, 'the race taken');
+  t.ok(A.race === 'Elf' && !C.menu && !C._head && C._logHead.pop() === 'end', 'the race taken, the head given back');
 
   await C.script('enableclassmenu');
   for (const el of ['MenuClassChoice_Questionbutton', 'MenuClassChoice_PickClassbutton', 'MenuClassChoice_CreateClassbutton']) t.ok(q1(el), el);

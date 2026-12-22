@@ -76,7 +76,11 @@ marker objects, WinMain's windows), and by the bytes for every RTTI object and T
 - Ours kept: `DataHandlerGlobal` (IDA tes3_dataHandler), `RenderSceneVtable` (IDA vtbl_NetImmerseInstance).
 - Not carried: import slots, IDA's argument-type names, string labels, and a few names that say nothing (`other`, `value`).
 
-## Suspected mislabels already in the programs (not renamed)
+## Mislabels in the programs (renamed 2026-12-22)
+
+`r58_open.md` 22 confirmed them and Static approved the new names. They are in the two `/CS-Ghidra` programs only; the
+`/MW` imports keep the old ones. `names.tsv` has all 58 rows (`renamed_bytes`), with the thunks and address suffixes that
+the wrong names had forced. A new run of `ImportIdbData.java` would bring the old names back.
 
 CS, by the bytes:
 - Seven `GetRTTI` names give the wrong class. They return: 0x5b32e0 NiObjectNET (named NiNode), 0x5be770
@@ -95,6 +99,19 @@ CS, by the bytes:
 Game: the `bink_*` functions at 0x67d000-0x692fff sit among the static Direct3D helper library, beside the JPEG and PNG
 message texts, and Bink itself is imported from its DLL. They look like that library's JPEG decoder. The strings point
 that way; the functions were not read.
+
+## The disc check (2026-12-22)
+
+- It is no function of its own but part of `_WinMain@16` (0x416e10), 0x416e59-0x41703b (H). Each drive is listed
+  (`GetLogicalDriveStringsA`) and asked its type (`GetDriveTypeA`, 5 = CD). On a CD drive it looks for a file of the disc's
+  autorun program (name at 0x776d6c; `_access` mode 0, so only that it exists) and keeps the drive's letter in
+  `global_cdDriveLetter` 0x7c6d8c. No CD drive: the message at 0x776e5c, and it quits. No disc: the message at 0x776dec, and
+  each Retry lists the drives again (0x416f48-0x41703b).
+- `openBink` reads the letter as well (0x424d39, 0x424ee0): a movie can come from the disc. The app reads only the install's
+  `Video` folder.
+- Beside it, `GUESS_CDAPFN_*` 0x411b80-0x411c90 are four levels of a copy protection kit's hooks; their property tables are
+  exports (0x775f08, 0x776018, 0x776128 among them). The `CDAPFN` prefix is SafeDisc's (M).
+- For naming only. The app needs none of it.
 
 ## Where the game's own code ends
 

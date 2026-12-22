@@ -1095,11 +1095,12 @@ fn rounded(v: f32, places: usize) -> f64 {
    the ground. `CellWire.read` (ui/src/17_cell.js) turns them back into the objects the JSON
    was, so every reader of a reference sees what it saw:
 
-   - `refs` `sdddddddissdudddddds`: id, pos x y z, rot x y z, scale, from (the plugin, an
+   - `refs` `sdddddddissduddddddsiss`: id, pos x y z, rot x y z, scale, from (the plugin, an
      index into the page's list; -1 none), key (the mask's name for it), mark ("" none),
-     moved, flags (1 still, 2 groundcover, 4 a door), the door's pos x y z and rot x y z,
-     and the cell it leads to.
+     moved, flags (1 still, 2 groundcover, 4 a door, 16 locked), the door's pos x y z and rot x y z,
+     the cell it leads to, then the lock's level (FLTV), key id and trap id.
    - `doors` `ssss`: a placed door record's id, name, open sound and close sound.
+   - `keys` `ss`: a lock's key id and its name.
    - `hist` `ui`: a reference (its row in `refs`) and one plugin that supplied a version of
      it, in order - only for references more than one plugin touched.
    - `models` `ss`: object id (lower case), mesh.
@@ -1118,6 +1119,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
         moved: f64,
         flags: u64,
         door: Option<([f64; 3], [f64; 3], String)>,
+        lock: Option<viewcore::esp::RefLock>,
     }
     let mut refs: Vec<RefRow> = Vec::new();
     let mut hist: Vec<(usize, i32)> = Vec::new();
@@ -1126,8 +1128,9 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
     let mut lights: Vec<(String, i32, [u8; 3], bool, i32)> = Vec::new();
     let mut actors: Vec<ActorRow> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    // Each placed door's name and sounds, once each.
+    // Each placed door's name and sounds, and each lock's key name, once each.
     let mut doors: std::collections::BTreeMap<String, viewcore::world::DoorRecord> = std::collections::BTreeMap::new();
+    let mut keys: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
 
     let mut named: Vec<&viewcore::review::Item> = items.iter().collect();
     named.sort_by_key(|(r, _, _)| (r.num.content_file, r.num.index));
@@ -1204,6 +1207,20 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
                 d.cell.clone(),
             )
         });
+        /* The reference's lock (cs-ghidra/r52_misc.md 9): FLTV above 0 locks it, and so does a key that names a
+           record, whatever the level (flag 16). */
+        let lock = r.lock.as_deref().cloned();
+        if let Some(l) = &lock {
+            let kid = l.key.to_ascii_lowercase();
+            let key_found = !kid.is_empty() && w.record_where.contains_key(&kid);
+            if l.level > 0 || key_found {
+                flags |= 16;
+            }
+            if key_found {
+                let name = w.misc_names.get(&kid).cloned().unwrap_or_default();
+                keys.insert(kid, name);
+            }
+        }
         if let Some(d) = w.doors.get(&key) {
             doors.entry(key.clone()).or_insert_with(|| d.clone());
         }
@@ -1218,6 +1235,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             moved,
             flags,
             door,
+            lock,
         });
         if !seen.insert(key.clone()) {
             continue;
@@ -1246,7 +1264,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
     }
 
     let mut tb = Tables::new();
-    tb.table("refs", "sdddddddissdudddddds", refs.len());
+    tb.table("refs", "sdddddddissduddddddsiss", refs.len());
     for x in &refs {
         tb.s(&x.id);
         for v in x.pos.iter().chain(x.rot.iter()) {
@@ -1261,10 +1279,18 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             tb.d(*v);
         }
         tb.s(dc);
+        match &x.lock {
+            Some(l) => tb.i(i64::from(l.level)).s(&l.key).s(&l.trap),
+            None => tb.i(0).s("").s(""),
+        };
     }
     tb.table("doors", "ssss", doors.len());
     for (id, d) in &doors {
         tb.s(id).s(&d.name).s(&d.open).s(&d.close);
+    }
+    tb.table("keys", "ss", keys.len());
+    for (id, name) in &keys {
+        tb.s(id).s(name);
     }
     tb.table("hist", "ui", hist.len());
     for (row, p) in &hist {
@@ -3618,8 +3644,8 @@ fn game_settings(state: State) -> Result<String, String> {
     .to_string())
 }
 
-/// The words Play shows on doors.
-const PLAY_WORDS: [&str; 1] = ["sTo"];
+/// The words Play shows on doors and locks.
+const PLAY_WORDS: [&str; 5] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sKeyUsed"];
 
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
@@ -3891,7 +3917,9 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
 /// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
 ///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
-/// - `mgef_info` `iiidd`: each effect those spells have: id, school, flags, base cost, bolt speed (r39.md 3).
+/// - `item_ench` `ss`, `ench_defs` `siii`, `ench_all` `siiiiiiii`, `ench_bolts` `siiiiis`: the enchantments that cast of
+///   those weapons and of the items among the ids asked about (`enchant_tables`);
+/// - `mgef_info` `iiidd`: each effect those spells and enchantments have: id, school, flags, base cost, bolt speed (r39.md 3).
 fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &mut Tables) {
     let rows: Vec<(usize, &viewcore::world::FightDef)> = actors.iter().enumerate().filter_map(|(i, a)| w.actor_fight.get(&a.0).map(|f| (i, f))).collect();
     tb.table("actor_fight", "uuuiiiiiiiiiiiiiiii", rows.len());
@@ -3939,6 +3967,7 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
     ids.sort();
     ids.dedup();
     let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
+    let ench = cast_enchants(w, &defs, asked);
     tb.table("weapons", "suuuuuuudddiu", defs.len());
     for (id, d) in &defs {
         tb.s(id).u(d.kind as u64);
@@ -3995,14 +4024,15 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
     ks.extend(asked.iter().filter(|k| w.npc.spells.get(*k).is_some_and(|d| matches!(d.kind, 0 | 5))));
     ks.sort();
     ks.dedup();
+    let mut fx: Vec<i32> = Vec::new();
     let defs: Vec<(&String, &viewcore::npc::SpellDef)> = ks.into_iter().filter_map(|k| w.npc.spells.get(k).map(|d| (k, d))).collect();
     tb.table("spells", "siii", defs.len());
     for (k, d) in &defs {
         tb.s(k).i(d.kind as i64).i(d.cost as i64).i(d.flags as i64);
     }
     let n: usize = defs.iter().map(|(_, d)| d.effects.len()).sum();
+    fx.extend(enchant_tables(w, &ench, tb));
     tb.table("spell_all", "siiiiiiii", n);
-    let mut fx: Vec<i32> = Vec::new();
     for (k, d) in &defs {
         for [id, skill, attr, range, area, dur, lo, hi] in &d.effects {
             tb.s(k).i(*id as i64).i(*attr as i64).i(*range as i64).i(*area as i64).i(*dur as i64).i(*lo as i64).i(*hi as i64).i(*skill as i64);
@@ -4130,6 +4160,53 @@ fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     }
 }
 
+/// The items with an enchantment that casts (once, on strike, when used), and which: the weapons and ammunition worn, and
+/// any thing among the ids asked about, a scroll too.
+fn cast_enchants<'a>(w: &'a World, weapons: &[(&'a String, &viewcore::npc::WearDef)], asked: &'a [String]) -> Vec<(&'a String, String)> {
+    let mut ids: Vec<&String> = weapons.iter().map(|d| d.0).chain(asked).collect();
+    ids.sort();
+    ids.dedup();
+    let of = |id: &String| w.npc.wear.get(id).map(|d| d.enchant.as_str()).or_else(|| w.npc.scrolls.get(id).map(String::as_str)).unwrap_or("").to_ascii_lowercase();
+    ids.into_iter().map(|id| (id, of(id))).filter(|(_, e)| w.npc.castable.get(e).is_some_and(Option::is_some)).collect()
+}
+
+/// `item_ench` `ss` (an item, its enchantment), `ench_defs` `siii` (an enchantment, its type: 0 cast once, 1 on strike, 2
+/// when used, its cost and its charge), `ench_all` (every effect, as `spell_all`) and `ench_bolts` (what a Target effect
+/// flies as, as `spell_bolts`). The effects' ids, for `mgef_info`.
+fn enchant_tables(w: &World, items: &[(&String, String)], tb: &mut Tables) -> Vec<i32> {
+    tb.table("item_ench", "ss", items.len());
+    for (id, e) in items {
+        tb.s(id).s(e);
+    }
+    let keys: std::collections::BTreeSet<&String> = items.iter().map(|x| &x.1).collect();
+    let defs: Vec<(&String, &viewcore::npc::CastDef)> = keys.into_iter().filter_map(|k| w.npc.castable.get(k)?.as_ref().map(|d| (k, d))).collect();
+    tb.table("ench_defs", "siii", defs.len());
+    for (k, d) in &defs {
+        tb.s(k).i(i64::from(d.kind)).i(i64::from(d.cost)).i(i64::from(d.charge));
+    }
+    tb.table("ench_all", "siiiiiiii", defs.iter().map(|(_, d)| d.effects.len()).sum());
+    for (k, d) in &defs {
+        for [id, skill, attr, range, area, dur, lo, hi] in &d.effects {
+            tb.s(k).i(i64::from(*id)).i(i64::from(*attr)).i(i64::from(*range)).i(i64::from(*area)).i(i64::from(*dur)).i(i64::from(*lo)).i(i64::from(*hi)).i(i64::from(*skill));
+        }
+    }
+    let bolts: Vec<(&String, i32, Vec<i32>)> =
+        defs.iter().filter_map(|(k, d)| d.effects.iter().find(|e| e[3] == 2).map(|e| (*k, e[0], d.effects.iter().map(|e| e[0]).collect()))).collect();
+    tb.table("ench_bolts", "siiiiis", bolts.len());
+    for (k, e, all) in &bolts {
+        bolt_row(w, k, *e, all, tb);
+    }
+    defs.iter().flat_map(|(_, d)| d.effects.iter().map(|e| e[0])).collect()
+}
+
+/// A bolt's row (`spell_bolts`, `ench_bolts`): the id, its first Target effect, the speed in thousandths, the color and the
+/// model. The speed is the average over all the effects (cs-ghidra/r37.md 1); the look is the first Target effect's.
+fn bolt_row(w: &World, k: &str, e: i32, all: &[i32], tb: &mut Tables) {
+    let b = w.npc.mgef.get(&e).cloned().unwrap_or(viewcore::npc::Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
+    let milli = (viewcore::npc::bolt_speed(all, &w.npc.mgef) * 1000.0).round() as i64;
+    tb.s(k).i(e as i64).i(milli).i(b.rgb[0] as i64).i(b.rgb[1] as i64).i(b.rgb[2] as i64).s(&b.model);
+}
+
 /// `scene_scripts`' tables for the items among the ids asked about (Play's player, who has no record of its own to
 /// auto-equip from): `item_defs` `sdiiii`: id, weight, the armor slot (`ARMOR_SHARE`'s index, -1 for no armor), the skill its
 /// weight class is rated by (21 Light, 2 Medium, 3 Heavy, -1 for none), its raw rating and its condition at its best;
@@ -4137,7 +4214,9 @@ fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
 fn item_tables(w: &World, asked: &[String], tb: &mut Tables) {
     let rules = EquipRules::new(w);
     let mut rows: Vec<(&String, f32, i32, i32, i32, i32)> = Vec::new();
-    for id in asked {
+    // The Bound armor (127-131) too: an actor's Bound effect puts it on (93_wg_magic.js `equip`).
+    let bound: Vec<String> = magic_ids(w).into_iter().filter(|(e, _)| (127..=131).contains(e)).map(|(_, id)| id).filter(|id| !asked.contains(id)).collect();
+    for id in asked.iter().chain(&bound) {
         let weight = w.item_weights.get(id).copied().unwrap_or(0.0);
         let d = w.npc.wear.get(id);
         if weight <= 0.0 && d.is_none() {
@@ -4515,7 +4594,7 @@ fn constant_shields<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
     let own = spells.map(|s| s.to_ascii_lowercase()).filter(|k| seen.insert(k.clone())).filter_map(|k| w.npc.spells.get(&k)).filter(|d| (1..=4).contains(&d.kind));
     let own = own.flat_map(|d| d.effects.iter().map(|e| (e[0], e[6], false)));
     let ench = worn_enchant_fx(w, worn).into_iter().flatten().map(|e| (e[0], e[6], true));
-    own.chain(ench).filter(|(e, m, _)| (4..=6).contains(e) && *m > 0).collect()
+    own.chain(ench).filter(|(e, m, _)| ((4..=6).contains(e) || (67..=68).contains(e)) && *m > 0).collect()
 }
 
 /// The effects of each constant-effect enchantment on what an NPC wears, one list per item, each effect as
@@ -4771,11 +4850,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     bolts.sort();
     tb.table("spell_bolts", "siiiiis", bolts.len());
     for (k, e) in &bolts {
-        let b = w.npc.mgef.get(e).cloned().unwrap_or(viewcore::npc::Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
-        // The speed is the average over all the spell's effects (cs-ghidra/r37.md 1); the look is its first Target effect's.
-        let speed = viewcore::npc::bolt_speed(w.npc.spell_fx.get(*k).map(Vec::as_slice).unwrap_or(&[*e]), &w.npc.mgef);
-        let milli = (speed * 1000.0).round() as i64;
-        tb.s(k).i(*e as i64).i(milli).i(b.rgb[0] as i64).i(b.rgb[1] as i64).i(b.rgb[2] as i64).s(&b.model);
+        bolt_row(w, k, *e, w.npc.spell_fx.get(*k).map(Vec::as_slice).unwrap_or(&[*e]), tb);
     }
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
@@ -6331,6 +6406,35 @@ mod actor_body_tests {
         // The id, its weight, the boots' slot, Heavy Armor (skill 3) rating it.
         assert_eq!((rows[0][0].str(), rows[0][1].num(), rows[0][2].num(), rows[0][3].num()), ("heavy_boots", 30.0, 5.0, 3.0));
         assert_eq!(table(&t, "item_rules").rows[0][0].num(), 30.0);
+    }
+
+    #[test]
+    fn enchantments_that_cast_are_sent_with_their_items() {
+        use viewcore::npc::{Bolt, CastDef, WearDef};
+        let mut w = equip_world(skills(30, 30, 30, 10), false);
+        let cast = |kind, range| Some(CastDef { kind, cost: 5, charge: 60, effects: vec![[14, -1, -1, range, 0, 3, 2, 8]] });
+        w.npc.castable.insert("spark_en".into(), cast(2, 2));
+        w.npc.castable.insert("scroll_en".into(), cast(0, 0));
+        w.npc.castable.insert("always_en".into(), None);
+        for (id, e) in [("ring", "Spark_en"), ("charm", "always_en")] {
+            w.npc.wear.insert(id.into(), WearDef { clothing: true, enchant: e.into(), ..Default::default() });
+        }
+        w.npc.scrolls.insert("scroll".into(), "scroll_en".into());
+        w.npc.mgef.insert(14, Bolt { speed: 2.0, rgb: [9, 8, 7], model: "bolt".into(), ..Default::default() });
+        let asked: Vec<String> = ["charm", "heavy_boots", "ring", "scroll"].iter().map(|x| x.to_string()).collect();
+        let mut tb = Tables::new();
+        actor_fight_tables(&w, &[], &asked, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        // A constant-effect one does not cast; a scroll's does.
+        let rows: Vec<(&str, &str)> = table(&t, "item_ench").rows.iter().map(|r| (r[0].str(), r[1].str())).collect();
+        assert_eq!(rows, vec![("ring", "spark_en"), ("scroll", "scroll_en")]);
+        let defs: Vec<(&str, f64, f64, f64)> = table(&t, "ench_defs").rows.iter().map(|r| (r[0].str(), r[1].num(), r[2].num(), r[3].num())).collect();
+        assert_eq!(defs, vec![("scroll_en", 0.0, 5.0, 60.0), ("spark_en", 2.0, 5.0, 60.0)]);
+        assert_eq!(table(&t, "ench_all").rows.len(), 2);
+        // Only the one with a Target effect flies.
+        let b = &table(&t, "ench_bolts").rows;
+        assert_eq!((b.len(), b[0][0].str(), b[0][2].num(), b[0][6].str()), (1, "spark_en", 2000.0, "bolt"));
+        assert_eq!(table(&t, "mgef_info").rows[0][0].num(), 14.0);
     }
 
     #[test]
