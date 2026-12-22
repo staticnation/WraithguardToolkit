@@ -1102,6 +1102,7 @@ fn rounded(v: f32, places: usize) -> f64 {
      index into the page's list; -1 none), key (the mask's name for it), mark ("" none),
      moved, flags (1 still, 2 groundcover, 4 a door), the door's pos x y z and rot x y z,
      and the cell it leads to.
+   - `doors` `ssss`: a placed door record's id, name, open sound and close sound.
    - `hist` `ui`: a reference (its row in `refs`) and one plugin that supplied a version of
      it, in order - only for references more than one plugin touched.
    - `models` `ss`: object id (lower case), mesh.
@@ -1128,6 +1129,8 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
     let mut lights: Vec<(String, i32, [u8; 3], bool, i32)> = Vec::new();
     let mut actors: Vec<ActorRow> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // Each placed door's name and sounds, once each.
+    let mut doors: std::collections::BTreeMap<String, viewcore::world::DoorRecord> = std::collections::BTreeMap::new();
 
     let mut named: Vec<&viewcore::review::Item> = items.iter().collect();
     named.sort_by_key(|(r, _, _)| (r.num.content_file, r.num.index));
@@ -1204,6 +1207,9 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
                 d.cell.clone(),
             )
         });
+        if let Some(d) = w.doors.get(&key) {
+            doors.entry(key.clone()).or_insert_with(|| d.clone());
+        }
         refs.push(RefRow {
             id: r.id.clone(),
             pos: [rounded(r.pos[0], 2), rounded(r.pos[1], 2), rounded(r.pos[2], 2)],
@@ -1258,6 +1264,10 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             tb.d(*v);
         }
         tb.s(dc);
+    }
+    tb.table("doors", "ssss", doors.len());
+    for (id, d) in &doors {
+        tb.s(id).s(&d.name).s(&d.open).s(&d.close);
     }
     tb.table("hist", "ui", hist.len());
     for (row, p) in &hist {
@@ -3602,9 +3612,17 @@ fn game_settings(state: State) -> Result<String, String> {
         // The AI's game settings (77_wg_ai.js `AI_GMSTS`): a number where the load order sets
         // one, null where it does not (the page then uses the exe's own default).
         "ai": ai,
+        // Play's messages and door tooltips (cs-ghidra/r52_misc.md 9, 11): the exe's defaults and the load order's words.
+        "play": {
+            "fMessageTimePerChar": g("fmessagetimeperchar", 0.1),
+            "words": PLAY_WORDS.iter().filter_map(|k| w.gmst_text.get(&k.to_ascii_lowercase()).map(|v| (k.to_string(), serde_json::json!(v)))).collect::<serde_json::Map<_, _>>(),
+        },
     })
     .to_string())
 }
+
+/// The words Play shows on doors.
+const PLAY_WORDS: [&str; 1] = ["sTo"];
 
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has

@@ -152,14 +152,37 @@ const WgPlayFight={
   /** Whether the player can act (not dead, knocked down or out; no menu up). */
   free(A){ return !(typeof WgChargen==='object' && WgChargen.blocked('fighting')) && !!A && !A.dead && !A.out && !(A.down>0) && !(typeof WgTalk==='object' && WgTalk.open) && !(typeof WgMenus==='object' && WgMenus.holds && WgMenus.holds()) && !(typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers()); },
   /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
+  /** The first-person animation: its text keys time the player's draws, swings and casts, and its `Sound:` keys are
+   *  heard as they pass. */
+  ANIM:'xbase_anim.1st.nif',
+  /** Its sound keys of `group` up to `to` seconds from the group's start, each once (`o.heard`: how far it got). */
+  hear(S, o, group, to){
+    const l=S.groupsKnown && S.groupsKnown(this.ANIM), want=String(group||'').toLowerCase();
+    const g=l && l.find(x=>String(x[0]).toLowerCase()===want); if(!g) return;
+    const from=o.heard==null? -1 : o.heard;
+    for(const k of g[4]||[]) if(k[1]==='sound' && k[0]>from && k[0]<=to+1e-9) S.sound(k[2], k[3]==null? 1 : k[3], null, k[4]);
+    if(to>from) o.heard=to;
+  },
   toggle(){
     const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.sheet(S, A)) return false;
     this.gear(S, A);
     const st=this.state(A);
     if(st.swing || st.draw || st.cast || st.away>0) return false;
-    if(st.drawn){ st.drawn=false; st.away=0.5; return true; }
+    if(st.drawn){
+      st.drawn=false; st.away=0.5;
+      // Put away: the thing's Down sound at the key press.
+      if(!this.toolSound(A, false)) WgCombat.handled(S, A, WgCombat.weapon(A), false);
+      return true;
+    }
     st.magic=false;
+    this.toolSound(A, true);   // a lockpick or probe is to hand at once
     WgCombat.drawStart(S, A);
+    return true;
+  },
+  /** The readied lockpick's or probe's sound; false with none readied. */
+  toolSound(A, up){
+    const t=this.tool(A); if(!t) return false;
+    this.sound('Item '+(t.r.t==='PROB'? 'Probe' : 'Lockpick')+(up? ' Up' : ' Down'));
     return true;
   },
   /** Ready Magic: the chosen spell to hand, or put away; a drawn weapon is put away first. */
@@ -216,6 +239,7 @@ const WgPlayFight={
   castStep(S, A, dt){
     const C=WgCombat, st=A._cb, c=st.cast, T=c.T;
     c.t+=dt;
+    if(T.keyed){ if(c.heard==null) c.heard=T.start-1e-6; this.hear(S, c, 'SpellCast', Math.min(T.stop, T.start+c.t)); }
     if(!c.released && c.t>=T.release-T.start){
       c.released=true;
       const range=C.spellRange(c.k), near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096) : null;
@@ -270,6 +294,9 @@ const WgPlayFight={
     const span=sw.T.max-sw.T.start;
     sw.s=span>0 && sw.T.max? Math.min(1, sw.t*sw.rate/span) : 1;
     sw.phase='swing'; sw.t=0;
+    WgCombat.swish(S, A, sw);
+    // What lies between the wind-up's end and the release is skipped, its sounds too.
+    if(sw.T.keyed) sw.heard=Math.max(sw.heard||0, (sw.shot? sw.T.max : sw.T.minHit)-1e-6);
     if(sw.shot) return true;
     const C=WgCombat, D=this.aimed(S, A, C.reach(A));
     sw.target=D; sw.inReach=!!D; sw.blocked=false;
@@ -284,6 +311,12 @@ const WgPlayFight={
   swingStep(S, A, dt){
     const C=WgCombat, st=A._cb, sw=st.swing, T=sw.T, r=sw.rate||1;
     sw.t+=dt;
+    if(T.keyed){
+      // The clip's time: winding up to Max Attack, then on from the release.
+      const at=sw.phase==='wind'? Math.min(T.max, T.start+sw.t*r) : Math.min(T.stop, (sw.shot? T.max : T.minHit)+sw.t*r);
+      if(sw.heard==null) sw.heard=T.start-1e-6;
+      this.hear(S, sw, T.group, at);
+    }
     if(sw.phase!=='swing') return;
     if(sw.shot){
       if(!sw.resolved && sw.t>=Math.max(0, T.hit-T.max)/r){
@@ -651,6 +684,9 @@ const WgPlayFight={
 
   frame(S, A, dt){
     if(!(typeof WgPlay==='object' && WgPlay.on) || !this.sheet(S, A)) return;
+    // The first-person animation, asked once: its keys' times (`WgCombat.times`) and its sounds.
+    if(typeof WgAnimPool==='object' && WgAnimPool.load && !WgAnimPool.libs.has(this.ANIM)) WgAnimPool.load(this.ANIM);
+    if(S.groupsKnown) S.groupsKnown(this.ANIM);
     this.formGear(A);
     this.learn(S, A);
     this.gear(S, A);
@@ -664,7 +700,7 @@ const WgPlayFight={
     if(A.dead){ this.died(A); return; }
     if(A.out || A.down>0){ st.swing=null; st.cast=null; }
     if(st.away>0) st.away=Math.max(0, st.away-dt);
-    if(st.draw) WgCombat.drawStep(S, A, dt);
+    if(st.draw){ const d=st.draw; WgCombat.drawStep(S, A, dt); if(d.keyed) this.hear(S, d, d.g, d.start+d.t); }
     if(st.swing) this.swingStep(S, A, dt);
     if(st.cast) this.castStep(S, A, dt);
     this.draw(A);
@@ -822,7 +858,7 @@ const WgPlayFight={
       row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated (until the inventory)', spellcheck:'false'})),
       row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
   },
-  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; with no first-person body the draw and the swing take fixed times, not the animation\'s, and there are no weapon sounds. The hit cone\'s up and down test is taken as the view against the target\'s body.',
+  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. With no resting in Play, the Rest key opens the level-up menu when a level is due.',
     'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],

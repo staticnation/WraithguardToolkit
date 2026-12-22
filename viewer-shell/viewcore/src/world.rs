@@ -46,6 +46,8 @@ pub struct World {
     pub ai_packages: HashMap<String, Vec<(String, String)>>,
     /// Sound records (SOUN) by lowercased id: the file and DATA's volume and ranges.
     pub sounds: HashMap<String, SoundDef>,
+    /// Each door record's name and its open and close sounds (`FNAM`, `SNAM`, `ANAM`; any may be empty), by lowercased id.
+    pub doors: HashMap<String, DoorRecord>,
     /// A light's (LIGH SNAM) looped sound, by the light's lowercased id: the SOUN id.
     pub light_sounds: HashMap<String, String>,
     /// A creature's own sound for each SNDG type (0 Left ... 7 Land, `anim::SOUND_GEN_NAMES`),
@@ -169,6 +171,12 @@ impl World {
                 match v {
                     Some(d) => self.sounds.insert(k, d),
                     None => self.sounds.remove(&k),
+                };
+            }
+            for (k, v) in e.doors {
+                match v {
+                    Some(d) => self.doors.insert(k, d),
+                    None => self.doors.remove(&k),
                 };
             }
             for (k, v) in e.light_sounds {
@@ -297,6 +305,7 @@ struct Extras {
     ai_rates: Vec<(String, [u8; 4])>,
     ai_packages: Vec<(String, Vec<(String, String)>)>,
     sounds: Vec<(String, Option<SoundDef>)>,
+    doors: Vec<(String, Option<DoorRecord>)>,
     light_sounds: Vec<(String, Option<String>)>,
     region_sounds: Vec<(String, Option<Vec<(String, u8)>>)>,
     sound_gens: Vec<((String, u8), Option<String>)>,
@@ -401,6 +410,11 @@ fn extras_of(buf: &[u8]) -> Extras {
             b"SNDG" => {
                 if let Some(x) = sound_gen(rec.body) {
                     e.sound_gens.push(x);
+                }
+            }
+            b"DOOR" => {
+                if let Some(x) = door_record(rec.body) {
+                    e.doors.push(x);
                 }
             }
             b"LIGH" => {
@@ -552,6 +566,30 @@ fn light_sound(body: &[u8]) -> Option<(String, Option<String>)> {
         return None;
     }
     Some((id.to_ascii_lowercase(), (!deleted_of(body) && !snd.is_empty()).then(|| snd.to_ascii_lowercase())))
+}
+
+/// What Play reads of a DOOR record.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DoorRecord {
+    pub name: String,
+    pub open: String,
+    pub close: String,
+}
+
+/// A DOOR record's name and its opening (`SNAM`) and closing (`ANAM`) sounds; a deleting one: the id with none.
+fn door_record(body: &[u8]) -> Option<(String, Option<DoorRecord>)> {
+    let mut id = String::new();
+    let mut d = DoorRecord::default();
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" => id = cstring(s.data),
+            b"FNAM" => d.name = cstring(s.data),
+            b"SNAM" => d.open = cstring(s.data),
+            b"ANAM" => d.close = cstring(s.data),
+            _ => {}
+        }
+    }
+    (!id.is_empty()).then(|| (id.to_ascii_lowercase(), (!deleted_of(body)).then_some(d)))
 }
 
 /// A SNDG record: the creature it is for (CNAM), its type (DATA) and sound (SNAM), keyed so;
@@ -1087,6 +1125,7 @@ mod wraithguard_world_tests {
         let a = [
             header.clone(),
             record(b"SOUN", &[(b"NAME", b"Fire\0"), (b"FNAM", b"Fx\\envrn\\fire.wav\0"), (b"DATA", &[200, 0, 0])]),
+            record(b"DOOR", &[(b"NAME", b"Door_A\0"), (b"FNAM", b"Wooden Door\0"), (b"SNAM", b"Door Open\0"), (b"ANAM", b"Door Close\0")]),
             record(b"SOUN", &[(b"NAME", b"Gone\0"), (b"FNAM", b"x.wav\0"), (b"DATA", &[1, 2, 3])]),
             record(b"LIGH", &[(b"NAME", b"Torch_01\0"), (b"SNAM", b"Fire\0")]),
             record(b"REGN", &[(b"NAME", b"Ascadian Isles Region\0"), (b"SNAM", &snam), (b"WEAT", &[60, 10, 5, 5, 10, 10, 0, 0, 0, 0])]),
@@ -1106,6 +1145,7 @@ mod wraithguard_world_tests {
         assert_eq!(w.sounds["fire"], super::SoundDef { file: "Fx\\envrn\\fire2.wav".into(), volume: 255, min: 10, max: 30 });
         assert!(!w.sounds.contains_key("gone"));
         assert_eq!(w.light_sounds["torch_01"], "fire");
+        assert_eq!(w.doors["door_a"], crate::world::DoorRecord { name: "Wooden Door".into(), open: "Door Open".into(), close: "Door Close".into() });
         assert_eq!(w.region_sounds["ascadian isles region"], vec![("crickt".to_string(), 40)]);
         assert_eq!(w.region_defs["ascadian isles region"].id, "Ascadian Isles Region");
         assert_eq!(w.region_defs["ascadian isles region"].weather, vec![60, 10, 5, 5, 10, 10, 0, 0, 0, 0]);

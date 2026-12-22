@@ -75,6 +75,9 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
   `fMagesGuildTravel` with no barter. `n` in the follower reach is the friendly list's size, the player in it. The gold
   goes to the travel NPC's barter gold. Each travel hour also calls `restRecoverStats(false)` on the actors after the
   hour's own waiting recovery, so health and magicka come back as in sleep [M on which actor list].
+- Followers are taken by `game_cellChangeWithCompanion` 0x45c9b0 (read 2026-12-22) [H]: the same test as the fare's
+  (active, not disabled, not escorting, within `512 + 128*n`), placed at the arrival spot; into an interior that does not
+  behave as an exterior, not one whose script has a short `stayoutside` at 1.
 
 ## 7. Spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690)
 

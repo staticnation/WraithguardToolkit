@@ -192,6 +192,7 @@ module.exports = async (t) => {
   let aim = { t: 100, obj: { refKey: 'd1', door: { cell: 'Balmora, Council Club', pos: [10, 20, 30], rot: [0, 0, 0] } } };
   R.pickRay = () => aim; R._eye = () => [0, 0, 0]; R.cameraLook = () => [1, 0, 0];
   w.WgScripts.locks = new Map();
+  const heard = []; w.WgScripts.sound = id => heard.push(id);
   let asked = 0; w.schedulePreview = () => { asked++; w.App._scene = { origin: [0, 0], cells: [] }; };
   P.FADE = 1;
   await P.enter();
@@ -200,6 +201,7 @@ module.exports = async (t) => {
   aim.t = 1000; t.ok(P.target() === null && !P.activate(), 'out of reach'); aim.t = 100;
   w.WgScripts.locks.set('d1', 50);
   t.ok(!P.activate() && asked === 0 && J(P.tipFor(aim)).includes('Locked'), 'a locked door does not open');
+  t.ok(J(heard) === '["LockedDoor"]', 'and rattles: ' + J(heard));
   w.WgScripts.locks.clear();
   w.WgTalk = { open: true, close() {} };
   t.ok(!P.activate() && asked === 0, 'nothing is activated behind the dialogue window');
@@ -208,5 +210,17 @@ module.exports = async (t) => {
   t.ok(asked === 1 && w.App.cellSel.name === 'Balmora, Council Club', 'the other cell is asked for');
   t.ok(R.cam.tx === 10 && R.cam.ty === 20 && R.cam.tz === 30 + 116 && !P._going, 'the player stands at the door marker: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
   t.ok(d.querySelector('#wgPlayHud .load').hidden && d.querySelector('#wgPlayHud .fade').style.opacity === '0', 'the bar and the black are gone');
+  // ---- a door's name in the tooltip, and its open sound.
+  const door = { refKey: 'd2', doorDef: { name: 'Wooden Door', open: 'Door Open', close: '' }, door: null };
+  aim = { t: 100, obj: door };
+  t.ok(J(P.tipFor(aim)) === '["Wooden Door"]', 'the tooltip of a swinging door: ' + J(P.tipFor(aim)));
+  heard.length = 0;
+  P.FADE = 1; await P.goDoor({ cell: 'Balmora, Council Club', pos: [1, 2, 3] }, door.doorDef);
+  t.ok(J(heard) === '["Door Open"]', 'a load door plays its open sound: ' + J(heard));
+  // ---- message boxes: length x fMessageTimePerChar, three at once.
+  t.ok(P.msgMs('1234567890') === 1000, 'ten characters, one second');
+  for (const x of ['a1', 'b2', 'c3', 'd4']) P.say(x, 5);
+  const boxes = d.querySelector('#wgPlayHud .msg').children;
+  t.ok(boxes.length === 3 && boxes[0].textContent === 'b2', 'three messages, the oldest dropped');
   P.leave();
 };

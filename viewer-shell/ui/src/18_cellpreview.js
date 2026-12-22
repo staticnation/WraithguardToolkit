@@ -1760,6 +1760,7 @@ async function _rebuildCellPreview(){
         scale:r.ref.scale||1,
         // Round 17y: where a door leads, for the dialogue's "Open cell door leads to".
         door:r.ref.door||null,
+        doorDef:r.ref.doorDef||null,
         // Wraithguard: for the review and overlay tools (48_wg_tools.js).
         mark:r.ref.mark||'', hist:r.ref.hist||null, moved:r.ref.moved||0,
         wpos:r.ref.pos, rot:r.ref.rot, cellKey:r.cellKey, from:r.ref.from,

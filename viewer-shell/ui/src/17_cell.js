@@ -96,6 +96,9 @@ const CellWire={
       if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/r41_cs.md 2, corrected)
       return r;
     });
+    // A door record's name and sounds, onto each reference of it.
+    const doors=new Map((tb.doors||[]).map(([id,name,open,close])=>[id, {name, open, close}]));
+    if(doors.size) for(const r of d.refs){ const dd=doors.get(String(r.id).toLowerCase()); if(dd) r.doorDef=dd; }
     d.models={};
     for(const [id,mesh] of tb.models||[]) d.models[id]=mesh;
     d.lights={};
@@ -271,6 +274,7 @@ const CellData={
                             from:(r.from==null? -1 : r.from|0),
                             // Round 17y: where a door leads - {pos, rot, cell} - or absent.
                             door:r.door||null,
+                            doorDef:r.doorDef||null,
                             /* Round 18ez: a reference the game never animates - its
                                class gets no animation object, so its `.kf` is never
                                opened. Sent only when true; see `refs_json`. */

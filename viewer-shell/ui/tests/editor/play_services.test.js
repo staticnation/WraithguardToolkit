@@ -211,7 +211,16 @@ module.exports = async (t) => {
   t.ok(V.followers() === 1 && V.fare(1).charge === f.charge, 'one follower costs what none does');
   S.actors.set('pal2', { key: 'pal2', t: { key: 'pal2' }, ai: { kind: 'follow', who: { player: true } } });
   t.ok(V.fare(1).charge === 2 * f.charge, 'two double it');
-  S.actors.delete('pal'); S.actors.delete('pal2');
+  // The followers are taken along: placed at the destination, their state with them.
+  const pals = V.followerList(), placed0 = S.placed.length;
+  S.inst.set('pal2', { key: 'pal2', id: 'pal2', locals: new w.Map([['stayoutside', { kind: 'short', v: 1 }]]) });
+  V.moveFollowers(pals, 'Vivec, Guild of Mages', [1, 2, 3], 1);
+  t.ok(S.placed.length === placed0 + 1 && S.disabled.has('pal') && !S.actors.has('pal') && !S.disabled.has('pal2'), 'one goes in, the stay-outside one waits');
+  const gone = S.placed[S.placed.length - 1];
+  t.ok(S.actors.get(gone.key) === pals[0] && gone.cell === 'vivec, guild of mages' && J(gone.pos) === J([1, 2, 3]) && pals[0].t.key === gone.key, 'its state is the placed one\'s');
+  V.moveFollowers(pals, '', [80000, 8192, 0], 0);
+  t.ok(S.placed.length === placed0 + 2 && pals[0].t.key === gone.key && gone.cell === '' && gone.pos[0] === 80000, 'outdoors both go, a placed one is moved: ' + S.placed.length);
+  S.actors.delete(pals[0].key); S.actors.delete(pals[1].key); S.inst.delete(pals[1].key); S.placed.length = placed0; S.disabled.delete('pal'); S.disabled.delete('pal2');
   P.items.set('gold_001', 1000); P.hp = 10; P.mp = 0; hourBox.value = '1';
   t.ok(await V.travel(1) === true && P.items.get('gold_001') === 1000 - f.charge && !T.open, 'paid, and the talk ends');
   t.ok(went.length === 1 && went[0].cell === '' && went[0].pos[0] === 80000 && hourBox.value === '9' && P.hp === 50 && P.mp > 0, 'moved, hours passed and rested: ' + J([went, hourBox.value, P.hp, P.mp]));

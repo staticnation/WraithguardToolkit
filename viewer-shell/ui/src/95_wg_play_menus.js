@@ -714,7 +714,7 @@ const WgMenus={
   scriptActivate(t){
     const o=this._asked; if(!o || !t || t.key!==o.key) return false;
     this._asked=null;
-    if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goDoor(o.door); return true; }
+    if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goDoor(o.door, o.doorDef); return true; }
     return this.open_(o) || (typeof WgTalk==='object' && !!WgTalk.activate(o));
   },
   /** Gold's piles all count as gold_001. */

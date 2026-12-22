@@ -152,6 +152,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r52_sky.md`: moon arc, phases and alpha, DaysPassed, wind, thunder flash, weather sounds, code defaults, Cloud Speed, snow and blizzard.
 - `r54_play_skills.md` (R54): which use value each of the player's actions counts, the struck armor slot, what a
   level-up recalculates, powers' 24 hours, and lockpicks and probes.
+- `r55_weapon_sounds.md` (R55): the swing, draw, put-away, miss, block and hit sounds the code plays, with their
+  addresses, for Play.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

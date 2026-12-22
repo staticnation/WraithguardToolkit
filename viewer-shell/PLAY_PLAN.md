@@ -323,7 +323,8 @@ and 46 degree slope (r50 6), the health / magicka / fatigue bars, the kept globa
 are built in the exe's code, not in data files (r50 1); the install supplies art, fonts and colors. Door and teleport
 changes show the loading bar with a one second fade, not a splash image (`cs-ghidra/r50_play_research.md` 2.4).
 Teleport doors are in too (Activate on the door within reach, its tooltip, fade, loading bar, the door marker).
-Left: locks set by plugins, door sounds, the crosshair mesh, the compass frame, the third-person camera's own constants.
+Since done: locks, keys and traps set by plugins (`95_wg_play_fight.js`) and a load door's open sound (`cs-ghidra/r52_misc.md` 9), the crosshair
+and compass art, and the game's message timing. Left: the third-person camera's pivot height.
 
 Deliverables:
 

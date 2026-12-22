@@ -271,7 +271,26 @@ const WgCombat={
     }
     return {group, start:0, max:0.35, minHit:0.35, hit:0.55, stop:0.9, keyed:false};
   },
-  model(A){ const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return L? L.base : null; },
+  model(A){
+    // Play's player has no placed body: its times are the first-person animation's (95_wg_play_fight.js `ANIM`).
+    if(A.key==='player' && typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) return WgPlayFight.ANIM;
+    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return L? L.base : null;
+  },
+  /* ---- the sounds the game's code plays in a fight (cs-ghidra/r55_weapon_sounds.md) ---- */
+  noise(S, A, id, pitch){ if(S.sound) S.sound(id, 1, A.key==='player'? null : A.t, pitch||1); },
+  /** The swing's swish as the blow comes down (`swingAnimationStateMachine` 0x5415f0): fists and thrown weapons too,
+   *  none for a bow or a crossbow; the harder the swing, the higher. */
+  swish(S, A, sw){
+    const w=this.weapon(A);
+    if(!(w && (w.kind===9 || w.kind===10))) this.noise(S, A, 'Weapon Swish', 0.75+0.4*sw.s);
+  },
+  /** A readied thing's own sound, `up` as it is drawn (`playItemUpDownSound` 0x411050): by the weapon's type, the
+   *  game giving axes the bow's. */
+  handled(S, A, w, up){
+    if(!w) return;
+    const k=w.kind|0, name=['Shortblade','Longblade','Longblade','Blunt','Blunt','Blunt','Spear','Bow','Bow','Bow','Crossbow'][k]||'Blunt';
+    this.noise(S, A, 'Item Weapon '+name+(up? ' Up' : ' Down'));
+  },
   swingStart(S, A, fa){
     const shot=this.shoots(A) && A._cb.mode==='ranged';
     const sw=shot? {type:'shoot', shot:true, foe:A.combat} : this.pickSwing(A); sw.s=this.strength();
@@ -293,9 +312,9 @@ const WgCombat={
     const sw=A._cb.swing, T=sw.T;
     S.face(A.t, S.posOf(foe));
     sw.t+=dt;
-    if(sw.phase==='wind' && sw.t>=sw.hold && sw.shot){ sw.phase='swing'; sw.t=0; this.anim(S, A); }
+    if(sw.phase==='wind' && sw.t>=sw.hold && sw.shot){ sw.phase='swing'; sw.t=0; this.swish(S, A, sw); this.anim(S, A); }
     if(sw.phase==='wind' && sw.t>=sw.hold){
-      sw.phase='swing'; sw.t=0;
+      sw.phase='swing'; sw.t=0; this.swish(S, A, sw);
       // The release: still in reach and in front, the hit roll; then the block.
       const front=this.inFront(S, A, foe);
       sw.lands=inReach && front && !fa.dead && this.r100()<this.hitChance(A, fa);
@@ -337,16 +356,25 @@ const WgCombat={
       const w=this.weapon(A), cap=this.capacity(D);
       D.fp=Math.max(0, (+D.fp||0)-(this.g('fFatigueBlockBase')+this.g('fFatigueBlockMult')*(cap>0? this.burden(D)/cap : 0)+this.g('fWeaponFatigueBlockMult')*(w? +w.weight||0 : 0)));
       S.say(who, 'do', on+' blocks '+who+'\'s '+sw.type);
+      const def=sh && D._defs && D._defs.get(sh.id), cls=(sh && sh.skill) ?? (def && def.skill);
+      this.noise(S, D, (cls===3? 'Heavy' : cls===2? 'Medium' : 'Light')+' Armor Hit');
       this.react(S, D, 'Shield');
       this.practice(D, 0);
       return;
     }
-    if(!sw.lands){ S.say(who, 'do', who+' misses '+on+' ('+sw.type+')'); return; }
+    if(!sw.lands){
+      if(A.key==='player' && sw.inReach) this.noise(S, A, 'Miss');
+      S.say(who, 'do', who+' misses '+on+' ('+sw.type+')'); return;
+    }
     const x=this.damage(A, D, sw, sw.s);
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
     if(x.absorbed>0 || (D.key==='player' && x.health>0)) this.armorWear(S, D, Math.trunc(x.absorbed||0));
     if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
+    // A fist's blow on the fatigue bar sounds one of two ways (`applyFatigueDamage` 0x5581b0); health lost, its own
+    // (`applyHealthDamage` 0x557cf0).
+    if(x.fatigue>0) this.noise(S, D, this.r100()%2? 'Hand to Hand Hit 2' : 'Hand To Hand Hit');
+    if(x.health>0) this.noise(S, D, sw.crit? 'Critical Damage' : 'Health Damage');
     if(x.health>0){
       const hp=this.scaled(A, D, x.health);   // the difficulty, for a blow by or at Play's player
       if(D.hp-hp<=1) D._deathGroup=this.deathGroup(D);
@@ -746,7 +774,7 @@ const WgCombat={
   },
   drawStep(S, A, dt){
     const st=A._cb, d=st.draw; d.t+=dt;
-    if(!d.attached && d.t>=d.attach-d.start){ d.attached=true; if(typeof previewDrawWeapon==='function') previewDrawWeapon(A.key, true); }
+    if(!d.attached && d.t>=d.attach-d.start){ d.attached=true; this.handled(S, A, this.weapon(A), true); if(typeof previewDrawWeapon==='function') previewDrawWeapon(A.key, true); }
     if(d.t>=d.stop-d.start){ st.draw=null; st.drawn=true; }
   },
   /** At the end of its fight a non-player puts its weapon away (r39.md 4: Unequip Start to Detach to Stop). */
@@ -917,6 +945,7 @@ const WgCombat={
     d=this.scaled(A, D, d);
     if(raw>1) this.practice(A, 23);   // a projectile: Marksman, a thrown one too
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);
+    if(d>0) this.noise(S, D, 'Health Damage');
     S.hurt(D, Math.round(d*10)/10, A, null);
     // The arrow kept by whoever it hit, fProjectileThrownStoreChance of the time (never the player's).
     if(D.key!=='player' && D.items && this.r100()<this.g('fProjectileThrownStoreChance')) D.items.set(a.ammo, (D.items.get(a.ammo)||0)+1);

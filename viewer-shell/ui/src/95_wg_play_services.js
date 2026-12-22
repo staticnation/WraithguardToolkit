@@ -457,12 +457,41 @@ const WgPlaySvc={
 
   /** The followers who come along: those following the player (not escorting) within 512 + 128 units for each of the party,
    *  the player counted. */
-  followers(){
-    const S=typeof WgScripts==='object'? WgScripts : null, P=WgTalk.player(); if(!S || !S.actors) return 0;
+  followerList(){
+    const S=typeof WgScripts==='object'? WgScripts : null, P=WgTalk.player(); if(!S || !S.actors) return [];
     const party=[...S.actors.values()].filter(B=>B!==P && !B.dead && B.ai && !B.ai.done && (B.ai.kind==='follow' || B.ai.kind==='escort') &&
       B.ai.who && B.ai.who.player && !(S.disabled && S.disabled.has(B.key)));
     const me=S.posOf({player:true}), reach=512+128*(party.length+1);
-    return party.filter(B=>{ if(B.ai.kind!=='follow') return false; const at=S.posOf(B.t); return Math.hypot(at[0]-me[0], at[1]-me[1], at[2]-me[2])<reach; }).length;
+    return party.filter(B=>{ if(B.ai.kind!=='follow') return false; const at=S.posOf(B.t); return Math.hypot(at[0]-me[0], at[1]-me[1], at[2]-me[2])<reach; });
+  },
+  followers(){ return this.followerList().length; },
+  /** The followers taken along (`game_cellChangeWithCompanion` 0x45c9b0): each stands at the destination, its state and
+   *  script locals with it. Its place in the old cell is left empty; in the new one it is a placed reference. One whose
+   *  script has `stayoutside` at 1 does not go into an interior. */
+  moveFollowers(list, cell, pos, rz){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S) return;
+    const inside=String(cell||'').toLowerCase();
+    for(const B of list){
+      const old=B.key, it=S.inst && S.inst.get(old);
+      const stay=it && it.locals && it.locals.get('stayoutside');
+      if(inside && stay && stay.v===1) continue;
+      let p=S.placed.find(q=>q.key===old);
+      if(!p){
+        const r=(B.t && S.refOf(B.t)) || {};
+        p={id:(r.id || B.id), pos:[0, 0, 0], rot:[0, 0, 0], scale:r.scale||1, key:'scr:'+(++S._placeN), cell:'', from:-1, door:null, gc:false,
+          mark:'', hist:null, moved:0};
+        S.placed.push(p); S.disabled.add(old);
+        S.actors.delete(old); B.key=p.key; S.actors.set(p.key, B);
+        if(S._packed) S._packed.add(p.key);
+        if(it){ S.inst.delete(old); it.key=p.key; S.inst.set(p.key, it); }
+      }
+      p.pos=pos.slice(); p.rot=[0, 0, rz]; p.cell=inside;
+      S.moved.delete(p.key);
+      B.t={key:p.key, id:B.id, ref:p};
+      if(it){ it.cell=inside || Math.floor(pos[0]/8192)+','+Math.floor(pos[1]/8192); it._ref=p; it.base={pos:p.pos.slice(), rot:p.rot.slice()}; }
+      B._route=null; if(B.ai) B.ai.goal=null;
+      S._instV++;
+    }
   },
   /** Where destination `i` is, what the list asks for it, what is charged, and the hours. From an interior (or the exterior
    *  cell 0,0) it is the guild guide's flat fare: listed with barter, charged without, and no time passes. */
@@ -487,13 +516,14 @@ const WgPlaySvc={
   async travel(i){
     const d=((this.data.speaker||{}).travel||[])[i], f=this.fare(i), T=WgTalk;
     if(!f || f.listed>this.gold()) return false;
-    const m=this.merchant();
+    const m=this.merchant(), party=this.followerList();
     this.passHours(f.hours, true);
     if(this.gold()<f.charge){ this.draw(); return false; }
     this.addGold(-f.charge); m.gold+=f.charge; m.stamp=this.hours();
     this.hide(); T.close(true);
     const play=typeof WgPlay==='object'? WgPlay : null; if(!play || !play.goDoor) return true;
     const name=d.cell && (!play.isInterior || play.isInterior(d.cell))? d.cell : '';
+    this.moveFollowers(party, name, d.pos, (d.rot && +d.rot[2])||0);
     await play.goDoor({cell:name, pos:d.pos.slice(), rot:[0, 0, (d.rot && +d.rot[2])||0]});
     return true;
   },

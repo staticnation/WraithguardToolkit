@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Play mode: travel takes the followers** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). Those counted in
+  the fare stand at the destination with their state; one whose script sets `stayoutside` waits outside an interior.
+- **Play mode: swing, draw and cast timing and weapon sounds** (`cs-ghidra/r55_weapon_sounds.md`). The player's
+  draws, swings and casts follow the first-person animation's text keys and play its sounds; swishes, draw and
+  put-away, hit, block and miss sounds, for NPCs' fights too.
 - **Play mode: repair** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 8). An NPC repairs worn weapons and armor
   at the game's price; a repair tool used from the inventory rolls Armorer (over the fatigue term, as the game does),
   restores by the roll, spends a use and breaks on its last.
@@ -36,6 +41,12 @@
 - **Play mode: skills and levels** (`95_wg_play_fight.js`). Hits, blocks, hits on armor, casts, locks, probes, jumps and
   persuasion now raise skills (the new `WgPlay.skillUse`) by the game's requirement and level counters; when a level is
   due, the Rest key (there is no resting yet) or a script's `EnableLevelupMenu` opens a menu to pick three attributes.
+
+- **Play mode: door sounds and tooltips, the game's message timing** (`95_wg_play.js`, `viewcore`, `commands.rs`;
+  `cs-ghidra/r52_misc.md` 9, 11). A load door plays its record's open sound and a locked one rattles (`LockedDoor`).
+  A door's tooltip shows its name and destination; activating ends Invisibility. Messages last their length x
+  fMessageTimePerChar seconds, three at once, and the cell's name shows for 4 seconds when it changes. Swinging doors
+  are not in yet.
 - **Play mode: locks and the player's crimes** (`95_wg_play_fight.js`). Doors and containers take the lock, key and trap
   the plugins give them: the key unlocks, a locked one stays shut, a trap goes off on the player. A lockpick or probe is
   equipped as a weapon and used with Use (Security, its quality and fatigue decide); picking another's lock or using

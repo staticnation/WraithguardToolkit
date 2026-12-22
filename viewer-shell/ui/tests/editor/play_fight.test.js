@@ -138,6 +138,29 @@ module.exports = async (t) => {
   const want = C.damage(P, B, { lo: 2, hi: 12, type: 'chop' }, s);
   t.ok(Math.abs((hp0 - B.hp) - Math.round(want.health * 10) / 10) < 1e-9, 'B took the blow: ' + [hp0 - B.hp, want.health]);
   t.ok(P.fp < fp0 && !P._cb.swing, 'the swing cost fatigue and ended');
+
+  // ---- the first-person animation's text keys time the swing, its Sound: keys and the swish are heard.
+  {
+    const heard = [], wasSound = S.sound, wasKnown = S.groupsKnown, B0 = B.hp;
+    const keys = new Map([['chop start', 0], ['chop min attack', 0.2], ['chop max attack', 0.6], ['chop min hit', 0.8], ['chop hit', 0.9], ['chop small follow stop', 1.1], ['chop large follow stop', 1.4]]);
+    ctx.WgAnimPool = { libs: new Map(), ready: new Map(), load() {}, keys: (m, g) => (m === 'xbase_anim.1st.nif' && g === 'WeaponOneHand' ? keys : null) };
+    S.groupsKnown = () => [['WeaponOneHand', 0, 1.4, 0, [[0.1, 'sound', 'draw back', 1, 1], [0.7, 'sound', 'skipped', 1, 1], [0.85, 'sound', 'through', 0.5, 1], [0.3, 'gen', 0]]]];
+    S.sound = (id, vol, at, pitch) => heard.push([id, at ? at.key : 'player', Math.round(pitch * 100) / 100]);
+    rolls = [0.99];
+    F.press(); const sw1 = P._cb.swing;
+    t.ok(sw1.T.keyed && sw1.T.max === 0.6 && sw1.T.hit === 0.9, 'the times are the keys\': ' + J(sw1.T));
+    F.swingStep(S, P, 0.3 / sw1.rate); F.swingStep(S, P, 0.01);
+    F.release();
+    for (let i = 0; i < 20 && P._cb.swing; i++) F.swingStep(S, P, 0.05 / sw1.rate);
+    const ids = heard.map(h => h[0]);
+    t.ok(ids[0] === 'draw back' && ids[1] === 'Weapon Swish' && ids[2] === 'through' && !ids.includes('skipped') && ids.filter(x => x === 'through').length === 1, 'heard: ' + J(heard));
+    t.ok(heard[1][1] === 'player' && Math.abs(heard[1][2] - (0.75 + 0.4 * sw1.s)) < 0.01, 'the swish pitched by the swing: ' + J(heard[1]));
+    heard.length = 0; F.toggle(); F.frame(S, P, 1);
+    F.toggle();
+    for (let i = 0; i < 12; i++) F.frame(S, P, 0.1);
+    t.ok(heard.map(h => h[0]).filter(x => x.startsWith('Item')).join() === 'Item Weapon Longblade Down,Item Weapon Longblade Up', 'put away and drawn: ' + J(heard));
+    delete ctx.WgAnimPool; S.sound = wasSound; S.groupsKnown = wasKnown; B.hp = B0; P.fp = 200;
+  }
   t.ok(S.alertOf(B.t) != null, 'the assault alerts it');
 
   // A swing at nothing costs fatigue too.

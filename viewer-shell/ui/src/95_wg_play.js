@@ -9,7 +9,8 @@
    - the game's key map (the 34 actions, their default scan codes, the registry's packed form),
      for the walking body (`R.playKeys`);
    - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/r50_ui.md 6);
-   - doors: a pure plan for a teleport door and the cell change through it;
+   - doors: a pure plan for a teleport door and the cell change through it; their names and sounds;
+   - message boxes and the cell's name, timed as the game times them (r52_misc.md 11);
    - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
      way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
    - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]) and art: the
@@ -159,8 +160,17 @@ const WgPlay={
   FADE:1000,            // ms: the fade out before a cell change and in after it (r50_play_research.md 2.4)
   _going:false,
   async readReach(){
-    try{ let g=await Engine.call('game_settings'); if(typeof g==='string') g=JSON.parse(g); const v=+(g && g.activate); if(v>0) this.reach=v; }catch(_){}
+    try{
+      let g=await Engine.call('game_settings'); if(typeof g==='string') g=JSON.parse(g);
+      const v=+(g && g.activate); if(v>0) this.reach=v;
+      const p=(g && g.play)||{};
+      if(+p.fMessageTimePerChar>0) this.msgPerChar=+p.fMessageTimePerChar;
+      this._words=p.words||{};
+    }catch(_){}
   },
+  /** A game setting's word (the load order's), else the game's English. */
+  WORDS:{sTo:'to'},
+  word(k){ return (this._words && this._words[k]) || this.WORDS[k]; },
   /** What stands under the crosshair within reach of the head: the Preview's pick, or null. */
   target(){
     const R=App.R; if(!R || !R.pickRay || !R._eye || !R.cameraLook) return null;
@@ -171,32 +181,43 @@ const WgPlay={
   leads(door){ return door && typeof doorTarget==='function'? doorTarget(door) : null; },
   isLocked(obj){ if(typeof WgPlayFight==='object') WgPlayFight.peek(obj);   // a placed reference's own lock
     return typeof WgScripts==='object' && WgScripts.locks && (WgScripts.locks.get(obj.refKey)||0)>0; },
-  /** The tooltip's lines for what is aimed at, or null. P1: teleport doors (names of other things come with activation, P2). */
+  /** The tooltip's lines for what is aimed at, or null: a door's name and where a load door leads; an actor's name. */
   tipFor(hit){
     const o=hit && hit.obj, to=o && this.leads(o.door);
-    if(!to) return o && ((typeof WgMenus==='object' && WgMenus.tipFor(o)) || (typeof WgTalk==='object'? WgTalk.tipFor(o) : null));   // an actor's name (95_wg_play_talk.js)
-    const lines=[to.label||to.name];
+    // An item or container's (95_wg_play_menus.js), else an actor's name (95_wg_play_talk.js).
+    if(!to && !(o && o.doorDef)) return o && ((typeof WgMenus==='object' && WgMenus.tipFor(o)) || (typeof WgTalk==='object'? WgTalk.tipFor(o) : null));
+    const name=(o.doorDef && o.doorDef.name) || '', lines=name? [name] : [];
+    if(to){ if(name) lines.push(this.word('sTo')); lines.push(to.label||to.name); }
     if(this.isLocked(o)) lines.push('Locked');
-    return lines;
+    return lines.length? lines : null;
   },
-  /** The Activate key. */
+  /** A sound record of the load order, at the player, through the Preview's sound. */
+  sound(id){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(id && S && S.sound) S.sound(String(id), 1, {player:true});
+  },
+  /** The Activate key (`obj`: activated again once its fields are in). Activating anything ends the player's
+   *  Invisibility (cancelInvis 0x52d200). */
   activate(obj){
     if(!obj && typeof WgScripts==='object' && WgScripts.controlsOff) return false;   // DisablePlayerControls (as OpenMW gates it)
     if(this._going || (typeof WgTalk==='object' && WgTalk.open) || (typeof WgMenus==='object' && WgMenus.holds())) return false;   // nothing behind a menu
     const h=obj? null : this.target(), o=obj||(h && h.obj);
+    const P=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
+    if(o && P && typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(WgScripts, P, 'it activates');
     if(o && typeof WgPlayFight==='object' && WgPlayFight.activateHook(o)) return true;   // its lock, trap, owner
     if(o && typeof WgMenus==='object' && WgMenus.activate(o)) return true;   // an item, a container, a body, a script's OnActivate
     if(o && !this.leads(o.door) && typeof WgTalk==='object') return WgTalk.activate(o);   // someone to talk to
     if(!o || !this.leads(o.door)) return false;
-    if(this.isLocked(o)){ this.say('Locked'); return false; }
-    this.goDoor(o.door);
+    if(this.isLocked(o)){ this.sound('LockedDoor'); return false; }
+    this.goDoor(o.door, o.doorDef);
     return true;
   },
   /** Through a teleport door: fade out, the loading bar, the cell on the far side, the player at its marker, fade in. */
-  async goDoor(door){
+  async goDoor(door, def){
     const plan=this.doorPlan(door), to=this.leads(door);
     if(!plan || !to || this._going) return false;
     this._going=true;
+    this.sound(def && def.open);   // the door record's open sound, at the player
     const third=!!(App.R && App.R.thirdDist>0);
     try{
       await this.fade(1);
@@ -482,7 +503,7 @@ const WgPlay={
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
     document.title='Wraithguard - Play';
     const b=$('#btnPlay'); if(b) b.classList.add('on');
-    this._art.clear(); this._sneakAt=0;
+    this._art.clear(); this._sneakAt=0; this._place='';
     this.styles(); this.readIni(); this.readReach();
     if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
     this.restoreSession();
@@ -870,7 +891,10 @@ const WgPlay={
 #wgPlayHud .load[hidden]{display:none}
 #wgPlayHud .load div{width:130px;height:8px;margin-top:3px;background:#000}
 #wgPlayHud .load i{display:block;height:100%;width:0;background:currentColor}
-#wgPlayHud .msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:3px 10px;background:rgba(0,0,0,.65)}
+#wgPlayHud .msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+#wgPlayHud .msg[hidden],#wgPlayHud .place[hidden]{display:none}
+#wgPlayHud .msg div{padding:3px 10px;background:rgba(0,0,0,.65)}
+#wgPlayHud .place{position:absolute;right:8px;bottom:78px;white-space:nowrap}
 #wgPlayHud .nf{position:absolute;box-sizing:border-box;background:rgba(0,0,0,.55)}
 #wgPlayHud .nf i{position:absolute;background-repeat:no-repeat;background-size:100% 100%}
 #wgPlayHud .nf:not(.art){border:1px solid rgba(223,201,159,.55)}
@@ -963,9 +987,9 @@ const WgPlay={
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. swinging doors and items come later.',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. A load door plays its open sound; swinging doors do not swing.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. An auto-calculated NPC\'s attributes and skills follow the documented rules, not read in the exe. Barter scales only your worn weapons and armor by condition (Play keeps no uses, light time or souls), shows only what the merchant carries (not their containers), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on, others do not recover). Travel counts followers in the fare but does not move them, and has no fade, map line or guild guide sound. Play keeps one condition for all copies of an item, so a repair mends them together; OnPCRepair is not set. A taunt or intimidate starts no fight of its own on the spot.',
+    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. An auto-calculated NPC\'s attributes and skills follow the documented rules, not read in the exe. Barter scales only your worn weapons and armor by condition (Play keeps no uses, light time or souls), shows only what the merchant carries (not their containers), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on, others do not recover). Travel has no fade, map line or guild guide sound, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together; OnPCRepair is not set. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, an interior\'s north marker does not turn the arrow, and the weapon and magic slots are not there yet.',
@@ -982,7 +1006,7 @@ const WgPlay={
     let h=this._hud;
     if(!h){
       h=document.createElement('div'); h.id='wgPlayHud'; this._hud=h;
-      h.innerHTML='<div class="fade"></div><div class="bars"></div><div class="xh"><img alt="" hidden></div><div class="tip" hidden></div><div class="msg" hidden></div><div class="load" hidden><span>Loading...</span><div><i></i></div></div>';
+      h.innerHTML='<div class="fade"></div><div class="bars"></div><div class="xh"><img alt="" hidden></div><div class="tip" hidden></div><div class="msg" hidden></div><div class="place" hidden></div><div class="load" hidden><span>Loading...</span><div><i></i></div></div>';
       wrap.appendChild(h);
       const xh=h.querySelector('.xh');
       for(const [w, hh, l, t] of [[2, 8, -1, -12], [2, 8, -1, 4], [8, 2, -12, -1], [8, 2, 4, -1]]){
@@ -1008,12 +1032,38 @@ const WgPlay={
     rows.forEach((r, i)=>{ const d=box.children[i], bar=d.firstChild; d.dataset.id=r.id; d.title=r.id+' '+Math.round(r.cur)+' / '+Math.round(r.max);
       bar.style.width=(r.frac*100)+'%'; bar.style.background=this.css(r.color); });
     this.drawCompass();
+    this.drawPlace();
     const sn=h.querySelector('.sneak'); if(sn) sn.hidden=!this.sneakHidden();
   },
-  /** A line in the message strip. */
+  /* ---- messages and names (r52_misc.md 11) --------------------------------------------------- */
+
+  msgPerChar:0.1,   // fMessageTimePerChar (the exe's default)
+  MSGS:3,
+  /** A message box: it lasts its length x fMessageTimePerChar seconds with no minimum; three at once, a fourth drops the
+   *  oldest (`ui_messagePlayer` 0x5f90c0). `ms` sets the time instead (a voice line's subtitle). */
   say(text, ms){
-    const h=this._hud; if(!h) return;
-    const m=h.querySelector('.msg'); m.textContent=text; m.hidden=false;
-    clearTimeout(this._msgT); this._msgT=setTimeout(()=>{ m.hidden=true; }, ms||2500);
+    const h=this._hud, box=h && h.querySelector('.msg'); if(!box) return;
+    const d=document.createElement('div'); d.textContent=text; box.appendChild(d);
+    while(box.children.length>this.MSGS){ const old=box.firstChild; clearTimeout(old._t); old.remove(); }
+    box.hidden=false;
+    d._t=setTimeout(()=>{ d.remove(); if(!box.children.length) box.hidden=true; }, ms||this.msgMs(text));
+  },
+  msgMs(text){ return Math.round(String(text).length*this.msgPerChar*1000); },
+  /** The name of the cell the player stands in: an interior's, or the named exterior square under the player. */
+  placeName(){
+    const sc=App._scene, c=sc && (sc.centre||(sc.cells||[])[0]);
+    if(!c) return '';
+    if(c.kind==='int') return String(c.name||'');
+    const R=App.R, o=sc.origin||[0,0]; if(!R || !R.cam || typeof GameData!=='object' || !GameData.grid) return '';
+    const [x, y]=this.cellAt(R.cam.tx+o[0], R.cam.ty+o[1]), g=GameData.grid.get(x+','+y);
+    return g && g.name? String(g.name) : '';
+  },
+  /** The cell's name above the map for 4 seconds when it changes (0x5f536b). */
+  drawPlace(){
+    const el=this._hud && this._hud.querySelector('.place'); if(!el || this._going) return;
+    const n=this.placeName(); if(n===this._place) return;
+    this._place=n; el.textContent=n; el.hidden=!n;
+    clearTimeout(this._placeT);
+    if(n) this._placeT=setTimeout(()=>{ el.hidden=true; }, 4000);
   },
 };
