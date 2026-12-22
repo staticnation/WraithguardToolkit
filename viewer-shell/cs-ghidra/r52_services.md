@@ -70,6 +70,11 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
 - Interior (the test is exterior grid X and Y both 0, so exterior cell 0,0 counts too): price `trunc(fMagesGuildTravel)` with no barter, no time passes. The same price applies if the base price comes to 0.
 - Followers: active, enabled followers not on an escort package, within `512 + 128*n` units (n = size of the friendly list); if the count is above 0 the price is multiplied by it (one follower costs the same as none) [M on who counts].
 - Order: the hours pass first (world hour by hour, actors recover), then the follower price and the gold check. Then gold moves and the player and followers are placed.
+- Read again 2026-12-22 [H unless noted]: each listed price is `determineBarterPrice` of the base (guild fare or distance) x
+  the follower count, and a row dearer than the player's gold is greyed (0x619170). On the click, an interior's fare is
+  `fMagesGuildTravel` with no barter. `n` in the follower reach is the friendly list's size, the player in it. The gold
+  goes to the travel NPC's barter gold. Each travel hour also calls `restRecoverStats(false)` on the actors after the
+  hour's own waiting recovery, so health and magicka come back as in sleep [M on which actor list].
 
 ## 7. Spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690)
 

@@ -20,12 +20,15 @@ const WgPlaySvc={
   rand:Math.random,
 
   /** The services that have a window here. */
-  KINDS:{Persuasion:'persuasion', Barter:'barter'},
+  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel'},
   has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
   /** The vanilla settings, for a load order whose answer lacks one. */
   DEFAULTS:{fFatigueBase:1.25, fFatigueMult:0.5, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
     fPerDieRollMult:0.3, fPerTempMult:1, fBribe10Mod:35, fBribe100Mod:75, fBribe1000Mod:150, fDispositionMod:1, fBargainOfferBase:50,
-    fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24},
+    fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24, iTrainingMod:10,
+    iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.04, fFatigueReturnBase:2.5,
+    fFatigueReturnMult:0.02, fRestMagicMult:0.15, fTravelMult:4000,
+    fTravelTimeMult:16000, fMagesGuildTravel:10},
   gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
   word(id, dflt){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && String(v).trim()? String(v) : dflt; },
 
@@ -364,6 +367,143 @@ const WgPlaySvc={
     const read=()=>(asked<0? -1 : 1)*Math.abs(Math.trunc(+input.value||0));
     input.onchange=()=>{ this.offer=read(); };
     body.querySelector('#wgSvcMake').onclick=()=>this.makeOffer(read());
+  },
+
+  /* ---- time (`game_restOneHour` 0x6350b0; r52_rest_level.md 3) --------------------------------- */
+
+  /** `n` hours of waiting: the clock an hour at a time (past 24 the hour becomes 0, and a month's length is the month
+   *  before's, as the game reads it) and the player's fatigue back. */
+  passHours(n, asleep){
+    const S=typeof WgScripts==='object'? WgScripts : null, st=S && S.state, P=WgTalk.player(); if(!st) return;
+    for(let i=0; i<n; i++){
+      const clock=typeof $==='function'? $('#p_hour') : null;
+      let h=(+S.global('gamehour').v||0)+1;
+      if(h>24){
+        h=0; st.day=(+st.day||0)+1;
+        const passed=st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+1;
+        if(st.day>(st.month>0? WgTalk.MONTH_DAYS[st.month-1] : 0)){
+          st.day=1; st.month=(+st.month||0)+1;
+          if(st.month>=12){ st.month=1; st.year=(+st.year||0)+1; }
+        }
+      }
+      if(clock){ clock.value=String(h); clock.dispatchEvent(new (clock.ownerDocument.defaultView.Event)('input')); }
+      // Travel's hours also give health and magicka, as sleep does.
+      if(asleep && P && P.max){
+        const a=this.pc().attr;
+        if(+P.hp>0 && +P.hp<+P.max[0]) P.hp=Math.min(+P.max[0], +P.hp+0.1*(a[5]||0));
+        if(+P.mp<+P.max[1]) P.mp=Math.min(+P.max[1], +P.mp+this.gm('fRestMagicMult')*(a[1]||0));
+      }
+      const max=P && P.max? +P.max[2] : 0;
+      if(max>0 && +P.fp<max){
+        const M=typeof WgMenus==='object' && WgMenus.capacity? WgMenus : null, cap=M? M.capacity(P) : 0;
+        const enc=cap>0? M.burden(P)/cap : 0, end=this.pc().attr[5]||0;
+        P.fp=Math.min(max, +P.fp+this.gm('fEndFatigueMult')*end*(this.gm('fFatigueReturnBase')+this.gm('fFatigueReturnMult')*(1-enc))*3600);
+      }
+    }
+    if(S.drawState) S.drawState();
+  },
+
+  /* ---- training (`ui_showTrainingWindow` 0x617b20, `onTrain` 0x618190; r52_services.md 5) ------- */
+
+  skillName(i){
+    if(typeof WgPlayFight==='object' && WgPlayFight.skillName) return WgPlayFight.skillName(i);
+    return 'skill '+i;
+  },
+  /** The trainer's three highest skills, the first in the game's order among equals. */
+  trained(){
+    const s=(this.data.speaker && this.data.speaker.skills)||[];
+    return s.map((v, i)=>i).sort((a, b)=>s[b]-s[a] || a-b).slice(0, 3);
+  },
+  trainingPrice(i){ return this.price(Math.trunc(this.gm('iTrainingMod')*(WgTalk.pcSkills(WgTalk.player())[i]||0)), true); },
+  /** One point of skill `i`, or the game's refusal. The level counters take the class settings swapped (the minor skill
+   *  the Major ones), no specialization count, and the skill's experience stays. */
+  train(i){
+    const P=WgTalk.player(), T=WgTalk, sk=T.pcSkills(P), price=this.trainingPrice(i);
+    const rec=(this.data.skills||[])[i]||{}, trainer=+((this.data.speaker.skills||[])[i])||0;
+    const refuse=(id, text)=>{ this.note=this.word(id, text); this.draw(); return false; };
+    if(sk[i]>trainer) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
+    if(this.gold()<price) return false;
+    if(!(sk[i]<(this.pc().attr[rec.attribute|0]||0))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
+    const m=this.merchant();
+    sk[i]=Math.min(100, sk[i]+1); P._gearSig=null;
+    const c=(typeof WgMenus==='object' && WgMenus.classOf && WgMenus.classOf(P)) || this.data.class || {};
+    const set=(c.minor||[]).includes(i)? 'iLevelupMajorMult' : (c.major||[]).includes(i)? 'iLevelupMinorMult' : null;
+    const counts=P.attrCount||(P.attrCount=new Array(8).fill(0));
+    if(set) P.levelProgress=(P.levelProgress|0)+this.gm(set);
+    if(rec.attribute>=0 && rec.attribute<8) counts[rec.attribute]+=this.gm(set||'iLevelupMiscMultAttriubte');
+    this.addGold(-price); m.gold+=price; m.stamp=this.hours();
+    const said=this.word('sNotifyMessage39', 'Your %s skill increased to %d.').replace('%s', this.skillName(i)).replace('%d', sk[i]);
+    const level=(P.levelProgress|0)>=this.gm('iLevelupTotal');
+    this.hide(); T.close(true);
+    this.passHours(2);
+    const S=typeof WgScripts==='object'? WgScripts : null; if(S && S.sound) S.sound('skillraise', 1, null, 1);
+    if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(said+(level? ' '+this.word('sLevelUpMsg', 'You should rest and meditate on what you have learned.') : ''), 5000);
+    return true;
+  },
+  prepareTraining(){ this.note=''; },
+  drawTraining(body){
+    const theirs=this.data.speaker.skills||[], gold=this.gold();
+    const list=wgEl('div', {class:'list'}, this.trained().map(i=>{
+      const price=this.trainingPrice(i);
+      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-train':String(i), title:'Trainer: '+theirs[i]+'. Yours: '+WgTalk.pcSkills(WgTalk.player())[i]},
+        this.skillName(i)+' - '+price+' '+this.word('sGold', 'gold'));
+    }));
+    body.appendChild(list);
+    if(this.note) body.appendChild(wgEl('div', {class:'nt'}, this.note));
+    body.querySelectorAll('[data-train]').forEach(a=>a.onclick=()=>this.train(+a.dataset.train));
+  },
+
+  /* ---- travel (`ui_showTravelService` 0x619170, `onClickDestination` 0x6195f0; r52_services.md 6) ---- */
+
+  /** The followers who come along: those following the player (not escorting) within 512 + 128 units for each of the party,
+   *  the player counted. */
+  followers(){
+    const S=typeof WgScripts==='object'? WgScripts : null, P=WgTalk.player(); if(!S || !S.actors) return 0;
+    const party=[...S.actors.values()].filter(B=>B!==P && !B.dead && B.ai && !B.ai.done && (B.ai.kind==='follow' || B.ai.kind==='escort') &&
+      B.ai.who && B.ai.who.player && !(S.disabled && S.disabled.has(B.key)));
+    const me=S.posOf({player:true}), reach=512+128*(party.length+1);
+    return party.filter(B=>{ if(B.ai.kind!=='follow') return false; const at=S.posOf(B.t); return Math.hypot(at[0]-me[0], at[1]-me[1], at[2]-me[2])<reach; }).length;
+  },
+  /** Where destination `i` is, what the list asks for it, what is charged, and the hours. From an interior (or the exterior
+   *  cell 0,0) it is the guild guide's flat fare: listed with barter, charged without, and no time passes. */
+  fare(i){
+    const d=((this.data.speaker||{}).travel||[])[i]; if(!d) return null;
+    const S=WgScripts, me=S.posOf({player:true}), at=typeof App==='object' && App._scene && App._scene.centre;
+    const inside=!!(at && at.kind==='int') || (Math.floor(me[0]/8192)===0 && Math.floor(me[1]/8192)===0);
+    const guild=Math.trunc(this.gm('fMagesGuildTravel')), to=d.pos||[0, 0, 0];
+    const dist=Math.hypot(me[0]-to[0], me[1]-to[1], me[2]-to[2]);
+    const base=inside? 0 : Math.trunc(dist/this.gm('fTravelMult')), n=Math.max(1, this.followers());
+    return {listed:this.price((base||guild)*n, true), charge:(base? this.price(base, true) : guild)*n,
+      hours:inside? 0 : Math.trunc(dist/this.gm('fTravelTimeMult'))};
+  },
+  /** A destination's name: its interior's, else the name or region of the exterior cell it is in. */
+  placeName(d){
+    if(d.cell) return d.cell;
+    const x=Math.floor(d.pos[0]/8192), y=Math.floor(d.pos[1]/8192);
+    const c=typeof GameData==='object' && GameData.cellList? (GameData.cellList(false)||[]).find(c=>c.kind==='ext' && c.x===x && c.y===y) : null;
+    return (c && (c.name || c.region)) || x+', '+y;
+  },
+  /** The trip: the hours pass, then the gold is asked for, then the talk ends and the player stands at the destination. */
+  async travel(i){
+    const d=((this.data.speaker||{}).travel||[])[i], f=this.fare(i), T=WgTalk;
+    if(!f || f.listed>this.gold()) return false;
+    const m=this.merchant();
+    this.passHours(f.hours, true);
+    if(this.gold()<f.charge){ this.draw(); return false; }
+    this.addGold(-f.charge); m.gold+=f.charge; m.stamp=this.hours();
+    this.hide(); T.close(true);
+    const play=typeof WgPlay==='object'? WgPlay : null; if(!play || !play.goDoor) return true;
+    const name=d.cell && (!play.isInterior || play.isInterior(d.cell))? d.cell : '';
+    await play.goDoor({cell:name, pos:d.pos.slice(), rot:[0, 0, (d.rot && +d.rot[2])||0]});
+    return true;
+  },
+  drawTravel(body){
+    const gold=this.gold();
+    body.appendChild(wgEl('div', {class:'list'}, ((this.data.speaker||{}).travel||[]).map((d, i)=>{
+      const f=this.fare(i);
+      return wgEl('a', {class:'row'+(f.listed>gold? ' off' : ''), 'data-go':String(i)}, this.placeName(d)+' - '+f.listed+' '+this.word('sGold', 'gold'));
+    })));
+    body.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>this.travel(+a.dataset.go));
   },
 
   /* ---- the window ------------------------------------------------------------------------- */

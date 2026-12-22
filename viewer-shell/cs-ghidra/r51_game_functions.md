@@ -83,7 +83,6 @@ and now ends where Astra says (`created_repaired`).
 - `r51_game_functions.tsv`: the 2723 attempted functions (address, name, `end_astra`, `end_ghidra`,
   status). It is the record of this pass; the rows were not appended to `names.tsv`.
 
-## Next
+## Local names
 
-Run `decomp/mw/ghidra_scripts/ApplyLocals.java` on the game program again, so that Astra's local
-names are applied inside the new functions.
+Applied on 2026-12-22 with `ApplyLocals.java`, after an import of Astra's names and types: see `r49_locals.md`.

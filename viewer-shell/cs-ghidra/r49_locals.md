@@ -48,6 +48,16 @@ The CS program has a different set of functions and signatures, so its counts wi
 of one function in twelve suggests that about 92% of the named stack locals are in functions it has.
 Names set by hand there are kept and listed as conflicts (`--overwrite` replaces them).
 
+## Applied (2026-12-22)
+
+Static ran `ImportIdbData.java` and then `ApplyLocals.java` on `/CS-Ghidra/Morrowind.Original.exe`, our game program,
+and `ApplyLocals.java` on `/MW/Morrowind.Original.exe`. In each, 6,169 stack locals and 1 register local were applied, with no types added.
+0x556f40, 0x454a60 and 0x401060 show the names in both.
+
+The import put the MWSE label `isFemale` back on 0x5217e0 in our program. It is `MACT::isBipedCreature` again: the bytes
+return the creature's biped bit (`r47_ida_names.md`). `ImportIdbData.java` overwrites function names, so check the
+corrected names after any new run; `ApplyLocals.java` does not touch them.
+
 ## Does not transfer
 
 - Locals in functions Ghidra has not created.

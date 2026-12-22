@@ -74,6 +74,11 @@ const GMSTS: &[&str] = &[
     "sNotifyMessage1",
     "sRepairServiceTitle",
     "sLevelUpMsg",
+    "sNotifyMessage39",
+    "fEndFatigueMult",
+    "fFatigueReturnBase",
+    "fFatigueReturnMult",
+    "fRestMagicMult",
 ];
 
 /// The item record types a window may be asked about.

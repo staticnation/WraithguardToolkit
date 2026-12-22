@@ -169,4 +169,50 @@ module.exports = async (t) => {
   S.state.day += 2;
   t.ok(V.merchant().gold === 100, 'the barter gold is back after the delay');
   T.close(true);
+
+  // ---- training: the three highest, the refusals, the swapped level settings, two hours.
+  const hourBox = d.createElement('input'); hourBox.id = 'p_hour'; d.body.appendChild(hourBox); hourBox.value = '23';
+  w.$ = (s, r) => (r || d).querySelector(s);
+  const theirs = new Array(27).fill(5); theirs[26] = 80; theirs[11] = 70; theirs[3] = 70; theirs[0] = 60;
+  svc.speaker = Object.assign({}, svc.speaker, { skills: theirs, inventory: [] });
+  svc.class = { major: [11], minor: [26] };
+  svc.skills[26].attribute = 6; svc.skills[11].attribute = 2; svc.skills[3].attribute = 0;
+  Object.assign(svc.gmst, { iTrainingMod: 10, iLevelupMajorMult: 2, iLevelupMinorMult: 1, iLevelupMiscMultAttriubte: 1, iLevelupTotal: 10 });
+  await T.talkTo({ key: 'r1', id: 'ra' }, {});
+  P.items.set('gold_001', 2000); P.fp = 10; P.attrCount = new Array(8).fill(0); P.levelProgress = 0;
+  P.pcSkills = new Array(27).fill(30); P.pcSkills[3] = 40; P.pcSkills[11] = 75;
+  t.ok(await V.show('Training') === true, 'the training window opens');
+  t.ok(J(V.trained()) === J([26, 3, 11]), 'the three highest: ' + J(V.trained()));
+  t.ok(d.querySelectorAll('#wgSvc [data-train]').length === 3, 'three rows');
+  t.ok(V.train(11) === false && P.pcSkills[11] === 75, 'above the trainer is refused');
+  t.ok(V.train(3) === false && P.pcSkills[3] === 40, 'not below Strength is refused');
+  const price = V.trainingPrice(26), day = S.state.day;
+  t.ok(price === V.price(300, true), 'the price on iTrainingMod x skill: ' + price);
+  t.ok(V.train(26) === true && P.pcSkills[26] === 31 && P.items.get('gold_001') === 2000 - price, 'a point for gold: ' + P.pcSkills[26]);
+  t.ok(P.levelProgress === 2 && P.attrCount[6] === 2, 'a minor skill takes the Major settings: ' + J([P.levelProgress, P.attrCount]));
+  t.ok(!T.open && !V.open && hourBox.value === '0' && S.state.day !== day && P.fp > 10, 'the talk closes and two hours pass: ' + J([hourBox.value, S.state.day, day, P.fp]));
+
+  // ---- travel: the guild guide's flat fare indoors; outdoors by distance, with the hours and sleep's recovery.
+  Object.assign(svc.gmst, { fTravelMult: 1000, fTravelTimeMult: 8000, fMagesGuildTravel: 10, fRestMagicMult: 0.15 });
+  svc.speaker = Object.assign({}, svc.speaker, { travel: [{ cell: 'Vivec, Guild of Mages', pos: [100, 200, 0], rot: [0, 0, 1] }, { cell: '', pos: [80000, 8192, 0], rot: [0, 0, 0] }] });
+  const went = [];
+  w.WgPlay.goDoor = async door => { went.push(door); return true; };
+  w.WgPlay.isInterior = () => true;
+  await T.talkTo({ key: 'r1', id: 'ra' }, {});
+  await V.show('Travel');
+  t.ok(d.querySelectorAll('#wgSvc [data-go]').length === 2, 'two destinations');
+  let f = V.fare(1);
+  t.ok(f.hours === 0 && f.charge === 10 && f.listed === V.price(10, true), 'indoors: the flat fare: ' + J(f));
+  w.App._scene.centre = { kind: 'ext', x: 1, y: 1 };
+  S.posOf = tg => tg.player ? [16000, 8192, 0] : [16100, 8192, 0];
+  f = V.fare(1);
+  t.ok(f.hours === 8 && f.charge === V.price(64, true) && f.listed === f.charge, 'outdoors by distance: ' + J(f));
+  S.actors.set('pal', { key: 'pal', t: { key: 'pal' }, ai: { kind: 'follow', who: { player: true } } });
+  t.ok(V.followers() === 1 && V.fare(1).charge === f.charge, 'one follower costs what none does');
+  S.actors.set('pal2', { key: 'pal2', t: { key: 'pal2' }, ai: { kind: 'follow', who: { player: true } } });
+  t.ok(V.fare(1).charge === 2 * f.charge, 'two double it');
+  S.actors.delete('pal'); S.actors.delete('pal2');
+  P.items.set('gold_001', 1000); P.hp = 10; P.mp = 0; hourBox.value = '1';
+  t.ok(await V.travel(1) === true && P.items.get('gold_001') === 1000 - f.charge && !T.open, 'paid, and the talk ends');
+  t.ok(went.length === 1 && went[0].cell === '' && went[0].pos[0] === 80000 && hourBox.value === '9' && P.hp === 50 && P.mp > 0, 'moved, hours passed and rested: ' + J([went, hourBox.value, P.hp, P.mp]));
 };

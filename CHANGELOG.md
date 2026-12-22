@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play mode: travel** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). The NPC's destinations with the
+  game's fares (the guild guide's flat one indoors, by distance outdoors, times the followers past one), the hours
+  passing with rest's recovery, and the player moved there.
+
+- **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 5, `r52_rest_level.md` 0). The
+  trainer's three highest skills, the game's price and refusals, one point for the gold with the level counters taking
+  the class settings swapped as the game does, the talk closing, and two hours passing (clock, date and fatigue).
+
 - **Play mode: barter** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 1, 2, 10). The merchant's stock and your
   things, the game's price formula (a stack priced as one), the offer box with the game's haggling roll and Mercantile
   use, the disposition change for an accepted or refused offer, both gold checks, the merchant's barter gold and its
