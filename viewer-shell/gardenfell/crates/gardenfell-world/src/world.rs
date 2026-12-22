@@ -1482,15 +1482,8 @@ impl World {
     /// master's cannot match), and an index the plugin has no LTEX for draws the
     /// engine's default land texture, as VTEX 0 does (the game logs "Land (x, y)
     /// unable to load texture idx n"; OpenMW the same). Wraithguard's
-    /// cs-ghidra/r45_ltex.md has the evidence. `ltex_for_with(.., true)` keeps the
-    /// old fall back down the load order, for finding plugins that left their LTEX out.
+    /// cs-ghidra/r45_ltex.md has the evidence.
     pub fn ltex_for(&self, vtex: u16, plugin: i32) -> Option<&str> {
-        self.ltex_for_with(vtex, plugin, false)
-    }
-
-    /// Patch 0037: `ltex_for`, and with `fallback` an index the plugin has no LTEX
-    /// for is looked up in the plugins before it, nearest first (not the game).
-    pub fn ltex_for_with(&self, vtex: u16, plugin: i32, fallback: bool) -> Option<&str> {
         if vtex == 0 {
             // Not "no texture": index 0 is the engine's built-in land texture, which
             // is what unpainted ground is drawn with. Whole stretches of vanilla
@@ -1502,13 +1495,6 @@ impl World {
         let start = plugin.max(0) as usize;
         if let Some(id) = self.ltex_by_plugin.get(start).and_then(|m| m.get(&ix)) {
             return Some(id.as_str());
-        }
-        if fallback {
-            for i in (0..start.min(self.ltex_by_plugin.len())).rev() {
-                if let Some(id) = self.ltex_by_plugin[i].get(&ix) {
-                    return Some(id.as_str());
-                }
-            }
         }
         Some(DEFAULT_LTEX)
     }

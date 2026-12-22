@@ -66,6 +66,30 @@ module.exports = async (t) => {
   t.ok(J(C.damage(B, P, sw(), 1)) === J(C.damage(B, A, sw(), 1)) && C.swingCost(P) === C.swingCost(A), 'and taking a blow');
   t.ok(F.scaled(A, B, 10) === 10 && F.scaled(P, B, 10) === 10, 'no difficulty between NPCs, none at 0');
 
+  // ---- the swing's stretches in the clip: where it comes down from, and the follow-through of its strength (0x5415f0).
+  {
+    const T = { keyed: true, start: 0, minAttack: 1, max: 3, minHit: 5, hit: 6, stop: 9 };
+    t.ok(C.letGo(T, 3) === 3 && C.letGo(T, 9) === 3 && C.letGo(T, 2) === 4 && C.letGo(T, 0) === 5, 'full wound from Max Attack, sooner nearer Min Hit');
+    const at = { 'large follow start': 6.1, 'large follow stop': 7, 'small follow start': 8, 'small follow stop': 8.5 };
+    t.ok(C.follow({ ...T }, 0.2, n => at[n]).stop === 6.5 && Math.abs(C.follow({ ...T }, 0.7, n => at[n]).stop - 6.9) < 1e-9 && C.follow({ ...T }, 0.5, n => at[n]).stop === 9, 'its own stretch only');
+  }
+
+  // ---- elemental shields: every hit burns the attacker, less its resistance and what it saves (r60 5).
+  {
+    const was = { hurt: S.hurt, noise: C.noise, scaled: C.scaled }, hit = [];
+    S.hurt = (D, n, by) => hit.push([D.key === 'player' ? 'player' : D.id, n, by]); C.noise = () => {};
+    const mk = (id) => ({ id, fp: 50, max: [1, 1, 100], fight: { skills: new Array(27).fill(0), sheet: { attrs: new Array(8).fill(0) } } });
+    const X = mk('x'), Y = mk('y');
+    C.effects(S, null, Y, [[4, -1, 0, 0, 10, 50, 50, -1]], 'flame shield');
+    t.ok(C.resist(Y, 3) === 50, 'a Fire Shield resists fire: ' + C.resist(Y, 3));
+    rolls = [1]; C.shieldBurn(S, X, Y);
+    X.fight.skills[10] = 80; rolls = [0]; C.shieldBurn(S, X, Y);          // half its fatigue x 1.25 x 80 = 50 saved
+    X.fight.resist = { 3: 100 }; rolls = [1]; C.shieldBurn(S, X, Y);      // immune
+    Y.fight.shields = [[6, 100, true], [5, 100, false]]; X.fight.resist = null; Y.dots = []; rolls = [1, 1]; C.shieldBurn(S, X, Y);   // the worn one is off
+    t.ok(J(hit) === J([['x', 5, null], ['x', 2.5, null], ['x', 10, null]]), 'the burns: ' + J(hit));
+    Object.assign(S, { hurt: was.hurt }); C.noise = was.noise;
+  }
+
   // ---- a fist's fatigue damage asks for the Hit voice too (r52 4).
   {
     const was = { damage: C.damage, hurt: S.hurt }, hurt = [], D2 = { id: 'd2', fp: 100, hp: 50 };
@@ -280,6 +304,13 @@ module.exports = async (t) => {
   const hold = P.fight; P.fight = { armor: [{ id: 'helm', slot: 0, cond: 10, health: 10 }] }; P._defs = new Map([['helm', { skill: 21 }]]);
   rolls = [0.75]; C.armorWear(S, P, 0); rolls = [0.1]; C.armorWear(S, P, 0); C.armorWear(S, B, 0);
   t.ok(J(uses) === J([21, 17]) && P.fight.armor[0].cond === 10, 'helmet: Light Armor; bare cuirass: Unarmored; ' + J(uses));
+  // Any actor's struck piece sounds by its weight class, armor taken off or none; a bare slot or a creature makes none.
+  const heard = [], sound = S.sound; S.sound = (id) => heard.push(id);
+  const bf = B.fight; B.fight = { armor: [{ slot: 1, cond: 9, health: 9, skill: 3 }, { slot: 5, cond: 9, health: 9, skill: 2 }, { slot: 0, cond: 9, health: 9, skill: -1 }] };
+  for (const r of [0.1, 0.85, 0.75, 0.45]) { rolls = [r]; C.armorWear(S, B, 0); }
+  B.fight = { sheet: { creature: true }, armor: [{ slot: 1, cond: 9, health: 9, skill: 3 }] }; rolls = [0.1]; C.armorWear(S, B, 0);
+  t.ok(J(heard) === J(['Heavy Armor Hit', 'Medium Armor Hit', 'Light Armor Hit']), 'the struck pieces: ' + J(heard));
+  B.fight = bf; S.sound = sound;
   P.fight = hold; F.used = was;
 
   // ---- Athletics by the second: running, swimming, both; none standing, walking or levitating.

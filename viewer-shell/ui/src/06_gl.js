@@ -1329,6 +1329,43 @@ out vec2 vUV; out vec3 vN; out vec3 vW; out float vSlope; out vec3 vC;
 void main(){ vUV=aUV; vN=aNrm; vW=aPos; vC=aCol; vSlope=degrees(acos(clamp(aNrm.z,-1.0,1.0)));
   gl_Position=uVP*vec4(aPos,1.0); }`;
 
+/* Wraithguard: how much of a land layer a fragment shows (06_wg_landblend.js,
+   cs-ghidra/r56_land_blend.md). uLand: 0 not a land layer - uBlend is a mask over the cell,
+   the paint's, read with linear filtering; 1 hard squares; 2 Morrowind's blend; 3 OpenMW's.
+   For 1 and 3 uBlend holds each square's layer, for 2 the vertices of each square: the
+   neighbor's share, the square's own layer, the neighbor's. Layers are laid one over another
+   in order, so what is returned is this layer's share of itself and those under it, which
+   comes out as its true share once the rest are on top; uShare 1 asks for the true share (a
+   layer drawn again as a highlight). */
+const LAND_GLSL=`
+uniform int uLand, uLayer, uShare;
+int landAt(ivec2 t){ return int(texelFetch(uBlend,t,0).r*255.0+0.5); }
+float landWeight(){
+  vec2 p=clamp(vUV*16.0, vec2(0.0), vec2(15.9999));
+  ivec2 c=ivec2(p); vec2 f=p-vec2(c);
+  if(uLand==1) return landAt(c+1)==uLayer ? 1.0 : 0.0;
+  if(uLand==2){
+    vec2 q=f*4.0; ivec2 v=min(ivec2(q),ivec2(3)); vec2 t=q-vec2(v);
+    ivec2 b=c*5+v;
+    vec3 s=texelFetch(uBlend,b,0).rgb;
+    int own=int(s.g*255.0+0.5), nb=int(s.b*255.0+0.5);
+    if(uLayer!=own && uLayer!=nb) return 0.0;
+    if(own==nb || (uShare==0 && uLayer==min(own,nb))) return 1.0;
+    float e=texelFetch(uBlend,b+ivec2(1,0),0).r, n=texelFetch(uBlend,b+ivec2(0,1),0).r, ne=texelFetch(uBlend,b+ivec2(1,1),0).r, a;
+    // Across the triangles the ground is cut into: even squares of the checkerboard one way, odd the other.
+    if(((v.x+v.y)&1)==0) a = t.x>=t.y ? s.r*(1.0-t.x)+e*(t.x-t.y)+ne*t.y : s.r*(1.0-t.y)+n*(t.y-t.x)+ne*t.x;
+    else a = t.x+t.y<=1.0 ? s.r*(1.0-t.x-t.y)+e*t.x+n*t.y : ne*(t.x+t.y-1.0)+n*(1.0-t.x)+e*(1.0-t.y);
+    return uLayer==nb ? a : 1.0-a;
+  }
+  float w=max(0.0,1.0-2.0*f.x), n=max(0.0,2.0*f.y-1.0);
+  ivec4 k=ivec4(landAt(c+1), landAt(c+ivec2(0,1)), landAt(c+ivec2(1,2)), landAt(c+ivec2(0,2)));
+  vec4 m=vec4((1.0-w)*(1.0-n), w*(1.0-n), (1.0-w)*n, w*n);
+  float mine=dot(m, vec4(equal(k,ivec4(uLayer))));
+  if(uShare==1 || mine<=0.0) return mine;
+  return mine/dot(m, vec4(lessThanEqual(k,ivec4(uLayer))));
+}
+`;
+
 const FS_GROUND=`#version 300 es
 precision highp float;
 in vec2 vUV; in vec3 vN; in vec3 vW; in float vSlope; in vec3 vC;
@@ -1351,14 +1388,14 @@ ${CULL_GLSL}
 uniform vec3 uSun, uFogCol, uFlatCol;
 uniform float uFogK, uTile;
 uniform float uBright;
+${LAND_GLSL}
 ${SKY_GLSL}
 ${LIGHT_GLSL}
 // Scales the coverage map when the same layer is drawn again as a highlight.
 uniform float uAlphaMul;
 /* How far this pass tints towards the highlight gold, before the fog (round 17k). 0 off. */
 uniform float uHiTint;
-// Maps cell UV onto the coverage map. The map carries a one-texel ring of the
-// neighbouring cells' textures, so the cell itself occupies the inner square.
+// Maps cell UV onto a mask with a border round the cell's own square (a mask without one: 1, 0).
 uniform vec2 uBlendXf;   // x: scale, y: offset
 // Paint mode. uGridCol turns the grid orange to say the mode is on without a second
 // overlay; uBrushP is the centre of the brush's sphere and uBrushS its two radii -- where
@@ -1425,25 +1462,23 @@ void main(){
   if(uUnlit==1){
     float ua = 1.0;
     if(uFirstLayer==0){
-      float um = texture(uBlend, vUV*uBlendXf.x + uBlendXf.y).r;
-      ua = (uUseBlend==1) ? um : step(0.5, um);
+      float um = uLand>0 ? landWeight() : texture(uBlend, vUV*uBlendXf.x + uBlendXf.y).r;
+      ua = (uLand>0 || uUseBlend==1) ? um : step(0.5, um);
     }
     if(ua<=0.004) discard;
     o=vec4(base,ua);
     return;
   }
-  /* Splatting: each land texture is a layer with its own coverage map. Linear filtering
-     across the 16x16 map turns the hard sub-cell grid into gradients, which is what
-     Morrowind's terrain looks like in motion. Round 18ct: read *here*, before the
-     lighting, so a fragment the map says nothing of is dropped before the lamps and the
-     haze are worked out for it - the coverage decided the same discard at the end of
-     the shader, after all of that. (No backticks in here: template literal.) */
+  /* Splatting: each land texture is a layer, and landWeight says how much of it shows here,
+     Morrowind's way or OpenMW's. (Until 2026-12 it was a mask per texture, faded evenly
+     across the line between two squares; neither does that: cs-ghidra/r56_land_blend.md.)
+     Round 18ct: read *here*, before the lighting, so a fragment the layer has nothing of is
+     dropped before the lamps and the haze are worked out for it. (No backticks in here:
+     template literal.) */
   float a = 1.0;
   if(uFirstLayer==0){
-    float m = texture(uBlend, vUV*uBlendXf.x + uBlendXf.y).r;
-    // blending off still needs the coverage map, just thresholded: step() puts the
-    // cut exactly on the sub-cell boundary, giving Morrowind's hard-edged look
-    a = (uUseBlend==1) ? m : step(0.5, m);
+    float m = uLand>0 ? landWeight() : texture(uBlend, vUV*uBlendXf.x + uBlendXf.y).r;
+    a = (uLand>0 || uUseBlend==1) ? m : step(0.5, m);
   }
   a *= uAlphaMul;
   if(a<=0.004) discard;
@@ -2911,6 +2946,8 @@ class Renderer{
                   the landscape and the meshes are drawn with their vertex colours, as
                   the game draws them; off shows the bare textures. */
                tint:1.0, vcol:true,
+               // Wraithguard: how land textures meet, 'morrowind' or 'openmw' (06_wg_landblend.js).
+               landBlend:'morrowind',
                /* Round 12 item 4: the atmosphere - a sky, the sun's colour from its
                   height, the haze the sky's own colour at the horizon. */
                scatter:false,
@@ -6101,15 +6138,13 @@ class Renderer{
     this.dirty=true;
   }
 
-  /** one terrain mesh, drawn once per land texture with that texture's coverage map */
   /** The index buffer of a chunk with a range per layer (round 18ct): the whole chunk
    *  first - what the first layer, the overlays and the ground-map bake draw - then, for
    *  each layer after the first that has a coverage map, only the quads of the sub-cells
-   *  whose texel or any neighbouring texel is set. The map is sampled with linear
-   *  filtering, so a point inside a sub-cell reads its own texel and the ones beside it
-   *  and no others: a sub-cell with nothing set in that three-by-three is exactly zero
-   *  everywhere, and the shader discarded every fragment of it after lighting it. A
-   *  layer whose map covers every sub-cell keeps the whole chunk's range.
+   *  that can show it: those wearing it, or with it to their west, north or northwest, the
+   *  only neighbors a square is blended with (06_wg_landblend.js). The shader would discard
+   *  every fragment of the rest. A layer that can show in every sub-cell keeps the whole
+   *  chunk's range.
    *  `{idx, off[], count[]}`, offsets in bytes. */
   _layerRanges(mesh, ch){
     const full=mesh.idx, nv=mesh.pos.length/3|0, N=Math.round(Math.sqrt(nv));
@@ -6128,9 +6163,9 @@ class Renderer{
       for(let sy=0;sy<inner;sy++) for(let sx=0;sx<inner;sx++){
         const tx=sx+border, ty=sy+border;
         let any=false;
-        for(let dy=-1;dy<=1 && !any;dy++){
+        for(let dy=0;dy<=1 && !any;dy++){
           const y=ty+dy; if(y<0||y>=P) continue;
-          for(let dx=-1;dx<=1;dx++){ const x=tx+dx; if(x<0||x>=P) continue; if(m[y*P+x]){ any=true; break; } }
+          for(let dx=-1;dx<=0;dx++){ const x=tx+dx; if(x<0||x>=P) continue; if(m[y*P+x]){ any=true; break; } }
         }
         if(any){ cov[sy*inner+sx]=1; covered++; }
       }
@@ -6149,13 +6184,30 @@ class Renderer{
     let w=0; for(const p of parts){ idx.set(p,w); w+=p.length; }
     return {idx, off, count};
   }
+  /** Wraithguard: a chunk's land texture for the ground shader and the uLand that reads it
+   *  (LAND_GLSL), `[mode, texture]`: hard squares with blending off, else the picked style.
+   *  Made when first drawn that way and kept with the chunk. Mode 0 for a chunk whose layers
+   *  carry no maps. */
+  _landOf(c, o){
+    const mode=!c.squares? 0 : o.blend===false? 1 : WgLandBlend.style(o.landBlend)==='openmw'? 3 : 2;
+    if(!mode) return [0, this.white];
+    const key=mode===2? 'vertices' : 'squares', had=c.land||(c.land={});
+    return [mode, had[key]||(had[key]= mode===2
+      ? this._landTex(WgLandBlend.morrowind(c.squares, c.noTex), WgLandBlend.TS*5, true)
+      : this._landTex(c.squares, WgLandBlend.P, false))];
+  }
+  _landTex(data, size, rgba){
+    const gl=this.gl, t=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    gl.texImage2D(gl.TEXTURE_2D,0,rgba? gl.RGBA8 : gl.R8,size,size,0,rgba? gl.RGBA : gl.RED,gl.UNSIGNED_BYTE,data);
+    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+    for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+    return t;
+  }
   setCellTerrain(chunks){
     const gl=this.gl;
-    /* Round 17v: the coverage maps go with the chunks. Every layer of every chunk gets a
-       texture of its own from `makeBlendMap`, and only the vertex arrays were being freed
-       — so a 49-cell load left 472 of them behind and the next load left 472 more. Small
-       textures, but they are made and dropped on every reload and nothing else was ever
-       going to collect them. */
+    // Round 17v: a chunk's land textures go with it, as its vertex array does.
     /* Round 17y: a chunk handed over again is kept as it is. A step to the next cell
        rebuilds the scene with most of its chunks unchanged - the cell preview hands the
        same chunk objects back - and uploading their vertex arrays and coverage maps
@@ -6166,7 +6218,7 @@ class Renderer{
     for(const c of (this.cellChunks||[])){
       if(c.src && keep.has(c.src)){ held.set(c.src,c); continue; }
       try{ gl.deleteVertexArray(c.vao); }catch(_){ }
-      for(const L of (c.layers||[])) if(L.blend){ try{ gl.deleteTexture(L.blend); }catch(_){ } }
+      for(const t of Object.values(c.land||{})){ try{ gl.deleteTexture(t); }catch(_){ } }
     }
     this.cellChunks=[];
     for(const ch of (chunks||[])){
@@ -6203,9 +6255,10 @@ class Renderer{
         // whenever the view moves and the paint is not, so they cannot hold it directly.
         grid:ch.grid||null,
         inner:ch.inner||16,total:ch.total||(ch.inner||16),
+        // Wraithguard: which layer each texture square wears, one map for the cell (06_wg_landblend.js).
+        squares:WgLandBlend.grid(ch.layers), noTex:WgLandBlend.none(ch.layers), land:null,
         layers:(ch.layers||[]).map((L,i)=>({id:L.id||'', tex:L.tex||null, flat:L.flat||null, absent:!!L.absent,
           nrm:L.nrm||null, specA:!!L.specA,
-          blend:L.blend? this.makeBlendMap(L.blend,L.size||16):null,
           off:ranges.off[i]|0, count:ranges.count[i]|0}))});
     }
     if(chunks&&chunks.length) this.ground=null;   // cell terrain replaces the plane
@@ -6340,7 +6393,7 @@ class Renderer{
     this._gmBakes=(this._gmBakes||0)+1;
     const bk=this._gmLast={n:this._gmBakes, drew:0, skipped:0, chunks:chunks.length,
                            layers:0, patch:false, why:''};
-    this._gmBlend=o.blend; this._gmVcol=o.vcol;
+    this._gmBlend=o.blend; this._gmStyle=o.landBlend; this._gmVcol=o.vcol;
     /* Round 17s: the invented patch is ground too. Simplified mode has no cell chunks, so
        this used to give up here — without clearing the map, which left the last real
        cell's describing a piece of world nowhere near the patch. */
@@ -6470,6 +6523,7 @@ class Renderer{
     gl.uniform1i(g.u.uTex,0);
     gl.uniform1i(g.u.uBlend,1);
     gl.uniform1i(g.u.uUseBlend, o.blend===false?0:1);
+    gl.uniform1i(g.u.uLand,0); gl.uniform1i(g.u.uShare,0);
     gl.uniform1f(g.u.uAlphaMul,1.0);
     /* The invented patch, when that is what is on screen (round 17s). One layer, no
        coverage map, its own tiling — the same three uniforms the plain-patch branch of
@@ -6490,10 +6544,12 @@ class Renderer{
     }
     for(const ch of chunks){
       gl.bindVertexArray(ch.vao);
-      const inner=ch.inner||16, total=ch.total||inner;
-      gl.uniform2f(g.u.uBlendXf, inner/total, (total-inner)/(2*total));
+      const [mode,land]=this._landOf(ch,o);
+      gl.uniform1i(g.u.uLand,mode);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,land);
       for(let i=0;i<ch.layers.length;i++){
         const L=ch.layers[i], first=(i===0);
+        gl.uniform1i(g.u.uLayer,i);
         if(first) gl.disable(gl.BLEND);
         else { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
         gl.uniform1i(g.u.uFirstLayer, first?1:0);
@@ -6501,7 +6557,6 @@ class Renderer{
         gl.uniform1i(g.u.uHasTex,L.tex?1:0);
         gl.uniform1i(g.u.uFlat, (!L.tex&&L.flat)?1:0);
         gl.uniform3fv(g.u.uFlatCol, L.flat||[0.29,0.285,0.255]);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,L.blend||this.white);
         /* A layer the install could not supply — no texture and no stand-in colour — is
            skipped rather than drawn (round 17u). It used to draw white, which is worse
            than leaving the layer beneath it showing: the grass reads its tint from this
@@ -7658,8 +7713,16 @@ class Renderer{
         this._park(false, null);     // hidden, and not moved: see the look's press
       }
     });
-    cv.addEventListener('pointermove',e=>{
+    const onMove=e=>{
       if(look){
+        /* Wraithguard: a look with no button held (`freeLook`, below). Its first move is only where the pointer is.
+           Under the browser's own lock the pointer has no place, only how far it moved. */
+        if(look.free && document.pointerLockElement===cv){
+          const k=0.0045*this.lookSensitivity();
+          this.turn(-(e.movementX||0)*k, (e.movementY||0)*k, true);
+          return;
+        }
+        if(look.x==null){ const q=pos(e); look.x=q.x; look.y=q.y; }
         /* Turning on the spot: the eye stays, the pivot moves to keep it there. The
            orbit camera is kept as the one camera, so everything that reads it - the
            picker, the brush, the arrows, the profile - goes on working. */
@@ -7708,8 +7771,10 @@ class Renderer{
         if(!this._lookPark){
           const r=cv.getBoundingClientRect();
           const mid=[r.left+r.width/2, r.top+r.height/2];
-          if(Math.abs(p.x-mid[0])>r.width*0.45 ||
-             Math.abs(p.y-mid[1])>r.height*0.45) this._park(null, mid);
+          // Nothing holds the pointer for a free look, so it goes back sooner, before it can leave the view.
+          const far=look.free? 0.25 : 0.45;
+          if(Math.abs(p.x-mid[0])>r.width*far ||
+             Math.abs(p.y-mid[1])>r.height*far) this._park(null, mid);
         }
         /* Round 18ag: the sensitivity slider scales the pixel-to-radian rate here, and
            nowhere else - the orbit drag below keeps its own rate, because Robin asked
@@ -7773,12 +7838,20 @@ class Renderer{
         g.tz+=(-rz*dx+uz*dy)*sc;
       }
       this.dirty=true;
+    };
+    cv.addEventListener('pointermove',onMove);
+    /* Wraithguard: a free look goes on over whatever lies on the view, and comes back from outside the window. */
+    window.addEventListener('pointermove',e=>{ if(look && look.free && e.target!==cv) onMove(e); });
+    document.documentElement.addEventListener('mouseleave',()=>{
+      if(!(look && look.free && this.onCursor)) return;
+      const r=cv.getBoundingClientRect(); this._park(null, [r.left+r.width/2, r.top+r.height/2]);
     });
     /* A left button that went down and came up without the view moving is a click, not
        the end of an orbit. Tested by distance rather than by whether a move fired at
        all, because a hand on a mouse always moves a pixel or two. */
     const endLook=(pointerId)=>{
       const home=look && look.home;
+      if(look && look.free && document.pointerLockElement===cv) try{ document.exitPointerLock(); }catch(_){ }
       look=null; this.fly.active=false;
       boost({shiftKey:false});   // 18fh: the boost is the button's; it goes with it
       // The keys let go with the button; the move eases out on its own.
@@ -7803,6 +7876,25 @@ class Renderer{
       if(done && done.then) done.then(()=>{ cv.classList.remove('nocursor'); ring(); });
       else { cv.classList.remove('nocursor'); ring(); }
       if(this.onFlyState) this.onFlyState(false);
+    };
+    /* Wraithguard: Play's mouse (95_wg_play.js `syncLook`; Static 2026-12-22): the mouse turns the head with no button
+       held, as in the game. The same look as the right button's, begun and ended by Play: the pointer is hidden and kept
+       in the middle by the shell (`_park`), or by the browser's lock where there is no shell. The keys held stay held as
+       it begins. Answers whether the look is on. */
+    this.freeLook=(on)=>{
+      if(!on){ if(look && look.free) endLook(null); return false; }
+      if(look) return !!look.free;
+      const r=cv.getBoundingClientRect(), mid=[r.left+r.width/2, r.top+r.height/2];
+      drag=null;
+      look={x:null, y:null, id:null, free:true, home:mid};
+      dropHover(); this.setBrush(null);
+      this.fly.active=true; this.fly.last=performance.now();
+      try{ cv.focus({preventScroll:true}); }catch(_){ }
+      cv.classList.add('nocursor');
+      this._lookPark=null;
+      if(this.onCursor) this._park(false, mid);
+      else if(cv.requestPointerLock) try{ const q=cv.requestPointerLock(); if(q && q.catch) q.catch(()=>{}); }catch(_){ }
+      return true;
     };
     /* An orbit or pan that hid the pointer (see the press) gives it back: home first, then
        shown, as the look's release does, and the brush ring with it. */
@@ -7842,6 +7934,7 @@ class Renderer{
         if(this.onPaintEnd) this.onPaintEnd();
         return;
       }
+      if(look && look.free) return;            // Wraithguard: no button of its own to let go
       if(look && (e.button===2 || e.type==='pointercancel')){
         endLook(e.pointerId);
         return;
@@ -9089,7 +9182,7 @@ class Renderer{
        only when what it shows has changed. */
     if(o.tint>0 && ((this.cellChunks && this.cellChunks.length) || this.ground ||
                     (this.statics && this.statics.length)) &&
-       (this.groundMapStale || this._gmBlend!==o.blend || this._gmVcol!==o.vcol))
+       (this.groundMapStale || this._gmBlend!==o.blend || this._gmStyle!==o.landBlend || this._gmVcol!==o.vcol))
       this.bakeGroundMap(o);
     gl.viewport(0,0,this.cv.width,this.cv.height);
     /* Round 17y: a room lit by its own record. `opts.room` is set by the cell preview for
@@ -9551,6 +9644,7 @@ class Renderer{
       gl.uniform1i(g.u.uTex,0);
       gl.uniform1i(g.u.uBlend,1);
       gl.uniform1i(g.u.uUseBlend, o.blend===false?0:1);
+      gl.uniform1i(g.u.uLand,0); gl.uniform1i(g.u.uShare,0);   // a land layer says so itself, below
       gl.uniform1f(g.u.uAlphaMul,1.0);
       gl.uniform1i(g.u.uUnlit,0);
       gl.uniform1i(g.u.uVCol, o.vcol===false?0:1);   // the record's VCLR, unless switched off
@@ -9612,7 +9706,7 @@ class Renderer{
          gone into their groups this loop was the largest caller left. The shadow is
          reset here, so whatever the slab above or the last pass set is sent again once. */
       this._shReset(g);
-      let blendOn=null, t0=undefined, t1=undefined, unit=0;
+      let blendOn=null, t0=undefined, unit=0;
       const onUnit=(u)=>{ if(unit!==u){ unit=u; gl.activeTexture(gl.TEXTURE0+u); } };
       // Wraithguard: and a chunk wholly behind what was drawn (29_wg_occlusion.js), in its pass's view.
       const occC=this._occFor? this._occFor(VP, reflect? 'refl' : 'main') : null;
@@ -9622,15 +9716,16 @@ class Renderer{
         if(ch.box3 && (!this._boxInView(planes,ch.box3) || (curClip!=null && (curClipMode===2? ch.box3[2]>curClip : ch.box3[5]<curClip)))) continue;
         if(occC && ch.box3 && occC.hidden(ch.box3,0)) continue;
         gl.bindVertexArray(ch.vao);
-        // inner = the cell's own sub-cells, border = the ring copied from its neighbours
-        const inner=ch.inner||16, total=ch.total||inner;
-        gl.uniform2f(g.u.uBlendXf, inner/total, (total-inner)/(2*total));
+        // Wraithguard: the cell's squares, one texture for all its layers.
+        const [mode,land]=this._landOf(ch,o);
+        this._u1i(g,'uLand',mode);
+        gl.activeTexture(gl.TEXTURE1); unit=1; gl.bindTexture(gl.TEXTURE_2D,land);
         for(let i=0;i<ch.layers.length;i++){
           const L=ch.layers[i];
           const first=(i===0);
           if(first){ if(blendOn!==false){ gl.disable(gl.BLEND); gl.depthMask(true); blendOn=false; } }
           else if(blendOn!==true){ gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); blendOn=true; }
-          this._u1i(g,'uFirstLayer', first?1:0);
+          this._u1i(g,'uFirstLayer', first?1:0); this._u1i(g,'uLayer',i);
           const tex=L.tex||this.white;
           if(t0!==tex){ onUnit(0); gl.bindTexture(gl.TEXTURE_2D,tex); t0=tex;
             // Round 18df: a tile some mesh clamped wraps again here (see `_wrapTex0`).
@@ -9643,13 +9738,12 @@ class Renderer{
           this._u1i(g,'uHasLNrm', ln?1:0);
           if(ln){ onUnit(3); gl.bindTexture(gl.TEXTURE_2D,ln); this._u1i(g,'uLNrm',3); }
           this._u1i(g,'uSpecA', (o.normalMaps===true && L.specA && L.tex)?1:0);
-          const bl=L.blend||this.white;
-          if(t1!==bl){ onUnit(1); gl.bindTexture(gl.TEXTURE_2D,bl); t1=bl; }
           // 18ct: the layer's own quads (the first layer, and any without a map, the whole chunk).
           if(L.count>0) gl.drawElements(gl.TRIANGLES,L.count,gl.UNSIGNED_INT,L.off);
         }
       }
       onUnit(0);
+      this._u1i(g,'uLand',0);
       this._tex0=undefined;   // unit 0 holds a land texture now, whatever the shadow says
       this._u1i(g,'uHasLNrm',0); this._u1i(g,'uSpecA',0);   // the overlays after are marks, not land
 
@@ -9664,7 +9758,7 @@ class Renderer{
         gl.uniform1i(g.u.uVCol,1); gl.uniform1i(g.u.uGrid,0); gl.uniform1i(g.u.uShowSlope,0);
         gl.uniform4fv(g.u.uBrushS,[0,0,0,-1]);
         gl.uniform2f(g.u.uBlendXf,1.0,0.0);
-        onUnit(1); gl.bindTexture(gl.TEXTURE_2D,this.white); t1=this.white; onUnit(0);
+        onUnit(1); gl.bindTexture(gl.TEXTURE_2D,this.white); onUnit(0);
         gl.bindVertexArray(this.distant.vao);
         gl.drawElements(gl.TRIANGLES,this.distant.count,gl.UNSIGNED_INT,0);
         // Back as the overlays below expect them.
@@ -9732,9 +9826,9 @@ class Renderer{
       }
 
       /* The highlight is the same layer drawn once more in flat colour over the ground,
-         its own coverage map supplying the shape so the edges feather exactly as the
-         blend does.
-         
+         its own share of the ground (uShare) supplying the shape so the edges feather
+         exactly as the blend does.
+
          Round 17i: *mixed* in rather than added. Adding a yellow to ground that is
          already bright — which is what the atmosphere makes it — runs the sum past white
          and the highlight loses its colour. Robin: "The yellow tint highlight on the
@@ -9745,18 +9839,21 @@ class Renderer{
       if(this.hlTex && !reflect){
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
         gl.uniform1i(g.u.uFirstLayer,0);
-        gl.uniform1i(g.u.uUseBlend,1);
+        gl.uniform1i(g.u.uUseBlend,1); gl.uniform1i(g.u.uShare,1);
         gl.uniform1f(g.u.uAlphaMul,1.0);
         gl.uniform1f(g.u.uHiTint,0.6);   // the strength the grass and the meshes tint by
         gl.uniform1i(g.u.uShowSlope,0);
         gl.uniform1i(g.u.uGrid,0);
         for(const ch of this.cellChunks){
-          const inner=ch.inner||16, total=ch.total||inner;
-          gl.uniform2f(g.u.uBlendXf, inner/total, (total-inner)/(2*total));
+          if(!ch.squares) continue;
           let bound=false;
-          for(const L of ch.layers){
-            if((L.id||'').toLowerCase()!==this.hlTex || !L.blend) continue;
-            if(!bound){ gl.bindVertexArray(ch.vao); bound=true; }
+          for(let i=0;i<ch.layers.length;i++){
+            const L=ch.layers[i];
+            if((L.id||'').toLowerCase()!==this.hlTex) continue;
+            if(!bound){ gl.bindVertexArray(ch.vao); bound=true;
+              const [mode,land]=this._landOf(ch,o);
+              this._u1i(g,'uLand',mode); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,land); }
+            this._u1i(g,'uLayer',i);
             /* The layer itself, drawn once more and tinted: its own texture, its own
                coverage. Drawing a flat colour instead is what made the highlight a
                different kind of thing from the ground under it. */
@@ -9764,11 +9861,11 @@ class Renderer{
             gl.uniform1i(g.u.uFlat, (!L.tex&&L.flat)?1:0);
             gl.uniform3fv(g.u.uFlatCol, L.flat||[0.29,0.285,0.255]);
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,L.tex||this.white);
-            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,L.blend);
-            gl.drawElements(gl.TRIANGLES,ch.count,gl.UNSIGNED_INT,0);
+            if(L.count>0) gl.drawElements(gl.TRIANGLES,L.count,gl.UNSIGNED_INT,L.off);
           }
         }
         gl.uniform1f(g.u.uHiTint,0);
+        this._u1i(g,'uLand',0); gl.uniform1i(g.u.uShare,0);
         gl.activeTexture(gl.TEXTURE0);
       }
 
@@ -9797,7 +9894,7 @@ class Renderer{
       // The plain patch has no coverage map. Without these the shader samples whatever
       // sits on unit 1 and discards where it reads dark, punching holes in the ground.
       gl.uniform1i(g.u.uFirstLayer,1);
-      gl.uniform1i(g.u.uUseBlend,0);
+      gl.uniform1i(g.u.uUseBlend,0); gl.uniform1i(g.u.uLand,0);
       gl.uniform1i(g.u.uFlat,0);
       gl.uniform1f(g.u.uAlphaMul,1.0);
       gl.uniform1i(g.u.uUnlit,0);

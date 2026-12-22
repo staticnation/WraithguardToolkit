@@ -154,11 +154,22 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   level-up recalculates, powers' 24 hours, and lockpicks and probes.
 - `r55_weapon_sounds.md` (R55): the swing, draw, put-away, miss, block and hit sounds the code plays, with their
   addresses, for Play.
+- `r60_enchanted_items.md` (R60): using an enchanted item (charge, cost, Enchant), cast on strike, recharging, why worn
+  constant effects do not train the player's Enchant, and the elemental shields' burn.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
 - `r56_land_blend.md` (R56): how two land textures meet: the 25-vertex patch, the one neighbor it takes and the vertex
   alphas for every case, across cells, in the Construction Set, and against OpenMW's blend maps.
+- `r59_text_tables.md` (R59): the CS's text tables read in full: the File menu's commands and file names, how each row is
+  read back, what is checked and what is refused, and dialogue's columns corrected (`r52_cs.md` 4, `r49_cs_compare.md` 4.2).
+- `r57_names.md`, `r57_names.tsv` (R57): 2,945 names written for unnamed functions and globals in both programs, how each
+  group was reached, the suspected mislabels, and where the game's own code ends.
+- `r58_menus.md` (R58): every menu's element tree with its sizes, paddings, colors and pictures, the two frames and the
+  shared parts, the font files, and what `[MenuStates]`' numbers mean.
+- `r58_open.md` (R58): open game questions read in the exe: the potion gap clock, where a summon lands, Reflect and Absorption,
+  recasts, chameleon's alpha, the third-person pivot, Hello, wander, the owned bed, lava, container respawn, recharge; the walk
+  back after a fight, projectiles and water, small combat rows, NoSorter, TryArchiveFirst; and the verdicts on r57's suspected mislabels.
 - `PLAN.md`: where Ghidra checks Wraithguard next.
 - `r52_dialogue.md` (R52): dialogue at run time for Play: the filter and every function condition, the disposition formula, the window, result scripts, Choice and Goodbye, voice lines and lip sync.
 - `r52_services.md` (R52): the game's barter price, haggling and persuasion formulas, training, travel, spell, repair, spellmaking and enchanting prices.

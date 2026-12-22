@@ -7,7 +7,8 @@
    (EnableNameMenu, EnableRaceMenu, ...) through 73_wg_scripts.js, which hands it here.
 
    - The numbers are `calcActorAutoSpells`' at level 1 (r50 3.3): computed whole from race,
-     sex, class and birthsign, so an edit from the stat review never leaves old ones.
+     sex, class and birthsign, so an edit from the stat review never leaves old ones (the game does the same: each
+     menu closed back to the review runs the birthsign's OK again, `ui_MenuBirthSign_onOKWithStatReview` 0x5a9300).
    - The class quiz's questions are the user's own Morrowind.ini `[Question 1..10]`, read at
      run time; its scoring is the game's (r50 3.4).
    - Lists: playable races and classes by name, every birthsign by name (r52_misc.md 12).

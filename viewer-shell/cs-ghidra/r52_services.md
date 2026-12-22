@@ -74,7 +74,10 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
   the follower count, and a row dearer than the player's gold is greyed (0x619170). On the click, an interior's fare is
   `fMagesGuildTravel` with no barter. `n` in the follower reach is the friendly list's size, the player in it. The gold
   goes to the travel NPC's barter gold. Each travel hour also calls `restRecoverStats(false)` on the actors after the
-  hour's own waiting recovery, so health and magicka come back as in sleep [M on which actor list].
+  hour's own waiting recovery, so health and magicka come back as in sleep. Which actors (read in assembly 2026-12-22):
+  every entry with a reference in the world controller's list of mobile actors (+0x33c, the list `game_restOneHour` walks
+  too; Ghidra's field name there is wrong) [H], so followers and bystanders recover as the player does. That the list is
+  all simulated mobiles is [M].
 - Followers are taken by `game_cellChangeWithCompanion` 0x45c9b0 (read 2026-12-22) [H]: the same test as the fare's
   (active, not disabled, not escorting, within `512 + 128*n`), placed at the arrival spot; into an interior that does not
   behave as an exterior, not one whose script has a short `stayoutside` at 1.
@@ -110,6 +113,10 @@ The enchanting and spell-creation success rolls; whether intimidate or taunt sta
   the service bit 0x1000; otherwise (and for an enchanted item without that bit) its type's bit decides: WEAP and AMMO
   0x1, ARMO 0x2, CLOT 0x4, BOOK 0x8, INGR 0x10, LOCK 0x20, PROB 0x40, LIGH 0x80, APPA 0x100, REPA 0x200, MISC 0x400
   (never a key), ALCH 0x2000. Any other type does not.
+- What is on sale (`UiInventoryController::addMerchantItems` 0x6337c0, read in assembly 2026-12-22) [H]: the merchant's
+  inventory; then, in the player's current cell only, every container whose owner is the merchant's record (all of its
+  contents), and every loose thing owned by it that is not the werewolf robe or a light that cannot be carried, weighs
+  something (vtable +0x9c, read as the weight [M]), and passes the trade test below. Faction ownership does not count.
 - The merchant's pane lists what passes (`ui_MenuBarter_updateTiles` 0x5a5620). Dropping one of the player's things the
   merchant does not trade says `sBarterDialog4` (`ui_MenuBarter_onDropFromCursor` 0x5a4820).
 - A tile's price is `determineBarterPrice` of count x the tile's value, added to a running total (0x5a4820).
@@ -121,3 +128,19 @@ The enchanting and spell-creation success rolls; whether intimidate or taunt sta
 - Offer (`ui_onBarter` 0x5a6f90): a total at or below 0 needs the player's gold (`sBarterDialog1`), above 0 the merchant's
   barter gold (`sBarterDialog2`); gold moves between the player and the barter gold.
 
+## 11. Auto-calculated NPCs (read in the decompiler, 2026-12-22) [H unless noted]
+
+`NPCBase::calcActorAutoSpells` 0x4d78f0 works out the numbers before it picks the spells; `resolveInternalIDs` 0x4d7120
+calls it for a record with the auto-calculate flag. `L` is the level less 1.
+
+- Attributes: the race's for the sex, +10 if the class favors it, plus for each skill it governs `L` (major), `L*0.5`
+  (minor) or `L*0.2`. Held to at most 100, rounded halves to even, stored as a byte.
+- Skills: `L+30` (major), `L+15` (minor) or `L*0.1+5`; in the class's specialization a further `L*0.5+5`; plus the race's
+  bonus. Held to 100 and rounded the same way.
+- Health: `(Strength + Endurance) >> 1` plus `L` x (4, or 5 with Endurance favored; +1 for a combat class, -1 for a magic
+  one).
+- Magicka: `trunc(Intelligence * fNPCbaseMagickaMult)` (`fPCbaseMagickaMult` for the player). Fatigue: Strength +
+  Willpower + Agility + Endurance.
+- Reputation: 0 without a faction, else `iAutoRepFacMod*(rank+1) + iAutoRepLevMod*L` in a byte [M on the two GMST names,
+  by their place in the table]. It replaces the record's.
+- Services: the class's.

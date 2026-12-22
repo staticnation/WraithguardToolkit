@@ -170,7 +170,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "world_map_tiles" => Reply::Bytes(t::world_map_tiles(i(a, "from").max(0) as u32, i(a, "count").max(0) as u32, st())?.0),
         "distant_land" => Reply::Bytes(t::distant_land(i(a, "x"), i(a, "y"), i(a, "inner"), i(a, "radius"), st())?.0),
         "distant_objects" => Reply::Bytes(t::distant_objects(i(a, "x"), i(a, "y"), i(a, "inner"), i(a, "radius"), st())?.0),
-        "cell_data" => Reply::Bytes(t::cell_data(i(a, "gx"), i(a, "gy"), opt(a, "review"), Some(b(a, "without")), opt(a, "land"), Some(b(a, "ltexFallback")), st())?.0),
+        "cell_data" => Reply::Bytes(t::cell_data(i(a, "gx"), i(a, "gy"), opt(a, "review"), Some(b(a, "without")), opt(a, "land"), st())?.0),
         "interior_data" => Reply::Bytes(t::interior_data(s(a, "name"), opt(a, "review"), Some(b(a, "without")), st())?.0),
         // Wraithguard: the review, overlay and link tools.
         "pathgrid" => Reply::Bytes(t::pathgrid(strs(a, "cells"), st())?.0),

@@ -225,7 +225,7 @@ const WgPlayRest={
     const M=this.M(), S=this.S(), region=M && M.rec('regions', this.cell().region);
     if(!region || !region.sleep || !M.rec('levc', region.sleep)) return false;
     let id=null;
-    for(let i=0; i<200 && !id; i++) id=this.leveled(region.sleep, +(this.player()||{}).level||1);
+    for(let i=0; i<200 && !id; i++) id=M.rollList('levc', region.sleep, +(this.player()||{}).level||1, ()=>this.rand());
     if(!id) return false;
     const R=typeof App==='object' && App.R, look=R && R.cameraLook? R.cameraLook() : [0, 1, 0];
     const len=Math.hypot(look[0], look[1])||1, dx=look[0]/len, dy=look[1]/len, p=S.posOf({player:true});
@@ -233,17 +233,6 @@ const WgPlayRest={
       cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
     S._dirtyScene=true;
     return true;
-  },
-  /** One roll of a leveled creature list (LEVC): none by its chance; of the entries up to the level, only the highest
-   *  unless the list takes all (flag 1). */
-  leveled(id, level, depth){
-    const M=this.M(), k=String(id).toLowerCase(), x=M && M.rec('levc', k);
-    if(!x) return k;
-    if((depth||0)>8 || this.rand()*100<x.chanceNone) return null;
-    let open=(x.list||[]).filter(e=>e[1]<=level);
-    if(!open.length) return null;
-    if(!(x.flags&1)){ const top=Math.max(...open.map(e=>e[1])); open=open.filter(e=>e[1]===top); }
-    return this.leveled(open[Math.floor(this.rand()*open.length)][0], level, (depth||0)+1);
   },
   /** The time-passing menu closed: awake. */
   stop(){

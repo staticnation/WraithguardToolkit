@@ -81,7 +81,7 @@ const WgPlayFight={
       (A.equipped||(A.equipped=new Set())).add(id);
     }
   },
-  /** Every spell id the player has: the start form's, AddSpell's, what its actor lists. */
+  /** Every spell id the player has: the start form's, AddSpell's and a save's (`A.spells`), what its actor lists. */
   spellIds(A){
     const P=typeof WgPlay==='object' && WgPlay.session, text=(P && P.form && P.form.spells)||'';
     return [...new Set([...String(text).split(','), ...(A.spells||[]), ...((A.fight && A.fight.spells)||[])].map(x=>String(x).trim().toLowerCase()).filter(Boolean))];
@@ -293,14 +293,17 @@ const WgPlayFight={
     const S=this.S(), A=this.player(), st=A && A._cb, sw=st && st.swing; if(!S || !sw || sw.phase!=='wind') return false;
     const span=sw.T.max-sw.T.start;
     sw.s=span>0 && sw.T.max? Math.min(1, sw.t*sw.rate/span) : 1;
+    sw.from=sw.shot? sw.T.max : WgCombat.letGo(sw.T, sw.T.start+sw.t*sw.rate);
+    WgCombat.follow(sw.T, sw.s);
     sw.phase='swing'; sw.t=0;
     WgCombat.swish(S, A, sw);
-    // What lies between the wind-up's end and the release is skipped, its sounds too.
-    if(sw.T.keyed) sw.heard=Math.max(sw.heard||0, (sw.shot? sw.T.max : sw.T.minHit)-1e-6);
+    // What lies between where it was let go and where it comes down from is skipped, its sounds too.
+    if(sw.T.keyed) sw.heard=Math.max(sw.heard||0, sw.from-1e-6);
     if(sw.shot) return true;
     const C=WgCombat, D=this.aimed(S, A, C.reach(A));
     sw.target=D; sw.inReach=!!D; sw.blocked=false;
     sw.lands=!!D && C.r100()<C.hitChance(A, D);
+    if(sw.lands) C.shieldBurn(S, A, D);
     if(sw.lands && D.fight && D.fight.gear && D.fight.gear.shield && C.inFront(S, D, A.t)){
       sw.blocked=C.r100()<C.blockChance(A, D, sw.s, !D._moved);
       if(sw.blocked) sw.lands=false;
@@ -313,7 +316,7 @@ const WgPlayFight={
     sw.t+=dt;
     if(T.keyed){
       // The clip's time: winding up to Max Attack, then on from the release.
-      const at=sw.phase==='wind'? Math.min(T.max, T.start+sw.t*r) : Math.min(T.stop, (sw.shot? T.max : T.minHit)+sw.t*r);
+      const at=sw.phase==='wind'? Math.min(T.max, T.start+sw.t*r) : Math.min(T.fol? T.hit : T.stop, sw.from+sw.t*r);
       if(sw.heard==null) sw.heard=T.start-1e-6;
       this.hear(S, sw, T.group, at);
     }
@@ -330,7 +333,7 @@ const WgPlayFight={
           if(left>0) A.items.set(id, left); else{ A.items.delete(id); A.equipped.delete(id); A._gearSig=null; }
         }
       }
-    }else if(!sw.resolved && sw.t>=Math.max(0, T.hit-T.minHit)/r){
+    }else if(!sw.resolved && sw.t>=Math.max(0, T.hit-sw.from)/r){
       sw.resolved=true;
       const D=sw.target;
       if(D && !D.dead){
@@ -341,7 +344,7 @@ const WgPlayFight={
         if(!sw.lands && !D.dead) S.struck(D, A);
       }else A.fp=Math.max(0, (+A.fp||0)-C.swingCost(A));
     }
-    if(sw.t>=Math.max(0.05, (T.stop-(sw.shot? T.max : T.minHit))/r)) st.swing=null;
+    if(sw.t>=Math.max(0.05, (T.stop-sw.from)/r)) st.swing=null;
   },
   /** Every actor the scene places, as the Scripts' actors: a target of a blow or an arrow, a witness of a crime. */
   everyone(S){
@@ -854,10 +857,10 @@ const WgPlayFight={
       row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated (until the inventory)', spellcheck:'false'})),
       row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
   },
-  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The hit cone\'s up and down test is taken as the view against the target\'s body.',
+  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
-    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
 };
 if(typeof WgPlay==='object'){
   WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);

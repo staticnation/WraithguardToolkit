@@ -29,13 +29,13 @@ const PrevSettings={
     ['underwater','#p_under','bool'],   // round 18dt
     ['pauseStill','#p_pause','bool'],   // round 18fh
     ['occlusion','#p_occl','bool'],     // Wraithguard: 29_wg_occlusion.js
-    ['hideStartsDisabled','#p_startdis','bool'],
-    ['animBlend','#p_animblend','bool'],
-    ['ltexFallback','#p_ltexfb','bool'],   // Wraithguard: land textures from earlier plugins (17_cell.js)   // Wraithguard: OpenMW's animation blending (78_wg_animblend.js)   // Wraithguard: initially disabled references left out (17_cell.js `live`)
+    ['hideStartsDisabled','#p_startdis','bool'],   // Wraithguard: initially disabled references left out (17_cell.js `live`)
+    ['animBlend','#p_animblend','bool'],   // Wraithguard: OpenMW's animation blending (78_wg_animblend.js)
     ['lightGpu','#p_lightgpu','bool'],  // Wraithguard: the Light GPU switch
     ['sounds','#p_sounds','bool'], ['soundVolume','#p_sndvol','num'],   // SOUND.md step 2
     ['soundEffects','#p_sndfx','num'], ['music','#p_music','bool'], ['musicVolume','#p_musvol','num'],   // step 3
     ['soundScripts','#p_sndscripts','bool'],
+    ['landBlend','#p_landblend','val'],   // Wraithguard: Morrowind's or OpenMW's (06_wg_landblend.js)
     ['dof','#p_dof','bool'],            // round 18dy
     ['bloom','#p_bloom','bool'],        // Wraithguard: 42_wg_bloom.js
     ['shadows','#p_shadows','bool'],       // round 18ee
@@ -138,13 +138,13 @@ const PrevSettings={
       ['occlusion_culling',o.occlusion==null? true : !!+o.occlusion],   // Wraithguard: on unless switched off
       ['hide_initially_disabled',o.hideStartsDisabled==null? true : !!+o.hideStartsDisabled],   // the ZNAM switch; the profile key stays
       ['anim_blend',o.animBlend==null? true : !!+o.animBlend],   // Wraithguard: on unless switched off
-      ['ltex_fallback',!!+o.ltexFallback],   // Wraithguard: off unless switched on   // Wraithguard: on unless switched off
       ['light_gpu',!!+o.lightGpu],      // Wraithguard: off unless switched on
       ...(typeof WgCodePatch==='object'? WgCodePatch.FIXES : []).map(([n, key])=>[key, !!+o['mcp'+n]]),   // Wraithguard: the Code Patch switches, off unless switched on
       ['dof',!!+o.dof],                 // round 18dy
       ['bloom',!!+o.bloom],             // Wraithguard: 42_wg_bloom.js
       ['shadows',!!+o.shadows],         // round 18ee
       ['shadow_detail',String(o.shadowRes||'0')],
+      ['land_blend',o.landBlend==='openmw'? 'openmw' : 'morrowind'],   // Wraithguard
       ['unlit',!!+o.unlit],      // round 18f
       // Gardenfell 18hi/18hj: the view distance, its top (no limit) written as 0.
       ['view_distance',(()=>{ const e=$('#p_viewfar'); return (e && +o.viewFar>=+e.max)? 0 : n(o.viewFar); })()],
@@ -356,12 +356,12 @@ const PrevSettings={
                                ['occlusion_culling','#p_occl','bool'],   // Wraithguard
                                ['hide_initially_disabled','#p_startdis','bool'],   // Wraithguard
                                ['anim_blend','#p_animblend','bool'],   // Wraithguard
-                               ['ltex_fallback','#p_ltexfb','bool'],   // Wraithguard
                                ['light_gpu','#p_lightgpu','bool'],       // Wraithguard
                                ['dof','#p_dof','bool'],
                                ['bloom','#p_bloom','bool'],
                                ['shadows','#p_shadows','bool'],
                                ['shadow_detail','#p_shadowres','val'],
+                               ['land_blend','#p_landblend','val'],   // Wraithguard
                                ['unlit','#p_unlit','bool'],
                                ['view_distance','#p_viewfar','num'],   // Gardenfell 18hi
                                ['brush_feather','#paintFeather','num'],

@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use tes3::esp::GlobalValue;
-use tes3::esp::save::{PlayerData, SaveFile, SaveRecord};
+use tes3::esp::save::{Owner, PlayerData, SaveFile, SaveRecord};
 
 use crate::save::{GameState, PlayerPlace, PlayerStats, kb};
 
@@ -81,15 +81,52 @@ pub fn place(save: &SaveFile) -> Option<PlayerPlace> {
     Some(PlayerPlace { cell, interior, pos: [x, y, z], rot: [rx, ry, rz] })
 }
 
+/// The subrecords of the player's base record as the save changed it (the `NPC_` named `player`), when it has one.
+fn player_record(save: &SaveFile) -> Vec<tes3::esp::save::RawSubrecord> {
+    save.raw_records()
+        .filter(|r| &r.tag == b"NPC_")
+        .find_map(|r| {
+            let subs = r.subrecords().ok()?;
+            subs.iter().any(|s| &s.tag == b"NAME" && s.string().eq_ignore_ascii_case("player")).then_some(subs)
+        })
+        .unwrap_or_default()
+}
+
+/// What the player knows: the `NPCS` ids of its base record (spells, powers, abilities, afflictions).
+pub fn spells(save: &SaveFile) -> Vec<String> {
+    player_record(save).iter().filter(|s| &s.tag == b"NPCS").map(|s| s.string()).filter(|s| !s.is_empty()).collect()
+}
+
+/// The charge left of each carried item that has its own (`XCHG`), the first stack's of an id.
+pub fn charges(save: &SaveFile) -> Vec<(String, f32)> {
+    let mut out: Vec<(String, f32)> = Vec::new();
+    for item in save.player_changes().map(|p| p.items.as_slice()).unwrap_or_default().iter().filter(|i| i.count > 0) {
+        let id = item.id();
+        let known = out.iter().any(|(k, _)| k.eq_ignore_ascii_case(&id));
+        if let Some(left) = item.charge().filter(|c| c.is_finite() && !known) {
+            out.push((id, left));
+        }
+    }
+    out
+}
+
+/// What the player stole and from whom: (item id, whether the owner is a faction, the owner's id), one entry an owner.
+pub fn stolen(save: &SaveFile) -> Vec<(String, bool, String)> {
+    save.stolen_items()
+        .flat_map(|s| {
+            s.owners.iter().map(|o| match o {
+                Owner::Npc(id) => (s.item.clone(), false, id.clone()),
+                Owner::Faction(id) => (s.item.clone(), true, id.clone()),
+            })
+        })
+        .collect()
+}
+
 /// The player's base record as the save changed it (the `NPC_` named `player`, the plugin's
 /// layout): level (`NPDT`, its first two bytes), race (`RNAM`), class (`CNAM`) and sex (`FLAG`
 /// bit 0x1, female). Each `None` when the save has no such record or it lacks the part.
 fn player_base(save: &SaveFile, out: &mut PlayerStats) {
-    let found = save.raw_records().filter(|r| &r.tag == b"NPC_").find_map(|r| {
-        let subs = r.subrecords().ok()?;
-        subs.iter().any(|s| &s.tag == b"NAME" && s.string().eq_ignore_ascii_case("player")).then_some(subs)
-    });
-    for sub in found.into_iter().flatten() {
+    for sub in player_record(save) {
         let text = || Some(sub.string()).filter(|s| !s.is_empty());
         match &sub.tag {
             b"RNAM" => out.race = text(),
@@ -143,6 +180,9 @@ pub fn game_state(save: &SaveFile) -> GameState {
     }
     (g.inventory, g.equipped) = inventory(save);
     g.place = place(save);
+    g.spells = spells(save);
+    g.charges = charges(save);
+    g.stolen = stolen(save);
     g
 }
 
@@ -341,6 +381,7 @@ mod tests {
             npco(-3, "restock_only"),
             npco(1, "iron dagger"),
             sub(b"XIDX", &1u32.to_le_bytes()),
+            sub(b"XCHG", &12.5f32.to_le_bytes()),
             sub(b"XHLT", &300u32.to_le_bytes()),
             npco(2, "gold_001"),
             widx(0, u32::MAX),
@@ -350,10 +391,11 @@ mod tests {
         let mut gmdt = fixed("Seyda Neen, Census and Excise Office", 64);
         gmdt.resize(96, 0);
         let cell = [sub(b"NAME", b"Seyda Neen, Census and Excise Office\0"), sub(b"DATA", &[&1u32.to_le_bytes()[..], &[0; 8]].concat())].concat();
+        let stln = [sub(b"NAME", b"iron dagger\0"), sub(b"ONAM", b"arrille\0"), sub(b"FNAM", b"Fighters Guild\0")].concat();
         let mut npdt = vec![0u8; 52];
         npdt[..2].copy_from_slice(&7u16.to_le_bytes());
-        let base = [sub(b"NAME", b"player\0"), sub(b"RNAM", b"Khajiit\0"), sub(b"CNAM", b"Thief\0"), sub(b"NPDT", &npdt), sub(b"FLAG", &0x19u32.to_le_bytes())].concat();
-        [rec(b"NPC_", &base), rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell)].concat()
+        let base = [sub(b"NAME", b"player\0"), sub(b"RNAM", b"Khajiit\0"), sub(b"CNAM", b"Thief\0"), sub(b"NPDT", &npdt), sub(b"FLAG", &0x19u32.to_le_bytes()), sub(b"NPCS", &fixed("fireball", 32)), sub(b"NPCS", &fixed("Troll Strength", 32))].concat();
+        [rec(b"NPC_", &base), rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell), rec(b"STLN", &stln)].concat()
     }
 
     #[test]
@@ -363,6 +405,9 @@ mod tests {
         // Two stacks of one id summed (ids compared without case), the restock left out, in the inventory's order.
         assert_eq!(g.inventory, [("common_shirt_01".to_string(), 1), ("Gold_001".to_string(), 27), ("iron dagger".to_string(), 1)]);
         assert_eq!(g.equipped, ["common_shirt_01", "iron dagger"]);
+        assert_eq!(g.spells, ["fireball", "Troll Strength"]);
+        assert_eq!(g.charges, [("iron dagger".to_string(), 12.5)]);
+        assert_eq!(g.stolen, [("iron dagger".to_string(), false, "arrille".to_string()), ("iron dagger".to_string(), true, "Fighters Guild".to_string())]);
         let p = g.place.expect("a place");
         assert_eq!((p.cell.as_str(), p.interior), ("Seyda Neen, Census and Excise Office", Some(true)));
         assert_eq!((p.pos, p.rot), ([-1200.5, 3400.0, 512.0], [0.0, 0.0, 1.5]));

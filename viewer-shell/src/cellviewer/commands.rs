@@ -858,7 +858,6 @@ fn cell_data(
     review: Option<String>,
     without: Option<bool>,
     land_mode: Option<String>,
-    ltex_fallback: Option<bool>,
     state: State,
 ) -> Result<tauri::ipc::Response, String> {
     // A cell load asks for one of these per cell; done under the lock they would queue
@@ -875,9 +874,7 @@ fn cell_data(
     let tex_id = |v: u16, plugin: i32| -> Option<String> {
         match &merged {
             Some(m) => Some(if v == 0 { viewcore::world::DEFAULT_LTEX.to_string() } else { m.textures.get(v as usize - 1)?.clone() }),
-            // The game's rule, or (Preview > Scene > "Land textures from earlier plugins") the old fall back
-            // down the load order (Gardenfell patch 0037).
-            None => w.ltex_for_with(v, plugin, ltex_fallback.unwrap_or(false)).map(|s| s.to_string()),
+            None => w.ltex_for(v, plugin).map(|s| s.to_string()),
         }
     };
     let cell = w.cells.get(&(gx, gy));
@@ -899,7 +896,7 @@ fn cell_data(
                     if ltex.len() > 1 {
                         ltex.push(',');
                     }
-                    // keyed by v-1, which is what the page's resolver looks up
+                    // keyed by v-1, the LTEX record's own index in that plugin
                     ltex.push_str(&format!("\"{}\":", v - 1));
                     ltex.push('"');
                     viewcore::json::escape_into(&id, &mut ltex);
@@ -937,7 +934,7 @@ fn cell_data(
        Round 11 item 11. */
     let colors: Vec<u8> = land.and_then(|l| l.colours.as_ref()).map(|c| c.to_vec()).unwrap_or_default();
 
-    /* The alpha maps the ground is drawn from, built here rather than page-side.
+    /* Which texture each sub-cell of the ground wears, built here rather than page-side.
        The rule they encode — one texel of ring taken from each neighbouring
        landscape — needs to see neighbours the page does not have open, so deriving
        them from this cell's vtex alone drew a border the engine never scattered
@@ -3888,8 +3885,9 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
 /// - `weapons` `suuuuuuudddiu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
 ///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: r40_combat.md 1.5);
-/// - `actor_armor` `uudi`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
-///   condition, and its condition at its best (wear, r39.md 4);
+/// - `actor_armor` `uudii`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
+///   condition, its condition at its best (wear, r39.md 4), and the skill its weight class is rated by (21 Light,
+///   2 Medium, 3 Heavy, -1 for none: the sound it makes when struck, r55);
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
 /// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
 ///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
@@ -3950,7 +3948,7 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
         tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64).u(u64::from(!d.enchant.is_empty()));
     }
     // Each worn armor piece: its rating at full condition and its best condition (wear and its rating by condition).
-    let mut pieces: Vec<(usize, usize, f32, i32)> = Vec::new();
+    let mut pieces: Vec<(usize, usize, f32, i32, i32)> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         if a.1 != "NPC_" {
             continue;
@@ -3962,14 +3960,16 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
         let Some(worn) = auto_equip(w, &rules, npc, a.3) else { continue };
         for (slot, piece) in worn.armor.iter().enumerate() {
             if let Some((rating, id)) = piece {
-                let health = w.npc.wear.get(&id.to_ascii_lowercase()).map_or(0, |d| d.health);
-                pieces.push((row, slot, *rating, health));
+                let id = id.to_ascii_lowercase();
+                let weight = w.item_weights.get(&id).copied().unwrap_or(0.0);
+                let (health, skill) = w.npc.wear.get(&id).map_or((0, -1), |d| (d.health, rules.skill(d.kind, weight)));
+                pieces.push((row, slot, *rating, health, skill));
             }
         }
     }
-    tb.table("actor_armor", "uudi", pieces.len());
-    for (row, slot, rating, health) in &pieces {
-        tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64);
+    tb.table("actor_armor", "uudii", pieces.len());
+    for (row, slot, rating, health, skill) in &pieces {
+        tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64).i(*skill as i64);
     }
     // What each can cast (r39.md 3): an NPC's own spells, a creature's; spells (0) and powers (5).
     let mut cast: Vec<(usize, String)> = Vec::new();
@@ -4152,12 +4152,7 @@ fn item_tables(w: &World, asked: &[String], tb: &mut Tables) {
                     9 | 10 => d.kind as i32 - 3,
                     _ => -1,
                 };
-                skill = match rules.class(d.kind, weight) {
-                    1 => 21,
-                    2 => 2,
-                    3 => 3,
-                    _ => -1,
-                };
+                skill = rules.skill(d.kind, weight);
                 rating = d.rank;
             }
         }
@@ -4211,6 +4206,16 @@ impl EquipRules {
             "Medium" => 2,
             "Heavy" => 3,
             _ => 0,
+        }
+    }
+
+    /// The skill that class is rated by: 21 Light, 2 Medium, 3 Heavy, -1 for none.
+    fn skill(&self, kind: u32, weight: f32) -> i32 {
+        match self.class(kind, weight) {
+            1 => 21,
+            2 => 2,
+            3 => 3,
+            _ => -1,
         }
     }
 
@@ -4445,6 +4450,10 @@ fn resist_slot(effect: i32) -> Option<(usize, i32)> {
         93 => (2, 1),
         90 => (3, 1),
         91 => (4, 1),
+        // The elemental shields resist their own element too (cs-ghidra/r60_enchanted_items.md 5).
+        4 => (3, 1),
+        5 => (5, 1),
+        6 => (4, 1),
         92 => (5, 1),
         94 => (6, 1),
         95 => (7, 1),
@@ -4497,6 +4506,16 @@ fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
         add(&mut en, &fx);
     }
     (ab, en)
+}
+
+/// An actor's constant elemental shields (Fire 4, Lightning 5, Frost 6), which burn whoever hits it: `(effect, magnitude
+/// (the low end), whether a worn enchantment gives it)`, its abilities' and afflictions' first.
+fn constant_shields<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> Vec<(i32, i32, bool)> {
+    let mut seen = std::collections::HashSet::new();
+    let own = spells.map(|s| s.to_ascii_lowercase()).filter(|k| seen.insert(k.clone())).filter_map(|k| w.npc.spells.get(&k)).filter(|d| (1..=4).contains(&d.kind));
+    let own = own.flat_map(|d| d.effects.iter().map(|e| (e[0], e[6], false)));
+    let ench = worn_enchant_fx(w, worn).into_iter().flatten().map(|e| (e[0], e[6], true));
+    own.chain(ench).filter(|(e, m, _)| (4..=6).contains(e) && *m > 0).collect()
 }
 
 /// The effects of each constant-effect enchantment on what an NPC wears, one list per item, each effect as
@@ -4678,6 +4697,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut abils: Vec<(usize, String)> = Vec::new();
     let mut resists: Vec<(usize, usize, i32, i32)> = Vec::new();
     let mut ench_fx: Vec<(usize, [i32; 4])> = Vec::new();
+    let mut shields: Vec<(usize, (i32, i32, bool))> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         let ((sum, ab), res) = match a.1.as_str() {
             "NPC_" => match w.npc.npcs.get(&a.0) {
@@ -4686,12 +4706,16 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
                     let spells = || n.spells.iter().chain(race.iter().flat_map(|r| r.spells.iter()));
                     let worn = worn_items(w, &rules, n, a.3);
                     ench_fx.extend(fight_enchant_fx(w, &worn).into_iter().map(|e| (row, e)));
+                    shields.extend(constant_shields(w, spells(), &worn).into_iter().map(|s| (row, s)));
                     (constant_effects(w, spells(), &worn), constant_resists(w, spells(), &worn))
                 }
                 None => continue,
             },
             "CREA" => match w.npc.creature_spells.get(&a.0) {
-                Some(sp) => (constant_effects(w, sp.iter(), &[]), constant_resists(w, sp.iter(), &[])),
+                Some(sp) => {
+                    shields.extend(constant_shields(w, sp.iter(), &[]).into_iter().map(|s| (row, s)));
+                    (constant_effects(w, sp.iter(), &[]), constant_resists(w, sp.iter(), &[]))
+                }
                 None => continue,
             },
             _ => continue,
@@ -4715,6 +4739,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_ench_fx", "uiiii", ench_fx.len());
     for (row, [e, attr, skill, m]) in &ench_fx {
         tb.u(*row as u64).i(*e as i64).i(*attr as i64).i(*skill as i64).i(*m as i64);
+    }
+    // The constant elemental shields, which burn whoever hits the actor (`constant_shields`).
+    tb.table("actor_shields", "uiiu", shields.len());
+    for (row, (e, m, worn)) in &shields {
+        tb.u(*row as u64).i(i64::from(*e)).i(i64::from(*m)).u(u64::from(*worn));
     }
     // The abilities in each actor's constant effects, and every ability's own sums, for a script's
     // AddSpell / RemoveSpell at run time.
@@ -6016,7 +6045,9 @@ fn lua_run_stop() -> Result<String, String> {
 /* Wraithguard: as bytes (`WGTB`, Static 2026-11-17: JSON only where it is needed): `save` `ssssi`
    (name, sex, race, class, level), `factions` `si`, `globals` `ssd` (name, kind, value),
    `journal` `si`, `inventory` `si` and `bounty` `i` and, from a Morrowind save, `pcflags` `i` (the player's flag word), `equipped`
-   `s` (the ids of what the player has equipped) and `place` `sddddddi` (the cell's name, x y z, the rotation's x y z in radians,
+   `s` (the ids of what the player has equipped), `known_spells` `s` (the spells, powers, abilities and afflictions it has),
+   `charges` `sd` (an item's id and the charge its enchantment has left), `stolen` `sus` (an item, 1 for a faction, the
+   owner it was stolen from) and `place` `sddddddi` (the cell's name, x y z, the rotation's x y z in radians,
    and 1 interior, 0 exterior, -1 when the save does not say). Read by `WgScripts.readSave` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String> {
@@ -6048,6 +6079,25 @@ fn dialogue_state_from_save(path: String) -> Result<tauri::ipc::Response, String
         tb.table("equipped", "s", g.equipped.len());
         for id in &g.equipped {
             tb.s(id);
+        }
+    }
+    // What the player knows, the charge its enchanted things have left, and what it stole from whom (Play).
+    if !g.spells.is_empty() {
+        tb.table("known_spells", "s", g.spells.len());
+        for id in &g.spells {
+            tb.s(id);
+        }
+    }
+    if !g.charges.is_empty() {
+        tb.table("charges", "sd", g.charges.len());
+        for (id, left) in &g.charges {
+            tb.s(id).d(f64::from(*left));
+        }
+    }
+    if !g.stolen.is_empty() {
+        tb.table("stolen", "sus", g.stolen.len());
+        for (id, faction, owner) in &g.stolen {
+            tb.s(id).u(u64::from(*faction)).s(owner);
         }
     }
     if let Some(p) = &g.place {
@@ -6281,6 +6331,19 @@ mod actor_body_tests {
         // The id, its weight, the boots' slot, Heavy Armor (skill 3) rating it.
         assert_eq!((rows[0][0].str(), rows[0][1].num(), rows[0][2].num(), rows[0][3].num()), ("heavy_boots", 30.0, 5.0, 3.0));
         assert_eq!(table(&t, "item_rules").rows[0][0].num(), 30.0);
+    }
+
+    #[test]
+    fn a_worn_piece_says_which_skill_its_weight_class_takes() {
+        let w = equip_world(skills(30, 30, 30, 10), false);
+        let carried = vec![("medium_boots".to_string(), 1), ("bracer".to_string(), 1)];
+        let actors = vec![("ulf".to_string(), "NPC_".to_string(), None, carried.as_slice())];
+        let mut tb = Tables::new();
+        actor_fight_tables(&w, &actors, &[], &mut tb);
+        let t = read(&tb.done()).unwrap();
+        // Slot, best condition, skill: the boots Medium, the left bracer (in its gauntlet's slot) Light.
+        let rows: Vec<(f64, f64)> = table(&t, "actor_armor").rows.iter().map(|r| (r[1].num(), r[4].num())).collect();
+        assert_eq!(rows, vec![(5.0, 2.0), (6.0, 21.0)]);
     }
 
     #[test]
@@ -6823,6 +6886,23 @@ mod actor_body_tests {
         let r = ask(vec![("npc".into(), actor)], [0.0, 0.0, 64.0], [0.0, 500.0, 64.0]);
         assert_eq!(r["hit"].as_bool(), Some(false), "an actor's shape is not a wall: {r}");
         assert_eq!(ask(vec![], [0.0, 0.0, 64.0], [0.0, 500.0, 64.0])["hit"].as_bool(), Some(false), "nothing in the way");
+    }
+
+    #[test]
+    fn a_constant_elemental_shield_is_sent_and_resists_its_element() {
+        let mut w = World::default();
+        w.npc.creature_spells.insert("atronach".into(), vec!["Flame Skin".into(), "flame skin".into(), "firebite".into()]);
+        w.npc.spells.insert("flame skin".into(), viewcore::npc::SpellDef { kind: 1, effects: vec![[4, -1, -1, 0, 0, 0, 20, 20]], ..Default::default() });
+        w.npc.spells.insert("firebite".into(), viewcore::npc::SpellDef { kind: 0, effects: vec![[4, -1, -1, 0, 0, 30, 9, 9]], ..Default::default() });
+        let actors = vec![("atronach".to_string(), "CREA".to_string(), None, &[][..])];
+        let mut tb = Tables::new();
+        actor_body_tables(&w, &actors, &mut tb);
+        let t = read(&tb.done()).unwrap();
+        // The ability once, a spell it can cast not at all; its magnitude in the Resist Fire slot (3).
+        let rows: Vec<Vec<f64>> = table(&t, "actor_shields").rows.iter().map(|r| (0..4).map(|i| r[i].num()).collect()).collect();
+        assert_eq!(rows, vec![vec![0.0, 4.0, 20.0, 0.0]]);
+        let res: Vec<Vec<f64>> = table(&t, "actor_resists").rows.iter().map(|r| (0..4).map(|i| r[i].num()).collect()).collect();
+        assert_eq!(res, vec![vec![0.0, 3.0, 20.0, 0.0]]);
     }
 
     #[test]

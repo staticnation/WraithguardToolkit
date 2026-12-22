@@ -77,19 +77,17 @@ program has the same two references.
 | CELL, exteriors (0x53b2c0) | (no ID) grid X, grid Y, name, cell flag 0x04, cell flag 0x40, map color red, green, blue |
 
 Game settings (0x4fa230) differ: no tag; `index`, `name`, then three columns for text, integer and float values, of
-which only the one matching the setting's first letter (s, i, f) is filled.
+which only the one matching the setting's first letter (s, i, f) is filled (the numbers unquoted: r59 2).
 
 Dialogue is in r49 4.2. 0x44b870 is not a record table: it is a report (training NPCs, then objects with their
 locations).
 
-M: the RACE and CLAS "name" column and the meaning of the two CELL flag bits (read as the DATA flags) are inferred.
+The RACE and CLAS name is FNAM, and the CELL bits are the DATA flags (0x40: has a map color): settled, `r59_text_tables.md` 2.
 Leveled lists, statics, body parts, sounds, globals and scripts have no table writer among those MWSE names.
 
-### 4.3 Import (M: armor 0x4c3900 and race/class/birthsign/region 0x46bc50 read; the others assumed alike)
-Rows are split on tabs, surrounding quotes stripped. Import **changes only records that already exist**, found by
-ID; an unknown ID, a missing tag or ID, or a record of another type is logged and the row skipped. A line without
-CR LF stops with a message. Armor: a name over 32 characters and a type number outside 0..10 are refused with a
-warning; a recognized type name wins over the number.
+### 4.3 Import
+Read in full in `r59_text_tables.md` 3 (dialogue: 4), which corrects what stood here: a name over 32 characters is cut, not
+refused. Import changes only records that already exist, but for dialogue.
 
 ## 5. MWSE's IDA data labels against ours (H)
 
@@ -109,5 +107,4 @@ ArmorTypeToGmstIdTable and three COM argument labels); 240 are import table slot
   other way round).
 
 ## 7. Not read
-The 165 unnamed creations and 183 unapplied IDA function names; the importers other than the two in 4.3; which menu
-item sets "modified only".
+The 165 unnamed creations and 183 unapplied IDA function names; the text tables' importers and menu are in `r59_text_tables.md`.

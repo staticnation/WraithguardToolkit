@@ -190,4 +190,38 @@ module.exports = async (t) => {
   t.ok(A.items.get('sword') === 2 && w.WgScripts.disabled.has('i1'), 'picked up: off the ground');
 
   t.ok(toasts.length === 2 && toasts.every(m => /beast/i.test(m)), 'only the beast race\'s refusals: ' + J(toasts));
+
+  // ---- leveled lists in a container: rolled at its first opening, once, and kept
+  M.D.levi = { one: { flags: 0, chanceNone: 0, list: [['sword', 1], ['claymore', 3], ['arrow', 40]] }, each: { flags: 3, chanceNone: 0, list: [['sword', 1], ['claymore', 3]] },
+    none: { flags: 0, chanceNone: 100, list: [['sword', 1]] }, nest: { flags: 0, chanceNone: 0, list: [['one', 1]] } };
+  A.level = 5;
+  let turn = 0;
+  M.rand = () => [0.5, 0.1, 0.5, 0.9][turn++ % 4];
+  const looted = { items: new Map([['one', 2], ['none', 1], ['nest', -1], ['gold_001', 4]]) };
+  M.rollLists(looted);
+  t.ok(J([...looted.items].sort()) === J([['claymore', 3], ['gold_001', 4]]), 'one roll for the count, the highest up to the level, through a nested list: ' + J([...looted.items]));
+  turn = 0;
+  const stacked = { items: new Map([['each', 6]]) };
+  M.rollLists(stacked);
+  const got = [...stacked.items].sort();
+  M.rollLists(stacked);
+  t.ok(J(got.map(x => x[0])) === '["claymore","sword"]' && got[0][1] + got[1][1] === 6 && J([...stacked.items].sort()) === J(got), 'one each, from all levels, and not rolled again: ' + J(got));
+
+  // ---- the four windows move by their titles and size by their corners, kept on the screen and remembered
+  M.open = true; M._rects = null; M.draw();
+  const win = () => d.querySelector('[data-el="MenuInventory"]');
+  const drag = (target, x0, y0, x1, y1) => {
+    target.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, clientX: x0, clientY: y0 }));
+    w.dispatchEvent(new w.MouseEvent('pointermove', { clientX: x1, clientY: y1 }));
+    w.dispatchEvent(new w.MouseEvent('pointerup', {}));
+  };
+  const W = w.innerWidth, H = w.innerHeight;
+  t.ok(win().style.left === '1%' && win().style.top === '55%', 'the first place');
+  drag(win().querySelector('.mt'), 0, 0, W * 0.1, -H * 0.2);
+  t.ok(win().style.left === '11%' && win().style.top === '35%', 'moved by the title: ' + [win().style.left, win().style.top]);
+  drag(win().querySelector('.wg-grip'), 0, 0, -W, H);
+  t.ok(win().style.width === '16%' && win().style.height === '65%', 'sized by the corner, no smaller than the least and no further than the edge: ' + [win().style.width, win().style.height]);
+  M.draw(); M._rects = null; M.draw();
+  t.ok(win().style.left === '11%' && win().style.width === '16%', 'kept over a redraw and remembered');
+  w.localStorage.removeItem('wgPlayWindows'); M._rects = null;
 };

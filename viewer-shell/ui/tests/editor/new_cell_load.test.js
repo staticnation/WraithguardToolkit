@@ -22,7 +22,7 @@ module.exports = async (t) => {
     ] : {},
   });
   const w = p.w;
-  w.GameData = { pluginLtexIx: [] }; w.worldToken = () => 1;
+  w.GameData = {}; w.worldToken = () => 1;
   await w.WgEditor.refreshPending();
 
   const room = await w.CellData.loadCell({ kind: 'int', name: 'New room' });

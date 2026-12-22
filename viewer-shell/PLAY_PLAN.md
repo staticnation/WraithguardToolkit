@@ -279,9 +279,10 @@ glue. Numbers in parentheses are read from the notes.
 - Done (2026-12-21): a Morrowind save's cell and position (the player's `REFR` `DATA`, the cell's name from `GAME`, an
   exterior placed by the grid under the position), skills, attributes and fatigue (`REFR` `CHRD`, `ACDT`), what the player
   carries and has equipped (`NPCC` `PlayerSaveGame`: `NPCO`, `WIDX`), on the start form's From a save
-  (`toolscore::save_ess`; the fork's `SAVES.md` has the layouts).
+  (`toolscore::save_ess`; the fork's `SAVES.md` has the layouts), and since then the spells, powers and abilities the
+  player knows (the changed `player` record's `NPCS`), the charges of enchanted items and what was stolen from whom.
 - Missing: the changed references (a save holds the changed state of each cell: moved, deleted, owner, inventory, dead
-  actors), the player's spells, active effects, the factions and ranks (partly there), the time and weather, and an
+  actors), active effects, the factions and ranks (partly there), the time and weather, and an
   OpenMW save's place and equipped slots. Writing is out of scope (2, "Out of scope").
 - Research: `q1_save.md` first; which record types a save carries for a cell's changes (the notes' r44 2.x
   reference loader "also reads savegame subrecords").
@@ -335,6 +336,9 @@ Deliverables:
 - The player actor: one object in `S.actors` ('player') with inventory, equipment, stats and effects, so combat, magic
   and scripts address it as they address an NPC. Move `WgWalk`'s stats under it.
 - Controls: the game's key map and mouse look; pointer lock; Esc opens a pause card.
+  In (2026-12-22): the mouse looks with no button held (`freeLook`; the shell hides and re-centers the pointer, the
+  browser's lock only where there is no shell); Esc lets the pointer go instead of a pause card. Left: the game's
+  sensitivity and inverted mouse settings.
 - Collision and gravity as now, plus the slope and step rules (after the Ghidra pass).
 - Doors: activate a door, swing or teleport, fade, new cell loaded (interiors first, then exterior border streaming).
 - HUD: health, magicka and fatigue bars, crosshair and a message line (the app's own style, A in 2.6). Since done in the
@@ -539,6 +543,8 @@ user's memory only. Say this in the Play start card.
 object, input handlers, UI and the settings. Many mods assume OpenMW's own engine rules. Options: off in Play at first
 (Play is "vanilla rules plus scripts"); on with a per-mod checkbox; or on only for `onFrame` / `onUpdate` and no UI.
 Open question: which mods Static wants to see run first (a combat mod, a UI mod, a magic mod).
+
+Static chose the per-mod checkbox. What a mod asks for, what is in and what is left: `PLAY_LUA.md`.
 
 ### 5.4 Performance
 

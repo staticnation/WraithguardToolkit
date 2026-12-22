@@ -142,6 +142,20 @@ module.exports = async (t) => {
   const M = T.who.A;
   M.items = new w.Map([['dart', 3], ['list', 1]]);
   P.items.set('cup', 2); P.items.set('shoe', 1); P.items.set('gold_001', 100);
+  // What the merchant owns in the cell is on the pane too: its container's contents and its loose things.
+  const menus = w.WgMenus, D0 = menus.D;
+  menus.D = { items: { ring: { t: 'CLOT', w: 1 }, air: { t: 'MISC', w: 0 } } };
+  const who = T.who.id, chest = { items: new w.Map([['ring', 2], ['gold_001', 9]]) }, actorOf = S.actorOf;
+  w.listCellRefs = async () => ({ rows: [['chest', 'box', 'CONT', [0, 0, 0], '', who, false], ['r1', 'ring', 'CLOT', [0, 0, 0], '', who.toUpperCase(), false],
+    ['r2', 'air', 'MISC', [0, 0, 0], '', who, false], ['r3', 'ring', 'CLOT', [0, 0, 0], '', 'someone else', false]] });
+  S.actorOf = (x, make) => x.key === 'chest' ? chest : actorOf.call(S, x, make);
+  const shelves = await V.shelves(T.who);
+  t.ok(shelves.length === 2 && shelves[0].C === chest && shelves[1].key === 'r1', 'the chest and the loose ring: ' + shelves.length);
+  V.sources = shelves;
+  t.ok(V.shelf().get('ring') === 3 && !V.shelf().has('gold_001'), 'three rings, no gold: ' + J([...V.shelf()]));
+  V.unstock('ring', 3);
+  t.ok(!chest.items.has('ring') && S.disabled.has('r1') && !V.shelf().has('ring'), 'bought off the chest and the floor');
+  S.disabled.delete('r1'); if (S.deleted) S.deleted.delete('r1'); delete w.listCellRefs; S.actorOf = actorOf; menus.D = D0; V.sources = [];
   t.ok(await V.show('Barter') === true && d.querySelector('#wgSvc [data-bi="club"]'), 'the window opens with the stock');
   const m = V.merchant();
   t.ok(m.stock.get('club') === 1 && !m.stock.has('list') && m.stock.get('dart') === 3 && m.gold === 100, 'the leveled list picked for the level: ' + J([...m.stock]));
@@ -216,6 +230,14 @@ module.exports = async (t) => {
   t.ok(V.followers() === 1 && V.fare(1).charge === f.charge, 'one follower costs what none does');
   S.actors.set('pal2', { key: 'pal2', t: { key: 'pal2' }, ai: { kind: 'follow', who: { player: true } } });
   t.ok(V.fare(1).charge === 2 * f.charge, 'two double it');
+  // A travel hour restores every living actor; a training hour the player alone.
+  const hurt = { key: 'hurt', max: [50, 40, 100], hp: 10, mp: 5, fp: 0, attr: [40, 40, 40, 40, 40, 50] };
+  S.actors.set('hurt', hurt);
+  V.passHours(1);
+  t.ok(hurt.hp === 10 && hurt.mp === 5, 'training leaves others as they are');
+  V.passHours(1, true);
+  t.ok(hurt.hp === 15 && hurt.mp > 5 && hurt.fp === 100, 'travel restores them: ' + J([hurt.hp, hurt.mp, hurt.fp]));
+  S.actors.delete('hurt');
   // The followers are taken along: placed at the destination, their state with them.
   const pals = V.followerList(), placed0 = S.placed.length;
   S.inst.set('pal2', { key: 'pal2', id: 'pal2', locals: new w.Map([['stayoutside', { kind: 'short', v: 1 }]]) });

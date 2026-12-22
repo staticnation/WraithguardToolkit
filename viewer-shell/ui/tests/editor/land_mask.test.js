@@ -16,6 +16,7 @@ module.exports = async (t) => {
   const { w, d } = p;
   w.eval(`var BrushSize={pos:()=>50, radius:()=>1200}; var DEFAULT_LTEX='_land_default'; var DEFAULT_LAND_HEIGHT=-2048; var GameData={};`);
   w.eval(require('./harness').source('src/72_wg_landbrush.js'));
+  w.eval(require('./harness').source('src/06_wg_landblend.js').replace(/^const WgLandBlend=/m, 'var WgLandBlend='));
   w.eval(require('./harness').source('src/67_wg_land.js'));
   const L = w.WgLand;
   w.WgEditor.ask = async () => ({});
@@ -48,33 +49,36 @@ module.exports = async (t) => {
   t.ok(Math.abs(h(32, 32) - full / 2) < 1e-3, 'the vertex on the line takes half (' + h(32, 32) + ' of ' + full + ')');
   t.ok(h(32, 30) > 0 && h(33, 30) === 0, 'along the line: on it some, past it none');
 
-  // As drawn: the road fades into the grass between the two texture cells' centres (vertex
-  // columns 30 and 34, the road's last column of cells and the grass's first), not at the line.
-  fresh(); L.b.maskEdge = 'drawn';
-  stroke();
-  t.ok(h(30, 32) === full && h(34, 32) === 0, 'as drawn: whole at the road cell\'s centre, none at the grass cell\'s (' + h(30, 32) + ', ' + h(34, 32) + ')');
-  t.ok(Math.abs(h(31, 32) - full * 0.75) < 1e-3 && Math.abs(h(32, 32) - full / 2) < 1e-3 && Math.abs(h(33, 32) - full / 4) < 1e-3,
-    'and in quarters between (' + [h(31, 32), h(32, 32), h(33, 32)].join(', ') + ')');
+  // As drawn: the road fades over the grass cell beside it, from whole on the line (vertex column
+  // 32) to none two vertices in, as Morrowind.exe draws it (half is 127 of 255) and OpenMW does.
+  const opts = w.App.R.opts || (w.App.R.opts = {});
+  for (const [style, half] of [['morrowind', 127 / 255], ['openmw', 0.5]]) {
+    opts.landBlend = style;
+    fresh(); L.b.maskEdge = 'drawn';
+    stroke();
+    t.ok(h(30, 32) === full && h(32, 32) === full && h(34, 32) === 0, style + ', as drawn: whole on the line, none past the fade (' + [h(30, 32), h(32, 32), h(34, 32)].join(', ') + ')');
+    t.ok(Math.abs(h(33, 32) - full * half) < 1e-3, style + ': half between (' + h(33, 32) + ')');
+  }
   L.b.maskEdge = 'cell';
 
-  // As drawn where three textures meet: the renderer lays each texture over the ones below it,
-  // the most painted the opaque base (engine order). Grass is the base; road has three texture
-  // cells and rock two, so rock is drawn over road. Halfway between the centers of road (4,4)
-  // and rock (5,4): rock shows half, road half of what rock leaves, grass the rest.
+  // As drawn where three textures meet, halfway into the rock's northwest corner: road to its
+  // west, grass to its north and northwest. Morrowind.exe takes the north one alone; OpenMW mixes all.
   {
     const three = []; for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) three.push('grass');
     for (const [i, j] of [[4, 4], [4, 3], [3, 3]]) three[j * TS + i] = 'road';
     for (const [i, j] of [[5, 4], [6, 3]]) three[j * TS + i] = 'rock';
     const c3 = Object.assign(cell(), { _landIds: three });
     const cells = new w.Map([['0,0', c3]]);
-    const at = (ids) => L.drawnShare(cells, 20, 18, ids);
-    t.ok(Math.abs(at(['rock']) - 0.5) < 1e-6 && Math.abs(at(['road']) - 0.25) < 1e-6 && Math.abs(at(['grass']) - 0.25) < 1e-6,
-      'three meet: rock 0.5, road 0.25 under it, grass 0.25 (' + [at(['rock']), at(['road']), at(['grass'])].join(', ') + ')');
-    t.ok(Math.abs(at(['road', 'rock']) - 0.75) < 1e-6, 'two named: what they show together (' + at(['road', 'rock']) + ')');
+    const at = (ids) => L.drawnShare(cells, 21, 19, ids);
+    const is = (want, say) => t.ok(['rock', 'road', 'grass'].every((id, k) => Math.abs(at([id]) - want[k]) < 1e-6), say + ' (' + ['rock', 'road', 'grass'].map(id => at([id])).join(', ') + ')');
+    opts.landBlend = 'morrowind'; is([128 / 255, 0, 127 / 255], 'three meet, Morrowind: rock and grass by halves, no road');
+    opts.landBlend = 'openmw'; is([0.25, 0.25, 0.5], 'three meet, OpenMW: a quarter each, grass twice');
+    t.ok(Math.abs(at(['road', 'rock']) - 0.5) < 1e-6, 'two named: what they show together (' + at(['road', 'rock']) + ')');
+    opts.landBlend = 'morrowind';
     // A texture painted there: the layers kept on the cell are made again.
     L.texture = 'rock';
     L.dabTexture(cells, 4.5 * 512, 4.5 * 512, new w.Set());
-    t.ok(at(['rock']) === 1, 'painted over with rock, the vertex is all rock (' + at(['rock']) + ')');
+    t.ok(L.drawnShare(cells, 20, 18, ['rock']) === 1, 'the west painted with rock too, the line between is all rock');
   }
 
   fresh(); L.b.mask = 'not';

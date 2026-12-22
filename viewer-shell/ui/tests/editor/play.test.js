@@ -95,7 +95,8 @@ module.exports = async (t) => {
   w.WgScripts = { weapons: new Map([['iron dagger', { kind: 1 }], ['iron arrow', { kind: 12 }]]), actor: null,
     actorOf(t, make) { if (!this.actor && make) this.actor = { items: new Map([['old', 1]]), fight: {} }; return this.actor; } };
   w.WgScripts.wear = function (A, ids) { A.equipped = new Set(ids); A.fight.gear = { weapon: ids[0] }; return A; };
-  const PA = P.carry({ inventory: [['Gold_001', 27], ['iron dagger', 1]], equipped: ['iron dagger'] });
+  const PA = P.carry({ inventory: [['Gold_001', 27], ['iron dagger', 1]], equipped: ['iron dagger'], spells: ['Fireball', 'troll strength'], charges: [['Iron Dagger', 12.5]] });
+  t.ok(J([...PA.spells]) === J(['fireball', 'troll strength']) && PA._charge.get('iron dagger') === 12.5, 'the save\'s spells and charges on the player');
   t.ok(J([...PA.items]) === J([["gold_001", 27], ["iron dagger", 1]]) && PA.equipped.has("iron dagger") && PA.fight.gear.weapon === 'iron dagger', 'the save\'s things on the player');
   delete w.WgScripts;
 

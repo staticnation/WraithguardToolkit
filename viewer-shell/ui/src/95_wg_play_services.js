@@ -271,6 +271,52 @@ const WgPlaySvc={
     if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
     return m;
   },
+  /** What the merchant owns in the player's cell and sells too (`addMerchantItems` 0x6337c0): the contents of each
+   *  container that is its own, and its own loose things that weigh something (no light that cannot be carried, not the
+   *  werewolf robe). A faction's are not the merchant's. */
+  async shelves(who){
+    const S=typeof WgScripts==='object'? WgScripts : null, M=typeof WgMenus==='object'? WgMenus : null;
+    if(!S || !S.cellOf || !M || typeof listCellRefs!=='function') return [];
+    const inside=S.cellOf({player:true}), at=S.posOf({player:true});
+    const list=await listCellRefs(inside || Math.floor(at[0]/8192)+','+Math.floor(at[1]/8192));
+    await M.load();
+    const owner=String(who.id).toLowerCase(), out=[];
+    for(const r of list.rows){
+      const key=r[0], id=String(r[1]).toLowerCase();
+      if(String(r[5]||'').toLowerCase()!==owner || (S.disabled && S.disabled.has(key)) || (S.deleted && S.deleted.has(key))) continue;
+      if(r[2]==='CONT'){
+        const inst=S.inst && S.inst.get(key), C=(inst && S.actorOf(inst, true)) || S.actorOf({key, id}, true);
+        if(C){ M.rollLists(C); out.push({C}); }
+      }else{
+        const [item, n]=M.stack(id), rec=M.rec('items', item);
+        if(rec && item!=='werewolfrobe' && !(rec.t==='LIGH' && !rec.carry) && rec.w>0) out.push({key, id:item, n});
+      }
+    }
+    return out;
+  },
+  /** The merchant's pane: its own stock and what it owns around it. */
+  shelf(){
+    const out=new Map(this.merchant().stock), add=(id, n)=>{ if(n && id!=='gold_001') out.set(id, (out.get(id)||0)+Math.abs(n)); };
+    for(const s of this.sources||[]){ if(s.C) for(const [id, n] of s.C.items) add(id, n); else add(s.id, s.n); }
+    return out;
+  },
+  /** Takes `n` of `id` off the pane: the merchant's own first, then its containers', then what lies about. A container's
+   *  restocking entry (a negative count) stays. */
+  unstock(id, n){
+    const stock=this.merchant().stock, S=typeof WgScripts==='object'? WgScripts : null;
+    const cut=(map, have)=>{ const t=Math.min(n, have); n-=t; if(have>t) map.set(id, have-t); else map.delete(id); };
+    if(stock.get(id)>0) cut(stock, stock.get(id));
+    for(const s of this.sources||[]){
+      if(!(n>0)) break;
+      if(s.C){
+        const have=s.C.items.get(id)||0;
+        if(have>0) cut(s.C.items, have); else n-=Math.min(n, -have);
+      }else if(s.id===id && s.n>0){
+        const t=Math.min(n, s.n); n-=t; s.n-=t;
+        if(!s.n && S){ S.disabled.add(s.key); if(S.deleted) S.deleted.add(s.key); S._dirtyScene=true; }
+      }
+    }
+  },
   /** Picks, probes and repair tools: worn by their uses. */
   isTool(x){ return !!x && (x.tag==='LOCK' || x.tag==='PROB' || x.tag==='REPA'); },
   /** One item's worth on a tile (0x5a46e0): the player's worn weapon or armor by its condition over its best, a worn tool
@@ -301,7 +347,7 @@ const WgPlaySvc={
   },
   /** Moves `n` of an item onto (or, negative, off) the table: side 'buy' (the merchant's) or 'sell' (the player's). */
   pick(side, id, n){
-    const have=side==='buy'? this.merchant().stock : (WgTalk.player()||{}).items;
+    const have=side==='buy'? this.shelf() : (WgTalk.player()||{}).items;
     if(side==='sell' && n>0 && !this.canTrade(id, this.info(id), this.data.speaker.serviceFlags||[])){
       this.note=this.word('sBarterDialog4', 'I don\'t trade in that sort of thing.'); this.draw(); return false;
     }
@@ -338,7 +384,7 @@ const WgPlaySvc={
     if(!ok){ this.note=this.word('sBarterFailure', 'The offer is refused.'); this.draw(); if(T.open) T.draw(); return false; }
     const mine=P.items||(P.items=new Map());
     const move=(from, to, id, n)=>{ const left=(from.get(id)||0)-n; if(left>0) from.set(id, left); else from.delete(id); to.set(id, (to.get(id)||0)+n); };
-    for(const [id, n] of this.deal.buy) move(m.stock, mine, id, n);
+    for(const [id, n] of this.deal.buy){ this.unstock(id, n); mine.set(id, (mine.get(id)||0)+n); }
     for(const [id, n] of this.deal.sell){
       move(mine, m.stock, id, n);
       if(mine.has(id)) continue;
@@ -371,7 +417,7 @@ const WgPlaySvc={
     }
     const asked=this.total(), offer=this.offer==null? asked : this.offer;
     body.appendChild(wgEl('div', {class:'cols'},
-      column(this.who.name||this.who.id, 'buy', m.stock, id=>this.canTrade(id, this.info(id), flags)),
+      column(this.who.name||this.who.id, 'buy', this.shelf(), id=>this.canTrade(id, this.info(id), flags)),
       column((WgTalk.player()||{}).name||'You', 'sell', mine, id=>id!=='gold_001' && !!this.info(id))));
     body.appendChild(wgEl('div', {class:'deal'}, table));
     body.appendChild(wgEl('div', {class:'of'},
@@ -392,13 +438,15 @@ const WgPlaySvc={
   /* ---- time (`game_restOneHour` 0x6350b0; r52_rest_level.md 3) --------------------------------- */
 
   /** `n` hours of waiting: the clock an hour at a time and the player's fatigue back, by rest's own rules
-   *  (95_wg_play_rest.js); travel's hours also give health and magicka, as sleep does. */
+   *  (95_wg_play_rest.js). Travel's hours (`asleep`) also give health and magicka, as sleep does, and to every living
+   *  actor, not the player alone: the game's loop goes over all its mobile actors (0x6195f0). */
   passHours(n, asleep){
     const R=typeof WgPlayRest==='object'? WgPlayRest : null, S=typeof WgScripts==='object'? WgScripts : null; if(!R || !S || !S.state) return;
     const P=WgTalk.player();
     for(let i=0; i<n; i++){
       R.clockHour();
       if(P) R.recover(P, !!asleep);
+      if(asleep && S.actors) for(const B of S.actors.values()) if(B!==P && !B.dead && B.max) R.recover(B, true);
     }
   },
 
@@ -699,6 +747,12 @@ const WgPlaySvc={
       if(id!=='Persuasion' && await this.refused(who)) return false;
       this.who=who;
       this.data=await this.load(who);
+      this.sources=[];
+      if(id==='Barter'){
+        try{ this.sources=await this.shelves(who); }catch(e){ T.log.push({error:String(e && e.message || e)}); }
+        const around=this.sources.flatMap(s=>s.C? [...s.C.items.keys()] : [s.id]);
+        if(around.length) this.data=await this.load(who, around);
+      }
       this.kind=this.KINDS[id]; this.title=id; this.open=true;
       if(typeof this['prepare'+id]==='function') this['prepare'+id]();
       this.draw();

@@ -1285,7 +1285,7 @@ const WgScripts={
         armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[],
         // Its resistances by slot from abilities (always) and worn constant enchantments (on from load, off after a
         // fight: r52_followups.md 1), r40_combat.md 1.
-        resist:(def && def.resist)||null, resistEn:(def && def.resistEn)||null, enchFx:(def && def.enchFx)||null},
+        resist:(def && def.resist)||null, resistEn:(def && def.resistEn)||null, enchFx:(def && def.enchFx)||null, shields:(def && def.shields)||null},
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
       // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
       // at a middling Speed.
@@ -3038,6 +3038,9 @@ const WgScripts={
             // The player's flag word of a Morrowind save, when the engine sends one (an OpenMW save has none: `pcflags`, one row of one int, sent from an `.ess`'s `PCDT`).
             pcFlags:tb.pcflags && tb.pcflags[0]? tb.pcflags[0][0]|0 : null,
             equipped:(tb.equipped||[]).map(r=>String(r[0])),
+            // A Morrowind save's: the spells known, the charge its enchanted things have left, what was stolen from whom.
+            spells:(tb.known_spells||[]).map(r=>String(r[0])), charges:(tb.charges||[]).map(([id, n])=>[String(id), +n||0]),
+            stolen:(tb.stolen||[]).map(([id, faction, owner])=>[String(id), !!+faction, String(owner)]),
             place:tb.place && tb.place[0]? (([cell, x, y, z, rx, ry, rz, inn])=>({cell:String(cell||''), pos:[+x||0, +y||0, +z||0], rot:[+rx||0, +ry||0, +rz||0],
               interior:inn==null || inn<0? null : !!inn}))(tb.place[0]) : null};
   },
@@ -3073,6 +3076,8 @@ const WgScripts={
     }
     // Its worn constant enchantments' other effects, on from load and off after a fight (92_wg_combat.js `enchApply`): [effect,
     // attribute, skill, magnitude].
+    // Its constant elemental shields: [effect 4-6, magnitude, whether a worn enchantment gives it] (92_wg_combat.js `shieldBurn`).
+    for(const [row, e, m, worn] of tb.actor_shields||[]) if(rows[row]) (rows[row].shields=rows[row].shields||[]).push([e, m, !!worn]);
     for(const [row, e, attr, skill, m] of tb.actor_ench_fx||[]) if(rows[row]) (rows[row].enchFx=rows[row].enchFx||[]).push([e, attr, skill, m]);
     // The level (NPDT; an auto-calculated NPC's too) and the spells in force from the start: an NPC's own and its race's
     // abilities, blights, diseases and curses, a creature's own (SPEL types 1-4: r40_combat.md 1.2). Every spell's
@@ -3108,8 +3113,8 @@ const WgScripts={
     for(const [row, weapon, ar, shield, ammo, count] of tb.actor_gear||[]) if(rows[row]) rows[row].gear={weapon:String(weapon||''), ar:+ar||0, shield:!!shield, ammo:String(ammo||''), ammoCount:count|0};
     const weapons={};
     for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]};
-    // Each worn armor piece {slot, rating at full condition, health}; what each casts; the spells and their effects.
-    for(const [row, slot, rating, health] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push({slot, rating:+rating||0, health:health|0});
+    // Each worn armor piece {slot, rating at full condition, health, skill its weight class is rated by}; what each casts; the spells and their effects.
+    for(const [row, slot, rating, health, skill] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push(Object.assign({slot, rating:+rating||0, health:health|0}, skill==null? {} : {skill:skill|0}));
     for(const [row, k] of tb.actor_spells||[]) if(rows[row]) (rows[row].spells=rows[row].spells||[]).push(k);
     const spellDefs={}, mgefInfo={};
     for(const [k, kind, cost, flags] of tb.spells||[]) spellDefs[k]={kind, cost, flags, effects:[]};

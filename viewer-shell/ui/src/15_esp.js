@@ -24,9 +24,6 @@ const GameData={
   // A region is reachable by its NAME (id) and by its FNAM (display name); which of
   // the two the generator matches is not documented, so both are treated as valid.
   scopeIx:new Map(),
-  pluginLtexIx:[],     // per plugin: Map(INTV -> LTEX id). Indices are PLUGIN-LOCAL in
-                       // Morrowind, so a VTEX value only means anything alongside the
-                       // plugin index of the LAND record that used it.
   pluginMasters:[],    // per plugin: the MAST names from its TES3 header, in order
   masterIx:[],         // per plugin: [load-order index of master 1, of master 2, ...]
   _found:[],           // plugin filenames actually opened, in load order. Index into
@@ -64,7 +61,7 @@ const GameData={
 
   clear(){ this.ltex.clear(); this.regn.clear(); this.cells.clear();
            this.scopeIx.clear();
-           this.pluginLtexIx=[]; this.pluginMasters=[]; this.masterIx=[]; this._found=[];
+           this.pluginMasters=[]; this.masterIx=[]; this._found=[];
            this.grid.clear(); this.interiors=[]; this.usage.clear();
            this.landScanned=false; this.landCells=0; this.landUnresolved=0;
            this.plugins=[]; this.missing=[]; this.scanned=false; this.orderSource=''; },
@@ -176,23 +173,6 @@ const GameData={
     for(const r of this.scopeIx.values()) (r.kind==='region'?rs:cs).push(r.canon);
     const uniq=a=>Array.from(new Set(a)).sort((x,y)=>x.localeCompare(y));
     return {regions:uniq(rs), cells:uniq(cs)};
-  },
-
-  /** resolve a VTEX value against the plugin that wrote it (indices are plugin-local) */
-  _ltexForVtex(v,pluginIdx){
-    // 0 is not "unpainted, draw nothing" — it is the engine's own land texture, and
-    // large stretches of vanilla landscape use it (the bed of the Odai in Balmora is
-    // one). It has no LTEX record, so it gets a reserved id instead.
-    if(!v) return DEFAULT_LTEX;
-    const ix=v-1;
-    const own=this.pluginLtexIx[pluginIdx];
-    if(own && own.has(ix)) return own.get(ix);
-    // the plugin edited land without shipping its own LTEX: fall back down the order
-    for(let i=pluginIdx-1;i>=0;i--){
-      const m=this.pluginLtexIx[i];
-      if(m && m.has(ix)) return m.get(ix);
-    }
-    return null;
   },
 
 };

@@ -29,7 +29,7 @@
 
 const WgCombat={
   /** The unpatched exe's own values (editcore/data/gmst_names.txt); the load order's replace them (`g`). */
-  GS:{fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1,
+  GS:{fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fElementalShieldMult:0.1,
       fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25,
       iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1,
       fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1,
@@ -252,6 +252,22 @@ const WgCombat={
     const g=lib && lib.knockdown;
     return g && +g[0]>0? +g[0] : this.KNOCKED;
   },
+  /** The follow-through by the swing's strength: a stretch of its own in the clip, which the game jumps to at the Hit key
+   *  (0x5415f0, SwingHit: under 0.33 Small, under 0.66 Medium, else Large). `T.fol` is its [start, stop]; `T.stop` the
+   *  time the swing ends as if it went on from the Hit. `k(name)` reads a key of the attack. */
+  follow(T, s, k){
+    if(k) T.follows={small:[k('small follow start'), k('small follow stop')], medium:[k('medium follow start'), k('medium follow stop')], large:[k('large follow start'), k('large follow stop')]};
+    const f=T.follows && T.follows[s<0.33? 'small' : s<0.66? 'medium' : 'large'];
+    if(f && f[0]!=null && f[1]>=f[0]){ T.fol=f; T.stop=T.hit+(f[1]-f[0]); }
+    return T;
+  },
+  /** Where in the clip the blow comes down from, let go at `at` (a clip time, 0x5415f0): full wound, from Max Attack; let
+   *  go sooner, as much nearer Min Hit as it was short of Max Attack. */
+  letGo(T, at){
+    if(!T.keyed || !(T.max>T.minAttack)) return T.keyed? T.max : T.minHit;
+    const short=Math.max(0, Math.min(1, (T.max-at)/(T.max-T.minAttack)));
+    return T.max+Math.max(0, T.minHit-T.max)*short;
+  },
   /** The swing's times from its group's text keys (`WgAnimPool.keys`), or a plain stand-in when the actor has none. */
   times(S, A, sw){
     const st=this.stance(A), group=sw.group || st.group, model=this.model(A);
@@ -265,9 +281,8 @@ const WgCombat={
     }
     if(K && start!=null){
       const max=k(t+' max attack') ?? start, minHit=k(t+' min hit') ?? max, hit=k(t+' hit') ?? minHit;
-      const fol=sw.s<0.33? 'small' : sw.s<0.66? 'medium' : 'large';
-      const stop=k(t+' '+fol+' follow stop') ?? k(t+' stop') ?? k('stop') ?? hit+0.3;
-      return {group, start, max, minHit, hit, stop, keyed:true};
+      const T={group, start, minAttack:k(t+' min attack') ?? start, max, minHit, hit, stop:k(t+' stop') ?? k('stop') ?? hit+0.3, keyed:true};
+      return this.follow(T, sw.s, n=>k(t+' '+n));
     }
     return {group, start:0, max:0.35, minHit:0.35, hit:0.55, stop:0.9, keyed:false};
   },
@@ -314,12 +329,14 @@ const WgCombat={
     sw.t+=dt;
     if(sw.phase==='wind' && sw.t>=sw.hold && sw.shot){ sw.phase='swing'; sw.t=0; this.swish(S, A, sw); this.anim(S, A); }
     if(sw.phase==='wind' && sw.t>=sw.hold){
+      sw.from=this.letGo(T, T.start+sw.t*(sw.rate||1));
       sw.phase='swing'; sw.t=0; this.swish(S, A, sw);
       // The release: still in reach and in front, the hit roll; then the block.
       const front=this.inFront(S, A, foe);
       sw.lands=inReach && front && !fa.dead && this.r100()<this.hitChance(A, fa);
       sw.inReach=inReach;
       sw.blocked=false;
+      if(sw.lands) this.shieldBurn(S, A, fa);
       if(sw.lands && fa.fight && fa.fight.gear && fa.fight.gear.shield && this.inFront(S, fa, A.t)){
         sw.blocked=this.r100()<this.blockChance(A, fa, sw.s, !fa._moved);
         if(sw.blocked) sw.lands=false;
@@ -327,16 +344,40 @@ const WgCombat={
       this.anim(S, A);
     }
     const r=sw.rate||1;
-    if(sw.phase==='swing' && !sw.resolved && sw.t>=Math.max(0, T.hit-T.minHit)/r){
+    const from=sw.from ?? T.minHit;
+    if(sw.phase==='swing' && !sw.resolved && sw.t>=Math.max(0, T.hit-from)/r){
       sw.resolved=true;
       this.resolve(S, A, fa, sw);
     }
-    if(sw.phase==='swing' && sw.t>=Math.max(0.05, (T.stop-T.minHit)/r)){ A._cb.swing=null; this.anim(S, A); }
+    if(sw.phase==='swing' && sw.t>=Math.max(0.05, (T.stop-from)/r)){ A._cb.swing=null; this.anim(S, A); }
     return true;
   },
   inFront(S, A, foe){
     const p=S.posOf(A.t), q=S.posOf(foe), yaw=S.rotOf(A.t)[2]||0;
     return Math.sin(yaw)*(q[0]-p[0])+Math.cos(yaw)*(q[1]-p[1])>0;
+  },
+  /** The elemental shields of the one hit burn the attacker, on every hit roll that succeeds, an arrow's too and before any
+   *  block (0x555620-0x55578e, cs-ghidra/r60_enchanted_items.md 5): each Fire, Lightning or Frost Shield running on it does
+   *  fElementalShieldMult x its magnitude, less the attacker's resistance to that element plus what it saves: the share of
+   *  its fatigue left x 1.25 x (Destruction + 0.2 Willpower + 0.1 Luck), less rand's 0 to 100, never under 0; at most
+   *  100. The difficulty counts for the player burned, not for one the player's shield burns. */
+  shieldBurn(S, A, D){
+    if(!A || !D || A.dead) return;
+    const f=D.fight, on=(D.dots||[]).filter(x=>x.e>=4 && x.e<=6 && x.left>0).map(x=>[x.e, x.mag])
+      .concat(((f && f.shields)||[]).filter(x=>!x[2] || D._enchOn));
+    for(const [e, m] of on){
+      if(!(m>0) || A.dead) continue;
+      const full=(A.max && +A.max[2])||0, tired=full>0? Math.max(0, +A.fp||0)/full : 1, sk=A.fight && A.fight.skills;
+      const save=tired*1.25*((sk? +sk[10]||0 : this.skill(A))+0.2*this.attr(A, 2)+0.1*this.attr(A, 7));
+      const roll=Math.min(32767, Math.floor(this.rng()*32768))*100/32767;
+      const keep=Math.min(100, this.resist(A, e===4? 3 : e===5? 5 : 4)+Math.max(0, save-roll));
+      let d=(1-keep*0.01)*this.g('fElementalShieldMult')*m;
+      if(A.key==='player') d=this.scaled(D, A, d);
+      if(!(d>0.001)) continue;
+      S.say(A.id||'?', 'do', (D.id||'?')+'\'s '+['fire', 'lightning', 'frost'][e-4]+' shield burns '+(A.id||'?')+': '+Math.round(d*10)/10);
+      this.noise(S, A, 'Health Damage');
+      S.hurt(A, Math.round(d*10)/10, null, null);
+    }
   },
   /** The Hit key: the fatigue it cost, then what lands. */
   resolve(S, A, D, sw){
@@ -356,8 +397,8 @@ const WgCombat={
       const w=this.weapon(A), cap=this.capacity(D);
       D.fp=Math.max(0, (+D.fp||0)-(this.g('fFatigueBlockBase')+this.g('fFatigueBlockMult')*(cap>0? this.burden(D)/cap : 0)+this.g('fWeaponFatigueBlockMult')*(w? +w.weight||0 : 0)));
       S.say(who, 'do', on+' blocks '+who+'\'s '+sw.type);
-      const def=sh && D._defs && D._defs.get(sh.id), cls=(sh && sh.skill) ?? (def && def.skill);
-      this.noise(S, D, (cls===3? 'Heavy' : cls===2? 'Medium' : 'Light')+' Armor Hit');
+      // The shield's own sound, from where the striker stands (0x5575e3 takes the striker's reference).
+      this.noise(S, A, this.armorSound(D, sh));
       this.react(S, D, 'Shield');
       this.practice(D, 0);
       return;
@@ -369,7 +410,7 @@ const WgCombat={
     const x=this.damage(A, D, sw, sw.s);
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
-    if(x.absorbed>0 || (D.key==='player' && x.health>0)) this.armorWear(S, D, Math.trunc(x.absorbed||0));
+    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, Math.trunc(x.absorbed||0));
     if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     // A fist's blow on the fatigue bar sounds one of two ways (`applyFatigueDamage` 0x5581b0); health lost, its own
     // (`applyHealthDamage` 0x557cf0).
@@ -417,10 +458,12 @@ const WgCombat={
     if(upper){ label='fight:'+lower+'|'+upper.group+'@'+upper.at; }
     else if(sw && sw.T.keyed){
       const T=sw.T, wind=sw.phase==='wind';
-      if(!sw._at || sw._phaseAt!==sw.phase){ sw._at=now; sw._phaseAt=sw.phase; }
+      const part=sw.phase+(!wind && !sw.shot && sw.resolved && T.fol? '+' : '');   // the follow-through is its own stretch
+      if(!sw._at || sw._phaseAt!==part){ sw._at=now; sw._phaseAt=part; }
       const sr=sw.rate||1;   // the weapon rate (`swingStart`)
-      upper=wind? {group:T.group, at:sw._at, speed:sr, from:T.start, to:T.max, hold:true} : {group:T.group, at:sw._at, speed:sr, from:T.minHit, to:T.stop, hold:true};
-      label='fight:'+lower+'|'+T.group+':'+sw.phase+'@'+sw._at;
+      upper=wind? {group:T.group, at:sw._at, speed:sr, from:T.start, to:T.max, hold:true} : part.endsWith('+')? {group:T.group, at:sw._at, speed:sr, from:T.fol[0], to:T.fol[1], hold:true}
+        : {group:T.group, at:sw._at, speed:sr, from:sw.from ?? T.minHit, to:T.fol? T.hit : T.stop, hold:true};
+      label='fight:'+lower+'|'+T.group+':'+part+'@'+sw._at;
     }else label='fight:'+lower;
     // The legs' move at the game's rate (77_wg_ai.js `playRate`, r44_anim.md 1e): its pace over the group's own speed,
     // a sidestep's x 0.75; the stance's idle at 1.
@@ -824,16 +867,26 @@ const WgCombat={
   /** The slot a blow wears (r39.md 4: rand%100, cuirass 30, shield, the pauldrons, greaves, helmet and boots 10 each, the
    *  gauntlets 5 each): an empty slot nothing; a piece the armor took off the blow; at 0 it is taken off. */
   armorWear(S, D, n){
-    // Play's player: the slot is rolled on every hit, for the armor skill used, even with nothing taken off (`applyAR`).
-    if(!(n>0) && D.key!=='player') return;
+    // The slot is rolled on every hit, even with nothing taken off (`applyAR` 0x54d820): the struck piece sounds by its
+    // weight class, and Play's player practices its skill.
+    if(this.creature(D)) return;
     const r=this.r100(), slot=r<30? 1 : r<40? 8 : r<50? 2 : r<60? 3 : r<70? 4 : r<80? 0 : r<90? 5 : r<95? 6 : 7;
     const p=((D.fight && D.fight.armor)||[]).find(x=>x.slot===slot);
     // Play's player hit there: the piece's skill, a bare slot's Unarmored.
-    const def=p && D._defs && D._defs.get(p.id); this.practice(D, p? (def? def.skill : -1) : 17);
-    if(!p || !(n>0)) return;
+    this.practice(D, p? this.armorSkill(D, p) : 17);
+    if(!p) return;
+    this.noise(S, D, this.armorSound(D, p));
+    if(!(n>0)) return;
     p.cond-=n;
     if(p.cond<=0) this.breakPiece(S, D, p);
   },
+  /** The skill a worn piece's weight class is rated by: 3 Heavy, 2 Medium, 21 Light (a weightless piece too: `getWeightClass`
+   *  0x4a0f30). The piece carries it, else the player's item table does. */
+  armorSkill(D, p){
+    const def=p && D._defs && D._defs.get(p.id), k=p && p.skill!=null? p.skill : def? def.skill : -1;
+    return k===3 || k===2? k : 21;
+  },
+  armorSound(D, p){ const k=this.armorSkill(D, p); return (k===3? 'Heavy' : k===2? 'Medium' : 'Light')+' Armor Hit'; },
   breakPiece(S, D, p){
     const list=D.fight.armor, i=list.indexOf(p); if(i>=0) list.splice(i, 1);
     if(p.slot===8 && D.fight.gear) D.fight.gear.shield=false;
@@ -937,11 +990,12 @@ const WgCombat={
     // The player's shot at one who has not seen it: no evasion, and the knocked down's multiplier (0x573860).
     const unaware=A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.unaware(S, D);
     if(this.r100()>=this.hitChance(A, D, unaware)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
+    this.shieldBurn(S, A, D);
     let d=a.dmg;
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
     if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
-    else if(D.key==='player' && d>0) this.armorWear(S, D, 0);
+    else if(d>0) this.armorWear(S, D, 0);
     d=this.scaled(A, D, d);
     if(raw>1) this.practice(A, 23);   // a projectile: Marksman, a thrown one too
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);
@@ -1058,10 +1112,11 @@ const WgCombat={
     if(e===7 || (e>=17 && e<=26) || (e>=28 && e<=36) || e===44 || (e>=46 && e<=56) || (e>=85 && e<=89) || e===101) return 2;
     return -1;
   },
-  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. Shield (3) adds to slot 18, the
+  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. Fire, Lightning and Frost Shield
+   *  (4, 5, 6: 0x45f310, 0x45f410, 0x45f390) add their magnitude to the resistance of their element. Shield (3) adds to slot 18, the
    *  armor bonus `armorRating` reads (MWSE's IDA names: EffectAttribute_Shield = 0x12; not resisted). */
   resistOf(e){
-    const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12, 3:18}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
+    const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12, 3:18, 4:3, 5:5, 6:4}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
     return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
   },
   /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on

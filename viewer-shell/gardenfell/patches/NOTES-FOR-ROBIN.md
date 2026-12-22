@@ -717,3 +717,18 @@ at once where its walk reaches it, wherever it is in the tree (its accumulator r
 Wraithguard's `cs-ghidra/r28.md` 2 and `r37.md` 4), so a renderer that draws those shapes apart from the opaque ones
 needs their tree order too. `sort_order` is now filled on every shape from the same walk (`tree_order_map`); the
 sort mode and group stay as they were. Test: `every_node_has_its_tree_order`.
+
+## 0041 world: the coverage comments say whose fade it is
+
+Comments only; no grass moves. `coverage.rs` said the game draws each land texture as a linearly filtered alpha map. Read
+in Ghidra (Wraithguard's `cs-ghidra/r56_land_blend.md`), Morrowind.exe draws each 512-unit square as its own 25-vertex mesh
+with at most one neighbor's texture over it, by vertex alpha, fading only into the square's north and west neighbors over
+its first 256 units; the Construction Set does the same and OpenMW's blend maps come to nearly that. So the even fade here
+lets grass stand up to 256 units outside its texture as drawn on one side of a border, and stops it short on the other.
+Whether `taps` should follow the drawn ground is yours to decide: it would move grass in every plugin.
+
+## 0042 world: no land texture fallback at all
+
+0037 kept the old fall back down the load order behind `ltex_for_with(v, plugin, true)`, for a viewer switch. The game
+never does it, and `ltex_misses` already names the plugins that left their LTEX out, so the switch and the function are
+gone: `ltex_for` is the one way to resolve a VTEX value. Test: `tests/ltex.rs`.

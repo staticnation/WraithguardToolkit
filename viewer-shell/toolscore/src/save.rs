@@ -1248,6 +1248,15 @@ pub struct GameState {
     pub equipped: Vec<String>,
     /// Where the player stands, from a Morrowind save; `None` from an OpenMW save (not read yet).
     pub place: Option<PlayerPlace>,
+    /// Every spell, power, ability and affliction the player knows, by id, in the save's order (the changed `player`
+    /// record's `NPCS` list of a Morrowind save); empty from an OpenMW save (not read yet).
+    pub spells: Vec<String>,
+    /// What is left of the enchantment charge of the carried items that have their own (`XCHG`): (item id, charge), the
+    /// first stack's when an item has several; empty from an OpenMW save.
+    pub charges: Vec<(String, f32)>,
+    /// What the player stole and from whom (`STLN`): (item id, whether the owner is a faction, the owner's id); empty from
+    /// an OpenMW save.
+    pub stolen: Vec<(String, bool, String)>,
 }
 
 /// Where a save's player stands: the cell's name as the save gives it (an exterior's is its

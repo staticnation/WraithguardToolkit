@@ -52,6 +52,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `05_text.js` | 75 KB | All UI wording and i18n (`T()`). |
 | `05_wg_perf.js` | 5 KB | Where a frame's CPU time goes: each part of the page's work timed and counted, the last 120 frames kept for the performance report and the actor overlay. |
 | `06_mge.js` | 14 KB | The MGE XE ports the renderer interpolates as GLSL: tonemap, atmosphere and sky, sun-shadow receiver, point-light decode, the sky dither. **GPL-2.0**. |
+| `06_wg_landblend.js` | 7 KB | How land textures meet, Morrowind's way or OpenMW's: the neighbor a square takes, its vertex alphas, and the cell's map the ground shader reads. |
 | `06_gl.js` | 585 KB | WebGL2 renderer: terrain, instanced meshes, lighting, fog, shadow cascades, flipbooks and billboards, the cameras (orbit, fly, first person), picking, the lightning flash. MIT; its MGE XE pieces are in 06_mge.js. |
 | `07_ini.js` | 4 KB | The small config model the settings still read. |
 | `09_ui.js` | 50 KB | App state and panel rendering; side panel widths (`Panels`) and the find bar (`Finder`). |

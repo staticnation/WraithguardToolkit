@@ -38,9 +38,6 @@ fn painted_indices_are_still_one_based_and_plugin_local() {
     assert_eq!(w.ltex_for(8, 0), Some(DEFAULT_LTEX));
     assert_eq!(w.ltex_for(8, 1), Some("AI_Clover"));
     // Patch 0037: a plugin that edits land without shipping its own LTEX gets the
-    // default (the game clears every LTEX's index after each plugin); with the
-    // fallback asked for, it is found down the order.
+    // default (the game clears every LTEX's index after each plugin).
     assert_eq!(w.ltex_for(1, 1), Some(DEFAULT_LTEX));
-    assert_eq!(w.ltex_for_with(1, 1, true), Some("Tx_BC_grass"));
-    assert_eq!(w.ltex_for_with(8, 1, true), Some("AI_Clover"), "its own LTEX first");
 }

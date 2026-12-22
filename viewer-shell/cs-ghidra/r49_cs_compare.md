@@ -156,6 +156,8 @@ templates name each report.
   M: the compare is an exact float inequality (no tolerance seen) and only for land with the height-data flag.
 
 ### 4.2 Dialogue text export (r41_cs 3, 0x4e84b0) (H for order, M for two labels)
+**Corrected in `r59_text_tables.md` 4:** field 7 is the result script, and the sound file is a column of its own after
+the PC faction.
 No header row. Each field is written as `"text"` plus a tab, except numbers, and a row ends with CR LF. One row per
 response (INFO) of a topic, in list order, each field tab-terminated (a row ends with a tab before CR LF):
 1 the previous response id (the "valid" previous one: neighbours are recomputed and skip deleted ones), 2 this id, 3 the

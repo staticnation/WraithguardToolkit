@@ -329,10 +329,10 @@ function boot(){
   // Wraithguard: NPCs, creatures and spawn points - a change of what the scene holds.
   { const e=$('#p_actors'); if(e) e.onchange=()=>{ App.showActors=e.checked; if(typeof schedulePreview==='function') schedulePreview(); }; }
   { const e=$('#p_npcdrawn'); if(e) e.onchange=()=>{ App.npcDrawn=e.checked; if(typeof schedulePreview==='function') schedulePreview(); }; }
+  // Wraithguard: Morrowind's land blending or OpenMW's (06_wg_landblend.js).
+  { const e=$('#p_landblend'); if(e){ const apply=()=>{ if(App.R){ App.R.opts.landBlend=WgLandBlend.style(e.value); App.R.dirty=true; } }; e.onchange=apply; e.oninput=apply; apply(); } }
   // Round 18fh: pause the viewport while the camera stands still.
   { const e=$('#p_pause'); if(e){ const apply=()=>{ if(App.R){ App.R.pauseStill=e.checked; App.R.dirty=true; } }; e.onchange=apply; apply(); } }
-  // Wraithguard: land textures from earlier plugins (17_cell.js `ltexFallbackOn`): the cells read again.
-  { const e=$('#p_ltexfb'); if(e) e.onchange=()=>{ if(typeof CellData==='object' && CellData.cache && CellData.cache.clear) CellData.cache.clear(); App._scene=null; if(typeof schedulePreview==='function') schedulePreview(); }; }
   // Wraithguard: references with ZNAM (a save's disabled flag) hidden or drawn (17_cell.js `live`); the scene built again.
   { const e=$('#p_startdis'); if(e) e.onchange=()=>{ if(!e.checked && typeof WgScripts==='object') WgScripts.unseedDisabled(); App._scene=null; if(typeof schedulePreview==='function') schedulePreview(); }; }
   // Wraithguard: occlusion culling (29_wg_occlusion.js).

@@ -146,12 +146,12 @@ see, never a plugin.
 - **The panel's groups:**
   - **Cell**: the cell, its textures and reloading.
   - **Light & sky**: the hour, weather and sun.
-  - **Scene**: draw distance, distant land and objects, grass, **Occlusion culling** (on
+  - **Scene**: **Land blending** (Morrowind or OpenMW: how one land texture fades into the next),
+    draw distance, distant land and objects, grass, **Occlusion culling** (on
     by default: what stands wholly behind a building or a hill is not drawn, in the view and
     in the water's reflection, judged from the last frames' depth) and **Light GPU** (for a
     weak or built-in GPU: a smaller reflection without small objects, less multisampling,
-    distant objects half as far) **Land textures from earlier plugins** (off by default; the game draws its default land
-    texture where a plugin painted land with no land texture record of its own),
+    distant objects half as far),
     **Smooth animation changes (OpenMW)** (on by default; off, an actor snaps to a new animation as
     Morrowind.exe does) and **Hide ZNAM references (a save's disabled flag)** (on by default: a
     reference that carries ZNAM, which the Construction Set cannot set, is not drawn until a script enables it,

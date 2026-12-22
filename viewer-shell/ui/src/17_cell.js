@@ -15,8 +15,8 @@
    What is left here is the geometry the renderer needs from a cell it has been given.
    ===================================================================================== */
 
-/** The engine sends a coverage map as one bit per texel; the shader wants an alpha
-    channel. 41 bytes a texture a cell, against the 84 KB of vertices the page builds
+/** The engine sends a coverage map as one bit per texel; the page keeps a byte.
+    41 bytes a texture a cell, against the 84 KB of vertices the page builds
     for the same ground — size is not why this moved, the rule is: the outermost texel
     of a cell's map comes from the *neighbouring* landscape, and the engine holds every
     landscape while the page holds at most nine. */
@@ -25,7 +25,7 @@ function unpackLayer(l){
   const bytes=new Uint8Array(hex.length>>1);
   for(let b=0;b<bytes.length;b++) bytes[b]=parseInt(hex.substr(b*2,2),16);
   const blend=new Uint8Array(P*P);
-  // 255, not 1: this is an alpha channel the shader filters, not a flag.
+  // 255 where the texture is painted (06_wg_landblend.js reads which one each square wears).
   for(let t=0;t<P*P;t++) if((bytes[t>>3]>>(t&7))&1) blend[t]=255;
   return {id:l.id||'', blend, size:P, coverage:l.coverage||0};
 }
@@ -198,7 +198,7 @@ const CellData={
     else try{
       d = interior
         ? CellWire.read(await Engine.bytes('interior_data',{name:String(target.name||''), review:rv.review||'', without:!!rv.without}))
-        : CellWire.read(await Engine.bytes('cell_data',{gx:target.x|0, gy:target.y|0, review:rv.review||'', without:!!rv.without, land:rv.land||'', ltexFallback:ltexFallbackOn()}));
+        : CellWire.read(await Engine.bytes('cell_data',{gx:target.x|0, gy:target.y|0, review:rv.review||'', without:!!rv.without, land:rv.land||''}));
     }catch(err){
       /* An exterior square nothing in the load order has (opened from the Cell map to be
          built in): in the editor it is an empty square - placing an object makes its cell. */
@@ -207,18 +207,11 @@ const CellData={
     }
 
     /* Still the world this read was asked of? Everything below files something in
-       page-wide state — the LTEX table, the model, light and actor maps, the cache — and
+       page-wide state — the model, light and actor maps, the cache — and
        none of it is this cell's to give to a different install. Built and returned all
        the same, because the caller asked for this cell and this is what came back; it is
        simply not kept. Round 18bd (F3). */
     const mine=(world==null || (!App.swapping && worldToken()===world));
-
-    /* A texture index means nothing without knowing which plugin wrote the land it
-       came from, so the cell brings its own resolved table rather than an index into
-       a shared one. */
-    const map=new Map();
-    for(const [k,v] of Object.entries(d.ltex)) map.set(+k,v);
-    const landPlugin=mine? GameData.pluginLtexIx.push(map)-1 : -1;
 
     if(mine){
       for(const [id,mesh] of Object.entries(d.models)) this.models.set(id,mesh);
@@ -238,7 +231,6 @@ const CellData={
       normals: d.hasLand? (d.normals instanceof Float32Array? d.normals : unpackNormals(d.normals)) : null,
       colours: d.hasLand? (d.colours instanceof Uint8Array? (d.colours.length? d.colours : null) : unpackColours(d.colours)) : null,
       vtex:    d.hasLand? (d.vtex instanceof Uint16Array? d.vtex : Uint16Array.from(d.vtex)) : null,
-      landPlugin,
       /* A room has no place in the world, so its own coordinates are the world: its
          references are already written about its own origin, and shifting them by half a
          cell would move a room nobody can find to a grid it is not on. */
@@ -356,12 +348,4 @@ const CellData={
 function hideStartsDisabled(){
   const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_startdis') : null;
   return e? !!e.checked : true;
-}
-
-/** Wraithguard: whether a cell's land textures fall back to an earlier plugin's LTEX when the plugin that painted it
- *  has none for an index (Preview > Scene > "Land textures from earlier plugins", off by default). The game does not:
- *  it draws its default land texture there (Gardenfell patch 0037, cs-ghidra/r45_ltex.md). */
-function ltexFallbackOn(){
-  const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_ltexfb') : null;
-  return !!(e && e.checked);
 }

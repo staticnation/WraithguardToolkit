@@ -196,10 +196,10 @@ Already read in the unpatched exe; OPEN.md's "unread" is stale.
   yet, the first is taken.
 - **M** Class pick list: playable classes by name (OpenMW `PickClassDialog`). Heads and hairs: body parts of the race
   and sex, type skin, playable, not first-person (OpenMW).
-- **L** Recompute from the stat review: OpenMW rebuilds the whole character whenever race, class or birthsign changes
-  (`setPlayerRace`, `setPlayerClass`, `setPlayerBirthsign` mark the player for a rebuild). The game's path is known only
-  for the birthsign (`ui_MenuBirthSign_onOKWithStatReview` 0x5a9300 recomputes). A changed race or class reached from
-  the review might keep the old numbers until the birthsign is confirmed again.
+- **H** Recompute from the stat review (read 2026-12-22): a change of race (`ui_MenuRaceSex_onClickNext` 0x60b940), of
+  class (`ui_MenuChooseClass_onNext` 0x5aee90, `ui_MenuCreateClass_onOK2` 0x5ba260) or of name (0x5f8260) with the
+  review open closes it, runs `ui_MenuBirthSign_onOKWithStatReview` 0x5a9300 (the birthsign's OK, which calls
+  `calcActorAutoSpells` 0x4d78f0) and opens the review again: the whole character is computed anew.
 - **H** Custom class OK (`MenuCreateClass_onOK1` 0x5b9f50), after its validation: sNotifyMessage26 when the
   specialization label still reads sSpecialization (none chosen); sNotifyMessage10 when the name is empty. No
   description gets sUserDefinedClass.
@@ -212,8 +212,7 @@ Already read in the unpatched exe; OPEN.md's "unread" is stale.
 - App: `95_wg_play.js` chargen (P2): playable races by name, all birthsigns by name, playable classes by name, the
   custom class guards, magicka = Int x (fPCbaseMagickaMult + 0.1 x Fortify Maximum Magicka), and a full recompute
   after a review edit until Ghidra says otherwise.
-- Ghidra, still open: the race and class OK handlers when opened from the review (do they call
-  `calcActorAutoSpells` 0x4d78f0?); the 0.1 per point of Fortify Maximum Magicka.
+- Ghidra, still open: the 0.1 per point of Fortify Maximum Magicka.
 
 ## 13. Sky (research only, brief)
 Settled by `r52_sky.md` (H): the moon arc, phases and alpha (1); DaysPassed at a new game (2); wind and its jitter (3);

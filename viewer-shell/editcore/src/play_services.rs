@@ -237,12 +237,28 @@ fn round_even(x: f64) -> f64 {
     x.round_ties_even()
 }
 
-/// An auto-calculated NPC's attributes and skills from its race, sex, class and level: the
-/// rules as documented for the game (not yet read in the exe). Attributes: the race's, 10 more
+/// An auto-calculated NPC's attributes and skills from its race, sex, class and level, as the
+/// game works them out (0x4d78f0; `cs-ghidra/r52_services.md` 11). Attributes: the race's, 10 more
 /// for each favored one, then per level past the first 1 for each major skill it governs, 0.5
 /// for each minor and 0.2 for each other. Skills: 30 major, 15 minor, 5 other, 5 more in the
 /// class's specialization, the race's bonus, then per level past the first 1 (0.1 other) and
-/// 0.5 more in the specialization. All held to 100.
+/// 0.5 more in the specialization. All held to 100, halves rounding to even.
+/// An auto-calculated NPC's reputation, which the game puts in place of the record's: none
+/// without a faction, else `iAutoRepFacMod` x (rank + 1) + `iAutoRepLevMod` x (level - 1), in a
+/// byte.
+pub fn auto_reputation(
+    faction: &str,
+    rank: i64,
+    level: i64,
+    per_rank: i64,
+    per_level: i64,
+) -> i64 {
+    if faction.trim().is_empty() {
+        return 0;
+    }
+    (per_rank * (rank + 1) + per_level * (level - 1)).rem_euclid(256)
+}
+
 pub fn auto_calc(
     race: Option<&Value>,
     female: bool,
@@ -448,7 +464,12 @@ impl Editor {
             want_spells.extend(known.iter().cloned());
             who = json!({
                 "id": text(r.get("id")), "name": text(r.get("name")), "creature": creature, "autoCalc": auto, "level": level,
-                "reputation": num(get("reputation")), "gold": num(get("gold")), "disposition": num(get("disposition")),
+                "reputation": if auto {
+                    let gmst = |id: &str, or: i64| self.record_of("GMST", id).as_ref().and_then(crate::dialogue_game::gmst_value)
+                        .and_then(|v| v.as_f64()).map_or(or, |v| v as i64);
+                    json!(auto_reputation(text(r.get("faction")), get("rank").and_then(Value::as_i64).unwrap_or(0), level,
+                        gmst("iAutoRepFacMod", 2), gmst("iAutoRepLevMod", 0)))
+                } else { json!(num(get("reputation"))) }, "gold": num(get("gold")), "disposition": num(get("disposition")),
                 "attributes": attributes, "skills": sk, "services": crate::dialogue_game::services(&r),
                 "serviceFlags": flags(r.get("ai_data").and_then(|a| a.get("services"))),
                 "inventory": r.get("inventory").cloned().unwrap_or(json!([])), "spells": known,
@@ -527,5 +548,7 @@ mod tests {
         assert_eq!(s[0], 19);
         // Sneak (other, stealth): 5 + 5 + 4 x 0.6 = 12.4.
         assert_eq!(s[19], 12);
+        assert_eq!(auto_reputation("Mages Guild", 3, 5, 2, 0), 8);
+        assert_eq!(auto_reputation("", 3, 5, 2, 0), 0);
     }
 }

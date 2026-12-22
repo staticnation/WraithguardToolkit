@@ -12,7 +12,7 @@ module.exports = async (t) => {
   const cut = (text, from, to) => { const a = text.indexOf(from); const b = text.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return text.slice(a, b); };
   const cellSrc = src('17_cell.js'), prevSrc = src('18_cellpreview.js');
   const ctx = vm.createContext({ Float32Array, Uint32Array, Math });
-  vm.runInContext('const CellLayers={of:()=>[]}; const LAND_VERTS=65; const LAND_SUBDIV=4; const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);', ctx);
+  vm.runInContext('const CellLayers={of:()=>[]}; const WgLandBlend={ring:l=>l}; const LAND_VERTS=65; const LAND_SUBDIV=4; const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);', ctx);
   vm.runInContext(cut(prevSrc, 'function landHeightAt', '/** The ground under a point in *viewport*'), ctx);
   vm.runInContext('var Cellish={' + cut(cellSrc, 'heightAt(cell,lx,ly){', '  /* `normalAt`').replace(/\},\s*$/, '}') + '};', ctx);
   vm.runInContext(cut(prevSrc, 'function terrainSpan', '/** Wraithguard: what a square with no land') + cut(prevSrc, 'function cellTerrain', '/** The ground height inside one cell'), ctx);

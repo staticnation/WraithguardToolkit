@@ -105,6 +105,10 @@ Alphas, 0 where not named (f = 0xff, h = 0x7f):
   `gardenfell-world` `coverage.rs`). Each side of a border faded over 256 units toward a half at the line, and layers
   were laid over one another, so where three met the shares were not OpenMW's. Its comments said this was Morrowind's
   look; it was not.
+- Now "Land blending" in the Preview's options draws either: `06_wg_landblend.js` works out both, the ground shader in
+  `06_gl.js` reads them. Not carried over: the neighbor weakened by its own texture's alpha, and a LAND without the "uses
+  textures" bit (the page is not told of it, so its squares fade like any others). A cell outside the loaded ones
+  whose land is missing is known only once it is loaded.
 - **Grass.** Gardenfell decides where a texture's grass may grow from the old symmetric maps
   (`coverage.rs` `taps`), so by a border grass can stand up to 256 units outside its texture as drawn, or stop short of
   it. Moving it to either real rule changes the plugins it writes: Static's decision.

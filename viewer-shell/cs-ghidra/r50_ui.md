@@ -3,6 +3,10 @@
 Facts in my own words, with addresses; H / M / L = confidence. Written for Play P1 (`PLAY_PLAN.md` 2.6, 4). No game
 text, art or code is copied: the Preview reads the install's files at run time.
 
+**Read further in `r58_menus.md`** (each menu's layout, `[MenuStates]`, the fonts). It corrects two things here: the bar color
+ids are one higher (0x80f9 health, 0x80fa magic, 0x80fb fatigue; 0x80f8 is `color_npc_health`), and `[MenuStates]` holds sizes
+and shares of the free room, not corners.
+
 ## 1. Where the menu layouts live: in code, not in data  [H]
 
 - No menu layout file exists. Every menu is built by a C++ builder that creates elements one call at a time

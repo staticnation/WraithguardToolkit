@@ -339,6 +339,15 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   reaches it (Wraithguard `cs-ghidra/r28.md` 2, `r37.md` 4), so the renderer needs that order for those shapes too.
   The sort mode and group are unchanged (0 and none outside such a node). Test `every_node_has_its_tree_order`. Static approved
   it (2026-12-21).
+- `patches/0041-coverage-comments-say-whose-fade-it-is.patch`: comments only. `coverage.rs` said its even fade between
+  two sub-cells was the game's and what the ground is drawn with. Morrowind.exe, the Construction Set and OpenMW fade a
+  sub-cell only into its north and west neighbors (Wraithguard `cs-ghidra/r56_land_blend.md`), and Wraithguard's page
+  now draws it so; the fade stays as the rule for where grass may stand. Gardenfell changes as patches are approved
+  (Static, 2026-12-22).
+- `patches/0042-no-land-texture-fallback.patch`: takes out what 0037 had left of the old fall back down the load order
+  (`ltex_for_with(.., true)`), which Morrowind.exe never does; only a viewer switch used it, and that is gone too. An
+  index its plugin has no LTEX for draws the default land texture, always; `ltex_misses` still lists those lands.
+  Evidence: Wraithguard's `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-22). Test: `tests/ltex.rs`, updated.
 
 ## File hashes (SHA-256)
 
@@ -625,17 +634,17 @@ c8bf4ced9cd1d714417e350c5ee598dcfd3e9fb9cbdc848d7eac5881f10e7441  ./crates/garde
 cd818520480df52f8da3792a48e52ee201f4ce63f9768d0af3212360e12ed4a7  ./crates/gardenfell-world/examples/mapcost.rs
 6587a8709d92eaa6c04b36405f106594974d7b2853a292ef295851ebf6614c4d  ./crates/gardenfell-world/examples/maphi.rs
 1b0336dcffb29ba07b86e61c7ae976215ffdd600f5dd8129ae7cb269915d1d6b  ./crates/gardenfell-world/examples/whatis.rs
-3ba421467ae8f6ea552a21d5dce4fe52f3de3ccdd94efd05806bd6b7ab5f825d  ./crates/gardenfell-world/src/coverage.rs
+23376712e41312f34abb197a51a4a07578f6a62269542fd88b396a94c46bdfbb  ./crates/gardenfell-world/src/coverage.rs
 087ba8464ab0225607481ec62f675a640b6c26166297df994fcc32eee13c1ebf  ./crates/gardenfell-world/src/lib.rs
 a3e3052e7d9889cc6af68c489a51971e27bcb3d03f0a4ed7568b8099e23a9f0c  ./crates/gardenfell-world/src/objects.rs
 e51c338eb68dca06779d18d58c719e27a25ee435b58f9a0becff5247c393d9b5  ./crates/gardenfell-world/src/spans.rs
 75f89b16e5c0f6f00b3c3c725e4288d0ec7ca7b8a08a164065f07965e1c8e921  ./crates/gardenfell-world/src/terrain.rs
-e1c2bc2826ddc5b9e211af0ee2ba0488758f8d375c53ec8dbb2bbba24f743ea7  ./crates/gardenfell-world/src/world.rs
+aef6ee0c4e8414d94a9adf0e87e87ebbb168b2b61ba4732c7e61b514431ca13b  ./crates/gardenfell-world/src/world.rs
 5876469a5664ecde75b497a4f8f561822038f6220052a540b953fe686f456cd6  ./crates/gardenfell-world/src/worldmap.rs
 4bea1a576800a07f224a4b8fe0ad80ef7c73b0e163680c2d794617de5d4feb70  ./crates/gardenfell-world/tests/bsa.rs
 0dfa4d9044b8d52021083ec1e919185e02fc61df05624ca482e0aca962966311  ./crates/gardenfell-world/tests/coverage.rs
 4e1201e7442d57c94895a217522a76a38087e2c84c7ed0253e186cdf8a0a9784  ./crates/gardenfell-world/tests/lights.rs
-c2b3ac260664f5e08dcd26466c5615b99a5ed6f068a549a315d2846037323e29  ./crates/gardenfell-world/tests/ltex.rs
+f82e32cab85269c1e081d70faf062ef9942803bd75eaec09655bc836d9fc09e6  ./crates/gardenfell-world/tests/ltex.rs
 593cc610b1dc0c6263445efb2cd126a4b8918d5a28b4f753c24fb4321ab60d37  ./crates/gardenfell-world/tests/round18ab.rs
 ce452402f44654de81a8d15cf41a4ab1f301f2c8a49ba2f977ada99dea30218b  ./crates/gardenfell-world/tests/round18bl.rs
 a7fbe4eecdb2298060d17ac03539c673a438adb3cf3d7b28af8583c33473fb8e  ./crates/gardenfell-world/tests/round18cr.rs

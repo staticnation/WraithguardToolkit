@@ -199,7 +199,7 @@ const WgPlay={
   /** The Activate key (`obj`: activated again once its fields are in). Activating anything ends the player's
    *  Invisibility (cancelInvis 0x52d200). */
   activate(obj){
-    if(!obj && typeof WgScripts==='object' && WgScripts.controlsOff) return false;   // DisablePlayerControls (as OpenMW gates it)
+    if(!obj && typeof WgScripts==='object' && WgScripts.controlsOff) return false;   // DisablePlayerControls: the Activate key is ignored, the tooltip stays (`checkPlayerActivationTarget` 0x41ca50)
     if(this._going || (typeof WgTalk==='object' && WgTalk.open) || (typeof WgMenus==='object' && WgMenus.holds())) return false;   // nothing behind a menu
     const h=obj? null : this.target(), o=obj||(h && h.obj);
     const P=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
@@ -301,7 +301,7 @@ const WgPlay={
     const pos=f.spot==='xyz'? [+f.x||0, +f.y||0, +f.z||0] : null;
     // A save's facing (its z rotation, radians) and what its player carries and has equipped (`fromSave`).
     const rot=pos && f.rot!=null && isFinite(+f.rot)? +f.rot : null;
-    const carry=f.carry && (f.carry.inventory || f.carry.equipped)? {inventory:f.carry.inventory||[], equipped:f.carry.equipped||[]} : null;
+    const carry=f.carry && (f.carry.inventory || f.carry.equipped)? Object.assign({}, f.carry, {inventory:f.carry.inventory||[], equipped:f.carry.equipped||[]}) : null;
     return {target, pos, rot, carry, third:f.person==='third', name:String(f.name||'Player'), race:String(f.race||''), sex:f.sex==='m'? 'm' : 'f', cls:String(f.cls||''),
       level:Math.max(1, f.level|0), attr, skills:{athletics:+f.athletics||0, acrobatics:+f.acrobatics||0, sneak:+f.sneak||0}, vitals:v,
       // What is left of each (health at least 1: a start is alive).
@@ -637,6 +637,9 @@ const WgPlay={
     A.items.clear();
     for(const [id, n] of c.inventory||[]) A.items.set(String(id).toLowerCase(), n|0);
     if(S.wear) S.wear(A, c.equipped||[]); else A.equipped=new Set((c.equipped||[]).map(x=>String(x).toLowerCase()));
+    // What the save's player knows (its race's and birthsign's are among them), and the charges left.
+    if(c.spells && c.spells.length) A.spells=new Set(c.spells.map(x=>String(x).toLowerCase()));
+    A._charge=new Map((c.charges||[]).map(([id, n])=>[String(id).toLowerCase(), +n||0]));
     return A;
   },
   /** Where a save's player stands, as the start form's fields: an interior by its name, an exterior as the grid cell under the
@@ -796,9 +799,45 @@ const WgPlay={
   },
   /** The body's walking test (06_gl.js `_walkStep`): walk unless Run is held (Always Run flips it). */
   walking(){ return !this.running(this._held||{}); },
+  /* ---- the mouse -------------------------------------------------------------------------- */
+
+  _lookOff:false,       // the pointer was let go (Esc, another window): a click in the view takes it back
+  /** Whether the mouse turns the head now: Play runs, and nothing is up that needs the pointer. */
+  wantsLook(){
+    if(!this.on || !this._lookDown || this._lookOff || !(this.session && this.session.started)) return false;
+    if(this._card && !this._card.hidden) return false;
+    if(typeof WgTalk==='object' && WgTalk.open) return false;
+    if(typeof WgMenus==='object' && WgMenus.holds()) return false;
+    if(typeof WgVideo==='object' && WgVideo._cur) return false;
+    for(const id of ['wgSvc', 'wgTalkMsg', 'wgPlayDead']){ const el=document.getElementById(id); if(el && !el.hidden && el.style.display!=='none') return false; }
+    return true;
+  },
+  /** The look follows `wantsLook` (06_gl.js `freeLook`): asked at each tick, and at once when a menu opens or shuts. */
+  syncLook(){
+    const R=typeof App==='object' && App.R; if(!R || !R.freeLook) return false;
+    const on=this.wantsLook(), is=R.freeLook(on);
+    let n=this._lookNote;
+    const show=!!(this.on && this._lookOff && this.session && this.session.started && !(typeof WgMenus==='object' && WgMenus.holds()));
+    if(show && !n && this._hud && this._hud.parentNode){ n=this._lookNote=wgEl('div', {id:'wgPlayLook'}, 'Click the view to look around'); this._hud.parentNode.appendChild(n); }
+    if(n) n.hidden=!show;
+    return is;
+  },
+  letGo(){ this._lookOff=true; this.syncLook(); },
   begin(){
     this.unlisten();
     this._held={};
+    this._lookOff=false;
+    this._lookDown=e=>{
+      if(!this._lookOff || e.button!==0 || !(App.R && e.target===App.R.cv)) return;
+      this._lookOff=false; this.syncLook();
+      e.preventDefault(); e.stopImmediatePropagation();       // the click that takes the view back is no swing
+    };
+    this._lookEsc=e=>{ if(e.code==='Escape' && !e.repeat && this.wantsLook()){ e.preventDefault(); this.letGo(); } };
+    this._lookBlur=()=>this.letGo();
+    // Where the browser holds the pointer (no shell), its own Esc lets it go without a key reaching the page.
+    this._lookLock=()=>{ if(!document.pointerLockElement && this.wantsLook() && !(App.R && App.R.onCursor)) this.letGo(); };
+    window.addEventListener('pointerdown', this._lookDown, true); window.addEventListener('keydown', this._lookEsc);
+    window.addEventListener('blur', this._lookBlur); document.addEventListener('pointerlockchange', this._lookLock);
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
       if(acts.includes('alwaysRun') && !e.repeat){ this._held.alwaysRun=!this._held.alwaysRun; }
@@ -813,6 +852,12 @@ const WgPlay={
     if(typeof WgChargen==='object') WgChargen.resume();
   },
   unlisten(){
+    if(this._lookDown){
+      window.removeEventListener('pointerdown', this._lookDown, true); window.removeEventListener('keydown', this._lookEsc);
+      window.removeEventListener('blur', this._lookBlur); document.removeEventListener('pointerlockchange', this._lookLock);
+      this._lookDown=this._lookEsc=this._lookBlur=this._lookLock=null;
+    }
+    { const R=typeof App==='object' && App.R; if(R && R.freeLook) R.freeLook(false); if(this._lookNote) this._lookNote.hidden=true; }
     if(this._kd) window.removeEventListener('keydown', this._kd);
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
@@ -843,6 +888,7 @@ const WgPlay={
     WgWalk.st.fatigue=Math.max(0, Math.min(100, 100*(+A.fp||0)/A.max[2]));
   },
   tick(){
+    this.syncLook();
     // Controls off or a menu up: what was held when it began stops too.
     const fly=App.R && App.R.fly;
     if(this.on && fly && fly.keys && ((typeof WgScripts==='object' && WgScripts.controlsOff) || (typeof WgMenus==='object' && WgMenus.holds()))) for(const k of Object.keys(fly.keys)) delete fly.keys[k];
@@ -910,7 +956,9 @@ const WgPlay={
 #wgPlayHud .sneak{left:8px;bottom:60px;width:36px;height:36px}
 #wgPlayHud .sneak[hidden]{display:none}
 #wgPlayHud .sneak img{position:absolute;left:2px;top:2px;width:32px;height:32px}
-#wgPlayHud img[hidden]{display:none}`;
+#wgPlayHud img[hidden]{display:none}
+#wgPlayLook{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:41;pointer-events:none;padding:4px 10px;background:rgba(0,0,0,.7);border:1px solid rgba(223,201,159,.6)}
+#wgPlayLook[hidden]{display:none}`;
     document.head.appendChild(st);
   },
   card(){
@@ -935,9 +983,9 @@ const WgPlay={
       typeof WgPlayFight==='object'? WgPlayFight.cardRows(f) : null,
       wgEl('div', {class:'att'}, attrs),
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
-      f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped.') : null,
+      f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped'+((f.carry.spells||[]).length? ', '+f.carry.spells.length+' spells, powers and abilities' : '')+'.') : null,
       wgEl('div', {class:'bar'}, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
-      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera).'),
+      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera, right click for the menus). The mouse looks around; Esc lets it go and a click in the view takes it back.'),
       wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
     const fresh=d.querySelector('#plNew'); if(fresh) fresh.onclick=()=>WgChargen.newGame();
@@ -978,7 +1026,7 @@ const WgPlay={
       if(g.name) form.name=g.name;
       const at=this.saveStart(g.place, n=>this.isInterior(n));
       if(at) Object.assign(form, at);
-      form.carry={inventory:g.inventory||[], equipped:g.equipped||[]};
+      form.carry={inventory:g.inventory||[], equipped:g.equipped||[], spells:g.spells||[], charges:g.charges||[], stolen:g.stolen||[]};
     }
     this.session=Object.assign(this.session||{started:false}, {form});
     this.card();
@@ -989,12 +1037,12 @@ const WgPlay={
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. A load door plays its open sound; swinging doors do not swing.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. An auto-calculated NPC\'s attributes and skills follow the documented rules, not read in the exe. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), shows only what the merchant carries (not their containers), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on, others do not recover). Travel has no fade, map line or guild guide sound, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
+    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, an interior\'s north marker does not turn the arrow, and the weapon and magic slots are not there yet.',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
-    'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped; the cells and references a save changed are not read yet.',
+    'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua and MWSE Lua mods: the per-mod switches are stubs; nothing runs yet.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));

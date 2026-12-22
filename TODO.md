@@ -24,9 +24,9 @@ Read in the exe since (`cs-ghidra/r52_misc.md` 9, 11, 12), all in `95_wg_play.js
 **Player combat (P3):** the player's draw, swing, bow, critical strike, difficulty and death are in
 (`95_wg_play_fight.js`), casting, locks, traps, lockpicks, probes, theft and trespass,
 and skill gain with a simple level-up menu. Left: marking stolen goods; a scripted container's lock and trap (its script's OnActivate is run without them);
-enchanted items' use; a save's spells; elemental shields (no fight deals their
-damage yet); the "always use best attack" option.
-**Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Persuasion, Barter, Training, Travel, Spells and Repair are in (`95_wg_play_services.js`). Left: in barter, tile values of part-burned lights and filled soul gems (Play keeps neither; wear of weapons, armor and tools is in), owned items in the merchant's cell containers, and stolen goods; followers through doors (travel takes them); the other services' windows (Spellmaking, Enchanting, Companion Share); scripts of carried items (only a repaired one's runs, for `OnPCRepair`); the auto-calculated NPC's numbers read in the exe; whether intimidate or taunt start combat on the spot; the service windows in the game's own layout and `.fnt` fonts; the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest_level.md` 3: hourly, magicka not when stunted) and a jail Security or Sneak gain counting toward the level when it is a class skill (+1 progress, +1 attribute count); the game's month lengths in `95_wg_play_talk.js` `addDays` (0x40ff50 uses the previous month's length, month 0 has none, after month 11 comes month 1; `r52_rest_level.md` 0); macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
+enchanted items' use; an OpenMW save's spells, and a Morrowind save's own made spells and
+enchantments; the "always use best attack" option.
+**Dialogue window (P2):** the window, topics known, result scripts, `Choice` and `Goodbye`, the arrest and jail, and voice lines are in (`95_wg_play_talk.js`). Persuasion, Barter, Training, Travel, Spells and Repair are in (`95_wg_play_services.js`). Left: in barter, tile values of part-burned lights and filled soul gems (Play keeps neither; wear of weapons, armor and tools is in), stolen goods; followers through doors (travel takes them); the other services' windows (Spellmaking, Enchanting, Companion Share); scripts of carried items (only a repaired one's runs, for `OnPCRepair`); whether intimidate or taunt start combat on the spot; the service windows in the game's own layout and `.fnt` fonts; the journal menu and whether a quest index has an entry before the notice shows (`r14.md` 4); PayFine's confiscation (no stolen marks are kept yet); the prison marker outside the loaded cells; the player's sleeping recovery in jail (`r52_rest_level.md` 3: hourly, magicka not when stunted) and a jail Security or Sneak gain counting toward the level when it is a class skill (+1 progress, +1 attribute count); the game's month lengths in `95_wg_play_talk.js` `addDays` (0x40ff50 uses the previous month's length, month 0 has none, after month 11 comes month 1; `r52_rest_level.md` 0); macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); the player's factions and skills beyond the form's three (they start at 30); the Intruder and Thief voice triggers, a head under water, voice x master volume; the lip sync's head clock (the engine does not send the head's Talk Start and Talk Stop keys); the player's starting topic list (`r52_dialogue.md` 6).
 **One condition per copy (inventory):** Play keeps wear by object id (`A.items` id to count, `A._cond`, `A._tools`), so
 all copies of an item share it, and it does not travel to a merchant, a container or the ground. The game keeps item data
 on the copy. It would take: stacks that hold a list of per-copy data (condition, uses, light time, soul) beside the count,
@@ -34,9 +34,9 @@ on every holder (player, actors, containers, placed references); one helper to m
 barter, containers, drop and pick up, scripts' `AddItem`/`RemoveItem`, and equip (which copy is worn); one inventory tile
 per distinct data, as the game; and save/reset of it. It touches `73_wg_scripts.js`, the fight, menus and services.
 
-**Menus (P4):** Menu Mode with the inventory, stats and magic windows is in (`95_wg_play_menus.js`). The readied spell is kept on the player (`A.readyMagic`, which casting takes). Left: the map as the game draws it (a rendered local map, only explored cells, notes and markers; ours shows the cell tiles and, indoors, the placed things), leveled lists in containers (not rolled, hidden), the active effects window, level progress; in the inventory: the character's picture, quantity prompt on drop, item condition after wear, using a potion, book or ingredient.
-**Rest and wait (P5):** in (`95_wg_play_rest.js`). Left: a run on the real install; standing on lava, containers' respawn and enchanted items' recharge over the hours; the menu in the game's own layout.
-**Character creation:** in (`95_wg_play_chargen.js`). Left: a run on the real install from the ship to the census office door (only the scripts' parsing, `CharGen` and `RaceCheck` were run outside the app); the race menu's 3D head; the game's menu layouts; the birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; the start spells are tried in the records' id order, not the file's (matters only past `iAutoPCSpellMax`); race and class edits from the review recompute everything (r52_misc 12: not confirmed in the exe).
+**Menus (P4):** Menu Mode with the inventory, stats and magic windows is in (`95_wg_play_menus.js`). The readied spell is kept on the player (`A.readyMagic`, which casting takes). Left: the map as the game draws it (a rendered local map, only explored cells, notes and markers; ours shows the cell tiles and, indoors, the placed things), the active effects window, level progress; in the inventory: the character's picture, quantity prompt on drop, item condition after wear, using a potion, book or ingredient.
+**Rest and wait (P5):** in (`95_wg_play_rest.js`). Left: a run on the real install; standing on lava (the script of what is underfoot is named `lava`), containers' respawn and enchanted items' recharge over the hours (`cs-ghidra/r58_open.md` 12-14); the owned bed's Trespass belongs to `ShowRestMenu` when an NPC sees it, not to the activation (r58_open 11); the menu in the game's own layout.
+**Character creation:** in (`95_wg_play_chargen.js`). Left: a run on the real install from the ship to the census office door (only the scripts' parsing, `CharGen` and `RaceCheck` were run outside the app); the race menu's 3D head; the game's menu layouts; the birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; the start spells are tried in the records' id order, not the file's (matters only past `iAutoPCSpellMax`).
 
 ## The Editor beside the Construction Set
 
@@ -85,6 +85,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).
+  - Static to decide: the suspected mislabels in `r57_names.md` (seven `GetRTTI` names, three multiple-monitor stubs, a dozen
+    destructors, the game's `bink_*`). Left unnamed: 156 of the CS's own functions, and the libraries in both programs.
 
 ## Security
 
@@ -114,6 +116,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   HUD's MenuMulti (the Preview opens none of the game's menus), `tes3.iterateObjects` (it would need every record of
   the load order listed), and the rest of the events (`damage`, `spellCast`, `equip`...). Re-run
   `tools/mwse_api_surface.py` on a newer MWSE.
+- **OpenMW Lua mods in Play:** `viewer-shell/PLAY_LUA.md` has the list, by what it unlocks, with what is in and what is
+  left. **MWSE in Play** is not started: the same file says what it would take, for Static to decide.
 - **Each new OpenMW release:** its engine handlers and built-in events (`luacore::api`). When 0.52 is released:
   its `API_REVISION` (166 is RC1's) and its pages. Check with
   `WG_OPENMW_RESOURCES=<resources> cargo test -p luacore an_install -- --nocapture`.
@@ -154,7 +158,8 @@ are done and marked so.)
   a call, as the game) holds only an actor drawn from its animation pool (the game holds any animated reference for
   that frame, `r52_anim.md` 6).
 - Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
-  has no values for them (stand-ins and 0, logged).
+  has no values for them (stand-ins and 0, logged). The game's formula is read (`cs-ghidra/r52_services.md` 11); only the
+  services use it.
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
@@ -175,6 +180,9 @@ are done and marked so.)
 
 - Land textures: same plugin only, as the game (Gardenfell patch 0037, `r45_ltex.md`). Left: count on the real masters
   how many Tribunal and Bloodmoon tiles change (the masters were not reachable from the session).
+- Grass by a texture border: Gardenfell places it by an even fade across the line, but the ground now fades on one side
+  only (`r56_land_blend.md` 8), so grass can stand up to 256 units outside its texture or stop short. Following the drawn
+  ground (`coverage.rs` `taps`) would move grass in the plugins it writes: Static decides.
 - Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
   Preview's cell cache does not copy that. Which corner bit of the game's ring mask is which is not in the note.
 
@@ -186,8 +194,11 @@ are done and marked so.)
   these actions), and Levitate refused while levitation is disabled (the Preview has no DisableLevitation switch).
   Lock and Open (`r52_followups.md` 3) work on the levels scripts set: a record's own lock level, its trap and its owner
   are not sent to the Preview, so Open's trespass is not filed and any non-actor counts as a door or container.
-  Bound armor's rating; where a summon appears (the Preview: 128 units ahead). A script's `Cast`/`ExplodeSpell` still
+  Bound armor's rating; where a summon appears (the Preview: 128 units ahead; the game: 132.6, four sides tried, on the ground, `r58_open.md` 2). A script's `Cast`/`ExplodeSpell` still
   works out only Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others).
+- From `cs-ghidra/r58_open.md`: a recast must end the same caster's running copy of the spell, resisted or not (4: `92_wg_combat.js`
+  `dots` stack today); Reflect and Spell Absorption (3); Calm to Rally and Turn Undead never land on the player (3);
+  Chameleon's alpha limits, 0.25 and the player's 0.75 (7); fix 24's rounded seconds (1).
 - Formulas read and not in the Preview (`r52_magic.md`; Light and Night Eye: `r46_todo.md` 6): Soultrap's gem choice;
   Vampirism's head; Sun Damage's scale (the Preview has no soul gems or vampires).
 - The player: a jump's fatigue is taken in Play only (outside it the Fatigue slider has no maximum); the Acrobatics uses
@@ -226,6 +237,10 @@ are done and marked so.)
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
+- AI, wander (`cs-ghidra/r58_open.md` 10): any node of the cell's grid, the walk stopping at the distance from the start, then
+  home; the no-grid offsets (`77_wg_ai.js` `wanderPoint` keeps to nodes inside the range).
+- After a fight (`cs-ghidra/r58_open.md` 15): an NPC that wanders or has no package walks back to where it stood and turns to its
+  old heading. Arrows and bolts stop at the water surface, spells going off there (16).
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,
   BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where (the camera, input and console built-ins
   may change some of their errors). The mods are not in the repo: add their folders to
@@ -245,8 +260,7 @@ are done and marked so.)
   open on an OpenMW setup.
 - MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
   adds the running magic effects).
-- Combat against the exe (`cs-ghidra/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`: the elemental shields' damage, with
-  the difficulty when by or at the player (the fight deals none yet); a bound armor piece counts its record's rating,
+- Combat against the exe (`cs-ghidra/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`: a bound armor piece counts its record's rating,
   unscaled. Smaller: the target choice starts at 4000 units
   and rolls the sneak check for a hidden player every step (`73_wg_scripts.js` / `77_wg_ai.js`).
 

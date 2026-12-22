@@ -10,9 +10,8 @@
 
     `neighbour(dx,dy)` returns the adjacent loaded cell, or null. The coverage maps
     are one texel larger on every side than the cell's own 16x16 sub-cell grid, and
-    that ring is filled from the neighbours. Without it a map clamps at its edge and
-    two adjoining cells each hold their border texture constant across the last half
-    texel, which is exactly the hard straight line that shows up at a cell join. */
+    that ring is filled from the neighbours: a cell's border squares are blended with
+    the next cell's (06_wg_landblend.js), and without it a cell join is a hard line. */
 /** The name the engine uses for the corpse stand-in. It has no file: an NPC is
     assembled from body parts at runtime, so the engine builds a body-shaped slab and
     serves it under this name — the same geometry it keeps grass out of. */
@@ -157,7 +156,7 @@ function cellTerrain(cell,neighbour,extent){
   /* What was actually drawn, so the water sheet and the blade filter can be the same
      size as the ground rather than a guess at it. */
   const span=[-half+v0*step, -half+v1*step];
-  return {mesh:{pos,nrm,uv,col,idx}, layers:CellLayers.of(cell,neighbour),
+  return {mesh:{pos,nrm,uv,col,idx}, layers:WgLandBlend.ring(CellLayers.of(cell), (dx,dy)=>{ const n=neighbour && neighbour(dx,dy); return !!n && !n.heights; }),
           inner:S, total:S+2, span};
 }
 

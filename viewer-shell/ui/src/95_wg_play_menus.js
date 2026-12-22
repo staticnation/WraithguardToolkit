@@ -342,6 +342,8 @@ const WgMenus={
 .wg-win{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--wg-normal,#caa560);border:4px solid #8b7a4f;
   border-image:var(--wg-frame,none) var(--wg-frame-w,4) repeat;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
+#wgMenus .mt{cursor:move;user-select:none;touch-action:none}
+.wg-grip{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize;touch-action:none}
 .wg-win .mt{text-align:center;color:var(--wg-header,#dfc99f);border-bottom:1px solid #6d5f3d;margin-bottom:4px;min-height:18px}
 .wg-win .body{flex:1;min-height:0;overflow:auto}
 .wg-win button{font:inherit;background:#000;color:inherit;border:1px solid #8b7a4f;padding:2px 10px;cursor:pointer}
@@ -633,7 +635,7 @@ const WgMenus={
     const back=wgEl('div', {class:'wg-dlg-back', 'data-dlg':name}, win.el);
     document.body.appendChild(back);
     this._dlg.push({name, el:back});
-    if(typeof document.exitPointerLock==='function') try{ document.exitPointerLock(); }catch(_){}
+    if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     return {el:back, body:win.body};
   },
   undialog(name){
@@ -757,9 +759,39 @@ const WgMenus={
     const C=(S.inst && S.inst.get(key) && S.actorOf(S.inst.get(key), true)) || S.actorOf({key, id}, true);
     if(!C) return false;
     const body=this.kindAt(o)==='body', owner=body? '' : await this.ownerOf(o);
+    await this.load();
+    this.rollLists(C);
     this._cont={C, name:o.name||o.id, body, owner};
     this.drawContainer();
     return true;
+  },
+  rand(){ return Math.random(); },
+  /** One roll of a leveled list (`levi` items, `levc` creatures) for a player of `level`: none by its chance; of the
+   *  entries up to the level only the highest, unless the list takes all (LEVI flag 2, LEVC flag 1). An id that is no
+   *  list is itself. Null for nothing. */
+  rollList(table, id, level, rand, depth){
+    const k=String(id).toLowerCase(), x=this.rec(table, k);
+    if(!x) return k;
+    if((depth||0)>8 || rand()*100<x.chanceNone) return null;
+    let open=(x.list||[]).filter(e=>e[1]<=level);
+    if(!open.length) return null;
+    if(!(x.flags&(table==='levi'? 2 : 1))){ const top=Math.max(...open.map(e=>e[1])); open=open.filter(e=>e[1]===top); }
+    return this.rollList(table, open[Math.floor(rand()*open.length)][0], level, rand, (depth||0)+1);
+  },
+  /** A container's leveled lists made into items, at its first opening: one roll for the whole count, or one each
+   *  (flag 1). What is rolled stays with the container. */
+  rollLists(C){
+    const level=+(this.player()||{}).level||1;
+    for(const [id, signed] of [...C.items]){
+      const x=this.rec('levi', id); if(!x) continue;
+      C.items.delete(id);
+      const n=Math.abs(signed|0), each=!!(x.flags&1);
+      let got=null;
+      for(let i=0; i<n; i++){
+        if(i===0 || each) got=this.rollList('levi', id, level, ()=>this.rand());
+        if(got) C.items.set(got, Math.abs(C.items.get(got)|0)+1);
+      }
+    }
   },
   /** Moves `n` of `id` out of the container (`take`) or into it. A container has no capacity check yet but its own. */
   move(id, n, take){
@@ -779,7 +811,7 @@ const WgMenus={
     const grid=(items, take, el)=>{
       const g=wgEl('div', {class:'wg-grid', 'data-el':el, style:'width:300px;min-height:120px;max-height:40vh;overflow:auto;border:1px solid #6d5f3d'});
       for(const it of this.rows({items, equipped:take? new Set() : A.equipped}, 'all', {by:'name'})){
-        if(it.r.unknown) continue;   // leveled lists are not rolled yet
+        if(it.r.unknown) continue;   // an id the load order's records lack
         const cell=wgEl('div', {class:'wg-cell'+(it.equipped? ' on' : ''), 'data-el':'MenuContents_Thing', 'data-id':it.id, 'data-take':take? '1' : '0', role:'button', 'aria-label':it.name},
           this.icon(it.r.icon, it.name), it.count>1? wgEl('span', {class:'n'}, String(it.count)) : null);
         cell.onclick=e=>{ this.hideTip(); this.move(it.id, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
@@ -873,8 +905,52 @@ const WgMenus={
   /** Whether a window of Play's is up, so that the world holds still and the body stands. */
   holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu); },
   /** The windows Menu Mode shows, by the allowed flags: [builder, style]. */
-  WINDOWS:[['stats', 'stats', 'left:1%;top:1%;width:34%;height:52%'], ['map', 'map', 'left:36%;top:1%;width:31%;height:52%'], ['inventory', 'inventory', 'left:1%;bottom:1%;width:66%;height:44%'],
-    ['magic', 'magic', 'right:1%;bottom:1%;width:31%;height:97%']],
+  /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the screen
+   *  [left, top, width, height]. The player moves them by the title and sizes them by the corner; the game keeps the
+   *  same in Morrowind.ini's [MenuStates] (cs-ghidra/r50_ui.md 1), whose numbers are not read yet, so these are the
+   *  Preview's own arrangement and are kept in the browser. */
+  WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.02, 0.31, 0.97]]],
+  MIN:[0.16, 0.18],     // no window smaller than this (width, height)
+  rects(){
+    if(!this._rects){
+      this._rects={};
+      try{ const saved=JSON.parse(localStorage.getItem('wgPlayWindows')||'{}'); for(const [k, r] of Object.entries(saved||{})) if(Array.isArray(r) && r.length===4 && r.every(Number.isFinite)) this._rects[k]=this.fitRect(r); }catch(_){}
+    }
+    return this._rects;
+  },
+  /** A rectangle kept on the screen and no smaller than the least. */
+  fitRect(r){
+    const w=Math.max(this.MIN[0], Math.min(1, r[2])), h=Math.max(this.MIN[1], Math.min(1, r[3]));
+    return [Math.max(0, Math.min(1-w, r[0])), Math.max(0, Math.min(1-h, r[1])), w, h];
+  },
+  place(el, r){ const pc=v=>(Math.round(v*10000)/100)+'%'; el.style.left=pc(r[0]); el.style.top=pc(r[1]); el.style.width=pc(r[2]); el.style.height=pc(r[3]); },
+  /** A window placed, its title made the handle that moves it and a corner that sizes it. */
+  movable(key, el, first){
+    this.place(el, this.rects()[key]||first);
+    const grip=wgEl('div', {class:'wg-grip', 'data-grip':key});
+    el.appendChild(grip);
+    const drag=(e, size)=>{
+      if(e.button) return;
+      e.preventDefault();
+      const box=this._el, W=box.clientWidth||window.innerWidth, H=box.clientHeight||window.innerHeight;
+      const from=(this.rects()[key]||first).slice(), x=e.clientX, y=e.clientY;
+      const move=m=>{
+        const dx=(m.clientX-x)/W, dy=(m.clientY-y)/H;
+        const to=size? [from[0], from[1], Math.min(from[2]+dx, 1-from[0]), Math.min(from[3]+dy, 1-from[1])] : [from[0]+dx, from[1]+dy, from[2], from[3]];
+        const r=this.fitRect(to); this.rects()[key]=r;
+        const live=box.querySelector('[data-grip="'+key+'"]'); if(live) this.place(live.parentNode, r);
+      };
+      const up=()=>{
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+        try{ localStorage.setItem('wgPlayWindows', JSON.stringify(this.rects())); }catch(_){}
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    };
+    const title=el.querySelector('.mt');
+    title.addEventListener('pointerdown', e=>drag(e, false));
+    grip.addEventListener('pointerdown', e=>drag(e, true));
+    return el;
+  },
   async show(){
     if(this.open) return true;
     if(typeof WgTalk==='object' && WgTalk.open) return false;
@@ -883,13 +959,14 @@ const WgMenus={
     if(!this.WINDOWS.some(([k])=>this.allowed[k])) return false;
     this.prepare();
     this.open=true;
-    if(typeof document.exitPointerLock==='function') try{ document.exitPointerLock(); }catch(_){}
+    if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     this.draw();
     return true;
   },
   close(){
     this.open=false; this.hideTip();
     if(this._el) this._el.hidden=true;
+    if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgPlaySvc==='object' && WgPlaySvc.toolId) WgPlaySvc.hide();
   },
   toggle(){ if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
@@ -900,7 +977,7 @@ const WgMenus={
     root.hidden=false;
     // Each window's scroll kept over a redraw.
     const at=new Map([...root.querySelectorAll('.wg-win')].map(w=>[w.dataset.el, w.querySelector('.body').scrollTop]));
-    const wins=this.WINDOWS.filter(([k])=>this.allowed[k]).map(([, fn, style])=>this[fn](style));
+    const wins=this.WINDOWS.filter(([k])=>this.allowed[k]).map(([k, first])=>this.movable(k, this[k](), first));
     wgSet(root, wins);
     for(const w of wins){ const t=at.get(w.dataset.el); if(t) w.querySelector('.body').scrollTop=t; }
   },
@@ -913,7 +990,9 @@ const WgMenus={
     this.load().then(()=>this.encumber());
     const button=()=>{ const m=(typeof WgPlay==='object' && WgPlay.mouseOf)? WgPlay.mouseOf('menu') : 1; return m<0? -1 : [0, 2, 1][m]!=null? [0, 2, 1][m] : m; };
     this._md=e=>{
-      if(!WgPlay.on || e.button!==button()) return;
+      // Pressed while another button is down, it comes as a pointermove that names it.
+      const b=button();
+      if(!WgPlay.on || b<0 || e.button!==b || !(e.buttons&[1, 4, 2][b])) return;
       const inUi=e.target && e.target.closest && e.target.closest('#wgPlayCard, #wgTalk, .wg-dlg-back, header, #toolbar');
       if(inUi) return;
       e.preventDefault(); e.stopPropagation();
@@ -926,12 +1005,12 @@ const WgMenus={
       const code=(typeof WgPlay==='object' && WgPlay.codeOf)? WgPlay.codeOf('menu') : null;
       if(code && e.code===code && !e.repeat){ e.preventDefault(); this.toggle(); }
     };
-    window.addEventListener('mousedown', this._md, true);
+    window.addEventListener('pointerdown', this._md, true); window.addEventListener('pointermove', this._md, true);
     window.addEventListener('contextmenu', this._cm, true);
     window.addEventListener('keydown', this._key, true);
   },
   end(){
-    if(this._md) window.removeEventListener('mousedown', this._md, true);
+    if(this._md){ window.removeEventListener('pointerdown', this._md, true); window.removeEventListener('pointermove', this._md, true); }
     if(this._cm) window.removeEventListener('contextmenu', this._cm, true);
     if(this._key) window.removeEventListener('keydown', this._key, true);
     this._md=this._cm=this._key=null;

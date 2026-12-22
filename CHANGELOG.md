@@ -4,6 +4,35 @@
 
 ### Added
 
+- **Fights: a swing's length** (`92_wg_combat.js`, `cs-ghidra/r55_weapon_sounds.md`). After the hit a swing plays only the
+  follow-through of its own strength, as the game does (light and medium swings ran through the others' too), and one let
+  go early comes down from where the game takes it. Found by reading a real install's first-person animation.
+- **Fights: elemental shields burn** (`92_wg_combat.js` `shieldBurn`, `cs-ghidra/r60_enchanted_items.md` 5). Whoever
+  lands a blow or an arrow on a bearer of Fire, Lightning or Frost Shield is burned by the game's formula, and the shields
+  resist their own element.
+- **Play mode: a Morrowind save's spells** (`toolscore/src/save_ess.rs`). From a save, the character knows the spells,
+  powers and abilities the save's player knew; what is left of its enchanted items' charges is read too.
+- **Play mode: the mouse always looks around, as in the game** (`06_gl.js` `freeLook`, `95_wg_play.js` `syncLook`). No
+  button is held any more. The right button opens and shuts the menus, which it never did while the pointer was over the
+  view (the look took the press). Menus, conversations, videos and message boxes give the pointer back; so do Esc and
+  another window, and a click in the view takes it again without a swing.
+- **Play mode: barter sells what the merchant owns around it** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md`
+  10): the contents of its containers and its loose things in the cell.
+- **Play mode: auto-calculated NPCs as the game works them out** (`play_services.rs`, `cs-ghidra/r52_services.md` 11).
+  The attributes and skills the services use were checked against the exe and stand; their reputation now comes from
+  their faction rank and level, not the record.
+- **Land blending: Morrowind or OpenMW** (Preview options, Scene; `06_wg_landblend.js`, `cs-ghidra/r56_land_blend.md`).
+  How one land texture meets the next, as Morrowind.exe and the Construction Set draw it (the default) or as OpenMW does.
+  Both fade a square only into its north and west neighbors, over 256 units; the game takes one neighbor at most, so some
+  corners are hard. Until now it was an even fade across the line, which neither does, and showed seams between cells.
+  Saved with the view settings; the Editor and Play follow it, as do the grass tint, the texture highlight and the land
+  brush's "As drawn" mask. Where grass is placed is unchanged.
+
+- **Fights: struck armor sounds** (`cs-ghidra/r55_weapon_sounds.md`). Every hit on an NPC or the player sounds the
+  piece it lands on by that piece's weight class, and a block the shield's own class, NPCs' too; the sound names are
+  traced to the game's loader.
+- **Play mode: travel's hours restore everyone** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6), not the
+  player alone.
 - **Play mode: barter prices worn picks, probes and repair tools by their uses left** (`95_wg_play_services.js`,
   `cs-ghidra/r52_services.md` 10).
 - **Play mode: a repair sets the item script's `OnPCRepair`** (`95_wg_play_services.js`), by an NPC or a tool; such a
@@ -32,6 +61,13 @@
 - **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 5, `r52_rest_level.md` 0). The
   trainer's three highest skills, the game's price and refusals, one point for the gold with the level counters taking
   the class settings swapped as the game does, the talk closing, and two hours passing (clock, date and fatigue).
+
+- **Play mode: Menu Mode's windows** move by their titles and size by their corners, stay on the screen and are
+  remembered.
+
+- **Play mode: leveled lists in containers** are rolled at a container's (or body's) first opening, by the list's chance
+  of nothing, its level rule and "calculate for each", and stay as rolled. The Activate key's block under
+  `DisablePlayerControls` is now read in the exe (`checkPlayerActivationTarget` 0x41ca50; the tooltip stays).
 
 - **Play mode: rest and wait** (new `95_wg_play_rest.js`; `cs-ghidra/r52_rest_level.md` 2, 3). The Rest key and a
   script's `ShowRestMenu` open the menu by the game's checks (in the air or in water, enemies nearby, cells that forbid
@@ -196,6 +232,17 @@
   Caps Lock for always run, Tab for the camera), the game's 32 unit step and 46 degree slope limit, and health, magicka
   and fatigue bars in the game's 65 x 12 size and your Morrowind.ini's colors. Globals and the journal are kept between
   visits. The walking view outside Play now climbs a 32 unit step (it was 34).
+
+- **Ghidra: names for what was still unnamed** (`cs-ghidra/r57_names.md`, `r57_names.tsv`). 710 functions and 291 globals
+  in the game program and 1,190 functions and 754 globals in the Construction Set's, among them MWSE's data labels, with
+  ten of those corrected by the bytes; the suspected mislabels are listed, not renamed.
+
+### Removed
+
+- **The "Land textures from earlier plugins" switch** (Preview > Scene; Gardenfell patch 0042). It brought back a wrong
+  reading of the game: land painted with an index its own plugin has no land texture record for is always the default
+  texture there (`cs-ghidra/r45_ltex.md`). The load report still names the plugins that do it. The page's own unused copy
+  of the old rule (`_ltexForVtex`) is gone too.
 
 ### Fixed
 
