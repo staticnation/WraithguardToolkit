@@ -50,6 +50,8 @@ const WgPlayFight={
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
     A._cb=null; A._gearSig=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false;
     this._hp=null; this.closePanel();
+    // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
+    if(A.attr && this.S()) this.sheet(this.S(), A);
   },
   /** The player's actor as the fight reads it: the attributes and skills as its sheet (the very arrays, so a script's
    *  SetStrength or a level gained shows), its Strength and inventory for the burden. */
@@ -449,6 +451,16 @@ const WgPlayFight={
     if(this.levelDue(A)) text+='. A level is due: press Rest.';
     this.say(text); this.sound('skillraise');
     return true;
+  },
+  /** A sentence's Security and Sneak points (`crimePrisonTime` 0x56a620): one of a major or minor skill adds 1 to the
+   *  level's progress and 1 to its attribute's count (not the class multipliers, no specialization count). The points a
+   *  sentence takes away undo nothing. */
+  jailGains(A, gains){
+    for(const i of gains||[]){
+      const t=this.skillType(A, i); if(t.type==='misc') continue;
+      A.levelProgress=(A.levelProgress|0)+1;
+      if(t.attr>=0 && t.attr<8) (A.attrCount||(A.attrCount=new Array(8).fill(0)))[t.attr]++;
+    }
   },
   levelDue(A){ return !!A && (A.levelProgress|0)>=+this.gmst('iLevelupTotal', 10); },
   /** The attribute's gain for this level (0x5db2b0): by its skills' increases; Strength to Agility give +1 when the gain

@@ -69,6 +69,12 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
   walk speed from the `.kf`; it moves those horizontal keys onto its own track and takes speed from stats and the
   walk-speed settings (`cs-ghidra/r6.md` 3). The Preview does not claim vanilla parity here.
 
+## Vendored Gardenfell (Static, 2026-12-22)
+
+- Our copy may be changed as the work needs, with no approval per change, as long as every change is a patch: a
+  numbered file in `viewer-shell/gardenfell/patches/`, its entry in `VENDOR.md` (what, why, evidence, test), the file
+  hashes updated and `patches/check_series.sh` passing.
+
 ## Tools
 
 - tes3cmd: `modify --run` and `--program-file` run Perl, so they stay the external tes3cmd's. The master cache is

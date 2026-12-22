@@ -351,7 +351,10 @@ const WgCombat={
       const hp=this.scaled(A, D, x.health);   // the difficulty, for a blow by or at Play's player
       if(D.hp-hp<=1) D._deathGroup=this.deathGroup(D);
       S.hurt(D, Math.round(hp*10)/10, A, null);
-    }else if(x.fatigue>0) S.hurt(D, 0, A, null);
+    }else if(x.fatigue>0){
+      S.hurt(D, 0, A, null);
+      if(typeof WgTalk==='object') WgTalk.onHurt(D, false);   // fatigue damage says Hit too (r52 4)
+    }
     if(D.dead) return;
     // A fist's fatigue at or under 0: knocked out (r39.md 1: the fatigue change's own test, 0 counts).
     if(x.fatigue>0 && (+D.fp||0)<=0){ this.knockOut(S, D); return; }

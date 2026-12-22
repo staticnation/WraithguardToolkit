@@ -29,16 +29,17 @@ again in Ghidra (read only).
 - c507119: the save's inventory, equipped items, place and stats.
 - af1a5e9, 56f56ff: the sneak roll's arithmetic, `canReach`, the arrest walk, the potion pick.
 
-## Looks off, not confirmed (not changed)
+## The unconfirmed list, settled (2026-12-22)
 
-- Slow Fall, horizontal: the game scales the kept velocity each airborne frame and adds no input velocity while falling
-  (0x45f840, 0x55e7a0); the Preview still steers toward the input.
-- The walk slow-down scales the animation only; whether the game also slows the movement was not read.
-- A `Choice` condition is compared for equality only, whatever its operator.
-- `ModDisposition` before the record's disposition has been read starts from 50.
-- The hit voice line comes only with health damage, and the voice odds GMSTs are known only after the first dialogue ask.
-- A start from a save does not take current health and magicka, level, race or sex.
-- Several `Choice` commands in one result replace each other here; whether the game appends was not read.
-- Jail does not lose progress toward a level or confiscate stolen goods; leaving Play drops a pending sentence.
-- The sneak roll in Play counts no boot weight from the inventory, and a script's changes to the player's Sneak do not
-  reach it.
+| Item | Found | Change |
+|---|---|---|
+| Slow Fall and air control | The first note was partly wrong. The game does steer in the air: `movementPhysics` 0x53e270 adds the held keys' move, scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100), to the kept momentum, and the input handler 0x568910 sets the direction bits airborne too. The keys cannot brake or turn the momentum itself. Slow Fall (0x45f840) scales the momentum only. | `06_gl.js` `_walkStep` keeps momentum and adds the scaled move |
+| Walk slow-down | It slows the movement too: `movementPhysics` multiplies the speed by the scale (controller +0x34). | `73_wg_scripts.js` `go` |
+| `Choice` conditions | Compared by the condition's operator (`DialogueInfo::filter` 0x4b0190, case 0x32). | `dialogue_graph.rs` |
+| Several `Choice` commands | They append (0x5bff00, 0x5c00d0). | `95_wg_play_talk.js` |
+| `ModDisposition` before the record is read | The Preview's own gap, no game rule involved. | the change waits for the record's byte; a conversation reads it first |
+| Hit voice and odds | r52_dialogue 4: a damaging blow or fatigue damage. | fatigue blows ask too; the GMSTs are read by one voice query |
+| Start from a save | Current and maximum health, magicka and fatigue are in the player's REFR ACDT; level, race, class and sex in the NPC_ record "player". | read and applied |
+| Jail and level progress | A Security or Sneak point of a major or minor skill adds 1 to the level progress and 1 to the attribute count, and skills stop at 100 (`crimePrisonTime` 0x56a620, `modSkillCapped` 0x401060). Losses undo nothing. | `jailGains` |
+| Jail confiscation, leaving Play | Left: Play does not mark stolen goods (in TODO.md), so there is nothing to confiscate. Leaving Play has no counterpart in the game; it ends the session and drops the sentence with it. | none |
+| Sneak roll | Boot weight is counted (`stealthTerms`). A script's Set or Mod of a player skill was lost only before the first frame's sheet. | `spawned` makes the sheet at once |

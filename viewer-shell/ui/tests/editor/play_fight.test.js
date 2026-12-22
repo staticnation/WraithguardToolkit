@@ -51,6 +51,9 @@ module.exports = async (t) => {
   const P = S.actorOf({ player: true }, true);
   P.attr = attrs(60, 50, 50, 40); P.max = [100, 50, 200]; P.hp = 100; P.fp = 200;
   F.spawned(P, { skills: { athletics: 30, sneak: 30, acrobatics: 30 } });
+  S.famSet({ kind: 'skill', op: 'set', i: 19 }, { player: true }, 77); F.sheet(S, P);
+  t.ok(P.pcSkills[19] === 77 && S.statsOf(P).skill === P.pcSkills, 'a script\'s SetSneak before the first frame is the sheet\'s: ' + P.pcSkills[19]);
+  P.pcSkills[19] = 30;
   P.pcSkills[5] = 60;
   P.items = new Map([['iron longsword', 1]]); P.equipped = new Set(['iron longsword']);
   F.sheet(S, P); F.gear(S, P);
@@ -62,6 +65,25 @@ module.exports = async (t) => {
   t.ok(J(C.damage(P, B, sw(), 0.7)) === J(C.damage(A, B, sw(), 0.7)) && C.hitChance(P, B) === C.hitChance(A, B) && C.hitChance(B, P) === C.hitChance(B, A), 'the same numbers as an NPC with the same stats');
   t.ok(J(C.damage(B, P, sw(), 1)) === J(C.damage(B, A, sw(), 1)) && C.swingCost(P) === C.swingCost(A), 'and taking a blow');
   t.ok(F.scaled(A, B, 10) === 10 && F.scaled(P, B, 10) === 10, 'no difficulty between NPCs, none at 0');
+
+  // ---- a fist's fatigue damage asks for the Hit voice too (r52 4).
+  {
+    const was = { damage: C.damage, hurt: S.hurt }, hurt = [], D2 = { id: 'd2', fp: 100, hp: 50 };
+    C.damage = () => ({ fatigue: 5, health: 0, raw: 0, absorbed: 0 }); S.hurt = () => {};
+    ctx.WgTalk = { onHurt: (D, died) => hurt.push([D.id, died]) };
+    C.resolve(S, A, D2, { lands: true, fist: true, type: 'chop', s: 1 });
+    t.ok(D2.fp === 95 && J(hurt) === '[["d2",false]]', 'fatigue damage says Hit: ' + J([D2.fp, hurt]));
+    delete ctx.WgTalk; C.damage = was.damage; S.hurt = was.hurt; A.fp = 200;
+  }
+
+  // ---- a sentence's points toward the level (0x56a620): 1 a point for a major or minor skill, none for a misc one.
+  {
+    const was = F.skillType, J2 = { levelProgress: 2 };
+    F.skillType = (A, i) => ({ type: i === 18 ? 'major' : 'misc', attr: i === 18 ? 1 : 6 });
+    F.jailGains(J2, [18, 19, 18]);
+    t.ok(J2.levelProgress === 4 && J(J2.attrCount) === '[0,2,0,0,0,0,0,0]', 'jail gains: ' + J([J2.levelProgress, J2.attrCount]));
+    F.skillType = was;
+  }
 
   // ---- the difficulty (0x557cf0): fDifficultyMult 5.
   F.setDifficulty(100);

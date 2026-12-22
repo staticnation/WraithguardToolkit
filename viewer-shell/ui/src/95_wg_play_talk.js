@@ -222,6 +222,9 @@ const WgTalk={
     this.halt();
     this.draw();
     try{
+      // Its record's disposition first, so the greeting's conditions and a result's ModDisposition start from it.
+      const W=typeof WgAI==='object'? WgAI : null;
+      if(W && W.askDisp && W.dispOf(who.A)==null) await W.askDisp(who.A);
       const r=await this.ask(who, '', 0);
       this.take(r);
       this.setGlobals(r && r.globals);
@@ -374,8 +377,10 @@ const WgTalk={
     if(fn==='moddisposition' || fn==='setdisposition'){
       const A=S.actorOnly(t); if(!A || A.tag!=='NPC_') return true;
       const W=typeof WgAI==='object'? WgAI : null, n=Math.trunc(S.num(a[0]));
-      const byte=(W && W.dispOf(A)!=null)? W.dispOf(A) : 50;
-      if(fn==='setdisposition') A.disp=Math.max(0, Math.min(100, n));
+      const read=W? W.dispOf(A) : null, byte=read!=null? read : 50;
+      if(fn==='setdisposition'){ A.disp=Math.max(0, Math.min(100, n)); delete A.dispAdd; }
+      // The record's byte not in yet: the change is kept and added to it when it is (`WgAI.askDisp`).
+      else if(read==null && W && W.askDisp && W.askDisp(A)) A.dispAdd=(A.dispAdd||0)+n;
       else{
         // The byte moves by n, held so that the computed disposition stays within 0..100 (`modDisposition` 0x4d5d20).
         const here=this.who && this.who.A===A && this.who.disposition!=null? this.who.disposition : byte;
@@ -400,19 +405,21 @@ const WgTalk={
     else this.serve(bounty);
   },
   /** The plan of a sentence: the days (bounty / iDaysinPrisonMod, at least 1) and the skill each day changes (one of the 27,
-   *  uniformly: Security or Sneak up 1, any other down 1). `rand` in [0, 1). Pure. */
+   *  uniformly: Security or Sneak up 1, any other down 1, held to 0..100 as `modSkillCapped` 0x401060 does). `gains` is the
+   *  Security or Sneak of each day that drew one, capped or not: each counts toward the level. `rand` in [0, 1). Pure. */
   sentence(bounty, mod, skills, rand){
     const days=Math.max(1, Math.floor((+bounty||0)/Math.max(1, +mod||100)));
-    const now=(skills||this.SKILLS.map(()=>30)).slice(), changes=[];
+    const now=(skills||this.SKILLS.map(()=>30)).slice(), changes=[], gains=[];
     const r=rand||Math.random;
     for(let d=0; d<days; d++){
       const i=Math.min(26, Math.floor(r()*27));
       const up=i===18 || i===19;
-      if(!up && now[i]<=0) continue;
+      if(up) gains.push(i);
+      if(up? now[i]>=100 : now[i]<=0) continue;
       now[i]+=up? 1 : -1;
       changes.push({skill:i, up, to:now[i]});
     }
-    return {days, skills:now, changes};
+    return {days, skills:now, changes, gains};
   },
   /** `printf` for the game's messages: %s and %d (and %i) in order. */
   fmt(t, ...args){ let k=0; return String(t).replace(/%[sdi]/g, ()=>String(args[k++]==null? '' : args[k-1])); },
@@ -427,7 +434,8 @@ const WgTalk={
     const S=typeof WgScripts==='object'? WgScripts : null, P=this.player();
     const mod=+this.gm.iDaysinPrisonMod>0? +this.gm.iDaysinPrisonMod : 100;
     const plan=this.sentence(bounty, mod, this.pcSkills(P));
-    if(P) P.pcSkills=plan.skills;
+    // Into the same array: the fight's sheet and the scripts read it.
+    if(P){ plan.skills.forEach((v, i)=>{ P.pcSkills[i]=v; }); if(typeof WgPlayFight==='object' && WgPlayFight.jailGains) WgPlayFight.jailGains(P, plan.gains); }
     const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : null;
     if(w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
     if(S){
@@ -513,6 +521,7 @@ const WgTalk={
    *  tick's seconds, within 3000 units and in sight of the player. */
   idleTick(dt, rand){
     const S=typeof WgScripts==='object'? WgScripts : null, odds=+this.gm.fVoiceIdleOdds||0;
+    if(S && this.gm.fVoiceIdleOdds==null) this.askGmst(S);
     if(!S || !this.canTalk() || this.open || !(odds>0)) return 0;
     const r=rand||Math.random; let n=0;
     for(const A of S.actors.values()){
@@ -522,6 +531,16 @@ const WgTalk={
       this.speak(A, 'idle'); n++;
     }
     return n;
+  },
+  /** The load order's GMSTs before anyone has been spoken to (the voice lines' odds are among them): one voice question
+   *  about the first NPC, asked once, its line neither said nor run. */
+  askGmst(S){
+    if(this._gmAsked || !this.canTalk()) return this._gmAsked||null;
+    let who=null;
+    for(const A of S.actors.values()) if(A.key!=='player' && A.tag==='NPC_' && A.t && (who=this.speakerOf(A.t))) break;
+    if(!who) return null;
+    this._gmAsked=this.ask(who, this.VOICES.hit||'Hit', 0, true).catch(()=>{});
+    return this._gmAsked;
   },
   /** Morrowind.ini's [General] Subtitles. */
   subtitles(){ return !!this._subs; },

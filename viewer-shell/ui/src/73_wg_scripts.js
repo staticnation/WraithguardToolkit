@@ -1994,17 +1994,21 @@ const WgScripts={
        over in the idle blend while the body has stopped dead. `_settle` says it has begun: the AI then plays its
        idle (`actorsFrame`) while it still comes in. Never under 12 units a second, so it arrives. */
     A._settle=false;
+    /* Near where it is going a walk is slowed by the game's speed scale (`walkScale`, r52_anim 2): the game's movement
+       multiplies its speed by it (`movementPhysics` 0x53e270), as the walk's rate does. `_pace` stays unscaled, the
+       rate applying the scale itself (`WgAI.loop`). */
+    const at=this.posOf(A.t), sc=W && W.walkScale? W.walkScale(A, Math.hypot(R.to[0]-at[0], R.to[1]-at[1]), !!A._running) : 1;
     if(fd.out){
-      const p=this.posOf(A.t); let rem=Math.hypot(R.pts[0][0]-p[0], R.pts[0][1]-p[1]);
+      const p=at; let rem=Math.hypot(R.pts[0][0]-p[0], R.pts[0][1]-p[1]);
       for(let i=1;i<R.pts.length;i++) rem+=Math.hypot(R.pts[i][0]-R.pts[i-1][0], R.pts[i][1]-R.pts[i-1][1]);
-      rem=Math.max(0, rem-near);
+      rem=Math.max(0, rem-near)/sc;   // in the unscaled pace's units
       if(rem<=0.5*speed*fd.out.dur){ A._settle=true; sp=Math.max(Math.min(12, sp), Math.min(sp, Math.sqrt(2*speed*rem/fd.out.dur))); }
     }
     A._pace=sp; A._grp=grp;
     for(let n=0;n<64;n++){
       const last=R.pts.length===1;
       // A corner is taken early (a turn begun a stride before the point), not walked into.
-      const st=this.stepTo(A.t, R.pts[0], sp*dt, last? near : Math.max(48, sp*0.6));
+      const st=this.stepTo(A.t, R.pts[0], sp*sc*dt, last? near : Math.max(48, sp*sc*0.6));
       if(st==='blocked'){
         // Held by a wall or an object: a moment, then this leg is given up - a wanderer
         // picks somewhere else, anything else plans its way again.

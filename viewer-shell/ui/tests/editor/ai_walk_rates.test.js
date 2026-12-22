@@ -126,6 +126,16 @@ module.exports = async (t) => {
     S.modelOfKey = was; delete ctx.WgAnimPool; ctx.App._liveRefs = undefined;
   }
 
+  // ---- the record's disposition read: a ModDisposition made before it was in goes on top (95_wg_play_talk.js).
+  {
+    const was = ctx.Engine.call;
+    ctx.Engine.call = async () => ({ baseDisposition: 40 });
+    const B = { tag: 'NPC_', id: 'x', dispAdd: 10 };
+    await W.askDisp(B);
+    t.ok(B.baseDisp === 40 && B.disp === 50 && !('dispAdd' in B), 'read 40, ModDisposition 10 kept: ' + JSON.stringify([B.baseDisp, B.disp]));
+    ctx.Engine.call = was;
+  }
+
   // ---- the nearest built rate stands in; none built: its own.
   t.ok(W.standIn('m', 'WalkForward', 1.25) === 1.25 && !W.builtRates('m', 'WalkForward').size, 'nothing built: its own rate');
   W.markBuilt('m', 'WalkForward', 1); W.markBuilt('m', 'WalkForward', 1.5);
@@ -208,6 +218,12 @@ module.exports = async (t) => {
     const secs = (r.log.length - at) * r.dt;
     t.ok(r.log[r.log.length - 1].done && secs > 0.12 && secs < 0.4, 'and it arrives within about the blend\'s length: ' + secs.toFixed(2) + ' s');
     t.ok(600 - r.log[r.log.length - 1].x <= r.near + 1e-6 && r.A._pace === 0 && !r.A._settle, 'at the point, at rest, and no longer settling');
+  }
+  {
+    // The speed scale slows the step itself, not the pace the rate is made from: 0.7 of it from 320 units out.
+    const r = walk(false), i = r.log.findIndex(l => l.x > 300);
+    t.ok(r.log[i].pace === r.speed && Math.abs((r.log[i].x - r.log[i - 1].x) - 0.7 * r.speed * r.dt) < 1e-6 && r.A._speedScale > 0.69,
+      'near where it is going a walk covers its pace x the speed scale: ' + (r.log[i].x - r.log[i - 1].x));
   }
   {
     const r = walk(false);

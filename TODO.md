@@ -153,9 +153,8 @@ are done and marked so.)
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
-- From `cs-ghidra/r52_anim.md` (weapon rate, walk scale, reference speed, head ease are in): the walk's speed scale
-  plays on the legs; whether the body's own step slows with it is not read (r52_anim 2), and `WgAI.arrived` (the game's
-  arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
+- From `cs-ghidra/r52_anim.md` (weapon rate, walk scale on legs and step, reference speed, head ease are in):
+  `WgAI.arrived` (the game's arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
   the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
 - Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
   by nothing read.

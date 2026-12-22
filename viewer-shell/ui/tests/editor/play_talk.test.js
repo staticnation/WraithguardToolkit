@@ -106,6 +106,8 @@ module.exports = async (t) => {
   const plan = T.sentence(320, 100, null, () => seq[k++ % 3]);
   t.ok(plan.days === 3 && plan.skills[18] === 31 && plan.skills[0] === 29 && plan.skills[19] === 31, 'a skill a day: ' + J(plan.changes));
   t.ok(T.sentence(50, 100).days === 1, 'at least one day');
+  const full = T.sentence(100, 100, T.SKILLS.map(() => 100), () => 18 / 27 + 0.001);
+  t.ok(full.skills[18] === 100 && !full.changes.length && J(full.gains) === '[18]' && J(plan.gains) === '[18,19]', 'held at 100, still a gain toward the level: ' + J([full.gains, plan.gains]));
   t.ok(J(T.addDays(30, 0, 427, 3)) === J({ day: 2, month: 1, year: 427 }) && J(T.addDays(31, 11, 427, 1)) === J({ day: 1, month: 0, year: 428 }), 'the calendar rolls over');
 
   // ---- PayFine: the arrest and the fights end, the bounty stays (the script's SetPCCrimeLevel clears it).
@@ -122,6 +124,27 @@ module.exports = async (t) => {
   t.ok(await T.voiceLine(F, 'hello') === null, 'no line from one too tired');
   F.fp = 100;
   t.ok(T.odds('iVoiceHitOdds', () => 0) === false && T.odds('nothing') === false, 'odds of 0 never speak');
+
+  // ---- ModDisposition before the record's byte is read: kept for when it is (not on top of a guessed 50).
+  {
+    const stub = w.WgAI, asks = [];
+    w.WgAI = { dispOf: () => null, askDisp: A => { asks.push(A.id); return Promise.resolve(); } };
+    const held = F.disp; delete F.disp;
+    T.runResult('ModDisposition 10\nModDisposition 5', { id: 'fargoth', t: F.t }, 'md');
+    t.ok(F.dispAdd === 15 && F.disp === undefined && asks.length === 2, 'the change waits for the record: ' + J([F.dispAdd, F.disp]));
+    delete F.dispAdd; F.disp = held; w.WgAI = stub;
+  }
+
+  // ---- the voice odds are read before anyone is spoken to: one voice question, its result not run.
+  {
+    const n = asked.length;
+    answers.push(ans(null, { gmst: { fVoiceIdleOdds: 0, iVoiceHitOdds: 30 } }));
+    T.idleTick(0.1); T.idleTick(0.1);
+    await new Promise(r => setTimeout(r, 5));
+    T.idleTick(0.1);
+    t.ok(asked.length === n + 1 && asked[n][1].voice === true && T.gm.iVoiceHitOdds === 30, 'asked once: ' + (asked.length - n) + ', ' + T.gm.iVoiceHitOdds);
+    T.gm.iVoiceHitOdds = 0;
+  }
 
   // ---- PlayBink in a result: the video plays, then the statements after it run (not an error, nothing lost).
   let ended; const played = [];

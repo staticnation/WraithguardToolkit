@@ -356,14 +356,18 @@ const WgAI={
     return null;
   },
   askDisp(A){
-    if(A._dispAsked || !A.id || typeof Engine!=='object' || !Engine.call) return;
+    if(A._dispAsked || !A.id || typeof Engine!=='object' || !Engine.call) return A._dispRead||null;
     A._dispAsked=true;
     try{
-      Promise.resolve(Engine.call('lua_record', {tag:'NPC_', id:A.id})).then(r=>{
+      A._dispRead=Promise.resolve(Engine.call('lua_record', {tag:'NPC_', id:A.id})).then(r=>{
         const d=r && Number(r.baseDisposition);
-        if(r && isFinite(d)) A.baseDisp=Math.max(0, Math.min(100, d<0? d+256 : d));
+        if(!r || !isFinite(d)) return;
+        A.baseDisp=Math.max(0, Math.min(100, d<0? d+256 : d));
+        // ModDisposition results that ran before the byte was in (95_wg_play_talk.js), now on top of it.
+        if(A.dispAdd){ if(A.disp==null || A.disp==='') A.disp=Math.max(0, Math.min(100, A.baseDisp+A.dispAdd)); delete A.dispAdd; }
       }, ()=>{});
     }catch(_){ }
+    return A._dispRead||null;
   },
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from

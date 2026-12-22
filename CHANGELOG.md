@@ -154,6 +154,18 @@
 
 ### Fixed
 
+- **Play mode: a jail sentence counts toward the level** (`95_wg_play_talk.js`, `95_wg_play_fight.js` `jailGains`). A
+  Security or Sneak point gained in prison, when the skill is major or minor, adds 1 to the level's progress and to its
+  attribute's count, and the two skills stop at 100, as in the game (`crimePrisonTime` 0x56a620). Tests: `play_talk`,
+  `play_fight`.
+- **Play mode: a script's SetSneak before the first frame is kept** (`95_wg_play_fight.js` `spawned`). A skill or
+  attribute a script set on the player as the game started was dropped when the fight first read the sheet.
+  Tests: `play_fight`.
+- **Play mode: ModDisposition and voice lines before anyone is spoken to** (`95_wg_play_talk.js`, `77_wg_ai.js`,
+  `92_wg_combat.js`). A ModDisposition that ran before the NPC's record had been read started from 50 and replaced the
+  record's value; it is now added to the record's value once read, and a conversation reads it first. The voice odds are
+  read without waiting for a first conversation, and fatigue damage from a fist can say the Hit line, as in the game.
+  Tests: `ai_walk_rates`, `play_talk`, `play_fight`.
 - **Fights: paralysis** (`92_wg_combat.js`, `cs-ghidra/r52_misc.md` 1b). A paralyzed target no longer takes double
   damage from blows or arrows, and a fist on one goes to its health, as in the game. The player also faces where the
   camera looks, and in the third person stands at the head rather than at the camera (`73_wg_scripts.js`).
@@ -209,8 +221,9 @@
   the 0.2 s ease. Tests: `ai_headtrack`, `ai_headframe`.
 - **A walking actor slows its stride near where it is going** (`77_wg_ai.js` `walkScale`, `loop`, `playRate`;
   `cs-ghidra/r52_anim.md` 1-2). Within 512 units of its route's end a walker's legs play at 0.7 to 1.0 of their rate, the
-  game's speed scale; a clip's reference speed is truncated to a whole number as the game stores it. Whether the body's
-  own step slows too is not read, so it keeps its pace. Tests: `ai_walk_rates`.
+  game's speed scale; a clip's reference speed is truncated to a whole number as the game stores it. The body's own
+  step slows by the same scale (`73_wg_scripts.js` `go`), as the game's movement does (`movementPhysics` 0x53e270).
+  Tests: `ai_walk_rates`.
 - **SkipAnim holds one frame per call** (`73_wg_scripts.js` `skipanim`; `cs-ghidra/r52_anim.md` 6): two calls in one
   frame hold it once, and a script keeps a pose by calling it every frame. Tests: `scripts_r43`.
 - **Play's third-person camera follows the game** (`95_wg_play.js`; `cs-ghidra/r52_followups.md` 6). It stands 180 units
