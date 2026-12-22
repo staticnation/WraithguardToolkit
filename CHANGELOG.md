@@ -4,6 +4,17 @@
 
 ### Added
 
+- **OpenMW Lua mods run in Play mode** (`95_wg_play_lua.js`, `viewcore/src/luaplay.lua`, `PLAY_LUA.md`), each on or off
+  in the new Lua mods panel (off at first; what a mod needs is turned on with it). Scripts get Play's player: stats,
+  skills, level, inventory and equipment, factions, spells and effects, keys and mouse, the menus as OpenMW's UI modes,
+  the camera. They can change them, put a window of their own in place of the game's, stop an activation, change a
+  skill's gain or a hit, pause or slow the world, and save and load. MWSE mods still have only the few calls the
+  Preview answers. With no mod on, Play and the Preview are as they were.
+- **The Lua mods check knows Play** (`luacheck.rs`): mods are checked with a player as Play gives them, so what works
+  there is no longer counted as a gap.
+- **Lua windows: children by name** (`luarun.lua`): `pairs` over a window's content gives its children only, and a child
+  moved or added in the middle is found by its name. InventoryExtender stopped at it.
+
 - **Play mode: stolen goods** (`95_wg_play_fight.js`, `95_wg_play_services.js`, `cs-ghidra/r61_stolen_goods.md`). A stolen
   thing marks its kind with whom it is from, a save's marks too; its owner, or a merchant of the owning faction, keeps it
   when it is offered and calls it theft; paying a fine or jail takes every marked thing to the prison's stolen goods
@@ -281,6 +292,9 @@
 
 ### Fixed
 
+- **Arrows and bolts stop at the water** (`92_wg_combat.js` `arrowsFrame`, `73_wg_scripts.js` `boltsFrame`;
+  `cs-ghidra/r58_open.md` 16). Both flew through the surface. An arrow, bolt or thrown weapon is now gone there, and a
+  spell's bolt goes off there as on land. Tests: `scripts_bolt`, `magic`.
 - **Where a summon appears** (`93_wg_magic.js` `placeBy`; `cs-ghidra/r58_open.md` 2). It was put 128 units ahead, through
   walls and over drops. As in the game it goes 132.6 ahead, else left, right or behind, wherever no wall is in the way and
   there is ground, is set on that ground, and else appears on the caster. The player's summons now use the player's

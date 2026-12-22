@@ -33,7 +33,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | r47_review 5 / r42_fight 4 | Which object owns the timer set built at 0x53a200 | H | r58_open 17 (H: none, a global list) | none | L |
 | r40_combat Q1, Q2 | Slot of Drain/Damage Attribute; writer of the global re-decide byte | H | r58_open 17 (H) | 92_wg_combat.js pulse | L |
 | r39_wear 5 | Equip clip playback rate; ranged wear; per-frame AI cadence; instant heading snap | H | r52_anim 3-4 (rate, cadence, H); heading snap r58_open 17 (H); ranged wear r58_open 23 (H) | 92_wg_combat.js | L |
-| r39_ranged 7 | Arrow lead inputs (+0x12c, speed +0x64); water contact of projectiles; ammo weight in fatigue | H | r47_review (+0x64, +0x12c named, H); water r58_open 16 (H; app TODO), ammo weight 17 (H); lead r58_open 23 (H) | 92_wg_combat.js bows | L |
+| r39_ranged 7 | Arrow lead inputs (+0x12c, speed +0x64); water contact of projectiles; ammo weight in fatigue | H | r47_review (+0x64, +0x12c named, H); water r58_open 16 (H; in the Preview, `meetsWater`), ammo weight 17 (H); lead r58_open 23 (H) | 92_wg_combat.js bows | L |
 | r50_stealth 6 | How often the combat target choice asks for the sneak roll | H | r52_misc 4 (H, R53: every frame) | 92_wg_combat.js target choice | M |
 | r48_crimes 1.3 | The arithmetic of the reach test for crime witnesses (outdoors) | M | r50_stealth (canReachPosition, H) | 77_wg_ai.js crimes | L |
 | r48_guards 3 | Values of `aiAfterCombatEnds` (0..4); the arrest dialogue's choices | H | r52_dialogue 7 (choices); aiAfterCombatEnds r58_open 15 (H; in the Preview, `backToPost`) | 95_wg_play.js P2 | L |

@@ -95,7 +95,8 @@ const WgLua={
        scripts/<mod>/ folder, is on. */
     off.push(...this.menuOff());
     // A mod a page made, run with the load order's (Tools → HTN AI's run on FluadHTN).
-    try{ got=await Engine.call('lua_run_start',{weathers:this.weathers(), openmw:dir||null, off, extra:this.extra||null}); }
+    const extra=typeof WgPlayLua==='object'? WgPlayLua.extra(this.extra) : this.extra||null;   // Play's player
+    try{ got=await Engine.call('lua_run_start',{weathers:this.weathers(), openmw:dir||null, off, extra}); }
     catch(e){ this.say('', 'error', 'OpenMW Lua did not start: '+String(e && e.message || e)); return; }
     this.note=got.note||''; this.backend=got.backend||''; this.resources=got.resources||'';
     if(!got.answer){ if(this.note) this.say('', 'skip', this.note); return; }
@@ -274,6 +275,7 @@ const WgLua={
         combat:A.combat? (A.combat.player? 'player' : A.combat.key) : null,
         // Its AI ratings and pace, for types.Actor.stats.ai and getWalkSpeed / getRunSpeed.
         rates:A.rates||null, ...(typeof WgAI==='object' && A.move? (()=>{ const p=WgAI.speeds(A); return {walk:Math.round(p.walk), run:Math.round(p.run)}; })() : {})};
+      if(typeof WgPlayLua==='object') WgPlayLua.actor(k, A, a);
       const sig=JSON.stringify(a); if(this._sentA.get(k)!==sig){ this._sentA.set(k, sig); actors[k]=a; }
     }
     if(Object.keys(actors).length) out.actors=actors;
@@ -303,6 +305,7 @@ const WgLua={
     if(this._acts.length){ out.activations=this._acts; this._acts=[]; }
     // The scripts' windows: what was clicked or typed, and the screen they are drawn on.
     if(typeof WgLuaUI==='object'){ const ev=WgLuaUI.take(); if(ev.length) out.ui=ev; out.screen=WgLuaUI.screen(); }
+    if(typeof WgPlayLua==='object') WgPlayLua.add(out);
     return out;
   },
 

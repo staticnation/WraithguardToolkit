@@ -548,7 +548,8 @@ object, input handlers, UI and the settings. Many mods assume OpenMW's own engin
 (Play is "vanilla rules plus scripts"); on with a per-mod checkbox; or on only for `onFrame` / `onUpdate` and no UI.
 Open question: which mods Static wants to see run first (a combat mod, a UI mod, a magic mod).
 
-Static chose the per-mod checkbox. What a mod asks for, what is in and what is left: `PLAY_LUA.md`.
+Static chose the per-mod checkbox. In since 2026-12-22 (`95_wg_play_lua.js`, `viewcore/src/luaplay.lua`): the Lua mods
+button turns each mod on or off. What a mod asks for, what is in and what is left: `PLAY_LUA.md`.
 
 ### 5.4 Performance
 

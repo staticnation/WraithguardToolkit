@@ -1008,7 +1008,8 @@ const WgMenus={
     // Each pane's scroll kept over a redraw.
     const panes=()=>[...root.querySelectorAll('.wg-win')].flatMap(w=>[...w.querySelectorAll('.body, [data-keep]')].map((p, i)=>[w.dataset.el+' '+i, p]));
     const at=new Map(panes().map(([k, p])=>[k, [p.scrollLeft, p.scrollTop]]));
-    const wins=this.WINDOWS.filter(([k])=>this.allowed[k]).map(([k, first])=>this.movable(k, this[k](), first));
+    // A window a Lua mod draws itself is left to it (95_wg_play_lua.js).
+    const wins=this.WINDOWS.filter(([k])=>this.allowed[k] && !(typeof WgPlayLua==='object' && WgPlayLua.covers(k))).map(([k, first])=>this.movable(k, this[k](), first));
     wgSet(root, wins);
     for(const [k, p] of panes()){ const t=at.get(k); if(t){ p.scrollLeft=t[0]; p.scrollTop=t[1]; } }
     for(const w of wins) if(w._sized) w._sized();

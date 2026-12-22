@@ -300,11 +300,14 @@ const WgScripts={
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
     // A menu up in Play (the dialogue window): scripts run with MenuMode on, the world holds still (r52 3: time stops).
-    if((typeof WgTalk==='object' && WgTalk.holds()) || (typeof WgMenus==='object' && WgMenus.holds())){ this._mwNow.clear(); this.keepLive(); return; }
+    // With Lua mods in Play (95_wg_play_lua.js) their scripts run on meanwhile, and may keep the world going or hold it.
+    const menus=(typeof WgTalk==='object' && WgTalk.holds()) || (typeof WgMenus==='object' && WgMenus.holds());
+    if(typeof WgPlayLua==='object'? WgPlayLua.stands(menus, dt) : menus){ this._mwNow.clear(); this.keepLive(); return; }
     for(const k of new Set([...this._mwNow.keys(), ...this.mwCost.keys()])) this.mwCost.set(k, (this.mwCost.get(k)||0)*0.9+(this._mwNow.get(k)||0)*0.1);
     this._mwNow.clear();
     // OpenMW Lua (74_wg_lua.js), against the same scene.
     if(typeof WgLua==='object') WgLua.frame(dt);
+    if(typeof WgPlayLua==='object') dt=WgPlayLua.scaled(dt);   // world.setSimulationTimeScale
     // Tools → HTN AI's Preview run (82_wg_htn.js): its actor's next step, before the AI moves it.
     if(typeof WgHtn==='object' && WgHtn.run) WgHtn.frame(dt);
     const t2=performance.now();
@@ -2961,7 +2964,10 @@ const WgScripts={
       if(atWall()) end={wall:b.wall};
       while(left>1e-9 && !end){
         const s=Math.min(8, left, this.BOLT_RANGE-b.travelled, b.wall? b.wall.dist-b.travelled : Infinity); left-=s;
+        const was=b.p[2];
         b.p=[b.p[0]+b.dir[0]*s, b.p[1]+b.dir[1]*s, b.p[2]+b.dir[2]*s]; b.travelled+=s;
+        // The water stops it there, and the spell goes off (0x574da0, cs-ghidra/r58_open.md 16).
+        if(this.meetsWater(was, b.p[2])){ end={ground:true, water:true}; break; }
         const gz=R && R.groundZ? R.groundZ(b.p[0]-o[0], b.p[1]-o[1]) : null;
         if(gz!=null && b.p[2]<gz){ end={ground:true}; break; }
         for(const t of b.cands){
@@ -2977,6 +2983,11 @@ const WgScripts={
       if(end) this.endBolt(b, end);
     }
     this.drawBolts(dt);
+  },
+  /** Whether a flight from height `a` to height `b` goes through the water's surface, from either side. */
+  meetsWater(a, b){
+    const R=typeof App==='object' && App.R, w=R && R.water;
+    return !!(w && w.z>-Infinity) && ((a>=w.z && b<w.z) || (a<w.z && b>=w.z));
   },
   /** A bolt's end: on a hit, the Target-range effects land on whoever it hit (and its area, `castSpell`'s) and the actor
    *  flashes; on a wall, an object, the land or the ground, nothing lands directly but an effect with an area still reaches
@@ -2996,7 +3007,7 @@ const WgScripts={
       const same=(hit.player && b.named.player) || (hit.key && hit.key===b.named.key);
       this.say(b.script, 'do', 'Cast '+b.k+': the bolt hit '+who+(same? '' : ', not '+named+' it was aimed at')+' after '+Math.round(b.travelled)+' units ('+(what||'its Target effects are not worked out')+')');
     }else{
-      const where=end.wall? 'hit '+(end.wall.key? 'an object ('+end.wall.key+')' : 'the land')+' after '+Math.round(b.travelled)+' units' : end.ground? 'hit the ground' : 'flew '+Math.round(b.travelled)+' units and was dropped (the game flies on until it hits)';
+      const where=end.wall? 'hit '+(end.wall.key? 'an object ('+end.wall.key+')' : 'the land')+' after '+Math.round(b.travelled)+' units' : end.water? 'hit the water' : end.ground? 'hit the ground' : 'flew '+Math.round(b.travelled)+' units and was dropped (the game flies on until it hits)';
       const what=(end.wall || end.ground)? this.castSpell(b.caster, {point:b.p.slice()}, b.k, 'bolt', b.cast) : '';
       this.say(b.script, 'do', 'Cast '+b.k+': the bolt '+where+' without hitting '+(end.wall||end.ground? named+' or anyone' : 'anyone')+
         (what? '; its area: '+what : '; its Target effects landed on no one'));
@@ -3435,6 +3446,7 @@ const WgScripts={
   /** OpenMW Lua beside MWScript: started once the scene's objects are known. */
   async startLua(){
     if(typeof WgLua!=='object' || !this.on) return;
+    if(typeof WgPlay==='object' && WgPlay.on && typeof WgPlayLua==='object') return;   // Play starts it with its player
     await WgLua.start();
     this.drawLive();
   },

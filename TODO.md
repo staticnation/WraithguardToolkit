@@ -115,8 +115,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   HUD's MenuMulti (the Preview opens none of the game's menus), `tes3.iterateObjects` (it would need every record of
   the load order listed), and the rest of the events (`damage`, `spellCast`, `equip`...). Re-run
   `tools/mwse_api_surface.py` on a newer MWSE.
-- **OpenMW Lua mods in Play:** `viewer-shell/PLAY_LUA.md` has the list, by what it unlocks, with what is in and what is
-  left. **MWSE in Play** is not started: the same file says what it would take, for Static to decide.
+- **OpenMW Lua mods in Play:** in (`95_wg_play_lua.js`, `luaplay.lua`). To try on a real load order: InventoryExtender,
+  a HUD mod, a leveling mod. What is left, by what it unlocks: `viewer-shell/PLAY_LUA.md`. **MWSE in Play** is not
+  started: the same file says what it would take, for Static to decide.
 - **Each new OpenMW release:** its engine handlers and built-in events (`luacore::api`). When 0.52 is released:
   its `API_REVISION` (166 is RC1's) and its pages. Check with
   `WG_OPENMW_RESOURCES=<resources> cargo test -p luacore an_install -- --nocapture`.
@@ -242,7 +243,8 @@ are done and marked so.)
   last set, not set 0 (`nif.rs`).
 - Script check (30): warn when anything follows a Random under 256 in a condition. `StopSound` with no reference stops the
   sounds that have none (25).
-- Arrows and bolts (`cs-ghidra/r58_open.md` 16) stop at the water surface, spells going off there (16).
+- An arrow with a cast-on-strike enchantment should also go off where it meets the water, area and all
+  (`cs-ghidra/r58_open.md` 16).
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,
   BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where (the camera, input and console built-ins
   may change some of their errors). The mods are not in the repo: add their folders to

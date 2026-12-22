@@ -108,6 +108,17 @@ module.exports = async (t) => {
   t.ok(/the bolt hit the ground without hitting the player or anyone/.test(logged[logged.length - 1]), 'logged: ' + logged[logged.length - 1]);
   cam.tz = 116;
 
+  // ---- 4b. The water's surface stops it, and the spell goes off there (r58_open.md 16).
+  {
+    const G0 = ctx.App.R.groundZ;
+    ctx.App.R.groundZ = () => -1000; ctx.App.R.water = { z: 10 }; cam.tz = 116 - 300;
+    cast('sap', 'player', porter);
+    S.boltsFrame(0.6);
+    t.ok(S.bolts.length === 0 && P.move.burdenMod === 0 && /the bolt hit the water/.test(logged[logged.length - 1]), 'it ends at the water: ' + logged[logged.length - 1]);
+    t.ok(S.meetsWater(5, 20) && !S.meetsWater(20, 15) && !S.meetsWater(0, 5), 'through the surface, either way');
+    ctx.App.R.groundZ = G0; delete ctx.App.R.water; cam.tz = 116;
+  }
+
   // ---- 5. It is drawn: lines in the viewport while it flies, taken down when it and its ring are gone.
   S.spellsFrame(61); S.spellsFrame(0.1);
   overlays.length = 0;

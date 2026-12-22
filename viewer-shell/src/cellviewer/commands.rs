@@ -5205,6 +5205,8 @@ fn lua_run_start(weathers: Vec<String>, openmw: Option<String>, off: Option<Vec<
         }
         None => start,
     };
+    // A Play session's player and what the scripts saved in it (95_wg_play_lua.js).
+    let start = viewcore::luarun::with_state(&start, extra.as_ref().map(|e| &e["state"]));
     /* The settings the player saved in OpenMW (`player_storage.bin`, `global_storage.bin` beside
        openmw.cfg): in the storage sections before any script runs (`luafiles::storage_json`). */
     let start = {
@@ -5416,8 +5418,7 @@ fn lua_check(openmw: Option<String>, state: State) -> Result<String, String> {
         let k = files.first().cloned().unwrap_or_else(|| p.clone());
         mods.entry(k).or_default().push((p.clone(), f.clone()));
     }
-    let scene = serde_json::json!({"player": {"pos": [100, 200, 0], "cell": {"name": "Balmora", "ext": false}},
-        "objects": {"k1": {"id": "wg_check_box", "tag": "CONT", "pos": [0, 0, 0]}, "k2": {"id": "wg_check_npc", "tag": "NPC_", "pos": [300, 0, 0]}}});
+    let scene = viewcore::luacheck::scene();
     // (name, kind, scripts, the start message)
     let mut jobs: Vec<(String, String, Vec<String>, String)> = Vec::new();
     for (name, scripts) in &mods {

@@ -108,6 +108,16 @@ module.exports = async (t) => {
     t.ok(!M.has(P, 49), 'no Calm on the player');
   }
 
+  // ---- an arrow is gone at the water (r58_open.md 16).
+  {
+    const n = logged.length, gz = ctx.App.R.groundZ;
+    ctx.App.R.water = { z: 0 }; ctx.App.R.groundZ = () => -1000;
+    C.arrows.push({ p: [0, 0, 5], v: [0, 100, -600], shooter: A, dmg: 5, ammo: 'x', trail: [[0, 0, 5]], flown: 0 });
+    C.arrowsFrame(S, 0.1);
+    t.ok(!C.arrows.length && logged.slice(n).some(x => /arrow hits the water/.test(x)), 'the arrow ends at the water');
+    delete ctx.App.R.water; ctx.App.R.groundZ = gz;
+  }
+
   // ---- Paralyze: Resist Paralysis as a chance; landed, the actor does nothing; Cure Paralyzation ends it.
   spell('para', 0, [45, -1, 1, 0, 10, 0, 0]);
   rolls = [0]; cast('para', R);

@@ -23,7 +23,8 @@ use std::path::{Path, PathBuf};
 use crate::vfs::Vfs;
 
 /// The OpenMW API in Lua (`luarun.lua`).
-pub const PRELUDE: &str = include_str!("luarun.lua");
+/// `luaplay.lua` (what Play mode adds) reads the first one's locals, so the two are one chunk.
+pub const PRELUDE: &str = concat!(include_str!("luarun.lua"), "\n", include_str!("luaplay.lua"));
 /// OpenMW's Lua API as its definition files give it (`tools/lua_api_surface.py`): the names and
 /// documented types the prelude fills in what it does not do itself (`api_fill`).
 const OPENMW_API: &str = include_str!("lua_api/openmw.json");
@@ -861,6 +862,20 @@ pub fn with_difficulty(start: &str, difficulty: Option<i64>) -> String {
     }
 }
 
+/// The start message with a Play session's state in it (`state`: the page's first frame, with
+/// `play` and what the scripts saved) and OpenMW's magic effect ids by the game's index, which
+/// the page's effects are sent by (`luaplay.lua`).
+pub fn with_state(start: &str, state: Option<&serde_json::Value>) -> String {
+    match state.and_then(|s| s.as_object()) {
+        Some(s) if start.starts_with('{') && start.len() > 2 => {
+            let mut s = s.clone();
+            s.insert("effectIds".into(), serde_json::json!(crate::luarec::EFFECTS.as_slice()));
+            format!("{{\"state\":{},{}", serde_json::Value::Object(s), &start[1..])
+        }
+        _ => start.to_string(),
+    }
+}
+
 pub fn mwse_mains(files: &[String]) -> Vec<String> {
     let dirs: Vec<&str> = files.iter().filter_map(|k| k.strip_suffix("main.lua").filter(|d| d.ends_with('/'))).collect();
     dirs.iter().filter(|d| !dirs.iter().any(|o| o.len() < d.len() && d.starts_with(*o))).map(|d| format!("{d}main.lua")).collect()
@@ -1137,6 +1152,157 @@ mod tests {
         let f: mlua::Function = lua.load("return function(s) local c = os.clock() json.decode(s) return (os.clock() - c) * 1000 end").eval().unwrap();
         let ms: f64 = f.call(frame.as_str()).unwrap();
         println!("plain mlua decode {ms:.2} ms");
+    }
+
+    /// A Play session's Lua (`luaplay.lua`): `scripts` (path, flag, text) with a player in it, and
+    /// what `extra` adds to the state.
+    fn playing(scripts: &[(&str, &str, &str)], extra: serde_json::Value) -> (Runner, serde_json::Value) {
+        let mut r = runner();
+        let mut state = crate::luacheck::scene();
+        state["actors"]["player"]["items"] = serde_json::json!({"wg_dagger": 2, "gold_001": 30});
+        state["play"]["equipped"] = serde_json::json!([[16, "wg_dagger"]]);
+        state["play"]["fx"] = serde_json::json!([[40, -1, 25, "wg_veil", 9, 10, 25, 25, 0]]);
+        for (k, v) in extra.as_object().into_iter().flatten() {
+            state[k] = v.clone();
+        }
+        let list: Vec<serde_json::Value> = scripts.iter().map(|(p, f, _)| serde_json::json!({"path": p, "flags": [f]})).collect();
+        let src: serde_json::Map<String, serde_json::Value> = scripts.iter().map(|(p, _, t)| (p.to_string(), serde_json::json!(t))).collect();
+        let start = serde_json::json!({"scripts": list, "sources": src, "weathers": ["Clear"], "gmstText": {"sfoo": "Foo"}});
+        let a = r.call("__wg_start", &with_state(&start.to_string(), Some(&state))).unwrap();
+        (r, serde_json::from_str(&a).unwrap())
+    }
+    fn step(r: &mut Runner, frame: serde_json::Value) -> serde_json::Value {
+        serde_json::from_str(&r.call("__wg_step", &frame.to_string()).unwrap()).unwrap()
+    }
+    fn texts(a: &serde_json::Value) -> Vec<String> {
+        a["log"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap_or("").to_string()).collect()
+    }
+    fn of_kind(a: &serde_json::Value, k: &str) -> Vec<serde_json::Value> {
+        a["effects"].as_array().unwrap().iter().filter(|e| e["k"] == k).cloned().collect()
+    }
+
+    /// A PLAYER script reads Play's player and changes it: the change reads back at once and goes to
+    /// the page. The same script without Play gets the Preview's stand-ins and changes nothing.
+    #[test]
+    fn play_gives_the_scripts_its_player() {
+        let text = "local self = require('openmw.self') local T = require('openmw.types') local n = 0\n\
+            return { engineHandlers = { onFrame = function() n = n + 1 if n > 1 then return end\n\
+            local s = T.Actor.stats.attributes.strength(self) print('str', s.base, s.modified) s.base = 61 s.modifier = 4 print('now', s.base, s.modified)\n\
+            local l = T.Actor.stats.level(self) print('level', l.current) l.progress = l.progress + 2 print('progress', l.progress)\n\
+            local inv = T.Actor.inventory(self) print('items', #inv:getAll(), inv:countOf('WG_Dagger'))\n\
+            local e = T.Actor.getEquipment(self, T.Actor.EQUIPMENT_SLOT.CarriedRight) print('held', e and e.recordId, e and e.parentContainer == self.object)\n\
+            print('hidden', T.Actor.activeEffects(self):getEffect('chameleon').magnitude) T.Actor.setStance(self, 1) print('stance', T.Actor.getStance(self)) end } }";
+        let (mut r, _) = playing(&[("scripts/t/p.lua", "PLAYER", text)], serde_json::json!({}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05}));
+        assert_eq!(texts(&a), ["str 50 50", "now 61 65", "level 1", "progress 2", "items 2 2", "held wg_dagger true", "hidden 25", "stance 1"], "{a}");
+        assert_eq!(of_kind(&a, "plStat").len(), 2, "{a}");
+        assert_eq!((of_kind(&a, "plLevel")[0]["v"].clone(), of_kind(&a, "plStance")[0]["v"].clone()), (serde_json::json!(2), serde_json::json!(1)));
+
+        let mut r = runner();
+        let start = serde_json::json!({"scripts": [{"path": "scripts/t/p.lua", "flags": ["PLAYER"]}], "sources": {"scripts/t/p.lua": text}, "weathers": ["Clear"]});
+        r.call("__wg_start", &start.to_string()).unwrap();
+        let a = step(&mut r, serde_json::json!({"dt": 0.05}));
+        assert_eq!(texts(&a)[..2], ["str 50 50", "now 61 50"], "the Preview's stand-in, as before: {a}");
+        assert!(a["effects"].as_array().unwrap().iter().all(|e| !e["k"].as_str().unwrap_or("").starts_with("pl")), "nothing for Play: {a}");
+    }
+
+    /// Items moved, split, dropped and removed by a global script.
+    #[test]
+    fn play_moves_what_is_carried() {
+        let text = "local world = require('openmw.world') local T = require('openmw.types') local util = require('openmw.util')\n\
+            return { engineHandlers = { onPlayerAdded = function(p) local inv = T.Actor.inventory(p)\n\
+            local coins = inv:find('gold_001'):split(10) print('split', coins.count, inv:countOf('gold_001'))\n\
+            local chest = world.getObjectByFormId('k1') coins:moveInto(T.Container.content(chest)) print('chest', T.Container.content(chest):countOf('gold_001'))\n\
+            inv:find('wg_dagger'):teleport(p.cell, util.vector3(1, 2, 3)) print('left', inv:countOf('wg_dagger'), inv:find('wg_dagger'))\n\
+            inv:find('gold_001'):remove(5) print('gold', inv:countOf('gold_001')) end } }";
+        let (_, a) = playing(&[("scripts/t/g.lua", "GLOBAL", text)], serde_json::json!({}));
+        assert_eq!(texts(&a), ["split 10 20", "chest 10", "left 0 nil", "gold 15"], "{a}");
+        let n: Vec<(String, i64)> = of_kind(&a, "inv").iter().map(|e| (e["key"].as_str().unwrap().to_string() + "/" + e["id"].as_str().unwrap(), e["n"].as_i64().unwrap())).collect();
+        assert_eq!(n, [("player/gold_001".to_string(), -10), ("k1/gold_001".into(), 10), ("player/wg_dagger".into(), -2), ("player/gold_001".into(), -5)]);
+        assert_eq!(of_kind(&a, "create")[0]["id"], "wg_dagger");
+    }
+
+    /// A key, a mouse button, the wheel, Play's actions and a quest reach a player script; `controls`
+    /// it writes move the player.
+    #[test]
+    fn play_tells_keys_actions_and_quests() {
+        let text = "local self = require('openmw.self') local input = require('openmw.input') local ui = require('openmw.ui')\n\
+            return { engineHandlers = { onKeyPress = function(k) if k.symbol == 'x' then ui.showMessage('#{sFoo}!') end end,\n\
+            onInputAction = function(a) print('action', a, input.isActionPressed(a)) end, onMouseButtonPress = function(b) print('button', b, input.isMouseButtonPressed(b)) end,\n\
+            onMouseWheel = function(v) print('wheel', v) end, onQuestUpdate = function(q, s) print('quest', q, s) end, onTeleported = function() print('moved') end,\n\
+            onFrame = function(dt) print('dt', dt == 0, self.controls.movement) self.controls.movement = -1 end } }";
+        let (mut r, _) = playing(&[("scripts/t/p.lua", "PLAYER", text)], serde_json::json!({"journal": {"old": 5}}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "journal": {"old": 5, "new": 10}, "keys": [{"code": 27, "down": true, "symbol": "x"}],
+            "play": {"actions": [7], "held": [7], "mouse": [[1, true]], "buttons": [1], "wheel": [1, 0], "events": [{"e": "teleported"}]}}));
+        assert_eq!(texts(&a), ["quest new 10", "button 1 true", "wheel 1", "action 7 true", "moved", "dt false 1"], "{a}");
+        assert_eq!(of_kind(&a, "msg")[0]["text"], "Foo!");
+        assert_eq!(of_kind(&a, "plControls")[0]["c"]["m"], -1, "{a}");
+        // A menu up: no time passes for the scripts, and the frame is still theirs.
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "play": {"standing": true, "held": []}}));
+        assert_eq!(texts(&a), ["dt true 0"], "{a}");
+    }
+
+    /// `onSave`'s data, a stored section and a named timer come back after a load, which calls
+    /// `onLoad` in place of `onInit`; without a save, `onInit`.
+    #[test]
+    fn play_saves_and_loads_the_scripts() {
+        let text = "local self = require('openmw.self') local async = require('openmw.async') local st = require('openmw.storage').playerSection('T') local n = 0\n\
+            local ring = async:registerTimerCallback('ring', function(x) print('rang', x) end)\n\
+            return { engineHandlers = { onInit = function() print('new') st:set('kept', 7) async:newSimulationTimer(5, ring, 'late') end,\n\
+            onSave = function() return { n = n + 1, who = self.object, at = self.position, deep = { [3] = { 'c' } } } end,\n\
+            onLoad = function(d) n = d.n print('back', d.n, d.who == self.object, d.at.x, d.deep[3][1], st:get('kept')) end } }";
+        let scripts = [("scripts/t/p.lua", "PLAYER", text)];
+        let (mut r, a) = playing(&scripts, serde_json::json!({}));
+        assert_eq!(texts(&a), ["new"]);
+        step(&mut r, serde_json::json!({"dt": 2}));
+        let a = step(&mut r, serde_json::json!({"dt": 0, "play": {"save": true}}));
+        let saved = of_kind(&a, "plSaved")[0]["data"].clone();
+        let (mut r, a) = playing(&scripts, serde_json::json!({"saved": saved}));
+        assert_eq!(texts(&a), ["back 1 true 100 c 7"], "{a}");
+        assert!(texts(&step(&mut r, serde_json::json!({"dt": 2}))).is_empty());
+        assert_eq!(texts(&step(&mut r, serde_json::json!({"dt": 2}))), ["rang late"]);
+        // Saved a second time without a change: the stored value stays.
+        let a = step(&mut r, serde_json::json!({"dt": 0, "play": {"save": true}}));
+        let (_, a) = playing(&scripts, serde_json::json!({"saved": of_kind(&a, "plSaved")[0]["data"].clone()}));
+        assert_eq!(texts(&a), ["back 2 true 100 c 7"], "{a}");
+    }
+
+    /// With OpenMW's own scripts (`WG_RESOURCES`): a UI mode opened and told, a skill's use and a hit
+    /// through its interfaces and a mod's handlers, an activation stopped by one.
+    #[test]
+    #[ignore = "needs an OpenMW resources folder (WG_RESOURCES)"]
+    fn play_on_openmw_s_own_scripts() {
+        let res = std::env::var("WG_RESOURCES").expect("WG_RESOURCES");
+        let res = std::path::Path::new(&res);
+        let mut state = crate::luacheck::scene();
+        state["play"]["gains"] = serde_json::json!(vec![[2, 1, 1, 1]; 27]);
+        let player = "local I = require('openmw.interfaces')\n\
+            I.SkillProgression.addSkillUsedHandler(function(id, o) print('used', id, o.skillGain) return false end)\n\
+            I.Combat.addOnHitHandler(function(a) print('hit', a.damage.health) a.damage.health = 1 end)\n\
+            return { engineHandlers = { onKeyPress = function() I.UI.addMode('Interface', { windows = { 'Map' } }) end }, eventHandlers = { UiModeChanged = function(d) print('mode', d.oldMode, d.newMode) end } }";
+        let global = "local I = require('openmw.interfaces') local T = require('openmw.types') I.Activation.addHandlerForType(T.Container, function(o) print('touched', o.recordId) return false end) return {}";
+        let extra = [("scripts/t/p.lua".to_string(), player.to_string()), ("scripts/t/g.lua".to_string(), global.to_string())];
+        let vfs = Vfs::default();
+        let start = start_json(&vfs, Some(res), &[], &["Clear".into()], &[], &[], &[("fmiscskillbonus".into(), 1.25)], &[]);
+        let start = start_with_extra(&start, &vfs, &extra, &[("scripts/t/p.lua".into(), vec!["PLAYER".into()]), ("scripts/t/g.lua".into(), vec!["GLOBAL".into()])], false);
+        let mut r = runner();
+        let a: serde_json::Value = serde_json::from_str(&r.call("__wg_start", &with_state(&start, Some(&state))).unwrap()).unwrap();
+        assert!(a["log"].as_array().unwrap().iter().all(|l| l["kind"] != "error"), "{}", a["log"]);
+        assert_eq!((a["status"]["play"]["skill"].clone(), a["status"]["play"]["hit"].clone()), (serde_json::json!(true), serde_json::json!(["player"])));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "keys": [{"code": 16, "down": true, "symbol": "m"}],
+            "play": {"events": [{"e": "skill", "i": 20, "use": 0}, {"e": "hit", "id": 1, "key": "player", "by": "k2", "hp": 9}]}}));
+        let t = texts(&a);
+        for want in ["used acrobatics 2", "mode nil Interface", "hit 9"] {
+            assert!(t.iter().any(|x| x == want), "{want}: {t:?}");
+        }
+        assert_eq!(of_kind(&a, "plModes")[0]["modes"], serde_json::json!(["Interface"]));
+        assert_eq!(of_kind(&a, "plHit")[0]["hp"], 1);
+        // The menu shut again; then the container is touched, and the mod keeps it shut.
+        step(&mut r, serde_json::json!({"dt": 0.05, "play": {"modes": []}}));
+        step(&mut r, serde_json::json!({"dt": 0.05}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "activations": [{"key": "k1", "by": "player"}]}));
+        assert_eq!(texts(&a), ["touched wg_check_box"], "{a}");
+        assert!(of_kind(&a, "activate").is_empty(), "the mod stopped it: {a}");
     }
 
     #[test]

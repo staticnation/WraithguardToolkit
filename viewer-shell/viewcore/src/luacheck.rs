@@ -70,6 +70,23 @@ pub fn is_api(name: &str) -> bool {
     API.iter().any(|p| name.starts_with(p)) || name == "lfs" || name == "ni"
 }
 
+/// The scene a mod is checked against, with a player as Play mode gives the scripts one
+/// (`luaplay.lua`), so that what works in Play is not counted as a gap: a character that carries
+/// nothing in an interior with a container and an NPC.
+pub fn scene() -> Value {
+    let row = |v: i32, n: usize| vec![json!([v, 0, 0]); n];
+    json!({
+        "player": {"pos": [100, 200, 0], "cell": {"name": "Balmora", "ext": false}},
+        "objects": {"k1": {"id": "wg_check_box", "tag": "CONT", "pos": [0, 0, 0]}, "k2": {"id": "wg_check_npc", "tag": "NPC_", "pos": [300, 0, 0]}},
+        "actors": {"player": {"hp": 50, "mp": 50, "fp": 200, "max": [50, 50, 200], "items": {}, "attributes": row(50, 8), "skills": row(30, 27)}},
+        "effectIds": crate::luarec::EFFECTS.as_slice(),
+        "play": {"name": "Player", "race": "dark elf", "class": "acrobat", "male": true, "level": 1, "levelProgress": 0, "progress": vec![0; 27],
+            "attrCount": vec![0; 8], "specCount": [0, 0, 0], "burden": 0, "capacity": 250, "walk": 100, "run": 200, "pace": 0, "sign": "", "crime": 0, "factions": {},
+            "equipped": [], "spells": [], "fx": [], "modes": [], "windows": [], "standing": false, "off": {}, "held": [], "ready": false,
+            "cam": {"mode": 1, "pos": [100, 200, 116], "eye": [100, 200, 116], "dist": 0, "fov": 1, "base": 1}},
+    })
+}
+
 /// One mod's run.
 #[derive(Default)]
 pub struct ModRun {

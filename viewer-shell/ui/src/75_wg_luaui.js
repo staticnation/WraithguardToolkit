@@ -147,7 +147,9 @@ const WgLuaUI={
     const ev=n.events||[];
     if(ev.length){
       s.pointerEvents='auto'; s.cursor=ev.includes('mouseClick')? 'pointer' : '';
-      const send=(event, e)=>{ const r=el.getBoundingClientRect(); this.events.push({id, path:n.path, event, x:Math.round(e.clientX-r.left), y:Math.round(e.clientY-r.top)}); };
+      const send=(event, e)=>{ const r=el.getBoundingClientRect(), o=this.root().getBoundingClientRect(); this.events.push({id, path:n.path, event, x:Math.round(e.clientX-r.left), y:Math.round(e.clientY-r.top),
+        // Where on the screen, and the button (OpenMW's numbers), for a window dragged about.
+        sx:Math.round(e.clientX-o.left), sy:Math.round(e.clientY-o.top), b:e.type==='pointermove'? (e.buttons&1? 1 : e.buttons&2? 3 : e.buttons&4? 2 : 0) : [1, 2, 3][e.button]||1}); };
       if(ev.includes('mouseClick')) el.addEventListener('click', e=>{ e.stopPropagation(); send('mouseClick', e); });
       if(ev.includes('mousePress')) el.addEventListener('pointerdown', e=>{ e.stopPropagation(); send('mousePress', e); });
       if(ev.includes('mouseRelease')) el.addEventListener('pointerup', e=>send('mouseRelease', e));

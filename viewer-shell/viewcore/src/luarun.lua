@@ -2263,9 +2263,23 @@ end
 local uiElements, uiNext = {}, 0        -- id -> element
 local uiNodes = {}                      -- id -> {path -> layout node} (for the events)
 local Content = {}
--- A content's children by name too (`layout.content.title`), as OpenMW's.
-Content.__index = function(t, k) if Content[k] then return Content[k] end local i = type(k) == 'string' and rawget(t, '#' .. k) return i and rawget(t, i) or nil end
-function Content:add(v) self[#self + 1] = v if type(v) == 'table' and v.name then rawset(self, '#' .. v.name, #self) end return #self end
+-- A content's children by name too (`layout.content.title`), as OpenMW's: found by looking, so that
+-- `pairs` over one gives its children only, and a child moved or renamed is still the right one.
+local function contentAt(t, name)
+  for i, x in ipairs(t) do
+    if type(x) == 'table' and (x.name == name or (type(rawget(x, 'layout')) == 'table' and x.layout.name == name)) then return i end
+  end
+end
+Content.__index = function(t, k) if Content[k] then return Content[k] end local i = type(k) == 'string' and contentAt(t, k) return i and rawget(t, i) or nil end
+Content.__newindex = function(t, k, v)
+  if type(k) == 'string' then
+    k = contentAt(t, k)
+    if not k then error('no such child in the content', 2) end
+    if v == nil then table.remove(t, k) return end
+  end
+  rawset(t, k, v)
+end
+function Content:add(v) self[#self + 1] = v return #self end
 function Content:insert(i, v) table.insert(self, i, v) end
 function Content:indexOf(v) for i, x in ipairs(self) do if x == v or (type(v) == 'string' and type(x) == 'table' and x.name == v) then return i end end return nil end
 local function uiContent(t)
@@ -2377,7 +2391,7 @@ end
 function Element:destroy() if not self.__gone then self.__gone = true uiElements[self.__id] = nil uiNodes[self.__id] = nil emit({ k = 'uiDestroy', id = self.__id }) end end
 
 -- A click or typed text from the page: the node's own callback, as OpenMW calls it.
-function __wg_ui_event(id, path, event, x, y, text)
+function __wg_ui_event(id, path, event, x, y, text, at)
   local node = uiNodes[id] and uiNodes[id][path]
   local cb = node and node.events and node.events[event]
   if not cb then return end
@@ -2387,7 +2401,7 @@ function __wg_ui_event(id, path, event, x, y, text)
   if event == 'textChanged' then arg = text
   elseif event == 'keyPress' or event == 'keyRelease' then arg = { code = x or 0, symbol = text or '', withShift = y == 1, withCtrl = false, withAlt = false, withSuper = false }
   elseif event == 'focusGain' or event == 'focusLoss' then arg = nil
-  else arg = { position = v2(x or 0, y or 0), offset = v2(x or 0, y or 0), button = 1 } end
+  else arg = { position = v2(at and at.sx or x or 0, at and at.sy or y or 0), offset = v2(x or 0, y or 0), button = at and at.b or 1 } end
   call(el and el.__inst or { path = 'ui' }, fn, arg, node)
 end
 
@@ -4099,7 +4113,7 @@ function __wg_step(arg)
   S.dt = sdt
   for _, e in ipairs(a.activations or {}) do if not mwse_activate(e.key, e.by) then activate(e.key, e.by) end end
   if a.screen then S.screen = a.screen end
-  for _, e in ipairs(a.ui or {}) do __wg_ui_event(e.id, e.path, e.event, e.x, e.y, e.text) end
+  for _, e in ipairs(a.ui or {}) do __wg_ui_event(e.id, e.path, e.event, e.x, e.y, e.text, e) end
   -- Keys pressed over the Preview: player scripts' onKeyPress and onKeyRelease, and input.isKeyPressed;
   -- a key OpenMW binds an action to by default, that action's onInputAction (input.ACTION's id).
   INPUT.events = 0
@@ -4108,7 +4122,8 @@ function __wg_step(arg)
     S.keysDown[e.code] = e.down and true or nil
     MW.key(e, e.down == true)
     local key = { code = e.code, symbol = e.symbol or '', withShift = e.shift == true, withCtrl = e.ctrl == true, withAlt = e.alt == true, withSuper = false }
-    local action = e.down and INPUT.keyAction[e.code]
+    -- In Play the page says which actions its own keys mean (`S.playFrame`).
+    local action = not S.play and e.down and INPUT.keyAction[e.code]
     for _, i in ipairs(scripts) do
       if i.ctx == 'player' and not i.dead then
         call(i, e.down and i.handlers.onKeyPress or i.handlers.onKeyRelease, key)
@@ -4116,6 +4131,7 @@ function __wg_step(arg)
       end
     end
   end
+  S.playFrame()   -- Play's buttons, actions and events (luaplay.lua)
   -- What was typed into the Scripts panel's console: the player scripts' onConsoleCommand, with
   -- the mode a script set (OpenMW's console/player.lua: '' until `luap`, `luag` or `luas`) and
   -- the selected object a script chose.
@@ -4153,9 +4169,10 @@ function __wg_step(arg)
   for _, i in ipairs(scripts) do
     if not i.dead then
       if not paused then call(i, i.handlers.onUpdate, sdt) end
-      if i.ctx == 'player' then call(i, i.handlers.onFrame, dt) end
+      if i.ctx == 'player' then call(i, i.handlers.onFrame, paused and S.play and 0 or dt) end
     end
   end
+  S.playEnd()
   mwse_step(dt)
   local live = {}
   for _, i in ipairs(scripts) do if not i.dead then live[#live + 1] = i end end

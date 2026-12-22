@@ -151,6 +151,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `91_wg_animsound.js` | 5 KB | The sounds an actor's animation plays from its group's `Sound:` and `SoundGen:` text keys, as Morrowind.exe fires them: footsteps by key time, NPCs' Left and Right as the Foot ids, a creature's SNDG sound. |
 | `92_wg_combat.js` | 14 KB | A melee fight as the unpatched Morrowind.exe runs it (cs-ghidra/r10.md, r38.md): reach, approach, when and how hard to swing, the hit roll, the block, damage through armor, fatigue, knockdown, the stagger and death groups, and the swing's animation by its weapon group's text keys on the actor's pooled links; resistances by slot and the effect's resist roll (r40_combat.md 1). |
 | `93_wg_magic.js` | 17 KB | The magic effects the game keeps on an actor (cs-ghidra/r45_magic.md 2, 3): the movement, sight and sanctuary counters, Paralyze and Silence, Charm, Command, summons and bound items by their GMSTs, and Dispel and the cures removing running spells by type; the queries the AI and the scripts read. |
+| `95_wg_play_lua.js` | 45 KB | OpenMW Lua mods in Play: Play's player, menus, keys and session given to the scripts, what they change done, the Lua mods panel. |
 | `11_events.js` | 125 KB | Wires every button, key and mouse event (WASD fly, orbit, picking). Loads last. |
 
 ## Engine commands (`src/cellviewer/commands.rs` and `commands/`: 166, and `pick.rs`: 2; 168 registered)
@@ -295,6 +296,7 @@ The page asks the engine for these through `editor_link`; each takes and answers
 | `luafiles.rs` | 543 | The files a Lua mod reads (on demand, through the worker) and the settings the player saved (`player_storage.bin`, `global_storage.bin`): read for the scripts, and one value written back for Tools → Lua settings. |
 | `luaproc.rs` | 493 | The Preview's Lua in a worker process (the program with `--lua-worker`), ended when a call runs past its time. |
 | `luarun.rs` | 2811 | OpenMW Lua run against the Preview's scene: the install's LuaJIT (else Lua 5.4), OpenMW's built-ins, the load order's scripts and MWSE mods' main.lua, luarun.lua's API. |
+| `luaplay.lua` | - | What Play mode adds to `luarun.lua` (one chunk with it): the player's stats, things, magic, controls, menus and camera, a mod's own words, saving and loading. |
 | `luarec.rs` | 658 | Any record of the load order for the Preview's Lua, by id, as OpenMW's Lua gives it (`types.X.records[id]`; MWSE's `tes3.getObject` builds on it, levelled lists, body parts, sounds, regions and globals included), and the record dialog's "As Lua sees it". |
 | `lua_api/mwse.json` | - | MWSE's Lua API surface (names, documented types, events and `tes3`'s constants, from MWSE's autocomplete definitions; `tools/mwse_api_surface.py`), filled into MWSE mods' environment. |
 | `lua_api/openmw.json` | - | OpenMW's Lua API surface (names and documented types, from OpenMW's `files/lua_api`; `tools/lua_api_surface.py`), filled into the Preview's Lua. |

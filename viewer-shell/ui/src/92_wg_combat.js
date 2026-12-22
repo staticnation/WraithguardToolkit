@@ -1071,8 +1071,11 @@ const WgCombat={
       while(left>1e-9 && !end){
         const t=Math.min(left, 0.02); left-=t;
         a.v[2]-=22.5*t;
+        const was=a.p[2];
         a.p=[a.p[0]+a.v[0]*t, a.p[1]+a.v[1]*t, a.p[2]+a.v[2]*t];
         a.flown+=Math.hypot(a.v[0], a.v[1], a.v[2])*t;
+        // The water's surface takes it (`onWaterCollision` 0x573790).
+        if(S.meetsWater && S.meetsWater(was, a.p[2])){ end={water:true}; break; }
         const gz=R && R.groundZ? R.groundZ(a.p[0]-o[0], a.p[1]-o[1]) : null;
         if(gz!=null && a.p[2]<gz){ end={ground:true}; break; }
         for(const B of S.actors.values()){
@@ -1089,7 +1092,7 @@ const WgCombat={
   },
   arrowLands(S, a, end){
     const A=a.shooter, who=A.id;
-    if(!end.hit){ S.say(who, 'do', who+'\'s arrow '+(end.ground? 'hits the ground' : 'is gone')); return; }
+    if(!end.hit){ S.say(who, 'do', who+'\'s arrow '+(end.water? 'hits the water' : end.ground? 'hits the ground' : 'is gone')); return; }
     const D=end.hit;
     // Only the shooter's enemies (a non-player's arrow): another actor it passes into makes it vanish.
     if(A.key!=='player' && !(A.enemies||[]).some(e=>S.sameRef(e, D.t))){ S.say(who, 'do', who+'\'s arrow vanishes into '+D.id); return; }
