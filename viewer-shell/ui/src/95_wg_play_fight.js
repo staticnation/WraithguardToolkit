@@ -719,14 +719,13 @@ const WgPlayFight={
     const S=this.S(), A=this.player(); if(!S || !A || !o || !o.id) return false;
     const key=o.refKey||o.key, M=typeof WgMenus==='object'? WgMenus : null;
     const kind=M? M.kindAt(o) : null, inst=S.inst && S.inst.get(key), scripted=!!(M && M.scripted && M.scripted(inst));
-    if(kind==='actor' || kind==='body' || kind==='item' || (!o.door && kind!=='container' && !scripted)) return false;
+    const door=!!(o.door || o.doorDef);   // a load door or a swinging one
+    if(kind==='actor' || kind==='body' || kind==='item' || (!door && kind!=='container' && !scripted)) return false;
     if(!this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
     this.goodsChest(S, A, o);
-    if(!o.door && kind!=='container'){
-      // An owned activator (a bed) used: trespass (`Reference::activate` 0x4e9610).
-      if(this.owned(A, this._ref.get(key))) this.crime('Trespass');
-      return false;
-    }
+    // An activator with OnActivate in its script (a bed): the activation is only noted, no crime (`Reference::activate`
+    // 0x4e9743); another's bed is `ShowRestMenu`'s business (95_wg_play_rest.js, cs-ghidra/r58_open.md 11).
+    if(!door && kind!=='container') return false;
     return scripted? false : this.blocked(S, A, o, key);
   },
   /** A scripted door's or container's lock and trap, as its script's `Activate` opens it: true when it stays shut. */

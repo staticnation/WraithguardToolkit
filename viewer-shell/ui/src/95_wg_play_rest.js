@@ -85,21 +85,31 @@ const WgPlayRest={
     return this.open(!(this.noSleep() || this.werewolf()));
   },
   /** A script's `ShowRestMenu` (0x509583): enemies and wet feet only, and always the Rest form (a bed works in a cell
-   *  that forbids sleeping). Another's bed, seen: no menu (the trespass is the activation's, 95_wg_play_fight.js). */
+   *  that forbids sleeping). Another's bed, with an NPC seeing the player: the Trespass is filed here and no menu opens;
+   *  unseen, it opens and nothing is filed (0x5096a0, cs-ghidra/r58_open.md 11). */
   async fromScript(self){
     if(!(typeof WgPlay==='object' && WgPlay.on) || !this.player() || this.run) return false;
     if(this.enemiesNear()){ this.say(this.word('sNotifyMessage2', 'You cannot rest with enemies nearby.')); return false; }
     if(this.wet()){ this.say(this.word('sNotifyMessage1', 'You cannot rest while in the air or in water.')); return false; }
     if(self && self.key && !self.player && typeof WgPlayFight==='object' && WgPlayFight.refData){
       const data=await WgPlayFight.refData(self.ref||self);
-      if(WgPlayFight.owned(this.player(), data) && this.seen()){ this.say(this.word('sNotifyMessage64', 'You cannot sleep in another\'s bed.')); return false; }
+      if(WgPlayFight.owned(this.player(), data)){
+        if(WgPlayFight.everyone && this.S()) WgPlayFight.everyone(this.S());
+        if(this.seen()){
+          // The witnesses are those within fAlarmRadius; with none of them no crime is filed.
+          if(WgPlayFight.crime) WgPlayFight.crime('Trespass', {known:true});
+          this.say(this.word('sNotifyMessage64', 'You cannot sleep in another\'s bed.')); return false;
+        }
+      }
     }
     return this.open(true);
   },
-  /** Some NPC has noticed the player. */
+  /** Some NPC outside the player's group sees the player: line of sight and the sneak roll, at any distance
+   *  (`detectPresence` 0x570a60). */
   seen(){
     const S=this.S(), AI=typeof WgAI==='object'? WgAI : null; if(!AI || !AI.sneakNoticed) return false;
-    return [...S.actors.values()].some(B=>B.key!=='player' && B.tag==='NPC_' && !B.dead && B.t && S.dist(B.t, {player:true})<4096
+    const mine=S.allies? S.allies({player:true}) : [];
+    return [...S.actors.values()].some(B=>B.key!=='player' && B.tag==='NPC_' && !B.dead && B.t && !mine.includes(B)
       && (!S.los || S.los(B.t, {player:true})) && AI.sneakNoticed(S, B, {player:true}));
   },
 

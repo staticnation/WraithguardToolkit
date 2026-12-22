@@ -253,3 +253,12 @@ Rows this note answers or finds already answered (Settled by column):
 | string 0x7b4314 | `[MenuStates]` reader | The 8 numbers | 10 |
 | 0x5f57b0 | HUD bars block | The corner anchor value | 10 |
 | 0x5a9300 and the race/class OK from the review | stat review edits | Whether race or class edits call `calcActorAutoSpells` 0x4d78f0 | 12 |
+
+## 14. A swinging door's turn (H, `updateDoorMovement` 0x4e7210, `Reference::activate` 0x4e9610)
+- Called from `executeReferenceScripts` 0x48ac30; it does nothing in menu mode.
+- Activation flags: 0x100 opening, 0x200 closing. Opening turns the z angle toward the placed angle + 90 degrees,
+  closing back to the placed angle, both at 90 degrees a second (frame time x pi/2), and each stops within 0.01 rad.
+- Activated: closing, or at rest at the placed angle, starts opening with the open sound; opening, or at rest open,
+  starts closing with the close sound. The other sound is stopped first.
+- Flags 0x400 and 0x800 hold the turn for a frame and put 0x100 or 0x200 back; what sets them (likely a collision
+  with an actor) is not read.

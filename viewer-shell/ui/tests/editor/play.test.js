@@ -230,6 +230,16 @@ module.exports = async (t) => {
   heard.length = 0;
   P.FADE = 1; await P.goDoor({ cell: 'Balmora, Council Club', pos: [1, 2, 3] }, door.doorDef);
   t.ok(J(heard) === '["Door Open"]', 'a load door plays its open sound: ' + J(heard));
+  // ---- a swinging door (r52_misc.md 9, 14): a quarter turn in a second, its sounds, turned back when used again.
+  let rz = 0.5; const stopped = [];
+  w.WgScripts.rotOf = () => [0, 0, rz]; w.WgScripts.place = (x, c) => { rz = c.rot[2]; }; w.WgScripts.oneShotsStop = (x, id) => stopped.push(id);
+  const swing = { refKey: 'd3', id: 'a door', doorDef: { name: 'Door', open: 'Door Open', close: 'Door Close' }, door: null };
+  heard.length = 0; P._doors.clear();
+  t.ok(P.useDoor(swing) && J(heard) === '["Door Open"]', 'opens with its sound');
+  P.swingStep(0.5); t.ok(Math.abs(rz - 0.5 - Math.PI / 4) < 1e-9, 'half way after half a second: ' + rz);
+  P.useDoor(swing); t.ok(heard[1] === 'Door Close' && stopped.pop() === 'door open', 'used while opening: it turns back');
+  P.useDoor(swing); P.swingStep(2); t.ok(heard[2] === 'Door Open' && Math.abs(rz - 0.5 - Math.PI / 2) < 1e-9 && !P.swingStep(0.1), 'used while closing: open, and stops there');
+  P.useDoor(swing); P.swingStep(2); t.ok(heard[3] === 'Door Close' && Math.abs(rz - 0.5) < 1e-9, 'an open door closes to where it was placed');
   // ---- message boxes: length x fMessageTimePerChar, three at once.
   t.ok(P.msgMs('1234567890') === 1000, 'ten characters, one second');
   for (const x of ['a1', 'b2', 'c3', 'd4']) P.say(x, 5);

@@ -140,6 +140,9 @@
   4 seconds when it changes. Swinging doors are not in yet.
 - **Play mode: the third-person camera's pivot** is the player's race height x 124 above the feet, as the game's is
   (`cs-ghidra/r58_open.md` 8), sneaking or not; it was the Preview's eye height.
+- **Play mode: swinging doors** (`95_wg_play.js`). Activate turns a door a quarter turn in a second and plays its open
+  or close sound, turning back when used while it moves, as the game does (`updateDoorMovement`, `Reference::activate`;
+  `cs-ghidra/r52_misc.md` 14). Locks, keys and traps count for them too. It does not stop for whoever stands in its way.
 - **Play mode: locks and the player's crimes** (`95_wg_play_fight.js`). Doors and containers take the lock, key and trap
   the plugins give them: the key unlocks, a locked one stays shut, a trap goes off on the player. A lockpick or probe is
   equipped as a weapon and used with Use (Security, its quality and fatigue decide); picking another's lock or using
@@ -292,6 +295,10 @@
 
 ### Fixed
 
+- **Play mode: the owned bed's trespass** (`95_wg_play_rest.js` `fromScript`, `95_wg_play_fight.js` `activateHook`;
+  `cs-ghidra/r58_open.md` 11). Using another's bed filed a trespass whether or not anyone saw it, and the bed's own
+  refusal filed none. As in the game, activating it files nothing; `ShowRestMenu` files it when an NPC sees the player, at
+  any distance, and opens the menu otherwise. Creatures no longer notice a trespass. Tests: `play_rest`.
 - **Arrows and bolts stop at the water** (`92_wg_combat.js` `arrowsFrame`, `73_wg_scripts.js` `boltsFrame`;
   `cs-ghidra/r58_open.md` 16). Both flew through the surface. An arrow, bolt or thrown weapon is now gone there, and a
   spell's bolt goes off there as on land. Tests: `scripts_bolt`, `magic`.

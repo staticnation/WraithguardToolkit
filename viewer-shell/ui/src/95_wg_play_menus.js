@@ -687,6 +687,7 @@ const WgMenus={
     // `Activate` runs the rest).
     if(typeof WgPlayFight==='object' && WgPlayFight.scriptedLock && WgPlayFight.scriptedLock(o)) return true;
     if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goDoor(o.door, o.doorDef); return true; }
+    if(o.doorDef && !o.door && typeof WgPlay==='object' && WgPlay.useDoor) return WgPlay.useDoor(o);   // a swinging door
     return this.open_(o) || (typeof WgTalk==='object' && !!WgTalk.activate(o));
   },
   /** Gold's piles all count as gold_001. */

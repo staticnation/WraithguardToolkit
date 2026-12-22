@@ -77,4 +77,18 @@ module.exports = async (t) => {
   t.ok(R.key() === false && !M.holds(), 'before EnableRest: nothing');
   S.globals.chargenstate = { v: -1 };
   t.ok(R.key() === true && M.holds(), 'once the character is made it opens');
+  M.undialog();
+
+  // ---- another's bed (r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
+  {
+    const filed = [], F = w.WgPlayFight;
+    F.refData = async () => ({ owner: 'fargoth' }); F.owned = () => 'npc'; F.crime = (type, o) => filed.push([type, o.known]);
+    S.actors.set('n', { key: 'n', tag: 'NPC_', t: { key: 'n' } }); S.dist = () => 9000;
+    w.eval(`var WgAI={sneakNoticed:()=>true};`);
+    R.enemiesNear = () => false; R.wet = () => false;
+    t.ok(await R.fromScript({ key: 'bed' }) === false && JSON.stringify(filed) === '[["Trespass",true]]' && !M.holds(), 'seen, however far: filed, no menu: ' + JSON.stringify(filed));
+    w.eval(`WgAI.sneakNoticed=()=>false;`); filed.length = 0;
+    t.ok(await R.fromScript({ key: 'bed' }) === true && !filed.length && M.holds(), 'unseen: the menu opens, nothing filed');
+    M.undialog();
+  }
 };

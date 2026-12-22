@@ -1594,7 +1594,8 @@ const WgScripts={
     const V=o.victim? this.actorOf(o.victim, true) : null;
     const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)));
     const near=B=>this.dist(B.t, P)<=rad;
-    const seen=o.known || live.some(B=>!mine.includes(B) && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
+    // A creature notices no trespass (cs-ghidra/r58_open.md 11).
+    const seen=o.known || live.some(B=>!mine.includes(B) && (type!=='Trespass' || B.tag==='NPC_') && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);

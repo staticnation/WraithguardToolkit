@@ -220,11 +220,67 @@ const WgPlay={
     if(o && P && typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(WgScripts, P, 'it activates');
     if(o && typeof WgPlayFight==='object' && WgPlayFight.activateHook(o)) return true;   // its lock, trap, owner
     if(o && typeof WgMenus==='object' && WgMenus.activate(o)) return true;   // an item, a container, a body, a script's OnActivate
+    if(o && o.doorDef && !o.door) return this.useDoor(o);   // a swinging door
     if(o && !this.leads(o.door) && typeof WgTalk==='object') return WgTalk.activate(o);   // someone to talk to
     if(!o || !this.leads(o.door)) return false;
     if(this.isLocked(o)){ this.sound('LockedDoor'); return false; }
     this.goDoor(o.door, o.doorDef);
     return true;
+  },
+  /* ---- swinging doors (cs-ghidra/r52_misc.md 9, 14) ------------------------------------------- */
+
+  SWING:{angle:Math.PI/2, speed:Math.PI/2},   // a quarter turn at a quarter turn a second (`updateDoorMovement` 0x4e7210)
+  _doors:new Map(),   // ref key -> {t, def, base, a, dir}: how far it stands from its placed angle, and which way it goes
+  _swingRaf:0,
+  /** A swinging door activated (`Reference::activate` 0x4e9610): closed or closing, it opens with the open sound; open or
+   *  opening, it closes with the close sound; the other sound is stopped first. */
+  useDoor(o){
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(!S || !S.place || !o || !o.refKey) return false;
+    if(this.isLocked(o)){ this.sound('LockedDoor'); return false; }
+    let d=this._doors.get(o.refKey);
+    if(!d){
+      const t={key:o.refKey, id:o.id};
+      d={t, def:o.doorDef||{}, base:S.rotOf(t)[2], a:0, dir:0};
+      this._doors.set(o.refKey, d);
+    }
+    const open=d.dir<0 || (d.dir===0 && d.a<=0.01);
+    const id=open? d.def.open : d.def.close, other=open? d.def.close : d.def.open;
+    if(other && S.oneShotsStop) S.oneShotsStop(d.t, String(other).toLowerCase());
+    if(id && S.sound) S.sound(String(id), 1, d.t);
+    d.dir=open? 1 : -1;
+    this.swingLoop();
+    return true;
+  },
+  /** `dt` seconds of every moving door; false when none moves. */
+  swingStep(dt){
+    const S=WgScripts; let moving=false;
+    for(const d of this._doors.values()){
+      if(!d.dir) continue;
+      d.a=Math.max(0, Math.min(this.SWING.angle, d.a+d.dir*this.SWING.speed*dt));
+      const r=S.rotOf(d.t); r[2]=d.base+d.a; S.place(d.t, {rot:r});
+      if((d.dir>0 && d.a>=this.SWING.angle) || (d.dir<0 && d.a<=0)){
+        d.dir=0;
+        // The body's collision shapes are built again round where the door now stands.
+        const W=typeof WgWalk==='object'? WgWalk : null;
+        if(W){ W._picksRef=null; if(W._ai) W._ai._picksRef=null; }
+      }else moving=true;
+    }
+    return moving;
+  },
+  /** Runs while a door moves; the doors stand still in a menu, as the game's do. */
+  swingLoop(){
+    if(this._swingRaf || typeof requestAnimationFrame!=='function') return;
+    let last=performance.now();
+    const frame=()=>{
+      this._swingRaf=0;
+      if(!this.on) return;
+      const now=performance.now(), dt=Math.min(0.1, Math.max(0, (now-last)/1000)); last=now;
+      const S=typeof WgScripts==='object'? WgScripts : null;
+      const held=(S && S.paused) || (typeof WgTalk==='object' && WgTalk.open) || (typeof WgMenus==='object' && WgMenus.holds && WgMenus.holds());
+      if(held || this.swingStep(dt)) this._swingRaf=requestAnimationFrame(frame);
+    };
+    this._swingRaf=requestAnimationFrame(frame);
   },
   /** Through a teleport door: fade out, the loading bar, the cell on the far side, the player at its marker, fade in. */
   async goDoor(door, def){
@@ -623,6 +679,7 @@ const WgPlay={
   async start(form){
     if(typeof WgChargen==='object') WgChargen.reset();
     const plan=this.startPlan(form);
+    this._doors.clear();
     this.session={form:Object.assign({}, form), started:true, plan};
     this.spawn(plan);
     if(plan.target){
@@ -1063,7 +1120,7 @@ const WgPlay={
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; swinging doors do not swing.',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds, and does not stop for whoever stands in its way.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
