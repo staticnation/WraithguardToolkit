@@ -271,17 +271,32 @@ const WgPlaySvc={
     if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
     return m;
   },
-  /** One item's worth on a tile (0x5a46e0): the player's worn weapon or armor by its condition over its best. */
+  /** Picks, probes and repair tools: worn by their uses. */
+  isTool(x){ return !!x && (x.tag==='LOCK' || x.tag==='PROB' || x.tag==='REPA'); },
+  /** One item's worth on a tile (0x5a46e0): the player's worn weapon or armor by its condition over its best, a worn tool
+   *  by the uses left. Play keeps no light time left and fills no soul gem, so lights and gems are at their value. */
   worth(side, id){
     const x=this.info(id)||{}, value=x.value||0;
-    if(side!=='sell' || !(x.health>0) || (x.tag!=='WEAP' && x.tag!=='ARMO') || typeof WgMenus!=='object') return value;
+    if(side!=='sell') return value;
+    if(this.isTool(x)){
+      const uses=(WgTalk.player()||{})._tools, max=+x.uses||+x.health||1;
+      return uses && uses.has(id)? Math.trunc(Math.min(max, uses.get(id))/max*value) : value;
+    }
+    if(!(x.health>0) || (x.tag!=='WEAP' && x.tag!=='ARMO') || typeof WgMenus!=='object') return value;
     return Math.trunc(value*Math.min(x.health, WgMenus.condition(WgTalk.player(), id, x.health))/x.health);
+  },
+  /** A stack of `n`. Only one tool of a stack is worn: it goes last, with the whole stack. */
+  stackWorth(side, id, n){
+    const x=this.info(id);
+    if(side!=='sell' || !this.isTool(x)) return n*this.worth(side, id);
+    const value=x.value||0, have=(WgTalk.player().items.get(id))||0;
+    return n>=have? (n-1)*value+this.worth(side, id) : n*value;
   },
   /** The net gold the price formula gives for what is on the table (positive: the player is paid). A stack is priced as one. */
   total(){
     let net=0;
-    for(const [id, n] of this.deal.sell) net+=this.price(n*this.worth('sell', id), false);
-    for(const [id, n] of this.deal.buy) net-=this.price(n*this.worth('buy', id), true);
+    for(const [id, n] of this.deal.sell) net+=this.price(this.stackWorth('sell', id, n), false);
+    for(const [id, n] of this.deal.buy) net-=this.price(this.stackWorth('buy', id, n), true);
     return net;
   },
   /** Moves `n` of an item onto (or, negative, off) the table: side 'buy' (the merchant's) or 'sell' (the player's). */
@@ -324,7 +339,12 @@ const WgPlaySvc={
     const mine=P.items||(P.items=new Map());
     const move=(from, to, id, n)=>{ const left=(from.get(id)||0)-n; if(left>0) from.set(id, left); else from.delete(id); to.set(id, (to.get(id)||0)+n); };
     for(const [id, n] of this.deal.buy) move(m.stock, mine, id, n);
-    for(const [id, n] of this.deal.sell){ move(mine, m.stock, id, n); if(!mine.has(id) && P.equipped) P.equipped.delete(id); }
+    for(const [id, n] of this.deal.sell){
+      move(mine, m.stock, id, n);
+      if(mine.has(id)) continue;
+      if(P.equipped) P.equipped.delete(id);
+      if(P._tools) P._tools.delete(id);
+    }
     this.addGold(offer);
     m.gold-=offer; m.stamp=this.hours();
     this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
@@ -371,36 +391,15 @@ const WgPlaySvc={
 
   /* ---- time (`game_restOneHour` 0x6350b0; r52_rest_level.md 3) --------------------------------- */
 
-  /** `n` hours of waiting: the clock an hour at a time (past 24 the hour becomes 0, and a month's length is the month
-   *  before's, as the game reads it) and the player's fatigue back. */
+  /** `n` hours of waiting: the clock an hour at a time and the player's fatigue back, by rest's own rules
+   *  (95_wg_play_rest.js); travel's hours also give health and magicka, as sleep does. */
   passHours(n, asleep){
-    const S=typeof WgScripts==='object'? WgScripts : null, st=S && S.state, P=WgTalk.player(); if(!st) return;
+    const R=typeof WgPlayRest==='object'? WgPlayRest : null, S=typeof WgScripts==='object'? WgScripts : null; if(!R || !S || !S.state) return;
+    const P=WgTalk.player();
     for(let i=0; i<n; i++){
-      const clock=typeof $==='function'? $('#p_hour') : null;
-      let h=(+S.global('gamehour').v||0)+1;
-      if(h>24){
-        h=0; st.day=(+st.day||0)+1;
-        const passed=st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+1;
-        if(st.day>(st.month>0? WgTalk.MONTH_DAYS[st.month-1] : 0)){
-          st.day=1; st.month=(+st.month||0)+1;
-          if(st.month>=12){ st.month=1; st.year=(+st.year||0)+1; }
-        }
-      }
-      if(clock){ clock.value=String(h); clock.dispatchEvent(new (clock.ownerDocument.defaultView.Event)('input')); }
-      // Travel's hours also give health and magicka, as sleep does.
-      if(asleep && P && P.max){
-        const a=this.pc().attr;
-        if(+P.hp>0 && +P.hp<+P.max[0]) P.hp=Math.min(+P.max[0], +P.hp+0.1*(a[5]||0));
-        if(+P.mp<+P.max[1]) P.mp=Math.min(+P.max[1], +P.mp+this.gm('fRestMagicMult')*(a[1]||0));
-      }
-      const max=P && P.max? +P.max[2] : 0;
-      if(max>0 && +P.fp<max){
-        const M=typeof WgMenus==='object' && WgMenus.capacity? WgMenus : null, cap=M? M.capacity(P) : 0;
-        const enc=cap>0? M.burden(P)/cap : 0, end=this.pc().attr[5]||0;
-        P.fp=Math.min(max, +P.fp+this.gm('fEndFatigueMult')*end*(this.gm('fFatigueReturnBase')+this.gm('fFatigueReturnMult')*(1-enc))*3600);
-      }
+      R.clockHour();
+      if(P) R.recover(P, !!asleep);
     }
-    if(S.drawState) S.drawState();
   },
 
   /* ---- training (`ui_showTrainingWindow` 0x617b20, `onTrain` 0x618190; r52_services.md 5) ------- */
@@ -582,6 +581,31 @@ const WgPlaySvc={
     if(f.gear && f.gear.weapon===id) f.gear.cond=v;
     P._gearSig=null;
   },
+  /** Sets the item script's `OnPCRepair`, as both repairs do (the NPC's 0x6155c0; a tool's 0x60e260, after every attempt,
+   *  failed ones too). Play runs no scripts of carried items, so one that has this local starts running here. */
+  async markRepaired(id){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !S.inst) return;
+    const key='inv:'+id;
+    let it=S.inst.get(key);
+    if(!it){
+      let script=S.objScript.get(id);
+      if(!script && !(S._asked && S._asked.has(id))){
+        try{
+          const got=S.readScene(unpackTables(await Engine.bytes('scene_scripts',{ids:[id]})));
+          for(const [k, s] of Object.entries(got.scripts||{})) if(!S.parsed.has(k)) S.learn(k, s);
+          script=(got.objects||{})[id];
+        }catch(e){ return; }
+      }
+      if(!script) return;
+      if(!S.parsed.has(script)) await S.fetch([script]);
+      const sc=S.script(script);
+      if(!sc || sc.error || !sc.locals.some(l=>l.name==='onpcrepair')) return;
+      it=S.inst.get(key) || {key, id, script, locals:new Map(sc.locals.map(l=>[l.name, {kind:l.kind, v:0}])), cell:'',
+        base:{pos:[0, 0, 0], rot:[0, 0, 0]}};
+      S.inst.set(key, it);
+    }
+    const v=it.locals && it.locals.get('onpcrepair'); if(v) v.v=1;
+  },
   /** The player's worn-down weapons and armor. */
   damaged(){
     const mine=(WgTalk.player()||{}).items||new Map();
@@ -597,6 +621,7 @@ const WgPlaySvc={
     if(!this.damaged().includes(id) || this.gold()<price) return false;
     const m=this.merchant();
     this.setCondition(id, this.condOf(id).max);
+    this._marking=this.markRepaired(id);
     this.addGold(-price); m.gold+=price; m.stamp=this.hours();
     const S=typeof WgScripts==='object'? WgScripts : null; if(S && S.sound) S.sound('repair', 1, null, 1);
     this.draw();
@@ -628,6 +653,7 @@ const WgPlaySvc={
       this.setCondition(id, Math.min(c.max, c.now+Math.max(1, Math.trunc(this.gm('fRepairAmountMult')*(+x.quality||0)*roll))));
       this.useSkill(1, this.useValue(1, 0));
     }
+    this._marking=this.markRepaired(id);
     if(S && S.sound) S.sound(ok? 'repair' : 'repair fail', 1, null, 1);
     const uses=P._tools||(P._tools=new Map()), left=(uses.has(tool)? uses.get(tool) : (+x.uses||+x.health||1))-1;
     if(left>0) uses.set(tool, left);

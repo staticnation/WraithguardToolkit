@@ -16,6 +16,7 @@ module.exports = async (t) => {
   w.eval(src('73_wg_scripts.js'));
   w.eval(src('95_wg_play_talk.js'));
   w.eval(src('95_wg_play_services.js'));
+  w.eval(src('95_wg_play_rest.js'));
   w.eval(src('95_wg_play_menus.js'));
   const S = w.WgScripts, T = w.WgTalk, V = w.WgPlaySvc, J = JSON.stringify;
   clearInterval(T._tick);
@@ -164,6 +165,10 @@ module.exports = async (t) => {
   svc.items.axe.health = 100; V.data.items.axe = svc.items.axe;
   P._cond = new w.Map([['axe', 25]]);
   t.ok(V.worth('sell', 'axe') === 225 && V.worth('buy', 'axe') === 900, 'the player\'s worn weapon is worth its condition\'s share: ' + V.worth('sell', 'axe'));
+  V.data.items.pick = { tag: 'LOCK', name: 'Pick', value: 100, uses: 25 };
+  P.items.set('pick', 3); P._tools = new w.Map([['pick', 10]]);
+  t.ok(V.worth('sell', 'pick') === 40 && V.worth('buy', 'pick') === 100 && V.stackWorth('sell', 'pick', 2) === 200 && V.stackWorth('sell', 'pick', 3) === 240, 'a worn tool is priced by its uses, one of the stack: ' + V.stackWorth('sell', 'pick', 3));
+  P.items.delete('pick'); P._tools.delete('pick'); delete V.data.items.pick;
   V.pick('sell', 'dart', 3); m.gold = 0;
   t.ok(V.makeOffer(V.total()) === false && P.items.get('dart') === 3, 'the merchant cannot pay without gold');
   S.state.day += 2;
@@ -258,4 +263,11 @@ module.exports = async (t) => {
   t.ok(V.useTool('blade') === false && V.condOf('blade').now === 100 && P._tools.get('hammer') === 1, 'a failed attempt still takes a use');
   V.rand = () => 0.205;
   t.ok(V.useTool('blade') === true && V.condOf('blade').now === 100 + 30 && !P.items.has('hammer') && !V.open && P.skillUses[1] > 0, 'the roll sets what comes back, and the last use breaks the tool: ' + V.condOf('blade').now);
+  // The item script's OnPCRepair: its script starts running with the local set.
+  await V._marking;
+  S.inst = S.inst || new w.Map(); S.inst.delete('inv:blade');
+  S.objScript.set('blade', 'bladescript'); S.parsed.set('bladescript', { locals: [{ name: 'onpcrepair', kind: 'short' }], body: [] });
+  await V.markRepaired('blade');
+  t.ok(S.inst.get('inv:blade').locals.get('onpcrepair').v === 1, 'OnPCRepair is set');
+  S.inst.delete('inv:blade'); S.objScript.delete('blade'); S.parsed.delete('bladescript');
 };

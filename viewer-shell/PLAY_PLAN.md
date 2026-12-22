@@ -402,7 +402,7 @@ Answered (2026-12-21): `cs-ghidra/r52_dialogue.md` (no heard coloring found; res
 Status (2026-12-21): the player's attack is in (`95_wg_play_fight.js`: draw and sheathe, swing, bow and hand to hand
 through the NPCs' blow and hit roll, the critical strike, the difficulty slider, death and its panel) and casting
 (Ready Magic, the NPCs' cost, chance and effects), crime (theft, trespass, locks, traps, lockpicks and probes), and
-skill gain with a simple level-up menu (opened by the Rest key until there is resting).
+skill gain with a simple level-up menu (after a sleep).
 
 Deliverables:
 
@@ -453,6 +453,8 @@ magic costs); equip in the menu changes combat and the walk (encumbrance); the m
 Research: the menus' layout data, sort comparators, the tooltip lines, the map's marker rules.
 
 ### P5: Services, rest and wait, save read
+
+Status (2026-12-22): rest and wait are in (`95_wg_play_rest.js`), by `cs-ghidra/r52_rest_level.md` 2 and 3.
 
 Deliverables: Barter, Persuasion (Admire, Intimidate, Taunt, Bribe), Training, Travel, Repair, Spell buying; the Rest
 menu and Wait (time passes, restore, effects expire, AI moves by the clock, the sky moves); reading a save (cell,

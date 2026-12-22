@@ -88,7 +88,7 @@ Price: section 1 (paying) on `trunc(fSpellValueMult * spell's magicka cost)` [H]
 - By an NPC (`ui_showRepairService` 0x615170, `ui_onRepairService` 0x6155c0) [H, read 2026-12-22]: `step = max(1, maxCondition / max(1, value))`,
   `base = trunc(fRepairMult * ((maxCondition - condition) / step))`, both divisions integer, then section 1 (paying). Restores
   full condition, moves the gold to the NPC's barter gold, sets the item script's `OnPCRepair`, plays `repair`.
-- By the player with a tool (`game_attemptRepair` 0x60ecd0) [H]: `x = (Armorer + 0.1*Strength + 0.1*Luck) / fp`; success when `rand 0..99 < x`; restored = `max(1, trunc(fRepairAmountMult * tool quality * roll))`. The division by `fp` is what the code does (a tired player gets a higher number). Each attempt uses one tool charge. Practice amount on success: unread.
+- By the player with a tool (`game_attemptRepair` 0x60ecd0) [H]: `x = (Armorer + 0.1*Strength + 0.1*Luck) / fp`; success when `rand 0..99 < x`; restored = `max(1, trunc(fRepairAmountMult * tool quality * roll))`. The division by `fp` is what the code does (a tired player gets a higher number). Each attempt uses one tool charge. Success exercises Armorer's first use value. After every attempt, failed ones too, the item script's `OnPCRepair` is set (`ui_MenuRepair_onClickItemRepairRecharge` 0x60e260) [H, read 2026-12-22].
 
 ## 9. Spellmaking and enchanting prices [M; running sum read in assembly]
 
@@ -102,7 +102,7 @@ Per effect, with area A, duration D, magnitudes lo and hi (each 0 counts as 1) a
 
 ## Unread
 
-Item base value in barter (condition, soul gems, `ui_getInventoryTileBarterValue` 0x5a46e0); which items a merchant buys; spell list type filter; the enchanting and spell-creation success rolls; NPC repair list; whether intimidate or taunt start combat on the spot.
+The enchanting and spell-creation success rolls; whether intimidate or taunt start combat on the spot.
 
 ## 10. The barter window (read in the decompiler, 2026-12-21) [H unless noted]
 
@@ -113,8 +113,11 @@ Item base value in barter (condition, soul gems, `ui_getInventoryTileBarterValue
 - The merchant's pane lists what passes (`ui_MenuBarter_updateTiles` 0x5a5620). Dropping one of the player's things the
   merchant does not trade says `sBarterDialog4` (`ui_MenuBarter_onDropFromCursor` 0x5a4820).
 - A tile's price is `determineBarterPrice` of count x the tile's value, added to a running total (0x5a4820).
-- Tile value (`ui_getInventoryTileBarterValue` 0x5a46e0) [M on the field names]: weapons and armor scaled by condition,
-  lockpicks, probes and repair tools by uses left, lights by time left; a filled soul gem is its value x the soul.
+- Tile value (`ui_getInventoryTileBarterValue` 0x5a46e0, assembly read 2026-12-22) [H]: the object's value, then by type
+  when the item has its own data: LIGH `trunc(time left / light time (+0x60) * value)`; LOCK, PROB, REPA
+  `trunc(uses left / max uses * value)`; WEAP, ARMO `trunc(condition / max condition * value)`; MISC that is a soul gem
+  with a creature soul: value x the creature's soul (+0xb0), in integers. ALCH takes the record's 16-bit value (+0x58).
+  Without item data, the plain value.
 - Offer (`ui_onBarter` 0x5a6f90): a total at or below 0 needs the player's gold (`sBarterDialog1`), above 0 the merchant's
   barter gold (`sBarterDialog2`); gold moves between the player and the barter gold.
 

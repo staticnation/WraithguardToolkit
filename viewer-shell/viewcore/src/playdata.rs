@@ -1,6 +1,6 @@
 //! Wraithguard: the records Play's menus and character creation read (items, spells, enchantments,
-//! magic effects, races, classes, birthsigns, factions, skills, heads and hair, the player's record),
-//! read from the load order's plugins as one JSON answer (`ui/src/95_wg_play_menus.js`). The later
+//! magic effects, races, classes, birthsigns, factions, skills, heads and hair, the player's record,
+//! the leveled lists, the regions' sleep lists and the cells that forbid sleeping), read from the load order's plugins as one JSON answer (`ui/src/95_wg_play_menus.js`). The later
 //! plugin wins; a deleting one takes the record away. Keys are lower-cased ids.
 
 use serde_json::{json, Map, Value};
@@ -13,7 +13,67 @@ const ITEMS: [&[u8; 4]; 12] = [b"WEAP", b"ARMO", b"CLOT", b"MISC", b"BOOK", b"AL
 const OTHERS: [&[u8; 4]; 9] = [b"SPEL", b"ENCH", b"MGEF", b"RACE", b"CLAS", b"BSGN", b"FACT", b"SKIL", b"BODY"];
 
 fn wanted(tag: Tag) -> bool {
-    ITEMS.iter().chain(OTHERS.iter()).any(|t| **t == tag) || &tag == b"NPC_"
+    ITEMS.iter().chain(OTHERS.iter()).any(|t| **t == tag) || matches!(&tag, b"NPC_" | b"LEVC" | b"LEVI" | b"REGN" | b"CELL")
+}
+
+/// A CELL record's key (an interior's lower-cased name, else "x,y") and its flags where it forbids
+/// sleeping; `None` for any other cell, so that a later plugin can take the flag away. Only the
+/// header is read, up to the first reference.
+fn cell(body: &[u8]) -> Option<(String, Option<Value>)> {
+    let mut name = String::new();
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" => name = cstring(s.data),
+            b"DATA" if s.data.len() >= 12 => {
+                let flags = u32at(s.data, 0);
+                let key = if flags & 1 != 0 { name.to_ascii_lowercase() } else { format!("{},{}", i32at(s.data, 4), i32at(s.data, 8)) };
+                return Some((key, (flags & 4 != 0).then(|| json!({ "flags": flags }))));
+            }
+            b"FRMR" | b"MVRF" => break,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A leveled list: flags, the chance of nothing and its entries as `[id, level]`; `tag_of` is the
+/// entries' id subrecord (CNAM for creatures, INAM for items).
+fn leveled(body: &[u8], tag_of: &[u8; 4]) -> Option<(String, Value)> {
+    let (mut id, mut flags, mut none) = (String::new(), 0u32, 0u8);
+    let mut list: Vec<Value> = Vec::new();
+    let mut entry: Option<String> = None;
+    for s in Subs::new(body) {
+        let d = s.data;
+        match &s.tag {
+            b"NAME" => id = cstring(d),
+            b"DATA" => flags = u32at(d, 0),
+            b"NNAM" => none = d.first().copied().unwrap_or(0),
+            b"INTV" => {
+                if let Some(e) = entry.take() {
+                    list.push(json!([e, u16at(d, 0)]));
+                }
+            }
+            t if t == tag_of => entry = Some(cstring(d).to_ascii_lowercase()),
+            _ => {}
+        }
+    }
+    (!id.is_empty()).then(|| {
+        let v = json!({ "id": id.clone(), "flags": flags, "chanceNone": none, "list": list });
+        (id, v)
+    })
+}
+
+/// A region's sleep list (BNAM), where it names one.
+fn region(body: &[u8]) -> Option<(String, Value)> {
+    let (mut id, mut sleep) = (String::new(), String::new());
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" => id = cstring(s.data),
+            b"BNAM" => sleep = cstring(s.data).to_ascii_lowercase(),
+            _ => {}
+        }
+    }
+    (!id.is_empty()).then(|| (id, json!({ "sleep": sleep })))
 }
 
 fn u16at(d: &[u8], at: usize) -> u16 {
@@ -236,10 +296,26 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
             b"SKIL" => "skills",
             b"BODY" => "heads",
             b"NPC_" => "player",
+            b"LEVC" => "levc",
+            b"LEVI" => "levi",
+            b"REGN" => "regions",
+            b"CELL" => {
+                // A cell deleted by a later plugin is not told from a changed one: no game data does it.
+                if let Some((key, v)) = cell(r.body) {
+                    out.push(("cells", key, v));
+                }
+                continue;
+            }
             _ => "items",
         };
         let deleted = Subs::new(r.body).any(|s| &s.tag == b"DELE");
-        let Some((id, mut v)) = parse(r.tag, r.body) else { continue };
+        let got = match &r.tag {
+            b"LEVC" => leveled(r.body, b"CNAM"),
+            b"LEVI" => leveled(r.body, b"INAM"),
+            b"REGN" => region(r.body),
+            _ => parse(r.tag, r.body),
+        };
+        let Some((id, mut v)) = got else { continue };
         if table == "items" {
             if let Some(o) = v.as_object_mut() {
                 o.insert("t".into(), Value::String(String::from_utf8_lossy(&r.tag).into_owned()));
@@ -252,9 +328,10 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
 }
 
 /// The tables, the plugins merged in load order: `{items, spells, ench, effects, races, classes,
-/// signs, factions, skills, heads, player}`, each an object by id.
+/// signs, factions, skills, heads, player, levc, levi, regions, cells}`, each an object by id (a cell
+/// by its key, and only where sleeping is forbidden).
 pub fn tables(plugins: impl IntoIterator<Item = Vec<u8>>) -> Value {
-    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player"]
+    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells"]
         .iter()
         .map(|k| ((*k).to_string(), Value::Object(Map::new())))
         .collect();
@@ -326,5 +403,28 @@ mod tests {
         assert_eq!((c["spec"].as_i64(), c["playable"].as_bool()), (Some(2), Some(true)));
         assert_eq!(t["player"]["player"]["items"], serde_json::json!([["common_shirt_01", 2]]));
         assert_eq!(t["player"].as_object().map(serde_json::Map::len), Some(1));
+    }
+
+    #[test]
+    fn rest_reads_cells_regions_and_leveled_lists() {
+        let cell = |name: &str, flags: i32, x: i32, y: i32| rec(b"CELL", &[(b"NAME", format!("{name}\0").into_bytes()), (b"DATA", words(&[flags, x, y]))]);
+        let first = [
+            cell("Vault", 1 | 4, 0, 0),
+            cell("Town", 4, -2, 3),
+            cell("Cellar", 1 | 4, 0, 0),
+            rec(b"REGN", &[(b"NAME", b"Coast\0".to_vec()), (b"BNAM", b"Sleep_Coast\0".to_vec())]),
+            rec(
+                b"LEVC",
+                &[(b"NAME", b"sleep_coast\0".to_vec()), (b"DATA", words(&[1])), (b"NNAM", vec![25]), (b"CNAM", b"Rat\0".to_vec()), (b"INTV", vec![3, 0])],
+            ),
+        ]
+        .concat();
+        let second = cell("cellar", 1, 0, 0);
+        let t = super::tables([first, second]);
+        assert_eq!(t["cells"]["vault"]["flags"], 5);
+        assert!(t["cells"].get("-2,3").is_some() && t["cells"].get("cellar").is_none());
+        assert_eq!(t["regions"]["coast"]["sleep"], "sleep_coast");
+        let l = &t["levc"]["sleep_coast"];
+        assert_eq!((l["flags"].as_u64(), l["chanceNone"].as_u64(), l["list"].clone()), (Some(1), Some(25), serde_json::json!([["rat", 3]])));
     }
 }

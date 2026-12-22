@@ -936,6 +936,7 @@ const WgMenus={
     if(this._key) window.removeEventListener('keydown', this._key, true);
     this._md=this._cm=this._key=null;
     this.close();
+    if(typeof WgPlayRest==='object') WgPlayRest.end();
     this._msg=null; this._cont=null; this.undialog();
     while(this._notes.length) this._notes.shift().remove();
   },

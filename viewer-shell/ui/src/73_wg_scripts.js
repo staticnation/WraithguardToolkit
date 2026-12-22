@@ -121,7 +121,7 @@ const WgScripts={
     enablemagicmenu:0, enablemapmenu:0, enableplayerfighting:0, disableplayerfighting:0, enableplayermagic:0, disableplayermagic:0,
     enableplayerjumping:0, disableplayerjumping:0, enableplayerviewswitch:0, disableplayerviewswitch:0, enablevanitymode:0, disablevanitymode:0, enablerest:0,
     togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
-    aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, playbink:-1,
+    aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, showrestmenu:0, playbink:-1,
     modpcfacrep:2, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
     payfine:0, gotojail:0, resurrect:0, sethealth:1, modhealth:1, setmagicka:1, setfatigue:1, modcurrenthealth:1,
     skipanim:0, drop:2, equip:1, startcombat:1, stopcombat:0, modmagicka:1, modfatigue:1, modcurrentmagicka:1, modcurrentfatigue:1, choice:-1,
@@ -855,7 +855,8 @@ const WgScripts={
       case 'getlocked': return t && (this.locks.get(t.key)||0)>0? 1 : 0;
       // The Preview's player has no body or input: it never stands on, touches, runs, sneaks, jumps or sleeps.
       case 'getstandingpc': case 'getstandingactor': case 'getcollidingpc': case 'getcollidingactor': case 'getpcrunning':
-      case 'getpcsneaking': case 'getpcjumping': case 'getpcsleep': case 'getpctraveling': case 'getpcinjail': return 0;
+      case 'getpcsleep': return typeof WgPlayRest==='object' && WgPlayRest.sleeping? 1 : 0;   // asleep in Play (95_wg_play_rest.js)
+      case 'getpcsneaking': case 'getpcjumping': case 'getpctraveling': case 'getpcinjail': return 0;
       case 'getplayercontrolsdisabled': return this.controlsOff? 1 : 0;
       // The player's bounty (SetPCCrimeLevel, ModPCCrimeLevel, PayFine, the Scripts panel): what the guards' confront reads.
       case 'getpccrimelevel': return this.bounty();
@@ -1221,6 +1222,9 @@ const WgScripts={
         throw {bink:true, file, esc, path:ctx.pos.slice(0, ctx.depth+1).map(p=>({i:p.i, b:p.b}))};
       }
       case 'enableplayercontrols': this.controlsOff=false; did('EnablePlayerControls'); return;
+      // Play's rest (95_wg_play_rest.js).
+      case 'showrestmenu': if(typeof WgPlayRest==='object') WgPlayRest.fromScript(ctx.self); did('ShowRestMenu'); return;
+      case 'wakeuppc': if(typeof WgPlayRest==='object') WgPlayRest.wake(); did('WakeUpPC'); return;
       // Character creation and what a new game turns off and on: Play's (95_wg_play_chargen.js).
       case 'enablenamemenu': case 'enableracemenu': case 'enableclassmenu': case 'enablebirthmenu': case 'enablestatreviewmenu':
       case 'enablestatsmenu': case 'enableinventorymenu': case 'enablemagicmenu': case 'enablemapmenu': case 'enableplayerfighting':

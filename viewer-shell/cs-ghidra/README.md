@@ -157,6 +157,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
+- `r56_land_blend.md` (R56): how two land textures meet: the 25-vertex patch, the one neighbor it takes and the vertex
+  alphas for every case, across cells, in the Construction Set, and against OpenMW's blend maps.
 - `PLAN.md`: where Ghidra checks Wraithguard next.
 - `r52_dialogue.md` (R52): dialogue at run time for Play: the filter and every function condition, the disposition formula, the window, result scripts, Choice and Goodbye, voice lines and lip sync.
 - `r52_services.md` (R52): the game's barter price, haggling and persuasion formulas, training, travel, spell, repair, spellmaking and enchanting prices.

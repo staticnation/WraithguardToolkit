@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Play mode: barter prices worn picks, probes and repair tools by their uses left** (`95_wg_play_services.js`,
+  `cs-ghidra/r52_services.md` 10).
+- **Play mode: a repair sets the item script's `OnPCRepair`** (`95_wg_play_services.js`), by an NPC or a tool; such a
+  script runs from then on.
 - **Play mode: travel takes the followers** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). Those counted in
   the fare stand at the destination with their state; one whose script sets `stayoutside` waits outside an interior.
 - **Play mode: swing, draw and cast timing and weapon sounds** (`cs-ghidra/r55_weapon_sounds.md`). The player's
@@ -28,6 +32,13 @@
 - **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 5, `r52_rest_level.md` 0). The
   trainer's three highest skills, the game's price and refusals, one point for the gold with the level counters taking
   the class settings swapped as the game does, the talk closing, and two hours passing (clock, date and fatigue).
+
+- **Play mode: rest and wait** (new `95_wg_play_rest.js`; `cs-ghidra/r52_rest_level.md` 2, 3). The Rest key and a
+  script's `ShowRestMenu` open the menu by the game's checks (in the air or in water, enemies nearby, cells that forbid
+  sleeping, another's bed, `EnableRest` during character creation); hours or "until healed", health and magicka asleep and
+  fatigue by encumbrance for everyone loaded, magic running on, one creature of the region's sleep list interrupting,
+  `GetPCSleep` and `WakeUpPC`, and the level-up menu after a sleep run to its end (it no longer opens straight from the
+  Rest key). `play_data` also answers the leveled lists, the regions' sleep lists and the cells that forbid sleeping.
 
 - **Play mode: the magic window's cast chance** is now the fight's own (`92_wg_combat.js` `castChance`), so the shown
   percentage is the one a cast rolls against, Silence included; the menu's second copy of the formula is gone.

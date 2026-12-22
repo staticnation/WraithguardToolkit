@@ -494,7 +494,7 @@ const WgPlayFight={
     if(t.attr>=0 && t.attr<8) counts[t.attr]+=n(t.type==='major'? 'iLevelupMajorMultAttribute' : t.type==='minor'? 'iLevelupMinorMultAttribute' : 'iLevelupMiscMultAttriubte', 1);
     if(t.spec>=0 && t.spec<3) (A.specCount||(A.specCount=[0, 0, 0]))[t.spec]+=n('iLevelupSpecialization', 1);
     let text='Your '+this.skillName(i)+' skill rose to '+(base+1);
-    if(this.levelDue(A)) text+='. A level is due: press Rest.';
+    if(this.levelDue(A)) text+='. A level is due: rest.';
     this.say(text); this.sound('skillraise');
     return true;
   },
@@ -560,12 +560,8 @@ const WgPlayFight={
     WgMenus.dialog('MenuLevelUp', 'Level '+((A.level|0||1)+1), [...rows, ok]);
     return true;
   },
-  /** The Rest key. There is no resting in Play yet: it opens the level-up menu when a level is due and no one is fighting. */
-  rest(){
-    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.levelDue(A)) return false;
-    if([...S.actors.values()].some(B=>B!==A && !B.dead && B.combat && B.combat.player)){ this.say('You cannot rest with enemies nearby'); return false; }
-    return this.levelMenu();
-  },
+  /** The Rest key: the rest and wait menu (95_wg_play_rest.js). */
+  rest(){ return typeof WgPlayRest==='object' && WgPlayRest.key(); },
 
   /* ---- activating: the lock, the trap, a thing that is another's ------------------------------ */
 
@@ -860,7 +856,7 @@ const WgPlayFight={
   },
   FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
-    'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. With no resting in Play, the Rest key opens the level-up menu when a level is due.',
+    'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
     'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],
 };
 if(typeof WgPlay==='object'){
