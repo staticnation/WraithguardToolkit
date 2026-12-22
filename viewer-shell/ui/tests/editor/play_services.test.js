@@ -215,4 +215,18 @@ module.exports = async (t) => {
   P.items.set('gold_001', 1000); P.hp = 10; P.mp = 0; hourBox.value = '1';
   t.ok(await V.travel(1) === true && P.items.get('gold_001') === 1000 - f.charge && !T.open, 'paid, and the talk ends');
   t.ok(went.length === 1 && went[0].cell === '' && went[0].pos[0] === 80000 && hourBox.value === '9' && P.hp === 50 && P.mp > 0, 'moved, hours passed and rested: ' + J([went, hourBox.value, P.hp, P.mp]));
+
+  // ---- spells: what the speaker has that the player has not, at fSpellValueMult x cost.
+  svc.gmst.fSpellValueMult = 2;
+  svc.speaker = Object.assign({}, svc.speaker, { spells: ['Fire', 'ward', 'Fire'], travel: [] });
+  svc.spells = { fire: { name: 'Fire', cost: 10, type: 'Spell' }, ward: { name: 'Ward', cost: 500, type: 'Ability' } };
+  await T.talkTo({ key: 'r1', id: 'ra' }, {});
+  P.spells = new w.Set(); P.items.set('gold_001', 100);
+  await V.show('Spells');
+  t.ok(J(V.forSale()) === J(['fire', 'ward']), 'every type, once: ' + J(V.forSale()));
+  t.ok(V.spellPrice('fire') === V.price(20, true), 'the price');
+  t.ok(d.querySelector('#wgSvc [data-spell="ward"]').className.includes('off') && V.buySpell('ward') === false, 'too dear');
+  const cost = V.spellPrice('fire');
+  t.ok(V.buySpell('fire') === true && P.spells.has('fire') && P.items.get('gold_001') === 100 - cost && V.open && !d.querySelector('#wgSvc [data-spell="fire"]'), 'learned, and the window stays');
+  T.close(true);
 };

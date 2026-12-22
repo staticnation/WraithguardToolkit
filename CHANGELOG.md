@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play mode: Athletics, Sneak and falls train** (`cs-ghidra/r54_play_skills.md`). Athletics by the second while
+  running or swimming, Sneak for each window that passes unnoticed near someone, Acrobatics on a long fall's landing.
+- **Play mode: buying spells** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 7). Every spell of the NPC's that
+  the player does not know, at the game's price; bought ones go into the magic window.
+
+- **Play mode: skill uses, level-up and powers as the game does them** (`cs-ghidra/r54_play_skills.md`). Armor and
+  Unarmored are practiced on every hit taken; a level-up keeps the share of magicka and fatigue left; a power comes back
+  after 24 game hours; a lockpick or probe does nothing on an open or untrapped lock.
 - **Play mode: travel** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). The NPC's destinations with the
   game's fares (the guild guide's flat one indoors, by distance outdoors, times the followers past one), the hours
   passing with rest's recovery, and the player moved there.
@@ -11,6 +19,9 @@
 - **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 5, `r52_rest_level.md` 0). The
   trainer's three highest skills, the game's price and refusals, one point for the gold with the level counters taking
   the class settings swapped as the game does, the talk closing, and two hours passing (clock, date and fatigue).
+
+- **Play mode: the magic window's cast chance** is now the fight's own (`92_wg_combat.js` `castChance`), so the shown
+  percentage is the one a cast rolls against, Silence included; the menu's second copy of the formula is gone.
 
 - **Play mode: barter** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 1, 2, 10). The merchant's stock and your
   things, the game's price formula (a stack priced as one), the offer box with the game's haggling roll and Mercantile

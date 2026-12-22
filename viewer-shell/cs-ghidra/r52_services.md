@@ -78,7 +78,7 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
 
 ## 7. Spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690)
 
-Price: section 1 (paying) on `trunc(fSpellValueMult * spell's magicka cost)` [H]. Too dear: greyed. Spells already known are not listed [M]. Which spell types are listed: unread.
+Price: section 1 (paying) on `trunc(fSpellValueMult * spell's magicka cost)` [H]. Too dear: greyed. Spells already known are not listed, and there is no type filter: every entry of the NPC's spell list is offered [H, read 2026-12-22]. A purchase adds the spell, moves the gold to the NPC's barter gold, plays the gold sound and opens the window again.
 
 ## 8. Repair
 

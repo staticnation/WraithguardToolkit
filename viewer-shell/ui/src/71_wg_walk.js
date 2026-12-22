@@ -416,12 +416,15 @@ const WgWalk={
       : (this.FEET[this.st.feet]||this.FEET.bare)[side];
     this.play(id, o.sneak? 0.5 : 1);
   },
+  /** `dt` seconds of the body's movement keys (06_gl.js): in Play, Athletics (95_wg_play_fight.js `moved`). */
+  exercise(dt, o){ if(typeof WgPlay==='object' && WgPlay.on && typeof WgPlayFight==='object') WgPlayFight.moved(dt, o); },
   /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water; `fall`, how far below where it left the
-   *  ground it landed: the fall's cost (`fall`) said and kept for the panel. The game also exercises Acrobatics (its fall
-   *  use) on a landing past fFallDamageDistanceMin (r52_magic.md); the Preview keeps no skill uses yet. */
+   *  ground it landed: the fall's cost (`fall`) said and kept for the panel. In Play a landing that far also exercises
+   *  Acrobatics (its fall use), hurt or not (cs-ghidra/r54_play_skills.md 1). */
   land(speed, wet, fall){
     if(speed>150) this.play(wet? 'DefaultLandWater' : 'DefaultLand', Math.min(1, speed/600));
     const f=this.fall(fall, wet); if(!f) return;
+    if(typeof WgPlay==='object' && WgPlay.on && typeof WgPlayFight==='object') WgPlayFight.used(20, 1);
     this.lastFall=f;
     if(f.health>0 || f.down){ if(typeof toast==='function') toast('Fell '+Math.round(f.fall)+' units: '+(Math.round(f.health*10)/10)+' health'+(f.down? ', knocked down' : ''), 'warn', 2500); this.hint(); }
   },

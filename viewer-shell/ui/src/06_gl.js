@@ -8327,6 +8327,7 @@ class Renderer{
       if(w.ground) w.z0=null;
     }
     const moved=Math.hypot(dx, dy, mode==='walk'? 0 : dz);
+    if(B && B.exercise) B.exercise(dt, {mode, moving:!!(k.W||k.A||k.S||k.D||(p && (p[0]||p[1]))), run:!walking && !f.boost && (mode==='swim' || !sneak)});
     if(moved>0 && B && B.step) B.step(moved, {mode, ground:w.ground, running:!walking && !sneak && !f.boost, sneak,
       wading:mode==='walk' && water!=null && isFinite(water) && feet<water});
     const ez=feet+WALK.eye-e[2];

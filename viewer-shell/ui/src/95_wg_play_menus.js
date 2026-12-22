@@ -561,14 +561,12 @@ const WgMenus={
     }
     return best;
   },
-  /** The chance to cast, 0..100: (2 x the school's skill - cost + Willpower / 5 + Luck / 10) x the fatigue term; a power always. */
-  castChance(A, sp){
-    if(!sp) return 0;
-    if(sp.type===5 || (sp.flags&4)) return 100;
-    const school=this.spellSchool(A, sp); if(school==null) return 0;
-    const max=+((A.max||[])[2])||0, part=max>0? Math.max(0, Math.min(1, (+A.fp||0)/max)) : 1;
-    const term=this.gm('fFatigueBase', 1.25)-this.gm('fFatigueMult', 0.5)*(1-part);
-    return Math.max(0, Math.min(100, (2*this.skill(A, school)-(sp.cost|0)+0.2*this.attr(A, 2)+0.1*this.attr(A, 7))*term));
+  /** The chance to cast the spell `id`, 0..100 as shown: the fight's own (92_wg_combat.js `castChance`), so what the
+   *  window says is what a cast rolls against (silence, the fatigue term, the sheet the fight reads). */
+  castChance(A, id){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!A || !S || typeof WgCombat!=='object') return 0;
+    if(typeof WgPlayFight==='object' && WgPlayFight.sheet) WgPlayFight.sheet(S, A);
+    return Math.max(0, Math.min(100, WgCombat.castChance(A, id)));
   },
   /** What the magic window lists: {powers, spells, items} - the character's powers and spells by name, and the carried
    *  items whose enchantment is used (cast once or when used). */
@@ -613,7 +611,7 @@ const WgMenus={
     const head=(k, d)=>wgEl('div', {class:'wg-head'}, W(k, d));
     if(m.powers.length) out.push(head('sPowers', 'Powers'), m.powers.map(x=>line('spell', x, '', ()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e))))));
     out.push(wgEl('div', {class:'wg-head wg-row'}, wgEl('span', null, W('sSpells', 'Spells')), wgEl('span', null, W('sCostChance', 'Cost/Chance'))),
-      m.spells.map(x=>line('spell', x, (x.sp.cost|0)+'/'+Math.floor(this.castChance(A, x.sp)), ()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e))))));
+      m.spells.map(x=>line('spell', x, (x.sp.cost|0)+'/'+Math.floor(this.castChance(A, x.id)), ()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e))))));
     if(m.items.length) out.push(head('sMagicItem', 'Magic Items'),
       m.items.map(x=>line('item', x, x.en.type===0? '' : (x.en.cost|0)+'/'+(x.en.charge|0), ()=>this.itemTip(x.id, 1, A))));
     // The effects in force from abilities and the race: shown so a person can read them.

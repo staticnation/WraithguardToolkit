@@ -190,19 +190,24 @@ const WgPlayFight={
     if(!st.cast) st.spell=ready.id;
     return true;
   },
+  /** The game's hour count (`getSimulationTimestamp` 0x411000). */
+  hours(S){
+    const t=S.state||{}, h=S.global? S.global('gamehour') : null;
+    return ((+t.year||0)*365+([0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][t.month|0]||0)+(+t.day||0))*24+((h && +h.v)||0);
+  },
   /** Use with a spell readied: the cast begins, its magicka and fatigue paid (`castStart`). A power costs no magicka and
-   *  comes back the next day (OpenMW's rule). */
+   *  comes back 24 game hours after it was cast. */
   cast(){
     const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
     const st=this.state(A), k=st.spell, sp=S.spellDefs.get(k);
     if(!st.magic || st.cast || !sp) return false;
-    const power=sp.kind===5, day=S.state? S.state.day+'/'+S.state.month+'/'+S.state.year : '';
-    if(power && A._powers && A._powers.get(k)===day){ this.say('That power has been used today'); return true; }
+    const power=sp.kind===5, at=power && A._powers? A._powers.get(k) : null;
+    if(at!=null && !(at+24<this.hours(S))){ this.say(this.gmst('sPowerAlreadyUsed', 'That power has been used today')); return true; }
     if(!power && (+A.mp||0)<sp.cost){ this.say('Not enough magicka'); return true; }
     const mp=A.mp;
     if(power) A.mp=(+mp||0)+sp.cost+1;
     C.castStart(S, A, null, null);
-    if(power){ A.mp=mp; (A._powers||(A._powers=new Map())).set(k, day); }
+    if(power) A.mp=mp;
     st.magic=true;
     return true;
   },
@@ -221,6 +226,7 @@ const WgPlayFight={
       if(C.castRoll(S, A, near? near : null, {key:'wg:aim', id:'the view', base:{pos:at, rot:[0, 0, 0]}}, c.k)){
         // A spell (not a power) cast: its school's skill.
         const sp=S.spellDefs.get(c.k); if(sp && !sp.kind) this.used(C.castSkill(S, A, c.k), 0);
+        if(sp && sp.kind===5) (A._powers||(A._powers=new Map())).set(c.k, this.hours(S));
         this.openAt(S, A, c.k);
       }
     }
@@ -413,10 +419,17 @@ const WgPlayFight={
   /* ---- skills and levels (cs-ghidra/r52_rest_level.md 4 and 5) ------------------------------- */
 
   /** A skill used: the record's use value for `action`, into `WgPlay.skillUse`. */
-  used(skill, action){
+  used(skill, action, times){
     if(typeof WgPlay!=='object' || typeof WgPlay.skillUse!=='function') return;
     const r=this.skillRec(skill), u=r && r.use, v=u? +u[action]||0 : typeof WgPlaySvc==='object' && WgPlaySvc.useValue? WgPlaySvc.useValue(skill, action) : 1;
-    WgPlay.skillUse(skill, v);
+    WgPlay.skillUse(skill, v*(times==null? 1 : times));
+  },
+  /** The player's movement keys for `dt` seconds (71_wg_walk.js `exercise`): Athletics by the second while running,
+   *  and again while swimming (cs-ghidra/r54_play_skills.md 1). None while levitating. */
+  moved(dt, o){
+    if(!(dt>0) || !o || !o.moving || o.mode==='fly') return;
+    if(o.run) this.used(8, 0, dt);
+    if(o.mode==='swim') this.used(8, 1, dt);
   },
   skillRec(i){ return typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('skills', String(i)) : null; },
   skillName(i){
@@ -483,10 +496,12 @@ const WgPlayFight={
     A.level=(A.level|0||1)+1; if(A.fight) A.fight.level=A.level; if(S.state) S.state.pcLevel=A.level;
     if((A.levelProgress|0)>9){ A.attrCount=new Array(8).fill(0); A.levelProgress=Math.max(0, (A.levelProgress|0)-(+this.gmst('iLevelupTotal', 10))); }
     if(A.max){
-      const fat=[0, 2, 3, 5].reduce((n, i)=>n+A.attr[i]-was[i], 0), mp=was[1]>0? (+A.max[1]||0)*(A.attr[1]/was[1]-1) : 0;
+      // What depends on a raised attribute is worked out again, keeping the share left (`calcDerivedStats` 0x527bc0).
+      let [h, m, f]=A.max.map(v=>+v||0);
+      if(list.includes(1) && was[1]>0){ const n=m*A.attr[1]/was[1]; A.mp=(m>0? (+A.mp||0)/m : 1)*n; m=n; }
+      if([0, 2, 3, 5].some(i=>list.includes(i))){ const n=A.attr[0]+A.attr[2]+A.attr[3]+A.attr[5]; A.fp=(f>0? (+A.fp||0)/f : 1)*n; f=n; }
       const hp=(+this.gmst('fLevelUpHealthEndMult', 0.1))*A.attr[5];
-      A.max=[(+A.max[0]||0)+hp, (+A.max[1]||0)+mp, (+A.max[2]||0)+fat];
-      A.hp=(+A.hp||0)+hp; A.mp=(+A.mp||0)+mp; A.fp=(+A.fp||0)+fat;
+      A.max=[h+hp, m, f]; A.hp=(+A.hp||0)+hp;
     }
     this._hp=A.hp;
     return true;
@@ -594,16 +609,15 @@ const WgPlayFight={
     this.seed(key);
     const q=+t.r.quality||0, skill=(+A.pcSkills[18]||0)+0.2*(+A.attr[3]||0)+0.1*(+A.attr[7]||0), ft=WgCombat.ft(A);
     if(t.r.t==='LOCK'){
-      if(!S.locks.has(key)) return false;
-      this.wear(A, t);
+      // Only a locked lock with a level takes the pick (`canPickProbeObject` 0x4eb0d0).
       const lv=S.locks.get(key)||0;
-      if(lv>0){
-        const chance=this._noPick.has(key)? 0 : (+this.gmst('fPickLockMult', -10))*lv+ft*q*skill;
-        if(chance>0 && WgCombat.r100()<=chance){
-          S.locks.set(key, 0); this.say(this.gmst('sLockSuccess', 'The lock opens')); this.sound('Open Lock'); this.used(18, 1);
-        }else{
-          this.say(chance>0? this.gmst('sLockFail', 'The lockpick fails') : this.gmst('sLockImpossible', 'That lock cannot be picked')); this.sound('Open Lock Fail');
-        }
+      if(!(lv>0) || this._noPick.has(key)) return false;
+      this.wear(A, t);
+      const chance=(+this.gmst('fPickLockMult', -10))*lv+ft*q*skill;
+      if(chance>0 && WgCombat.r100()<=chance){
+        S.locks.set(key, 0); this.say(this.gmst('sLockSuccess', 'The lock opens')); this.sound('Open Lock'); this.used(18, 1);
+      }else{
+        this.say(chance>0? this.gmst('sLockFail', 'The lockpick fails') : this.gmst('sLockImpossible', 'That lock cannot be picked')); this.sound('Open Lock Fail');
       }
     }else{
       const trap=this.trapOf(key); if(!trap) return false;
@@ -613,7 +627,7 @@ const WgPlayFight={
       if(x>0 && !(x<WgCombat.r100())){
         this._noTrap.add(key); this.say(this.gmst('sTrapSuccess', 'The trap is disarmed')); this.sound('Disarm Trap'); this.used(18, 0);
       }else{
-        this.say(this.gmst('sTrapFail', 'The probe fails')); this.sound('Disarm Trap Fail');
+        this.say(x>0? this.gmst('sTrapFail', 'The probe fails') : this.gmst('sTrapImpossible', 'That trap cannot be disarmed')); this.sound('Disarm Trap Fail');
       }
     }
     // Done to another's: trespass; and it ends Invisibility.
@@ -810,8 +824,8 @@ const WgPlayFight={
   },
   FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; with no first-person body the draw and the swing take fixed times, not the animation\'s, and there are no weapon sounds. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. Stolen things are not marked.',
-    'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, jumps and persuasion raise skills by the game\'s requirement and counters; running, falls and sneaking do not yet. With no resting in Play, the Rest key opens the level-up menu when a level is due. Which use value an armor or block hit counts, and the magicka gain at level up, are not read in the exe.',
-    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, and a power\'s once a day is OpenMW\'s rule (not yet read in the exe). Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],
+    'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. With no resting in Play, the Rest key opens the level-up menu when a level is due.',
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, the cast takes fixed times, enchanted items are not used, a power comes back 24 game hours after. Spells known: the form\'s ids and AddSpell\'s (a save\'s are not read).'],
 };
 if(typeof WgPlay==='object'){
   WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);

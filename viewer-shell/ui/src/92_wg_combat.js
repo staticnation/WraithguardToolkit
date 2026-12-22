@@ -345,8 +345,8 @@ const WgCombat={
     const x=this.damage(A, D, sw, sw.s);
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
-    if(x.absorbed>0) this.armorWear(S, D, Math.trunc(x.absorbed));
-    if(x.fatigue>0 || x.health>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
+    if(x.absorbed>0 || (D.key==='player' && x.health>0)) this.armorWear(S, D, Math.trunc(x.absorbed||0));
+    if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     if(x.health>0){
       const hp=this.scaled(A, D, x.health);   // the difficulty, for a blow by or at Play's player
       if(D.hp-hp<=1) D._deathGroup=this.deathGroup(D);
@@ -796,12 +796,13 @@ const WgCombat={
   /** The slot a blow wears (r39.md 4: rand%100, cuirass 30, shield, the pauldrons, greaves, helmet and boots 10 each, the
    *  gauntlets 5 each): an empty slot nothing; a piece the armor took off the blow; at 0 it is taken off. */
   armorWear(S, D, n){
-    if(!(n>0)) return;
+    // Play's player: the slot is rolled on every hit, for the armor skill used, even with nothing taken off (`applyAR`).
+    if(!(n>0) && D.key!=='player') return;
     const r=this.r100(), slot=r<30? 1 : r<40? 8 : r<50? 2 : r<60? 3 : r<70? 4 : r<80? 0 : r<90? 5 : r<95? 6 : 7;
     const p=((D.fight && D.fight.armor)||[]).find(x=>x.slot===slot);
     // Play's player hit there: the piece's skill, a bare slot's Unarmored.
     const def=p && D._defs && D._defs.get(p.id); this.practice(D, p? (def? def.skill : -1) : 17);
-    if(!p) return;
+    if(!p || !(n>0)) return;
     p.cond-=n;
     if(p.cond<=0) this.breakPiece(S, D, p);
   },
@@ -912,8 +913,9 @@ const WgCombat={
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
     if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
+    else if(D.key==='player' && d>0) this.armorWear(S, D, 0);
     d=this.scaled(A, D, d);
-    if(d>1) this.practice(A, this.skillOf((this.weapon(A)||{}).kind));
+    if(raw>1) this.practice(A, 23);   // a projectile: Marksman, a thrown one too
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);
     S.hurt(D, Math.round(d*10)/10, A, null);
     // The arrow kept by whoever it hit, fProjectileThrownStoreChance of the time (never the player's).

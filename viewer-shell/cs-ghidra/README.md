@@ -150,6 +150,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r52_magic.md` (R52): Calm, Frenzy, Demoralize, Rally, Turn Undead, Soultrap, Corprus, Vampirism, Sun Damage and
   Remove Curse; the jump's fatigue cost and Acrobatics uses; what Slow Fall does to the fall speed, above 200 too.
 - `r52_sky.md`: moon arc, phases and alpha, DaysPassed, wind, thunder flash, weather sounds, code defaults, Cloud Speed, snow and blizzard.
+- `r54_play_skills.md` (R54): which use value each of the player's actions counts, the struck armor slot, what a
+  level-up recalculates, powers' 24 hours, and lockpicks and probes.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

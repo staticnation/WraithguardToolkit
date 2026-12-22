@@ -126,8 +126,13 @@ module.exports = async (t) => {
   t.ok(!P.sneakHidden(1000), 'no icon standing up');
   w.App.R._sneaking = true;
   t.ok(P.sneakHidden(1000) && P.sneakHidden(1500) && rolls === 1, 'unnoticed: the icon, one roll a second');
+  const gains = []; w.WgPlayFight = { used: (k, a) => gains.push(k + ':' + a), stealthTerms: (A, o) => o };
   sees = true;
   t.ok(!P.sneakHidden(2000) && rolls === 2, 'noticed at the next roll: no icon');
+  sees = false;
+  P.sneakHidden(3000);
+  t.ok(gains.join() === '19:0', 'Sneak: the unnoticed second counted, the noticed one not: ' + gains);
+  delete w.WgPlayFight;
   delete w.WgScripts; delete w.WgAI; w.App.R = appR;
 
   // ---- the walking body's key hook.

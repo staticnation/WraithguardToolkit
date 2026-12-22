@@ -360,7 +360,7 @@ Status (2026-12-21): in: the shared engine's game mode (`editDialoguePlay` with 
 `dialogue_game.rs`); the window (`95_wg_play_talk.js`, `WgTalk`: Activate on an actor, ForceGreeting, the arrest; the
 greeting, topics the player knows, links that teach, Choice, Goodbye, the disposition bar, the services listed); result
 scripts through `73_wg_scripts.js` with the speaker's locals; the arrest from the data and jail; voice lines (Hello,
-Idle, Hit, Attack, Flee) through `editDialoguePlay`'s `voice`; the lip sync level. The Persuasion, Barter, Training and Travel windows are in (`95_wg_play_services.js`, P5). Next: the other services' windows, the
+Idle, Hit, Attack, Flee) through `editDialoguePlay`'s `voice`; the lip sync level. The Persuasion, Barter, Training, Travel and Spells windows are in (`95_wg_play_services.js`, P5). Next: the other services' windows, the
 journal menu, the head's talk keys for lip sync. The Editor's In game tab keeps its own call (`52_wg_dialogue_views.js`);
 both ask the same engine.
 

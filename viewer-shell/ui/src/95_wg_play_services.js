@@ -20,7 +20,7 @@ const WgPlaySvc={
   rand:Math.random,
 
   /** The services that have a window here. */
-  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel'},
+  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells'},
   has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
   /** The vanilla settings, for a load order whose answer lacks one. */
   DEFAULTS:{fFatigueBase:1.25, fFatigueMult:0.5, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
@@ -28,7 +28,7 @@ const WgPlaySvc={
     fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24, iTrainingMod:10,
     iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.04, fFatigueReturnBase:2.5,
     fFatigueReturnMult:0.02, fRestMagicMult:0.15, fTravelMult:4000,
-    fTravelTimeMult:16000, fMagesGuildTravel:10},
+    fTravelTimeMult:16000, fMagesGuildTravel:10, fSpellValueMult:10},
   gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
   word(id, dflt){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && String(v).trim()? String(v) : dflt; },
 
@@ -504,6 +504,36 @@ const WgPlaySvc={
       return wgEl('a', {class:'row'+(f.listed>gold? ' off' : ''), 'data-go':String(i)}, this.placeName(d)+' - '+f.listed+' '+this.word('sGold', 'gold'));
     })));
     body.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>this.travel(+a.dataset.go));
+  },
+
+  /* ---- spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690; r52_services.md 7) ------------- */
+
+  /** What the speaker sells: every spell in its list that the player does not have, whatever its type. */
+  forSale(){
+    const P=WgTalk.player()||{}, data=this.data.spells||{};
+    const known=new Set([...(P.spells||[])].map(x=>String(x).toLowerCase()));
+    return ((this.data.speaker||{}).spells||[]).map(x=>String(x).toLowerCase()).filter((id, i, all)=>all.indexOf(id)===i && data[id] && !known.has(id));
+  },
+  spellPrice(id){ const s=(this.data.spells||{})[id]||{}; return this.price(Math.trunc(this.gm('fSpellValueMult')*(+s.cost||0)), true); },
+  buySpell(id){
+    const P=WgTalk.player(), price=this.spellPrice(id);
+    if(!P || !this.forSale().includes(id) || this.gold()<price) return false;
+    const m=this.merchant();
+    (P.spells||(P.spells=new Set())).add(id);
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(S && S.abilityChange) S.abilityChange(P, id, true);
+    this.addGold(-price); m.gold+=price; m.stamp=this.hours();
+    if(S && S.sound) S.sound('item gold up', 1, null, 1);
+    this.draw();
+    return true;
+  },
+  drawSpells(body){
+    const gold=this.gold(), data=this.data.spells||{};
+    body.appendChild(wgEl('div', {class:'list'}, this.forSale().map(id=>{
+      const price=this.spellPrice(id);
+      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-spell':id}, (data[id].name||id)+' - '+price+' '+this.word('sGold', 'gold'));
+    })));
+    body.querySelectorAll('[data-spell]').forEach(a=>a.onclick=()=>this.buySpell(a.dataset.spell));
   },
 
   /* ---- the window ------------------------------------------------------------------------- */

@@ -426,19 +426,23 @@ const WgPlay={
     return typeof WgPlayFight==='object'? WgPlayFight.stealthTerms(A, out) : out;
   },
   /** The icon shows while sneaking goes unnoticed: every fSneakUseDelay (1 s) each living actor within fSneakUseDist (500) that
-   *  sees the player rolls to notice (the rule of OpenMW's `Actors::updateSneaking`; the exe's timer was not traced). */
+   *  sees the player rolls to notice (the rule of OpenMW's `Actors::updateSneaking`). A window that ends unnoticed with
+   *  someone that near exercises Sneak (cs-ghidra/r54_play_skills.md 1). */
   SNEAK:{dist:500, delay:1000},
-  _sneakAt:0, _sneakSeen:false,
+  _sneakAt:0, _sneakSeen:false, _sneakNear:false,
   sneakHidden(now){
     const R=App.R; if(!R || !R._sneaking){ this._sneakAt=0; return false; }
     now=now==null? Date.now() : now;
     if(!this._sneakAt || now-this._sneakAt>=this.SNEAK.delay){
-      this._sneakAt=now; this._sneakSeen=false;
+      if(this._sneakAt && this._sneakNear && !this._sneakSeen && typeof WgPlayFight==='object') WgPlayFight.used(19, 0);
+      this._sneakAt=now; this._sneakSeen=false; this._sneakNear=false;
       const S=typeof WgScripts==='object'? WgScripts : null, W=typeof WgAI==='object'? WgAI : null, P={player:true};
       if(S && S.actors && W && W.sneakNoticed){
         const mine=S.allies? S.allies(P) : [];
-        this._sneakSeen=[...S.actors.values()].some(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && S.disabled && S.disabled.has(B.t.key))
-          && !mine.includes(B) && S.dist(B.t, P)<=this.SNEAK.dist && (!S.los || S.los(B.t, P)) && W.sneakNoticed(S, B, P));
+        const near=[...S.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && S.disabled && S.disabled.has(B.t.key))
+          && !mine.includes(B) && S.dist(B.t, P)<=this.SNEAK.dist);
+        this._sneakNear=near.length>0;
+        this._sneakSeen=near.some(B=>(!S.los || S.los(B.t, P)) && W.sneakNoticed(S, B, P));
       }
     }
     return !this._sneakSeen;
@@ -960,7 +964,7 @@ const WgPlay={
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52). Its pivot is the Preview\'s eye height, not the race\'s height x 124, and there is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. swinging doors and items come later.',
-    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). The other services (Spells and Repair), the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Repair, the other services still to come, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. An auto-calculated NPC\'s attributes and skills follow the documented rules, not read in the exe. Barter scales only your worn weapons and armor by condition (Play keeps no uses, light time or souls), shows only what the merchant carries (not their containers), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on, others do not recover). Travel counts followers in the fare but does not move them, and has no fade, map line or guild guide sound. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',

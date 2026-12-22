@@ -126,8 +126,19 @@ module.exports = async (t) => {
   A.items.set('amulet', 1); A.spells = new Set(['fire', 'power', 'gift']);
   const m = M.magicRows(A);
   t.ok(m.powers.length === 1 && m.spells.length === 1 && J(m.items.map(x => x.id)) === '["amulet"]', 'powers, spells and used items (a constant ring is not listed)');
-  // (2 x 30 - 5 + 50/5 + 50/10) x (1.25 - 0.5 x 0.5)
-  t.ok(M.castChance(A, M.D.spells.fire) === 70 && M.castChance(A, M.D.spells.power) === 100, 'chance: ' + M.castChance(A, M.D.spells.fire));
+  // The window's chance is the fight's own: (2 x 30 - 5 + 50/5 + 50/10) x (1.25 - 0.5 x 0.5), and 0 under Silence.
+  w.eval(`WgScripts.spellDefs=new Map([['fire',{kind:0,cost:5,flags:0,effects:[[14,-1,2,0,1,10,10,-1]]}],['power',{kind:5,cost:0,flags:0,effects:[]}]]);
+    WgScripts.mgefInfo=new Map([[14,{school:2,base:5}]]); var WgAI={gs:{ai:{fFatigueBase:1.25,fFatigueMult:0.5}}}; var WgMagic={quiet:false, silenced(){ return this.quiet; }};`);
+  A.fight = { sheet: { attrs: A.attr }, skills: A.pcSkills };
+  // (strict mode would keep the eval's names to itself: loaded here as one of the page's scripts)
+  w.eval(require('fs').readFileSync(require('path').join(__dirname, '../../src/92_wg_combat.js'), 'utf8').replace("'use strict';", '').replace(/^const WgCombat=/m, 'var WgCombat='));
+  const C = w.WgCombat;
+  t.ok(M.castChance(A, 'fire') === 70 && M.castChance(A, 'power') === 100 && M.castChance(A, 'fire') === C.castChance(A, 'fire'), 'chance: ' + M.castChance(A, 'fire'));
+  M.draw();
+  t.ok(/5\/70/.test(d.querySelector('[data-el="MenuMagic_spell"][data-id="fire"]').textContent), 'cost and chance as shown');
+  w.eval('WgMagic.quiet=true');
+  t.ok(M.castChance(A, 'fire') === 0, 'silenced: 0');
+  w.eval('WgMagic.quiet=false');
   M.draw();
   d.querySelector('[data-el="MenuMagic_spell"][data-id="fire"]').click();
   t.ok(A.readySpell === 'fire' && d.querySelector('[data-el="MenuMagic_spell"][data-id="fire"]').classList.contains('on'), 'the spell is readied');

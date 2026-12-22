@@ -179,7 +179,9 @@ module.exports = async (t) => {
   t.ok(F.pick(2) && P._cb.spell === 'gift', 'the third spell');
   rolls = [0.5]; F.press(); finish();
   t.ok(P.mp === 40 && P.hp === 41, 'a power costs no magicka');
-  F.press(); t.ok(!P._cb.cast, 'and is once a day');
+  F.press(); t.ok(!P._cb.cast, 'and is spent');
+  S.state.day += 1; F.press(); t.ok(!P._cb.cast, 'still at 24 hours'); S.state.day += 1; rolls = [0.5]; F.press();
+  t.ok(P._cb.cast, 'back past 24 game hours'); finish(); P.hp = 41;
   F.pick(1);
   let bolt = null; S.launchBolt = (caster, named, k) => { bolt = { named, k }; };
   S.spellBolts.set('spark', { effect: 15, speed: 1000, rgb: [1, 1, 1], model: '' });
@@ -223,6 +225,9 @@ module.exports = async (t) => {
   rolls = [0.0];
   await F.useTool({ id: 'chest', refKey: 'c1' });
   t.ok(S.locks.get('c1') === 0 && !P.items.has('pick') && !F.tool(P), 'picked, and the pick is used up');
+  P.items.set('pick', 1); P.equipped.add('pick'); P._tools = null;
+  t.ok(await F.useTool({ id: 'chest', refKey: 'c1' }) === false && P.items.get('pick') === 1 && crimes.length === 2, 'an open lock takes no pick, and no crime');
+  P.items.delete('pick'); P.equipped.delete('pick');
   P.items.set('probe', 1); P.equipped.add('probe');
   F._ref.set('c2', { trap: 'spark' }); rolls = [0.0];
   await F.useTool({ id: 'chest', refKey: 'c2' });
@@ -244,8 +249,22 @@ module.exports = async (t) => {
   P.attrCount[4] = 10; P.attrCount[3] = 10; P.attr[3] = 96;
   t.ok(F.bonus(P, 4) === 4 && F.bonus(P, 3) === 1, 'at the cap: Speed keeps the gain capped, Agility gives 1');
   t.ok(!F.levelUp([0, 2]) && F.levelUp([0, 2, 5]) && P.level === 2 && J(P.attr.slice(0, 6)) === J([65, 40, 43, 96, 96, 51]), 'three picks: ' + J(P.attr));
-  t.ok(P.levelProgress === 2 && P.attrCount.every(c => c === 0) && Math.abs(P.max[0] - 55.1) < 1e-9 && P.max[2] === 209 && Math.abs(P.hp - 55.1) < 1e-9, 'progress less 10, health by Endurance: ' + J(P.max));
+  t.ok(P.levelProgress === 2 && P.attrCount.every(c => c === 0) && Math.abs(P.max[0] - 55.1) < 1e-9 && P.max[2] === 255 && P.fp === 255 && P.max[1] === 80 && Math.abs(P.hp - 55.1) < 1e-9, 'progress less 10, health by Endurance: ' + J(P.max));
   F._hp = null; delete ctx.WgMenus;
+
+  // ---- a hit on the player practices the struck piece's skill, or Unarmored, armor or none (0x54d820).
+  const uses = []; const was = F.used; F.used = (k) => uses.push(k);
+  const hold = P.fight; P.fight = { armor: [{ id: 'helm', slot: 0, cond: 10, health: 10 }] }; P._defs = new Map([['helm', { skill: 21 }]]);
+  rolls = [0.75]; C.armorWear(S, P, 0); rolls = [0.1]; C.armorWear(S, P, 0); C.armorWear(S, B, 0);
+  t.ok(J(uses) === J([21, 17]) && P.fight.armor[0].cond === 10, 'helmet: Light Armor; bare cuirass: Unarmored; ' + J(uses));
+  P.fight = hold; F.used = was;
+
+  // ---- Athletics by the second: running, swimming, both; none standing, walking or levitating.
+  const by = []; const u0 = F.used; F.used = (k, a, n) => by.push([k, a, n]);
+  F.moved(0.5, { mode: 'walk', moving: true, run: true }); F.moved(0.25, { mode: 'swim', moving: true, run: true }); F.moved(1, { mode: 'swim', moving: true });
+  F.moved(1, { mode: 'walk', moving: true }); F.moved(1, { mode: 'walk', run: true }); F.moved(1, { mode: 'fly', moving: true, run: true });
+  t.ok(J(by) === J([[8, 0, 0.5], [8, 0, 0.25], [8, 1, 0.25], [8, 1, 1]]), 'by the second: ' + J(by));
+  F.used = u0;
 
   // ---- death.
   P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);
