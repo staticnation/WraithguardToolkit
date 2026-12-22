@@ -481,6 +481,7 @@ const WgMenus={
         if(e.ctrlKey){ this.drop(it.id, e.shiftKey? it.count : 1); }
         else if(it.equipped) this.unequip(it.id);
         else if(it.slot) this.equip(it.id);
+        else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.id);
         this.draw();
       };
       this.tip(c, ()=>this.itemTip(it.id, it.count, A).concat(it.equipped? [] : [], ['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : '')]));
@@ -889,6 +890,7 @@ const WgMenus={
   close(){
     this.open=false; this.hideTip();
     if(this._el) this._el.hidden=true;
+    if(typeof WgPlaySvc==='object' && WgPlaySvc.toolId) WgPlaySvc.hide();
   },
   toggle(){ if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
   draw(){

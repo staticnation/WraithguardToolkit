@@ -229,4 +229,24 @@ module.exports = async (t) => {
   const cost = V.spellPrice('fire');
   t.ok(V.buySpell('fire') === true && P.spells.has('fire') && P.items.get('gold_001') === 100 - cost && V.open && !d.querySelector('#wgSvc [data-spell="fire"]'), 'learned, and the window stays');
   T.close(true);
+
+  // ---- repair: the NPC's price in whole condition steps; a tool's roll over the fatigue term.
+  Object.assign(svc.gmst, { fRepairMult: 3, fRepairAmountMult: 3 });
+  svc.speaker = Object.assign({}, svc.speaker, { spells: [] });
+  svc.items = { blade: { tag: 'WEAP', name: 'Blade', value: 50, health: 400 }, hammer: { tag: 'REPA', name: 'Hammer', value: 5, uses: 2, quality: 0.5 } };
+  await T.talkTo({ key: 'r1', id: 'ra' }, {});
+  P.items = new w.Map([['blade', 1], ['hammer', 1], ['gold_001', 500]]); P._cond = new w.Map([['blade', 299]]); P._tools = new w.Map(); P.fight = null; P.fp = 200;
+  await V.show('Repair');
+  t.ok(J(V.damaged()) === J(['blade']), 'the damaged things: ' + J(V.damaged()));
+  t.ok(V.repairPrice('blade') === V.price(3 * 12, true), 'steps of max / value: ' + V.repairPrice('blade'));
+  const fix = V.repairPrice('blade');
+  t.ok(V.repairBy('blade') === true && V.condOf('blade').now === 400 && P.items.get('gold_001') === 500 - fix && !V.damaged().length, 'repaired in full');
+  T.close(true);
+  P._cond.set('blade', 100); P.pcSkills[1] = 50; P.attr[0] = 40; P.attr[7] = 40; P.skillUses = {};
+  t.ok(await V.openRepair('hammer') === true && d.body.querySelector(':scope > #wgSvc [data-fix="blade"]'), 'the tool\'s window stands over the menus');
+  const chance = (50 + 4 + 4) / V.pc().fp;
+  V.rand = () => (Math.ceil(chance) + 0.5) / 100;
+  t.ok(V.useTool('blade') === false && V.condOf('blade').now === 100 && P._tools.get('hammer') === 1, 'a failed attempt still takes a use');
+  V.rand = () => 0.205;
+  t.ok(V.useTool('blade') === true && V.condOf('blade').now === 100 + 30 && !P.items.has('hammer') && !V.open && P.skillUses[1] > 0, 'the roll sets what comes back, and the last use breaks the tool: ' + V.condOf('blade').now);
 };

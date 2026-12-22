@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Play mode: repair** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 8). An NPC repairs worn weapons and armor
+  at the game's price; a repair tool used from the inventory rolls Armorer (over the fatigue term, as the game does),
+  restores by the roll, spends a use and breaks on its last.
+
 - **Play mode: Athletics, Sneak and falls train** (`cs-ghidra/r54_play_skills.md`). Athletics by the second while
   running or swimming, Sneak for each window that passes unnoticed near someone, Acrobatics on a long fall's landing.
 - **Play mode: buying spells** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 7). Every spell of the NPC's that

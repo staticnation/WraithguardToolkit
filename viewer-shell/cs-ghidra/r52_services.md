@@ -82,7 +82,9 @@ Price: section 1 (paying) on `trunc(fSpellValueMult * spell's magicka cost)` [H]
 
 ## 8. Repair
 
-- By an NPC (`ui_showRepairService` 0x615170, `ui_onRepairService` 0x6156b4) [H]: `step = max(1, maxCondition / max(1, value))` (integer), `base = trunc(fRepairMult * ((maxCondition - condition) / step))`, then section 1 (paying), at least 1. Restores full condition.
+- By an NPC (`ui_showRepairService` 0x615170, `ui_onRepairService` 0x6155c0) [H, read 2026-12-22]: `step = max(1, maxCondition / max(1, value))`,
+  `base = trunc(fRepairMult * ((maxCondition - condition) / step))`, both divisions integer, then section 1 (paying). Restores
+  full condition, moves the gold to the NPC's barter gold, sets the item script's `OnPCRepair`, plays `repair`.
 - By the player with a tool (`game_attemptRepair` 0x60ecd0) [H]: `x = (Armorer + 0.1*Strength + 0.1*Luck) / fp`; success when `rand 0..99 < x`; restored = `max(1, trunc(fRepairAmountMult * tool quality * roll))`. The division by `fp` is what the code does (a tired player gets a higher number). Each attempt uses one tool charge. Practice amount on success: unread.
 
 ## 9. Spellmaking and enchanting prices [M; running sum read in assembly]

@@ -20,7 +20,7 @@ const WgPlaySvc={
   rand:Math.random,
 
   /** The services that have a window here. */
-  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells'},
+  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells', Repair:'repair'},
   has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
   /** The vanilla settings, for a load order whose answer lacks one. */
   DEFAULTS:{fFatigueBase:1.25, fFatigueMult:0.5, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
@@ -28,7 +28,7 @@ const WgPlaySvc={
     fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24, iTrainingMod:10,
     iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.04, fFatigueReturnBase:2.5,
     fFatigueReturnMult:0.02, fRestMagicMult:0.15, fTravelMult:4000,
-    fTravelTimeMult:16000, fMagesGuildTravel:10, fSpellValueMult:10},
+    fTravelTimeMult:16000, fMagesGuildTravel:10, fSpellValueMult:10, fRepairMult:3, fRepairAmountMult:3},
   gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
   word(id, dflt){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && String(v).trim()? String(v) : dflt; },
 
@@ -536,6 +536,95 @@ const WgPlaySvc={
     body.querySelectorAll('[data-spell]').forEach(a=>a.onclick=()=>this.buySpell(a.dataset.spell));
   },
 
+  /* ---- repair (r52_services.md 8) -------------------------------------------------------------- */
+
+  /** An item's condition now and at best. */
+  condOf(id){
+    const x=this.info(id)||{}, max=+x.health||0;
+    if(!max || typeof WgMenus!=='object') return {now:max, max};
+    return {now:Math.min(max, WgMenus.condition(WgTalk.player(), id, max)), max};
+  },
+  /** Sets it where Play keeps it: put away, and on the piece or weapon the fight has in use. */
+  setCondition(id, v){
+    const P=WgTalk.player(), f=P.fight||{};
+    (P._cond||(P._cond=new Map())).set(id, v);
+    for(const p of f.armor||[]) if(p.id===id) p.cond=v;
+    if(f.gear && f.gear.weapon===id) f.gear.cond=v;
+    P._gearSig=null;
+  },
+  /** The player's worn-down weapons and armor. */
+  damaged(){
+    const mine=(WgTalk.player()||{}).items||new Map();
+    return [...mine.keys()].filter(id=>{ const x=this.info(id); if(!x || (x.tag!=='WEAP' && x.tag!=='ARMO')) return false; const c=this.condOf(id); return c.now<c.max; });
+  },
+  /** The NPC's price for a full repair (`ui_onRepairService` 0x6155c0): whole steps of condition times fRepairMult. */
+  repairPrice(id){
+    const x=this.info(id)||{}, c=this.condOf(id), step=Math.max(1, Math.trunc(c.max/(+x.value||1)));
+    return this.price(Math.trunc(this.gm('fRepairMult')*Math.trunc((c.max-c.now)/step)), true);
+  },
+  repairBy(id){
+    const price=this.repairPrice(id);
+    if(!this.damaged().includes(id) || this.gold()<price) return false;
+    const m=this.merchant();
+    this.setCondition(id, this.condOf(id).max);
+    this.addGold(-price); m.gold+=price; m.stamp=this.hours();
+    const S=typeof WgScripts==='object'? WgScripts : null; if(S && S.sound) S.sound('repair', 1, null, 1);
+    this.draw();
+    return true;
+  },
+  /** A repair tool used from the inventory: the window over it, with no one to pay. */
+  async openRepair(tool){
+    if(this.open || this._busy) return false;
+    this._busy=true;
+    try{
+      this.who=null; this.data=await this.load(null);
+      if(!this.info(tool)) return false;
+      this.kind=this.KINDS.Repair; this.title='Repair'; this.toolId=tool; this.note=''; this.open=true;
+      this.draw();
+      return true;
+    }catch(e){ return false; }
+    finally{ this._busy=false; }
+  },
+  /** One attempt with the tool (`game_attemptRepair` 0x60ecd0): Armorer and a tenth of Strength and Luck, divided by the
+   *  fatigue term as the game does, against 0..99; the roll itself sets how much comes back. A use either way. */
+  useTool(id){
+    const P=WgTalk.player(), tool=this.toolId, x=this.info(tool);
+    if(!x || !P || !(P.items.get(tool)>0) || !this.damaged().includes(id)) return false;
+    const a=this.pc().attr, chance=((WgTalk.pcSkills(P)[1]||0)+0.1*(a[0]||0)+0.1*(a[7]||0))/this.pc().fp;
+    const roll=Math.floor(this.rand()*100), ok=roll<chance;
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    if(ok){
+      const c=this.condOf(id);
+      this.setCondition(id, Math.min(c.max, c.now+Math.max(1, Math.trunc(this.gm('fRepairAmountMult')*(+x.quality||0)*roll))));
+      this.useSkill(1, this.useValue(1, 0));
+    }
+    if(S && S.sound) S.sound(ok? 'repair' : 'repair fail', 1, null, 1);
+    const uses=P._tools||(P._tools=new Map()), left=(uses.has(tool)? uses.get(tool) : (+x.uses||+x.health||1))-1;
+    if(left>0) uses.set(tool, left);
+    else{
+      uses.delete(tool);
+      const n=(P.items.get(tool)|0)-1;
+      if(n>0) P.items.set(tool, n); else{ P.items.delete(tool); this.hide(); }
+    }
+    this.draw();
+    if(typeof WgMenus==='object' && WgMenus.open) WgMenus.draw();
+    return ok;
+  },
+  prepareRepair(){ this.toolId=null; this.note=''; },
+  drawRepair(body){
+    const tool=this.toolId, gold=this.gold(), P=WgTalk.player()||{};
+    if(tool){
+      const x=this.info(tool)||{}, left=P._tools && P._tools.has(tool)? P._tools.get(tool) : (+x.uses||+x.health||1);
+      body.appendChild(wgEl('div', {class:'sub'}, (x.name||tool)+' ('+left+')'));
+    }
+    body.appendChild(wgEl('div', {class:'list'}, this.damaged().map(id=>{
+      const c=this.condOf(id), price=tool? 0 : this.repairPrice(id);
+      return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-fix':id},
+        (this.info(id).name||id)+'  '+Math.floor(c.now)+'/'+c.max+(tool? '' : ' - '+price+' '+this.word('sGold', 'gold')));
+    })));
+    body.querySelectorAll('[data-fix]').forEach(a=>a.onclick=()=>tool? this.useTool(a.dataset.fix) : this.repairBy(a.dataset.fix));
+  },
+
   /* ---- the window ------------------------------------------------------------------------- */
 
   /** What the load order says of the speaker, the player's things and the settings. */
@@ -624,7 +713,11 @@ const WgPlaySvc={
     if(typeof document!=='object') return;
     this.styles();
     let el=this._el;
-    if(!el){ el=document.createElement('div'); el.id='wgSvc'; this._el=el; WgTalk.host().appendChild(el); }
+    if(!el){ el=document.createElement('div'); el.id='wgSvc'; this._el=el; }
+    // Over the menus when a tool opened it, else over the talk.
+    const tooled=this.title==='Repair' && !!this.toolId, host=tooled? document.body : WgTalk.host();
+    if(el.parentNode!==host) host.appendChild(el);
+    el.style.position=tooled? 'fixed' : ''; el.style.zIndex=tooled? '325' : '';
     el.hidden=!this.open;
     if(!this.open) return;
     WgTalk.paint(el);
