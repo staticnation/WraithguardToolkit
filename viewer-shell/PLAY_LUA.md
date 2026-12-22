@@ -76,7 +76,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 ## What is left, by what it would unlock
 
-1. Windows of their own for Journal, Book, Scroll and Alchemy in Play; the modes are ready for them.
+1. A window of its own for Alchemy in Play; the mode is ready for it (Book, Scroll and Journal have theirs).
 2. The player's factions in Play's dialogue.
 3. Spell damage and trainers through `I.Combat` and `I.SkillProgression`.
 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.

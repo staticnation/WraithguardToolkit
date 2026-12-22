@@ -139,7 +139,10 @@ const WgChargen={
     const M=this.M(), P=WgPlay, S=typeof WgScripts==='object'? WgScripts : null;
     if(!S || this._starting) return false;
     this._starting=true;
+    // The game's load screen: a Splash picture behind the bar from the start until the first cell is drawn, then the intro (r50 2.4).
+    const splash=typeof WgPlaySplash==='object'? WgPlaySplash : null;
     try{
+      if(splash) await splash.show();
       if(!await M.load()){ toast('A new game needs the load order\'s records, and none could be read', 'warn', 5000); return false; }
       if(S.on) S.setOn(false); else S.reset(false);
       try{ localStorage.removeItem('wgPlaySession'); }catch(_){}
@@ -149,6 +152,7 @@ const WgChargen={
       P.session={form, started:true, plan};
       if(typeof WgNav==='object') await WgNav.go('int:Imperial Prison Ship');
       await P.sceneReady();
+      if(splash) splash.hide();
       await P.intro();
       if(!P.on) return false;
       S.setOn(true); if(S._el) S._el.hidden=true;
@@ -171,7 +175,7 @@ const WgChargen={
       P.hud(); P.begin();
       S.start('Main');
       return true;
-    }finally{ this._starting=false; }
+    }finally{ this._starting=false; if(splash) splash.hide(); }
   },
   /** A script's chargen call (73_wg_scripts.js): a menu to open, or something turned on or off. */
   script(fn){

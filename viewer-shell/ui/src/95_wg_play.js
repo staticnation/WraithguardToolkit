@@ -14,7 +14,7 @@
    - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
      way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
    - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]) and art: the
-     crosshair mesh's texture, the compass arrow and the sneak icon in the game's thin border;
+     crosshair mesh's texture, the compass arrow, the sneak icon and the weapon and magic slots in the game's thin border;
    - the game's videos (96_wg_video.js): the two logos on entering, the intro on a new game when
      Morrowind.ini's [PreLoad] names a first cell, and the install's videos listed on the start form.
 
@@ -573,9 +573,10 @@ const WgPlay={
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
     document.title='Wraithguard - Play';
     const b=$('#btnPlay'); if(b) b.classList.add('on');
-    this._art.clear(); this._sneakAt=0; this._place='';
+    this._art.clear(); this._sneakAt=0; this._place=''; this._slotKey=null;
     this.styles(); this.readIni(); this.readReach();
     if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
+    if(typeof WgPlaySplash==='object') WgPlaySplash.forget();
     this.restoreSession();
     if(this.session && this.session.started && this.session.plan){ this.place(Object.assign({}, this.session.plan, {pos:null})); this.hud(); this.begin(); }
     else { await this.logos(); if(this.on) this.card(); }
@@ -591,15 +592,16 @@ const WgPlay={
     if(typeof WgPlayFight==='object') WgPlayFight.leave();
     if(typeof WgTalk==='object') WgTalk.close(true);
     if(typeof WgVideo==='object') WgVideo.stopAll();
+    if(typeof WgPlaySplash==='object') WgPlaySplash.hide();
     this.stop();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
   },
-  /** A Play session keeps its changes (globals, journal): written on leaving, read on entering. */
+  /** A Play session keeps its changes (globals, journal and its entries, the topics heard, the books read): written on leaving, read on entering. */
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
-    const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], day:st.day, month:st.month, year:st.year,
-      form:this.session? this.session.form : null};
+    const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year,
+      form:this.session? this.session.form : null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : []};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
   },
@@ -610,7 +612,10 @@ const WgPlay={
     const st=S.state;
     if(Array.isArray(snap.globals)) for(const [k, v] of snap.globals) st.globals.set(k, v);
     if(Array.isArray(snap.journal)) for(const [k, v] of snap.journal) st.journal.set(k, v);
+    if(Array.isArray(snap.entries)) st.entries=snap.entries.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
+    if(Array.isArray(snap.heard)) st.heard=snap.heard.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
     for(const k of ['day','month','year']) if(snap[k]!=null) st[k]=snap[k];
+    if(Array.isArray(snap.booksRead) && typeof WgPlayBooks==='object') for(const k of snap.booksRead) WgPlayBooks.read.add(String(k).toLowerCase());
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
     return snap;
   },
@@ -682,18 +687,24 @@ const WgPlay={
     this._doors.clear();
     this.session={form:Object.assign({}, form), started:true, plan};
     this.spawn(plan);
-    if(plan.target){
-      let spec=plan.target;
-      if(spec.startsWith('name:')) spec=this.resolveName(spec.slice(5))||spec;
-      if(typeof WgNav==='object') await WgNav.go(spec);
-      await this.sceneReady();
-    }
+    // Starting from a save is the game's load: a Splash picture behind the bar until the cell is drawn (r50 2.4).
+    const splash=form && form.carry && typeof WgPlaySplash==='object'? WgPlaySplash : null;
+    if(splash) await splash.show();
+    try{
+      if(plan.target){
+        let spec=plan.target;
+        if(spec.startsWith('name:')) spec=this.resolveName(spec.slice(5))||spec;
+        if(typeof WgNav==='object') await WgNav.go(spec);
+        await this.sceneReady();
+      }
+    }finally{ if(splash) splash.hide(); }
     // A new game: the intro after the first cell has loaded (r50 1.6), before the player stands in it. Starting from a save
     // is the game's load, which plays none.
     if(!(form && form.carry)) await this.intro();
     this.place(plan);
     this.carry(plan.carry);
     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
+    if(typeof WgPlayBooks==='object') WgPlayBooks.forget();   // a new game has read no books
     if(this._card) this._card.hidden=true;
     this.hud();
     this.begin();
@@ -1040,6 +1051,16 @@ const WgPlay={
 #wgPlayHud .sneak{left:8px;bottom:60px;width:36px;height:36px}
 #wgPlayHud .sneak[hidden]{display:none}
 #wgPlayHud .sneak img{position:absolute;left:2px;top:2px;width:32px;height:32px}
+#wgPlayHud .wslot,#wgPlayHud .mslot{bottom:14px;width:36px;height:36px}
+#wgPlayHud .wslot{left:77px}
+#wgPlayHud .mslot{left:117px}
+#wgPlayHud .wslot img,#wgPlayHud .mslot img{position:absolute;left:2px;top:2px;width:32px;height:32px}
+#wgPlayHud .sb{position:absolute;bottom:8px;width:36px;height:6px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .sb[hidden],#wgPlayHud .slotname[hidden]{display:none}
+#wgPlayHud .sb i{position:absolute;left:0;top:0;bottom:0}
+#wgPlayHud .wslot-bar{left:77px}
+#wgPlayHud .mslot-bar{left:117px}
+#wgPlayHud .slotname{position:absolute;left:77px;bottom:56px;white-space:nowrap}
 #wgPlayHud img[hidden]{display:none}
 #wgPlayLook{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:41;pointer-events:none;padding:4px 10px;background:rgba(0,0,0,.7);border:1px solid rgba(223,201,159,.6)}
 #wgPlayLook[hidden]{display:none}`;
@@ -1121,11 +1142,11 @@ const WgPlay={
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds, and does not stop for whoever stands in its way.',
-    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share, the journal menu and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, an interior\'s north marker does not turn the arrow, and the weapon and magic slots are not there yet.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, and an interior\'s north marker does not turn the arrow. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
     'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
@@ -1149,6 +1170,12 @@ const WgPlay={
         const f=this.frameEl(cls, title), img=document.createElement('img'); img.alt=''; img.hidden=true; f.appendChild(img); h.appendChild(f);
       }
       h.querySelector('.sneak').hidden=true;
+      // The weapon and magic slots: a 36 x 36 frame round a 32 x 32 icon, a 36 x 6 bar under it; the picked one's name over them.
+      for(const [cls, title] of [['wslot','Weapon'], ['mslot','Magic']]){
+        const f=this.frameEl(cls, title), img=document.createElement('img'); img.alt=''; img.hidden=true; f.appendChild(img); h.appendChild(f);
+        const b=document.createElement('div'); b.className='sb '+cls+'-bar'; b.hidden=true; b.appendChild(document.createElement('i')); h.appendChild(b);
+      }
+      const nm=document.createElement('div'); nm.className='slotname'; nm.hidden=true; h.appendChild(nm);
     }
     h.hidden=false;
     this.drawHud();
@@ -1167,6 +1194,63 @@ const WgPlay={
     this.drawCompass();
     this.drawPlace();
     const sn=h.querySelector('.sneak'); if(sn) sn.hidden=!this.sneakHidden();
+    this.drawSlots(A);
+  },
+
+  /* ---- the weapon and magic slots (r50_ui.md 2; the name's 4 seconds: r52_misc.md 11) ------------- */
+
+  /** What the two slots show: {weapon, magic}, each {id, name, icon, frac}, `frac` null for no bar. The weapon is the one in the
+   *  right hand at its condition, bare hands an empty slot (the hand-to-hand icon's path is not in the notes); the magic is the
+   *  readied spell, its first effect's icon (the plain magic icon without one), or the readied item at its charge. Condition and
+   *  charge are the inventory's own reads (95_wg_play_menus.js `condition`, `chargeLeft`), kept in one place. */
+  slots(A){
+    const M=typeof WgMenus==='object'? WgMenus : null, frac=(v, max)=>max>0? Math.max(0, Math.min(1, (+v||0)/max)) : null;
+    const out={weapon:{id:'', name:'', icon:'', frac:null}, magic:{kind:'', id:'', name:'', icon:'', frac:null}};
+    if(!A || !M || !M.item) return out;
+    const w=M.weaponInHand? M.weaponInHand(A) : '';
+    if(w){ const r=M.item(w), max=+r.health||0;
+      out.weapon={id:w, name:r.n||w, icon:r.icon? 'icons/'+r.icon : '', frac:max>0? frac(M.condition(A, w, max), max) : null}; }
+    else out.weapon.name=M.word? M.word('sSkillHandtohand', 'Hand to Hand') : 'Hand to Hand';
+    const R=A.readyMagic;
+    if(R && R.id && R.kind==='item'){
+      const r=M.item(R.id), en=r.ench && M.rec('ench', r.ench), max=en? +en.charge||0 : 0;
+      out.magic={kind:'item', id:R.id, name:r.n||R.id, icon:r.icon? 'icons/'+r.icon : '', frac:en && en.type!==0 && max>0? frac(M.chargeLeft(A, R.id, en), max) : null};
+    }else if(R && R.id){
+      const sp=M.rec('spells', R.id)||{}, e=(sp.fx||[])[0], fx=e && M.rec('effects', e[0]);
+      out.magic={kind:'spell', id:R.id, name:sp.n||R.id, icon:fx && fx.icon? 'icons/'+fx.icon : 'textures/menu_icon_magic_mini.tga', frac:null};
+    }
+    return out;
+  },
+  /** The slots on the HUD: icons as they arrive (the record's, else the install's default icon), the bars in
+   *  color_weapon_fill and color_magic_fill, and a newly picked weapon's or spell's name for 4 seconds. */
+  drawSlots(A){
+    const h=this._hud; if(!h) return;
+    const s=this.slots(A), col=this.colors();
+    for(const [cls, x, color] of [['wslot', s.weapon, col.weapon_fill], ['mslot', s.magic, col.magic_fill]]){
+      const f=h.querySelector('.'+cls), bar=h.querySelector('.'+cls+'-bar'); if(!f || !bar) continue;
+      const img=f.querySelector('img');
+      f.title=x.name||'';
+      if(img && img.dataset.src!==x.icon){
+        img.dataset.src=x.icon; img.hidden=true; img.removeAttribute('src');
+        const want=x.icon;
+        if(want && typeof Engine==='object' && Engine.bytes)
+          this.art(want).then(u=>u||this.art('icons/default icon.tga')).then(u=>{ if(u && img.dataset.src===want){ img.src=u; img.hidden=false; } });
+      }
+      bar.hidden=x.frac==null;
+      if(x.frac!=null){ bar.firstChild.style.width=(x.frac*100)+'%'; bar.firstChild.style.background=this.css(color); }
+    }
+    const key={w:s.weapon.id, m:s.magic.kind+':'+s.magic.id};
+    const was=this._slotKey; this._slotKey=key;
+    if(!was) return;   // the first look at the slots names nothing
+    if(key.w!==was.w) this.slotName(s.weapon.name);
+    else if(key.m!==was.m) this.slotName(s.magic.id? s.magic.name : '');
+  },
+  /** The picked weapon's or spell's name over the slots for 4 seconds (0x5f4cde, 0x5f51eb). */
+  slotName(n){
+    const el=this._hud && this._hud.querySelector('.slotname'); if(!el) return;
+    el.textContent=n||''; el.hidden=!n;
+    clearTimeout(this._slotT);
+    if(n) this._slotT=setTimeout(()=>{ el.hidden=true; }, 4000);
   },
   /* ---- messages and names (r52_misc.md 11) --------------------------------------------------- */
 

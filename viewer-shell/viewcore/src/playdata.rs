@@ -1,7 +1,8 @@
 //! Wraithguard: the records Play's menus and character creation read (items, spells, enchantments,
 //! magic effects, races, classes, birthsigns, factions, skills, heads and hair, the player's record,
 //! the leveled lists, the regions' sleep lists and the cells that forbid sleeping), read from the load order's plugins as one JSON answer (`ui/src/95_wg_play_menus.js`). The later
-//! plugin wins; a deleting one takes the record away. Keys are lower-cased ids.
+//! plugin wins; a deleting one takes the record away. Keys are lower-cased ids. A book's text is not in that answer: it
+//! is read by id when the book is opened (`book_text`).
 
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -179,6 +180,8 @@ fn parse(tag: Tag, body: &[u8]) -> Option<(String, Value)> {
                 o.insert("w".into(), json!(f32at(d, 0)));
                 o.insert("v".into(), json!(i32at(d, 4)));
                 o.insert("scroll".into(), json!(i32at(d, 8) != 0));
+                // The skill it teaches the first time it is read, -1 for none.
+                o.insert("skill".into(), json!(i32at(d, 12)));
                 o.insert("charge".into(), json!(i32at(d, 16)));
             }
             (b"APPA", b"AADT") => {
@@ -356,6 +359,106 @@ pub fn read(paths: &[PathBuf]) -> Value {
     tables(paths.iter().map(|p| std::fs::read(p).unwrap_or_default()))
 }
 
+/// A book's or a scroll's text (TEXT) as the game's simple HTML, the later plugin winning and a deleting one taking it
+/// away; `None` where no plugin has the book. `id` is matched with case ignored.
+pub fn book_text(plugins: impl IntoIterator<Item = Vec<u8>>, id: &str) -> Option<String> {
+    let mut out = None;
+    for p in plugins {
+        let mut it = Records::new(&p);
+        while let Some(r) = it.next_filtered(&|t| &t == b"BOOK") {
+            let (mut name, mut text, mut deleted) = (String::new(), String::new(), r.flags & 0x20 != 0);
+            for s in Subs::new(r.body) {
+                match &s.tag {
+                    b"NAME" => name = cstring(s.data),
+                    b"TEXT" => text = cstring(s.data),
+                    b"DELE" => deleted = true,
+                    _ => {}
+                }
+            }
+            if name.eq_ignore_ascii_case(id) {
+                out = (!deleted).then_some(text);
+            }
+        }
+    }
+    out
+}
+
+/// `book_text` of the plugins at `paths`, read one at a time.
+pub fn read_book_text(paths: &[PathBuf], id: &str) -> Option<String> {
+    book_text(paths.iter().map(|p| std::fs::read(p).unwrap_or_default()), id)
+}
+
+/// One definition of a journal entry (an INFO under a journal topic), as one plugin has it: what the game's chain order
+/// needs (`key`, `prev`, `deleted`, read in load order) and what the journal shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JournalInfo {
+    /// The plugin's place in the load order.
+    pub plugin: usize,
+    pub key: String,
+    /// PNAM: the entry it follows (empty: the top).
+    pub prev: String,
+    pub deleted: bool,
+    /// The journal index (INFO DATA's disposition field).
+    pub index: i32,
+    pub text: String,
+    /// QSTN: its text is the quest's name.
+    pub name: bool,
+    /// QSTF: the quest is finished; QSTR: it starts again.
+    pub finished: bool,
+    pub restart: bool,
+}
+
+/// Every definition of the entries of the journal topic `quest` (case ignored), in load order then file order. A topic
+/// that is no journal (DIAL DATA type 4) gives none. The order the game reads them in is the chain's
+/// (`editcore::dialogue::topic_order`, cs-ghidra/r14.md 1, 4).
+pub fn journal_infos(plugins: impl IntoIterator<Item = Vec<u8>>, quest: &str) -> Vec<JournalInfo> {
+    let mut out = Vec::new();
+    for (plugin, p) in plugins.into_iter().enumerate() {
+        let mut it = Records::new(&p);
+        let mut here = false;
+        while let Some(r) = it.next_filtered(&|t| &t == b"DIAL" || &t == b"INFO") {
+            if &r.tag == b"DIAL" {
+                let (mut name, mut kind) = (String::new(), 0u8);
+                for s in Subs::new(r.body) {
+                    match &s.tag {
+                        b"NAME" => name = cstring(s.data),
+                        b"DATA" => kind = s.data.first().copied().unwrap_or(0),
+                        _ => {}
+                    }
+                }
+                here = kind == 4 && name.eq_ignore_ascii_case(quest);
+                continue;
+            }
+            if !here {
+                continue;
+            }
+            let mut e = JournalInfo { plugin, key: String::new(), prev: String::new(), deleted: r.flags & 0x20 != 0, index: 0, text: String::new(), name: false, finished: false, restart: false };
+            for s in Subs::new(r.body) {
+                match &s.tag {
+                    b"INAM" => e.key = cstring(s.data),
+                    b"PNAM" => e.prev = cstring(s.data),
+                    b"DATA" => e.index = i32at(s.data, 4),
+                    b"NAME" => e.text = cstring(s.data),
+                    b"QSTN" => e.name = true,
+                    b"QSTF" => e.finished = true,
+                    b"QSTR" => e.restart = true,
+                    b"DELE" => e.deleted = true,
+                    _ => {}
+                }
+            }
+            if !e.key.is_empty() {
+                out.push(e);
+            }
+        }
+    }
+    out
+}
+
+/// `journal_infos` of the plugins at `paths`, read one at a time.
+pub fn read_journal_infos(paths: &[PathBuf], quest: &str) -> Vec<JournalInfo> {
+    journal_infos(paths.iter().map(|p| std::fs::read(p).unwrap_or_default()), quest)
+}
+
 #[cfg(test)]
 mod tests {
     fn rec(tag: &[u8; 4], subs: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
@@ -403,6 +506,62 @@ mod tests {
         assert_eq!((c["spec"].as_i64(), c["playable"].as_bool()), (Some(2), Some(true)));
         assert_eq!(t["player"]["player"]["items"], serde_json::json!([["common_shirt_01", 2]]));
         assert_eq!(t["player"].as_object().map(serde_json::Map::len), Some(1));
+    }
+
+    #[test]
+    fn books_send_their_flags_and_their_text_by_id() {
+        let mut bkdt = 2f32.to_le_bytes().to_vec();
+        bkdt.extend(words(&[40, 0, 9, 0]));
+        let first = [
+            rec(b"BOOK", &[(b"NAME", b"Bk_Lore\0".to_vec()), (b"BKDT", bkdt), (b"TEXT", b"<P>Old words\0".to_vec())]),
+            rec(b"BOOK", &[(b"NAME", b"bk_gone\0".to_vec()), (b"TEXT", b"x\0".to_vec())]),
+        ]
+        .concat();
+        let second = [
+            rec(b"BOOK", &[(b"NAME", b"bk_lore\0".to_vec()), (b"TEXT", b"<BR>New words\0".to_vec())]),
+            rec(b"BOOK", &[(b"NAME", b"BK_GONE\0".to_vec()), (b"DELE", words(&[0]))]),
+        ]
+        .concat();
+        let t = super::tables([first.clone(), second.clone()]);
+        let b = &t["items"]["bk_lore"];
+        assert!(b.get("skill").is_none(), "the later record has no BKDT: {b}");
+        let t = super::tables([first.clone()]);
+        let b = &t["items"]["bk_lore"];
+        assert_eq!((b["skill"].as_i64(), b["scroll"].as_bool(), b["v"].as_i64()), (Some(9), Some(false), Some(40)));
+        assert!(b.get("text").is_none(), "no text with the tables");
+        assert_eq!(super::book_text([first.clone(), second.clone()], "BK_LORE").as_deref(), Some("<BR>New words"));
+        assert_eq!(super::book_text([first.clone(), second.clone()], "bk_gone"), None);
+        assert_eq!(super::book_text([first], "bk_gone").as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn journal_entries_come_with_their_chain_fields_in_load_order() {
+        let dial = |name: &str, kind: u8| rec(b"DIAL", &[(b"NAME", format!("{name}\0").into_bytes()), (b"DATA", vec![kind])]);
+        let info = |key: &str, prev: &str, index: i32, text: &str, extra: &[&[u8; 4]]| {
+            let mut subs: Vec<(&[u8; 4], Vec<u8>)> = vec![(b"INAM", format!("{key}\0").into_bytes()), (b"PNAM", format!("{prev}\0").into_bytes()), (b"DATA", words(&[0, index, 0]))];
+            subs.push((b"NAME", text.as_bytes().to_vec()));
+            for t in extra {
+                subs.push((*t, vec![1]));
+            }
+            rec(b"INFO", &subs)
+        };
+        let first = [
+            dial("A_Quest", 4),
+            info("1", "", 0, "The Quest", &[b"QSTN"]),
+            info("2", "1", 10, "Begun.", &[]),
+            info("3", "2", 100, "Done.", &[b"QSTF"]),
+            dial("Other", 4),
+            info("9", "", 10, "Not this one.", &[]),
+            dial("a_quest", 0),
+            info("8", "", 10, "A topic of the same name is no journal.", &[]),
+        ]
+        .concat();
+        let second = [dial("a_quest", 4), info("4", "2", 10, "Begun again.", &[]), rec(b"INFO", &[(b"INAM", b"3\0".to_vec()), (b"DELE", words(&[0]))])].concat();
+        let got = super::journal_infos([first, second], "A_QUEST");
+        let keys: Vec<(usize, &str, &str, i32, bool)> = got.iter().map(|e| (e.plugin, e.key.as_str(), e.prev.as_str(), e.index, e.deleted)).collect();
+        assert_eq!(keys, vec![(0, "1", "", 0, false), (0, "2", "1", 10, false), (0, "3", "2", 100, false), (1, "4", "2", 10, false), (1, "3", "", 0, true)]);
+        assert!(got[0].name && !got[1].name && got[2].finished && !got[2].restart);
+        assert_eq!(got[1].text, "Begun.");
     }
 
     #[test]

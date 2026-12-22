@@ -255,6 +255,8 @@ const WgTalk={
     const text=String(line.text||'');
     const segs=(line.segments||[]).map(s=>s.macro? {t:this.macro(s.macro, s.t)} : s);
     if(text.trim() || segs.length) this.log.push({head, segs});
+    // A topic's answer goes to the journal's topic pages, with who said it (95_wg_play_books.js `heard`).
+    if(head && typeof WgPlayBooks==='object' && WgPlayBooks.heard) WgPlayBooks.heard(head, this.who && this.who.name, segs.length? segs.map(s=>s.t).join('') : text);
     for(const s of segs) if(s.topic) this.learn(s.topic);
     this.draw();
     const before=new Map((typeof WgScripts==='object' && WgScripts.state)? WgScripts.state.journal : []);

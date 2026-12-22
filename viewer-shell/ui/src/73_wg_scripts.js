@@ -33,7 +33,7 @@
    ===================================================================================== */
 const WgScripts={
   on:false, paused:false,
-  state:{day:16, month:7, year:427, globals:new Map(), journal:new Map(), pcBountySuspended:false},
+  state:{day:16, month:7, year:427, globals:new Map(), journal:new Map(), entries:[], heard:[], pcBountySuspended:false},
   inst:new Map(),        // ref key -> {key, id, script, locals, cell}
   globalRun:new Map(),   // lowercased script id -> {script, locals}: the start and started scripts
   parsed:new Map(),      // lowercased script id -> parsed script (or {error})
@@ -1040,6 +1040,8 @@ const WgScripts={
       case 'setjournalindex': case 'journal': {
         const k=String(a[0]).toLowerCase(), v=this.num(a[1])|0;
         if(fn==='setjournalindex' || v>(this.state.journal.get(k)||0)) this.state.journal.set(k, v);
+        // `Journal` also writes the index's entry in Play's journal (95_wg_play_books.js; SetJournalIndex writes none).
+        if(fn==='journal' && typeof WgPlayBooks==='object' && WgPlayBooks.entry) WgPlayBooks.entry(k, v);
         did((fn==='journal'? 'Journal ' : 'SetJournalIndex ')+a[0]+' '+v); this.drawState(); return;
       }
       case 'messagebox': {
@@ -3470,7 +3472,7 @@ const WgScripts={
     if(rebuild) App._scene=null;
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
-    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
+    this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();

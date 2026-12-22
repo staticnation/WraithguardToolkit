@@ -149,6 +149,31 @@ pub(super) fn video_close(id: u32) -> Result<(), String> {
     Ok(())
 }
 
+/* ---- the load screens' pictures (cs-ghidra/r50_play_research.md 2.1) ------------------------
+
+   `LoadScreenManager::initLoadScreens` lists `Data Files\Splash\*.tga` with FindFirstFile: the loose
+   files in that folder only, no archive and no folder under it. Over the data folders a later
+   folder's file wins by name, as the overlay reads it. The page picks one at random (95_wg_play_splash.js). */
+
+/// The loose `.tga` names directly in `Splash`, sorted (an empty folder: none).
+fn splash_names(v: &Vfs) -> Vec<String> {
+    let mut names: Vec<String> = v
+        .list("splash/", &[".tga"])
+        .into_iter()
+        .filter(|p| p.get(7..).is_some_and(|n| !n.is_empty() && !n.contains('/')) && v.resolve_disk(p).is_some())
+        .map(|p| p.get(7..).unwrap_or_default().to_string())
+        .collect();
+    names.sort_by_key(|n| n.to_ascii_lowercase());
+    names
+}
+
+/// The install's load screen pictures: `{splash: [name...]}`, each under `Splash`.
+#[tauri::command(async)]
+pub(super) fn splash_list(state: State) -> Result<String, String> {
+    let v = vfs_of(&state)?;
+    Ok(serde_json::json!({"splash": splash_names(&v)}).to_string())
+}
+
 #[cfg(test)]
 mod video_tests {
     use super::*;
@@ -259,6 +284,25 @@ mod video_tests {
         assert!(v["morrowindLogo"].is_null());
         assert_eq!(v["preload"], true);
         assert_eq!(video_ini("[PreLoad]\nCell 0=\n[Other]\nCell0=x\n")["preload"], false);
+    }
+
+    #[test]
+    fn the_splash_pictures_are_the_loose_tgas_in_splash() {
+        let base = std::env::temp_dir().join(format!("wg_splash_{}", std::process::id()));
+        let (low, high) = (base.join("low"), base.join("high"));
+        for (dir, files) in [(&low, &["Splash/a.tga", "Splash/B.TGA", "Splash/sub/c.tga", "Splash/d.dds"][..]), (&high, &["splash/b.tga", "Splash/e.tga", "Textures/f.tga"][..])] {
+            for f in files {
+                let p = dir.join(f);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(p, b"x").unwrap();
+            }
+        }
+        let v = Vfs::with_roots(&[("high".into(), high.clone()), ("low".into(), low.clone())]);
+        let names = splash_names(&v);
+        let _ = std::fs::remove_dir_all(&base);
+        // `b` once, as the later folder spells it; nothing under a folder in Splash, no other kind of file.
+        assert_eq!(names, ["a.tga", "b.tga", "e.tga"]);
+        assert!(splash_names(&Vfs::with_roots(&[])).is_empty(), "an empty folder: none");
     }
 
     /// With `WG_BINK_SAMPLE=<a .bik>`: the whole file through the command's batches.

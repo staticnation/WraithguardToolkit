@@ -51,6 +51,14 @@ pub const ALL_WEATHERS: [&str; 10] =
 // names used across this file still resolve.
 pub(crate) use crate::ini::{lookup, num, section};
 
+/// Patch 0044: an ini switch - `1` or `true` is on, anything else (or none) off.
+fn flag(sec: &[(String, &str)], key: &str) -> bool {
+    lookup(sec, key).is_some_and(|v| {
+        let v = v.trim();
+        v.eq_ignore_ascii_case("true") || v.parse::<f64>().is_ok_and(|n| n != 0.0)
+    })
+}
+
 /// "255,189,157" → [1.0, 0.741, 0.616]; None when the value is not three numbers.
 fn colour(v: &str) -> Option<[f32; 3]> {
     let parts: Vec<f32> = v.split(',').filter_map(|p| p.trim().parse::<f32>().ok()).collect();
@@ -190,6 +198,9 @@ pub fn ini_json_with(text: &str, weathers: &[&str]) -> String {
         }
         out.push_str(&format!("\"{k}\":{}", num(&w, ini, *d)));
     }
+    /* Wraithguard (carried patch 0044): `Timescale Clouds`, whether the clouds scroll by the game hours
+       passed instead of real time (Morrowind.exe `updateClouds` 0x43ec20; `cs-ghidra/r52_sky.md` 7). */
+    out.push_str(&format!(",\"timescaleClouds\":{}", flag(&w, "Timescale Clouds")));
     out.push_str("},\"weathers\":{");
     let mut first = true;
     for name in weathers {
@@ -218,6 +229,8 @@ pub fn ini_json_with(text: &str, weathers: &[&str]) -> String {
         escape_into(lookup(&sec, "Cloud Texture").unwrap_or(""), &mut out);
         out.push('"');
         out.push_str(&format!(",\"cloudSpeed\":{}", num(&sec, "Cloud Speed", 1.0)));
+        // Patch 0044: how far into a change the incoming clouds are fully in (r52_sky.md 7).
+        out.push_str(&format!(",\"cloudsMaxPercent\":{}", num(&sec, "Clouds Maximum Percent", 1.0)));
         out.push_str(&format!(",\"glareView\":{}", num(&sec, "Glare View", 1.0)));
         out.push('}');
     }

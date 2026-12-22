@@ -252,6 +252,25 @@ impl Editor {
         c
     }
 
+    /// What a cell's name argument names (`check::CellNamed`): a cell of the plugins or the patch (any case), else a
+    /// region, else neither; nothing is said without a load order.
+    fn cell_named<'a>(&self, compiler: &'a ScriptCompiler) -> impl Fn(&str) -> Option<crate::mwscript::check::CellName> + 'a {
+        use crate::mwscript::check::CellName;
+        let known = !self.session.plugin_paths().is_empty();
+        move |name: &str| {
+            let name = crate::mwscript::records::to_bytes(name);
+            known.then(|| {
+                if compiler.index.find_type(&name, b"CELL").is_some() {
+                    CellName::Cell
+                } else if compiler.index.find_type(&name, b"REGN").is_some() {
+                    CellName::Region
+                } else {
+                    CellName::Neither
+                }
+            })
+        }
+    }
+
     /// The Script Edit window: `{id, text, findings, listing, compiled, compile}` - the
     /// source (`text`, as typed, else the record's), its checks, the record's compiled
     /// listing, whether the record carries bytecode, and the source compiled now.
@@ -296,7 +315,8 @@ impl Editor {
             let low = found.key.to_lowercase();
             self.queue.new_record("StartScript", &found.key).is_some() || !self.session.id_holders("SSCR", &low).is_empty()
         };
-        let mut findings: Vec<Value> = crate::mwscript::check::check_script_start(&source, &found.key, &self.script_globals(), &others, &kinds, &placed, &has_script, &is_start)
+        let cells = self.cell_named(&compiler);
+        let mut findings: Vec<Value> = crate::mwscript::check::check_script_cells(&source, &found.key, &self.script_globals(), &others, &kinds, &placed, &has_script, &is_start, &cells)
             .into_iter()
             .map(|(line, level, message)| json!({"line": line, "level": level, "message": message}))
             .collect();
@@ -338,7 +358,8 @@ impl Editor {
         let locals = (!speaker.is_empty()).then(|| compiler.script_locals(speaker)).flatten();
         let locals: [Vec<String>; 3] = locals.map_or_else(Default::default, |l| l.map(|names| names.iter().map(|n| crate::mwscript::records::from_bytes(n)).collect()));
         let kinds = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| r.rtype);
-        let bugs = crate::mwscript::check::result_game_bugs(text, &locals, &self.script_globals(), &kinds);
+        let cells = self.cell_named(&compiler);
+        let bugs = crate::mwscript::check::result_game_bugs(text, &locals, &self.script_globals(), &kinds, &cells);
         messages.extend(bugs.into_iter().map(|(line, level, message)| json!({"line": line, "level": level, "message": message})));
         messages.sort_by_key(|m| m["line"].as_u64().unwrap_or(0));
         if stored && let Some(lf) = bare_lf_finding(text) {

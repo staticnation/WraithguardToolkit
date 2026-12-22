@@ -731,7 +731,7 @@ Object.assign(Renderer.prototype,{
     const res=this.shadowRes();
     /* Which way the light travels: MGE takes -sunPos by day and sunVec by night, both of
        which this renderer has already resolved into `_sunNow` - the direction *towards*
-       the sun, mirrored above the horizon after dark (25_sky.js `sunLight`). */
+       the game's light, which stays 100 up all night (25_sky.js `sunLightDir`). */
     const s=this._sunNow;
     if(!s) return false;
     const lightVec=[-s[0], -s[1], -s[2]];

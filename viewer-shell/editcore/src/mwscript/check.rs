@@ -805,7 +805,7 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
 /// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
 /// left to right). `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (r15.md 1a, 1b):
 /// the first is covered by the other-script-local warning below, the second by `cs_remote_var`. A region name given
-/// to `PositionCell` needs the cell and region lists, which a script alone does not say. The actor-only
+/// to `PositionCell` is `cs_cell_name`, which is told the cell and region lists. The actor-only
 /// functions on a reference, `ref.var` without a script and a function after `Choice` are `cs_actor_only`,
 /// `cs_remote_var` and `cs_choice`.
 fn advice(code: &str, first: &str, own: &str, local: &HashMap<String, usize>, globals: &HashSet<String>, others: &OtherLocals) -> Vec<String> {
@@ -889,8 +889,9 @@ fn line_count(text: &str) -> usize {
 /// The unpatched game's script bugs (`game_bugs`) in a dialogue response's result: `locals` the speaker's script's
 /// shorts, longs and floats in declaration order (a result reads and sets them by bare name, so their numbers count),
 /// `globals` the load order's. The game compiles a result when the line is said, the same as a script, and runs it the
-/// same way (cs-ghidra/r37.md 2), so the same bugs bite. Lines are the result's own.
-pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String], kinds: KindOf) -> Vec<Finding> {
+/// same way (cs-ghidra/r37.md 2), so the same bugs bite; a cell's name that no cell has too (`cs_cell_name`, `cells`). Lines
+/// are the result's own.
+pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String], kinds: KindOf, cells: CellNamed<'_>) -> Vec<Finding> {
     let mut place: HashMap<String, usize> = HashMap::new();
     for names in locals {
         for (i, n) in names.iter().enumerate() {
@@ -909,6 +910,9 @@ pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String
         let name = ref_word_re().captures(code).or_else(|| word_re().captures(code)).map(|c| c[1].to_lowercase()).unwrap_or_default();
         for (severity, message) in game_bugs(code, first, &name, &place, &known, kinds) {
             found.push((i + 1, severity, message));
+        }
+        for message in cs_cell_name(code, &name, cells) {
+            found.push((i + 1, "warning", message));
         }
     }
     found
@@ -1037,6 +1041,45 @@ fn cs_placed(code: &str, scope: Scope<'_>, placed: PlacedIn<'_>, kinds: KindOf) 
         .collect()
 }
 
+/// What a name names in the load order where a function wants a cell's name (`CellNamed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CellName {
+    /// A cell has that name (any case), whatever else does.
+    Cell,
+    /// No cell has it; a region does.
+    Region,
+    /// Neither a cell nor a region has it.
+    Neither,
+}
+
+/// What a cell's name argument names: `None` when the caller cannot tell (no load order). Only `Region` and `Neither`
+/// are warned of.
+pub type CellNamed<'a> = &'a dyn Fn(&str) -> Option<CellName>;
+
+/// The functions with a cell's name and its place among their arguments: `data.rs`'s `cellid` arguments that are not
+/// `cellstring` (GetPCCell and ShowMap take part of a name), less the console's CenterOnCell (COC).
+const CELL_ARGUMENTS: [(&str, usize); 4] = [("positioncell", 4), ("placeitemcell", 1), ("aiescortcell", 1), ("aifollowcell", 1)];
+
+/// A cell's name that no cell has (`cells`). `PositionCell`: the Construction Set compiles it, and the game looks for a
+/// cell of exactly that name (any case) and does nothing when there is none (r15.md 1c, r1_compiler.md g14); a region's
+/// name works only when a cell has it too. `PlaceItemCell`, `AIEscortCell`, `AIFollowCell`: the Construction Set wants
+/// the cell ("Cell %s was not found", r1_compiler.md g33, g56). A warning: the compiled bytes are the compiler's.
+fn cs_cell_name(code: &str, name: &str, cells: CellNamed<'_>) -> Vec<String> {
+    let Some(&(_, at)) = CELL_ARGUMENTS.iter().find(|(f, _)| *f == name) else { return Vec::new() };
+    let args = args_after(code, name);
+    let Some(cell) = args.get(at).map(|a| a.trim_matches('"')).filter(|c| !c.is_empty()) else { return Vec::new() };
+    let what = match cells(cell) {
+        Some(CellName::Region) => format!("no cell is named {cell}, it is a region's name"),
+        Some(CellName::Neither) => format!("no cell is named {cell}"),
+        _ => return Vec::new(),
+    };
+    if name == "positioncell" {
+        vec![format!("{what}: the game ignores this line (it looks for a cell of exactly that name)")]
+    } else {
+        vec![format!("{what}: the Construction Set refuses this (\"Cell {cell} was not found\")")]
+    }
+}
+
 /// `check_script_full`, also knowing whether an id has a reference placed (`placed`).
 pub fn check_script_placed(text: &str, script_id: &str, globals: &[String], others: &OtherLocals, kinds: KindOf, placed: PlacedIn<'_>) -> Vec<Finding> {
     check_script_refs(text, script_id, globals, others, kinds, placed, &|_| None)
@@ -1076,6 +1119,22 @@ pub fn check_script_start(
     placed: PlacedIn<'_>,
     has_script: HasScript<'_>,
     is_start: &dyn Fn() -> bool,
+) -> Vec<Finding> {
+    check_script_cells(text, script_id, globals, others, kinds, placed, has_script, is_start, &|_| None)
+}
+
+/// `check_script_start`, also knowing what a cell's name argument names (`cells`).
+#[allow(clippy::too_many_arguments)]
+pub fn check_script_cells(
+    text: &str,
+    script_id: &str,
+    globals: &[String],
+    others: &OtherLocals,
+    kinds: KindOf,
+    placed: PlacedIn<'_>,
+    has_script: HasScript<'_>,
+    is_start: &dyn Fn() -> bool,
+    cells: CellNamed<'_>,
 ) -> Vec<Finding> {
     static NAMEWORD: OnceLock<Regex> = OnceLock::new();
     static WHILE_WORD: OnceLock<Regex> = OnceLock::new();
@@ -1328,7 +1387,7 @@ pub fn check_script_start(
             found.push((n, "warning", message));
         }
         let scope = Scope { local: &local, globals: &known_globals, others, own: &own };
-        for message in cs_slots(code, &name, scope).into_iter().chain(cs_levlist(code, &name, kinds)) {
+        for message in cs_slots(code, &name, scope).into_iter().chain(cs_levlist(code, &name, kinds)).chain(cs_cell_name(code, &name, cells)) {
             found.push((n, "warning", message));
         }
     }
@@ -1602,6 +1661,45 @@ mod tests {
             check_script_placed(&text, "my_script", &[], &OtherLocals::new(), &kind, &placed).into_iter().filter(|f| f.2.contains("placed in the world")).count()
         };
         assert_eq!(scripted_id("set lonely_npc.state to 1"), 0, "a script id is not an object");
+    }
+
+    /// What a cell's name names: Balmora a cell, the West Gash a region, Ebonheart both, anything else neither.
+    fn cell_named(name: &str) -> Option<CellName> {
+        Some(match name.to_lowercase().as_str() {
+            "balmora" | "ebonheart" => CellName::Cell,
+            "west gash" => CellName::Region,
+            _ => CellName::Neither,
+        })
+    }
+
+    #[test]
+    fn a_cell_name_no_cell_has() {
+        let w = |src: &str| -> Vec<String> {
+            let text = format!("begin my_script\nshort a\n{src}\nend");
+            check_script_cells(&text, "my_script", &[], &OtherLocals::new(), &|_| None, &|_| None, &|_| None, &|| false, &cell_named)
+                .into_iter()
+                .filter(|f| f.2.contains("no cell is named"))
+                .map(|f| f.2)
+                .collect()
+        };
+        let ignored = |what: &str| format!("{what}: the game ignores this line (it looks for a cell of exactly that name)");
+        assert!(w("player->PositionCell 0 0 0 0 \"BALMORA\"").is_empty(), "a cell's name in another case");
+        assert_eq!(w("player->PositionCell, 10, 20, 30, 0, \"West Gash\""), vec![ignored("no cell is named West Gash, it is a region's name")]);
+        assert_eq!(w("PositionCell 0 0 0 0 Nowhere"), vec![ignored("no cell is named Nowhere")]);
+        assert!(w("PositionCell 0 0 0 0 \"Ebonheart\"").is_empty(), "a cell's name and a region's: the cell");
+        assert_eq!(
+            w("PlaceItemCell gold_001 \"West Gash\" 0 0 0 0"),
+            vec!["no cell is named West Gash, it is a region's name: the Construction Set refuses this (\"Cell West Gash was not found\")".to_string()]
+        );
+        assert_eq!(w("fargoth->AIEscortCell player Nowhere 0 0 0 0").len(), 1);
+        assert_eq!(w("AIFollowCell, player, \"West Gash\", 0, 0, 0, 0").len(), 1);
+        assert!(w("if ( GetPCCell \"West Gash\" )\nendif\nShowMap \"West Gash\"\nCOC \"West Gash\"").is_empty(), "part of a name, and the console's");
+        // No load order: nothing.
+        let unknown = check_script("begin my_script\nPositionCell 0 0 0 0 \"West Gash\"\nend", "my_script", &[]);
+        assert!(unknown.iter().all(|f| !f.2.contains("no cell is named")), "{unknown:?}");
+        // A dialogue result: the same warning, on the result's own line.
+        let result = result_game_bugs("Goodbye\r\nplayer->PositionCell 0 0 0 0 \"West Gash\"", &[Vec::new(), Vec::new(), Vec::new()], &[], &|_| None, &cell_named);
+        assert_eq!(result, vec![(2, "warning", ignored("no cell is named West Gash, it is a region's name"))]);
     }
 
     /// Whether the base record has a script: `chest_a` has none, `chest_b` has one, `npc_a` has none.
@@ -1983,8 +2081,8 @@ mod tests {
         let floats: Vec<String> = (1..=66).map(|i| format!("f{i}")).collect();
         let locals = [Vec::new(), Vec::new(), floats];
         let none = |_: &str| None;
-        let got = result_game_bugs("Goodbye\r\nset f65 to gvar + 1\r\nset f3 to Random 512", &locals, &["gvar".to_string()], &none);
+        let got = result_game_bugs("Goodbye\r\nset f65 to gvar + 1\r\nset f3 to Random 512", &locals, &["gvar".to_string()], &none, &|_| None);
         assert_eq!(got.iter().map(|f| (f.0, f.1)).collect::<Vec<_>>(), vec![(2, "info"), (3, "warning")], "{got:?}");
-        assert!(result_game_bugs("set f65 to gvar", &[Vec::new(), Vec::new(), Vec::new()], &["gvar".to_string()], &none).is_empty(), "no speaker's script: f65 is no local, nothing");
+        assert!(result_game_bugs("set f65 to gvar", &[Vec::new(), Vec::new(), Vec::new()], &["gvar".to_string()], &none, &|_| None).is_empty(), "no speaker's script: f65 is no local, nothing");
     }
 }

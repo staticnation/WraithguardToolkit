@@ -410,7 +410,9 @@ const WgMenus={
     return WgLook.bar(b, cap, 'magic', t, {class:'wg-wbar w', 'data-el':el, title:this.word('sEncumbrance', 'Encumbrance')+' '+t});
   },
   /** The inventory's caption is the readied weapon's name, as the game's. */
-  readied(A){ const id=[...((A && A.equipped)||[])].find(k=>this.slotOf(this.item(k))==='weapon'); return id? this.itemName(id) : this.word('sSkillHandtohand', 'Hand to Hand'); },
+  /** The weapon in hand: its id, or '' for bare hands (the HUD's slot reads it too). */
+  weaponInHand(A){ return [...((A && A.equipped)||[])].find(k=>this.slotOf(this.item(k))==='weapon')||''; },
+  readied(A){ const id=this.weaponInHand(A); return id? this.itemName(id) : this.word('sSkillHandtohand', 'Hand to Hand'); },
   inventory(style){
     const A=this.player(), W=(k, d)=>this.word(k, d);
     const win=this.win('MenuInventory', this.readied(A), style, {fill:true});
@@ -434,6 +436,7 @@ const WgMenus={
         else if(it.equipped) this.unequip(it.id);
         else if(it.slot) this.equip(it.id);
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.id);
+        else if(it.r.t==='BOOK' && typeof WgPlayBooks==='object') WgPlayBooks.use(it.id);
         this.draw();
       };
       return c;
@@ -676,7 +679,9 @@ const WgMenus={
     const k=this.kindAt(o);
     if(!k || k==='actor') return false;
     if(typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)){ this.say('Locked'); return true; }
-    if(k==='item') this.take(o); else this.container(o);
+    // A book opens to be read, with Take (95_wg_play_books.js).
+    if(k==='item'){ if(!(typeof WgPlayBooks==='object' && WgPlayBooks.activate(o))) this.take(o); }
+    else this.container(o);
     return true;
   },
   /** A script's `Activate` on the object the player last activated. */
@@ -1055,5 +1060,5 @@ const WgMenus={
     while(this._notes.length) this._notes.shift().remove();
   },
   /** Another install or load order: the records are read again. */
-  forget(){ this.D=null; this._states=null; this._compass=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); },
+  forget(){ this.D=null; this._states=null; this._compass=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); if(typeof WgPlayBooks==='object') WgPlayBooks.reread(); },
 };

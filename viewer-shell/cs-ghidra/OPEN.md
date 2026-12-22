@@ -14,7 +14,7 @@ the reference speed, the weapon rate and speed scale (on the legs), head easing 
 tick (already per frame), SkipAnim (pool actors), Calm, Frenzy, Demoralize, Rally, Turn Undead, Remove Curse, the jump's
 fatigue (Play; Acrobatics uses not counted), Slow Fall, the moons' phases and fades, DaysPassed, Storm Threshold and
 Transition Delta defaults, the wind's walk, the thunder flash, the blizzard, the leveled list drops and the dropped
-mesh's model. Not yet: the weather loop sound weighting (computed, not played), snow, Cloud Speed, the Count column,
+mesh's model, the sun's light direction, the weather loops' volumes. Not yet: snow, the Count column,
 the text tables, Soultrap and Sun Damage. Rows below keep their questions; this list says what the code now follows.
 
 ## Combat and AI
@@ -114,7 +114,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | r43_sky; TODO Sky | Storm Threshold and Transition Delta code defaults; DaysPassed at a new game | H | r52_sky 2, 6 (H) | 25_sky.js:456, 523, 575 | M |
 | r43_sky 4; TODO | Rain wind jitter; what the thunder flash lights; loop sound weighting | H | r52_sky 3-5 (H) | 25_sky.js, 43_wg_rain.js | M |
 | r43_sky; TODO; r47_mwse_ida 6 | Snow 0x4502a0, Blizzard 0x451380 updates; Cloud Speed arithmetic | H | r52_sky 7-9 (H) | 44_wg_precip.js, 25_sky.js | M |
-| r23 3; r39_backlog U2; r20 | Sun light direction (x,75,-100) | H | r52_misc 13 (H, R53; app TODO) | 25_sky.js `sunDir` | M |
+| r23 3; r39_backlog U2; r20 | Sun light direction (x,75,-100) | H | r52_misc 13 (H, R53; applied 5.0.10) | 25_sky.js `sunLightDir` | M |
 | r20 rank 4-6; r23 | Sun Disc Sunset Color blend; fog depth to distance; water plane colour | L/M | r23 (fog, water partly); sun disc r58_open 20 (H) | 25_sky.js, 26_water.js | L |
 | r27 3 | Glare angle: camera heading vs view direction; occlusion ray and land | H | r58_open 20, 23 (H: the camera's full view direction; land and objects hide it) | 25_sky.js glare | L |
 

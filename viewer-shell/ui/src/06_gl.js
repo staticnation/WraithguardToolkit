@@ -2099,7 +2099,7 @@ uniform float uStarRot;
 uniform sampler2D uMoon0, uMoon1;
 uniform vec3 uMoonDir0, uMoonDir1, uMoonK0, uMoonK1;
 uniform sampler2D uCloud2;
-uniform float uCloudMix;
+uniform float uCloudMix, uCloudDrift2;
 /* (u, v, inside) of the eye's ray on a moon's square, inside 0 off it. */
 vec3 moonUV(vec3 d, vec3 md, float r){
   float c=dot(d,md);
@@ -2151,9 +2151,10 @@ ${MGE_SKY_DITHER_GLSL}
        flat over it five times across - u = 2.5 + x/400, v = -1.5 - y/400. The rim stands
        5.7 degrees above the horizon; below that the game shows its edge. The point the eye's
        ray meets the dome is looked up by elevation from the rings the mesh is built of, and
-       the clouds scroll along the dome's v, which is world north, at OpenMW's rate
-       (SkyManager::update: timer += dt * Cloud Speed * 0.003). So the clouds are the size
-       the game draws them and cross the sky in the time it takes them there. */
+       the clouds scroll along the dome's v, which is world north, each layer by its own V
+       (25_sky.js cloudStep, Morrowind.exe updateClouds; r52_sky.md 7). So the clouds are the
+       size the game draws them and cross the sky in the time it takes them there. In a change
+       the incoming layer is drawn over the current one, each at its own opacity. */
     float el=asin(clamp(d.z,0.0,1.0));
     float r;
     if(el>0.8098)      r=mix(275.0,   0.0, (el-0.8098)/(1.5708-0.8098));
@@ -2162,11 +2163,14 @@ ${MGE_SKY_DITHER_GLSL}
     else if(el>0.0997) r=mix(1000.0,688.0, (el-0.0997)/(0.2827-0.0997));
     else               r=1000.0+ (0.0997-el)*3100.0;
     vec2 xy=normalize(d.xy+vec2(1e-6,0.0))*r;
-    vec2 uv=vec2(2.5 + xy.x/400.0, -1.5 - xy.y/400.0 + uCloudDrift);
-    vec4 cl=texture(uCloud,uv);
-    if(uCloudMix>0.0) cl=mix(cl, texture(uCloud2,uv), uCloudMix);
+    vec2 uv=vec2(2.5 + xy.x/400.0, -1.5 - xy.y/400.0);
+    vec4 cl=texture(uCloud,uv+vec2(0.0,uCloudDrift));
     float fade=smoothstep(0.0,0.10,d.z);
-    c=mix(c, cl.rgb*uFogColFar, cl.a*fade);
+    c=mix(c, cl.rgb*uFogColFar, cl.a*(1.0-uCloudMix)*fade);
+    if(uCloudMix>0.0){
+      vec4 c2=texture(uCloud2,uv+vec2(0.0,uCloudDrift2));
+      c=mix(c, c2.rgb*uFogColFar, c2.a*uCloudMix*fade);
+    }
   }
   /* The sun: a disc about a degree and a half across in the disc's colour, and the
      glare the game draws round it, both gone with uSunVis at night. */
@@ -9558,30 +9562,32 @@ class Renderer{
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,cloud||this.white);
       gl.uniform1i(sk.u.uCloud,4);
       gl.uniform1i(sk.u.uHasCloud,cloud?1:0);
-      /* Wraithguard: the incoming weather's clouds on a second layer, faded in by the blend
-         (StartWeatherTransition 0x441a10 loads them there; r43 1). */
+      /* Wraithguard: the incoming weather's clouds on a second layer, faded in by its own opacity
+         (StartWeatherTransition 0x441a10 loads them there; r43 1; the opacity r52_sky.md 7). */
       { const c2=(cloud && now.cloudNext && now.cloudBlend>0)? Sky.cloudTex(now.cloudNext) : null;
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D,c2||this.white);
         this._u1i(sk,'uCloud2',13);
         if(sk.u.uCloudMix) gl.uniform1f(sk.u.uCloudMix, c2? now.cloudBlend : 0);
         gl.activeTexture(gl.TEXTURE4); }
-      /* Round 17x: the clouds' scroll, OpenMW's `mCloudAnimationTimer += duration *
-         mCloudSpeed * 0.003` with the weather's Cloud Speed (1.25 for Clear in the game's
-         ini), accumulated frame by frame so nothing jumps when a clock wraps. */
+      /* The clouds' scroll: two timers, one a layer, each at its own weather's Cloud Speed by the
+         game's rule (25_sky.js cloudStep, Morrowind.exe updateClouds 0x43ec20; r52_sky.md 7), on the
+         pausable clock so a paused sky does not jump. When a change ends, the incoming layer's timer
+         becomes the current one's. */
       {
         const t=this.clock();   // 18fh: held with the rest, so a paused sky does not jump
         const dt=this._cloudLast==null? 0 : Math.min(0.5, Math.max(0, t-this._cloudLast));
         this._cloudLast=t;
-        const speed=(now && now.cloudSpeed!=null)? +now.cloudSpeed : 1.25;
         /* Round 17y item 10: and the Time scale's say. Twenty game minutes a real second
-           is the game's own pace and drifts the clouds at the game's speed; a faster clock
-           hurries them in step. Read from the slider whether or not the clock is running
-           — Robin: "have the current speed always no matter if the Time passes is toggled
-           on or off" — so a paused clock still has drifting clouds, at the pace its scale
-           would give it. */
+           is the pace the clouds keep at the game's own speed; a faster clock hurries them
+           in step. Read from the slider whether or not the clock is running - Robin: "have
+           the current speed always no matter if the Time passes is toggled on or off".
+           Wraithguard: only with the ini's Timescale Clouds off; with it on the game hours
+           passed move them, as in the game. */
         const pace=(o.timeScale>0? o.timeScale : 20)/20;
-        this._cloudTimer=(this._cloudTimer||0)+dt*speed*0.003*pace;
-        gl.uniform1f(sk.u.uCloudDrift,this._cloudTimer%5.0);
+        const st=this._cloudTimer&&typeof this._cloudTimer==='object'? this._cloudTimer : (this._cloudTimer={v0:0, v1:0, w0:null, w1:null, hour:null});
+        if(typeof Sky==='object' && Sky.cloudStep) Sky.cloudStep(st, now, dt, o.hour, pace);
+        gl.uniform1f(sk.u.uCloudDrift, st.v0);
+        if(sk.u.uCloudDrift2) gl.uniform1f(sk.u.uCloudDrift2, st.v1);
       }
       const stars=(typeof Sky==='object' && now.stars>0)? Sky.cloudTex('tx_stars.dds') : null;
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D,stars||this.white); this._texU=null;

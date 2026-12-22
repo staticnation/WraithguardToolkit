@@ -146,8 +146,8 @@ glue. Numbers in parentheses are read from the notes.
      Play reuses it by making the engine one object both call (see 4, P2).
   4. The journal: AddTopic and quest index updates showing "Your journal has been updated" and the quest log;
      `journal` and `setjournalindex` are in the interpreter (`73_wg_scripts.js:957`); the quest names and entry text are
-     the INFO's. The game's rules for duplicates and names are in r14 4. Note TODO: the journal entry text (the INFO
-     is not read) is open.
+     the INFO's. The game's rules for duplicates and names are in r14 4. The entry text is read when an index is raised
+     (`play_journal`, `95_wg_play_books.js`, duet plan 07).
   5. Disposition: the player's Personality, faction reaction and race terms beyond the base are still open in the
      Preview (TODO, "the disposition terms beyond the base"), and Persuasion's rules (Admire, Intimidate, Taunt,
      Bribe) and its outcome need the exe's formulas: `r16 1a` has a default disposition; the persuasion formulas have
@@ -523,7 +523,8 @@ Static's answers (2026-12-21):
   The program's side is in (2026-12-21, `cellviewer/commands/video.rs`: `video_list`, `video_open`, `video_frames`,
   `video_close`); the page's player is in too (2026-12-21, `ui/src/96_wg_video.js`): full window, Esc only when allowed,
   the world held, the game's sound paused, queued videos chained, `PlayBink` waiting and going on from the next statement,
-  the two logos when Play opens and the intro on Start when `[PreLoad]` has a first cell. Not yet: the load screens, the
+  the two logos when Play opens and the intro on Start when `[PreLoad]` has a first cell. The load screens are in too
+  (2026-12-22, `ui/src/95_wg_play_splash.js`, `splash_list`): a new game and a start from a save. Not yet: the
   credits video and the main menu the logo plays behind. The retail INI
   writes `[PreLoad]` keys as `Cell 0` (the exe's format is `Cell %d`), so r50's `Cell0` is a misspelling there.
 

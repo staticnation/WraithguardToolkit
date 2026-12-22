@@ -41,7 +41,7 @@ const WgSound={
   },
 
   /** Drop what was read (another install, another set of data folders). */
-  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.place.region=''; this.place.weather=''; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
+  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.place.region=''; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
 
   /** One path's facts and waveform, read once (`fresh` asks again). */
   async infoOf(path, fresh){
@@ -227,7 +227,7 @@ const WgSound={
   place:{on:false, vol:0.7, scene:null, emit:[], voices:new Map(), raf:0, tick:0, master:null, failed:new Set(), asked:0,
          fx:null, fxVol:1, mus:null, musVol:0.5, musicOn:false, scripts:true,
          region:'', regionList:null, regionAsk:'', regionWait:0, regionNext:0,
-         weather:'', weatherVoices:[], thunderLast:0,
+         weatherVoices:new Map(), thunderLast:0,
          music:null},   // {src, file, list, asked}
   BUDGET:16,
   FADE:0.25,
@@ -307,7 +307,7 @@ const WgSound={
     const sc=App._scene||null;
     if(sc!==P.scene){ P.scene=sc; P.emit=[]; for(const k of [...P.voices.keys()]) this.voiceOff(k, true); if(sc) this.placeGather(sc); }
     const R=App.R;
-    if(!R || !R.cam || !sc || document.hidden){ if(document.hidden){ for(const k of [...P.voices.keys()]) this.voiceOff(k); this.weatherOff(); } return; }
+    if(!R || !R.cam || !sc || document.hidden){ if(document.hidden){ for(const k of [...P.voices.keys()]) this.voiceOff(k); } if(document.hidden || !sc) this.weatherOff(); return; }
     let ctx; try{ ctx=this.audio(); }catch(_){ return; }
     this.placeGraph(ctx);
     const c=R.cam, ce=Math.cos(c.el), se=Math.sin(c.el);
@@ -343,10 +343,11 @@ const WgSound={
        Environmental_Sounds seconds the region's list is walked in order and the first whose
        chance comes up (a roll of 0-99 under it) plays once, flat, at its record's volume
        (OpenMW's RegionSoundSelector).
-     - The weather's loops while Preview's weather is that weather: its
-       Weather_<name>_Ambient_Loop_Sound_ID, and when it uses precipitation
-       (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID ("rain" when empty); "None" is
-       none (OpenMW's Weather).
+     - Each weather's loops in the sky's blend: its Weather_<name>_Ambient_Loop_Sound_ID,
+       and when it uses precipitation (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID
+       ("rain" when empty); "None" is none (OpenMW's Weather). Each plays at its record's
+       volume times the share the game gives it (25_sky.js `loopGains`, cs-ghidra/r52_sky.md 5),
+       so a change from clear to rain fades one in as the other goes.
      - Thunder: the strike is the sky's, by the game's rule (25_sky.js `thunder`,
        cs-ghidra/r43_sky.md 4), with its flash; here one of _Thunder_Sound_ID_0..3 is picked
        at random and played.
@@ -394,16 +395,23 @@ const WgSound={
     return (sc.cells||[]).find(c=>c && c.kind!=='int' && c.gx===gx && c.gy===gy) || sc.centre;
   },
 
-  /** A weather's loops, as Sound ids. */
+  /** A weather's loops: `{id, kind}` with kind 'ambient' or 'rain'. A rain loop that is the ambient's own
+   *  sound is left out, so it does not play twice. */
   weatherLoops(w){
     const out=[];
-    const amb=this.fbSound('Weather_'+w+'_Ambient_Loop_Sound_ID'); if(amb) out.push(amb);
+    const amb=this.fbSound('Weather_'+w+'_Ambient_Loop_Sound_ID'); if(amb) out.push({id:amb, kind:'ambient'});
     if(this.fbNum('Weather_'+w+'_Using_Precip', 0)){
       const raw=this.fb('Weather_'+w+'_Rain_Loop_Sound_ID').trim();
       const rain=!raw? 'rain' : raw.toLowerCase()==='none'? '' : raw;
-      if(rain && !out.some(x=>x.toLowerCase()===rain.toLowerCase())) out.push(rain);
+      if(rain && !out.some(x=>x.id.toLowerCase()===rain.toLowerCase())) out.push({id:rain, kind:'rain'});
     }
     return out;
+  },
+  /** Each weather in the sky's blend with its loops' shares, 0 to 1 (25_sky.js `loopGains`). */
+  weatherGains(){
+    if(typeof Sky!=='object') return [];
+    if(typeof Sky.loopGains==='function') return Sky.loopGains()||[];
+    return [{weather:String(Sky.weather||'Clear'), ambient:1, rain:1}];
   },
 
   worldSound(sc, eye){
@@ -428,11 +436,8 @@ const WgSound={
       const hit=P.regionList.find(x=>Math.floor(Math.random()*100)<x.chance);
       if(hit && !P.failed.has(hit.file.toLowerCase())) this.oneShot(hit);
     }
-    // The weather's loops.
-    const wx=cell && typeof Sky==='object'? String(Sky.weather||'Clear') : '';
-    const loops=wx? this.weatherLoops(wx) : [];
-    const sig=wx+'|'+loops.join('|');
-    if(sig!==P.weather){ P.weather=sig; this.weatherOff(); for(const id of loops) this.weatherOn(id, sig); }
+    // The weather's loops: one voice per weather and loop, at its share of the blend; none indoors.
+    this.weatherStep(cell? this.weatherGains() : []);
     // Thunder: the strikes are the sky's (25_sky.js `thunder`, the game's rule), which calls `thunder` below.
     // Music: Battle while the player is fought, Explore otherwise; a track of the other kind
     // fades out and the next tick starts the right one.
@@ -479,8 +484,40 @@ const WgSound={
     src.start();
   },
 
-  async weatherOn(id, sig){
-    const P=this.place, ctx=this.audio();
+  /** One step of the weather's loops: `gains` is `loopGains()`'s list. A voice is kept per weather and kind
+   *  (two weathers sharing a sound keep their own), started when its share rises above 0, eased to its record's
+   *  volume x the share, and let go when the share is 0 again. One still wanted is never restarted. */
+  weatherStep(gains){
+    const P=this.place, want=new Map();
+    for(const x of gains||[]){
+      if(!x || !x.weather) continue;
+      for(const l of this.weatherLoops(x.weather)){
+        const share=Math.max(0, Math.min(1, +(l.kind==='ambient'? x.ambient : x.rain)||0));
+        if(share>0) want.set(x.weather+'|'+l.kind, {id:l.id, share});
+      }
+    }
+    for(const [k, v] of [...P.weatherVoices]){
+      const w=want.get(k);
+      if(!w || w.id.toLowerCase()!==v.id.toLowerCase()) this.weatherStop(k);
+    }
+    for(const [k, w] of want){
+      const v=P.weatherVoices.get(k);
+      if(v){ v.share=w.share; this.weatherGain(v, 0.1); }
+      else this.weatherOn(k, w.id, w.share);
+    }
+  },
+  /** Eases a voice to its record's volume x its share (`tc`: setTargetAtTime's time constant, short so it doesn't click). */
+  weatherGain(v, tc){
+    if(!v.g || !this.ctx) return;
+    const to=v.vol*v.share;
+    if(v.to!=null && Math.abs(v.to-to)<1e-4) return;
+    v.to=to;
+    try{ v.g.gain.setTargetAtTime(to, this.ctx.currentTime, tc); }catch(_){ }
+  },
+
+  async weatherOn(key, id, share){
+    const P=this.place, v={id, share, vol:0, g:null, src:null, to:null};
+    P.weatherVoices.set(key, v);   // held while the sound loads, so the next step does not start it twice
     let d, buf;
     try{
       const rows=await Engine.call('sound_records',{ids:[id]});
@@ -488,22 +525,28 @@ const WgSound={
       if(!d){ if(typeof WgLog==='object') WgLog.add('The weather\'s sound '+id+' is not in the load order', 'warn'); return; }
       buf=await this.playable(d);
     }catch(err){ if(typeof WgLog==='object') WgLog.add('The weather\'s sound '+id+' did not play: '+String(err && err.message || err), 'warn'); return; }
-    if(P.weather!==sig || !P.on || !P.fx) return;
-    const src=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime;
+    if(P.weatherVoices.get(key)!==v || !P.on || !P.fx) return;
+    const ctx=this.audio(), src=ctx.createBufferSource(), g=ctx.createGain();
     src.buffer=buf; src.loop=true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(1, d.gain), t+1.5);
+    g.gain.setValueAtTime(0, ctx.currentTime);
     src.connect(g).connect(P.fx);
     src.start(0, Math.random()*(buf.duration||0));
-    P.weatherVoices.push({src, g});
+    v.src=src; v.g=g; v.vol=Math.min(1, d.gain);
+    this.weatherGain(v, 0.5);   // in over about a second and a half, as the loop always came in
+  },
+
+  /** Lets one weather voice go: faded over a second and a half, or at once with `now`. */
+  weatherStop(key, now){
+    const P=this.place, v=P.weatherVoices.get(key);
+    if(!v) return;
+    P.weatherVoices.delete(key);
+    if(!v.g || !v.src || !this.ctx) return;
+    try{ const t=this.ctx.currentTime, end=now? t : t+1.5;
+      v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, end+0.01); v.src.stop(end+0.02); }catch(_){ }
   },
 
   weatherOff(now){
-    const P=this.place, list=P.weatherVoices||[];
-    P.weatherVoices=[];
-    for(const v of list){
-      try{ const t=this.ctx.currentTime, end=now? t : t+1.5;
-        v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, end+0.01); v.src.stop(end+0.02); }catch(_){ }
-    }
+    for(const k of [...this.place.weatherVoices.keys()]) this.weatherStop(k, now);
   },
 
   /** Whether an actor of the scene's scripts is fighting the player (73_wg_scripts.js). */

@@ -353,6 +353,12 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   carry their lock in the cell data. Evidence: `loadReference` 0x4de380 (Wraithguard `cs-ghidra/r52_misc.md` 9). Test:
   `ui/tests/editor/play_fight.test.js` and `magic.test.js` on the fields. Static approved Gardenfell changes made as
   patches (2026-12-22).
+- `patches/0044-clouds-maximum-percent-and-timescale-clouds.patch`: `ini_json_with` sends each weather's `Clouds Maximum
+  Percent` (`cloudsMaxPercent`, 1 when the ini has none) and the `[Weather]` block's `Timescale Clouds`
+  (`timing.timescaleClouds`, on for 1 or true), from Morrowind.ini and openmw.cfg's `fallback=Weather_` lines alike, so
+  the page can scroll and fade the cloud layers as Morrowind.exe does (`updateClouds` 0x43ec20, `updateCloudLayer`
+  0x43ed00; Wraithguard `cs-ghidra/r52_sky.md` 7). Test: `tests/wraithguard_weather.rs`
+  `clouds_maximum_percent_and_timescale_clouds_are_read`. Static approved Gardenfell changes made as patches (2026-12-22).
 
 ## File hashes (SHA-256)
 
@@ -389,7 +395,7 @@ d39192e12e1fd61c62c2637b670c19fb1fd49feeb923428637e9da2390068cc6  ./crates/garde
 b6f34ad9a75666467c6a5450ae8c416ec99eceb8bfd68f6012c51e8e274f6c48  ./crates/gardenfell-install/src/plugins.rs
 5a0c042bdfd4bf170db1424378e5822859e5697f2ac5bbb1fe705aa9aa61eaaf  ./crates/gardenfell-install/src/renderer.rs
 80a5c91950973850c0822c809bf5eb85f05ceb6b9544f981008dcdd7c73033db  ./crates/gardenfell-install/src/vfs.rs
-98ed3a80d6edeec714e56938683a334bfe8ae98544e13cff82565661dfaba7e6  ./crates/gardenfell-install/src/weather.rs
+6ba1f305fda7c1b3c2bc82160611b60644e6922ea12d2ce59ca95850e8395803  ./crates/gardenfell-install/src/weather.rs
 ed605b6e092197c3c157b9c688fc51dbe02ca51bed132c27044fbb7a921cef3d  ./crates/gardenfell-install/tests/layout.rs
 d2f5c3a7cd38a47edcdf4998e4f2cdd52d210b386dde300ef99f1473a53b5915  ./crates/gardenfell-install/tests/mge.rs
 80d2a172271b53d421a206f7b99bd05d6ed5b970e3858dc8ce0b3506c48c7592  ./crates/gardenfell-install/tests/overlay.rs
@@ -400,7 +406,7 @@ aedf81e0eb767735d0ea9ec6a2085a50127dfeaa95d7d9ed5d5e84bdff430ab2  ./crates/garde
 78b7dad1d27fb4c2546b92c1218966616957b65dea8b565ebf80cb22e0c76ba1  ./crates/gardenfell-install/tests/round18gq.rs
 ed297aedc6821d31dc0144f939c6a8879af55f1a3d3801687f58b3dc797f260d  ./crates/gardenfell-install/tests/weather.rs
 e7711aaf48d1dca500a122504e363c35e2bfedc9e2d0d5d15861986ff4cf7751  ./crates/gardenfell-install/tests/wraithguard_providers.rs
-3905e16d7f97f1dc0a2307462fd728f1fc5b9bd4eab93417c1ac1b8814ec3ab2  ./crates/gardenfell-install/tests/wraithguard_weather.rs
+08a1dc564a5418c77bcd92b3bea7a67234945d35e899f3e4693ddfaa8744ba40  ./crates/gardenfell-install/tests/wraithguard_weather.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-nif/LICENSE
 88c430401f5ecefb5271c5c286ec1686ae13324bb2255b4616a9b26884978c5c  ./crates/gardenfell-nif/examples/bladeh.rs
 e0716478173e3982598407e30794d53ba9f92e8e153c1cb2cbea4f145b22dd40  ./crates/gardenfell-nif/examples/flipdump.rs

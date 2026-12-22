@@ -43,11 +43,18 @@ module.exports = async (t) => {
   t.ok(near(Sky.sunDir(13, T)[1] / Sky.sunDir(13, T)[2], -0.1875), 'y over height is 0.1875, not 0.268');
   t.ok(same(Sky.sunDir(9, T), light(9)) && same(Sky.sunDir(17, T), light(17)), 'straight-line path');
   t.ok(near(Sky.sunDir(6, T)[2], 0) && Sky.sunDir(6, T)[0] > 0.9 && near(Sky.sunDir(20, T)[2], 0) && Sky.sunDir(20, T)[0] < -0.9, 'ends on the horizon, east to west');
-  // Night: the light (mirrored above) follows the same formula with x = (2g - 1) * -400 and comes back over the top.
-  const nl = Sky.at(1.0).sunLight;
+  // The light (r52_misc 13): from (-x, -75, 100), the same x as the disc, by day and at night.
+  const SL = (h) => Sky.at(h).sunLight;
   const g = (1 + 24 - 20) / (24 - 20 + 6);
   const lx = 400 * (2 * g - 1);
-  t.ok(same(nl, norm([lx, -75, 400 - Math.abs(lx)])), 'night light: the game\'s formula');
+  t.ok(same(SL(1.0), norm([lx, -75, 100])), 'night light: the game\'s formula');
+  t.ok(same(SL(13), norm([0, -75, 100])) && near(Math.asin(SL(13)[2]) * 180 / Math.PI, 53.13, 0.01), 'midday light: (0, -75, 100), about 53 degrees high');
+  t.ok(same(SL(6), norm([400, -75, 100])) && same(SL(20), norm([-400, -75, 100])), 'sunrise from the east, the end of sunset from the west');
+  t.ok(near(SL(6)[1], SL(20)[1], 1e-9) && near(SL(6)[2], SL(20)[2], 1e-9), 'the same lean south and up at both ends');
+  t.ok([5.9999, 6.0001, 19.9999, 20.0001, 23.9999, 0.0001].every((h) => SL(h)[2] > 0.2), 'never flat: always 100 up');
+  const jump = (a, b) => Math.hypot(...SL(a).map((c, i) => c - SL(b)[i]));
+  t.ok(jump(5.9999, 6.0001) < 1e-3 && jump(19.9999, 20.0001) < 1e-3 && jump(23.9999, 0.0001) < 1e-3, 'no jump at sunrise, sunset or midnight');
+  t.ok(same(SL(9), norm([400 * (1 - 2 * f(9)), -75, 100])) && !same(SL(9), Sky.sunDir(9, T)), 'the light is not the disc');
   t.ok(Sky.at(1.0).sunDir[2] < 0 && Sky.at(13).sunDir[2] > 0, 'the disc stays below the horizon at night (frame unchanged)');
   t.ok(same(Sky.sunDir(20.0001, T).map((c) => +c.toFixed(3)), Sky.sunDir(19.9999, T).map((c) => +c.toFixed(3))), 'continuous at the end of sunset');
   t.ok(Math.abs(Sky.sunDir(5.9999, T)[0] - Sky.sunDir(6.0001, T)[0]) < 1e-3, 'continuous at sunrise');

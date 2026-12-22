@@ -4,6 +4,29 @@
 
 ### Added
 
+- **Play mode: the HUD's weapon and magic slots** (`95_wg_play.js` `slots`, `drawSlots`; `cs-ghidra/r50_ui.md` 2,
+  `r52_misc.md` 11). Beside the bars, two 36 x 36 frames in the game's thin border: the weapon in hand with its icon and a
+  condition bar in `color_weapon_fill`, and the readied spell (its first effect's icon) or enchanted item (its icon and a
+  charge bar in `color_magic_fill`). A newly picked weapon's or spell's name shows over them for 4 seconds. Condition and
+  charge are the inventory's own reads. Bare hands show an empty slot: the hand-to-hand icon's path has not been read.
+- **Play mode: the journal** (`95_wg_play_books.js`, `play_journal`, duet plan 07). The Journal key opens it on the book's two
+  pages. A script's `Journal` writes the index's entry as the game picks it (the first of that index in the topic's order,
+  `cs-ghidra/r14.md` 4), once, with its macros filled and the day it was written; `SetJournalIndex` writes none. The entries
+  are kept with the Play session; quests raised before Play kept them (a save's) show their current entry without a date.
+  Lua mods see the Journal mode. Its bookmark lists the topics heard in Play's dialogue window by letter, each with who said
+  what, and the quests by their name, active or all; one quest's or one topic's pages open from the list.
+- **Play mode: load screens** (`95_wg_play_splash.js`, `splash_list` in `cellviewer/commands/video.rs`,
+  `cs-ghidra/r50_play_research.md` 2). A new game and a start from a save show a random picture from the install's
+  `Splash` folder over the whole window behind the loading bar until the cell is drawn, never the same one twice
+  running, the next one after every 5 seconds of loading. Only loose `.tga` files count, as in the game; a door or
+  travel keeps the fade and the bar alone. A video plays after it, never under it.
+- **Play mode: books and scrolls** (`95_wg_play_books.js`, `viewcore/src/playdata.rs`, duet plan 07). Using a book in the
+  inventory, or activating one lying in the world, opens it: two facing pages for a book, one sheet for a scroll, with
+  Close, page turning, and Take in the world (a theft when it is owned). The text is the game's simple HTML, read by id
+  when the book opens (`play_book_text`) and built from its own tags only, with the BookArt pictures from the install. A
+  skill book raises its skill once a session; an enchanted scroll that casts once is readied as magic. The page sizes
+  are Wraithguard's own (the game's book layout was not read) and are on the Fidelity card. Lua mods see the Book and
+  Scroll modes.
 - **OpenMW Lua mods run in Play mode** (`95_wg_play_lua.js`, `viewcore/src/luaplay.lua`, `PLAY_LUA.md`), each on or off
   in the new Lua mods panel (off at first; what a mod needs is turned on with it). Scripts get Play's player: stats,
   skills, level, inventory and equipment, factions, spells and effects, keys and mouse, the menus as OpenMW's UI modes,
@@ -237,6 +260,11 @@
 - **Script Edit: RaiseRank and LowerRank are not saved by the unpatched game** (`editcore` `mwscript/check.rs`;
   `cs-ghidra/r52_followups.md` 5). An info on the line: the rank changes on the NPC's base record, so it reaches every
   copy of that NPC and is lost when a save is loaded; the Code Patch changes the function (fix 173).
+- **Script Edit: a cell's name that no cell has** (`editcore` `mwscript/check.rs` `cs_cell_name`, `scripts.rs`;
+  `cs-ghidra/r15.md` 1c). A warning on `PositionCell` when no cell in the load order or the patch has that name: the game
+  looks for a cell of exactly that name and ignores the line when there is none, and says so when it is a region's name.
+  `PlaceItemCell`, `AIEscortCell` and `AIFollowCell` warn the same way, as the Construction Set refuses them. Dialogue
+  results too. Nothing is said without a load order; the compiled bytes are unchanged.
 
 - **Play mode: the game's videos play** (`96_wg_video.js`, `cs-ghidra/r50_play_research.md` 1). A video fills the whole
   window at its own rate with its own sound, and the world stands while it plays: scripts, AI, walking, the clock and the
@@ -295,6 +323,24 @@
 
 ### Fixed
 
+- **Weather sounds follow the weather's change** (`63_wg_sound.js` `weatherStep`, `25_sky.js` `loopGains`,
+  `cs-ghidra/r52_sky.md` 5). Each weather in the blend plays its own loops at the game's volumes: the ambient loop at
+  its record's volume x the weather's share (off under 0.05), the rain loop by how far the share is past Rain
+  Threshold (or by the share while both sides are rain or a thunderstorm). A change from clear to rain now fades the
+  rain in instead of switching at once, a loop still wanted never restarts, and two weathers with one sound keep
+  their own voices. Thunder is as it was.
+- **The sun lights the world from the game's own direction** (`25_sky.js` `sunLightDir`, `cs-ghidra/r52_misc.md` 13).
+  The light comes from (-x, -75, 100) with the disc's x, so it always leans 75 south and 100 up, about 53 degrees high
+  at midday, from the east at sunrise and the west at the end of sunset, and back over the top at night. It was the
+  disc's own direction (mirrored above the horizon at night), so shadows lay flat at sunrise and sunset. The disc is
+  unchanged.
+- **The clouds move and fade at the game's speed** (`25_sky.js` `cloudStep` and `cloudOpacity`, `06_gl.js`;
+  `cs-ghidra/r52_sky.md` 7). Each layer scrolls by its own weather's Cloud Speed, 0.005 x Cloud Speed x 0.5 a second
+  (OpenMW's rate was used before, both layers at one blended speed), wrapping at 4. In a weather change the incoming
+  layer fades in by min(t / its Clouds Maximum Percent, 1) over the current one, and goes on from where it stood when
+  the change ends. With the ini's Timescale Clouds on, they move by the game hours passed instead. With it off the Time
+  slider still speeds them up, as asked before. Gardenfell patch 0044 reads Clouds Maximum Percent and Timescale Clouds,
+  from Morrowind.ini and openmw.cfg alike. Tests: `sky_clouds`, `wraithguard_weather.rs`.
 - **Play mode: no rest on lava** (`95_wg_play_rest.js` `onLava`; `cs-ghidra/r58_open.md` 12). The Rest key opened its
   menu while the player stood on lava. As in the game, standing on a reference whose script is `lava` shows the
   in-air-or-water message instead. A bed's `ShowRestMenu` does not ask. Tests: `play_rest`.

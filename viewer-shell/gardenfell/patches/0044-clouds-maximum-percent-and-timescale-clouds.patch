@@ -1,0 +1,71 @@
+diff --git a/crates/gardenfell-install/src/weather.rs b/crates/gardenfell-install/src/weather.rs
+--- a/crates/gardenfell-install/src/weather.rs
++++ b/crates/gardenfell-install/src/weather.rs
+@@ -51,6 +51,14 @@ pub const ALL_WEATHERS: [&str; 10] =
+ // names used across this file still resolve.
+ pub(crate) use crate::ini::{lookup, num, section};
+ 
++/// Patch 0044: an ini switch - `1` or `true` is on, anything else (or none) off.
++fn flag(sec: &[(String, &str)], key: &str) -> bool {
++    lookup(sec, key).is_some_and(|v| {
++        let v = v.trim();
++        v.eq_ignore_ascii_case("true") || v.parse::<f64>().is_ok_and(|n| n != 0.0)
++    })
++}
++
+ /// "255,189,157" → [1.0, 0.741, 0.616]; None when the value is not three numbers.
+ fn colour(v: &str) -> Option<[f32; 3]> {
+     let parts: Vec<f32> = v.split(',').filter_map(|p| p.trim().parse::<f32>().ok()).collect();
+@@ -190,6 +198,9 @@ pub fn ini_json_with(text: &str, weathers: &[&str]) -> String {
+         }
+         out.push_str(&format!("\"{k}\":{}", num(&w, ini, *d)));
+     }
++    /* Wraithguard (carried patch 0044): `Timescale Clouds`, whether the clouds scroll by the game hours
++       passed instead of real time (Morrowind.exe `updateClouds` 0x43ec20; `cs-ghidra/r52_sky.md` 7). */
++    out.push_str(&format!(",\"timescaleClouds\":{}", flag(&w, "Timescale Clouds")));
+     out.push_str("},\"weathers\":{");
+     let mut first = true;
+     for name in weathers {
+@@ -218,6 +229,8 @@ pub fn ini_json_with(text: &str, weathers: &[&str]) -> String {
+         escape_into(lookup(&sec, "Cloud Texture").unwrap_or(""), &mut out);
+         out.push('"');
+         out.push_str(&format!(",\"cloudSpeed\":{}", num(&sec, "Cloud Speed", 1.0)));
++        // Patch 0044: how far into a change the incoming clouds are fully in (r52_sky.md 7).
++        out.push_str(&format!(",\"cloudsMaxPercent\":{}", num(&sec, "Clouds Maximum Percent", 1.0)));
+         out.push_str(&format!(",\"glareView\":{}", num(&sec, "Glare View", 1.0)));
+         out.push('}');
+     }
+diff --git a/crates/gardenfell-install/tests/wraithguard_weather.rs b/crates/gardenfell-install/tests/wraithguard_weather.rs
+--- a/crates/gardenfell-install/tests/wraithguard_weather.rs
++++ b/crates/gardenfell-install/tests/wraithguard_weather.rs
+@@ -34,3 +34,30 @@ fn openmw_fallbacks_go_to_their_own_weather() {
+     let ini = openmw_to_ini_with(cfg, &ALL_WEATHERS).unwrap();
+     assert!(ini.contains("[Weather Cloudy]\nGlare View=0.5"), "{ini}");
+ }
++
++/// Patch 0044: `Clouds Maximum Percent` per weather and `Timescale Clouds` in the timings, from Morrowind.ini and from
++/// openmw.cfg's fallbacks alike (Morrowind.exe `updateClouds` 0x43ec20, Wraithguard `cs-ghidra/r52_sky.md` 7).
++#[test]
++fn clouds_maximum_percent_and_timescale_clouds_are_read() {
++    let ini = "[Weather]\nTimescale Clouds=1\n\
++[Weather Clear]\nCloud Speed=1.25\nClouds Maximum Percent=1.0\n\
++[Weather Thunderstorm]\nCloud Speed=3\nClouds Maximum Percent=0.66\n\
++[Weather Foggy]\nCloud Speed=1.25\n";
++    let cfg = "fallback=Weather_Timescale_Clouds,1\n\
++fallback=Weather_Clear_Clouds_Maximum_Percent,1.0\n\
++fallback=Weather_Thunderstorm_Clouds_Maximum_Percent,0.66\n\
++fallback=Weather_Foggy_Cloud_Speed,1.25\n";
++    for (what, text) in [("Morrowind.ini", ini), ("openmw.cfg", cfg)] {
++        let v = parse(&ini_json_with(text, &ALL_WEATHERS)).unwrap();
++        assert_eq!(v.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(true), "{what}");
++        let w = v.get("weathers").unwrap();
++        let cmp = |n: &str| w.get(n).unwrap().get("cloudsMaxPercent").unwrap().as_f64().unwrap();
++        assert!((cmp("Thunderstorm") - 0.66).abs() < 1e-6, "{what}");
++        assert_eq!(cmp("Clear"), 1.0, "{what}");
++        assert_eq!(cmp("Foggy"), 1.0, "{what}: a weather without the key has 1");
++    }
++    let off = parse(&ini_json_with("[Weather]\nTimescale Clouds=0\n[Weather Clear]\nCloud Speed=1\n", &ALL_WEATHERS)).unwrap();
++    assert_eq!(off.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(false));
++    let none = parse(&ini_json_with("[Weather Clear]\nCloud Speed=1\n", &ALL_WEATHERS)).unwrap();
++    assert_eq!(none.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(false), "no key: off");
++}

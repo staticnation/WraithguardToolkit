@@ -212,6 +212,7 @@ names a command that is not defined, or one is left unregistered.
 - **where**: `where_used`
 - **asset**: `asset_providers`
 - **game**: `game_settings`
+- **play**: `play_book_text` (a book's text by id, when Play opens it), `play_journal` (a quest's entries in the game's order)
 - **scene**: `scene_scripts`, `scene_bolt_ray`
 - **script**: `script_texts`, `script_writes` (each line that sets a variable)
 - **phys**: `phys_drop`

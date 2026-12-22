@@ -144,6 +144,8 @@ const Sky={
       scatter: Object.assign({}, this.DEFAULT_SCATTER),
       // How fast the cloud sheet drifts (the ini's `Cloud Speed`).
       cloudSpeed: (ini && ini.cloudSpeed!=null)? +ini.cloudSpeed : 1,
+      // How far into a change its clouds are fully in (the ini's `Clouds Maximum Percent`; r52_sky.md 7).
+      cloudsMaxPercent: (ini && ini.cloudsMaxPercent!=null && isFinite(ini.cloudsMaxPercent))? +ini.cloudsMaxPercent : 1,
     };
     void dflt;
     const p=this.preset();
@@ -183,6 +185,7 @@ const Sky={
       sunGlareFaderColor: this._glareColor(t.sunGlareFaderColor),
       precipGravity: g('precipGravity',300),   // the rain's fall, units a second: the code default (cs-ghidra/r52_sky.md 6)
       snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
+      timescaleClouds: t.timescaleClouds===true || t.timescaleClouds===1,   // the clouds scroll by game hours (r52_sky.md 7)
     };
   },
 
@@ -217,22 +220,32 @@ const Sky={
      The disc's own frame (where node (x, 75, -100) lands on screen) is not resolved in
      r20 (medium), so it is left as before: the day's tent above the horizon, and the
      night's mirror image below it so the disc continues smoothly and sets on the horizon
-     (round 17, Robin: "it feels like the sun teleports"). `sunLight` (below) mirrors the
-     night half back above the horizon, which is exactly the game's night light. */
+     (round 17, Robin: "it feels like the sun teleports"). The light is not the disc: see
+     `sunLightDir`. */
   sunDir(hour,T){
-    const dayEnd=T.sunset+T.sunsetDuration;
-    let lx, up;   // lx = -x of the game's formulas; up = sign of the elevation
-    if(hour>=T.sunrise && hour<=dayEnd){
-      const f=(hour-T.sunrise)/Math.max(1e-4,dayEnd-T.sunrise);
-      lx=400*(1-2*f); up=1;
-    } else {
-      const h = hour < T.sunrise ? hour+24 : hour;
-      const g=(h-dayEnd)/Math.max(1e-4,24-dayEnd+T.sunrise);
-      lx=400*(2*g-1); up=-1;    // x = (2g - 1) * -400, so -x = 400 * (2g - 1)
-    }
+    const {lx, up}=this.sunX(hour,T);
     const d=[lx,-75,up*(400-Math.abs(lx))];
     const l=Math.hypot(d[0],d[1],d[2]);
     return [d[0]/l,d[1]/l,d[2]/l];
+  },
+  /** -x of the game's sun formulas at this hour (400 at sunrise to -400 at the end of sunset, and back over
+      the night), with `up` 1 by day and -1 at night. `sunDir` and `sunLightDir` share it. */
+  sunX(hour,T){
+    const dayEnd=T.sunset+T.sunsetDuration;
+    if(hour>=T.sunrise && hour<=dayEnd){
+      const f=(hour-T.sunrise)/Math.max(1e-4,dayEnd-T.sunrise);
+      return {lx:400*(1-2*f), up:1};
+    }
+    const h = hour < T.sunrise ? hour+24 : hour;
+    const g=(h-dayEnd)/Math.max(1e-4,24-dayEnd+T.sunrise);
+    return {lx:400*(2*g-1), up:-1};    // x = (2g - 1) * -400, so -x = 400 * (2g - 1)
+  },
+  /* The direction towards the game's light (r52_misc 13, H): sgSkyLight travels along (x, 75, -100), so it comes
+     from (-x, -75, 100), always 75 to the south and 100 up (about 53 degrees high at noon), by night as by day.
+     The disc's tent is separate. */
+  sunLightDir(hour,T){
+    const lx=this.sunX(hour,T).lx, l=Math.hypot(lx,75,100);
+    return [lx/l,-75/l,100/l];
   },
   /* The sun disc's alpha, by the game's own rule (r23 section 2, end of ComputeSunColor 0043f5f0,
      high confidence): zero before Sunrise Time, a ramp up over Sunrise Duration, one until
@@ -787,6 +800,47 @@ const Sky={
     return O.k;
   },
 
+  /** The incoming cloud layer's opacity t into a change (`updateCloudLayer` 0x43ed00, r52_sky.md 7):
+   *  min(t / its Clouds Maximum Percent, 1); the current layer's is 1 minus that. */
+  cloudOpacity(t, maxPercent){
+    t=Math.max(0, Math.min(1, +t||0));
+    const m=+maxPercent;
+    return (m>0 && isFinite(m))? Math.min(1, t/m) : (t>0? 1 : 0);
+  },
+  /** One frame of the two cloud layers' scroll (`updateClouds` 0x43ec20, r52_sky.md 7). `st` holds the layers' V
+   *  ({v0, v1, w0, w1, hour}: the current and incoming layers and the weather each shows); `now` is `at()`'s answer,
+   *  `dt` real seconds, `hour` the game hour, `pace` the Time slider's (1 at the game's own pace). Each second a layer's
+   *  V grows by 0.005 x its weather's Cloud Speed x 0.5; with the ini's Timescale Clouds, by game hours passed x
+   *  0.005 x Cloud Speed x 30 instead. When any V reaches 4, 4 is taken from all. When a change ends the incoming
+   *  layer is the current one, and so is its V. Wraithguard: with Timescale Clouds off the Time slider still hurries
+   *  the clouds (a request); with it on the game hours already do. A held clock gives dt 0 and no hours: no jump. */
+  cloudStep(st, now, dt, hour, pace){
+    dt=Math.max(0, Math.min(0.5, +dt||0));
+    const cur=now && now.weather || null, nx=now && now.next || null;
+    if(st.v0==null) st.v0=0;
+    if(st.v1==null) st.v1=0;
+    // The change ended (or was cut short past halfway): the incoming layer goes on as the current one.
+    if(st.w1 && cur===st.w1 && st.w0!==cur) st.v0=st.v1;
+    /* A change starting: the incoming layer starts where the current one stands (M: where the game's next layer
+       starts was not read; it is hidden until then). */
+    if(nx && st.w1!==nx) st.v1=st.v0;
+    st.w0=cur; st.w1=nx;
+    // Game hours passed since the last frame: forward only, and a jump of an hour or more (the slider) counts nothing.
+    let hours=0;
+    const h=((+hour||0)%24+24)%24;
+    if(st.hour!=null){ const dh=((h-st.hour+12)%24+24)%24-12; if(dh>0 && dh<1) hours=dh; }
+    st.hour=h;
+    const k=this.timing().timescaleClouds? hours*0.005*30 : dt*0.005*0.5*(pace>0? +pace : 1);
+    const s0=(now && now.cloudSpeed!=null && isFinite(now.cloudSpeed))? +now.cloudSpeed : 1;
+    st.v0+=k*s0;
+    if(nx){
+      const s1=(now.cloudSpeedNext!=null && isFinite(now.cloudSpeedNext))? +now.cloudSpeedNext : s0;
+      st.v1+=k*s1;
+    }
+    while(st.v0>=4 || st.v1>=4){ st.v0-=4; st.v1-=4; }
+    return st;
+  },
+
   /** Everything the frame needs at one hour: the current weather's, blended with the one
       fading in (cs-ghidra/r43_sky.md 1: every colour, the fog and the Glare View a linear
       blend, current x (1 - blend) and next x blend), and the moons. */
@@ -798,8 +852,10 @@ const Sky={
       const b=this._at1(hour, nx);
       const L=(x,y)=>x+(y-x)*t, LC=(x,y)=>[L(x[0],y[0]), L(x[1],y[1]), L(x[2],y[2])];
       for(const k of ['sky','fog','ambient','sun','sunDisc']) a[k]=LC(a[k],b[k]);
-      for(const k of ['sunVis','sunGlare','stars','glare','cloudSpeed']) a[k]=L(a[k],b[k]);
-      a.cloudNext=b.cloud; a.cloudBlend=t;
+      for(const k of ['sunVis','sunGlare','stars','glare']) a[k]=L(a[k],b[k]);
+      /* The clouds are two layers, each at its own weather's Cloud Speed; the incoming one's opacity is
+         min(t / its Clouds Maximum Percent, 1) and the current one's 1 minus that (r52_sky.md 7). */
+      a.cloudNext=b.cloud; a.cloudSpeedNext=b.cloudSpeed; a.cloudBlend=this.cloudOpacity(t, b.cloudsMaxPercent);
     }
     a.next=(nx && t>0)? nx : null; a.blend=a.next? t : 0;
     // The thunder flash on the sun and fog colours, each channel capped at 1 (r52 4).
@@ -826,16 +882,14 @@ const Sky={
     const sunDisc=this.sunDiscColor(hour,T,r.sunDisc);
     /* MGE's sunPos is the sun, or its reflection under the horizon once it has gone;
        the arc goes under the horizon by itself now, so it is the sun. The light on the
-       ground and the objects at night is the game's night light, which the old arc
-       ran over the top of the sky: the same direction mirrored back above the horizon
-       — continuous, because the mirror is at the horizon. */
+       ground and the objects is the game's own light direction (`sunLightDir`), not the disc's. */
     const sunPos=sunDir;
-    const sunLight=sunDir[2]<0? [sunDir[0],sunDir[1],-sunDir[2]] : sunDir;
+    const sunLight=this.sunLightDir(hour,T);
     /* MGE's niceWeather (distantland.cpp): the scattering runs in Clear and Cloudy - weather
        index 0 and 1 - and not in anything heavier. */
     const nice = /^(clear|cloudy)$/i.test(weather)? 1 : 0;
     return {hour,sky,fog,ambient,sun,sunDir,sunPos,sunLight,sunVis:vis,sunGlare,sunDisc,nice,scatter:r.scatter,cloud:r.cloud,
-            cloudSpeed:r.cloudSpeed, weather, glare, cloudNext:null, cloudBlend:0,
+            cloudSpeed:r.cloudSpeed, cloudsMaxPercent:r.cloudsMaxPercent, weather, glare, cloudNext:null, cloudSpeedNext:null, cloudBlend:0,
             stars:this.stars(hour,T,glare),
             night: hour<T.sunrise || hour>T.sunset+T.sunsetDuration};
   },

@@ -3615,6 +3615,47 @@ fn play_data(state: State) -> Result<String, String> {
     Ok(data.to_string())
 }
 
+/// Wraithguard: a book's or a scroll's text by id (`viewcore::playdata::book_text`), read when Play opens it rather than
+/// sent with every record: `{"id", "text"}`, `text` null where the load order has no such book.
+#[tauri::command(async)]
+fn play_book_text(id: String, state: State) -> Result<String, String> {
+    let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    Ok(serde_json::json!({ "id": id, "text": viewcore::playdata::read_book_text(&w.plugin_paths, &id) }).to_string())
+}
+
+/// Wraithguard: a journal topic's entries for Play's journal, in the order the game reads them (the chain of
+/// `editcore::dialogue::topic_order`; cs-ghidra/r14.md 1, 4): `{"quest", "name", "entries": [{info, index, text, name,
+/// finished, restart}]}`, the deleted ones left out. `name` is the quest's name: the text of the first entry with QSTN.
+#[tauri::command(async)]
+fn play_journal(quest: String, state: State) -> Result<String, String> {
+    let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    Ok(play_journal_json(&quest, &viewcore::playdata::read_journal_infos(&w.plugin_paths, &quest)).to_string())
+}
+
+/// `play_journal`'s answer from the topic's definitions in load order.
+fn play_journal_json(quest: &str, defs: &[viewcore::playdata::JournalInfo]) -> serde_json::Value {
+    let responses: Vec<editcore::dialogue::Response> =
+        defs.iter().map(|d| editcore::dialogue::Response { key: d.key.clone(), prev: d.prev.clone(), plugin: d.plugin.to_string(), deleted: d.deleted }).collect();
+    // The fields are the last definition's; a deleted entry stays deleted however it is defined again (r14 1).
+    let mut last: HashMap<&str, &viewcore::playdata::JournalInfo> = HashMap::new();
+    for d in defs.iter().filter(|d| !d.deleted) {
+        last.insert(d.key.as_str(), d);
+    }
+    let mut name = String::new();
+    let entries: Vec<serde_json::Value> = editcore::dialogue::topic_order(&responses)
+        .iter()
+        .filter(|p| !p.deleted)
+        .filter_map(|p| last.get(p.key.as_str()))
+        .map(|d| {
+            if d.name && name.is_empty() {
+                name = d.text.clone();
+            }
+            serde_json::json!({ "info": d.key, "index": d.index, "text": d.text, "name": d.name, "finished": d.finished, "restart": d.restart })
+        })
+        .collect();
+    serde_json::json!({ "quest": quest, "name": name, "entries": entries })
+}
+
 /// Wraithguard: the game settings the overlays use, from the load order's GMSTs (the
 /// game's defaults where no plugin sets one).
 #[tauri::command(async)]
@@ -6332,6 +6373,28 @@ fn window_box_text(b: &WindowBox) -> String {
 
 #[cfg(test)]
 #[allow(clippy::items_after_test_module)]
+mod play_journal_tests {
+    use viewcore::playdata::JournalInfo;
+
+    fn e(plugin: usize, key: &str, prev: &str, index: i32, text: &str, deleted: bool) -> JournalInfo {
+        JournalInfo { plugin, key: key.into(), prev: prev.into(), deleted, index, text: text.into(), name: key == "n", finished: false, restart: false }
+    }
+
+    #[test]
+    fn entries_come_in_chain_order_and_the_first_duplicate_wins() {
+        // A later plugin puts a second index 10 before the first (its PNAM names the quest's name): the game takes the
+        // first in the chain (r14 4), so it is first here.
+        let defs = [e(0, "n", "", 0, "The Quest", false), e(0, "a", "n", 10, "First.", false), e(0, "b", "a", 20, "Gone.", false), e(1, "c", "n", 10, "Second.", false), e(1, "b", "", 0, "", true)];
+        let v = super::play_journal_json("q", &defs);
+        assert_eq!(v["name"], "The Quest");
+        let keys: Vec<&str> = v["entries"].as_array().unwrap().iter().map(|x| x["info"].as_str().unwrap()).collect();
+        assert_eq!(keys, ["n", "c", "a"]);
+        assert_eq!(v["entries"][1]["text"], "Second.");
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod actor_body_tests {
     use super::*;
     use viewcore::npc::{NpcDef, RaceDef};
@@ -7265,6 +7328,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             asset_providers,
             game_settings,
             play_data,
+            play_book_text,
+            play_journal,
             walk_player_from_save,
             scene_scripts,
             script_texts,
@@ -7410,6 +7475,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             video_open,
             video_frames,
             video_close,
+            splash_list,
             sound_info,
             sound_emitters,
             sound_records,

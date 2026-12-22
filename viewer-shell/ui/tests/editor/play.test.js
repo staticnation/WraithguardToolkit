@@ -189,7 +189,7 @@ module.exports = async (t) => {
   delete w.WgWalk;
   t.ok(d.querySelector('#wgPlayHud .bars').children.length === 3 && !d.getElementById('wgPlayHud').hidden && d.getElementById('wgPlayCard').hidden, 'three bars, the form put away');
   const hud = d.getElementById('wgPlayHud');
-  t.ok(hud.querySelectorAll('.nf').length === 2 && hud.querySelectorAll('.map i[data-part]').length === 8 && hud.querySelector('.map img') && hud.querySelector('.xh img') && hud.querySelector('.sneak').hidden, 'the compass frame and the sneak icon stand on the HUD, the icon hidden');
+  t.ok(hud.querySelectorAll('.nf').length === 4 && hud.querySelectorAll('.map i[data-part]').length === 8 && hud.querySelector('.map img') && hud.querySelector('.xh img') && hud.querySelector('.sneak').hidden && hud.querySelector('.wslot') && hud.querySelector('.mslot'), 'the compass frame, the sneak icon and the weapon and magic slots stand on the HUD, the icon hidden');
   w.WgScripts.state.globals.set('chargenstate', -1); w.WgScripts.state.journal.set('a1_1_findspymaster', 10);
   P.leave();
   t.ok(R.playKeys === null && R.playRules === null && !(R.thirdDist > 0) && !Object.prototype.hasOwnProperty.call(R, 'fovY'), 'left: the body and the FOV are the Preview\'s again');

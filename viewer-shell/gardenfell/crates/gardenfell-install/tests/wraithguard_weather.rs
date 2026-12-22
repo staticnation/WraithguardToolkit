@@ -34,3 +34,30 @@ fn openmw_fallbacks_go_to_their_own_weather() {
     let ini = openmw_to_ini_with(cfg, &ALL_WEATHERS).unwrap();
     assert!(ini.contains("[Weather Cloudy]\nGlare View=0.5"), "{ini}");
 }
+
+/// Patch 0044: `Clouds Maximum Percent` per weather and `Timescale Clouds` in the timings, from Morrowind.ini and from
+/// openmw.cfg's fallbacks alike (Morrowind.exe `updateClouds` 0x43ec20, Wraithguard `cs-ghidra/r52_sky.md` 7).
+#[test]
+fn clouds_maximum_percent_and_timescale_clouds_are_read() {
+    let ini = "[Weather]\nTimescale Clouds=1\n\
+[Weather Clear]\nCloud Speed=1.25\nClouds Maximum Percent=1.0\n\
+[Weather Thunderstorm]\nCloud Speed=3\nClouds Maximum Percent=0.66\n\
+[Weather Foggy]\nCloud Speed=1.25\n";
+    let cfg = "fallback=Weather_Timescale_Clouds,1\n\
+fallback=Weather_Clear_Clouds_Maximum_Percent,1.0\n\
+fallback=Weather_Thunderstorm_Clouds_Maximum_Percent,0.66\n\
+fallback=Weather_Foggy_Cloud_Speed,1.25\n";
+    for (what, text) in [("Morrowind.ini", ini), ("openmw.cfg", cfg)] {
+        let v = parse(&ini_json_with(text, &ALL_WEATHERS)).unwrap();
+        assert_eq!(v.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(true), "{what}");
+        let w = v.get("weathers").unwrap();
+        let cmp = |n: &str| w.get(n).unwrap().get("cloudsMaxPercent").unwrap().as_f64().unwrap();
+        assert!((cmp("Thunderstorm") - 0.66).abs() < 1e-6, "{what}");
+        assert_eq!(cmp("Clear"), 1.0, "{what}");
+        assert_eq!(cmp("Foggy"), 1.0, "{what}: a weather without the key has 1");
+    }
+    let off = parse(&ini_json_with("[Weather]\nTimescale Clouds=0\n[Weather Clear]\nCloud Speed=1\n", &ALL_WEATHERS)).unwrap();
+    assert_eq!(off.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(false));
+    let none = parse(&ini_json_with("[Weather Clear]\nCloud Speed=1\n", &ALL_WEATHERS)).unwrap();
+    assert_eq!(none.get("timing").unwrap().get("timescaleClouds").unwrap().as_bool(), Some(false), "no key: off");
+}
