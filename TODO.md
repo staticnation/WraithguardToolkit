@@ -89,11 +89,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   for what the sections below still list, and ZNAM's default (`cs-ghidra/PLAN.md` row 13), which waits on two Ghidra
   checks: whether anything in the CS calls 0x547bb0 from a dialog, and whether Morrowind.exe's 0x4de380 reads a
   plugin's ZNAM as well as a save's.
-- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`), left: 119's line frequency
-  (0x528f80 not read: the Preview speaks when the actor is silent); 134's NPC light pick and enchantment recharge (not
-  modeled); fix 24's gap unit (its clock byte is not read: the Preview takes 6 seconds). 66 of `r40_mcp_b.md`'s
-  functions read only by inference (mostly menus and the spellmaker) need a byte diff of the two exes on disk; there is
-  no unpatched copy outside Ghidra.
+- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`, `r40_mcp_d.md`), left: 134's NPC
+  light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
+  knock-down or a head under water (check against `r40_mcp_d.md`); the meaning of the changes `r40_mcp_d.md` marks M.
 - **Fights between actors** (`cs-ghidra/r42_fight.md`, `r48_guards.md`), left: the crimes the Preview has no layer for
   (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as

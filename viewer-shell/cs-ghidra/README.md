@@ -65,6 +65,7 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r40_cs.md` (R40): how much of the Construction Set is named, its record classes' shared layout and its file
   class, and where the Editor still differs (ZNAM, two cell writers, text table import and export).
 - `r40_mcp_c.md` (R40): r40_mcp_b's inferred rows read byte by byte where it paid (22 of 88; the rest still inferred).
+- `r40_mcp_d.md` (R40): the byte comparison of the patched and unpatched programs, and when an actor says a voice line.
 - `r41_cs.md` (R41): the CS's cell writers (both, by a virtual on the cell), the initially disabled reference (ZNAM:
   read by both exes, which corrects r40_cs.md), the Creature, Birthsign, Region and path grid loaders, the dialogue
   export, the object window's search, and where the Editor differs.
