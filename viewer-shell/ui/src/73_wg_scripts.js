@@ -2462,11 +2462,32 @@ const WgScripts={
       // A stretch of a group (openmw.animation's startKey / stopKey) on an actor drawn from its pool: set on its links.
       const st=this.anims.get(key), L=App._liveRefs.get(key);
       if(st && st.slots.some(q=>q && q.from!=null) && L && L.pool && this.setWindow(key, L)) return;
+
       const spec=this.animSpec(key);
-      previewSwapActor(key, spec).then(ok=>{
-        if(ok && p && p.by==='AI' && typeof WgAI==='object'){ const m=this.modelOfKey(key); if(m) WgAI.markBuilt(m, p.group, p.speed); }
-        if(!ok && this.animSpec(key)===spec){ if(p && p.by==='AI') this._dirtyAI=true; else this._dirtyScene=true; }
-      }, ()=>{ this._dirtyScene=true; });
+      const pending=previewSwapActor(key, spec);
+      const wish=L.wish;
+
+      pending.then(ok=>{
+        // Ignore results from an actor that was replaced or a newer swap request.
+        if(App._liveRefs.get(key)!==L || L.wish!==wish) return;
+
+        if(ok && p && p.by==='AI' && typeof WgAI==='object'){
+          const m=this.modelOfKey(key);
+          if(m) WgAI.markBuilt(m, p.group, p.speed);
+        }
+
+        // Only the current request can request a scene redraw.
+        if(!ok && this.animSpec(key)===spec){
+          if(p && p.by==='AI') this._dirtyAI=true;
+          else this._dirtyScene=true;
+        }
+      }, ()=>{
+        // A failed obsolete request must not redraw the scene either.
+        if(App._liveRefs.get(key)!==L || L.wish!==wish) return;
+        if(p && p.by==='AI') this._dirtyAI=true;
+        else this._dirtyScene=true;
+      });
+
       return;
     }
     /* Anything else shows a group only by the scene being drawn again - but only when what
