@@ -242,8 +242,6 @@ are done and marked so.)
   (`91_wg_animsound.js`, `71_wg_walk.js`; `world.rs` must send them), and a creature lacking a type falls to them too.
 - Meshes (28): the texture apply mode REPLACE (unlit, texture alone) is not read; a map naming a UV set past the end takes the
   last set, not set 0 (`nif.rs`).
-- Script check (30): warn when anything follows a Random under 256 in a condition. `StopSound` with no reference stops the
-  sounds that have none (25).
 - An arrow with a cast-on-strike enchantment should also go off where it meets the water, area and all
   (`cs-ghidra/r58_open.md` 16).
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,

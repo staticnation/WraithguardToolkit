@@ -2020,14 +2020,15 @@ mod tests {
         assert_eq!(said, vec!["ta is not a function the game knows".to_string()], "{said:?}");
     }
 
-    /// Bugs of the unpatched game (the Morrowind Code Patch's fixes 103, 141, 143; r32.md).
+    /// Bugs of the unpatched game (the Morrowind Code Patch's fixes 103, 141, 143; r32.md) and the one no patch is
+    /// named for, Random under 256 in a condition (r58_open.md 30), whose message does not mention the Code Patch.
     #[test]
     fn unpatched_game_bugs() {
         let said = |body: &str| -> Vec<(String, String)> {
             let kinds = |id: &str| (id.eq_ignore_ascii_case("gold_001")).then_some(*b"MISC");
             check_script_full(&format!("begin t\n{body}\nend\n"), "t", &["gvar".to_string()], &OtherLocals::new(), &kinds)
                 .into_iter()
-                .filter(|f| f.2.contains("Code Patch"))
+                .filter(|f| f.2.contains("Code Patch") || f.2.contains("under 256 in an if or while"))
                 .map(|f| (f.1.to_string(), f.2))
                 .collect()
         };
