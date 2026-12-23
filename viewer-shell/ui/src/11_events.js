@@ -265,6 +265,7 @@ function boot(){
 
 
   $('#p_fog').onchange=()=>{ if(App.R){ App.R.opts.fog=$('#p_fog').checked; App.R.dirty=true; } };
+  if($('#p_flat')) $('#p_flat').onchange=()=>{ if(App.R){ App.R.opts.flatLight=$('#p_flat').checked; App.R.dirty=true; } };
   /* Round 15 item 4: the fog density only means anything under a sky, so it folds away
      with the switch. (The sunshafts folded with it too until round 18gi, which is how
      that switch and Particles went missing in every room, where the switch is forced

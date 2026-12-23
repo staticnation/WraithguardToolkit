@@ -9318,6 +9318,8 @@ class Renderer{
     const tint = c => (under && lit)? Sky.underwaterTint(c, uwK) : c;
     let sunCol = tint(room? room.sunlight : (scat&&now)? mul(now.sun, lm.sunMult) : [1,1,1]);
     let ambCol = tint(room? room.ambient : (scat&&now)? mul(now.ambient, lm.ambMult) : [1,1,1]);
+    // Wraithguard: flat light, as the Construction Set's bright lights: no sun, everything lit the same from all sides.
+    if(this.opts.flatLight && !(typeof WgPlay==='object' && WgPlay.on)){ sunCol=[0,0,0]; ambCol=[1,1,1]; }
     // A lightning flash is already in `now.sun` and the fog colour (25_sky.js `at`; the game lights neither the ambient
     // nor the sky with it, cs-ghidra/r52_sky.md 4).
     /* The sky's own colour takes the sky blend, not the fog's: the probe reads them

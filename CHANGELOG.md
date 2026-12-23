@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Preview: flat light** (`06_gl.js` `opts.flatLight`, `p_flat`). A switch under Fog that lights everything the same from all sides
+  with no sun, like the Construction Set's bright lights, for working in dark places. Off at every start; Play ignores it.
 - **Play mode: rough first-person arms** (`95_wg_play_body.js` `armPart`, `matrix`; `cs-ghidra/r62_first_person.md`). The body's own
   arms and the weapon in hand at the camera, following three quarters of the look up or down. They can cut into walls.
 - **Play mode: your own body in the third person, a first version** (`95_wg_play_body.js`). The character stands where you stand
