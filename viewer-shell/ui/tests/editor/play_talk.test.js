@@ -35,12 +35,14 @@ module.exports = async (t) => {
   w.WgEditor = { nativeLinks: async () => new Set(['editDialoguePlay']), ask: async (link, body) => { asked.push([link, body]); const a = answers.shift(); return typeof a === 'function' ? a(body) : a; } };
   const ans = (line, extra) => Object.assign({ speaker: { id: 'fargoth', name: 'Fargoth', race: 'Wood Elf', creature: false }, topics: ['latest rumors', 'Background', 'Secret Place'], line,
     disposition: 40, services: ['Barter'], gmst: { sGoodbye: 'Goodbye', sJournalEntry: 'Your journal has been updated.', iDaysinPrisonMod: 100, sNotifyMessage43: 'You spent %d days in prison.', sNotifyMessage44: 'Your %s skill decreased to %d.', sNotifyMessage39: 'Your %s skill increased to %d.', iVoiceHitOdds: 0 } }, extra || {});
+  const tick = () => new Promise(r => setTimeout(r, 5));
   const seg = (...parts) => parts.map(p => typeof p === 'string' ? { t: p } : p);
 
   // ---- the greeting: its text, then its result; menu mode holds the world.
   answers.push(ans({ topic: 'Greeting 5', id: 'g5', text: 'Hello %PCName. Heard the latest rumors?', segments: seg('Hello ', { t: '%PCName', macro: 'PCName' }, '. Heard the ', { t: 'latest rumors', topic: 'latest rumors' }, '?'),
     script: 'Journal "MS_Test" 10\nAddTopic "Secret Place"' }));
   const ok = await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
+  await tick();
   t.ok(ok && T.open && S.menuOpen() && T.holds(), 'the window is up: MenuMode, the world held');
   t.ok(!w.App.R.fly.keys.W, 'a held walking key is let go: its release is not seen while the window is up');
   t.ok(asked.length === 2, 'the greeting\'s result ran, so the topic list is asked again: ' + asked.length);
@@ -58,21 +60,28 @@ module.exports = async (t) => {
   t.ok(J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)) === '["apple","Écho","Edge","Zebra"]', 'case ignored, accents beside their letter: ' + J(T.listed(['Zebra', 'Écho', 'apple', 'Edge'], true)));
 
   // ---- a topic with Choice: topics are ignored while choices are up; a choice asks the same topic again.
-  answers.push(ans({ topic: 'latest rumors', id: 'r1', text: 'Want to hear it?', segments: seg('Want to hear it?'), script: 'Choice "Yes" 1\nChoice "No" 2' }));
+  let late; answers.push(ans({ topic: 'latest rumors', id: 'r1', text: 'Want to hear it?', segments: seg('Want to hear it?'), script: 'Choice "Yes" 1\nChoice "No" 2' }), () => new Promise(r => { late = r; }));
   await T.topic('latest rumors');
+  await tick();
+  t.ok(typeof late === 'function' && !T._busy, 'the choices take a click while the topic list is still being made again');
   t.ok(J(T.choices.map(c => c.label)) === '["Yes","No"]' && T.choiceTopic === 'latest rumors', 'the choices are up for their topic, a second Choice under the first');
   const n0 = asked.length;
   await T.topic('Secret Place');
   t.ok(asked.length === n0, 'a topic click while choices are up is ignored');
   t.ok(T.goodbye() === false && T.open, 'Goodbye does nothing while choices are unanswered');
   answers.push(ans({ topic: 'latest rumors', id: 'r1y', text: 'They say...', segments: seg('They say...'), script: 'ModDisposition 80\nGoodbye' }), ans(null, { disposition: 100 }));
-  await T.choose(1);
+  const clicked = T.choose(1);
+  t.ok(!box.querySelector('[data-tc]'), 'a click takes the choices away at once, before the answer');
+  await clicked; await tick();
+  late(ans(null, { topics: ['stale'] })); await tick();
+  t.ok(!T.topics.includes('stale'), 'the topic list asked before the choice is dropped');
   const ch = asked[asked.length - 2][1];
   t.ok(ch.topic === 'latest rumors' && ch.choice === 1, 'the choice asks its topic with its number: ' + J([ch.topic, ch.choice]));
   const F = S.actors.get('f1');
   t.ok(T.who.disposition === 100 && F.disp === 50 + 60, 'ModDisposition: the computed 40 held to 100, the byte moved by 60: ' + T.who.disposition + ' / ' + F.disp);
   t.ok(T.choices.length === 1 && T.choices[0].bye, 'Goodbye leaves one choice that closes');
-  await T.choose(1);
+  T.choices.unshift({ label: 'Stay', n: 1 }); T.draw();
+  box.querySelectorAll('[data-tc]')[1].onclick();
   t.ok(!T.open && !S.menuOpen() && box.hidden, 'its click closes the window');
 
   // ---- the arrest: the guard's greeting, Jail, the sentence once the window is closed.
@@ -84,12 +93,14 @@ module.exports = async (t) => {
   const G = S.actorOf({ key: 'g1', id: 'guard1' }, true); G._arrest = true;
   answers.push(ans({ topic: 'Greeting 1', id: 'ga', text: 'Stop right there!', segments: seg('Stop right there!'), script: 'Choice "Pay" 1 "Jail" 2' }, { speaker: { id: 'guard1', name: 'Guard' }, globals: { pchascrimegold: 0, crimegolddiscount: 125.5 } }));
   await T.talkTo({ key: 'g1', id: 'guard1' }, { arrest: true });
+  await tick();
   const gq = asked.filter(q => q[1].speaker === 'guard1')[0][1];
   t.ok(T.open && gq.state.game.bounty === 250, 'the guard greets; the bounty goes with the question');
   t.ok(gq.state.globals.gamehour === 12, 'GameHour is the clock, not the record\'s start value: ' + gq.state.globals.gamehour);
   t.ok(S.state.globals.get('crimegolddiscount').v === 125 && S.state.globals.get('pchascrimegold').v === 0, 'the fine\'s globals are set for the result scripts');
   answers.push(ans({ topic: 'Greeting 1', id: 'gj', text: '', segments: [], script: 'GoToJail' }, { speaker: { id: 'guard1', name: 'Guard' } }));
   await T.choose(2);
+  await tick();
   t.ok(S.bounty() === 0 && !G._arrest && T._jail === 250, 'GoToJail: bounty 0, the arrest over, the sentence waiting for the window to close');
   const day0 = S.state.day;
   T.goodbye();

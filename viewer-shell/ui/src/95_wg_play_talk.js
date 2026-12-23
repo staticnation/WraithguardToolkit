@@ -33,6 +33,8 @@ const WgTalk={
   choiceTopic:'',        // the topic those choices belong to
   topics:[],             // the topics the speaker answers (the engine's list)
   gm:{},                 // the window's words (the install's GMSTs, from the engine's answer)
+  _seq:0,                // counts the questions: an answer that comes after the window closed or a newer one is dropped
+  _wait:null,            // the topic clicked while an answer was out: asked when it is in
   _el:null, _busy:false, _jail:null, _inResult:false, _arrest:false,
 
   /** The commands 73_wg_scripts.js hands here. */
@@ -180,7 +182,7 @@ const WgTalk={
     const t=inst || (o.key && o.id? o : {key, id, ref:S.refByKey? S.refByKey(key) : null});
     if(!S.isActorRef(t)) return null;
     const A=S.actorOf(t, true); if(!A) return null;
-    return {t, A, id, tag:A.tag, inst:inst||null, creature:A.tag==='CREA', name:id, services:[], disposition:null};
+    return {t, A, id, tag:A.tag, inst:inst||null, creature:A.tag==='CREA', name:this.nameFor(id), services:[], disposition:null};
   },
   /** Why the game would not greet now (`MACT::greeting` refuses), or ''. */
   refusal(A){
@@ -192,10 +194,11 @@ const WgTalk={
     return '';
   },
   /** The crosshair's name for an actor (the tooltip). */
-  tipFor(o){
-    const who=this.speakerOf(o); if(!who) return null;
-    const def=typeof WgScripts==='object' && WgScripts.actorDefs? WgScripts.actorDefs.get(who.id) : null;
-    return [(def && def.name) || (this._names && this._names.get(who.id)) || (typeof WgMenus==='object'? WgMenus.nameOf(who.id) : who.id)].filter(Boolean);
+  tipFor(o){ const who=this.speakerOf(o); return who? [who.name].filter(Boolean) : null; },
+  /** An actor's name from what the page has, before the engine's answer; the id where nothing has it. */
+  nameFor(id){
+    const def=typeof WgScripts==='object' && WgScripts.actorDefs? WgScripts.actorDefs.get(id) : null;
+    return (def && def.name) || (this._names && this._names.get(id)) || (typeof WgMenus==='object' && WgMenus.nameOf? WgMenus.nameOf(id) : '') || id;
   },
   /** The Activate key on an object: an actor is spoken to. */
   activate(o){
@@ -216,7 +219,8 @@ const WgTalk={
     const who=this.speakerOf(t);
     if(!who) return false;
     if(this.refusal(who.A)) return false;
-    this._busy=true;
+    const q=++this._seq;
+    this._busy=true; this._wait=null;
     this._arrest=!!(opt && opt.arrest);
     this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
     this.open=true;
@@ -227,18 +231,34 @@ const WgTalk={
       const W=typeof WgAI==='object'? WgAI : null;
       if(W && W.askDisp && W.dispOf(who.A)==null) await W.askDisp(who.A);
       const r=await this.ask(who, '', 0);
+      if(q!==this._seq) return false;
       this.take(r);
       this.setGlobals(r && r.globals);
       who.A._talked=true;
       // The topic list again when the greeting's result ran: it may have set what their responses test.
-      if(r && r.line){ this.say(r.line, ''); if(String(r.line.script||'').trim()) await this.refresh(); }
+      if(r && r.line) this.said(r.line, '');
     }catch(e){
+      if(q!==this._seq) return false;
       this.log.push({error:String(e && e.message || e).replace(/^Wraithguard answered 400:\s*/, '')});
       this.draw();
       if(this._arrest){ this.close(); return false; }
-    }finally{ this._busy=false; }
+    }finally{ this.free(q); }
     this.draw();
     return true;
+  },
+  /** A response said and its result run; the topic list is then made again beside the window, which takes clicks meanwhile:
+   *  the choices a result puts up are the player's at once, as in the game. (They were dead until the list was in, seconds on
+   *  a big load order: Static, 2026-12-23, `Unlock the slave's bracers` clicked again and again.) */
+  said(line, head){
+    this.say(line, head);
+    if(String(line.script||'').trim()) this.refresh();
+  },
+  /** The question `q` is over: the window takes clicks again, and a topic clicked meanwhile is asked. */
+  free(q){
+    if(q!==this._seq) return;
+    this._busy=false;
+    const t=this._wait; this._wait=null;
+    if(t && this.open) this.topic(t);
   },
   /** An answer's speaker, topics, disposition and services into the window's state. */
   take(r){
@@ -277,38 +297,49 @@ const WgTalk={
   /** A topic clicked (`game_clickDialogueTopic` 0x5c0960): ignored while choices are on screen; the pick, else Info Refusal; a
    *  response with text is said under the topic's name, then the topic list is made again. */
   async topic(name){
-    if(!this.open || this._busy || (this.choices && this.choices.length)) return false;
+    if(!this.open || (this.choices && this.choices.length)) return false;
+    if(this._busy){ this._wait=name; return false; }
+    const q=++this._seq;
     this._busy=true;
     try{
       const r=await this.ask(this.who, name, 0);
+      if(q!==this._seq) return false;
       this.take(r);
       const line=r && r.line;
-      if(line && String(line.text||'').trim()){ this.say(line, name); if(String(line.script||'').trim()) await this.refresh(); }
-    }catch(e){ this.log.push({error:String(e && e.message || e)}); }
-    finally{ this._busy=false; this.draw(); }
+      if(line && String(line.text||'').trim()) this.said(line, name);
+    }catch(e){ if(q===this._seq) this.log.push({error:String(e && e.message || e)}); }
+    finally{ this.draw(); this.free(q); }
     return true;
   },
   /** A choice clicked (0x5bff00): the choices go, the same topic is picked again with that number, said and run. Goodbye (the
-   *  command, or a Choice reading sGoodbye with 1) closes the window instead. */
-  async choose(n){
-    const c=(this.choices||[]).find(x=>x.n===n);
+   *  command, or a Choice reading sGoodbye with 1) closes the window instead. `at`: its place on screen (two may share a number). */
+  async choose(n, at){
+    const all=this.choices||[], c=at!=null && all[at]? all[at] : all.find(x=>x.n===n);
     if(!this.open || this._busy || !c) return false;
-    this.choices=null;
+    this.choices=null; this._wait=null;
     if(c.bye){ this.close(); return true; }
+    const q=++this._seq;
     this._busy=true;
+    this.draw();
     try{
-      const r=await this.ask(this.who, this.choiceTopic, n);
+      const r=await this.ask(this.who, this.choiceTopic, c.n);
+      if(q!==this._seq) return false;
       this.take(r);
-      if(r && r.line){ this.say(r.line, ''); if(String(r.line.script||'').trim()) await this.refresh(); }
-    }catch(e){ this.log.push({error:String(e && e.message || e)}); }
-    finally{ this._busy=false; this.draw(); }
+      if(r && r.line) this.said(r.line, '');
+      // The game shows nothing either; the Log says so.
+      else this.note('do', this.who, 'no response to the choice "'+c.label+'" ('+c.n+') in the topic "'+this.choiceTopic+'"');
+    }catch(e){ if(q===this._seq) this.log.push({error:String(e && e.message || e)}); }
+    finally{ this.draw(); this.free(q); }
     return true;
   },
   /** The topic list made again after a result ran (it may have set what their responses test), and the disposition. */
   async refresh(){
     if(!this.open || !this.who) return;
-    try{ const r=await this.ask(this.who, '', 0); const line=r && r.line; this.take(r); void line; }catch(_){ }
+    const q=this._seq, k=this._again=(this._again||0)+1;
+    try{ const r=await this.ask(this.who, '', 0); if(q===this._seq && k===this._again && this.open){ this.take(r); this.draw(); } }catch(_){ }
   },
+  /** A line about a conversation in the Log. */
+  note(kind, who, text){ if(typeof WgScripts==='object' && WgScripts.say) WgScripts.say('(dialogue '+((who && who.id)||'')+')', kind, text); },
   /** The window's Goodbye button: nothing while other choices are unanswered. */
   goodbye(){
     if(!this.open) return false;
@@ -322,7 +353,8 @@ const WgTalk={
     if(box && !box.hidden){ box.hidden=true; this._msg=false; this.open=false; }
     if(!this.open && !this._el) return;
     if(typeof WgPlaySvc==='object') WgPlaySvc.closed(this.who);   // its temporary disposition dropped
-    this.open=false; this.choices=null; this._busy=false;
+    this._seq++;   // an answer still out is for a window that is gone
+    this.open=false; this.choices=null; this._busy=false; this._wait=null;
     if(this._el) this._el.hidden=true;
     const b=this._jail; this._jail=null;
     if(b!=null && !quiet) this.serve(b);
@@ -351,12 +383,12 @@ const WgTalk={
           Promise.resolve(WgVideo.play(e.file, {esc:e.esc, pauseMusic:true})).then(next, next);
           return;
         }
-        if(e!==S.RETURN) S.say(name, 'error', String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+')' : ''));
+        if(e!==S.RETURN) S.say(name, 'error', String(e && e.message || e)+(ctx.line? ' (line '+ctx.line+' of the result: '+(String(src).split(/\r?\n/)[ctx.line-1]||'').trim()+')' : ''));
       }
       finally{ this._inResult=false; }
       if(resumed && this.open){
         if([...J].some(([q, i])=>i>(before.get(q)||0))) this.log.push({notice:this.word('sJournalEntry', 'Your journal has been updated.')});
-        this.draw(); this.refresh().then(()=>this.draw());
+        this.draw(); this.refresh();
       }
     };
     go(false);
@@ -664,7 +696,7 @@ const WgTalk={
       if(x.head) txt.appendChild(wgEl('div', {class:'h'}, x.head));
       txt.appendChild(wgEl('p', null, (x.segs||[]).map(s=>s.topic? wgEl('span', {class:'ln', 'data-tt':s.topic}, s.t) : s.t)));
     }
-    if(this.choices && this.choices.length) for(const c of this.choices) txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n}, c.label));
+    if(this.choices && this.choices.length) this.choices.forEach((c, i)=>txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n, 'data-ti':i}, c.label)));
     const disp=w.disposition==null? null : Math.max(0, Math.min(100, w.disposition));
     const tp=wgEl('div', {class:'tp gm-pane', 'data-el':'MenuDialog_topics_pane'}), at=el.querySelector('.tp');
     for(const s of this.serviceRows()) tp.appendChild(this.hasService(s.id)? wgEl('a', {'data-ts':s.id}, s.label) : wgEl('a', {class:'sv', 'data-ts':s.id, title:'Comes in a later phase of Play'}, s.label));
@@ -689,7 +721,7 @@ const WgTalk={
     tp.scrollTop=scroll;
     txt.scrollTop=txt.scrollHeight;
     el.querySelectorAll('[data-tt]').forEach(a=>a.onclick=()=>this.topic(a.dataset.tt));
-    el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc));
+    el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc, +a.dataset.ti));
     el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(this.hasService(a.dataset.ts)) WgPlaySvc.show(a.dataset.ts); else if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
     el.querySelector('#wgTalkBye').onclick=()=>this.goodbye();
     el.querySelector('#wgTalkAll').onchange=e=>{ try{ localStorage.setItem('wgTalkAllTopics', e.target.checked? '1' : '0'); }catch(_){} this.draw(); };

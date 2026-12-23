@@ -137,6 +137,41 @@ impl Models {
         }
     }
 
+    /// The files a person plays by, lowest first: each a `.kf`, or the model it lies beside. As the game layers them
+    /// (cs-ghidra/r44_anim.md 3b): the man's, with a woman's over it (groups hers lacks come from his); a beast's own,
+    /// with the swimming one over it for an Argonian; in the first person the `.1st` ones, a beast's over the man's
+    /// or woman's.
+    pub fn person_files(&self, who: Person) -> Vec<String> {
+        let named = |(nif, kf): (&str, Option<&str>)| kf.unwrap_or(nif).to_string();
+        let f = |s: &str| s.to_string();
+        if who.first {
+            let mut out = vec![f("xbase_anim.1st.nif")];
+            if who.beast {
+                out.push(f("xbase_animkna.1st.nif"));
+            } else if who.female {
+                out.push(f("xbase_anim_female.1st.nif"));
+            }
+            return out;
+        }
+        let mut out = vec![named(self.xbase(who.beast, false))];
+        if who.beast && who.argonian {
+            out.push(f("xargonian_swimkna.nif"));
+        }
+        if who.female && !who.beast {
+            out.push(match &self.xbaseanimfemale {
+                Some(_) => named(self.xbase(false, true)),
+                None => f("xbase_anim_female.nif"),
+            });
+        }
+        out
+    }
+
+    /// [`Self::person_files`] read, those the setup has, then the `.kf` beside the person's own model.
+    pub fn person_kfs(&self, vfs: &Vfs, who: Person, own: Option<&str>) -> Vec<KfSequence> {
+        let files = self.person_files(who);
+        files.iter().map(String::as_str).chain(own).filter_map(|f| person_loc(vfs, f)).filter_map(|l| kf_read(vfs, &l)).map(|k| (*k).clone()).collect()
+    }
+
     /// The creatures' (Biped) base: the male humanoid's.
     pub fn creature_base_kf(&self, vfs: &Vfs) -> Option<KfSequence> {
         self.xbase_kf(vfs, false, false)
@@ -230,19 +265,30 @@ fn kf_read(vfs: &Vfs, loc: &crate::vfs::Loc) -> Option<std::sync::Arc<KfSequence
     slot.get_or_init(|| vfs.load(loc).and_then(|b| crate::nif::parse_kf(&b)).map(std::sync::Arc::new)).clone()
 }
 
-/// What names a set of animation sources: the files, base first, as [`Models::anim_sources`] and an NPC's
-/// (`xbase_kf`, then the `.kf` beside its own model, `own`) take them. Two models with one name have one
-/// animation pool, however many NPCs stand on it. Empty for none.
-pub fn sources_key(models: &Models, vfs: &Vfs, base: Option<(bool, bool)>, own: Option<&str>) -> String {
-    let base = base.and_then(|(beast, female)| {
-        let (nif, kf) = models.xbase(beast, female);
-        match kf {
-            Some(k) => vfs.resolve_mesh(k).or_else(|| vfs.resolve(k)),
-            None => kf_loc(vfs, nif),
-        }
-    });
-    let own = own.and_then(|m| kf_loc(vfs, m));
-    [base, own].iter().flatten().map(|l| kf_key(vfs, l)).collect::<Vec<_>>().join("\n")
+/// Who plays by the shared files ([`Models::person_files`]): `first` is the player's body in the first person.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Person {
+    pub beast: bool,
+    pub female: bool,
+    pub argonian: bool,
+    pub first: bool,
+}
+
+/// Where one of a person's files is: the `.kf` itself, or the one beside the model it names.
+fn person_loc(vfs: &Vfs, f: &str) -> Option<crate::vfs::Loc> {
+    if f.to_ascii_lowercase().ends_with(".kf") {
+        vfs.resolve_mesh(f).or_else(|| vfs.resolve(f))
+    } else {
+        kf_loc(vfs, f)
+    }
+}
+
+/// What names a set of animation sources: the files, base first, as [`Models::anim_sources`] and
+/// [`Models::person_kfs`] take them. Two models with one name have one animation pool, however many NPCs
+/// stand on it. Empty for none.
+pub fn sources_key(models: &Models, vfs: &Vfs, base: Option<Person>, own: Option<&str>) -> String {
+    let files = base.map(|who| models.person_files(who)).unwrap_or_default();
+    files.iter().map(String::as_str).chain(own).filter_map(|f| person_loc(vfs, f)).map(|l| kf_key(vfs, &l)).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]
@@ -270,6 +316,20 @@ mod tests {
         assert_eq!(m.xbase(true, true).0, "xbase_animkna.nif");
         assert_eq!(m.skeleton(true, false), "mod/kna.nif");
         assert_eq!(m.skeleton(false, false), "base_anim.nif", "the key it leaves out keeps its default");
+    }
+
+    #[test]
+    fn a_person_plays_by_the_files_the_game_layers() {
+        let who = |beast, female, argonian, first| Person { beast, female, argonian, first };
+        let m = Models::default();
+        assert_eq!(m.person_files(who(false, false, false, false)), ["xbase_anim.nif"]);
+        assert_eq!(m.person_files(who(false, true, false, false)), ["xbase_anim.nif", "xbase_anim_female.nif"]);
+        assert_eq!(m.person_files(who(true, true, false, false)), ["xbase_animkna.nif"], "a beast's sex does not matter");
+        assert_eq!(m.person_files(who(true, false, true, false)), ["xbase_animkna.nif", "xargonian_swimkna.nif"]);
+        assert_eq!(m.person_files(who(false, true, false, true)), ["xbase_anim.1st.nif", "xbase_anim_female.1st.nif"]);
+        assert_eq!(m.person_files(who(true, true, true, true)), ["xbase_anim.1st.nif", "xbase_animkna.1st.nif"]);
+        let own = Models::from_settings("[Models]\nxbaseanimkf = a/b.kf\nxbaseanimfemale = meshes/f.nif\n");
+        assert_eq!(own.person_files(who(false, true, false, false)), ["a/b.kf", "f.nif"]);
     }
 
     fn kf_with(idle_stop: Option<f32>, tag: &str) -> KfSequence {

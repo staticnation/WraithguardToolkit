@@ -5033,21 +5033,16 @@ fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
     Ok(serde_json::Value::Object(out).to_string())
 }
 
-/// A model's animation sources, base first, as its mesh is built from them: an NPC's base for its race's kind and its
-/// sex (`xbase_anim`, the beast or female one), with the `.kf` beside its own model when it has one; anything else
+/// A model's animation sources, base first: an NPC's shared files by its race and sex (`Models::person_files`; a `look`
+/// name's own race and sex), with the `.kf` beside its own model when it has one; anything else
 /// `anim_sources`' (a Biped creature's `xbase_anim` under its own `.kf`).
 fn model_kfs(v: &Vfs, w: Option<&World>, m: &str) -> Vec<viewcore::nif::KfSequence> {
-    let Some(id) = viewcore::npc::npc_id_of(m) else { return anim_sources(v, w, viewcore::anim::model_of(m)) };
-    let Some(w) = w else { return Vec::new() };
-    let npc = w.npc.npcs.get(&id.to_ascii_lowercase());
-    let beast = npc.and_then(|n| w.npc.races.get(&n.race.to_ascii_lowercase())).is_some_and(|r| r.beast);
-    let female = npc.is_some_and(|n| n.female);
-    let mut out: Vec<viewcore::nif::KfSequence> = w.npc.models.xbase_kf(v, beast, female).into_iter().collect();
-    if let Some(n) = npc.filter(|n| !n.model.is_empty()) {
-        let own = viewcore::world::x_twin(v, &n.model).and_then(|p| viewcore::models::kf_beside(v, &p));
-        out.extend(own);
+    if viewcore::npc::npc_id_of(m).is_none() {
+        return anim_sources(v, w, viewcore::anim::model_of(m));
     }
-    out
+    let Some((w, (who, model))) = w.and_then(|w| Some((w, viewcore::npc::person_of(&w.npc, m)?))) else { return Vec::new() };
+    let own = Some(model).filter(|m| !m.is_empty()).and_then(|m| viewcore::world::x_twin(v, &m));
+    w.npc.models.person_kfs(v, who, own.as_deref())
 }
 
 /// Wraithguard: which animation files each model plays by, as a name (`viewcore::models::sources_key`): models with one
@@ -5064,14 +5059,17 @@ fn anim_pool_keys(models: Vec<String>, state: State) -> Result<String, String> {
     let mut out = serde_json::Map::new();
     for m in models {
         // As `model_kfs` picks them.
-        let key = if let Some(id) = viewcore::npc::npc_id_of(&m) {
-            let npc = w.and_then(|w| w.npc.npcs.get(&id.to_ascii_lowercase()));
-            let beast = npc.and_then(|n| w.and_then(|w| w.npc.races.get(&n.race.to_ascii_lowercase()))).is_some_and(|r| r.beast);
-            let own = npc.filter(|n| !n.model.is_empty()).and_then(|n| viewcore::world::x_twin(&v, &n.model));
-            w.map(|_| viewcore::models::sources_key(table, &v, Some((beast, npc.is_some_and(|n| n.female))), own.as_deref())).unwrap_or_default()
+        let key = if viewcore::npc::npc_id_of(&m).is_some() {
+            let found = w.and_then(|w| viewcore::npc::person_of(&w.npc, &m));
+            found
+                .map(|(who, model)| {
+                    let own = Some(model).filter(|m| !m.is_empty()).and_then(|m| viewcore::world::x_twin(&v, &m));
+                    viewcore::models::sources_key(table, &v, Some(who), own.as_deref())
+                })
+                .unwrap_or_default()
         } else {
             let mesh = viewcore::anim::model_of(&m);
-            let base = w.is_some_and(|w| w.is_biped_mesh(mesh)).then_some((false, false));
+            let base = w.is_some_and(|w| w.is_biped_mesh(mesh)).then_some(viewcore::models::Person::default());
             viewcore::models::sources_key(table, &v, base, Some(mesh))
         };
         out.insert(m, serde_json::Value::String(key));

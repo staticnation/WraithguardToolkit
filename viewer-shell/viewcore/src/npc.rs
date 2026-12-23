@@ -836,6 +836,31 @@ fn is_beast(t: &NpcTables, npc: &NpcDef) -> bool {
     t.races.get(&npc.race.to_ascii_lowercase()).map(|r| r.beast).unwrap_or(false)
 }
 
+/// Who a mesh path (`__npc/...`) names, as its record or, after `look`, its options have it.
+pub fn def_of<'a>(t: &'a NpcTables, id: &str, opts: &NpcOpts) -> Option<std::borrow::Cow<'a, NpcDef>> {
+    let record = t.npcs.get(&id.to_ascii_lowercase());
+    let Some(l) = &opts.look else { return record.map(std::borrow::Cow::Borrowed) };
+    Some(std::borrow::Cow::Owned(NpcDef {
+        race: l.race.clone(),
+        female: l.female,
+        head: l.head.clone(),
+        hair: l.hair.clone(),
+        items: opts.worn.iter().flatten().map(|i| (1, i.clone())).collect(),
+        ..record.cloned().unwrap_or_default()
+    }))
+}
+
+/// Which of the shared animation files an NPC plays by.
+pub fn person(t: &NpcTables, npc: &NpcDef) -> crate::models::Person {
+    crate::models::Person { beast: is_beast(t, npc), female: npc.female, argonian: npc.race.eq_ignore_ascii_case("argonian"), first: false }
+}
+
+/// [`person`] and the NPC's own model for a mesh path; the man's files when nothing is known of it.
+pub fn person_of(t: &NpcTables, path: &str) -> Option<(crate::models::Person, String)> {
+    let (id, opts) = npc_request(path)?;
+    Some(def_of(t, id, &opts).map(|n| (person(t, &n), n.model.clone())).unwrap_or_default())
+}
+
 /// The animation file an NPC stands on, in the game's order (PickNpcAnimationFileName 0x4d5df0,
 /// cs-ghidra/r44_anim.md 3b): the record's own model when it names one, else a beast race's
 /// `base_animKnA.nif`, else `base_anim.nif` or, for a woman, `base_anim_female.nif` (the names the
@@ -1070,16 +1095,8 @@ fn sheath_of(model: &str) -> String {
 /// The NPC `id` as draw parts, in its own space (feet at the origin, facing +Y), or
 /// `None` when the load order does not define it or nothing of it could be read.
 pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Assembled> {
-    let record = t.npcs.get(&id.to_ascii_lowercase());
-    let made = opts.look.as_ref().map(|l| NpcDef {
-        race: l.race.clone(),
-        female: l.female,
-        head: l.head.clone(),
-        hair: l.hair.clone(),
-        items: opts.worn.iter().flatten().map(|i| (1, i.clone())).collect(),
-        ..record.cloned().unwrap_or_default()
-    });
-    let npc = made.as_ref().or(record)?;
+    let npc = def_of(t, id, &opts)?;
+    let npc: &NpcDef = &npc;
     let race = t.races.get(&npc.race.to_ascii_lowercase());
     let beast = is_beast(t, npc);
     let skel_read = skeleton(t, vfs, npc, beast, opts.group.as_deref())?;
@@ -1280,6 +1297,18 @@ mod tests {
         assert_eq!(file(&npc("Dark Elf", false, "")), "base_anim.nif");
         assert_eq!(file(&npc("Dark Elf", true, "")), "base_anim_female.nif");
         assert_eq!(file(&npc("Argonian", false, "own\\anim.nif")), "own\\anim.nif");
+    }
+
+    #[test]
+    fn a_look_name_gives_the_animations_its_race_and_sex() {
+        let mut t = NpcTables::default();
+        t.races.insert("argonian".into(), RaceDef { beast: true, ..Default::default() });
+        t.npcs.insert("player".into(), NpcDef { race: "Dark Elf".into(), ..Default::default() });
+        let who = |p: &str| person_of(&t, p).unwrap().0;
+        let p = who("__npc/player?look&race=Argonian&f&worn=a|b&drawn");
+        assert!(p.beast && p.female && p.argonian && !p.first);
+        assert!(who("__npc/player?look&race=Breton&f").female && !who("__npc/player").female && !who("__npc/nobody").beast);
+        assert!(person_of(&t, "meshes/a.nif").is_none());
     }
 
     /* What the auto-equip pass and the constant effects need (cs-ghidra/r27.md 2 and 5): an NPC's

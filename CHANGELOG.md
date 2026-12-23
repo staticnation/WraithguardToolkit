@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Women and beasts move by their own animations** (`viewcore` `models.rs` `person_files`; `cs-ghidra/r44_anim.md` 3b), your
+  character in Play too. A woman's file goes over the man's, an Argonian's swimming over the beasts' file, as in the game.
 - **Preview: flat light** (`06_gl.js` `opts.flatLight`, `p_flat`). A switch under Fog that lights everything the same from all sides
   with no sun, like the Construction Set's bright lights, for working in dark places. Off at every start; Play ignores it.
 - **Play mode: rough first-person arms** (`95_wg_play_body.js` `armPart`, `matrix`; `cs-ghidra/r62_first_person.md`). The body's own
@@ -426,6 +428,10 @@
   activator with a name shows it too, a thing without one shows none. A locked container says its lock level and a
   trapped one that it is, as a door does.
 
+- **Play mode: a dialogue choice that did nothing when clicked** (`95_wg_play_talk.js` `said`, `free`, `choose`). Clicks were
+  refused until the topic list had been made again, seconds on a big load order. The choices now answer at once and go away when
+  clicked, a topic clicked while an answer is out is asked after it, and two choices with one number (Goodbye is always 1) are
+  told apart. The window opens with the speaker's name, not the ID. A failing result script's line is quoted in the Log.
 - **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/r58_open.md` 25). It did nothing, so a
   script's own `PlaySound` played on. It now stops that sound. Tests: `scripts_r22`.
 - **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/r58_open.md` 30). A warning when

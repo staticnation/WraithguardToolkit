@@ -2322,11 +2322,17 @@ const WgScripts={
 
   /* ---- animation groups ------------------------------------------------------------------ */
 
+  /** The name a model's animations go by: an NPC's are its skeleton's, whatever it is dressed in, so its flags are cut
+   *  but for the race and sex of a `look` name (Play's character). Pure. */
+  animName(model){
+    const m=/^(__npc\/[^?]*)\?(.*)$/.exec(String(model||'')); if(!m) return String(model||'');
+    const q=m[2].split('&'); if(q[0]!=='look') return m[1];
+    return m[1]+'?look'+q.filter(x=>x==='f' || x==='first' || x.startsWith('race=')).map(x=>'&'+x).join('');
+  },
   /** The groups a model's `.kf` marks, `[[group, start, stop], ...]` (the engine's
    *  `anim_groups`), asked once a model. */
   async groupsOf(model){
-    // An NPC's groups are its skeleton's, whatever it is dressed in: one ask for every flag.
-    const k=String(model||'').replace(/^(__npc\/[^?]*)\?.*$/, '$1');
+    const k=this.animName(model);
     if(!k) return [];
     if(!this._groups.has(k)){
       this._groups.set(k, (async()=>{ try{ const r=await Engine.call('anim_groups',{models:[k]}); const o=typeof r==='string'? JSON.parse(r) : r; const l=(o && o[k])||[]; (this._groupsDone||(this._groupsDone=new Map())).set(k, l); return l; }catch(_){ return []; } })());
@@ -2335,7 +2341,7 @@ const WgScripts={
   },
   /** The groups of a model once they are known, at once (null until then; asked for then). */
   groupsKnown(model){
-    const k=String(model||'').replace(/^(__npc\/[^?]*)\?.*$/, '$1');
+    const k=this.animName(model);
     const l=this._groupsDone && this._groupsDone.get(k);
     if(!l && k) this.groupsOf(k);
     return l||null;
