@@ -106,7 +106,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `50_wg_editor_script.js` | 8 KB | The Script Edit window: checked as typed, compiled, saved to the patch. |
 | `50_wg_editor_lua.js` | 12 KB | The Lua panel: the load order's OpenMW Lua scripts checked (Teal included), with their charts. |
 | `50_wg_editor_uses.js` | 6 KB | The Use Report (Matching IDs included) and Search & Replace. |
-| `50_wg_editor_tables.js` | 6 KB | The Object Window's File menu: the text tables exported and imported. |
+| `50_wg_editor_tables.js` | 11 KB | The Object Window's File menu: the text tables exported and imported. |
 | `50_wg_editor_build.js` | 39 KB | What waits in the pool, Build patch, Verify and Test in OpenMW (`editTestRun`, with the camera's `position` and `rotation`). |
 | `50_wg_editor_keys.js` | 8 KB | The Editor's keys (through `WgKeys`: the Construction Set's clipboard keys, F1 Use Report, F11), and the page listeners that feed them. |
 | `51_wg_editor_ui.js` | 78 KB | The Editor's window furniture: dockable panels, the toolbar, flyout menus, folding sections, previews, drag-to-place. |

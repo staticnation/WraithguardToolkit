@@ -146,23 +146,27 @@ const WgPlayFight={
       cond:hand && A._cond.has(hand)? A._cond.get(hand) : null};
     return A.fight.gear;
   },
-  /** The player's constant effects, from the records the menus read: the resistances and elemental shields of its
-   *  abilities, afflictions and curses (their other effects are in its numbers already), and every effect of what it
+  /** The player's constant effects, from the records the menus read: the effect slots, elemental shields, Reflect and
+   *  Spell Absorption of its abilities, afflictions and curses (their attribute and skill effects are in its numbers
+   *  already), and every effect of what it
    *  wears with a constant enchantment, off and on again as that changes (92_wg_combat.js `enchApply`). A save's numbers
    *  hold what was worn then: that is only counted, to be taken back. */
   constants(S, A){
     const M=typeof WgMenus==='object'? WgMenus : null, C=WgCombat, f=A.fight; if(!M || !M.D || !f) return;
     const worn=[...(A.equipped||[])].map(id=>{ const r=this.itemRec(id), en=r && r.ench && M.rec('ench', r.ench); return en && en.type===3? id : null; }).filter(Boolean).sort();
-    const own=[...(A.spells||[])].filter(k=>{ const sp=M.rec('spells', k); return sp && sp.type>=1 && sp.type<=4; }).sort();
+    const own=this.spellIds(A).filter(k=>{ const sp=M.rec('spells', k); return sp && sp.type>=1 && sp.type<=4; }).sort();
     const sig=worn.join('|')+'/'+own.join('|');
     if(A._constSig===sig) return;
     A._constSig=sig;
     if(A._enchDid) C.enchApply(S, A, false);
-    const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(+e[6]||0); } return out; };
+    // Every effect slot, as commands.rs `resist_slot` has them for NPCs: the resistances, and Fortify Attack 0, Sanctuary
+    // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23.
+    const OTHER={117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23};
+    const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=OTHER[e[0]]!=null? [OTHER[e[0]], 1] : C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(+e[6]||0); } return out; };
     // [effect, skill, attribute, range, area, duration, least, most]
     const mine=own.flatMap(k=>M.rec('spells', k).fx||[]), on=worn.flatMap(id=>M.rec('ench', this.itemRec(id).ench).fx||[]);
     f.resist=slots(mine); f.resistEn=slots(on);
-    f.shields=mine.map(e=>[e[0], e[6], false]).concat(on.map(e=>[e[0], e[6], true])).filter(s=>s[0]>=4 && s[0]<=6);
+    f.shields=mine.map(e=>[e[0], e[6], false]).concat(on.map(e=>[e[0], e[6], true])).filter(s=>(s[0]>=4 && s[0]<=6) || s[0]===67 || s[0]===68);
     f.enchFx=on.map(e=>[e[0], e[2], e[1], +e[6]||0]);
     A._enchOn=true;
     if(A._numbersHold){

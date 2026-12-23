@@ -79,8 +79,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The CS's Count column (r52 6) is a use count, not only placed references: it also counts leveled list entries and
     the items and spells of placed containers, NPCs and creatures. Needs viewcore's World to hold the leveled entries,
     base inventories and spells, and `placed_counts` (`src/cellviewer/commands/editor.rs`) to add them.
-- **The CS's text tables** (`cs-ghidra/r59_text_tables.md`; `editcore/src/texttables.rs`): export is in (Object Window, File).
-  Left: import's window (the reading and its links `editTablePreview` and `editTableImport` are in and tested).
+- **The CS's text tables** (`cs-ghidra/r59_text_tables.md`; `editcore/src/texttables.rs`): export and import are in. Left: the
+  Hint Guide (0x44b870, its format is not read); the import window has not been seen in the program.
 - **Ghidra names**: the r39 and r40 passes are applied (`cs-ghidra/names.tsv`). Left: the r39 plate comments
   (`r39_plates.tsv`; the comment tools were not reachable), and the CS's object window, cell view, Land, PGRD,
   Creature, Region and Birthsign loaders (`r40_cs.md` 2).

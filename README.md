@@ -347,6 +347,8 @@ that plugin is kept byte for byte, and the plugin as it was is kept once as
   mesh as its model, as the Construction Set does.
 - **Text tables.** The Object Window's File menu writes a kind of record (or all of them) to a tab-separated
   text file as the Construction Set's Export Data does, with the pending changes in it.
+  **Import Data** reads such a file back: it lists what would change, then puts it into the pending changes as
+  one undo step. Only records that exist are changed.
 - **Ctrl+P, the command palette.** Type to find a page, a tool, a key action, a button on
   screen, a saved view, a cell or any record by id, and Enter to run or open it.
 - **Back and forward** (Alt+Left, Alt+Right, or ◀ ▶ in the record dialog's title) through

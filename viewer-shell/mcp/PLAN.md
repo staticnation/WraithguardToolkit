@@ -590,7 +590,10 @@ does that no tool, resource or prompt reaches, by page:
   `land_surfaces`; the plugin view and its verdicts are `plugin_conflicts`; Export CSV is the
   `.csv` reports. Use this record / field and Merge fields are `take_version` and `take_plugin_fields`.) (The mesh optimizer and Check meshes are `mesh_optimize` and
   `mesh_check`.)
-- **Editor:** nothing left. (Verify's sound decoding and archive-date notes are `verify_edits`' `program`
+- **Editor:** the text tables (File > Export Data and Import Data): their links `editTableExport`, `editTablePreview` and
+  `editTableImport` (`editcore/src/links.rs`) are the natural tools `export_table` and `import_table` (a preview unless told
+  to go on; into the pool). Not built.
+- **Editor, the rest:** nothing left. (Verify's sound decoding and archive-date notes are `verify_edits`' `program`
   answer, G-28, on both servers. A
   script's flowchart and a Lua script's charts are `script_flowchart` and `lua_chart`, the Lua scan is
   `lua_scan`, and Test in OpenMW is `test_setups` and `test_in_openmw`, G-25.) (Finding and

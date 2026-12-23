@@ -1392,7 +1392,8 @@ const WgCombat={
    *  up (cs-ghidra/r58_open.md 3). */
   wards(S, D){
     const out=[];
-    if(D.key==='player'){
+    // The player's too once Play has read its constant effects (95_wg_play_fight.js `constants`), worn ones included.
+    if(D.key==='player' && !(D.fight && D.fight.shields)){
       const P=typeof WgPlayFight==='object'? WgPlayFight : null;
       for(const k of P? P.spellIds(D) : D.spells||[]){
         const sp=S.spellDefs.get(k);

@@ -19,7 +19,7 @@ async function setup(answers = {}) {
   w.Engine.pick = async (kind, opts) => { picks.push([kind, opts]); return answers.pick; };
   w.wgConfirm = async m => { asks.push(m); return answers.yes !== false; };
   const menu = () => { E.fileMenu(w.document.getElementById('at')); return w.document.querySelector('.edFlyRoot'); };
-  const item = (m, label) => [...m.querySelectorAll('.it')].find(i => i.querySelector('.lb').textContent === label);
+  const item = (m, label) => [...m.querySelectorAll('.it')].filter(i => i.querySelector('.lb').textContent === label).pop();   // Export's, below Import's
   return Object.assign(p, { E, calls, picks, asks, menu, item });
 }
 
@@ -55,5 +55,33 @@ module.exports = async t => {
     r.E.links = () => ({});
     const it = r.item(r.menu(), 'Export Data');
     t.ok(it.className.includes('off') && /Needs the Editor/.test(it.title), it.className);
+  }
+
+  const PLAN = { table: 'armor', label: 'Armor', rows: 4, records: 1, fields: 1, problemCount: 2, stamp: 'ab',
+    changes: [['ARMO', 'helm <b>', 'Weight', '3.00', '<img src=x>']], problems: [[2, 'nothing', 'the load order has no Armor with this ID'], [3, 'helm', 'Value: "x" is not a whole number']] };
+  const tick = () => new Promise(f => setTimeout(f, 0));
+  { // what a file would change is shown first, as text, and nothing is asked to change
+    const r = await setup({ pick: 'C:/t/armor.txt', editTablePreview: PLAN, editTableImport: Object.assign({}, PLAN, { applied: 1 }) });
+    const m = r.menu(), lists = [...m.querySelectorAll('.it')].filter(i => i.querySelector('.lb').textContent === 'Armor…');
+    t.ok(lists.length === 2, 'Armor under Import and Export');
+    lists[0].click(); await tick();
+    const d = r.E.tableEl;
+    t.ok(!d.hidden && r.picks[0][0] === 'open' && JSON.stringify(r.calls) === JSON.stringify([['editTablePreview', { path: 'C:/t/armor.txt', table: 'armor' }]]), JSON.stringify(r.calls));
+    t.ok(/4 rows read: 1 field of 1 record would change, 2 things in it cannot be used/.test(d.textContent), d.textContent);
+    t.ok(!d.querySelector('img') && !d.querySelector('td b') && /<img src=x>/.test(d.querySelector('#edTableChanges').textContent), 'values are text');
+    t.ok(/Row 2nothingthe load order has no Armor/.test(d.querySelector('#edTableProblems').textContent), d.querySelector('#edTableProblems').textContent);
+    // Import: the file as it was shown, then the pending list read again.
+    d.querySelector('#edTableGo').click(); await tick(); await tick();
+    t.ok(JSON.stringify(r.calls.slice(1)) === JSON.stringify([['editTableImport', { stamp: 'ab', path: 'C:/t/armor.txt', table: 'armor' }], ['refresh']]), JSON.stringify(r.calls));
+    t.ok(d.hidden && r.toasts.some(x => /1 record changed from the table/.test(x)), JSON.stringify(r.toasts));
+  }
+  { // nothing to change: no Import button; a file changed since: said, and the window stays
+    let r = await setup({ pick: 'a.txt', editTablePreview: Object.assign({}, PLAN, { fields: 0, records: 0, changes: [], problemCount: 0, problems: [] }) });
+    await r.E.importTable('', '');
+    t.ok(!('table' in r.calls[0][1]) && /nothing would change/.test(r.E.tableEl.textContent) && !r.E.tableEl.querySelector('#edTableGo'), r.E.tableEl.textContent);
+    r = await setup({ pick: 'a.txt', editTablePreview: PLAN, editTableImport: new Error('the file has changed since it was read: open it again') });
+    await r.E.importTable('armor', 'Armor');
+    r.E.tableEl.querySelector('#edTableGo').click(); await tick();
+    t.ok(!r.E.tableEl.hidden && !r.E.tableEl.querySelector('#edTableGo').disabled && r.toasts.some(x => /has changed since/.test(x)), JSON.stringify(r.toasts));
   }
 };

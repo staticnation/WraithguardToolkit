@@ -359,6 +359,11 @@ module.exports = async (t) => {
     t.ok(P.attr[0] === str && C.resist(P, 3) === 0 && P.move.burdenMod === 0, 'taken off');
     P._numbersHold = true; P._constSig = null; P.equipped = new Set(['belt']); P._gearSig = null; F.gear(S, P);
     t.ok(P.attr[0] === str && C.resist(P, 3) === 32, 'a save\'s numbers hold it already'); P.equipped = new Set(); F.gear(S, P); t.ok(P.attr[0] === str - 10, 'and lose it when it comes off'); P.attr[0] = str;
+    // Worn and ability effects in every slot, Reflect and Absorption among them (REVIEW.md 5).
+    ctx.WgMenus = { D: {}, rec: (tb, id) => ({ items: { cloak: { ench: 'c' } }, ench: { c: { type: 3, fx: [[68, -1, -1, 0, 0, 0, 40, 40], [42, -1, -1, 0, 0, 0, 25, 25]] } }, spells: { atro: { type: 1, fx: [[67, -1, -1, 0, 0, 0, 50, 50], [117, -1, -1, 0, 0, 0, 10, 10]] } } }[tb] || {})[id] || null };
+    P.spells = new Set(['atro']); P.equipped = new Set(['cloak']); P._constSig = null; P._gearSig = null; F.gear(S, P);
+    t.ok(J(C.wards(S, P).map(x => x.join())) === '["67,50","68,40"]' && C.resist(P, 0) === 10 && C.resist(P, 1) === 25, 'wards and slots: ' + J([C.wards(S, P), C.resist(P, 0), C.resist(P, 1)]));
+    P.spells = new Set(); P.equipped = new Set(); P._gearSig = null; F.gear(S, P);
     F.used = keep.used; C.noise = keep.noise; P.items = keep.items; P.equipped = keep.eq; ctx.WgPlay.session.form.spells = keep.spells; ctx.WgMenus = keep.menus; if (!keep.menus) delete ctx.WgMenus; P.spells = new Set();
   }
 

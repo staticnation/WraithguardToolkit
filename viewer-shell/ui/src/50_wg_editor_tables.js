@@ -25,6 +25,12 @@ Object.assign(WgEditor, {
     const can=this.canEdit(), L=this.links();
     const each=f=>this.TABLES.map(t=>t? f(t) : {sep:true});
     WgUI.menu(at, [
+      {label:'Import Data', disabled:!can || !L.editTableImport, title:can? 'A text table read back into the pending changes: what it would change is shown first. Only records that exist are changed' : 'Needs the Editor open on a load order (see Messages)',
+       sub:can && L.editTableImport? [
+        {label:'Any table…', act:()=>this.importTable('', ''), title:'The file\'s first row tells which table it is'},
+        {sep:true},
+        ...each(([key, label])=>({label:label+'…', act:()=>this.importTable(key, label)})),
+      ] : undefined},
       {label:'Export Data', disabled:!can || !L.editTableExport, title:can? 'A tab-separated text file for one kind of record, as the Construction Set writes it: the load order with the pending changes' : 'Needs the Editor open on a load order (see Messages)',
        sub:can && L.editTableExport? [
         {label:'Only new and changed records', checked:this.tablesNew, act:()=>{ this.tablesNew=!this.tablesNew; this.fileMenu(at); },
@@ -62,5 +68,77 @@ Object.assign(WgEditor, {
     toast('Writing every table…','info',3000);
     try{ return this.exported(await this.ask('editTableExport', {folder:String(folder), new:!!this.tablesNew})); }
     catch(e){ toast(String(e.message||e),'err',6000); return null; }
+  },
+
+  /* ---- Import Data -------------------------------------------------------------------- */
+
+  /** A file read as a table: what it would change, in a window with Import and Cancel. */
+  async importTable(table, label){
+    const path=await Engine.pick('open', {title:'Import '+(label||'a text table'), filters:this.TABLE_FILES});
+    if(!path) return null;
+    toast('Reading the table…','info',2000);
+    const req=Object.assign({path:String(path)}, table? {table} : {});
+    try{ return this.showTable(req, await this.ask('editTablePreview', req)); }
+    catch(e){ toast(String(e.message||e),'err',8000); return null; }
+  },
+
+  showTable(req, r){
+    if(!this.tableEl){
+      const d=wgEl('div', {id:'edTablePanel', class:'ori', hidden:true},
+        wgEl('div', {class:'orihead'}, wgEl('b', {id:'edTableTitle'}, 'Import Data'), wgEl('span', {style:'flex:1'}),
+          wgEl('button', {class:'btn dim ic', id:'edTableX', title:'Close: nothing is changed'}, '\u2715')),
+        wgEl('div', {class:'oribody', id:'edTableBody'}));
+      WgUI.mount(d);
+      d.querySelector('#edTableX').onclick=()=>{ d.hidden=true; };
+      this.tableEl=d;
+    }
+    const d=this.tableEl, body=d.querySelector('#edTableBody'), s=(n, w)=>n+' '+w+(n===1? '' : 's');
+    d.hidden=false;
+    d.querySelector('#edTableTitle').textContent='Import '+r.label;
+    const more=(shown, all)=>all>shown? wgEl('div', {class:'hint'}, 'The first '+shown+' of '+all+'.') : null;
+    const name=t=>this.NAMES[t]||t;
+    const kids=[wgEl('div', {class:'hint'}, req.path),
+      wgEl('div', {class:'hint'}, s(r.rows,'row')+' read: '+(r.fields? s(r.fields,'field')+' of '+s(r.records,'record')+' would change' : 'nothing would change')+
+        (r.problemCount? ', '+s(r.problemCount,'thing')+' in it cannot be used' : '')+'.')];
+    if(r.fields){
+      const go=wgEl('button', {class:'btn sm', id:'edTableGo', title:'Into the pending changes, as one change: Undo takes it back. No plugin is written'}, 'Import');
+      const no=wgEl('button', {class:'btn dim sm', id:'edTableNo'}, 'Cancel');
+      go.onclick=()=>{ go.disabled=true; return this.runTable(req, r); };
+      no.onclick=()=>{ d.hidden=true; };
+      kids.push(wgEl('div', {class:'orirow'}, wgEl('span', {class:'v'}, go, ' ', no)),
+        wgEl('div', {class:'orisec'}, 'What would change'),
+        wgEl('table', {class:'edT', id:'edTableChanges'},
+          wgEl('thead', null, wgEl('tr', null, wgEl('th', null, 'Record'), wgEl('th', null, 'Field'), wgEl('th', null, 'Now'), wgEl('th', null, 'In the file'))),
+          wgEl('tbody', null, r.changes.map(([tag, id, column, from, to])=>wgEl('tr', null,
+            wgEl('td', null, name(tag)+' '+id), wgEl('td', null, column), this.tableCell(from), this.tableCell(to))))),
+        more(r.changes.length, r.fields));
+    }
+    if(r.problemCount) kids.push(wgEl('div', {class:'orisec'}, 'Cannot be used'),
+      wgEl('table', {class:'edT', id:'edTableProblems'}, wgEl('tbody', null, r.problems.map(([line, id, message])=>wgEl('tr', null,
+        wgEl('td', {class:'num'}, line? 'Row '+line : ''), wgEl('td', null, id), wgEl('td', null, message))))),
+      more(r.problems.length, r.problemCount));
+    wgSet(body, kids);
+    return r;
+  },
+  /** A value as a cell of the list: a long one cut short, whole in its tooltip. */
+  tableCell(v){
+    const t=String(v), cut=t.length>120;
+    return wgEl('td', cut? {title:t.slice(0,2000)} : null, t===''? '(empty)' : cut? t.slice(0,120)+'…' : t);
+  },
+
+  /** The table shown, put into the pending changes. */
+  async runTable(req, shown){
+    let r;
+    try{ r=await this.ask('editTableImport', Object.assign({stamp:shown.stamp}, req)); }
+    catch(e){
+      const go=this.tableEl.querySelector('#edTableGo'); if(go) go.disabled=false;
+      toast(String(e.message||e),'err',8000); return null;
+    }
+    const lost=r.problemCount-shown.problemCount;
+    this.tableEl.hidden=true;
+    toast(r.applied+' record'+(r.applied===1? '' : 's')+' changed from the table - in Pending, and Undo takes it back'+(lost>0? '; '+lost+' could not be (see Messages)' : ''), lost>0? 'warn' : 'ok', 6000);
+    if(lost>0 && typeof WgLog==='object' && WgLog.add) for(const [, id, message] of r.problems.filter(p=>!p[0])) WgLog.add('Import Data: '+id+': '+message, 'warn');
+    await this.refreshPending();
+    return r;
   },
 });

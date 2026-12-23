@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Editor: the Construction Set's text tables, import** (File > Import Data). The file is read and what it would change is
+  listed first, value by value; Import puts it into the pending changes as one undo step, and no plugin is written. Only
+  records that exist are changed, and only the fields that differ. What cannot be used is named with its row: an unknown ID, a
+  number out of range, a name too long, a condition or other column of a response (the text and the result are read, as in
+  the Construction Set). A file saved by a spreadsheet reads too. An interior is not renamed, and no response is made.
+- **Editor: skills and magic effects can be found and edited by the engine** (`key.rs`): they have no ID and were passed over,
+  so Play also takes the load order's own skill values now, not only the defaults.
 - **Editor: the Construction Set's text tables, export** (Object Window, File > Export Data; `texttables.rs`,
   `50_wg_editor_tables.js`, `cs-ghidra/r59_text_tables.md`). One tab-separated file for a kind of record, 28 in all, dialogue
   and game settings included, laid out as the Construction Set writes it, from the load order with the pending changes. "Only
@@ -328,6 +335,9 @@
 
 ### Fixed
 
+- **Play mode: the player's constant effects** (`95_wg_play_fight.js` `constants`; `92_wg_combat.js` `wards`). Only the
+  resistances and elemental shields counted. Worn Chameleon, Sanctuary and Fortify Attack now reach the fight, and the
+  player's abilities and worn things give Reflect and Spell Absorption. Tests: `play_fight`.
 - **Play mode: broken weapons and armor stay broken** (`92_wg_combat.js` `broke`; `95_wg_play_fight.js` `gear`). The
   player's broken armor kept its rating and, with the weapon, came back whole the next time the gear was built. A broken
   piece is now taken off, stays at condition 0 until repaired, and cannot be put on. Tests: `play_fight`.
