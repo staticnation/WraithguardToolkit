@@ -506,8 +506,7 @@ impl Session {
         small.then(|| cells(self.use_report(record_type, rid)))
     }
 
-    /// One plugin's magic effect records (`MGEF`), in file order, read as they come (`records`
-    /// keys a record by its id, which a magic effect does not have: it is named by `effect_id`).
+    /// One plugin's magic effect records (`MGEF`), in file order, read as they come.
     /// None for a plugin that cannot be read.
     pub fn magic_effects(&self, plugin: &str) -> Vec<Value> {
         let Some((_, path)) = self.paths.get(&plugin.to_lowercase()) else { return Vec::new() };
@@ -715,6 +714,28 @@ impl Session {
         let flags = rec.get("data").and_then(|d| d.get("flags")).map(|f| f.to_string().to_uppercase()).unwrap_or_default();
         let height = rec.get("water_height").and_then(Value::as_f64).unwrap_or(0.0);
         Some((flags.contains("HAS_WATER"), height))
+    }
+
+    /// One plugin's cells without their references, by key (lower case), in file order: the front of each
+    /// CELL record, up to its first reference, parsed. What the text tables list - every cell of a load
+    /// order with its references is more than the memory there is.
+    pub fn cell_heads(&self, plugin: &str) -> IndexMap<String, Value> {
+        let path = self.paths.get(&plugin.to_lowercase()).map(|(_, p)| p.clone()).filter(|_| self.from_files);
+        let heads = path.and_then(|p| with_file_bytes(&p, |raw| Ok(cell_heads_of(raw))).ok());
+        match heads {
+            Some(h) => h.into_iter().map(|r| (record_key(&r).to_lowercase(), r)).collect(),
+            None => self
+                .records(plugin, "CELL")
+                .iter()
+                .map(|(k, r)| {
+                    let mut r = r.clone();
+                    if let Some(m) = r.as_object_mut() {
+                        m.insert("references".into(), serde_json::json!([]));
+                    }
+                    (k.clone(), r)
+                })
+                .collect(),
+        }
     }
 
     /// Each plugin's records of a tag, in load order (`records` for all of them, the unread
@@ -949,7 +970,8 @@ impl Session {
         }
         for name in self.known(plugins) {
             let recs = self.records(&name, &tag);
-            if let Some(rec) = recs.get(&want).filter(|r| type_name(r) == record_type) {
+            // As asked for first: a few IDs of the game's own files end in a space.
+            if let Some(rec) = recs.get(&rid.to_lowercase()).or_else(|| recs.get(&want)).filter(|r| type_name(r) == record_type) {
                 if deletes(rec) {
                     // A deletion takes the record out (as OpenMW does): the versions before
                     // it no longer count, and a later plugin may define it again.
@@ -1360,6 +1382,34 @@ pub(crate) fn cell_water_of(raw: &[u8], want: &str) -> Option<(bool, f64)> {
         }
     }
     found
+}
+
+/// Every cell of a plugin's bytes up to its first reference, as its record without them.
+fn cell_heads_of(raw: &[u8]) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    while at + 16 <= raw.len() {
+        let size = u32::from_le_bytes([raw[at + 4], raw[at + 5], raw[at + 6], raw[at + 7]]) as usize;
+        let end = (at + 16).saturating_add(size).min(raw.len());
+        if &raw[at..at + 4] == b"CELL" {
+            let body = &raw[at + 16..end];
+            let mut len = 0usize;
+            for (sub, bytes) in crate::frames::subrecords(body) {
+                if matches!(sub, b"FRMR" | b"MVRF" | b"NAM0") {
+                    break;
+                }
+                len = (len + 8 + bytes.len()).min(body.len());
+            }
+            let mut head = raw[at..at + 16].to_vec();
+            head[4..8].copy_from_slice(&(len as u32).to_le_bytes());
+            head.extend_from_slice(&body[..len]);
+            if let Ok(v) = crate::plugin::record_value(&head) {
+                out.push(v);
+            }
+        }
+        at = (at + 16).saturating_add(size);
+    }
+    out
 }
 
 /// The tags whose records are keyed by their first `NAME` subrecord alone (the id, as

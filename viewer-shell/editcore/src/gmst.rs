@@ -29,6 +29,27 @@ pub fn known() -> &'static HashMap<String, Known> {
     })
 }
 
+/// How many settings the Construction Set numbers (its table at 0x6a8128, `cs-ghidra/r59_text_tables.md` 2).
+pub const COUNT: usize = 1521;
+
+/// The known settings' names by number, as the Construction Set and the game number them (three of the file's numbers
+/// have a second name, another spelling without the exe's spaces: the first is the exe's).
+pub fn by_number() -> &'static [&'static str] {
+    static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut names = Vec::with_capacity(COUNT);
+        for l in include_str!("../data/gmst_names.txt").lines().filter(|l| !l.starts_with('#')) {
+            let mut f = l.split('\t');
+            if let (Some(i), Some(name)) = (f.next().and_then(|i| i.parse::<usize>().ok()), f.next())
+                && i == names.len()
+            {
+                names.push(name);
+            }
+        }
+        names
+    })
+}
+
 /// Whether the game knows a setting of this name (any case).
 pub fn is_known(name: &str) -> bool {
     known().contains_key(&name.trim().to_lowercase())
@@ -101,6 +122,8 @@ mod tests {
     fn names_defaults_and_groups() {
         assert!(is_known("fMinWalkSpeed") && is_known("FMINWALKSPEED") && is_known("fWereWolfIntellegence"));
         assert!(!is_known("fMinWalkSpeeed"));
+        assert_eq!(by_number().len(), COUNT);
+        assert_eq!((by_number()[0], by_number()[464], by_number()[COUNT - 1]), ("sMonthMorningstar", "fRepairMult", "sWitchhunter"));
         assert_eq!(nearest("fMinWalkSpeeed"), Some("fMinWalkSpeed"));
         assert_eq!(default_of("fMinWalkSpeed"), Some("150"));
         assert_eq!(default_of("iGreetDistanceMultiplier"), Some("10"));

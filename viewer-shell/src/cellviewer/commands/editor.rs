@@ -721,6 +721,15 @@ pub(super) fn editor_link(state: State, name: String, body: String) -> Result<St
         let b: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
         granted::plugin_in_place(b.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
     }
+    // A text table is written where the person chose, and read from the file they chose.
+    if matches!(name.as_str(), "editTableExport" | "editTablePreview" | "editTableImport") {
+        let b: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+        // Whichever it names is asked about: the file, the folder every table goes into, or both.
+        let named: Vec<&str> = ["path", "folder"].iter().filter_map(|k| b.get(*k)).map(|v| v.as_str().unwrap_or("")).collect();
+        for path in if named.is_empty() { vec![""] } else { named } {
+            granted::check(path)?;
+        }
+    }
     let (vfs, order_file) = if name == "editVerify" {
         let app = state.app();
         (app.vfs.clone(), app.order_file.clone())

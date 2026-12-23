@@ -114,7 +114,7 @@ const WgMenus={
   cannotWear(A, r){
     const race=this.rec('races', A && A.race);
     if(race && race.beast && this.slotOf(r)==='boots') return this.word(r.t==='CLOT'? 'sNotifyMessage15' : 'sNotifyMessage14', 'A beast race cannot wear this.');
-    if((r.t==='WEAP' || r.t==='ARMO') && r.health>0 && A && A.broken && A.broken.has(String(r.id).toLowerCase())) return this.word('sInventoryMessage1', 'It is broken.');
+    if((r.t==='WEAP' || r.t==='ARMO') && r.health>0 && A && A._cond && A._cond.get(String(r.id).toLowerCase())<=0) return this.word('sInventoryMessage1', 'It is broken.');
     return '';
   },
   /** What equipping `id` takes off: the pure slot rule over the equipped ids. */

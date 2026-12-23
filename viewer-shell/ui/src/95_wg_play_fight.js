@@ -137,11 +137,11 @@ const WgPlayFight={
       pieces.push({id, slot:d.slot, rating, health:d.health, cond:A._cond.has(id)? A._cond.get(id) : d.health});
     }
     let ar=0;
-    if(pieces.length){
-      const bare=(+sk[17]||0)**2*rules.bare;
-      for(let i=0;i<9;i++){ const p=pieces.find(x=>x.slot===i); ar+=this.SHARE[i]*(p? p.rating : bare); }
-    }
     A.fight.armor=pieces.filter(p=>p.cond>0 || !p.health);
+    if(A.fight.armor.length){
+      const bare=(+sk[17]||0)**2*rules.bare;
+      for(let i=0;i<9;i++){ const p=A.fight.armor.find(x=>x.slot===i); ar+=this.SHARE[i]*(p? p.rating : bare); }
+    }
     A.fight.gear={weapon:hand, ar, shield:A.fight.armor.some(p=>p.slot===8), ammo:quiver, ammoCount:quiver? (A.items.get(quiver)|0) : 0,
       cond:hand && A._cond.has(hand)? A._cond.get(hand) : null};
     return A.fight.gear;

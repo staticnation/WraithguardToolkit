@@ -914,10 +914,21 @@ const WgCombat={
     gr.cond-=n;
     if(gr.cond<=0){
       S.say(A.id, 'do', A.id+'\'s '+gr.weapon+' breaks');
-      gr.weapon=''; gr.cond=null;
+      const id=gr.weapon; gr.weapon=''; gr.cond=null;
       if(A._cb){ A._cb.mode=null; A._cb.drawn=false; }
       if(typeof previewDrawWeapon==='function') previewDrawWeapon(A.key, false);
+      if(A.key==='player') this.broke(S, A, id);
     }
+  },
+  /** Play's player's broken weapon or armor: kept at condition 0 (mended by repair), taken off as the game unequips it, and
+   *  the gear the fight reads built again. */
+  broke(S, D, id){
+    (D._cond||(D._cond=new Map())).set(id, 0);
+    if(D.equipped) D.equipped.delete(id);
+    const M=typeof WgMenus==='object'? WgMenus : null, P=typeof WgPlayFight==='object'? WgPlayFight : null;
+    if(M && M.D && M.applyGear) M.applyGear(D);
+    D._gearSig=null;
+    if(P && P.gear && D.pcSkills && D.fight) P.gear(S, D);
   },
   /** A skill used in a fight: Play's player only (95_wg_play_fight.js `used`, its first use value). */
   practice(A, skill){ if(A && A.key==='player' && skill>=0 && typeof WgPlayFight==='object') WgPlayFight.used(skill, 0); },
@@ -996,6 +1007,7 @@ const WgCombat={
     const list=D.fight.armor, i=list.indexOf(p); if(i>=0) list.splice(i, 1);
     this.rateGear(S, D);
     if(p.slot===8 && D.fight.gear) D.fight.gear.shield=false;
+    if(D.key==='player' && p.id) this.broke(S, D, p.id);
     S.say(D.id, 'do', D.id+'\'s armor ('+['helmet', 'cuirass', 'left pauldron', 'right pauldron', 'greaves', 'boots', 'left gauntlet', 'right gauntlet', 'shield'][p.slot]+') breaks');
   },
 

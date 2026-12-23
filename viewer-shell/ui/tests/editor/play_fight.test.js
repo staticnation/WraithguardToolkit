@@ -59,6 +59,11 @@ module.exports = async (t) => {
   F.sheet(S, P); F.gear(S, P);
   t.ok(P.fight.gear.weapon === 'iron longsword' && C.skill(P) === 60 && C.attr(P, 0) === 60 && C.strengthNow(P) === 60, 'the player\'s sheet, skills and weapon');
 
+  // ---- a broken weapon is taken off and stays at 0 (REVIEW.md 4).
+  P.fight.gear.cond = 1; C.wear(S, P, 5); P._gearSig = null; F.gear(S, P);
+  t.ok(P._cond.get('iron longsword') === 0 && !P.equipped.has('iron longsword') && P.fight.gear.weapon === '', 'broken: off, and not back whole at the next rebuild');
+  P._cond.delete('iron longsword'); P.equipped.add('iron longsword'); P._gearSig = null; F.gear(S, P);
+
   // ---- one damage function: player against B is A against B, and B against the player is B against A.
   const sw = () => ({ lo: 2, hi: 12, type: 'chop', s: 0.7 });
   const J = JSON.stringify;

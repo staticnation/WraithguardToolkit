@@ -82,6 +82,10 @@ pub const ANSWERS: &[&str] = &[
     "editPlayServices",
     "editWhoCanSay",
     "editVerify",
+    // The Construction Set's text tables (`texttables`)
+    "editTableExport",
+    "editTablePreview",
+    "editTableImport",
     // 7c
     "editBuildInfo",
     "editBuildCheck",
@@ -355,7 +359,7 @@ impl Links {
     /// Editor's lock (Messages, 2026-11-05: `editTopics` 52 s, `editDialogueFlags` 66 s,
     /// `editDialoguePlay` 71 s, `editLandPending` 40 s, each held the Editor while it read
     /// one plugin after another, and the links asked meanwhile waited).
-    fn warm_for(&self, name: &str) {
+    fn warm_for(&self, name: &str, body: &str) {
         if name == "editTopic" {
             // One topic: where each plugin's records of it lie, not every plugin's dialogue read whole.
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_dialogue_index()));
@@ -396,6 +400,17 @@ impl Links {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.session.warm(&["PGRD"]);
                 self.session.warm_ids(&["LAND", "CELL"]);
+            }));
+        } else if name == "editTableExport" {
+            // The tables asked for name what is read. (A file's own table is known only once it is read.)
+            let Ok(req) = body_of(body) else { return };
+            let one = req.get("table").and_then(Value::as_str).and_then(crate::texttables::table_of);
+            let tags = crate::texttables::tags_read(one);
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.session.warm(&tags);
+                if one.is_none_or(|t| t.key == "dialogue") {
+                    self.session.warm_dialogue();
+                }
             }));
         } else if name == "editPlayServices" {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm(crate::play_services::WARM)));
@@ -681,7 +696,7 @@ impl Links {
             self.warm_cells(body);
         }
         let t_read = std::time::Instant::now();
-        self.warm_for(name);
+        self.warm_for(name, body);
         let read_ms = t_read.elapsed().as_millis();
         if name == "editUses"
             && let Some(out) = self.uses_link(body)
@@ -743,7 +758,7 @@ impl Links {
     /// form is: the same reads first, the same lock and journal, the same edit.
     pub fn call_land(&self, body: &LandBody) -> Res<String> {
         let name = body.link();
-        self.warm_for(name);
+        self.warm_for(name, "");
         self.answered(name, |ed| answer_land(ed, body)).0.map(|a| a.text())
     }
 }
@@ -959,6 +974,28 @@ fn answer_land(ed: &mut Editor, body: &LandBody) -> Res<Answer> {
             Json(edit(ed.set_pathgrid(cell, &points, &edges))?)
         }
     })
+}
+
+/// A text table's file read: its text, and what tells that it is the same file still.
+fn table_file(req: &Value) -> Res<(String, String)> {
+    let path = PathBuf::from(need_words(req, "path", "path")?.trim());
+    let size = std::fs::metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?.len();
+    if size > crate::texttables::MAX_FILE {
+        return Err(format!("{} is too big for a text table", path.display()));
+    }
+    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    use std::hash::{DefaultHasher, Hasher};
+    let mut h = DefaultHasher::new();
+    h.write(&bytes);
+    Ok((edit(crate::texttables::decode(&bytes))?, format!("{:016x}", h.finish())))
+}
+
+/// A request's text table, when it names one.
+fn table_request(req: &Value) -> Res<Option<&'static crate::texttables::Table>> {
+    match req.get("table").and_then(Value::as_str).filter(|t| !t.trim().is_empty()) {
+        None => Ok(None),
+        Some(t) => crate::texttables::table_of(t).map(Some).ok_or_else(|| format!("there is no text table {t}")),
+    }
 }
 
 /// One link answered against the Editor.
@@ -1333,6 +1370,57 @@ pub fn answer(ed: &mut Editor, name: &str, body: &str, ctx: &Ctx) -> Res<Answer>
                 }
             }
             Json(json!({"active": ed.queue.active, "records": ed.queue.len(), "differs": differs}))
+        }
+        // The Construction Set's File > Export Data: `{table, path}`, one table into the file chosen, or
+        // `{folder}`, every one into a folder under its usual name; `new`: only what the plugin being edited
+        // has or the pool changes. `{files: [{table, label, path, rows}], notes}`.
+        "editTableExport" => {
+            let req = body_of(body)?;
+            let new = req.get("new").is_some_and(crate::session::truthy);
+            let one = table_request(&req)?;
+            let todo: Vec<(&crate::texttables::Table, PathBuf)> = match one {
+                Some(t) => vec![(t, PathBuf::from(need_words(&req, "path", "path")?.trim()))],
+                None => {
+                    let dir = PathBuf::from(need_words(&req, "folder", "folder")?.trim());
+                    crate::texttables::TABLES.iter().map(|t| (t, dir.join(if new { format!("new {}", t.file) } else { t.file.to_string() }))).collect()
+                }
+            };
+            let (mut files, mut notes) = (Vec::new(), Vec::new());
+            for (table, path) in todo {
+                // A table goes into a text file: never over a plugin.
+                if path.extension().is_some_and(|e| ["esp", "esm", "omwaddon", "omwgame", "ess", "bsa"].iter().any(|x| e.eq_ignore_ascii_case(x))) {
+                    return Err(format!("{}: a table is a text file (.txt)", path.display()));
+                }
+                let (text, rows, said) = ed.text_table(table, new);
+                let (bytes, lost) = crate::texttables::encode(&text);
+                crate::plugin_io::write_whole(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+                notes.extend(said.into_iter().map(|n| format!("{}: {n}", table.label)));
+                if lost > 0 {
+                    notes.push(format!("{}: {lost} row(s) have characters the plugins' code page has not, written as ?", table.label));
+                }
+                files.push(json!({"table": table.key, "label": table.label, "path": path.to_string_lossy(), "rows": rows}));
+            }
+            Json(json!({"files": files, "notes": notes}))
+        }
+        // File > Import Data, first as a list of what would change (`table`: which one the file is, else its
+        // first row tells): the plan's view (`texttables::Plan::view`) and `stamp`, the file as it was read.
+        "editTablePreview" => {
+            let req = body_of(body)?;
+            let (text, stamp) = table_file(&req)?;
+            let mut out = edit(ed.table_plan(table_request(&req)?, &text))?.view();
+            out["stamp"] = json!(stamp);
+            Json(out)
+        }
+        // Then into the pool, one undo step, when the file is still the one that was listed.
+        "editTableImport" => {
+            let req = body_of(body)?;
+            let want = need_words(&req, "stamp", "stamp")?;
+            let (text, stamp) = table_file(&req)?;
+            if stamp != want {
+                return Err("the file has changed since it was read: open it again".into());
+            }
+            let plan = edit(ed.table_plan(table_request(&req)?, &text))?;
+            Json(edit(ed.apply_table(plan))?)
         }
         "editFilterChoices" => Json(crate::fields::filter_choices()),
         "editUndo" => Json(ed.undo()),

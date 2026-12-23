@@ -28,6 +28,7 @@
 //! - [`session`]: a load order's records and placed objects as the Editor finds them
 //!   (`EditorSession.find`, `find_ref`).
 //! - [`verify`]: the verifier's checks over what the patch carries.
+//! - [`texttables`]: the Construction Set's text tables (File > Export Data and Import Data).
 //! - [`uses`]: the Use Report (the files scanned, records read, or the use index) and
 //!   Search & Replace over it.
 
@@ -61,6 +62,7 @@ pub mod scripts;
 pub mod search;
 pub mod session;
 pub mod testrun;
+pub mod texttables;
 pub mod uses;
 pub mod verify;
 

@@ -317,7 +317,61 @@ pub fn auto_calc(
     (attr, out)
 }
 
+/// What the game works out for an auto-calculated NPC, in place of what its record holds.
+pub(crate) struct AutoStats {
+    pub attributes: [u8; 8],
+    pub health: i64,
+    pub magicka: i64,
+    pub fatigue: i64,
+    pub reputation: i64,
+}
+
+/// What working NPCs out takes from the load order, read once for many of them.
+pub(crate) struct AutoTools {
+    skills: [Skill; 27],
+    magicka: f64,
+    per_rank: i64,
+    per_level: i64,
+}
+
+impl AutoTools {
+    /// One NPC's numbers (`cs-ghidra/r52_services.md` 11), its race and class given.
+    pub(crate) fn stats(&self, npc: &Value, race: Option<&Value>, class: Option<&Value>) -> AutoStats {
+        let class = class.map(class_of).unwrap_or_default();
+        let data = |k: &str| npc.get("data").and_then(|d| d.get(k)).and_then(Value::as_i64);
+        let level = data("level").unwrap_or(1);
+        let female = flags(npc.get("npc_flags")).iter().any(|f| f == "FEMALE");
+        let (a, _) = auto_calc(race, female, &class, level, &self.skills);
+        let at = |i: usize| i64::from(a[i]);
+        let per = 4 + i64::from(class.favored.contains(&5))
+            + match class.specialization {
+                0 => 1,
+                1 => -1,
+                _ => 0,
+            };
+        AutoStats {
+            attributes: a,
+            health: ((at(0) + at(5)) >> 1) + (level - 1) * per,
+            magicka: (at(1) as f64 * self.magicka).trunc() as i64,
+            fatigue: at(0) + at(2) + at(3) + at(5),
+            reputation: auto_reputation(text(npc.get("faction")), data("rank").unwrap_or(0), level, self.per_rank, self.per_level),
+        }
+    }
+}
+
 impl Editor {
+    pub(crate) fn auto_tools(&self) -> AutoTools {
+        let gmst = |id: &str, or: f64| {
+            self.record_of("GMST", id).as_ref().and_then(crate::dialogue_game::gmst_value).and_then(|v| v.as_f64()).unwrap_or(or)
+        };
+        AutoTools {
+            skills: self.play_skills(),
+            magicka: gmst("fNPCbaseMagickaMult", 2.0),
+            per_rank: gmst("iAutoRepFacMod", 2.0) as i64,
+            per_level: gmst("iAutoRepLevMod", 0.0) as i64,
+        }
+    }
+
     fn record_of(&self, tag: &str, id: &str) -> Option<Value> {
         if id.trim().is_empty() {
             return None;

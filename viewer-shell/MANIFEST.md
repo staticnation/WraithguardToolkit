@@ -106,6 +106,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `50_wg_editor_script.js` | 8 KB | The Script Edit window: checked as typed, compiled, saved to the patch. |
 | `50_wg_editor_lua.js` | 12 KB | The Lua panel: the load order's OpenMW Lua scripts checked (Teal included), with their charts. |
 | `50_wg_editor_uses.js` | 6 KB | The Use Report (Matching IDs included) and Search & Replace. |
+| `50_wg_editor_tables.js` | 6 KB | The Object Window's File menu: the text tables exported and imported. |
 | `50_wg_editor_build.js` | 39 KB | What waits in the pool, Build patch, Verify and Test in OpenMW (`editTestRun`, with the camera's `position` and `rotation`). |
 | `50_wg_editor_keys.js` | 8 KB | The Editor's keys (through `WgKeys`: the Construction Set's clipboard keys, F1 Use Report, F11), and the page listeners that feed them. |
 | `51_wg_editor_ui.js` | 78 KB | The Editor's window furniture: dockable panels, the toolbar, flyout menus, folding sections, previews, drag-to-place. |
@@ -221,7 +222,7 @@ names a command that is not defined, or one is left unregistered.
 - **viewer**: `viewer_profile_read`, `viewer_profile_write`
 - **window**: `window_set`
 
-## The Editor's links (`editcore/src/links.rs`, `ANSWERS`: 63)
+## The Editor's links (`editcore/src/links.rs`, `ANSWERS`: 68)
 
 The page asks the engine for these through `editor_link`; each takes and answers JSON. By area:
 
@@ -233,6 +234,7 @@ The page asks the engine for these through `editor_link`; each takes and answers
 - **pool**: `editUndo`, `editRedo`, `editRevision`, `editPending`
 - **scripts**: `editScript`, `editResult`, `editScriptWords`, `editScriptRefs`, `editLeveledRoll`
 - **dialogue**: `editTopics`, `editTopic` (deleted responses marked, new ones too), `editNewResponse`, `editMoveResponse`, `editCopyTopic`, `editDialogueFlow`, `editDialogueMap`, `editDialogueFlags`, `editDialoguePlay`, `editWhoCanSay`
+- **text tables**: `editTableExport`, `editTablePreview` (what a file would change; changes nothing), `editTableImport` (into the pool, one undo step)
 - **finishing**: `editVerify`, `editBuildInfo`, `editBuildCheck`, `editBuild`, `editBuildStatus`, `editTestSetups`, `editTestPlan` (what a test would start, nothing started; the MCP server's dry run), `editTestRun` (takes `position {x, y, z}` and `rotation` for Test from the camera: a startup script of `PositionCell` in an interior, `coe` and `Position` outdoors)
 
 ## Editor modules (`editcore/src`)
@@ -265,6 +267,7 @@ The page asks the engine for these through `editor_link`; each takes and answers
 | `scripts.rs` | 496 | A script's source saved with its bytecode. |
 | `search.rs` | 584 | The Object Window's search by any field; find and replace in every record type. |
 | `session.rs` | 1829 | A load order's records and placed objects as the Editor finds them; the Use Report's index (`uses_of`), `magic_effects`, `placed_in_plugins`, `find_deleted`. |
+| `texttables.rs` | 1708 | The Construction Set's text tables: written, and read back into the pool. |
 | `testrun.rs` | 428 | Test in OpenMW: the scratch plugin, the game started on it, from the camera's pose when asked. |
 | `uses.rs` | 742 | The Use Report and Search & Replace. |
 | `verify.rs` | 2301 | Verify: checks over what the patch carries, including what the Construction Set repairs or refuses on load, an NPC placed twice, and path grid points by Fix invalid points' rule (`fix_path_grid`). |

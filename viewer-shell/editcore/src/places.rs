@@ -794,7 +794,7 @@ impl Editor {
 
     /// Fields into the patch (land's, a cell's region): onto the patch's own record, or as
     /// field values over the load order's (the winner as the base).
-    fn queue_land_fields(&mut self, found: &Found, fields: Vec<(&str, Value)>) -> Result<(), EditError> {
+    pub(crate) fn queue_land_fields(&mut self, found: &Found, fields: Vec<(&str, Value)>) -> Result<(), EditError> {
         if found.new {
             let Some(mine) = self.queue.new_record(&found.record_type, &found.key).cloned() else {
                 return err(format!("{} is no longer in the patch", found.key));

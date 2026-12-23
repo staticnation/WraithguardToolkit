@@ -103,7 +103,7 @@ const WgLook={
     const glyphs=[];
     for(let i=0; i<256; i++){
       const f=j=>v.getFloat32(296+i*56+j*4, true);
-      glyphs.push({u:f(1), v:f(2), width:f(9), height:f(10), before:f(11), kerning:f(12), ascent:f(13)});
+      glyphs.push({u:f(1), v:f(2), u2:f(3), v2:f(6), width:f(9), height:f(10), before:f(11), kerning:f(12), ascent:f(13)});
     }
     return {size:v.getFloat32(0, true), page, glyphs};
   },
@@ -157,6 +157,16 @@ const WgLook={
     }
     return loops;
   },
+  /** A glyph's outlines in the font's own pixels. Its picture is where its uvs say: a page of a finer font (a mod's) has
+   *  more pixels to a glyph than the glyph's width and height, which are its size on the screen. Pure. */
+  glyphLoops(tex, g){
+    const x0=Math.round(g.u*tex.w), y0=Math.round(g.v*tex.h);
+    const w=g.u2>g.u? Math.round((g.u2-g.u)*tex.w) : Math.round(g.width), h=g.v2>g.v? Math.round((g.v2-g.v)*tex.h) : Math.round(g.height);
+    if(!(w>0 && h>0)) return [];
+    const sx=g.width/w, sy=g.height/h, loops=this.trace(tex, x0, y0, w, h, this.LEVEL);
+    return sx===1 && sy===1? loops : loops.map(l=>l.map(([x, y])=>[x*sx, y*sy]));
+  },
+  LEVEL:72,             // the alpha an outline follows: low enough to keep the stock font's thin strokes whole
   /** A TrueType font of a `.fnt` and its page: 64 units a pixel, the line height the em, so CSS at the line height's
    *  pixels is the game's own size. Pure: an ArrayBuffer. */
   build(fnt, tex, family){
@@ -170,7 +180,7 @@ const WgLook={
     const bytes=(n, f)=>{ const b=new ArrayBuffer(n), d=new DataView(b); f(d); return b; };
     const glyf=[], loca=[0], adv=[], lsb=[]; let at=0, most=0, loopsMost=0, pointsMost=0, xMin=0, yMin=0, xMax=0, yMax=0;
     const add=(g)=>{
-      const loops=g && g.width>0 && g.height>0? this.trace(tex, Math.round(g.u*tex.w), Math.round(g.v*tex.h), Math.round(g.width), Math.round(g.height), 112)
+      const loops=g && g.width>0 && g.height>0? this.glyphLoops(tex, g)
         .map(l=>l.map(([x, y])=>[Math.round((x+g.before)*U), Math.round((g.ascent-y)*U)]).filter((p, i, a)=>{ const q=a[(i+1)%a.length]; return p[0]!==q[0] || p[1]!==q[1]; })).filter(l=>l.length>2) : [];
       const pts=loops.flat(); let n=0, box=[0, 0, 0, 0];
       if(pts.length){

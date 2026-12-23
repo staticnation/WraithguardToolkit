@@ -1129,6 +1129,61 @@
    "example": {
     "id": "101"
    }
+  },
+  "editTableExport": {
+   "req": [],
+   "opt": [
+    "table",
+    "path",
+    "folder",
+    "new"
+   ],
+   "ans": [
+    "files",
+    "notes"
+   ],
+   "example": {}
+  },
+  "editTablePreview": {
+   "req": [
+    "path"
+   ],
+   "opt": [
+    "table"
+   ],
+   "ans": [
+    "table",
+    "label",
+    "rows",
+    "records",
+    "fields",
+    "problemCount",
+    "changes",
+    "problems",
+    "stamp"
+   ],
+   "example": {}
+  },
+  "editTableImport": {
+   "req": [
+    "path",
+    "stamp"
+   ],
+   "opt": [
+    "table"
+   ],
+   "ans": [
+    "table",
+    "label",
+    "rows",
+    "records",
+    "fields",
+    "problemCount",
+    "changes",
+    "problems",
+    "applied"
+   ],
+   "example": {}
   }
  }
 }

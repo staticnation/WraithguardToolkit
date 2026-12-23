@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Editor: the Construction Set's text tables, export** (Object Window, File > Export Data; `texttables.rs`,
+  `50_wg_editor_tables.js`, `cs-ghidra/r59_text_tables.md`). One tab-separated file for a kind of record, 28 in all, dialogue
+  and game settings included, laid out as the Construction Set writes it, from the load order with the pending changes. "Only
+  new and changed records" is its "New"; Export All Data writes every table into a folder. On the three game masters each
+  table reads back with nothing changed.
 - **Play mode: the HUD's weapon and magic slots** (`95_wg_play.js` `slots`, `drawSlots`; `cs-ghidra/r50_ui.md` 2,
   `r52_misc.md` 11). Beside the bars, two 36 x 36 frames in the game's thin border: the weapon in hand with its icon and a
   condition bar in `color_weapon_fill`, and the readied spell (its first effect's icon) or enchanted item (its icon and a
@@ -323,6 +328,12 @@
 
 ### Fixed
 
+- **Play mode: broken weapons and armor stay broken** (`92_wg_combat.js` `broke`; `95_wg_play_fight.js` `gear`). The
+  player's broken armor kept its rating and, with the weapon, came back whole the next time the gear was built. A broken
+  piece is now taken off, stays at condition 0 until repaired, and cannot be put on. Tests: `play_fight`.
+- **Play mode: the menu font reads again** (`95_wg_play_look.js`). Letters were taken from the font's page by their size on
+  the screen, so a font with a finer page (a mod's) showed only a corner of each letter; they are now taken by the page's own
+  coordinates and scaled to the letter's size. Thin strokes of the stock font no longer break up.
 - **Weather sounds follow the weather's change** (`63_wg_sound.js` `weatherStep`, `25_sky.js` `loopGains`,
   `cs-ghidra/r52_sky.md` 5). Each weather in the blend plays its own loops at the game's volumes: the ambient loop at
   its record's volume x the weather's share (off under 0.05), the rain loop by how far the share is past Rain

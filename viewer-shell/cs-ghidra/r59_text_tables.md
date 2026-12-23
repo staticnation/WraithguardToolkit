@@ -7,8 +7,8 @@ the code, M = one step inferred.
 ## 1. Where the commands are (H)
 
 - File > **Import Data** (one item a table) and File > **Export Data** (a submenu a table: "All ..." and "New ...").
-  "New" passes the switch r52 called "modified only": the rows whose record has form flag bit 1 (changed since its
-  plugin was loaded). Under them: Hint Guide (0x44b870, a report), **Export All Data** and **Export All New Data**.
+  "New" passes the switch r52 called "modified only": the rows whose record has the modified bit (form flags bit 1), the
+  Object Window's " *" (M: the active plugin's records carry it too; its setter at load was not read). Under them: Hint Guide (0x44b870, a report), **Export All Data** and **Export All New Data**.
 - A table's own item asks for a file (0x415270, "Text File (Tab Delimited) (*.TXT)"), starting in the CS's folder with
   **no name suggested**. Export All asks once, then writes every table into the current folder, over files of the same name:
 

@@ -62,6 +62,7 @@
 50_wg_editor_script.js
 50_wg_editor_lua.js
 50_wg_editor_uses.js
+50_wg_editor_tables.js
 50_wg_editor_build.js
 50_wg_editor_keys.js
 51_wg_editor_ui.js

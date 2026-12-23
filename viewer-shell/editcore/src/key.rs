@@ -104,7 +104,7 @@ pub fn deletes(record: &Value) -> bool {
     record.get("flags").and_then(Value::as_str).is_some_and(|f| f.split('|').any(|p| p.trim() == "DELETED"))
 }
 
-/// What identifies a record within its type: an `id` for most; an interior cell by its
+/// What identifies a record within its type: an `id` for most; a skill or a magic effect by its number's name (`Block`); an interior cell by its
 /// name and an exterior by `(x, y)` (an interior's grid is a placeholder 0, 0); a start
 /// script by the script it starts (OpenMW keys it by NAME); a path grid by its cell's
 /// name for an interior, else its grid; a landscape by its grid. `""` when nothing names it.
@@ -117,6 +117,14 @@ pub fn record_key(record: &Value) -> String {
     }
     if let Some(id) = text(record.get("id")) {
         return id.to_string();
+    }
+    // A skill or a magic effect has no id: its own number, by name, is what it is found by.
+    if let Some(own) = match rtype {
+        "Skill" => text(record.get("skill_id")),
+        "MagicEffect" => text(record.get("effect_id")),
+        _ => None,
+    } {
+        return own.to_string();
     }
     if rtype == "Cell" && is_interior(record) {
         return record.get("name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -158,6 +166,8 @@ mod tests {
         assert_eq!(record_key(&json!({"type": "PathGrid", "cell": "Balmora", "data": {"grid": [-3, -2]}})), "(-3, -2)");
         assert_eq!(record_key(&json!({"type": "StartScript", "id": "x", "script": "Main"})), "Main");
         assert_eq!(record_key(&json!({"type": "Header"})), "");
+        assert_eq!(record_key(&json!({"type": "Skill", "skill_id": "Block"})), "Block");
+        assert_eq!(record_key(&json!({"type": "MagicEffect", "effect_id": "WaterBreathing"})), "WaterBreathing");
         assert_eq!(type_of("npc"), Some("Npc"));
         assert_eq!(tag_of("Npc"), Some("NPC_"));
         assert!(deletes(&json!({"flags": "PERSISTENT | DELETED"})));

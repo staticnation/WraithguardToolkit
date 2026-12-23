@@ -363,6 +363,7 @@ const WgEditor={
     d.innerHTML=
       '<div class="edPane" id="edObjects">'+
         '<div class="edHead"><b>Object Window</b><span style="flex:1"></span>'+
+          '<button class="btn sm" id="edFileBtn" title="The Construction Set\'s File menu: Import Data and Export Data, its tab-separated text tables">File</button> '+
           '<button class="btn sm" id="edDialBtn" title="Topics and their responses, in the order the engine reads them">Dialogue</button> '+
           '<button class="btn sm" id="edLayersBtn" title="Groups of references shown or hidden in the render window">Layers</button> '+
           '<button class="btn sm" id="edLuaBtn" title="The load order\'s OpenMW Lua scripts, checked by the engine: conflicts, missing files, per-frame costs">Lua</button> '+
@@ -416,6 +417,7 @@ const WgEditor={
     d.querySelector('#edCellFilter').oninput=e=>{ this.cellFilter=e.target.value; this.resetLimit('cells'); this.drawCells(); };
     d.querySelector('#edPendBtn').onclick=()=>this.showPending();
     d.querySelector('#edLayersBtn').onclick=()=>this.showLayers();
+    d.querySelector('#edFileBtn').onclick=e=>{ e.stopPropagation(); this.fileMenu(e.currentTarget); };
     d.querySelector('#edDialBtn').onclick=()=>this.showDialogue();
     d.querySelector('#edLuaBtn').onclick=()=>this.showLua();
     const tabsAll=d.querySelector('#edTabsAll');
