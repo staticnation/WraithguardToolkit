@@ -562,6 +562,46 @@ const WgMenus={
     return '__npc/player?look&race='+safe(race.id)+(A.sex==='f'? '&f' : '')+'&head='+safe(A.head)+'&hair='+safe(A.hair)+'&worn='+worn.join('|')
       +(drawn? '&drawn' : '')+(worn.some(id=>this.item(id).t==='LIGH')? '&night' : '');
   },
+  /** The player standing in the inventory's box, drawn by the Preview's renderer: as tall as the box, half as wide. */
+  figure(A){
+    const cv=wgEl('canvas', {'data-el':'MenuInventory_CharacterImage', role:'img', 'aria-label':A.name||'', style:'flex:1;min-height:0;display:block'}), path=this.figurePath(A);
+    if(path && typeof App==='object' && App.R && App.R.thumbBegin && typeof loadMeshes==='function') this.figureMesh(path);
+    cv._draw=()=>this.drawFigure(cv);
+    return cv;
+  },
+  async figureMesh(path){
+    const R=App.R, F=this._figure;
+    if((F && F.path===path && F.R===R) || this._figureAsk===path) return;
+    this._figureAsk=path;
+    let m=null; try{ [m]=await loadMeshes([path]); }catch(_){}
+    if(this._figureAsk!==path) return;
+    this._figureAsk='';
+    if(App.R!==R || !this.open) return;
+    const h=m && !m.err && m.parts && m.parts.length? R.thumbBegin(m.parts) : null; if(!h) return;
+    this.dropFigure();
+    Object.assign(h, this.figureFrame(m.parts));
+    this._figure={h, R, path};
+    const live=this._el && this._el.querySelector('[data-el="MenuInventory_CharacterImage"]'); if(live && live._draw) live._draw();
+  },
+  /** What the figure's picture holds ({c, rz, rxy}): all of the parts as they are drawn, in a box half as wide as it is tall. */
+  figureFrame(parts){
+    const lo=[Infinity, Infinity, Infinity], hi=[-Infinity, -Infinity, -Infinity];
+    for(const p of parts) for(let i=0; i<p.pos.length; i++){ const k=i%3, v=p.pos[i]; if(v<lo[k]) lo[k]=v; if(v>hi[k]) hi[k]=v; }
+    const side=Math.max(-lo[0], hi[0], 1), rz=Math.max((hi[2]-lo[2])/2, side*2)*0.9;   // 0.9: `thumbDraw` adds 1.14 of air
+    return {c:[0, (lo[1]+hi[1])/2, (lo[2]+hi[2])/2], rz, rxy:rz};
+  },
+  dropFigure(){ const f=this._figure; this._figure=null; if(f && typeof App==='object' && App.R===f.R) f.R.thumbEnd(f.h); },
+  /** The figure on its canvas, the last one until a new one is read. */
+  drawFigure(cv){
+    const f=this._figure, H=Math.min(720, cv.clientHeight|0); if(!f || f.R!==App.R || H<16) return false;
+    const w=Math.max(8, H>>1);
+    try{
+      const p=f.R.thumbDraw(f.h, Math.PI/2, H, {el:0}), g=p && cv.getContext('2d'); if(!g) return false;
+      cv.width=w; cv.height=H; cv.style.width=w+'px';
+      g.putImageData(new ImageData(new Uint8ClampedArray(p.data.buffer, p.data.byteOffset||0, p.w*p.h*4), p.w, p.h), -((H-w)>>1), 0);
+      return true;
+    }catch(_){ return false; }
+  },
   inventory(style){
     const A=this.player(), W=(k, d)=>this.word(k, d);
     const win=this.win('MenuInventory', this.readied(A), style, {fill:true});
@@ -590,13 +630,13 @@ const WgMenus={
       };
       return c;
     });
-    // The figure's box holds the armor rating; the figure itself is not drawn yet.
     wgSet(win.body,
       wgEl('div', {style:'display:flex;gap:6px;align-items:flex-start;padding:0 4px'}, this.weightBar('MenuInventory_Weightbar', A), filters),
       wgEl('div', {style:'flex:1;min-height:0;display:flex;gap:4px;padding:0 4px 4px'},
-        wgEl('div', {class:'gm-box', 'data-el':'MenuInventory_character_box', style:'display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:96px;flex:none'},
+        wgEl('div', {class:'gm-box', 'data-el':'MenuInventory_character_box', style:'display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:96px;flex:none'}, this.figure(A),
           wgEl('div', {'data-el':'MenuInventory_ArmorRating'}, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
         WgLook.tiles({'data-el':'MenuInventory_scrollpane', 'data-keep':'', style:'flex:1'}, cells)));
+    win.el._sized=()=>{ const c=win.el.querySelector('[data-el="MenuInventory_CharacterImage"]'); if(c && c._draw) c._draw(); };
     return win.el;
   },
 
@@ -1168,7 +1208,7 @@ const WgMenus={
     return true;
   },
   close(){
-    this.open=false; this.hideTip();
+    this.open=false; this.hideTip(); this._figureAsk=''; this.dropFigure();
     if(this._el) this._el.hidden=true;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgPlaySvc==='object' && WgPlaySvc.toolId) WgPlaySvc.hide();

@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Play mode: your character stands in the inventory** (`95_wg_play_menus.js` `figure`, `figureFrame`). The box beside the
+  items shows the player's own body with its head, hair and what is worn, and changes when something is put on or taken
+  off. Clicking the figure to take things off, and dragging items onto it, are not in yet.
 - **Play mode: condition, uses and charge belong to each copy of an item** (`95_wg_play_menus.js` `WgCopies`). They were
   kept by kind, so one worn sword wore out all of them. Every window shows a tile for each different copy with its own
   tooltip and price; the one you click is the one worn, dropped, sold, stored, repaired or used. What was worn down stays so on the
