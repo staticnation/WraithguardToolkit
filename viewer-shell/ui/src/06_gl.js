@@ -5872,6 +5872,12 @@ class Renderer{
     if(st.u.uLightN)    gl.uniform1i(st.u.uLightN,0);
     if(st.u.uLampModel) gl.uniform1i(st.u.uLampModel,0);
     if(st.u.uPivot)     gl.uniform4fv(st.u.uPivot,[0,0,0,-1]);
+    /* Wraithguard: and the reflection pass's clip plane with the room's view distance. A frame that ended in
+       the reflection left everything under the water line dropped, and a portrait stands about its own origin:
+       beside any water, Play's race menu showed only the top half of the head. */
+    if(st.u.uClip)      gl.uniform1i(st.u.uClip,0);
+    if(st.u.uClipZ)     gl.uniform1f(st.u.uClipZ,-1e9);
+    if(st.u.uViewFade)  gl.uniform3f(st.u.uViewFade,0,0,0);
     /* Round 18fc, Robin: "The meshes in the grass card mesh preview squares are too dark,
        and I can't see the meshes properly." Two more of the scene's leftovers, both since
        18ee/18de: the sun's shadow was still switched on from the last frame, so `gdnShade`

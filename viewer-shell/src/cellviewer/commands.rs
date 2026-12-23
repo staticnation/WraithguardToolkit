@@ -2558,7 +2558,7 @@ fn payload_of_parts(
 fn kf_beside(v: &Vfs, path: &str) -> Option<viewcore::nif::KfSequence> {
     // Round 18be (G7): the engine's, so the hull the world builds and the picture this
     // command draws are posed by the same sequence.
-    viewcore::world::kf_beside(v, path)
+    viewcore::models::kf_beside(v, path)
 }
 
 /// The animation sources a model plays by, base first (OpenMW's `Animation::addAnimSource`): a
@@ -5037,10 +5037,39 @@ fn model_kfs(v: &Vfs, w: Option<&World>, m: &str) -> Vec<viewcore::nif::KfSequen
     let female = npc.is_some_and(|n| n.female);
     let mut out: Vec<viewcore::nif::KfSequence> = w.npc.models.xbase_kf(v, beast, female).into_iter().collect();
     if let Some(n) = npc.filter(|n| !n.model.is_empty()) {
-        let own = viewcore::world::x_twin(v, &n.model).and_then(|p| viewcore::world::kf_beside(v, &p));
+        let own = viewcore::world::x_twin(v, &n.model).and_then(|p| viewcore::models::kf_beside(v, &p));
         out.extend(own);
     }
     out
+}
+
+/// Wraithguard: which animation files each model plays by, as a name (`viewcore::models::sources_key`): models with one
+/// name have one pool, so the page asks `anim_pool` for one of them and shares it. A pool is the whole of `xbase_anim`'s
+/// groups, megabytes of text to send and read, and a town's NPCs - every id its own model - stand on two or three such
+/// files. `""`: it has none.
+#[tauri::command(async)]
+fn anim_pool_keys(models: Vec<String>, state: State) -> Result<String, String> {
+    let v = vfs_of(&state)?;
+    let world = { state.app().world.clone() };
+    let w = world.as_deref();
+    let plain = viewcore::models::Models::default();
+    let table = w.map_or(&plain, |w| &w.npc.models);
+    let mut out = serde_json::Map::new();
+    for m in models {
+        // As `model_kfs` picks them.
+        let key = if let Some(id) = viewcore::npc::npc_id_of(&m) {
+            let npc = w.and_then(|w| w.npc.npcs.get(&id.to_ascii_lowercase()));
+            let beast = npc.and_then(|n| w.and_then(|w| w.npc.races.get(&n.race.to_ascii_lowercase()))).is_some_and(|r| r.beast);
+            let own = npc.filter(|n| !n.model.is_empty()).and_then(|n| viewcore::world::x_twin(&v, &n.model));
+            w.map(|_| viewcore::models::sources_key(table, &v, Some((beast, npc.is_some_and(|n| n.female))), own.as_deref())).unwrap_or_default()
+        } else {
+            let mesh = viewcore::anim::model_of(&m);
+            let base = w.is_some_and(|w| w.is_biped_mesh(mesh)).then_some((false, false));
+            viewcore::models::sources_key(table, &v, base, Some(mesh))
+        };
+        out.insert(m, serde_json::Value::String(key));
+    }
+    Ok(serde_json::Value::Object(out).to_string())
 }
 
 /// Wraithguard: the groups an actor switches between in place (`ui/src/18_cellpreview.js` `WgAnimPool`), for each model
@@ -7345,6 +7374,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             lua_scene,
             anim_groups,
             anim_pool,
+            anim_pool_keys,
             lua_run_start,
             lua_check,
             lua_deps,

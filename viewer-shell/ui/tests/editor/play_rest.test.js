@@ -91,6 +91,15 @@ module.exports = async (t) => {
     w.App.R = R0;
   }
 
+  // ---- an hour moves what runs by the clock on (REVIEW.md 22).
+  {
+    const keep = w.WgCombat, seen = [];
+    w.WgCombat = { recharge() {}, dotsFrame: (s, B, secs) => seen.push(secs) }; S.spellsFrame = secs => seen.push(secs);
+    R.hourRuns();
+    t.ok(seen.length >= 1 && seen.every(x => x === seen[0] && x > 0), 'effects over time and spells in force get the hour: ' + JSON.stringify(seen));
+    delete S.spellsFrame; if (keep) w.WgCombat = keep; else delete w.WgCombat;
+  }
+
   // ---- another's bed (r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
   {
     const filed = [], F = w.WgPlayFight;

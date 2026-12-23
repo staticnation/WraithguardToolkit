@@ -914,6 +914,10 @@ function boot(){
          : (App.inspect || App.mode!=='cell') ? $('#vphintPlain')
          : $('#vphintPick'));
     if(src) vh.textContent=src.textContent;
+    // Play has its own keys: the walk hint's would be wrong there. It shows the bound keys (`WgPlay.keyHint`) or nothing.
+    const play=typeof WgPlay==='object' && WgPlay.on;
+    if(play) vh.textContent=typeof WgPlay.keyHint==='function'? WgPlay.keyHint() : '';
+    vh.style.display=play && !vh.textContent? 'none' : '';
   };
   App.syncVpHint=syncVpHint;
   /* Round 17: the navigation picker and the speed bar. The bar's position is a log
@@ -1424,6 +1428,10 @@ function loadDetailLines(t){
     if(t.far) ex.push('distant objects '+(t.far.models|0)+' models, '+(t.far.refs|0)+' refs'+(t.far.over? ', '+t.far.over+' over budget' : ''));
     if(ex.length) out.push('   '+ex.join(' · '));
   }
+  // Wraithguard: the actors' animation pools so far (18_cellpreview.js `WgAnimPool`).
+  const ps=typeof WgAnimPool==='object' && WgAnimPool.stats;
+  if(ps && ps.pools) out.push('   animation pools since the start: '+ps.pools+' read ('+mb(ps.bytes)+', waited '+sec(ps.ms)+', page '+sec(ps.parse)+'), shared by '+ps.shared+
+    ' more models · actor meshes built for a group no pool has: '+ps.built);
   const list=t.prof && t.prof.list;
   if(!list || !list.length) return out;
   const tex=list.flatMap(b=>b.tex);

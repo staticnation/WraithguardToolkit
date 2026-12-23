@@ -137,8 +137,8 @@ const WgTalk={
     // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
     const sc=(typeof App==='object' && App._scene)||{}, sky=typeof $==='function'? $('#p_weather') : null;
     if(!(sc.centre && sc.centre.kind==='int')) values.weather=sky? Math.max(0, sky.selectedIndex) : 0;
-    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:'', pcRank:null, pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
-      globals, journal:st? Object.fromEntries(st.journal) : {}, items, factions:{}, locals, game};
+    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:'', pcRank:null, factions:Object.fromEntries((P && P.factions) || []), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
+      globals, journal:st? Object.fromEntries(st.journal) : {}, items, locals, game};
   },
   /** The cell the player is in, by name (the conditions' Cell and NotCell). */
   cellName(){
@@ -425,12 +425,6 @@ const WgTalk={
   },
   /** `printf` for the game's messages: %s and %d (and %i) in order. */
   fmt(t, ...args){ let k=0; return String(t).replace(/%[sdi]/g, ()=>String(args[k++]==null? '' : args[k-1])); },
-  /** A date `days` later on the game's calendar: {day, month, year}. */
-  addDays(day, month, year, days){
-    let d=+day||1, m=+month||0, y=+year||427, n=Math.max(0, days|0);
-    while(n>0){ const len=this.MONTH_DAYS[((m%12)+12)%12]; if(d+n<=len){ d+=n; n=0; } else { n-=len-d+1; d=1; m++; if(m>11){ m=0; y++; } } }
-    return {day:d, month:m, year:y};
-  },
   /** Serves a sentence: the prison marker's door, days of the clock, the other actors restored, a skill a day, the message. */
   async serve(bounty){
     const S=typeof WgScripts==='object'? WgScripts : null, P=this.player();
@@ -441,9 +435,12 @@ const WgTalk={
     const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : null;
     if(w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
     if(S){
-      const st=S.state, d=this.addDays(st.day, st.month, st.year, plan.days);
-      st.day=d.day; st.month=d.month; st.year=d.year;
-      const passed=st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+plan.days;
+      // Days x 24 passes of the hourly clock (r52_dialogue.md 7.3), on rest's calendar.
+      if(typeof WgPlayRest==='object'){
+        const g=S.global('gamehour'); let h=(g && +g.v)||0;
+        for(let i=0; i<plan.days*24; i++) h=WgPlayRest.passHour(S.state, h);
+        WgPlayRest.setClock(h);
+      }
       // The player sleeps the sentence through (a day or more of recovery fills all three).
       if(P && P.max){ P.hp=P.max[0]; P.mp=P.max[1]; P.fp=P.max[2]; }
       // Other actors' health, magicka and fatigue back (r52 7.3; Stunted Magicka is not read here).

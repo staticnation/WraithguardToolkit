@@ -94,6 +94,28 @@ module.exports = async (t) => {
   t.ok((await ctx.previewWarmActor('n3', 'WalkForward@0*1.3')) === true && loads.includes('__npc/nopool?group=WalkForward@0*1.3'), 'a model the pool has nothing for: built as before');
   t.ok(!ctx.App._liveRefs.get('n3').pool, 'and not adopted');
 
+  // ---- one pool a set of animation files: two NPCs the engine says stand on the same files share it, and a group asked
+  // for before the pool is in waits for it - no mesh is built meanwhile (Static 2026-12-22: 160 s of engine time).
+  {
+    const call = ctx.Engine.call;
+    let open; const gate = new Promise(r => { open = r; });
+    ctx.Engine.call = async (c, a) => {
+      if (c === 'anim_pool_keys') { asked.push([c, a]); return JSON.stringify(Object.fromEntries(a.models.map(m => [m, 'xbase_anim.kf|1|2']))); }
+      if (c === 'anim_pool') { asked.push([c, a]); await gate; return JSON.stringify({ [a.models[0]]: LIB }); }
+      return call(c, a);
+    };
+    const wasLoad = ctx.loadMeshes; ctx.loadMeshes = async (asks) => { loads.push(asks[0]); return [{ parts: shared, visAabb: null }]; };
+    asked.length = 0; loads.length = 0;
+    const A = live('s1', '__npc/watchman_a'), B = live('s2', '__npc/watchman_b');
+    const one = ctx.previewSwapActor('s1', 'Idle@744.045'), late = ctx.previewSwapActor('s1', 'WalkForward@749.296'), two = ctx.previewSwapActor('s2', 'WalkForward@749.296');
+    await new Promise(r => setTimeout(r, 0));
+    t.ok(!loads.length, 'nothing is built while the pool is on its way: ' + JSON.stringify(loads));
+    open(); await Promise.all([one, late, two]);
+    t.ok(asked.filter(a => a[0] === 'anim_pool').length === 1 && A.pool && B.pool && A.pool.lib === B.pool.lib, 'one pool read for the two');
+    t.ok(!loads.some(x => String(x).includes('group=')) && A.spec === 'WalkForward@749.296' && B.spec === 'WalkForward@749.296', 'both walk, the newest group asked for wins, no mesh built: ' + JSON.stringify([A.spec, B.spec, loads]));
+    ctx.Engine.call = call; ctx.loadMeshes = wasLoad;
+  }
+
   // ---- the eye blink (cs-ghidra/r44_anim.md 1g): the open eye held rand % 300 x 0.01 + 2.0 s, the blink played
   // through at the controller's own speed, then the open eye again for a new pause.
   {

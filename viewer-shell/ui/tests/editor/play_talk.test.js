@@ -19,6 +19,7 @@ module.exports = async (t) => {
     R:{cam:{tx:0, ty:0, tz:116, dist:1, el:0, az:0}, fly:{keys:{W:true}}}};`);
   w.eval(src('73_wg_scripts.js'));
   w.eval(src('95_wg_play_look.js')); w.eval(src('95_wg_play_talk.js'));
+  w.eval(src('95_wg_play_rest.js'));
   const S = w.WgScripts, T = w.WgTalk, J = JSON.stringify;
   clearInterval(T._tick);
   S.drawState = () => {}; S.drawLog = () => {};
@@ -108,7 +109,11 @@ module.exports = async (t) => {
   t.ok(T.sentence(50, 100).days === 1, 'at least one day');
   const full = T.sentence(100, 100, T.SKILLS.map(() => 100), () => 18 / 27 + 0.001);
   t.ok(full.skills[18] === 100 && !full.changes.length && J(full.gains) === '[18]' && J(plan.gains) === '[18,19]', 'held at 100, still a gain toward the level: ' + J([full.gains, plan.gains]));
-  t.ok(J(T.addDays(30, 0, 427, 3)) === J({ day: 2, month: 1, year: 427 }) && J(T.addDays(31, 11, 427, 1)) === J({ day: 1, month: 0, year: 428 }), 'the calendar rolls over');
+  // The game's calendar, hour by hour: 24 is still the same day; a month's length is the month before it.
+  { const R = w.WgPlayRest, st = { day: 30, month: 7, year: 427, globals: new w.Map() };
+    t.ok(R.passHour(st, 23) === 24 && st.day === 30 && R.passHour(st, 24) === 0 && st.day === 31 && st.month === 7, 'past 24 the day turns: ' + J([st.day, st.month]));
+    Object.assign(st, { day: 31, month: 11 }); R.passHour(st, 24);
+    t.ok(st.day === 1 && st.month === 1 && st.year === 428, 'after month 11 comes month 1: ' + J([st.day, st.month, st.year])); }
 
   // ---- PayFine: the arrest and the fights end, the bounty stays (the script's SetPCCrimeLevel clears it).
   S.state.pcBounty = 90; G._arrest = true; G.enemies = [{ player: true }];

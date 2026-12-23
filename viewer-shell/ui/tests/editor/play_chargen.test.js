@@ -109,6 +109,9 @@ module.exports = async (t) => {
     q1('MenuRaceSex_Slider').value = 50; q1('MenuRaceSex_Slider').oninput();
     t.ok(log[0].startsWith('Meshes\\b\\elf_head.nif') && /^begin [12]$/.test(log[1]) && log[2] === 'draw -0.94 0' && log[3] === 'draw -1.57 0', 'the head drawn and turned: ' + J(log));
     t.ok(C._head.h.c.join() === '0,-1,-2', 'framed on the head');
+    t.ok(C._head.h.rz === 9 && C._head.h.rxy > 8, 'and the whole of it fits, however it is turned');
+    const f = C.headFrame([{ pos: [-4, -8, -11, 4, 6, 7] }], [{ pos: [-4, -8, -60, 4, 6, 12] }]);
+    t.ok(f.c[2] === -4 && f.rz === 16, 'a crest above it fits, hair to the waist does not make it small: ' + J(f));
     C._logHead = log;
   }
   click('MenuRaceSex_Okbutton');

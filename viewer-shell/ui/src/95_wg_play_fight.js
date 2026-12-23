@@ -127,7 +127,9 @@ const WgPlayFight={
     this.constants(S, A);
     const W=S.weapons, kind=k=>W.get(k).kind, ammo=k=>kind(k)===12 || kind(k)===13;
     const hand=eq.find(k=>W.has(k) && !ammo(k))||'';
-    const quiver=hand && kind(hand)===11? hand : eq.find(k=>W.has(k) && ammo(k))||'';
+    // A bow takes arrows (12), a crossbow bolts (13).
+    const takes=hand && kind(hand)===9? 12 : hand && kind(hand)===10? 13 : 0;
+    const quiver=hand && kind(hand)===11? hand : eq.find(k=>W.has(k) && (takes? kind(k)===takes : ammo(k)))||'';
     const rules=A._rules||{base:30, bare:0.0065}, old=A.fight.gear, pieces=[];
     if(old && old.weapon && old.cond!=null) A._cond.set(old.weapon, old.cond);
     for(const p of A.fight.armor||[]) if(p.id && p.cond!=null) A._cond.set(p.id, p.cond);
@@ -261,7 +263,7 @@ const WgPlayFight={
   },
   /** The nth spell of the list (the quick keys, or a click on it). */
   pick(n){
-    const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast) return false;
+    const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast || !this.free(A)) return false;
     const k=this.castables(S, A)[n]; if(!k) return false;
     return this.ready(S, A, k);
   },
@@ -600,10 +602,24 @@ const WgPlayFight={
     const c=typeof WgMenus==='object' && WgMenus.classOf? WgMenus.classOf(A) : null, r=this.skillRec(i);
     return {type:c && (c.major||[]).includes(i)? 'major' : c && (c.minor||[]).includes(i)? 'minor' : 'misc', special:!!(c && r && c.spec===r.spec), attr:r? r.attr : -1, spec:r? r.spec : -1};
   },
+  /** What worn constant enchantments and running effects have put on the player's attribute or skill (`kind` 'attr' or
+   *  'skill'): its number less this is the base, which level-up, skill gains and training read, as the game does. */
+  modOf(A, kind, i){
+    let d=0;
+    for(const [k, j, v] of (A && A._enchDid)||[]) if(k===kind && j===i) d+=v;
+    const S=this.S();
+    for(const B of (S && S.actors? S.actors.values() : [])) for(const x of B.dots||[]) if(x.fam && x.fam.kind===kind && x.fam.i===i){
+      if(B===A) d-=x.v;
+      if(x.gain===A) d+=x.v;
+    }
+    return d;
+  },
+  baseAttr(A, i){ return (+((A && A.attr)||[])[i]||0)-this.modOf(A, 'attr', i); },
+  baseSkill(A, i){ return (+((A && A.pcSkills)||[])[i]||0)-this.modOf(A, 'skill', i); },
   /** The experience the next point takes (`getSkillProgressRequirement` 0x56a520). */
   requirement(A, i){
     const t=this.skillType(A, i), mult={major:['fMajorSkillBonus', 0.75], minor:['fMinorSkillBonus', 1], misc:['fMiscSkillBonus', 1.25]}[t.type];
-    return ((+A.pcSkills[i]||0)+1)*(+this.gmst(mult[0], mult[1]))*(t.special? +this.gmst('fSpecialSkillBonus', 0.8) : 1);
+    return (this.baseSkill(A, i)+1)*(+this.gmst(mult[0], mult[1]))*(t.special? +this.gmst('fSpecialSkillBonus', 0.8) : 1);
   },
   /** Experience into a skill (`exerciseSkill` 0x56a5d0), and its point when whole experience reaches the whole requirement
    *  (0x56bbe0: one point, nothing carried over), with what that counts toward the level. */
@@ -611,9 +627,9 @@ const WgPlayFight={
     const S=this.S(), A=this.player(); if(!S || !A || !A.pcSkills || !(i>=0 && i<27) || !amount) return false;
     const X=A.skillXp||(A.skillXp=new Array(27).fill(0));
     X[i]=Math.max(0, X[i]+(+amount||0));
-    const base=+A.pcSkills[i]||0;
+    const base=this.baseSkill(A, i);
     if(base>=100 || Math.trunc(X[i])<Math.trunc(this.requirement(A, i))) return false;
-    A.pcSkills[i]=base+1; X[i]=0; A._gearSig=null;
+    A.pcSkills[i]=(+A.pcSkills[i]||0)+1; X[i]=0; A._gearSig=null;
     const t=this.skillType(A, i), n=(k, d)=>+this.gmst(k, d), counts=A.attrCount||(A.attrCount=new Array(8).fill(0));
     const mult=t.type==='major'? 'iLevelupMajorMult' : t.type==='minor'? 'iLevelupMinorMult' : null;
     if(mult) A.levelProgress=(A.levelProgress|0)+n(mult, 1);
@@ -638,7 +654,7 @@ const WgPlayFight={
   /** The attribute's gain for this level (0x5db2b0): by its skills' increases; Strength to Agility give +1 when the gain
    *  would reach 100, the others are capped there. */
   bonus(A, i){
-    const c=((A.attrCount||[])[i])|0, v=+A.attr[i]||0;
+    const c=((A.attrCount||[])[i])|0, v=this.baseAttr(A, i);
     let b=1;
     if(c>0) b=+this.gmst(c>=10? 'iLevelUp10Mult' : 'iLevelUp0'+c+'Mult', c>=10? 5 : [2, 2, 2, 2, 3, 3, 3, 4, 4][c-1]);
     if(i<4 && v+b>=100) b=1;
@@ -648,10 +664,12 @@ const WgPlayFight={
    *  by fLevelUpHealthEndMult x the new Endurance. */
   levelUp(picks){
     const S=this.S(), A=this.player(); if(!S || !A || !A.attr) return false;
-    const want=Math.min(3, A.attr.filter(v=>v<100).length), list=[...new Set(picks)].filter(i=>i>=0 && i<8 && A.attr[i]<100);
+    const open=i=>this.baseAttr(A, i)<100;
+    const want=Math.min(3, A.attr.filter((v, i)=>open(i)).length), list=[...new Set(picks)].filter(i=>i>=0 && i<8 && open(i));
     if(list.length!==want) return false;
     const was=A.attr.slice();
-    for(const i of list) A.attr[i]=A.attr[i]+this.bonus(A, i);
+    const gain=list.map(i=>this.bonus(A, i));
+    list.forEach((i, n)=>{ A.attr[i]=A.attr[i]+gain[n]; });
     A.level=(A.level|0||1)+1; if(A.fight) A.fight.level=A.level; if(S.state) S.state.pcLevel=A.level;
     if((A.levelProgress|0)>9){ A.attrCount=new Array(8).fill(0); A.levelProgress=Math.max(0, (A.levelProgress|0)-(+this.gmst('iLevelupTotal', 10))); }
     if(A.max){
@@ -668,17 +686,17 @@ const WgPlayFight={
   /** The level-up menu: three attributes to pick. */
   levelMenu(){
     const A=this.player(), M=typeof WgMenus==='object'? WgMenus : null; if(!A || !A.attr || !M || !M.dialog) return false;
-    const names=M.ATTR_NAMES, want=Math.min(3, A.attr.filter(v=>v<100).length), picks=new Set(), next=(A.level|0||1)+1;
+    const names=M.ATTR_NAMES, open=i=>this.baseAttr(A, i)<100, want=Math.min(3, A.attr.filter((v, i)=>open(i)).length), picks=new Set(), next=(A.level|0||1)+1;
     // The game's layout (cs-ghidra/r58_menus.md 5): the picture, the level, its text, a coin for each pick left, two
     // columns of four attributes each with its multiplier before it.
     const ok=wgEl('button', {id:'plLevelOk', 'data-el':'MenuLevelUp_Okbutton'}, this.gmst('sOK', 'OK'));
     const coins=wgEl('div', {'data-el':'MenuLevelUp_IconTop', style:'display:flex;justify-content:center;gap:20px;height:32px;align-items:center'});
     const coin=()=>{ const i=M.icon('tx_goldicon.tga', ''); i.width=30; i.height=20; return i; };
     const slots=names.map((n, i)=>{
-      const b=A.attr[i]<100? this.bonus(A, i) : 0, mark=wgEl('span', {style:'flex:0 0 30px;height:20px'}), row=wgEl('div', {class:'wg-pick', role:'button', tabindex:0, 'data-attr':String(i), style:'flex:1'},
+      const b=open(i)? this.bonus(A, i) : 0, mark=wgEl('span', {style:'flex:0 0 30px;height:20px'}), row=wgEl('div', {class:'wg-pick', role:'button', tabindex:0, 'data-attr':String(i), style:'flex:1'},
         this.gmst('sAttribute'+n, n)+' '+A.attr[i]);
-      if(A.attr[i]>=100){ row.classList.add('off'); row.setAttribute('aria-disabled', 'true'); }
-      const pick=()=>{ if(A.attr[i]>=100) return; if(picks.has(i)) picks.delete(i); else if(picks.size<want) picks.add(i); else return; show(); };
+      if(!open(i)){ row.classList.add('off'); row.setAttribute('aria-disabled', 'true'); }
+      const pick=()=>{ if(!open(i)) return; if(picks.has(i)) picks.delete(i); else if(picks.size<want) picks.add(i); else return; show(); };
       row.onclick=pick; row.onkeydown=e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); pick(); } };
       return {row, mark, el:wgEl('div', {style:'display:flex;align-items:center;height:20px'}, mark, wgEl('span', {style:'flex:0 0 28px'}, b>1? 'x'+b : ''), row)};
     });
@@ -828,7 +846,7 @@ const WgPlayFight={
       }
     }
     // Done to another's: trespass; and it ends Invisibility.
-    if(this.owned(A, d)==='npc') this.crime('Trespass');
+    if(this.owned(A, d)) this.crime('Trespass');
     if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it works a lock');
     return true;
   },
@@ -839,7 +857,7 @@ const WgPlayFight={
     const h=typeof WgPlay==='object' && WgPlay.target && WgPlay.target(), o=h && h.obj; if(!o || !o.id) return false;
     const key=o.refKey||o.key, data=await this.refData(o);
     const ref=this.lockRef(o), had=S.lockState(ref).locked, txt=WgMagic.castAtObject(S, ref, k);
-    if(had && !S.lockState(ref).locked && this.owned(A, data)==='npc') this.crime('Trespass');
+    if(had && !S.lockState(ref).locked && this.owned(A, data)) this.crime('Trespass');
     return !!txt;
   },
 

@@ -133,7 +133,7 @@ impl Models {
         let (nif, kf) = self.xbase(beast, female);
         match kf {
             Some(k) => kf_at(vfs, k),
-            None => crate::world::kf_beside(vfs, nif),
+            None => kf_beside(vfs, nif),
         }
     }
 
@@ -149,7 +149,7 @@ impl Models {
         if biped {
             out.extend(self.creature_base_kf(vfs));
         }
-        out.extend(crate::world::kf_beside(vfs, mesh));
+        out.extend(kf_beside(vfs, mesh));
         out
     }
 
@@ -160,7 +160,7 @@ impl Models {
         if biped {
             idle_source(self.anim_sources(vfs, mesh, true))
         } else {
-            crate::world::kf_beside(vfs, mesh)
+            kf_beside(vfs, mesh)
         }
     }
 }
@@ -177,7 +177,72 @@ pub fn idle_source(mut kfs: Vec<KfSequence>) -> Option<KfSequence> {
 /// A `.kf` at this exact path, looked up the way a mesh is.
 fn kf_at(vfs: &Vfs, path: &str) -> Option<KfSequence> {
     let loc = vfs.resolve_mesh(path).or_else(|| vfs.resolve(path))?;
-    crate::nif::parse_kf(&vfs.load(&loc)?)
+    kf_read(vfs, &loc).as_deref().cloned()
+}
+
+/// The `.kf` beside a mesh (`gardenfell_world::world::kf_beside`'s rule), read and parsed once a file.
+///
+/// Every mesh payload, group list and animation pool asked for its file again, and a humanoid's is the
+/// whole of `xbase_anim.kf` (megabytes of keys): a town's actors changing their idle kept every core
+/// parsing the same three files (Static's recording, 2026-12-22: 160 s of engine time for 7 meshes).
+pub fn kf_beside(vfs: &Vfs, mesh: &str) -> Option<KfSequence> {
+    let loc = kf_loc(vfs, mesh)?;
+    kf_read(vfs, &loc).as_deref().cloned()
+}
+
+/// Where the `.kf` beside a mesh resolves, or `None` when it has none.
+fn kf_loc(vfs: &Vfs, mesh: &str) -> Option<crate::vfs::Loc> {
+    let dot = mesh.rfind('.')?;
+    if mesh[dot..].contains(['\\', '/']) {
+        return None;
+    }
+    let kf = format!("{}.kf", &mesh[..dot]);
+    vfs.resolve_mesh(&kf).or_else(|| vfs.resolve(&kf))
+}
+
+/// A file's name for the cache: where it resolves and, for a loose one, its size and time, so one
+/// written again is read again.
+fn kf_key(vfs: &Vfs, loc: &crate::vfs::Loc) -> String {
+    let id = loc.ident(vfs);
+    let crate::vfs::Loc::Disk(p) = loc else { return id };
+    match std::fs::metadata(p) {
+        Ok(m) => {
+            let at = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+            format!("{id}|{}|{at}", m.len())
+        }
+        Err(_) => id,
+    }
+}
+
+type KfSlot = std::sync::Arc<std::sync::OnceLock<Option<std::sync::Arc<KfSequence>>>>;
+
+/// A `.kf`, parsed once and shared: two asked for together wait on the one read.
+fn kf_read(vfs: &Vfs, loc: &crate::vfs::Loc) -> Option<std::sync::Arc<KfSequence>> {
+    static READ: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, KfSlot>>> = std::sync::OnceLock::new();
+    let slot = {
+        let mut m = READ.get_or_init(Default::default).lock().unwrap_or_else(|p| p.into_inner());
+        // A setup animates from a few hundred files; past that (other setups opened since) it starts over.
+        if m.len() > 1024 {
+            m.clear();
+        }
+        m.entry(kf_key(vfs, loc)).or_default().clone()
+    };
+    slot.get_or_init(|| vfs.load(loc).and_then(|b| crate::nif::parse_kf(&b)).map(std::sync::Arc::new)).clone()
+}
+
+/// What names a set of animation sources: the files, base first, as [`Models::anim_sources`] and an NPC's
+/// (`xbase_kf`, then the `.kf` beside its own model, `own`) take them. Two models with one name have one
+/// animation pool, however many NPCs stand on it. Empty for none.
+pub fn sources_key(models: &Models, vfs: &Vfs, base: Option<(bool, bool)>, own: Option<&str>) -> String {
+    let base = base.and_then(|(beast, female)| {
+        let (nif, kf) = models.xbase(beast, female);
+        match kf {
+            Some(k) => vfs.resolve_mesh(k).or_else(|| vfs.resolve(k)),
+            None => kf_loc(vfs, nif),
+        }
+    });
+    let own = own.and_then(|m| kf_loc(vfs, m));
+    [base, own].iter().flatten().map(|l| kf_key(vfs, l)).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

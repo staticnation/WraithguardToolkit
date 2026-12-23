@@ -98,6 +98,7 @@ module.exports = async (t) => {
   const PA = P.carry({ inventory: [['Gold_001', 27], ['iron dagger', 1]], equipped: ['iron dagger'], spells: ['Fireball', 'troll strength'], charges: [['Iron Dagger', 12.5]] });
   t.ok(J([...PA.spells]) === J(['fireball', 'troll strength']) && PA._charge.get('iron dagger') === 12.5, 'the save\'s spells and charges on the player');
   t.ok(J([...PA.items]) === J([["gold_001", 27], ["iron dagger", 1]]) && PA.equipped.has("iron dagger") && PA.fight.gear.weapon === 'iron dagger', 'the save\'s things on the player');
+  t.ok(J([...P.carry({factions:[['Fighters Guild', 2]]}).factions]) === J([['fighters guild', 2]]), 'the save\'s factions on the player');
   delete w.WgScripts;
 
   // ---- HUD.

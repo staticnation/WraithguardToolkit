@@ -192,42 +192,67 @@ const WgPlayRest={
   /** One hour: the clock, everyone's recovery, the interruption, then an hour of the magic in force. */
   hour(){
     const r=this.run, S=this.S(), A=this.player(); if(!r || !S || !S.state) return false;
-    this.clockHour();
+    this.hourPasses(r.sleeping, true);
     if(!A || A.dead){ this.stop(); return false; }
-    this.recover(A, r.sleeping);
-    for(const B of S.actors.values()) if(B!==A && !B.dead && B.max) this.recover(B, r.sleeping);
     if(r.sleeping && r.point>=0 && r.left<=r.point && !S.msg && this.interrupt()){
       this.stop();
       this.say(this.word('sSleepInterrupt', 'Your rest has been interrupted.'));
       return false;
     }
-    const scale=S.global? S.global('timescale') : null, seconds=3600/((scale && +scale.v>0)? +scale.v : 30);
-    for(const B of S.actors.values()) if(B._cb) B._cb.cast=null;
-    // Used enchanted items gain the hour too (`game_restOneHour`, cs-ghidra/r60_enchanted_items.md 3).
-    if(typeof WgCombat==='object' && WgCombat.recharge) for(const B of S.actors.values()) WgCombat.recharge(S, B, seconds);
-    if(typeof WgMagic==='object' && WgMagic.frame) WgMagic.frame(S, seconds);
+    this.hourRuns();
     r.left--;
     if(r.left<=0){ this.finish(); return false; }
     this.draw();
     return true;
   },
-  /** GameHour + 1: past 24 it becomes 0 and the day turns; a month's length is read a month late, and after month 11
-   *  comes month 1, as the game has them (r52_rest_level.md 0, 7). */
+  /** An hour by the clock and its recovery, for rest, waiting, travel and training: the player's, and with `everyone`
+   *  every living actor's; health and magicka only `sleeping`. `hourRuns` follows it. */
+  hourPasses(sleeping, everyone){
+    const S=this.S(), A=this.player(); if(!S) return;
+    this.clockHour();
+    if(A && !A.dead) this.recover(A, sleeping);
+    if(everyone && S.actors) for(const B of S.actors.values()) if(B!==A && !B.dead && B.max) this.recover(B, sleeping);
+  },
+  /** The hour for everything that runs by the clock: used items' charge (`game_restOneHour`,
+   *  cs-ghidra/r60_enchanted_items.md 3), spells in force, effects over time and the effects kept on actors. */
+  hourRuns(){
+    const S=this.S(); if(!S || !S.actors) return;
+    const scale=S.global? S.global('timescale') : null, seconds=3600/((scale && +scale.v>0)? +scale.v : 30);
+    const C=typeof WgCombat==='object'? WgCombat : null;
+    for(const B of S.actors.values()){
+      if(B._cb) B._cb.cast=null;
+      if(C && C.recharge) C.recharge(S, B, seconds);
+      if(C && C.dotsFrame) C.dotsFrame(S, B, seconds);
+    }
+    if(S.spellsFrame) S.spellsFrame(seconds);
+    if(typeof WgMagic==='object' && WgMagic.frame) WgMagic.frame(S, seconds);
+  },
+  /** GameHour + 1 on `st`'s calendar, the one place hours turn into days (rest, waiting, travel, training, jail): the new
+   *  hour. Past 24 it becomes 0 and the day turns; a month's length is read a month late, and after month 11 comes month
+   *  1, as the game has them (`advanceDay` 0x40ff50; r52_rest_level.md 0, 7). */
+  passHour(st, h){
+    h=(+h||0)+1;
+    if(!(h>24)) return h;
+    const days=typeof WgTalk==='object' && WgTalk.MONTH_DAYS? WgTalk.MONTH_DAYS : [31,28,31,30,31,30,31,31,30,31,30,31];
+    st.day=(+st.day||0)+1;
+    const passed=st.globals && st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+1;
+    if(st.day>(st.month>0? days[st.month-1] : 0)){
+      st.day=1; st.month=(+st.month||0)+1;
+      if(st.month>=12){ st.month=1; st.year=(+st.year||0)+1; }
+    }
+    return 0;
+  },
+  /** The scene's clock set to `h`. */
+  setClock(h){
+    const S=this.S(), clock=typeof $==='function'? $('#p_hour') : null;
+    if(clock){ clock.value=String(h); clock.dispatchEvent(new (clock.ownerDocument.defaultView.Event)('input')); }
+    if(S && S.drawState) S.drawState();
+  },
+  /** One hour of the clock. */
   clockHour(){
     const S=this.S(), st=S && S.state; if(!st) return;
-    const g=S.global('gamehour'), days=typeof WgTalk==='object'? WgTalk.MONTH_DAYS : [31,28,31,30,31,30,31,31,30,31,30,31];
-    let h=((g && +g.v)||0)+1;
-    if(h>24){
-      h=0; st.day=(+st.day||0)+1;
-      const passed=st.globals.get('dayspassed'); if(passed) passed.v=(+passed.v||0)+1;
-      if(st.day>(st.month>0? days[st.month-1] : 0)){
-        st.day=1; st.month=(+st.month||0)+1;
-        if(st.month>=12){ st.month=1; st.year=(+st.year||0)+1; }
-      }
-    }
-    const clock=typeof $==='function'? $('#p_hour') : null;
-    if(clock){ clock.value=String(h); clock.dispatchEvent(new (clock.ownerDocument.defaultView.Event)('input')); }
-    if(S.drawState) S.drawState();
+    const g=S.global('gamehour');
+    this.setClock(this.passHour(st, g && g.v));
   },
   stunted(A){
     if(typeof WgMagic==='object' && WgMagic.mag && WgMagic.mag(A, 'stuntedmagicka')>0) return true;
@@ -242,8 +267,8 @@ const WgPlayRest={
     const M=this.M(), C=typeof WgCombat==='object'? WgCombat : null;
     const cap=A.key==='player' || A===this.player()? (M && M.capacity? M.capacity(A) : 0) : (C && C.capacity? C.capacity(A) : 0);
     if(cap>0) enc=(A===this.player()? M.burden(A) : C.burden(A))/cap;
-    return {hp:0.1*end, mp:this.stunted(A)? 0 : this.gm('fRestMagicMult', 0.05)*int,
-      fp:this.gm('fEndFatigueMult', 0.01)*end*(this.gm('fFatigueReturnBase', 1.5)+this.gm('fFatigueReturnMult', 1)*(1-enc))*3600};
+    return {hp:0.1*end, mp:this.stunted(A)? 0 : this.gm('fRestMagicMult', 0.15)*int,
+      fp:this.gm('fEndFatigueMult', 0.04)*end*(this.gm('fFatigueReturnBase', 2.5)+this.gm('fFatigueReturnMult', 0.02)*(1-enc))*3600};
   },
   recover(A, sleeping){
     if(!A || !A.max) return;

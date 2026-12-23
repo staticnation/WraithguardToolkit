@@ -122,7 +122,7 @@ const WgDial={
   /** The tree WgGraph draws for a topic's responses (`editDialogueFlow`'s). */
   graphTree(topic, rows){
     const nested=new Set(), kids=new Map();
-    for(const r of rows) for(const c of r.choices||[]){ const ans=rows.filter(x=>x!==r && this.answersChoice(x, c.n)); kids.set(r.id+':'+c.n, ans); ans.forEach(a=>nested.add(a.id)); }
+    for(const r of rows) for(const c of r.choices||[]){ const ans=rows.filter(x=>x!==r && this.answersChoice(x, c.n)); kids.set(r.id+':'+c.n, ans); ans.forEach(a=>{ if(!this.answersChoice(a, 0)) nested.add(a.id); }); }
     const words=segs=>(segs||[]).map(x=>x.t).join('');
     const ord=i=>String(i+1);
     const resp=(r, i, depth, label)=>{
@@ -163,7 +163,8 @@ const WgDial={
       for(const c of r.choices){
         const ans=rows.filter(x=>x!==r && this.answersChoice(x, c.n));
         kids.set(r.id+':'+c.n, ans);
-        ans.forEach(a=>nested.add(a.id));
+        // One that passes with no choice made is said on the plain topic too: it stays at the top.
+        ans.forEach(a=>{ if(!this.answersChoice(a, 0)) nested.add(a.id); });
       }
     });
     const chips=r=>{

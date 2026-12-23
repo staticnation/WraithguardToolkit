@@ -239,17 +239,19 @@ const WgPlaySvc={
     const got=open[Math.floor(this.rand()*open.length)];
     return this.leveled(String(got[0]).toLowerCase(), level, (depth||0)+1);
   },
-  /** Game time in hours, for the barter gold's reset. */
+  /** Game time in hours, for the barter gold's reset: by DaysPassed, so that it runs on whatever the calendar does
+   *  (`WgPlayRest.passHour`); by the date where there is no such global. */
   hours(){
     const S=typeof WgScripts==='object'? WgScripts : null, st=S && S.state; if(!st) return 0;
-    let d=(+st.year||427)*365+(+st.day||1);
-    for(let m=0; m<(+st.month||0); m++) d+=WgTalk.MONTH_DAYS[m]||30;
+    const passed=st.globals && st.globals.get('dayspassed');
+    let d=passed? +passed.v||0 : (+st.year||427)*365+(+st.day||1);
+    for(let m=0; !passed && m<(+st.month||0); m++) d+=WgTalk.MONTH_DAYS[m]||30;
     const h=S.global? S.global('gamehour') : null;
     return d*24+(h? +h.v : 12);
   },
   merchants:new Map(),
-  /** The merchant's barter gold and stock, kept by reference across cells: leveled lists picked once, the record's restocking
-   *  entries (negative counts) filled up, and the gold back to the record's after fBarterGoldResetDelay hours. */
+  /** The merchant's barter gold and stock, kept by reference across cells: leveled lists picked once, and the gold back to
+   *  the record's after fBarterGoldResetDelay hours. */
   merchant(){
     const w=this.who, A=w.A, n=this.data.speaker||{}, key=A.key||w.id;
     let m=this.merchants.get(key);
@@ -266,12 +268,17 @@ const WgPlaySvc={
       this.merchants.set(key, m);
     }
     A.items=m.stock;
-    for(const [count, id] of n.inventory||[]){
+    if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
+    return m;
+  },
+  /** The record's restocking entries (negative counts) filled up: when the barter window opens, not on its redraws, so
+   *  what was bought stays gone while it is open. */
+  restock(){
+    const m=this.merchant();
+    for(const [count, id] of (this.data.speaker||{}).inventory||[]){
       const k=String(id).toLowerCase(), x=this.info(k);
       if(count<0 && !(x && x.tag==='LEVI')) m.stock.set(k, Math.max(m.stock.get(k)||0, -count));
     }
-    if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
-    return m;
   },
   /** What the merchant owns in the player's cell and sells too (`addMerchantItems` 0x6337c0): the contents of each
    *  container that is its own, and its own loose things that weigh something (no light that cannot be carried, not the
@@ -422,7 +429,7 @@ const WgPlaySvc={
     this.draw(); if(T.open) T.draw();
     return true;
   },
-  prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; this.merchant(); },
+  prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; this.restock(); },
   /** The filter of the merchant's window, the inventory's own five. */
   BARTER_FILTERS:[['all','MenuBarter_Wornfilter','sAllTab','All'], ['weapon','MenuBarter_WeaponFilter','sWeaponTab','Weapon'], ['apparel','MenuBarter_ApparelFilter','sApparelTab','Apparel'],
     ['magic','MenuBarter_MagicFilter','sMagicTab','Magic'], ['misc','MenuBarter_MiscFilter','sMiscTab','Misc']],
@@ -482,14 +489,9 @@ const WgPlaySvc={
    *  actor, not the player alone: the game's loop goes over all its mobile actors (0x6195f0). */
   passHours(n, asleep){
     const R=typeof WgPlayRest==='object'? WgPlayRest : null, S=typeof WgScripts==='object'? WgScripts : null; if(!R || !S || !S.state) return;
-    const P=WgTalk.player();
     for(let i=0; i<n; i++){
-      R.clockHour();
-      if(P) R.recover(P, !!asleep);
-      if(asleep && S.actors) for(const B of S.actors.values()) if(B!==P && !B.dead && B.max) R.recover(B, true);
-      // Used enchanted items gain each hour as well (cs-ghidra/r58_open.md 14).
-      const scale=S.global? S.global('timescale') : null, secs=3600/((scale && +scale.v>0)? +scale.v : 30);
-      if(typeof WgCombat==='object' && WgCombat.recharge && S.actors) for(const B of S.actors.values()) WgCombat.recharge(S, B, secs);
+      R.hourPasses(!!asleep, !!asleep);
+      R.hourRuns();
     }
   },
 
@@ -504,25 +506,28 @@ const WgPlaySvc={
     const s=(this.data.speaker && this.data.speaker.skills)||[];
     return s.map((v, i)=>i).sort((a, b)=>s[b]-s[a] || a-b).slice(0, 3);
   },
-  trainingPrice(i){ return this.price(Math.trunc(this.gm('iTrainingMod')*(WgTalk.pcSkills(WgTalk.player())[i]||0)), true); },
+  /** The player's skill `i` or attribute without what is fortified or drained on it (95_wg_play_fight.js `modOf`). */
+  baseOf(P, kind, i, value){ const F=typeof WgPlayFight==='object'? WgPlayFight : null; return (+value||0)-(F && F.modOf && P? F.modOf(P, kind, i) : 0); },
+  trainingPrice(i){ const P=WgTalk.player(); return this.price(Math.trunc(this.gm('iTrainingMod')*this.baseOf(P, 'skill', i, WgTalk.pcSkills(P)[i])), true); },
   /** One point of skill `i`, or the game's refusal. The level counters take the class settings swapped (the minor skill
    *  the Major ones), no specialization count, and the skill's experience stays. */
   train(i){
     const P=WgTalk.player(), T=WgTalk, sk=T.pcSkills(P), price=this.trainingPrice(i);
     const rec=(this.data.skills||[])[i]||{}, trainer=+((this.data.speaker.skills||[])[i])||0;
     const refuse=(id, text)=>{ this.note=this.word(id, text); this.draw(); return false; };
-    if(sk[i]>trainer) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
+    const base=this.baseOf(P, 'skill', i, sk[i]), a=rec.attribute|0;
+    if(base>trainer) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
     if(this.gold()<price) return false;
-    if(!(sk[i]<(this.pc().attr[rec.attribute|0]||0))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
+    if(!(base<this.baseOf(P, 'attr', a, this.pc().attr[a]))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
     const m=this.merchant();
-    sk[i]=Math.min(100, sk[i]+1); P._gearSig=null;
+    if(base<100) sk[i]+=1; P._gearSig=null;
     const c=(typeof WgMenus==='object' && WgMenus.classOf && WgMenus.classOf(P)) || this.data.class || {};
     const set=(c.minor||[]).includes(i)? 'iLevelupMajorMult' : (c.major||[]).includes(i)? 'iLevelupMinorMult' : null;
     const counts=P.attrCount||(P.attrCount=new Array(8).fill(0));
     if(set) P.levelProgress=(P.levelProgress|0)+this.gm(set);
     if(rec.attribute>=0 && rec.attribute<8) counts[rec.attribute]+=this.gm(set||'iLevelupMiscMultAttriubte');
     this.addGold(-price); m.gold+=price; m.stamp=this.hours();
-    const said=this.word('sNotifyMessage39', 'Your %s skill increased to %d.').replace('%s', this.skillName(i)).replace('%d', sk[i]);
+    const said=this.word('sNotifyMessage39', 'Your %s skill increased to %d.').replace('%s', this.skillName(i)).replace('%d', this.baseOf(P, 'skill', i, sk[i]));
     const level=(P.levelProgress|0)>=this.gm('iLevelupTotal');
     this.hide(); T.close(true);
     this.passHours(2);
@@ -602,7 +607,8 @@ const WgPlaySvc={
     const c=typeof GameData==='object' && GameData.cellList? (GameData.cellList(false)||[]).find(c=>c.kind==='ext' && c.x===x && c.y===y) : null;
     return (c && (c.name || c.region)) || x+', '+y;
   },
-  /** The trip: the hours pass, then the gold is asked for, then the talk ends and the player stands at the destination. */
+  /** (The order, and one follower costing the same as none, are `onClickDestination` 0x6195f0's own.)
+   *  The trip: the hours pass, then the gold is asked for, then the talk ends and the player stands at the destination. */
   async travel(i){
     const d=((this.data.speaker||{}).travel||[])[i], f=this.fare(i), T=WgTalk;
     if(!f || f.listed>this.gold()) return false;

@@ -850,7 +850,7 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
     let file = twin.clone().unwrap_or_else(|| base.clone());
     let bytes = load(vfs, &file).or_else(|| load(vfs, &base))?;
     // The idle: from the `.kf` beside the skeleton, else the shared one for the kind.
-    let mut kf = twin.as_deref().and_then(|p| crate::world::kf_beside(vfs, p)).filter(|k| k.idle().is_some());
+    let mut kf = twin.as_deref().and_then(|p| crate::models::kf_beside(vfs, p)).filter(|k| k.idle().is_some());
     if kf.is_none() {
         kf = t.models.xbase_kf(vfs, beast, npc.female).filter(|k| k.idle().is_some());
     }
@@ -860,7 +860,7 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
        spec's own start times, which are not part of the cache's key. */
     if let Some(slots) = group.and_then(crate::anim::parse_spec) {
         let named = slots.iter().find(|s| !s.group.is_empty()).map(|s| s.group.clone()).unwrap_or_default();
-        let own = twin.as_deref().and_then(|p| crate::world::kf_beside(vfs, p)).filter(|k| k.clip(&named).is_some());
+        let own = twin.as_deref().and_then(|p| crate::models::kf_beside(vfs, p)).filter(|k| k.clip(&named).is_some());
         let base = own.or_else(|| t.models.xbase_kf(vfs, beast, npc.female)).or(kf.clone());
         if let Some(base) = base {
             let w = crate::anim::windows(&base, &slots);

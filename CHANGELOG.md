@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Play mode: merchants, the calendar and smaller fixes** (`95_wg_play_services.js`, `95_wg_play_rest.js`). A restocking
+  item stays bought out until the barter window is opened again. Rest, waiting, travel, training and jail turn hours into
+  days by one rule, the game's (`WgPlayRest.passHour`), and the barter gold's reset counts by DaysPassed. Without their
+  settings, rest's recovery uses the stock values. A script-placed object's lock and disarmed trap show in the tooltip.
+  Armor settings no longer carry over to another load order. The Editor's dialogue views keep a response at the top when it
+  is also said with no choice made.
+
 - **Play mode and the Preview: auto-calculated NPCs have their numbers** (`ordercore::autocalc`, `viewcore`'s `World`;
   `cs-ghidra/r52_services.md` 11). Attributes, skills, health, magicka and fatigue are worked out from race, sex, class
   and level as the game does, so these NPCs fight, move, carry, resist and equip by them instead of by stand-ins. The
@@ -345,6 +352,41 @@
 
 ### Fixed
 
+- **Play mode: the race menu's head was cut in half beside water** (`06_gl.js` `thumbDraw`, `95_wg_play_chargen.js`
+  `headFrame`). A portrait borrows the scene's program and did not turn off the reflection pass's clip plane, so whatever
+  of the mesh stood under the water line's height (0) was dropped: in Seyda Neen only the top of the skull showed. The
+  plane and the room's view distance are off for a portrait now, the mesh picker's thumbnails with it. The picture also
+  holds the whole head and its hair at any turn: a snout, an ear or a crest no longer leaves it.
+
+- **Play mode: tool uses in the tooltip** (`95_wg_play_menus.js` `itemTip`). A worn lockpick, probe or repair hammer
+  showed its full uses; it shows those left.
+- **Play mode: ammunition and quick keys** (`95_wg_play_fight.js` `gear`, `pick`). A crossbow shot arrows and a bow
+  bolts. Number keys changed the readied spell, and put an enchanted item on, behind an open menu or while the player
+  was down. Tests: `play_fight`.
+- **Actors no longer hold up every load** (`18_cellpreview.js` `playLive`, `previewSwapActor`, `WgAnimPool`,
+  `anim_pool_keys`, `models.rs` `kf_read`, `sources_key`). When the scene was built again - each step to the next cell - an
+  actor playing a group was built anew as a mesh of its own, under a name with the time the group began, so it was never
+  the same one twice; a group asked for before the actor's animation pool was in did the same. Static's recording of
+  Vivec: 7 meshes, 160 s of the engine's time, 628 s of waiting, and about 2,000 such requests that everything else queued
+  behind. A live actor is now built from its base mesh, which is kept, and set on its group from the pool. One pool is
+  read for each set of animation files rather than each NPC, and a `.kf` is parsed once a file. The Report's load lines
+  say how many pools were read and shared, and how many actor meshes were still built. Tests: `anim_pool.test.js`.
+- **Play mode: spells run out over rested, travelled and trained hours** (`95_wg_play_rest.js` `hourPasses`, `hourRuns`;
+  `95_wg_play_services.js` `passHours`). Resist, Weakness, damage over time, Burden, Feather and Strength spells kept
+  their full time after hours passed, and travel also left Levitate, Invisibility and summons running. One function now
+  moves an hour on for rest, waiting, travel and training. Tests: `play_rest`.
+- **Play mode: the player's factions** (`95_wg_play.js` `carry`; `95_wg_play_fight.js`; `95_wg_play_talk.js`). A loaded
+  save's factions and ranks were dropped, so a member's own faction's things counted as stolen and its dialogue lines
+  never matched. Picking or Opening a lock a faction owns is now trespass too.
+- **Play mode: no more walk hint from the Preview** (`11_events.js` `syncVpHint`): its keys were not Play's. "Click the
+  view to look around" no longer stays over a loading screen.
+- **Play mode: standing actors no longer hang above the ground or steps** (`73_wg_scripts.js` `settleActor`): once the
+  collision of the scene as drawn reaches an actor that is standing still, it drops onto what is under it, as the game's
+  gravity has it. Fliers and swimmers stay.
+- **Play mode: fortified attributes and skills and levelling** (`95_wg_play_fight.js` `modOf`;
+  `95_wg_play_services.js`). A Fortify item or spell counted as base: a fortified attribute past 100 could not be
+  picked at level-up, skills stopped gaining early and cost more, and training compared the wrong numbers. All read the
+  base now. Tests: `play_fight`.
 - **Play mode: one armor rating** (`95_wg_play_fight.js` `armorNow`, `pieceRating`; `95_wg_play_menus.js` `armor`,
   `rating`). The inventory and containers showed a different number from the one blows met for worn pieces, weightless
   (Bound) armor and the Shield effect. The menus now ask the fight. Tests: `play_fight`.

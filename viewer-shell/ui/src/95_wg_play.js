@@ -193,14 +193,14 @@ const WgPlay={
   /** The aimed thing's lock now (73_wg_scripts.js `lockState`: the plugins' and what scripts did). */
   lockOf(obj){
     const S=typeof WgScripts==='object'? WgScripts : null;
-    return S && S.lockState && obj? S.lockState({key:obj.refKey, _ref:{lock:obj.lock}}) : {locked:false, level:0, data:false};
+    return S && S.lockState && obj? S.lockState({key:obj.refKey||obj.key, _ref:{lock:obj.lock}}) : {locked:false, level:0, data:false};
   },
   isLocked(obj){ if(typeof WgPlayFight==='object') WgPlayFight.peek(obj);   // the reference's own fields, asked ahead
     return this.lockOf(obj).locked; },
   /** Whether the reference's trap is still set. */
   isTrapped(obj){
     const F=typeof WgPlayFight==='object'? WgPlayFight : null;   // 95_wg_play_fight.js takes traps off
-    return !!(obj && obj.lock && obj.lock.trap && !(F && F._noTrap && F._noTrap.has(obj.refKey)));
+    return !!(obj && obj.lock && obj.lock.trap && !(F && F._noTrap && F._noTrap.has(obj.refKey||obj.key)));
   },
   /** The tooltip's lines for what is aimed at, or null: a door's name, where a load door leads, its lock and trap
    *  (r52_misc.md 9, the rows' order M); an actor's name. */
@@ -338,6 +338,7 @@ const WgPlay={
   loading(frac){
     const h=this._hud, box=h && h.querySelector('.load'); if(!box) return;
     box.hidden=frac==null;
+    if(frac!=null && this._lookNote) this._lookNote.hidden=true;
     if(frac!=null) box.querySelector('i').style.width=Math.round(Math.max(0, Math.min(1, frac))*100)+'%';
   },
 
@@ -581,6 +582,7 @@ const WgPlay={
     if(typeof WgEditor==='object' && WgEditor.on) WgEditor.leave();
     this.on=true;
     document.body.classList.add('wgPlayMode');
+    if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
     document.title='Wraithguard - Play';
     const b=$('#btnPlay'); if(b) b.classList.add('on');
@@ -607,6 +609,7 @@ const WgPlay={
     this.stop();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
+    if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
   },
   /** A Play session keeps its changes (globals, journal and its entries, the topics heard, the books read): written on leaving, read on entering. */
   saveSession(){
@@ -734,6 +737,7 @@ const WgPlay={
     if(c.spells && c.spells.length) A.spells=new Set(c.spells.map(x=>String(x).toLowerCase()));
     A._charge=new Map((c.charges||[]).map(([id, n])=>[String(id).toLowerCase(), +n||0]));
     A._stolen=new Map(); if(typeof WgPlayFight==='object') for(const [id, faction, owner] of c.stolen||[]) WgPlayFight.markStolen(A, id, (faction? 'f:' : 'n:')+String(owner).toLowerCase());
+    A.factions=new Map((c.factions||[]).map(([id, rank])=>[String(id).toLowerCase(), +rank||0]));
     A._numbersHold=true;   // its attributes and skills are what they were with this worn (95_wg_play_fight.js `constants`)
     return A;
   },
@@ -923,7 +927,8 @@ const WgPlay={
     const R=typeof App==='object' && App.R; if(!R || !R.freeLook) return false;
     const on=this.wantsLook(), is=R.freeLook(on);
     let n=this._lookNote;
-    const show=!!(this.on && this._lookOff && this.session && this.session.started && !(typeof WgMenus==='object' && WgMenus.holds()));
+    const bar=this._hud && this._hud.querySelector('.load'), loading=this._going || !!(bar && !bar.hidden);   // not over a loading screen
+    const show=!!(!loading && this.on && this._lookOff && this.session && this.session.started && !(typeof WgMenus==='object' && WgMenus.holds()));
     if(show && !n && this._hud && this._hud.parentNode){ n=this._lookNote=wgEl('div', {id:'wgPlayLook'}, 'Click the view to look around'); this._hud.parentNode.appendChild(n); }
     if(n) n.hidden=!show;
     return is;

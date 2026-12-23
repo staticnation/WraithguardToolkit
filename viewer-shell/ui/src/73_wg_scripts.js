@@ -1413,6 +1413,7 @@ const WgScripts={
         }
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
       }
+      if(!A.dead && !A._moved) this.settleActor(A, W);
       // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
       if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
       // The walk while it moves, at the game's rate (a follower's eased toward its leader's: `WgAI.leadOf`); its idle
@@ -1422,6 +1423,23 @@ const WgScripts={
       const fights=typeof WgCombat==='object' && (A.combat || A.dead) && WgCombat.animates(A);
       if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk, W.leadOf(A)); else W.still(A.key, A); }
     }
+  },
+  /** In Play, an actor standing still drops onto what is under it, as the game's gravity has it: a placed height
+   *  above the ground, a step or a floor. Once for each collision world (71_wg_walk.js `_ai`), and only when that
+   *  world is of the scene as it is drawn now and reaches the actor, so nothing falls through what has not
+   *  loaded; only down. Not one that flies, swims or is disabled. */
+  settleActor(A, W){
+    if(typeof WgPlay!=='object' || !WgPlay.on || typeof WgWalk!=='object' || !WgWalk.st.collide || !A.key || !A.t) return;
+    if(this.disabled.has(A.key) || (W && ((W.flying && W.flying(A)) || (W.swimming && W.swimming(A))))) return;
+    const R=App.R, picks=R && R.pickables, c=R && R.cam, S=WgWalk._ai;
+    if(!picks || !picks.length) return;
+    if(c) WgWalk.watch([c.tx, c.ty], S);
+    if(!S._world || S._building || S._picksRef!==picks || A._settledIn===S._world) return;
+    const o=(App._scene && App._scene.origin)||[0,0], p=this.posOf(A.t);
+    if(!S._builtAt || Math.hypot(p[0]-o[0]-S._builtAt[0], p[1]-o[1]-S._builtAt[1])>WgWalk.NEAR-512) return;
+    A._settledIn=S._world;
+    const z=this.floorAt(p, null, 0);
+    if(p[2]-z>1) this.place(A.t, {pos:[p[0], p[1], z]});
   },
   /** An actor moved by its Lua script's controls, as OpenMW's character controller takes them:
    *  `yawChange` turned (radians, this frame), then forward (`movement`) and to the right
@@ -3473,7 +3491,7 @@ const WgScripts={
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

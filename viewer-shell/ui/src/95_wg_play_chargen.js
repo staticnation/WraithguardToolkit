@@ -330,12 +330,21 @@ const WgChargen={
     const parts=got.map(m=>(m && !m.err && m.parts)||[]); if(!parts[0].length) return;
     this.dropHead();
     const h=R.thumbBegin(parts.flat()); if(!h) return;
-    // Framed on the head alone, so that long hair does not make it small.
-    const lo=[Infinity, Infinity, Infinity], hi=[-Infinity, -Infinity, -Infinity];
-    for(const p of parts[0]) for(let i=0; i<p.pos.length; i++){ const k=i%3, v=p.pos[i]; if(v<lo[k]) lo[k]=v; if(v>hi[k]) hi[k]=v; }
-    h.c=[0, 1, 2].map(k=>(lo[k]+hi[k])/2); h.rz=(hi[2]-lo[2])/2*1.1; h.rxy=h.rz;
+    Object.assign(h, this.headFrame(parts[0], parts[1]||[]));
     this._head={h, R};
     if(this.drawHead(cv)){ cv.hidden=false; names.hidden=true; }
+  },
+  /** Where the head's picture looks and how much it holds ({c, rz, rxy}), from the parts as they are drawn: the whole
+   *  head and its hair, however it is turned; of hair longer than the head, half a head's height below the chin. */
+  headFrame(head, hair){
+    const box=ps=>{ const lo=[Infinity, Infinity, Infinity], hi=[-Infinity, -Infinity, -Infinity];
+      for(const p of ps) for(let i=0; i<p.pos.length; i++){ const k=i%3, v=p.pos[i]; if(v<lo[k]) lo[k]=v; if(v>hi[k]) hi[k]=v; }
+      return [lo, hi]; };
+    const [lo, hi]=box(head), all=[...head, ...hair], [lo2, hi2]=box(all), tall=hi[2]-lo[2];
+    const z0=Math.max(lo2[2], lo[2]-tall/2), z1=hi2[2], c=[(lo[0]+hi[0])/2, (lo[1]+hi[1])/2, (z0+z1)/2];
+    let r=0;
+    for(const p of all) for(let i=0; i<p.pos.length; i+=3) if(p.pos[i+2]>=z0) r=Math.max(r, Math.hypot(p.pos[i]-c[0], p.pos[i+1]-c[1]));
+    return {c, rz:(z1-z0)/2, rxy:r};
   },
   drawHead(cv){
     const h=this._head; if(!h || App.R!==h.R) return false;

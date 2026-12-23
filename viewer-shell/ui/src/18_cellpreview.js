@@ -1484,7 +1484,12 @@ async function _rebuildCellPreview(){
            a script of its own, or that a script has moved before), so it glides and keeps its place. */
         const live=!!actor || !!(ref.key && typeof WgScripts==='object' && WgScripts.liveWanted && WgScripts.liveWanted(ref));
         const baseModel=model;   // before a script's group: what `previewSwapActor` builds from
-        if(ref.anim && (actor || !ref.still)) model=animModel(model, ref.anim);
+        /* A live reference is built from its base mesh and set on its group from the animation pool once the scene
+           stands (`playLive`): the group's own mesh is a build of the whole actor under a name that holds the time the
+           group began, so no two were ever the same one, and every step to the next cell built each actor of nine cells
+           anew (Static, 2026-12-22: 7 meshes, 160 s of the engine's time). */
+        const pooled=!!(ref.anim && live && ref.key && WgAnimPool.on);
+        if(ref.anim && !pooled && (actor || !ref.still)) model=animModel(model, ref.anim);
         const local=[ref.pos[0]-c.origin[0]+off[0], ref.pos[1]-c.origin[1]+off[1], ref.pos[2]];
         /* Round 18ez: a reference the game never animates - a static, whatever file it
            names - is drawn from the mesh's rest pose with no clock, and is grouped apart
@@ -1861,6 +1866,7 @@ async function _rebuildCellPreview(){
   }
   R.setPickables(pickables);
   App._liveRefs=liveRefs;
+  playLive(liveRefs);
   /* Wraithguard: a record the conflict viewer sent here (45_wg_nav.js) - inspect it once
      it is on screen. */
   // Wraithguard: back from the mesh viewer (a container's contents) - the camera as it was.
@@ -2860,12 +2866,27 @@ function cellRuns(list, m, visAabb){
 async function previewSwapActor(key, spec){
   const L=App._liveRefs && App._liveRefs.get(key), R=App.R;
   if(!L || !R || !R.swapLive) return false;
+  const wish=L.wish=(L.wish|0)+1;   // the newest group asked of this actor
   // An actor whose links are its own: the group set on them at once, no mesh built (`WgAnimPool`).
   if(WgAnimPool.play(L, spec)) return true;
-  // Not adopted yet (or playing a group the pool lacks), and the pool has this one: adopted now, onto it.
-  if(!L.pool && WgAnimPool.covers(L.base, spec) && await WgAnimPool.adopt(key, spec||null)){ WgAnimPool.play(L, spec); return true; }
   const model=spec? animModel(L.base, spec) : L.base;
-  if(model===L.model && !L.pool) return true;
+  if(model===L.model && !L.pool){ L.spec=spec||null; return true; }
+  /* The model's pool not in yet: waited for. Built meanwhile, as this did, a town that had just loaded asked the engine
+     for a mesh a group an actor - dozens at once, each a whole NPC - and the pool itself waited behind them. */
+  if(WgAnimPool.on && !L.pool && !WgAnimPool.ready.has(L.base)){
+    await WgAnimPool.load(L.base);
+    const N=App._liveRefs && App._liveRefs.get(key);
+    // The scene was built again meanwhile: the actor that stands there now is the one to play it.
+    if(N!==L) return N? previewSwapActor(key, spec) : false;
+    if(wish!==L.wish) return false;
+    if(WgAnimPool.play(L, spec)) return true;
+  }
+  // Not adopted yet (or playing a group the pool lacks), and the pool has this one: adopted now, onto it.
+  if(!L.pool && WgAnimPool.covers(L.base, spec) && await WgAnimPool.adopt(key, spec||null)){
+    if(wish===L.wish) WgAnimPool.play(L, spec);
+    return true;
+  }
+  if(WgAnimPool.stats) WgAnimPool.stats.built++;
   const ask=++L.ask;
   L.want=model;
   let info=null;
@@ -2891,6 +2912,20 @@ async function previewSwapActor(key, spec){
   // Back on a group the pool has: its own links again, from the base mesh, the next time it changes.
   WgAnimPool.adopt(key);
   return true;
+}
+
+/** Wraithguard: every live reference of a scene just built set on the group it plays, from its model's animation pool.
+ *  With the pool in, that is before the next frame is drawn, and without a blend: it goes on with what it was doing. */
+function playLive(live){
+  for(const [key, L] of live){
+    const spec=L.spec;
+    if(!spec || L.pool || L.model!==L.base) continue;   // idle, or drawn from its group's own mesh
+    WgAnimPool.load(L.base).then(()=>{
+      if(App._liveRefs!==live || L.pool || L.spec!==spec) return;
+      if(WgAnimPool.covers(L.base, spec)) return WgAnimPool.adopt(key);
+      return previewSwapActor(key, spec);   // a group the pool lacks: its own mesh
+    }).catch(()=>{});
+  }
 }
 
 /** Wraithguard: a live actor's batches for `parts`, at its place. */
@@ -3005,23 +3040,55 @@ const WgAnimPool={
     return out;
   })(),
   libs:new Map(),      // model -> Promise of {group (lower case): [length, {node (lower case): keys}]} or null
+  bySource:new Map(),  // the animation files' name (`anim_pool_keys`) -> the same Promise, shared by every model of them
+  /** For the Report: pools read, the models that shared one, text read, its time (the engine and the page), and the
+   *  meshes built because a pool lacked the group. */
+  stats:{pools:0, shared:0, bytes:0, ms:0, parse:0, built:0},
   ready:new Map(),     // model -> the same, once it is in
   on:true,
   /** The pool of `model`, asked of the engine once. */
   load(model){
     if(this.libs.has(model)) return this.libs.get(model);
     const p=(async()=>{
+      let ok=null;
       try{
-        let got=await Engine.call('anim_pool', {models:[model], groups:this.GROUPS});
-        if(typeof got==='string') got=JSON.parse(got);
-        const lib=got && got[model];
-        const ok=lib && typeof lib==='object' && Object.keys(lib).length? lib : null;
-        this.ready.set(model, ok);
-        return ok;
-      }catch(_){ this.ready.set(model, null); return null; }
+        /* One pool a set of animation files, not one a model: every NPC is a model of its own, and all of them stand on
+           the same two or three files, whose groups are megabytes to send and to read. */
+        const src=await this.source(model);
+        let q=src? this.bySource.get(src) : null;
+        if(q) this.stats.shared++;
+        else{ q=this.fetch(model); if(src) this.bySource.set(src, q); }
+        ok=await q;
+        if(!ok && src && this.bySource.get(src)===q) this.bySource.delete(src);
+      }catch(_){ ok=null; }
+      this.ready.set(model, ok);
+      return ok;
     })();
     this.libs.set(model, p);
     return p;
+  },
+  async fetch(model){
+    const t0=performance.now();
+    let got=await Engine.call('anim_pool', {models:[model], groups:this.GROUPS});
+    const t1=performance.now();
+    if(typeof got==='string'){ this.stats.bytes+=got.length; got=JSON.parse(got); }
+    this.stats.pools++; this.stats.ms+=t1-t0; this.stats.parse+=performance.now()-t1;
+    const lib=got && got[model];
+    return lib && typeof lib==='object' && Object.keys(lib).length? lib : null;
+  },
+  /** The name of the files `model` is animated from (`anim_pool_keys`), the models asked about together in one call;
+   *  '' when it has none or the engine does not say (its pool is then its own). */
+  source(model){
+    if(!this._ask){
+      const ask=this._ask={models:[], p:null};
+      ask.p=Promise.resolve().then(async()=>{
+        this._ask=null;
+        try{ let r=await Engine.call('anim_pool_keys', {models:ask.models}); if(typeof r==='string') r=JSON.parse(r); return r || {}; }
+        catch(_){ return {}; }
+      });
+    }
+    this._ask.models.push(model);
+    return this._ask.p.then(r=>String((r && r[model]) || ''));
   },
   /** A spec's four slots, `{group, at, speed}` each (an empty group: the idle), or null for none. */
   slots(spec){

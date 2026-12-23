@@ -395,7 +395,7 @@ const WgMenus={
       out.push(W(['sLight','sMedium','sHeavy'][this.armorClass(r).cls], ['Light','Medium','Heavy'][this.armorClass(r).cls]));
     }
     if((r.t==='WEAP' || r.t==='ARMO') && r.health>0) out.push(W('sCondition', 'Condition')+': '+Math.floor(this.condition(A||this.player(), id, r.health))+'/'+r.health);
-    if(r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'){ out.push(W('sUses', 'Uses')+': '+(r.health|0)); out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))); }
+    if(r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'){ const P=A||this.player(), used=P && P._tools && P._tools.get(String(id).toLowerCase()); out.push(W('sUses', 'Uses')+': '+(used!=null? used : r.health|0)); out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))); }
     out.push(W('sWeight', 'Weight')+': '+(+(+r.w||0).toFixed(2)));
     if(r.v!=null) out.push(W('sValue', 'Value')+': '+r.v);
     if(r.t==='ALCH') for(const e of r.fx||[]) out.push(this.effectText(e));

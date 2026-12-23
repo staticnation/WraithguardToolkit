@@ -167,7 +167,9 @@ module.exports = async (t) => {
   t.ok(V.makeOffer(asked2) === true, 'the asking total is taken without a roll');
   t.ok(P.items.get('dart') === 3 && P.items.get('cup') === 1 && P.items.get('gold_001') === before + asked2 && m.gold === 100 - asked2 && m.stock.get('cup') === 1, 'items and gold move: ' + J([...P.items]) + ' ' + m.gold);
   t.ok(M.disp === d0 + 1, 'an accepted offer adds iBarterSuccessDisposition for the talk: ' + M.disp);
-  t.ok(V.merchant().stock.get('dart') === 3, 'restocked');
+  t.ok(!V.merchant().stock.has('dart'), 'bought out: a redraw does not restock');
+  V.prepareBarter();
+  t.ok(V.merchant().stock.get('dart') === 3, 'restocked when the window opens');
   // Something stolen from this merchant, offered: kept for nothing, a theft, the window closed.
   {
     const crimes = [], cc = S.commitCrime; S.commitCrime = (c, o) => crimes.push([c, o.value, o.known]);

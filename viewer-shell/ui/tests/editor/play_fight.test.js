@@ -59,6 +59,17 @@ module.exports = async (t) => {
   F.sheet(S, P); F.gear(S, P);
   t.ok(P.fight.gear.weapon === 'iron longsword' && C.skill(P) === 60 && C.attr(P, 0) === 60 && C.strengthNow(P) === 60, 'the player\'s sheet, skills and weapon');
 
+  // ---- level-up and gains read the base, not the fortified value (REVIEW.md 19).
+  { const was=P._enchDid, str=P.attr[0];
+    P._enchDid=[['attr', 0, 30]]; P.attr[0]=105;
+    t.ok(F.baseAttr(P, 0)===75 && F.bonus(P, 0)>=1, 'a fortified 105 is a base 75, still to be raised');
+    P._enchDid=was; P.attr[0]=str; }
+
+  // ---- a crossbow takes no arrows (REVIEW.md 23).
+  { const eq=P.equipped, was=S.weapons.get('iron arrow'); S.weapons.set('xbow', {kind:10}); S.weapons.set('iron arrow', {kind:12});
+    P.equipped=new Set(['xbow', 'iron arrow']); P._gearSig=null; F.gear(S, P); t.ok(P.fight.gear.weapon==='xbow' && P.fight.gear.ammo==='', 'no bolts, no ammunition');
+    S.weapons.delete('xbow'); if(was) S.weapons.set('iron arrow', was); else S.weapons.delete('iron arrow'); P.equipped=eq; P._gearSig=null; F.gear(S, P); }
+
   // ---- the menus' armor number is the fight's (REVIEW.md 13): worn condition counted.
   { const a = F.armorNow(S, P, []); t.ok(a && a.ar === C.armorRating(P), 'one rating: ' + (a && a.ar)); }
   t.ok(F.pieceRating(10, -1, 90, 30) === 10 && F.pieceRating(10, 21, 60, 30) === 20, 'a weightless piece is not scaled');
