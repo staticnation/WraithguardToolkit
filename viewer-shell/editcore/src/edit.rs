@@ -267,6 +267,11 @@ impl Editor {
         self.session.find_in(tag, rid, plugins, Some(&self.queue))
     }
 
+    /// A record as it stands, read alone ([`Session::find_last`]): for what only reads it.
+    pub fn find_last(&self, tag: &str, rid: &str) -> Option<Found> {
+        self.session.find_last(tag, rid, Some(&self.queue))
+    }
+
     /// What the record dialog shows: `{tag, type, id, winner, plugins, whole, new,
     /// fields}`, each field `{path, value, editable, kind, options}` with `count` for a
     /// list and `queued` and `source` (a plugin, or "typed") when the patch changes it; and

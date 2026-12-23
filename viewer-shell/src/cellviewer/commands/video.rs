@@ -11,13 +11,111 @@ use super::*;
    (`video_frames`), to play them at the file's rate (the page's player is still to come). One video is open at a
    time: opening another lets the one before go. */
 
-/// The video open: its number and its decoder.
-type Open = (u32, std::sync::Arc<Mutex<wg_bink::Bink>>);
+/// The video open: its number and its frames, decoded ahead.
+type Open = (u32, std::sync::Arc<Ahead>);
 static VIDEO: Mutex<Option<Open>> = Mutex::new(None);
 static VIDEO_NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
 /// Frames a batch holds at most (at 640 x 480, about 1.2 MB each).
 const MOST_FRAMES: u32 = 30;
+
+/// Most bytes of pictures decoded and waiting: over a second of a 640 x 480 video at 30 a second.
+const MOST_WAITING: usize = 48 << 20;
+
+/// A video decoded ahead of the page on a thread of its own, so a batch is ready when it is asked for: decoded when it was
+/// asked for, it waited for a turn behind whatever else the engine was doing, and the picture stopped with it (Static,
+/// 2026-12-22: "stutter on the bik movies").
+struct Ahead {
+    frames: Mutex<Waiting>,
+    changed: std::sync::Condvar,
+    total: usize,
+}
+
+#[derive(Default)]
+struct Waiting {
+    ready: std::collections::VecDeque<wg_bink::Frame>,
+    bytes: usize,
+    /// The number of the next frame a batch takes.
+    next: usize,
+    /// Nothing more comes: the end, an error, or the video let go.
+    done: bool,
+    error: Option<String>,
+}
+
+impl Ahead {
+    fn start(mut bink: wg_bink::Bink) -> std::sync::Arc<Ahead> {
+        let ahead = std::sync::Arc::new(Ahead { frames: Mutex::default(), changed: std::sync::Condvar::new(), total: bink.frame_count() as usize });
+        let a = ahead.clone();
+        let spawned = std::thread::Builder::new().name("video".into()).spawn(move || {
+            loop {
+                let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bink.next_frame()));
+                let mut w = a.lock();
+                match got {
+                    Ok(Some(Ok(f))) => {
+                        w.bytes += f.rgba.len();
+                        w.ready.push_back(f);
+                    }
+                    Ok(None) => w.done = true,
+                    Ok(Some(Err(e))) => {
+                        w.error = Some(e.to_string());
+                        w.done = true;
+                    }
+                    Err(_) => {
+                        w.error = Some("the video could not be decoded".into());
+                        w.done = true;
+                    }
+                }
+                a.changed.notify_all();
+                while !w.done && w.bytes >= MOST_WAITING {
+                    w = a.changed.wait(w).unwrap_or_else(|p| p.into_inner());
+                }
+                if w.done {
+                    return;
+                }
+            }
+        });
+        if let Err(e) = spawned {
+            let mut w = ahead.lock();
+            w.error = Some(e.to_string());
+            w.done = true;
+        }
+        ahead
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Waiting> {
+        self.frames.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The next `count` frames (fewer at the end), the first one's number, and whether the video has ended with them.
+    fn take(&self, count: usize) -> Result<(usize, Vec<wg_bink::Frame>, bool), String> {
+        let mut w = self.lock();
+        while !w.done && w.ready.len() < count {
+            w = self.changed.wait(w).unwrap_or_else(|p| p.into_inner());
+        }
+        let first = w.next;
+        let n = count.min(w.ready.len());
+        if n == 0 {
+            if let Some(e) = w.error.take() {
+                return Err(e);
+            }
+        }
+        let frames: Vec<wg_bink::Frame> = w.ready.drain(..n).collect();
+        w.bytes -= frames.iter().map(|f| f.rgba.len()).sum::<usize>();
+        w.next += n;
+        let ended = w.next >= self.total || (w.done && w.ready.is_empty() && w.error.is_none());
+        self.changed.notify_all();
+        Ok((first, frames, ended))
+    }
+
+    /// Lets it go: the thread ends at its next frame.
+    fn stop(&self) {
+        let mut w = self.lock();
+        w.done = true;
+        w.ready.clear();
+        w.bytes = 0;
+        self.changed.notify_all();
+    }
+}
 
 /// A video's path in the overlay: the game builds `Data Files\Video\<name>`, so a bare name
 /// is under `Video`. `None` for a name that is empty or climbs out.
@@ -84,7 +182,10 @@ fn video_keep(bytes: Vec<u8>) -> Result<serde_json::Value, String> {
     let (rate, channels) = h.audio.first().map(|a| (a.sample_rate, a.channels)).unwrap_or((0, 0));
     let id = VIDEO_NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let facts = serde_json::json!({"id": id, "width": bink.width(), "height": bink.height(), "fps": bink.fps(), "frames": bink.frame_count(), "rate": rate, "channels": channels});
-    *VIDEO.lock().unwrap_or_else(|p| p.into_inner()) = Some((id, std::sync::Arc::new(Mutex::new(bink))));
+    let before = VIDEO.lock().unwrap_or_else(|p| p.into_inner()).replace((id, Ahead::start(bink)));
+    if let Some((_, old)) = before {
+        old.stop();
+    }
     Ok(facts)
 }
 
@@ -103,33 +204,19 @@ pub(super) fn video_open(name: String, state: State) -> Result<String, String> {
 /// (frames here, the first one's number, 1 when the video has ended, audio samples), the first
 /// audio track's samples (`f32`, interleaved), and each frame's `width * height * 4` RGBA.
 fn video_batch(id: u32, count: u32) -> Result<Vec<u8>, String> {
-    let bink = VIDEO.lock().unwrap_or_else(|p| p.into_inner()).as_ref().filter(|o| o.0 == id).map(|o| o.1.clone());
-    let bink = bink.ok_or("that video is not open")?;
-    let mut bink = bink.lock().unwrap_or_else(|p| p.into_inner());
-    let first = bink.position() as u32;
-    let mut frames = 0u32;
-    let mut audio: Vec<f32> = Vec::new();
-    let mut pictures: Vec<Vec<u8>> = Vec::new();
-    while frames < count.clamp(1, MOST_FRAMES) {
-        let Some(frame) = bink.next_frame() else { break };
-        let frame = frame.map_err(|e| e.to_string())?;
-        if let Some(track) = frame.audio.first() {
-            audio.extend_from_slice(track);
-        }
-        pictures.push(frame.rgba);
-        frames += 1;
-    }
-    let ended = u32::from(bink.position() >= bink.frame_count() as usize);
-    let mut out = Vec::with_capacity(20 + audio.len() * 4 + pictures.iter().map(Vec::len).sum::<usize>());
+    let video = VIDEO.lock().unwrap_or_else(|p| p.into_inner()).as_ref().filter(|o| o.0 == id).map(|o| o.1.clone());
+    let (first, frames, ended) = video.ok_or("that video is not open")?.take(count.clamp(1, MOST_FRAMES) as usize)?;
+    let audio: Vec<f32> = frames.iter().filter_map(|f| f.audio.first()).flatten().copied().collect();
+    let mut out = Vec::with_capacity(20 + audio.len() * 4 + frames.iter().map(|f| f.rgba.len()).sum::<usize>());
     out.extend_from_slice(b"WGVF");
-    for n in [frames, first, ended, audio.len() as u32] {
+    for n in [frames.len() as u32, first as u32, u32::from(ended), audio.len() as u32] {
         out.extend_from_slice(&n.to_le_bytes());
     }
     for s in &audio {
         out.extend_from_slice(&s.to_le_bytes());
     }
-    for p in &pictures {
-        out.extend_from_slice(p);
+    for f in &frames {
+        out.extend_from_slice(&f.rgba);
     }
     Ok(out)
 }
@@ -144,7 +231,9 @@ pub(super) fn video_frames(id: u32, count: u32) -> Result<tauri::ipc::Response, 
 pub(super) fn video_close(id: u32) -> Result<(), String> {
     let mut open = VIDEO.lock().unwrap_or_else(|p| p.into_inner());
     if open.as_ref().is_some_and(|o| o.0 == id) {
-        *open = None;
+        if let Some((_, v)) = open.take() {
+            v.stop();
+        }
     }
     Ok(())
 }
@@ -265,6 +354,23 @@ mod video_tests {
         assert!(video_keep(vec![0; 64]).is_err());
         video_close(id).unwrap();
         assert!(video_batch(id, 1).is_err());
+    }
+
+    #[test]
+    fn a_video_let_go_answers_no_more_and_its_thread_ends() {
+        let ahead = Ahead::start(wg_bink::Bink::open(synth(40)).unwrap());
+        assert_eq!(ahead.take(3).map(|(first, f, ended)| (first, f.len(), ended)), Ok((0, 3, false)));
+        assert_eq!(ahead.take(30).map(|(first, f, ended)| (first, f.len(), ended)), Ok((3, 30, false)));
+        ahead.stop();
+        let (_, f, ended) = ahead.take(5).unwrap();
+        assert!(f.is_empty() && ended);
+        for _ in 0..200 {
+            if std::sync::Arc::strong_count(&ahead) == 1 {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("the thread is still there");
     }
 
     #[test]

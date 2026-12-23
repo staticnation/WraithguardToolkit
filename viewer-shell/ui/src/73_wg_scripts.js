@@ -914,7 +914,8 @@ const WgScripts={
       case 'streammusic': did('StreamMusic '+a[0]); this.music(String(a[0])); return;
       // The ...VP forms: the unpatched game ignores the volume (the Morrowind Code Patch's fix 103), so full volume, and
       // plays at the pitch asked for (r43_script.md 2).
-      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null, fn==='playsoundvp'? this.pitch(a[2]) : 1); return;
+      case 'playsound': case 'playsoundvp': did('PlaySound '+a[0]); this.sound(String(a[0]), 1, null, fn==='playsoundvp'? this.pitch(a[2]) : 1);
+        (this._unbound=this._unbound||new Set()).add('player|'+String(a[0]).toLowerCase()); return;   // no reference's (StopSound)
       // At the script's reference: a global script has none, and the game plays nothing (r43_script.md 2; a dialogue
       // result's stands in with its speaker).
       case 'playsound3d': case 'playsound3dvp':
@@ -929,7 +930,10 @@ const WgScripts={
       // The unpatched game (cs-ghidra/r37.md 1): the named sound on it, and every voice and one-shot sound the reference has
       // playing, whatever its name (the game's list of those matches on the reference alone; the Code Patch's fix 95).
       // Fix 95 switched on: the named sound alone.
-      case 'stopsound': if(t){ this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t, this.patched(95)? String(a[0]).toLowerCase() : null); } return;
+      case 'stopsound':
+        // With no reference (a global script) only the sounds that have none (cs-ghidra/r58_open.md 25).
+        if(!t){ const k='player|'+String(a[0]).toLowerCase(); if(this._unbound && this._unbound.delete(k)) this.oneShotsStop({player:true}, String(a[0]).toLowerCase()); return; }
+        { this.loopStop((t.player? 'player' : t.key)+'|'+String(a[0]).toLowerCase()); this.oneShotsStop(t, this.patched(95)? String(a[0]).toLowerCase() : null); } return;
       case 'say': did('Say '+a[0]+(a[1]? ': '+a[1] : '')); this.voice(String(a[0]), t); return;
       // The whole position is copied into the reference's stored placement too (GetStartingPos reads it: r43_script.md 2).
       case 'setpos': { const i=this.axis(a[0]); if(i==null || !t || t.player) return; const p=this.posOf(t); p[i]=this.num(a[1]); this.place(t, {pos:p}); this.startSet(t, p.slice(), null); return; }
@@ -1349,7 +1353,7 @@ const WgScripts={
     const dir=d.map(x=>x/len);
     // Start past a's own body, so it does not hide b from itself.
     const start=eye.map((x, i)=>x+dir[i]*40);
-    const hit=R.pickRay(start, dir);
+    const hit=R.pickRay(start, dir, len);
     if(!hit || hit.t>=len-80) return true;
     const k=hit.obj && hit.obj.refKey;
     return !!k && (k===b.key || k===a.key);
@@ -3155,6 +3159,7 @@ const WgScripts={
     // The class of an NPC's boots (1 Light, 2 Medium, 3 Heavy; none: bare) and the creatures that fly (r16.md).
     for(const [row,c] of tb.actor_boots||[]) if(rows[row]) rows[row].boots=c;
     for(const [row] of tb.actor_flies||[]) if(rows[row]) rows[row].flies=true;
+    for(const [row] of tb.actor_respawns||[]) if(rows[row]) rows[row].respawns=true;
     // An NPC whose class id is "guard" (the fight score's guard rule, r27.md 4) and its abilities' constant effects:
     // Burden, Feather and the change to Strength (Fortify less Drain; r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
@@ -3455,6 +3460,24 @@ const WgScripts={
     };
     this._raf=requestAnimationFrame(step);
   },
+  /** Off the screen with the world kept (Play leaving, when the Scripts were off before it): the scene is drawn as
+   *  the load order has it, and `unsuspend` draws the kept world again. */
+  suspend(){
+    this.on=false; this._suspended=true;
+    cancelAnimationFrame(this._raf); this._raf=0;
+    const b=$('#tbScripts'); if(b) b.classList.remove('on');
+    if(this._el) this._el.hidden=true;
+    for(const k of [...this.loops.keys()]) this.loopStop(k);
+    this.fade(0, 0);
+    this.redrawWorld();
+  },
+  unsuspend(){ if(!this._suspended || !this.on) return; this._suspended=false; this.redrawWorld(); },
+  redrawWorld(){
+    this._sceneSeen=null;
+    if(!(this.moved.size || this.disabled.size || this.placed.length || this.anims.size)) return;
+    App._scene=null;
+    if(typeof schedulePreview==='function') schedulePreview();
+  },
   setOn(on){
     this.on=!!on;
     const b=$('#tbScripts'); if(b) b.classList.toggle('on', this.on);
@@ -3474,7 +3497,7 @@ const WgScripts={
   /** Back to the scene as the load order has it: every change the scripts made undone, their
    *  locals and the started scripts forgotten. */
   reset(off){
-    this.mwDebugOff=false;
+    this.mwDebugOff=false; this._suspended=false;
     /* The scene is kept when only actors moved or played: each is put back where the load order
        has it, with its own idle (18_cellpreview.js `previewMoveRef`, `previewSwapActor`). What
        else the scripts changed - an object turned off, one placed - needs the scene built again. */

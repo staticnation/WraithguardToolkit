@@ -125,7 +125,7 @@ function boot(){
     if(e.key!=='Tab') return;
     e.preventDefault();
     const R=App.R;
-    if(!R || !R.hovered || !R.cv || e.target===R.cv || e.altKey || e.ctrlKey || e.metaKey) return;
+    if(!R || R.playKeys || !R.hovered || !R.cv || e.target===R.cv || e.altKey || e.ctrlKey || e.metaKey) return;
     if(document.querySelector('.modal:not([hidden])')) return;
     const a=document.activeElement;
     try{ if(a && a!==document.body && a!==R.cv) a.blur(); }catch(_){ }
@@ -1420,6 +1420,8 @@ function loadDetailLines(t){
     const s1=ms=>(ms/1000).toFixed(1)+' s';   // a timeline wants tenths past ten seconds too
     const at=(a,b,name)=> m[a]==null? null : name+' '+s1(m[a])+(m[b]!=null? '→'+s1(m[b]) : '→(not finished)');
     const parts=[m.placed!=null? 'objects placed '+s1(m.placed) : null,
+                 // Wraithguard: Play's load screen ended here, and what it left came in here.
+                 m.open!=null? (t.streamed? 'streamed in, stood at ' : 'Play opened at ')+s1(m.open)+(t.later? ' with '+t.later+' far meshes to come'+(m.rest!=null? ' (in at '+s1(m.rest)+')' : '') : '') : null,
                  at('grass','grassDone','grass'), at('land','landDone','distant land'), at('far','farDone','distant objects')]
       .filter(Boolean);
     if(parts.length) out.push('   timeline from the start: cells read '+s1(t.cells)+' · terrain '+s1(t.cells+t.terrain)+' · '+parts.join(' · '));

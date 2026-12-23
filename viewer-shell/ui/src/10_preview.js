@@ -1688,6 +1688,8 @@ let previewTimer=null;
 function schedulePreview(){
   clearTimeout(previewTimer);
   previewTimer=setTimeout(rebuildPreview,180);
+  // Wraithguard: a load Play waits for (another cell, not the next one walked into) is under way from here (95_wg_play.js `sceneReady`).
+  if(typeof inPlayMode==='function' && inPlayMode() && App.mode==='cell' && !streamsInPlay(App.cellSel)) App._cellBusy=true;
   // Almost every preview setting change asks for a redraw, so this is the one place that
   // reliably sees an edit; the viewer profile save is debounced and skipped when unchanged.
   if(typeof PrevSettings!=='undefined') PrevSettings.touch();
@@ -1746,7 +1748,7 @@ function rebuildPreview(){
    * that settled, which is true most of the time and false on a slow machine. A counter
    * is the thing it was trying to approximate. */
   App.previewRuns=(App.previewRuns||0)+1;
-  const done=()=>{ App.previewRuns=Math.max(0,(App.previewRuns||1)-1); };
+  const done=()=>{ App.previewRuns=Math.max(0,(App.previewRuns||1)-1); if(!App.previewRuns) App._cellBusy=false; };
   /* Round 18n: the newest ask wins. Robin: "it feels like scattering grass gets put on a
      queue on every change I do [...] I want to cancel the current scattering process, and
      start a new one whenever I make a change." Every ask takes a number; an ask that is

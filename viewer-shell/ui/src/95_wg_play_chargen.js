@@ -147,11 +147,11 @@ const WgChargen={
       if(S.on) S.setOn(false); else S.reset(false);
       try{ localStorage.removeItem('wgPlaySession'); }catch(_){}
       M.end(); this.reset();
+      if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
       const form=Object.assign({}, P.FORM, {cell:'int:Imperial Prison Ship', name:'', race:'', cls:'', attr:new Array(8).fill(30), athletics:5, acrobatics:5, sneak:5});
       const plan=Object.assign(P.startPlan(form), {pos:[61, -135, 24], rot:340*Math.PI/180, newGame:true});
       P.session={form, started:true, plan};
-      if(typeof WgNav==='object') await WgNav.go('int:Imperial Prison Ship');
-      await P.sceneReady();
+      await P.loadCell('int:Imperial Prison Ship', plan.pos);
       if(splash) splash.hide();
       await P.intro();
       if(!P.on) return false;

@@ -239,8 +239,28 @@ const WgPlayRest={
     if(st.day>(st.month>0? days[st.month-1] : 0)){
       st.day=1; st.month=(+st.month||0)+1;
       if(st.month>=12){ st.month=1; st.year=(+st.year||0)+1; }
+      if(typeof WgPlay==='object' && WgPlay.on) this.monthTurned(st);
     }
     return 0;
+  },
+  /** A month turned (`advanceDay` 0x40ff50): after iMonthsToRespawn of them the containers that respawn are filled again
+   *  (`respawnContainers` 0x4c3b00; cs-ghidra/r58_open.md 13). */
+  monthTurned(st){
+    const every=Math.max(1, +this.gm('iMonthsToRespawn', 4)||4);
+    st.toRespawn=(st.toRespawn>0? st.toRespawn : every)-1;
+    if(st.toRespawn>0) return false;
+    st.toRespawn=every;
+    this.respawn();
+    return true;
+  },
+  /** Every changed container with the Respawns flag is dropped: the next look makes it anew from its record, so what was
+   *  put in is lost, what was taken is back and leveled lists roll again. */
+  respawn(){
+    const S=this.S(); if(!S || !S.actors) return;
+    for(const [k, A] of S.actors){
+      const d=A.tag==='CONT' && S.actorDefs && S.actorDefs.get(String(A.id||'').toLowerCase());
+      if(d && d.respawns) S.actors.delete(k);
+    }
   },
   /** The scene's clock set to `h`. */
   setClock(h){
@@ -314,6 +334,6 @@ const WgPlayRest={
   wake(){ if(this.run && this.run.sleeping) this.stop(); },
   /** Play left: nothing goes on passing. */
   end(){ this.stop(); const M=this.M(); if(M && M.undialog) M.undialog('MenuRestWait'); },
-  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; containers do not respawn, and the Vampire\'s day sleep is as anyone\'s.'],
+  FIDELITY:['Rest and wait: the game\'s checks, hours, recovery, interruption (one creature of the region\'s sleep list) and level-up (r52_rest_level). An hour takes a fixed short time on the bar; and the Vampire\'s day sleep is as anyone\'s.'],
 };
 if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayRest.FIDELITY);

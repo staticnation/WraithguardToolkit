@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Play mode: the keys for weapon and magic are on the screen** (`95_wg_play.js` `keyHint`; `11_events.js`). The start form and
+  the view's bottom hint list Ready Weapon, Ready Magic, Use, Activate, Menu, Jump, Sneak, Journal and Rest as they are bound
+  now, your own rebound keys included. Tab no longer drops the walk for the Preview's orbit view: it is Play's camera key.
+- **Play mode: a Ready key that does nothing says why in the Log** (`95_wg_play_fight.js` `refusal`): what a script turned
+  off, an open menu, a swing or cast under way, nothing to cast. The game shows nothing, so the screen does not either; a
+  werewolf gets the game's own refusal.
+- **Play mode: DisablePlayerMagic and DisablePlayerFighting each stop their own** (`cs-ghidra/r50_play_research.md` 3.1):
+  the first was ignored, the second stopped spells too. The readied weapon's box no longer covers the weapon and magic
+  slots, and an error in one part of the player's frame goes to the Log once and no longer stops the draw, the swing and
+  fatigue coming back.
 - **Play mode: merchants, the calendar and smaller fixes** (`95_wg_play_services.js`, `95_wg_play_rest.js`). A restocking
   item stays bought out until the barter window is opened again. Rest, waiting, travel, training and jail turn hours into
   days by one rule, the game's (`WgPlayRest.passHour`), and the barter gold's reset counts by DaysPassed. Without their
@@ -352,6 +362,66 @@
 
 ### Fixed
 
+- **Play mode: two tooltips at once in the inventory** (`95_wg_play_menus.js` `tile`, `icon`, `tip`). Beside the game's tooltip
+  the browser showed its own with the item's name, over the tiles. Icons carry the game's tooltip alone, and the innermost
+  one shows. Dragging in a window no longer marks its text or drags a picture of an icon.
+
+- **The game's videos play evenly** (`96_wg_video.js` `_clock`, `_pump`, `commands/video.rs` `Ahead`). The picture was
+  timed by the sound card's clock, which goes forward in blocks, so one frame stood for one refresh of the screen and the
+  next for three; it now runs on the page's clock, held to the sound's. In a trial with a clock that steps 20 ms, frames
+  stood 1, 2 and 3 refreshes a third of the time each, and now 2 refreshes for 447 of 449. The program decodes ahead on a
+  thread of its own, half a second is in before the first frame, and when the sound does run dry the picture waits with
+  it. What a cell load left for after waits for the video too. The Log says how each one went: frames dropped, the
+  slowest batch, the page's longest stop. Tests: `video.rs`.
+- **Play mode: swimming is heard** (`91_wg_animsound.js`, `71_wg_walk.js`, `world.rs` `creature_sound_gens`;
+  `cs-ghidra/r58_open.md` 27). NPCs' and the player's swim strokes were silent. They play the default SwimLeft and
+  SwimRight sounds, and a creature without a sound of some type now takes the default one. Tests: `anim_sound`,
+  `world.rs`.
+- **Play mode: Touch spells and the reach of a blow** (`95_wg_play_fight.js` `aimed`, `landCast`;
+  `cs-ghidra/r58_open.md` 24). Blows and Touch now find anyone in the front half, as the game does, not only within 60
+  degrees; Touch also stops at `iMaxActivateDist`, and no longer works a lock behind the actor it hits. Tests:
+  `play_fight`.
+- **First person: the frame rate** (`71_wg_walk.js` `rayIn`, `watch`, `build`; `06_gl.js` `pickRay`). Every step of the
+  body asks several rays of the collision world, and every walking actor three a frame; each tried every triangle in nine
+  to eighty-one squares of the ground. A ray now goes only through the squares on its way and stops at its hit: 0.45 ms
+  to 0.01 ms for a step's ray, 1.1 ms to 0.1 ms for a long one, on a quarter of a million triangles, with the same
+  answers. What is under the crosshair, asked ten times a second in Play, was 2.4 ms and is 0.2 ms with 14,000 objects.
+  The body and the actors share one collision world, where two were built from the same triangles, and it is built a few
+  milliseconds at a time as you walk. Tests: `walk_rays.test.js`.
+- **Play mode: the crosshair's tooltip said ids** (`playdata.rs` `named`, `95_wg_play_menus.js` `nameOf`, `tipFor`). An actor not
+  yet spoken to showed "chargen dock guard", a barrel "chargen barrel fatigue". `play_data` sends the names of the NPCs,
+  creatures, containers and activators (`names`) and the tooltip, the container's window and the talk use them; an
+  activator with a name shows it too, a thing without one shows none. A locked container says its lock level and a
+  trapped one that it is, as a door does.
+
+- **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/r58_open.md` 25). It did nothing, so a
+  script's own `PlaySound` played on. It now stops that sound. Tests: `scripts_r22`.
+- **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/r58_open.md` 30). A warning when
+  something follows it in an `if` or `while`: the game drops it, the comparison included.
+- **Play mode: the Travel, Barter and other service windows open at once** (`editcore` `Session::find_last`, `places_of`,
+  `play_services.rs`, `dialogue_graph.rs`, `95_wg_play_services.js`). The first one of a session read every record of
+  twenty types from every plugin before it opened: about 28 seconds in Static's recording for four destinations. Now the
+  key index says which plugin has the last word on each id, and that one record is read. An answer in a conversation
+  reads its speaker, faction and settings the same way. A destination's name is looked up by its square, where the whole
+  cell list was sorted for each. A window that takes over half a second says so in the Log. Tests: `session.rs`.
+- **Play mode: containers respawn** (`95_wg_play_rest.js` `monthTurned`; `world.rs`, `scene_scripts`' new
+  `actor_respawns`; `cs-ghidra/r58_open.md` 13). After `iMonthsToRespawn` month changes, every container with the
+  Respawns flag goes back to its record's contents. Tests: `play_rest`.
+- **Play mode: the menus stand in the view, side by side** (`95_wg_play_menus.js` `view`, `statesApart`). Menu Mode's
+  windows, the message boxes, containers and character creation were laid out over the whole window, and so over the
+  app's left panel. Shares of the screen in `[MenuStates]` are shares of the view now. Places that hide one window
+  behind another, as the game's own first ones do, are left for Wraithguard's side by side arrangement. Windows moved
+  before this start from their first places once.
+
+- **Play mode: in sooner, and nothing over the view while walking** (`18_cellpreview.js` `streamsInPlay`, `cellStands`,
+  `finishScene`; `16_gamedata_ui.js` `Busy.show`; `95_wg_play.js` `loadCell`, `loadShare`). A load screen used to stay
+  until the grass was built (36 s of Seyda Neen's 50 s of black, with every object already placed). It now goes as soon
+  as the ground and the objects within a cell's width of the player stand, the nearest asked for first; the actors
+  farther off, the other objects, the grass and the distant land come in after. The loading bar shows how far the
+  load is. The next cell walked into comes in under the running game: no card, no dark veil, no held picture, only the
+  status line below the view, with the ground and its objects swapped in together and the building spread over frames.
+  The intro waits for the first cell; it used to start while that cell was loading and stuttered with it. The Report's
+  timeline says when Play opened and when the rest was in. Tests: `play_loads.test.js`.
 - **Play mode: the race menu's head was cut in half beside water** (`06_gl.js` `thumbDraw`, `95_wg_play_chargen.js`
   `headFrame`). A portrait borrows the scene's program and did not turn off the reflection pass's clip plane, so whatever
   of the mesh stood under the water line's height (0) was dropped: in Seyda Neen only the top of the skull showed. The
@@ -380,6 +450,12 @@
   never matched. Picking or Opening a lock a faction owns is now trespass too.
 - **Play mode: no more walk hint from the Preview** (`11_events.js` `syncVpHint`): its keys were not Play's. "Click the
   view to look around" no longer stays over a loading screen.
+- **Play mode: leaving it puts the Preview back** (`95_wg_play.js` `snapshot`/`restore`, `WgScripts.suspend`). The
+  Scripts' on and pause state, the walking body's numbers and the navigation scheme are as before, and Play's world
+  (taken items, the dead, swung doors) comes off the Preview and is there again on return. Also: a Start left mid-load
+  no longer arms Play on the Preview; a waiting MessageBox is drawn again on return; an open container's theft is
+  filed; a creation menu or jail box left open no longer stays; a movie still opening is stopped; a new game has
+  fresh merchants; a reset door swings from where it was placed.
 - **Play mode: standing actors no longer hang above the ground or steps** (`73_wg_scripts.js` `settleActor`): once the
   collision of the scene as drawn reaches an actor that is standing still, it drops onto what is under it, as the game's
   gravity has it. Fliers and swimmers stay.

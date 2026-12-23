@@ -222,22 +222,44 @@ const WgWalk={
   /** A ray against a built world: the nearest hit within `max`, or null. */
   rayIn(W, o, d, max){
     max=max||1e5;
-    const keys=new Set(), C=this.CELL;
-    if(!d[0] && !d[1]) keys.add(Math.floor(o[0]/C)+','+Math.floor(o[1]/C));
-    else{
-      const L=Math.min(max, 4*C);
-      for(let t=0;t<=L;t+=C/2){ const x=o[0]+d[0]*t, y=o[1]+d[1]*t;
-        for(const dx of [-1,0,1]) for(const dy of [-1,0,1]) keys.add((Math.floor(x/C)+dx)+','+(Math.floor(y/C)+dy)); }
-    }
+    /* Only the squares the ray passes through, in order, and stopping at the first that holds a hit nearer than its far
+       side: a triangle is in every square its box touches, so where the ray meets it is in one of them. This took the
+       eight round each as well and tried every triangle in them, some thousands a ray in a town - several rays a step of
+       the body, and three a step of every actor walking (Static, 2026-12-22: "bad fps in first person camera mode"). */
+    const T=W.tris, G=W.grid, C=this.CELL, ox=o[0], oy=o[1], oz=o[2], dx=d[0], dy=d[1], dz=d[2];
+    // Which ray last tried a triangle: one that spans squares is tried once.
+    const n=T.length/9|0;
+    if(!W._seen || W._seen.length<n){ W._seen=new Uint32Array(n); W._ray=0; }
+    if(W._ray>=0xfffffff0){ W._seen.fill(0); W._ray=0; }
+    const seen=W._seen, ray=++W._ray;
     let best=Infinity, bestI=-1;
-    const T=W.tris, seen=new Set();
-    for(const k of keys){
-      const list=W.grid.get(k); if(!list) continue;
-      for(const i of list){
-        if(seen.has(i)) continue; seen.add(i);
-        const t=this.hit(o, d, T, i*9);
+    let gx=Math.floor(ox/C), gy=Math.floor(oy/C);
+    const sx=dx>0? 1 : dx<0? -1 : 0, sy=dy>0? 1 : dy<0? -1 : 0;
+    const ax=sx? C/Math.abs(dx) : Infinity, ay=sy? C/Math.abs(dy) : Infinity;
+    let tx=sx? ((sx>0? (gx+1)*C : gx*C)-ox)/dx : Infinity, ty=sy? ((sy>0? (gy+1)*C : gy*C)-oy)/dy : Infinity;
+    const L=Math.min(max, 5.5*C), flat=dz===0;
+    for(;;){
+      const out=Math.min(tx, ty), list=G.get(gx+','+gy);
+      if(list) for(let q=0;q<list.length;q++){
+        const i=list[q];
+        if(seen[i]===ray) continue;
+        seen[i]=ray;
+        const j=i*9;
+        if(flat){   // a level ray: a triangle wholly above or below it
+          const a=T[j+2], b=T[j+5], c=T[j+8];
+          if((a>oz && b>oz && c>oz) || (a<oz && b<oz && c<oz)) continue;
+        }else if(!sx && !sy){   // straight down (or up): one wholly to a side
+          const a=T[j], b=T[j+3], c=T[j+6];
+          if((a>ox && b>ox && c>ox) || (a<ox && b<ox && c<ox)) continue;
+          const e=T[j+1], f=T[j+4], g=T[j+7];
+          if((e>oy && f>oy && g>oy) || (e<oy && f<oy && g<oy)) continue;
+        }
+        const t=this.hit(o, d, T, j);
         if(t>=0 && t<best && t<=max){ best=t; bestI=i; }
       }
+      if(!sx && !sy) break;
+      if(best<=out || out>L) break;
+      if(tx<ty){ gx+=sx; tx+=ax; } else { gy+=sy; ty+=ay; }
     }
     if(!(best<Infinity)) return null;
     // The hit triangle's up-normal (either face), for the game's slope rule (95_wg_play.js).
@@ -297,7 +319,16 @@ const WgWalk={
     S=S||this;
     const R=App.R, picks=(R && R.pickables)||null;
     const far=S._builtAt && Math.hypot(o[0]-S._builtAt[0], o[1]-S._builtAt[1])>this.NEAR/3;
-    if((picks!==S._picksRef || far) && !S._building) this.build(picks, [o[0], o[1]], S);
+    if((picks!==S._picksRef || far) && !S._building){
+      /* The body and the actors about it stand in one place: the other's world, when it is of this scene and as near, is
+         taken as it is - two were built, the same triangles, at every step to a new cell. */
+      const T=S===this? this._ai : this;
+      if(T._world && T._picksRef===picks && T._builtAt && Math.hypot(o[0]-T._builtAt[0], o[1]-T._builtAt[1])<=this.NEAR/3){
+        S._world=T._world; S._picksRef=picks; S._builtAt=T._builtAt; return;
+      }
+      if(T._building && T._buildingFor===picks) return;   // on its way: taken when it is in
+      this.build(picks, [o[0], o[1]], S);
+    }
   },
   /** Whether an actor's step from `o` (renderer units) along (dx, dy) runs into what the
    *  body collides with: the camera's rays (06_gl.js `_blocked`), at the knee above a step
@@ -344,7 +375,10 @@ const WgWalk={
   },
   async build(picks, at, S){
     S=S||this;
-    S._building=true;
+    S._building=true; S._buildingFor=picks;
+    // A few milliseconds at a time (the world before stands meanwhile): a town's is a tenth of a second and more.
+    let slice=performance.now();
+    const breath=async()=>{ if(performance.now()-slice>4){ await new Promise(r=>setTimeout(r, 0)); slice=performance.now(); } };
     try{
       const near=(picks||[]).filter(p=>p && p.m && Math.hypot(p.m[3]-at[0], p.m[7]-at[1])<this.NEAR);
       const actors=[], solid=[];
@@ -361,6 +395,7 @@ const WgWalk={
         let buf;
         try{ buf=await Engine.bytes('collision_bundle',{meshes:part.map(m=>/^meshes[\\/]/i.test(m)? m : 'meshes\\'+m)}); }
         catch(_){ for(const m of part) this._shapes.set(m, null); continue; }
+        slice=performance.now();
         const dv=new DataView(buf); let o=8; const n=dv.getUint32(4,true);
         for(let j=0;j<n;j++){
           const pl=dv.getUint16(o,true); o+=2+pl;
@@ -376,6 +411,7 @@ const WgWalk={
       let t=0;
       for(const p of solid){
         const sh=this._shapes.get(p.model); if(!sh || !sh.f.length) continue;
+        if(S._world) await breath();   // the first one at once: until it stands the drawn meshes are asked
         const m=p.m, f=sh.f;
         for(let i=0;i+8<f.length;i+=9){
           let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
@@ -394,7 +430,7 @@ const WgWalk={
       }
       S._world={tris, grid, actors, count:t};
       S._picksRef=picks; S._builtAt=at;
-    }finally{ S._building=false; }
+    }finally{ S._building=false; S._buildingFor=null; }
   },
 
   /* ---- sound ------------------------------------------------------------------------- */
@@ -411,7 +447,11 @@ const WgWalk={
     if(this._stride<L) return;
     this._stride-=L; this._left=!this._left;
     const side=this._left? 0 : 1;
-    if(o.mode==='swim') return;   // no sound of its own: the game's swim steps are text keys it drops for the player
+    // Swimming: the default SwimLeft and SwimRight generators' sounds (cs-ghidra/r58_open.md 27).
+    if(o.mode==='swim'){
+      if(typeof WgAnimSound==='object') WgAnimSound.gensOf('player').then(g=>{ if(g && g[2+side]) this.play(g[2+side], o.sneak? 0.5 : 1); });
+      return;
+    }
     const id=o.wading? ['FootWaterLeft','FootWaterRight'][side]
       : (this.FEET[this.st.feet]||this.FEET.bare)[side];
     this.play(id, o.sneak? 0.5 : 1);

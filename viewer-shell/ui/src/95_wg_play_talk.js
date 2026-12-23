@@ -194,7 +194,7 @@ const WgTalk={
   tipFor(o){
     const who=this.speakerOf(o); if(!who) return null;
     const def=typeof WgScripts==='object' && WgScripts.actorDefs? WgScripts.actorDefs.get(who.id) : null;
-    return [(def && def.name) || (this._names && this._names.get(who.id)) || who.id];
+    return [(def && def.name) || (this._names && this._names.get(who.id)) || (typeof WgMenus==='object'? WgMenus.nameOf(who.id) : who.id)].filter(Boolean);
   },
   /** The Activate key on an object: an actor is spoken to. */
   activate(o){
@@ -316,6 +316,9 @@ const WgTalk={
   },
   /** The window closed: the world goes on; a jail sentence given in it runs now. */
   close(quiet){
+    // The box of its own (the jail's days) goes too.
+    const box=typeof document==='object'? document.getElementById('wgTalkMsg') : null;
+    if(box && !box.hidden){ box.hidden=true; this._msg=false; this.open=false; }
     if(!this.open && !this._el) return;
     if(typeof WgPlaySvc==='object') WgPlaySvc.closed(this.who);   // its temporary disposition dropped
     this.open=false; this.choices=null; this._busy=false;

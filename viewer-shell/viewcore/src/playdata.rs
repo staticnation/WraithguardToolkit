@@ -12,9 +12,28 @@ use crate::rawrec::{Records, Subs};
 
 const ITEMS: [&[u8; 4]; 12] = [b"WEAP", b"ARMO", b"CLOT", b"MISC", b"BOOK", b"ALCH", b"INGR", b"APPA", b"LOCK", b"PROB", b"REPA", b"LIGH"];
 const OTHERS: [&[u8; 4]; 9] = [b"SPEL", b"ENCH", b"MGEF", b"RACE", b"CLAS", b"BSGN", b"FACT", b"SKIL", b"BODY"];
+/// Records of which only the name is read, for the tooltip of what the player looks at (of the NPCs the player's record also gives
+/// its items).
+const NAMED: [&[u8; 4]; 4] = [b"NPC_", b"CREA", b"CONT", b"ACTI"];
+
+/// A record's id and its name ("" for none).
+fn named(body: &[u8]) -> Option<(String, String)> {
+    let (mut id, mut name) = (String::new(), String::new());
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" if id.is_empty() => id = cstring(s.data),
+            b"FNAM" => {
+                name = cstring(s.data);
+                break;
+            }
+            _ => {}
+        }
+    }
+    (!id.is_empty()).then_some((id, name))
+}
 
 fn wanted(tag: Tag) -> bool {
-    ITEMS.iter().chain(OTHERS.iter()).any(|t| **t == tag) || matches!(&tag, b"NPC_" | b"LEVC" | b"LEVI" | b"REGN" | b"CELL")
+    ITEMS.iter().chain(OTHERS.iter()).any(|t| **t == tag) || NAMED.contains(&&tag) || matches!(&tag, b"LEVC" | b"LEVI" | b"REGN" | b"CELL")
 }
 
 /// A CELL record's key (an interior's lower-cased name, else "x,y") and its flags where it forbids
@@ -288,6 +307,15 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
     let mut out = Vec::new();
     let mut it = Records::new(buf);
     while let Some(r) = it.next_filtered(&wanted) {
+        if NAMED.contains(&&r.tag) {
+            if let Some((id, name)) = named(r.body) {
+                let gone = Subs::new(r.body).any(|s| &s.tag == b"DELE");
+                out.push(("names", id.to_ascii_lowercase(), (!gone).then_some(Value::String(name))));
+            }
+            if &r.tag != b"NPC_" {
+                continue;
+            }
+        }
         let table = match &r.tag {
             b"SPEL" => "spells",
             b"ENCH" => "ench",
@@ -331,10 +359,10 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
 }
 
 /// The tables, the plugins merged in load order: `{items, spells, ench, effects, races, classes,
-/// signs, factions, skills, heads, player, levc, levi, regions, cells}`, each an object by id (a cell
-/// by its key, and only where sleeping is forbidden).
+/// signs, factions, skills, heads, player, levc, levi, regions, cells, names}`, each an object by id (a cell
+/// by its key, and only where sleeping is forbidden; `names` the names of the NPCs, creatures, containers and activators).
 pub fn tables(plugins: impl IntoIterator<Item = Vec<u8>>) -> Value {
-    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells"]
+    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells", "names"]
         .iter()
         .map(|k| ((*k).to_string(), Value::Object(Map::new())))
         .collect();
@@ -491,7 +519,9 @@ mod tests {
             rec(b"CLAS", &[(b"NAME", b"Mine\0".to_vec()), (b"CLDT", cldt)]),
             rec(b"MISC", &[(b"NAME", b"gone\0".to_vec())]),
             rec(b"NPC_", &[(b"NAME", b"player\0".to_vec()), (b"NPCO", [words(&[2]), b"common_shirt_01\0".iter().copied().chain([0; 16]).collect()].concat())]),
-            rec(b"NPC_", &[(b"NAME", b"other\0".to_vec())]),
+            rec(b"NPC_", &[(b"NAME", b"Other\0".to_vec()), (b"FNAM", b"Someone Else\0".to_vec())]),
+            rec(b"CONT", &[(b"NAME", b"barrel_01\0".to_vec()), (b"FNAM", b"Barrel\0".to_vec())]),
+            rec(b"ACTI", &[(b"NAME", b"rock\0".to_vec())]),
         ]
         .concat();
         let second = rec(b"MISC", &[(b"NAME", b"Gone\0".to_vec()), (b"DELE", words(&[0]))]);
@@ -506,6 +536,7 @@ mod tests {
         assert_eq!((c["spec"].as_i64(), c["playable"].as_bool()), (Some(2), Some(true)));
         assert_eq!(t["player"]["player"]["items"], serde_json::json!([["common_shirt_01", 2]]));
         assert_eq!(t["player"].as_object().map(serde_json::Map::len), Some(1));
+        assert_eq!(t["names"], serde_json::json!({ "player": "", "other": "Someone Else", "barrel_01": "Barrel", "rock": "" }));
     }
 
     #[test]

@@ -3850,7 +3850,8 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
    (an item the NPCs and creatures carry, its weight; a weightless one is left out),
    `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
    game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; r27.md 2),
-   `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_guard` `u`
+   `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_respawns` `u`
+   (the containers with the Respawns flag), `actor_guard` `u`
    (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
    Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, r27.md 5, r31.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
@@ -4904,6 +4905,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
     for row in &flies {
+        tb.u(*row as u64);
+    }
+    let respawns: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CONT" && w.respawning.contains(&a.0)).map(|(row, _)| row).collect();
+    tb.table("actor_respawns", "u", respawns.len());
+    for row in &respawns {
         tb.u(*row as u64);
     }
 }

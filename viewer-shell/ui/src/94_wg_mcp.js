@@ -191,7 +191,7 @@ const WgMcp={
       cell: this.cellNow(),
       setup: this.cfg() || null,
       title: String(document.title||''),
-      loading: !!(bz && bz.offsetParent!==null),
+      loading: !!(bz && bz.offsetParent!==null) || !!(typeof App==='object' && App && App._cellBusy),
     };
   },
   async navigate(a){

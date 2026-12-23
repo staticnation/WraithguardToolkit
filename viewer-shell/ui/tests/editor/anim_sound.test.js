@@ -51,6 +51,7 @@ module.exports = async (t) => {
   t.ok(W.firing([null, walk, null, null])[0] === walk && W.firing([null, null, null, null]).length === 0, 'the first slot empty: the next one fires');
 
   // What a key plays.
+  t.ok(W.sound([0, 'gen', 3], true, ['', '', 'Swim L', 'Swim R']).id === 'Swim R', 'an NPC swimming: the default generator\'s');
   const gens = ['MC Left', 'MC Right', '', '', 'MC Moan', '', '', 'MC Land'];
   t.ok(JSON.stringify(W.sound([0, 'sound', 'Clank', 0.5, 1], true, null)) === '{"id":"Clank","vol":0.5,"foot":false}', 'Sound: the record, at the key\'s volume');
   t.ok(W.sound([0, 'gen', 0], true, null).id === 'FootBareLeft' && W.sound([0, 'gen', 1], true, null).id === 'FootBareRight', 'an NPC\'s Left and Right: the Foot ids');

@@ -134,6 +134,9 @@ module.exports = async (t) => {
   call(guard, 'stopsound', [Q('Some Other Sound')]);
   t.ok(f(guard, 'saydone') === 1 && f(guard, 'getsoundplaying', [Q('Door Open')]) === 0, 'StopSound of another sound: its voice and one-shots stop too (SayDone 1)');
   t.ok(f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'another reference\'s sound plays on');
+  // With no reference: only what was played with none (r58_open.md 25).
+  call(null, 'playsound', [Q('Door Open')]); call(null, 'stopsound', [Q('Door Open')]);
+  t.ok(S.soundOn({ player: true }, 'Door Open') === false && f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'a global script stops its own PlaySound, no reference\'s sound');
   // PlayGroup and LoopGroup: the unpatched game's first slot alone, the lower body (r37.md 1): mask 1.
   const plays = []; const realPlay = S.playAnim;
   S.playAnim = (key, group, loops, speed, by, o) => { plays.push([key, group, by, o && o.mask]); return null; };

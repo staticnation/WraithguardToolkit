@@ -21,12 +21,14 @@ const WgVideo={
   /** The game's names when Morrowind.ini names none (`GetPrivateProfileString`'s defaults, r50 1.5). */
   DEFAULTS:{companyLogo:'mwind_logo.bik', morrowindLogo:'mw_logo.bik', newGame:'mw_intro.bik'},
   /** Frames asked for at a time, and how many may wait decoded ahead of the one on screen. */
-  BATCH:8, AHEAD:24,
+  BATCH:8, AHEAD:45,
+  /** Frames in before the first is shown (all of them, for a shorter video): half a second against a late batch. */
+  START:16,
   /** Seconds between the first batch and its first frame (the sound's start is scheduled that far ahead). */
   LEAD:0.1,
   _info:null, _queue:[], _cur:null, _el:null, _keys:null,
   /** Frames drawn and videos played since the page started (the tests read them). */
-  stats:{drawn:0, played:0},
+  stats:{drawn:0, played:0, dropped:0},
 
   /* ---- what the install has ---------------------------------------------------------------- */
 
@@ -88,6 +90,7 @@ const WgVideo={
   },
   /** Stops the video playing and drops the ones waiting (leaving Play, a reset). */
   stopAll(){
+    this._stops=(this._stops||0)+1;
     const q=this._queue.splice(0);
     for(const it of q) it.done('stopped');
     if(this._cur) this._end(this._cur, 'stopped');
@@ -96,6 +99,7 @@ const WgVideo={
     const it=this._queue.shift();
     if(!it){ this._thaw(); return; }
     this._busy=true;
+    const stops=this._stops;
     let facts=null;
     try{
       facts=await Engine.call('video_open', {name:it.name});
@@ -110,8 +114,15 @@ const WgVideo={
       return;
     }
     this._busy=false;
+    // Stopped while it was opening: it is not shown.
+    if(stops!==this._stops){
+      Promise.resolve(Engine.call('video_close', {id:facts.id})).catch(()=>{});
+      it.done('stopped');
+      this._next();
+      return;
+    }
     const cur={it, facts, id:facts.id, fps:+facts.fps>0? +facts.fps : 30, frames:[], ended:false, shown:-1, stopped:false,
-      ac:null, aStart:0, aNext:0, t0:0, started:false, raf:0, fetching:false};
+      ac:null, aStart:0, aNext:0, t0:0, off:0, started:false, raf:0, fetching:false, held:[], dropped:0, dry:0, slow:0, gap:0, at:0};
     this._cur=cur;
     this._freeze(it.opt);
     this._show(cur);
@@ -126,17 +137,23 @@ const WgVideo={
     try{
       while(!cur.stopped && !cur.ended){
         if(cur.frames.length>=this.AHEAD){ await new Promise(r=>setTimeout(r, 15)); continue; }
+        const asked=performance.now();
         const raw=await Engine.bytes('video_frames', {id:cur.id, count:this.BATCH});
         if(cur.stopped) return;
+        cur.slow=Math.max(cur.slow, performance.now()-asked);
         const b=this.parse(raw, cur.facts.width, cur.facts.height);
+        b.pictures.forEach((p, i)=>cur.frames.push({n:b.first+i, p}));
+        if(b.ended || !b.frames) cur.ended=true;
         if(!cur.started){
+          // Not from the first batch: the second would have to come before that one was played.
+          if(b.audio.length) cur.held.push(b.audio);
+          if(!cur.ended && cur.frames.length<Math.min(this.START, this.AHEAD)) continue;
           cur.started=true;
           cur.t0=performance.now()+this.LEAD*1000;
           if(cur.ac){ cur.aStart=cur.ac.currentTime+this.LEAD; cur.aNext=cur.aStart; }
+          for(const a of cur.held.splice(0)) this._sound(cur, a);
         }
-        b.pictures.forEach((p, i)=>cur.frames.push({n:b.first+i, p}));
-        if(b.audio.length) this._sound(cur, b.audio);
-        if(b.ended || !b.frames) cur.ended=true;
+        else if(b.audio.length) this._sound(cur, b.audio);
       }
     }catch(err){
       if(!cur.stopped){
@@ -145,11 +162,17 @@ const WgVideo={
       }
     }finally{ cur.fetching=false; }
   },
-  /** Seconds since the first frame: the sound's clock while it runs, else the page's. */
+  /** Seconds since the first frame: the page's clock, held to the sound's while it runs. The sound's own is no clock to
+   *  draw by - it goes forward a block at a time, ten milliseconds and more, so a frame stood for one refresh and the
+   *  next for three - so the page's runs between and is eased onto it, or set to it when they are far apart. */
   _clock(cur){
     if(!cur.started) return -1;
-    if(cur.ac && cur.ac.state==='running') return cur.ac.currentTime-cur.aStart;
-    return (performance.now()-cur.t0)/1000;
+    const p=(performance.now()-cur.t0)/1000;
+    if(cur.ac && cur.ac.state==='running'){
+      const err=cur.ac.currentTime-cur.aStart-(p+cur.off);
+      cur.off+=Math.abs(err)>0.08? err : err*0.05;
+    }
+    return p+cur.off;
   },
   /** One look a screen refresh: the frame that is due drawn (frames behind it dropped, so the picture keeps up with the sound),
    *  and the video closed once its last frame has had its time, as the game closes at the last frame. */
@@ -158,8 +181,11 @@ const WgVideo={
     const t=this._clock(cur);
     if(t>=0){
       const due=Math.floor(t*cur.fps+1e-6);
-      let f=null;
-      while(cur.frames.length && cur.frames[0].n<=due) f=cur.frames.shift();
+      let f=null, n=0;
+      while(cur.frames.length && cur.frames[0].n<=due){ f=cur.frames.shift(); n++; }
+      if(n>1) cur.dropped+=n-1;
+      if(!f && !cur.ended && due>cur.shown) cur.dry++;
+      const now=performance.now(); if(cur.at) cur.gap=Math.max(cur.gap, now-cur.at); cur.at=now;
       if(f){ this._draw(cur, f); cur.shown=f.n; }
       const total=cur.facts.frames;
       if(cur.ended && !cur.frames.length && t>=Math.max(cur.shown+1, total)/cur.fps){ this._end(cur, 'end'); return; }
@@ -174,7 +200,10 @@ const WgVideo={
     cur.frames.length=0;
     Promise.resolve(Engine.call('video_close', {id:cur.id})).catch(()=>{});
     if(this._cur===cur) this._cur=null;
-    this.stats.played++;
+    this.stats.played++; this.stats.dropped+=cur.dropped;
+    // How it went, for the next look at a stutter: frames not shown, refreshes with none in, the slowest batch, the longest stop of the page.
+    if(typeof WgLog==='object' && WgLog.add) WgLog.add('Video '+cur.it.name+': '+(cur.shown+1)+' of '+cur.facts.frames+' frames, '+cur.dropped+' dropped, '+cur.dry+
+      ' refreshes waiting for one, slowest batch '+Math.round(cur.slow)+' ms, longest gap between refreshes '+Math.round(cur.gap)+' ms', 'dim');
     cur.it.done(how);
     // The next queued video follows at once (the player's close starts it, r50 1.1); the world thaws only after the last.
     if(this._queue.length) this._next();
@@ -226,7 +255,10 @@ const WgVideo={
       const buf=ac.createBuffer(ch, n, rate);
       for(let c=0;c<ch;c++){ const d=buf.getChannelData(c); for(let i=0;i<n;i++) d[i]=samples[i*ch+c]; }
       const src=ac.createBufferSource(); src.buffer=buf; src.connect(ac._wgOut||ac.destination);
-      const at=Math.max(cur.aNext, ac.currentTime);
+      // Late: the sound stops until now, and the picture's clock with it, so they go on together.
+      const late=ac.currentTime-cur.aNext;
+      if(late>0){ cur.aStart+=late; cur.aNext+=late; }
+      const at=cur.aNext;
       src.start(at); cur.aNext=at+n/rate;
     }catch(_){ }
   },

@@ -110,6 +110,16 @@ const Busy={
 
   show(label,sub,frac,stop){
     if(this._owner) return;          // somebody else's card; see `claim`
+    /* Wraithguard: in Play a load is never the card. A load screen (the start, a door, travel) is the game's own, black or
+       a picture with the Loading bar (95_wg_play.js), which takes how far it is; a cell coming in while you walk is the
+       status line below the view and nothing else (Static, 2026-12-22: "the popup loading screen and blur for things
+       that are just streaming in"). */
+    if(typeof WgPlay==='object' && WgPlay.on){
+      Status.work(sub? label+' — '+String(sub).split('\n')[0] : label, frac);
+      if(WgPlay.loadShare) WgPlay.loadShare(frac);
+      const el=$('#busy'); if(el && !el.hidden){ el.hidden=true; clearInterval(this._clock); this._clock=0; }
+      return;
+    }
     this._paint(label,sub,frac,stop,false);
   },
   /** `overall` covers the whole window rather than the viewport alone. */

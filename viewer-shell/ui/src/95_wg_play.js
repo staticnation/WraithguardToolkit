@@ -86,6 +86,9 @@ const WgPlay={
   _regKeys:null,
   async readKeys(){
     try{ let r=await Engine.call('game_keys'); if(typeof r==='string') r=JSON.parse(r); this._regKeys=r||null; }catch(_){ this._regKeys=null; }
+    // What was already shown of them.
+    const el=this._card && this._card.querySelector('#plKeys'); if(el) el.textContent=this.keyHint();
+    if(this.on && typeof App==='object' && App.syncVpHint) App.syncVpHint();
   },
   /** The key map in force: the defaults, then the game's own rebound keys (slot 1, keyboard or mouse; an unset one is
    *  unbound), then the player's changes (`wgPlayKeys`, a JSON object action -> [device, code]) laid over. */
@@ -118,6 +121,15 @@ const WgPlay={
     if(b[0]===2) return 'Joystick '+(b[1]+1);
     const c=this.SCAN[b[1]]; if(!c) return 'Key 0x'+b[1].toString(16);
     return c.replace(/^Key|^Digit/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  },
+
+  /** What the key hint lists: the actions (one, or several under one word) and the word for them. */
+  HINT:[[['forward', 'left', 'back', 'right'], 'move'], [['readyItem'], 'ready weapon'], [['readyMagic'], 'ready magic'], [['use'], 'use: swing or cast'],
+    [['activate'], 'activate'], [['menu'], 'menu'], [['jump'], 'jump'], [['sneak'], 'sneak'], [['journal'], 'journal'], [['rest'], 'rest']],
+  /** Play's keys in one line as they are bound now (`keymap`): the start form's and the view's bottom hint (11_events.js). */
+  keyHint(map){
+    map=map||this.keymap();
+    return this.HINT.map(([ids, what])=>ids.map(id=>this.label(map[id])).join(' ')+' '+what).join(' \u00b7 ');
   },
 
   /* ---- the walking body's rules ---------------------------------------------------------- */
@@ -185,7 +197,7 @@ const WgPlay={
   /** What stands under the crosshair within reach of the head: the Preview's pick, or null. */
   target(){
     const R=App.R; if(!R || !R.pickRay || !R._eye || !R.cameraLook) return null;
-    const h=R.pickRay(R._eye(), R.cameraLook());
+    const h=R.pickRay(R._eye(), R.cameraLook(), this.reach+1);
     return h && h.t<=this.reach? h : null;
   },
   /** Where a teleport door leads, as the Preview's cell picker names it (18_cellpreview.js `doorTarget`). */
@@ -250,6 +262,8 @@ const WgPlay={
     if(!S || !S.place || !o || !o.refKey) return false;
     if(this.isLocked(o)){ this.sound('LockedDoor'); return false; }
     let d=this._doors.get(o.refKey);
+    // Put back by a reset of the Scripts since: it is where it was placed again.
+    if(d && Math.abs(S.rotOf(d.t)[2]-(d.base+d.a))>1e-3) d=null;
     if(!d){
       const t={key:o.refKey, id:o.id};
       d={t, def:o.doorDef||{}, base:S.rotOf(t)[2], a:0, dir:0};
@@ -304,7 +318,7 @@ const WgPlay={
       await this.fade(1);
       this.loading(0.1);
       const before=App._scene;
-      App.mode='cell'; App.cellSel=to;
+      App.mode='cell'; App.cellSel=to; App._streamStep=null;
       // As `goThroughDoor` does: the build centers on the marker the player lands on.
       if(typeof CellKey==='object') App._doorAim={pos:plan.pos.slice(), rot:+plan.rot[2]||0, key:CellKey.doorKey(to)};
       if(typeof syncCellButton==='function') syncCellButton();
@@ -322,7 +336,7 @@ const WgPlay={
   /** Waits for another scene than `before` to be up and drawn (false after `max` ms). */
   async sceneChanged(before, max){
     const t0=Date.now();
-    while(Date.now()-t0<(max||60000)){
+    while(Date.now()-t0<(max||180000)){
       if(App._scene!==before && await this.sceneReady(200)) return true;
       await new Promise(r=>setTimeout(r, 120));
     }
@@ -340,6 +354,14 @@ const WgPlay={
     box.hidden=frac==null;
     if(frac!=null && this._lookNote) this._lookNote.hidden=true;
     if(frac!=null) box.querySelector('i').style.width=Math.round(Math.max(0, Math.min(1, frac))*100)+'%';
+  },
+
+  /** How far the cell's load is (0 to 1, 16_gamedata_ui.js `Busy`), on whichever loading bar is up. */
+  loadShare(frac){
+    if(frac==null || !isFinite(frac)) return;
+    const h=this._hud, box=h && h.querySelector('.load');
+    if(box && !box.hidden) this.loading(Math.max(0.1, frac));
+    if(typeof WgPlaySplash==='object' && WgPlaySplash.shown) WgPlaySplash.progress(Math.max(0.1, frac));
   },
 
   /** A script's Position or PositionCell on the player (73_wg_scripts.js): `pos` in world units, `deg` the
@@ -581,6 +603,8 @@ const WgPlay={
     if(typeof WgLand==='object' && WgLand.on) await WgLand.leave();
     if(typeof WgEditor==='object' && WgEditor.on) WgEditor.leave();
     this.on=true;
+    this._left=false;
+    this.snapshot();
     document.body.classList.add('wgPlayMode');
     if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
@@ -591,12 +615,52 @@ const WgPlay={
     if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
     if(typeof WgPlaySplash==='object') WgPlaySplash.forget();
     this.restoreSession();
-    if(this.session && this.session.started && this.session.plan){ this.place(Object.assign({}, this.session.plan, {pos:null})); this.hud(); this.begin(); }
+    if(this.session && this.session.started && this.session.plan){ this.resume(); }
     else { await this.logos(); if(this.on) this.card(); }
+  },
+  /* ---- the Preview as it was -------------------------------------------------------------- */
+
+  /** What Play changes outside itself, taken on entering and put back on leaving: the Scripts' on and pause state,
+   *  the walking body's numbers (which are saved) and the navigation scheme. */
+  WALK_KEYS:['speed','athletics','acrobatics','encumbrance','fatigue','feet'],
+  walkValues(){
+    const o={}; if(typeof WgWalk==='object' && WgWalk.st) for(const k of this.WALK_KEYS) o[k]=WgWalk.st[k];
+    return o;
+  },
+  snapshot(){
+    const S=typeof WgScripts==='object'? WgScripts : null, R=typeof App==='object'? App.R : null;
+    this._before={on:!!(S && S.on), paused:!!(S && S.paused), walk:this.walkValues(), nav:R? R.nav : null};
+  },
+  /** Scripts that Play turned on are taken off the Preview with their world kept for the next visit (`WgScripts.suspend`). */
+  restore(){
+    const b=this._before; if(!b) return; this._before=null;
+    const S=typeof WgScripts==='object'? WgScripts : null, R=typeof App==='object'? App.R : null;
+    if(S){ S.paused=b.paused; if(!b.on && S.on && S.suspend) S.suspend(); }
+    if(typeof WgWalk==='object' && WgWalk.st){ this._playWalk=this.walkValues(); Object.assign(WgWalk.st, b.walk); if(WgWalk.keep) WgWalk.keep(); }
+    if(b.nav && R && R.setNav && R.nav!==b.nav) R.setNav(b.nav);
+    const C=typeof WgChargen==='object'? WgChargen : null;
+    if(C){
+      this._playSwitches={off:[...(C.off||[])], allowed:Object.assign({}, C.allowed)};
+      if(C.hush) C.hush(); if(C.dropHead) C.dropHead();
+    }
+  },
+  /** Back into the session that was left. A player the Scripts no longer have (they were reset) is made again. */
+  resume(){
+    const plan=this.session.plan, S=typeof WgScripts==='object'? WgScripts : null;
+    const gone=!!(S && S.actors && !S.actors.get('player'));
+    if(gone){ this.spawn(plan); this.carry(plan.carry); }
+    this.place(Object.assign({}, plan, {pos:null}));
+    if(!gone && this._playWalk && typeof WgWalk==='object') Object.assign(WgWalk.st, this._playWalk);
+    const C=typeof WgChargen==='object'? WgChargen : null, sw=this._playSwitches;
+    if(C && sw){ if(C.off){ C.off.clear(); for(const x of sw.off) C.off.add(x); } if(C.allowed) Object.assign(C.allowed, sw.allowed); }
+    this.hud(); this.begin();
+    if(S && S.unsuspend) S.unsuspend();
   },
   leave(){
     if(!this.on) return;
     this.on=false;
+    this._left=true;
+    this._gen=(this._gen||0)+1;
     document.body.classList.remove('wgPlayMode');
     const i=document.querySelector('#brand i'); if(i && this._brand!=null) i.textContent=this._brand;
     document.title='Wraithguard - Cell Preview';
@@ -607,6 +671,7 @@ const WgPlay={
     if(typeof WgVideo==='object') WgVideo.stopAll();
     if(typeof WgPlaySplash==='object') WgPlaySplash.hide();
     this.stop();
+    this.restore();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
     if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
@@ -614,7 +679,7 @@ const WgPlay={
   /** A Play session keeps its changes (globals, journal and its entries, the topics heard, the books read): written on leaving, read on entering. */
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
-    const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year,
+    const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year, toRespawn:st.toRespawn,
       form:this.session? this.session.form : null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : []};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
@@ -628,7 +693,7 @@ const WgPlay={
     if(Array.isArray(snap.journal)) for(const [k, v] of snap.journal) st.journal.set(k, v);
     if(Array.isArray(snap.entries)) st.entries=snap.entries.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
     if(Array.isArray(snap.heard)) st.heard=snap.heard.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
-    for(const k of ['day','month','year']) if(snap[k]!=null) st[k]=snap[k];
+    for(const k of ['day','month','year','toRespawn']) if(snap[k]!=null) st[k]=snap[k];
     if(Array.isArray(snap.booksRead) && typeof WgPlayBooks==='object') for(const k of snap.booksRead) WgPlayBooks.read.add(String(k).toLowerCase());
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
     return snap;
@@ -700,6 +765,9 @@ const WgPlay={
     const plan=this.startPlan(form);
     this._doors.clear();
     this.session={form:Object.assign({}, form), started:true, plan};
+    this._playWalk=null; this._playSwitches=null;
+    // Play left while this waits (the cell, the intro): nothing more is put on the Preview.
+    const gen=this._gen, left=()=>{ if(gen===this._gen) return false; this.session.started=false; return true; };
     this.spawn(plan);
     // Starting from a save is the game's load: a Splash picture behind the bar until the cell is drawn (r50 2.4).
     const splash=form && form.carry && typeof WgPlaySplash==='object'? WgPlaySplash : null;
@@ -708,13 +776,14 @@ const WgPlay={
       if(plan.target){
         let spec=plan.target;
         if(spec.startsWith('name:')) spec=this.resolveName(spec.slice(5))||spec;
-        if(typeof WgNav==='object') await WgNav.go(spec);
-        await this.sceneReady();
+        await this.loadCell(spec, plan.pos);
       }
     }finally{ if(splash) splash.hide(); }
+    if(left()) return null;
     // A new game: the intro after the first cell has loaded (r50 1.6), before the player stands in it. Starting from a save
     // is the game's load, which plays none.
     if(!(form && form.carry)) await this.intro();
+    if(left()) return null;
     this.place(plan);
     this.carry(plan.carry);
     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
@@ -770,6 +839,7 @@ const WgPlay={
   /** An interior of the load order by its exact name (no case). */
   isInterior(name){
     const q=String(name||'').trim().toLowerCase(); if(!q || typeof GameData!=='object' || !GameData.cellList) return false;
+    if(Array.isArray(GameData.interiors)) return GameData.interiors.some(c=>String(c.name||'').toLowerCase()===q);
     return (GameData.cellList(true)||[]).some(c=>c.kind==='int' && String(c.name||c.label||'').toLowerCase()===q);
   },
   /** A cell name to a load spec, from the install's cell list ("Balmora, Council Club" -> "int:Balmora, Council Club"). */
@@ -780,11 +850,23 @@ const WgPlay={
     if(!hit) return null;
     return hit.kind==='int'? 'int:'+hit.name : hit.x+','+hit.y;
   },
+  /** The cell `spec` names loaded (45_wg_nav.js), and waited for until it stands. `pos`: where the player will stand, for
+   *  what is loaded first. The load is only asked for here and begins a moment after (`schedulePreview`), so
+   *  `schedulePreview` counts it as under way: waited on as it was, the cell on screen passed for the new one, and the intro played over the
+   *  load it was meant to follow, stuttering with it. */
+  async loadCell(spec, pos){
+    if(typeof WgNav!=='object') return this.sceneReady();
+    App._playAt=pos? pos.slice() : null;
+    App._streamStep=null;
+    try{ await WgNav.go(spec); return await this.sceneReady(180000); }
+    finally{ App._playAt=null; }
+  },
   /** Waits (a few seconds at most) for the scene of the chosen cell to be drawn. */
   async sceneReady(max){
     const t0=Date.now();
     while(Date.now()-t0<(max||30000)){
-      const bz=document.getElementById('busy'), loading=!!(bz && bz.offsetParent);
+      // The load is over once the cell stands (18_cellpreview.js `cellStands`): in Play no card says so.
+      const bz=document.getElementById('busy'), loading=!!(typeof App==='object' && App._cellBusy) || !!(bz && bz.offsetParent);
       if(App._scene && App.R && !loading) return true;
       await new Promise(r=>setTimeout(r, 120));
     }
@@ -944,6 +1026,8 @@ const WgPlay={
       e.preventDefault(); e.stopImmediatePropagation();       // the click that takes the view back is no swing
     };
     this._lookEsc=e=>{ if(e.code==='Escape' && !e.repeat && this.wantsLook()){ e.preventDefault(); this.letGo(); } };
+    // What the service windows read, asked for ahead once the cell's own load is done with the engine (95_wg_play_services.js).
+    setTimeout(()=>{ if(this.on && typeof WgPlaySvc==='object' && WgPlaySvc.ahead) WgPlaySvc.ahead(); }, 8000);
     this._lookBlur=()=>this.letGo();
     // Where the browser holds the pointer (no shell), its own Esc lets it go without a key reaching the page.
     this._lookLock=()=>{ if(!document.pointerLockElement && this.wantsLook() && !(App.R && App.R.onCursor)) this.letGo(); };
@@ -961,6 +1045,8 @@ const WgPlay={
     if(typeof WgPlayFight==='object') WgPlayFight.begin();
     if(typeof WgMenus==='object') WgMenus.begin();
     if(typeof WgChargen==='object') WgChargen.resume();
+    // A script's MessageBox still waiting from before Play was left is drawn again.
+    if(typeof WgScripts==='object' && WgScripts.msg && WgScripts.drawMsg) WgScripts.drawMsg();
   },
   unlisten(){
     if(this._lookDown){
@@ -978,6 +1064,10 @@ const WgPlay={
   /** Play's hold on the walking body let go. */
   stop(){
     this.unlisten();
+    // A door caught mid-swing ends its swing.
+    if(this._swingRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._swingRaf);
+    this._swingRaf=0;
+    if(typeof WgScripts==='object' && WgScripts.place && this._doors && [...this._doors.values()].some(d=>d.dir)) this.swingStep(10);
     const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
     if(this._camRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._camRaf);
     this._camRaf=0;
@@ -1010,6 +1100,10 @@ const WgPlay={
   drawTip(){
     const h=this._hud, tip=h && h.querySelector('.tip'); if(!tip) return;
     const lines=this._going? null : this.tipFor(this.target());
+    // Ten times a second: the page is touched only when it says something else.
+    const says=lines? lines.join('\n') : null;
+    if(says===this._tipSays && tip.hidden===!lines && (!lines || tip.firstChild)) return;
+    this._tipSays=says;
     tip.hidden=!lines;
     if(lines) wgSet(tip, lines.map(l=>wgEl('div', null, l)));
   },
@@ -1106,7 +1200,8 @@ const WgPlay={
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
       f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped'+((f.carry.spells||[]).length? ', '+f.carry.spells.length+' spells, powers and abilities' : '')+'.') : null,
       wgEl('div', {class:'bar'}, typeof WgPlayLua==='object'? wgEl('button', {class:'btn dim', id:'plMods', title:'Which of the load order\'s Lua mods run in Play'}, 'Lua mods') : null, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
-      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. Keys are the game\'s defaults (W A S D, Space to activate, Shift to run, Ctrl to sneak, Tab for the camera, right click for the menus). The mouse looks around; Esc lets it go and a click in the view takes it back.'),
+      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. The mouse looks around; Esc lets it go and a click in the view takes it back.'),
+      wgEl('div', {class:'hint'}, 'Keys: ', wgEl('span', {id:'plKeys'}, this.keyHint())),
       wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
     const fresh=d.querySelector('#plNew'); if(fresh) fresh.onclick=()=>WgChargen.newGame();

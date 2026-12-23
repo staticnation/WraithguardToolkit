@@ -154,6 +154,7 @@ module.exports = async (t) => {
   t.ok(F.aimed(S, P, C.reach(P)) === null, 'behind: out of reach the other way');
   look[1] = 0; look[0] = 1;
   t.ok(F.aimed(S, P, C.reach(P)) === null, '90 degrees off: past fCombatAngleXY 60');
+  t.ok(F.aimed(S, P, C.reach(P), true) === B, 'a blow or Touch takes the whole front half');
   look[0] = 0; look[1] = 0; look[2] = 1; t.ok(F.aimed(S, P, C.reach(P)) === null, 'looking straight up');
   look[1] = 1; look[2] = 0;
 
@@ -259,6 +260,31 @@ module.exports = async (t) => {
   ctx.WgMenus = { holds: () => true };
   t.ok(F.toggleMagic() === false && F.press() === false, 'nothing is done behind a menu');
   delete ctx.WgMenus;
+
+  // ---- what a script turns off, each on its own, with the reason in the Log (0x568910; REVIEW 12).
+  const lines = [], off = new Set(); ctx.WgLog = { add: m => lines.push(m) };
+  ctx.WgChargen = { off, blocked: x => off.has(x) };
+  P._cb.draw = null; P._cb.away = 0; P._cb.magic = false; P._cb.cast = null; P._cb.swing = null; P._cb.drawn = false;
+  off.add('fighting');
+  t.ok(F.toggle() === false && /DisablePlayerFighting/.test(lines.pop()), 'fighting off: no weapon, and the Log says why');
+  t.ok(F.toggleMagic() && P._cb.magic, 'fighting off leaves magic');
+  P.mp = 50; rolls = [0.5]; t.ok(F.press() && P._cb.cast, 'and casting'); finish();
+  off.clear(); off.add('magic');
+  P._cb.cast = null; t.ok(F.press() === false && !P._cb.cast, 'magic off: no cast');
+  P._cb.magic = false; t.ok(F.toggleMagic() === false && /DisablePlayerMagic/.test(lines.pop()), 'magic off: none readied, and why');
+  t.ok(F.free(P, 'fighting'), 'magic off leaves the weapon');
+  off.clear(); S.controlsOff = true;
+  t.ok(F.toggle() === false && F.toggleMagic() === false && lines.every(l => /DisablePlayerControls/.test(l)) && lines.length === 2, 'controls off: neither');
+  S.controlsOff = false; lines.length = 0;
+  delete ctx.WgChargen;
+
+  // ---- an error in one part of the player's frame stops neither its tick nor the draw.
+  const gear = F.gear; F.gear = () => { throw new Error('broken gear'); };
+  P.fp = 100; P._cb.draw = { g: '', t: 0, start: 0, attach: 0.3, stop: 0.5, keyed: false, attached: true }; P._cb.drawn = false;
+  F.frame(S, P, 1); F.frame(S, P, 0.1);
+  t.ok(P.fp > 100 && P._cb.drawn, 'fatigue comes back and the weapon is out: ' + P.fp);
+  t.ok(lines.length === 1 && /broken gear/.test(lines[0]), 'the error is logged once');
+  F.gear = gear; P._cb.drawn = false; P.fp = 200; delete ctx.WgLog;
 
   // ---- whose a thing is, and a plugin's lock (0x52c010, 0x4de380).
   P.factions = new Map([['guild', 1]]);

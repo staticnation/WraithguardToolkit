@@ -178,6 +178,9 @@ module.exports = async (t) => {
   w.App._scene = { cells: [{ kind: 'int', name: 'Room', refs: [{ key: 'c1', id: 'chest', pos: [0, 0, 0] }, { key: 'i1', id: 'sword', pos: [1, 0, 0] }] }] };
   A.items.clear(); A.equipped.clear();
   t.ok(M.kindAt({ id: 'chest', refKey: 'c1' }) === 'container' && M.kindAt({ id: 'sword', refKey: 'i1' }) === 'item', 'what is under the crosshair');
+  // The crosshair's tooltip: names, never ids once the records are read.
+  M.D.names = { chest: 'Barrel', lever: 'Lever', rock: '' };
+  t.ok(JSON.stringify([M.tipFor({ id: 'chest', refKey: 'c1' }), M.tipFor({ id: 'Lever', refKey: 'l' }), M.tipFor({ id: 'rock', refKey: 'r' }), M.tipFor({ id: 'wall', refKey: 'w' })]) === '[["Barrel"],["Lever"],null,null]', 'the tooltip says names');
   await M.container({ id: 'chest', refKey: 'c1' });
   for (const n of ['MenuContents', 'MenuContents_scrollpane', 'MenuContents_Thing', 'MenuContents_takeallbutton', 'MenuContents_closebutton', 'MenuContents_EncumbranceBar']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
@@ -224,5 +227,5 @@ module.exports = async (t) => {
   t.ok(win().style.width === '16%' && win().style.height === '65%', 'sized by the corner, no smaller than the least and no further than the edge: ' + [win().style.width, win().style.height]);
   M.draw(); M._rects = null; M.draw();
   t.ok(win().style.left === '11%' && win().style.width === '16%', 'kept over a redraw and remembered');
-  w.localStorage.removeItem('wgPlayWindows'); M._rects = null;
+  w.localStorage.removeItem('wgPlayWindows2'); M._rects = null;
 };

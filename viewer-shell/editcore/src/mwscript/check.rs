@@ -623,6 +623,15 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             break;
         }
     }
+    // Random under 256 in a condition: its reader copies the maximum's two bytes as text, and the high one, 0, ends the
+    // expression, so what follows is lost (cs-ghidra/r58_open.md 30). Only where something but parentheses follows.
+    static SMALL: OnceLock<Regex> = OnceLock::new();
+    if matches!(first, "if" | "elseif" | "while")
+        && let Some(c) = re(&SMALL, r"(?i)\brandom\s*,?\s*(\d+)\b[\s)]*[^\s)]").captures(&u)
+        && c[1].parse::<u64>().is_ok_and(|v| v > 0 && v < 256)
+    {
+        out.push(("warning", format!("Random {}: under 256 in an if or while, the game drops everything after it, the comparison included, so the test is true whenever the roll is not 0; set a local to the Random first and test that", &c[1])));
+    }
     // A set of the 65th to 84th local of its type to an expression naming a global, an object or an actor (patch 141).
     if first == "set"
         && let Some(c) = re(&SET, r"(?i)^\s*set\s+([A-Za-z_]\w*)\s+to\s+(.+)$").captures(&u)
@@ -1551,7 +1560,7 @@ mod tests {
         // A variable named like a function: the function is never reached.
         let f = body("if ( Random 10 > 3 )\nendif", &["random"], &OtherLocals::new(), &|_| None);
         assert!(f.iter().any(|x| x.starts_with("Random is also a global variable") && x.contains("never called")), "{f:?}");
-        assert!(body("if ( Random 10 > 3 )\nendif", &[], &OtherLocals::new(), &|_| None).is_empty());
+        assert!(body("if ( Random 300 > 3 )\nendif", &[], &OtherLocals::new(), &|_| None).is_empty());
         let l = body("if ( GetDisabled == 1 )\nendif", &[], &OtherLocals::from([("getdisabled".to_string(), "x".to_string())]), &|_| None);
         assert!(l.iter().any(|x| x.contains("local variable of script x")), "{l:?}");
         assert!(body("if ( GetDisabled == 1 )\nendif", &[], &OtherLocals::new(), &|_| None).is_empty());
@@ -2025,6 +2034,10 @@ mod tests {
         assert_eq!(said("if ( Random 256 > 3 )\nendif").len(), 1, "a multiple of 256 in a condition");
         assert_eq!(said("set a to Random 512").first().map(|f| f.0.as_str()), Some("warning"));
         assert!(said("set a to Random 255").is_empty() && said("set a to Random 100").is_empty());
+        for src in ["if ( Random 100 < 50 )\nendif", "while ( ( Random 10 ) > 3 )\nendwhile"] {
+            assert!(said(src).iter().any(|f| f.0 == "warning" && f.1.contains("under 256")), "{src}");
+        }
+        assert!(said("if ( 50 > Random 100 )\nendif").is_empty(), "nothing follows it");
         // The 65th float, set to an expression with a global or an object id: info; the 64th, or a plain number: nothing.
         let decls: String = (1..=66).map(|i| format!("float f{i}\n")).collect();
         let hit = said(&format!("{decls}set f65 to gvar + 1"));

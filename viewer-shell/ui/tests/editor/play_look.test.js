@@ -44,4 +44,7 @@ module.exports = async (t) => {
   t.ok(near(S.menustat.place, [0, 0.25, 0.25, 0.5]) && near(S.menumap.place, [0.25, 0.6, 0.5, 0.4]) && S.menumap.hidden && !S.menumagic, 'the game\'s saved places: ' + JSON.stringify(S));
   M._states = S;
   t.ok(near(M.firstAt('stats', [0, 0, 1, 1]), [0, 0.25, 0.25, 0.5]) && near(M.firstAt('inventory', [0, 0, 1, 1]), [0, 0, 1, 1]), 'used first, ours for the rest');
+  // Places that lie over each other (the game's own first ones) are not taken for Menu Mode's windows; the talk's still is.
+  M._states = M.parseStates('[MenuStates]\nMenuInventory=1.7 0 0 0 0 0.58 0.92 1 1 0 1 0\nMenuMap=1.7 0 0 0 0 0.37 0.37 1 0.44 0 1 0\nMenuDialog=1.7 0 0 0 0 0.5 0.5 0 0 0 0 0');
+  t.ok(!M.statesApart() && near(M.firstAt('map', [0.1, 0.1, 0.3, 0.3]), [0.1, 0.1, 0.3, 0.3]) && near(M.firstAt('talk', [0, 0, 1, 1]), [0, 0, 0.5, 0.5]), 'windows that would hide each other stand side by side');
 };

@@ -153,6 +153,11 @@ pub struct Session {
     /// Per plugin and tag, the record keys (lower case): found from the file's framing without
     /// parsing a record (`ids_of`), or from the records when they were read anyway.
     ids: Mutex<HashMap<(String, String), Arc<HashSet<String>>>>,
+    /// Per plugin and tag, where each record lies in the file by its key (lower case), for a record read alone
+    /// (`one_record`); `None` where the framing cannot say.
+    places: Mutex<HashMap<(String, String), Arc<Option<Places>>>>,
+    /// `(plugin, tag, key)`: the records read alone.
+    singles: Mutex<HashMap<(String, String, String), Value>>,
     /// Whether the plugins are read from the files (`new`), so a key can be found from the
     /// file itself; the tests' sessions read through their own `read`.
     from_files: bool,
@@ -160,6 +165,9 @@ pub struct Session {
     /// index about thirty types shares one round of `stat`s.
     stamp_memo: Mutex<Option<(std::time::Instant, Arc<Vec<Option<Stamp>>>)>>,
 }
+
+/// A tag's records in one plugin's file: key (lower case) to the record's span, its header with it.
+type Places = HashMap<String, (usize, usize)>;
 
 /// A read under way, let go when it ends (or panics), so that those waiting for it go on.
 struct Claim<'a> {
@@ -213,6 +221,8 @@ impl Session {
             disk: OnceLock::new(),
             use_index: OnceLock::new(),
             ids: Mutex::default(),
+            places: Mutex::default(),
+            singles: Mutex::default(),
             from_files: false,
             stamp_memo: Mutex::new(None),
         }
@@ -235,6 +245,8 @@ impl Session {
         self.dialogue_index.lock().unwrap_or_else(|p| p.into_inner()).remove(&name);
         self.dialogue_topic.lock().unwrap_or_else(|p| p.into_inner()).retain(|(p, _), _| *p != name);
         self.ids.lock().unwrap_or_else(|p| p.into_inner()).retain(|(p, _), _| *p != name);
+        self.places.lock().unwrap_or_else(|p| p.into_inner()).retain(|(p, _), _| *p != name);
+        self.singles.lock().unwrap_or_else(|p| p.into_inner()).retain(|(p, _, _), _| *p != name);
         *self.stamp_memo.lock().unwrap_or_else(|p| p.into_inner()) = None;
         true
     }
@@ -985,6 +997,70 @@ impl Session {
         Some(Found { tag, record_type: record_type.to_string(), key, versions, new: false })
     }
 
+    /// [`Session::find_in`] for a caller that wants the record as it stands and not each plugin's version of it: the last
+    /// plugin that has it is asked, for that one record. `find_in` reads every record of the type from every plugin first,
+    /// and keeps them: Play's service windows ask after twenty types, and a Travel window opened half a minute after it was
+    /// chosen (Static, 2026-12-22). The one version in `versions` is the winner's.
+    pub fn find_last(&self, tag: &str, rid: &str, queue: Option<&PatchQueue>) -> Option<Found> {
+        let record_type = type_of(tag)?;
+        let t = crate::key::tag_of(record_type)?.to_string();
+        let want = rid.trim().to_lowercase();
+        let made = queue.is_some_and(|q| q.new_record(record_type, rid.trim()).is_some());
+        if made || !self.from_files || !(NAME_KEYED.contains(&t.as_str()) || t == "SCPT") || !want.is_ascii() {
+            let mut f = self.find_in(tag, rid, None, queue)?;
+            f.versions.drain(..f.versions.len() - 1);
+            return Some(f);
+        }
+        for name in self.id_holders(&t, &want).iter().rev() {
+            let Some(rec) = self.one_record(name, &t, &want).filter(|r| type_name(r) == record_type) else { continue };
+            // The last word is a deletion: the record is gone.
+            if deletes(&rec) {
+                return None;
+            }
+            return Some(Found { tag: t, record_type: record_type.to_string(), key: record_key(&rec), versions: vec![(self.spelled(name).to_string(), rec)], new: false });
+        }
+        None
+    }
+
+    /// One plugin's record of a tag by its key (lower case), parsed alone: from the plugin's records when they are read
+    /// already, else from its place in the file. The last one in the file when it has two, as `records` keeps it.
+    fn one_record(&self, plugin: &str, tag: &str, want: &str) -> Option<Value> {
+        let low = plugin.to_lowercase();
+        let k = (low.clone(), tag.to_string());
+        if let Some(all) = self.cache.lock().unwrap_or_else(|p| p.into_inner()).get(&k) {
+            return all.get(want).cloned();
+        }
+        let single = (low.clone(), tag.to_string(), want.to_string());
+        if let Some(hit) = self.singles.lock().unwrap_or_else(|p| p.into_inner()).get(&single) {
+            return Some(hit.clone());
+        }
+        let generation = self.generation.load(Ordering::SeqCst);
+        let alone = self.paths.get(&low).and_then(|(_, path)| {
+            let known = self.places.lock().unwrap_or_else(|p| p.into_inner()).get(&k).cloned();
+            let places = match known {
+                Some(p) => p,
+                None => {
+                    let p = Arc::new(with_file_bytes(path, |raw| Ok(places_of(raw, tag))).ok().flatten());
+                    if self.generation.load(Ordering::SeqCst) == generation {
+                        self.places.lock().unwrap_or_else(|p| p.into_inner()).insert(k.clone(), p.clone());
+                    }
+                    p
+                }
+            };
+            let (a, b) = *places.as_ref().as_ref()?.get(want)?;
+            with_file_bytes(path, |raw| crate::plugin::record_value(raw.get(a..b).ok_or_else(|| io::Error::other("the plugin changed"))?)).ok()
+        });
+        match alone.filter(|r| record_key(r).to_lowercase() == want) {
+            Some(rec) => {
+                if self.generation.load(Ordering::SeqCst) == generation {
+                    self.singles.lock().unwrap_or_else(|p| p.into_inner()).insert(single, rec.clone());
+                }
+                Some(rec)
+            }
+            None => self.records(plugin, tag).get(want).cloned(),
+        }
+    }
+
     /// A record the last plugin that has it deletes, as the plugins before the deletion have
     /// it (what [`Session::find`] clears): `None` when the record is not deleted, or no
     /// plugin before the deletion has it. A plugin that deletes a master's record (the
@@ -1465,6 +1541,39 @@ pub(crate) fn ids_of(raw: &[u8], tag: &str) -> Option<HashSet<String>> {
             Some(keys)
         }
         _ => None,
+    }
+}
+
+/// Where a `NAME`-keyed tag's records (or the scripts, keyed by their `SCHD`) lie in a plugin's bytes, by key as `ids_of` has it. `None` for a record it cannot key.
+fn places_of(raw: &[u8], tag: &str) -> Option<Places> {
+    let mut out = Places::new();
+    for (_, body) in crate::frames::records(raw).filter(|(t, _)| *t == tag.as_bytes()) {
+        let (sub, cut) = if tag == "SCPT" { (b"SCHD", 32) } else { (b"NAME", usize::MAX) };
+        let (_, d) = crate::frames::subrecords(body).find(|(t, _)| t == sub)?;
+        let d = &d[..d.len().min(cut)];
+        let at = body.as_ptr() as usize - raw.as_ptr() as usize;
+        out.insert(plain_id(d)?, (at.saturating_sub(16), at + body.len()));
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod places_tests {
+    use super::places_of;
+
+    #[test]
+    fn a_tag_s_records_are_found_with_their_headers_the_last_of_two_kept() {
+        let sub = |tag: &[u8; 4], data: &[u8]| [&tag[..], &(data.len() as u32).to_le_bytes(), data].concat();
+        let rec = |tag: &[u8; 4], body: &[u8]| [&tag[..], &(body.len() as u32).to_le_bytes(), &[0u8; 8], body].concat();
+        let a = rec(b"SPEL", &sub(b"NAME", b"Fire\0"));
+        let other = rec(b"MISC", &sub(b"NAME", b"cup\0"));
+        let raw = [a.clone(), other.clone(), a.clone()].concat();
+        let got = places_of(&raw, "SPEL").unwrap();
+        assert_eq!(got.len(), 1);
+        let (s, e) = got["fire"];
+        assert_eq!((s, e), (a.len() + other.len(), raw.len()));
+        assert_eq!(&raw[s..s + 4], b"SPEL");
+        assert!(places_of(&rec(b"SPEL", &sub(b"FNAM", b"x\0")), "SPEL").is_none(), "a record with no id");
     }
 }
 

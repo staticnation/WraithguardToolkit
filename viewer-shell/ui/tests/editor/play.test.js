@@ -245,6 +245,8 @@ module.exports = async (t) => {
   P._regKeys = { Forward: P.pack({ dev: 0, code: 0xc8 }, { dev: -1, code: -1 }), Use: P.pack({ dev: 1, code: 2 }, { dev: -1, code: -1 }), Jump: 0 };
   const km = P.keymap({});
   t.ok(P.codeOf('forward', km) === 'ArrowUp' && P.mouseOf('use', km) === 2 && P.codeOf('jump', km) === null && P.codeOf('back', km) === 'KeyS', 'rebound, unbound and default: ' + J([km.forward, km.use, km.jump]));
+  const hint = P.keyHint(km);
+  t.ok(hint.includes('Middle Mouse use') && hint.includes('F ready weapon') && hint.includes('R ready magic') && hint.includes('none jump') && hint.includes('Right Mouse menu'), 'the key hint names the keys as bound: ' + hint);
   P._regKeys = null;
   t.ok(P.codeOf('forward', P.keymap({})) === 'KeyW', 'no registry: the defaults');
   // ---- message boxes: length x fMessageTimePerChar, three at once.

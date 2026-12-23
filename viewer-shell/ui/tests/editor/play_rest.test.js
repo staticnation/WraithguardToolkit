@@ -100,6 +100,18 @@ module.exports = async (t) => {
     delete S.spellsFrame; if (keep) w.WgCombat = keep; else delete w.WgCombat;
   }
 
+  // ---- containers fill again when enough months have turned (r58_open.md 13).
+  {
+    const st = {}, defs = S.actorDefs;
+    S.actorDefs = new Map([['barrel', { tag: 'CONT', respawns: true }], ['chest', { tag: 'CONT' }]]);
+    S.actors.set('r1', { key: 'r1', tag: 'CONT', id: 'barrel' }); S.actors.set('r2', { key: 'r2', tag: 'CONT', id: 'chest' });
+    R.monthTurned(st); R.monthTurned(st); R.monthTurned(st);
+    t.ok(S.actors.has('r1'), 'not yet at three months');
+    R.monthTurned(st);
+    t.ok(!S.actors.has('r1') && S.actors.has('r2') && st.toRespawn === 4, 'the fourth: the flagged one is made anew');
+    S.actors.delete('r2'); S.actorDefs = defs;
+  }
+
   // ---- another's bed (r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
   {
     const filed = [], F = w.WgPlayFight;

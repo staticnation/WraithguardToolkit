@@ -74,7 +74,10 @@ const WgAnimSound={
     if(key[1]!=='gen') return null;
     const type=key[2]|0;
     if(npc){
-      if(type>1) return null;   // an NPC: Left and Right only; the rest are dropped
+      // An NPC or the player: Left and Right its boots', SwimLeft and SwimRight the default generator's; Moan, Roar,
+      // Scream and Land are silent (cs-ghidra/r58_open.md 27).
+      if(type===2 || type===3){ const s=gens && gens[type]; return s? {id:s, vol:1, foot:true} : null; }
+      if(type>1) return null;
       return {id:this.feet(o && o.boots, o && o.wading)[type], vol:1, foot:true};
     }
     const id=gens && gens[type];
@@ -113,7 +116,7 @@ const WgAnimSound={
   async play(S, key, k){
     const A=S.actors.get(key) || S.actorOf(S.inst.get(key) || {key, id:''}, true);
     const npc=!A || A.tag!=='CREA';
-    const gens=!npc && k[1]==='gen'? await this.gensOf(A.id) : null;
+    const gens=k[1]==='gen' && (!npc || k[2]===2 || k[2]===3)? await this.gensOf(A? A.id : 'player') : null;
     const at=S.inst.get(key) || {key, id:A? A.id : ''};
     const s=this.sound(k, npc, gens, npc? {boots:A && A.boots, wading:this.wading(S, at)} : null);
     if(!s) return;

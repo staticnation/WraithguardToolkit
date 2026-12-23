@@ -87,7 +87,8 @@ const ITEM_TAGS: &[&str] = &[
     "LEVI",
 ];
 
-/// The record types the link reads, warmed before the Editor is locked.
+/// The record types the link reads: which plugins have which ids is read before the Editor is locked (`warm_ids`), the
+/// records themselves one at a time as they are asked for.
 pub const WARM: &[&str] = &[
     "GMST", "NPC_", "CREA", "CLAS", "RACE", "SKIL", "SPEL", "WEAP", "ARMO", "CLOT", "MISC", "BOOK",
     "INGR", "ALCH", "APPA", "LOCK", "PROB", "REPA", "LIGH", "LEVI",
@@ -313,7 +314,7 @@ impl Editor {
         if id.trim().is_empty() {
             return None;
         }
-        self.find(tag, id.trim(), None).map(|f| f.record().clone())
+        self.find_last(tag, id.trim()).map(|f| f.record().clone())
     }
 
     fn play_skills(&self) -> [Skill; 27] {

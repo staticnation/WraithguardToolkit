@@ -1424,7 +1424,7 @@ impl Editor {
         if who.is_empty() {
             return err("Choose who to talk to (an NPC's id)");
         }
-        let Some(found) = self.find("NPC_", who, None).or_else(|| self.find("CREA", who, None)) else {
+        let Some(found) = self.find_last("NPC_", who).or_else(|| self.find_last("CREA", who)) else {
             return err(format!("{speaker} is not an NPC or creature of this load order"));
         };
         let npc = npc_of(found.record());
@@ -1432,10 +1432,10 @@ impl Editor {
         // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
         let mut facts = None;
         if let Some(g) = st.game.as_deref() {
-            let gmst = |id: &str| self.find("GMST", id, None).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
+            let gmst = |id: &str| self.find_last("GMST", id).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
             let num = |id: &str, d: f64| gmst(id).and_then(|v| v.as_f64()).unwrap_or(d);
             let faction = text(found.record().get("faction"));
-            let fact = (!faction.is_empty()).then(|| self.find("FACT", &faction, None)).flatten();
+            let fact = (!faction.is_empty()).then(|| self.find_last("FACT", &faction)).flatten();
             let base = g.base_disposition.unwrap_or_else(|| found.record().get("data").and_then(|d| d.get("disposition")).and_then(Value::as_i64).unwrap_or(50));
             let disposition = crate::dialogue_game::disposition(base, &npc, fact.as_ref().map(|f| f.record()), &st, num);
             let globals = crate::dialogue_game::fine_globals(g.bounty, g.gold, num);
@@ -1465,7 +1465,7 @@ impl Editor {
         let mut locals = serde_json::Map::new();
         if st.given
             && !script.trim().is_empty()
-            && let Some(sc) = self.find("SCPT", script.trim(), None)
+            && let Some(sc) = self.find_last("SCPT", script.trim())
         {
             for name in declared_locals(&text(sc.record().get("text"))) {
                 let v = st.locals.get(&name).copied().unwrap_or(0.0);

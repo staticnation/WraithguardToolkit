@@ -92,6 +92,8 @@ pub struct World {
     /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
     /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/r16.md 1c).
     pub flyers: std::collections::HashSet<String>,
+    /// The containers with the Respawns flag (`FLAG` 0x2), by lowercased id (`scene_scripts`' `actor_respawns`).
+    pub respawning: std::collections::HashSet<String>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
     pub pathgrids_ext: HashMap<(i32, i32), Pathgrid>,
     pub pathgrids_int: HashMap<String, Pathgrid>,
@@ -247,6 +249,13 @@ impl World {
                     None => self.item_weights.remove(&k),
                 };
             }
+            for (k, v) in e.respawning {
+                if v {
+                    self.respawning.insert(k);
+                } else {
+                    self.respawning.remove(&k);
+                }
+            }
             for (k, v) in e.flyers {
                 if v {
                     self.flyers.insert(k);
@@ -374,6 +383,7 @@ struct Extras {
     actor_fight: Vec<(String, Option<FightDef>)>,
     item_weights: Vec<(String, Option<f32>)>,
     flyers: Vec<(String, bool)>,
+    respawning: Vec<(String, bool)>,
     pathgrids: Vec<Pathgrid>,
     land_at: Vec<((i32, i32), u64, u32)>,
 }
@@ -451,6 +461,9 @@ fn extras_of(buf: &[u8]) -> Extras {
                 }
             }
             b"CONT" => {
+                if let Some(x) = flagged(rec.body, 0x2) {
+                    e.respawning.push(x);
+                }
                 if let Some(x) = carried(rec.body) {
                     e.inventories.push(x);
                 }
@@ -664,8 +677,8 @@ fn misc_name(body: &[u8]) -> Option<(String, Option<String>)> {
 }
 
 /// A SNDG record: the creature it is for (CNAM), its type (DATA) and sound (SNAM), keyed so;
-/// `None` for one with no creature (a generic one), or no type in range. Deleted: the key
-/// with no sound.
+/// one with no creature, the default of its type, under "". `None` for no type in range.
+/// Deleted: the key with no sound.
 fn sound_gen(body: &[u8]) -> Option<((String, u8), Option<String>)> {
     let (mut creature, mut snd, mut ty) = (String::new(), String::new(), None);
     for s in Subs::new(body) {
@@ -677,9 +690,6 @@ fn sound_gen(body: &[u8]) -> Option<((String, u8), Option<String>)> {
         }
     }
     let ty = u8::try_from(ty?).ok().filter(|t| *t < 8)?;
-    if creature.is_empty() {
-        return None;
-    }
     Some(((creature.to_ascii_lowercase(), ty), (!deleted_of(body) && !snd.is_empty()).then(|| snd.to_ascii_lowercase())))
 }
 
@@ -701,13 +711,19 @@ fn sound_gen_of(body: &[u8]) -> Option<(String, Option<String>)> {
 
 impl World {
     /// The eight sounds (SOUN ids, "" for none) a creature plays for each SNDG type: its own
-    /// records, else those of the creature its CREA names (CNAM), one step as the game takes it.
+    /// records, else those of the creature its CREA names (CNAM), one step as the game takes it,
+    /// else the default of the type (the record with no creature; cs-ghidra/r58_open.md 27).
     pub fn creature_sound_gens(&self, creature: &str) -> [String; 8] {
         let id = creature.to_ascii_lowercase();
         let from = self.sound_gen_of.get(&id).cloned().unwrap_or_else(|| id.clone());
         std::array::from_fn(|t| {
             let t = t as u8;
-            self.sound_gens.get(&(id.clone(), t)).or_else(|| self.sound_gens.get(&(from.clone(), t))).cloned().unwrap_or_default()
+            self.sound_gens
+                .get(&(id.clone(), t))
+                .or_else(|| self.sound_gens.get(&(from.clone(), t)))
+                .or_else(|| self.sound_gens.get(&(String::new(), t)))
+                .cloned()
+                .unwrap_or_default()
         })
     }
 }
@@ -952,6 +968,11 @@ fn item_weight(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<f32>)> {
 /// Whether a creature's record has the Flies flag (FLAG 0x20): its lowercased id and the answer;
 /// `None` for one with no name.
 fn creature_flies(body: &[u8]) -> Option<(String, bool)> {
+    flagged(body, 0x20)
+}
+
+/// A record's id and whether `bit` of its `FLAG` is set (never for a deleted one).
+fn flagged(body: &[u8], bit: u32) -> Option<(String, bool)> {
     let mut id = String::new();
     let mut flag = 0u32;
     for s in Subs::new(body) {
@@ -964,7 +985,7 @@ fn creature_flies(body: &[u8]) -> Option<(String, bool)> {
     if id.is_empty() {
         return None;
     }
-    Some((id.to_ascii_lowercase(), flag & 0x20 != 0 && !deleted_of(body)))
+    Some((id.to_ascii_lowercase(), flag & bit != 0 && !deleted_of(body)))
 }
 
 /// An NPC's or creature's fighting numbers from its NPDT: `[health, magicka, fatigue,
@@ -1272,7 +1293,9 @@ mod wraithguard_world_tests {
         assert_eq!((own[0].as_str(), own[1].as_str(), own[2].as_str(), own[7].as_str()), ("mudcrab left", "mudcrab right", "", "mudcrab land"));
         assert_eq!(w.creature_sound_gens("mudcrab_big"), own, "a CNAM borrows the other's");
         assert_eq!(w.creature_sound_gens("other")[0], "other left");
-        assert!(w.creature_sound_gens("nobody").iter().all(|s| s.is_empty()));
+        let none = w.creature_sound_gens("nobody");
+        assert_eq!(none[0], "generic", "the default of the type");
+        assert!(none[1..].iter().all(|s| s.is_empty()));
     }
 
     #[test]

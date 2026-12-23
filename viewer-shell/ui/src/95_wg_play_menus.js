@@ -62,6 +62,8 @@ const WgMenus={
 
   /** An item's record; gold's coins and any unknown id answer a plain stand-in. */
   item(id){ return this.rec('items', id)||{id:String(id), n:String(id), t:'MISC', w:0, v:0, unknown:true}; },
+  /** The name of an NPC, a creature, a container or an activator: '' for one without, its id while the records are not read. */
+  nameOf(id, other){ const n=this.D && this.D.names, k=String(id).toLowerCase(); return n && n[k]!=null? n[k] : other||String(id); },
   itemName(id){ return this.item(id).n||String(id); },
   /** The inventory window's filter an item belongs to (besides All): weapon, apparel, magic or misc. */
   kindOf(r){
@@ -263,9 +265,9 @@ const WgMenus={
   },
   /** An img element for an icon path of a record ("w\\x.tga" under Icons), filled when the texture is read. */
   icon(path, title){
-    const im=wgEl('img', {class:'mi', alt:'', title:title||null, width:32, height:32});
+    const im=wgEl('img', {class:'mi', alt:title||'', width:32, height:32, draggable:'false'});
     if(path) this.image('icons/'+path).then(u=>{ if(u) im.src=u; else this.image('icons/default icon.tga').then(d=>{ if(d) im.src=d; }); });
-    return im;
+    return title? this.tip(im, ()=>[title]) : im;     // the game's tooltip, never the browser's own beside it
   },
   css(name){ const c=(typeof WgPlay==='object' && WgPlay.colors)? WgPlay.colors()[name] : null; return c? 'rgb('+c.join(',')+')' : '#caa560'; },
 
@@ -275,12 +277,14 @@ const WgMenus={
     if($('#wgMenuCss')) return;
     const st=document.createElement('style'); st.id='wgMenuCss';
     st.textContent=`
-#wgMenus,.wg-dlg-back{position:fixed;left:0;top:var(--top-h,40px);right:0;bottom:0;z-index:310}
+#wgMenus,.wg-dlg-back{position:absolute;inset:0;z-index:310}
+:is(#wgMenus,.wg-dlg-back):is(body>*){position:fixed;top:var(--top-h,40px)}
 #wgMenus[hidden],.wg-dlg-back[hidden]{display:none}
 .wg-dlg-back{display:flex;align-items:center;justify-content:center;gap:8px;z-index:320}
-.wg-win{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
+.wg-win{user-select:none;-webkit-user-select:none;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
-.wg-win .mt[data-move]{cursor:move;user-select:none;touch-action:none}
+.wg-win .mt[data-move]{cursor:move;touch-action:none}
+.wg-win :is(input,textarea){user-select:text;-webkit-user-select:text}
 .wg-grip{position:absolute;touch-action:none;z-index:1}
 .wg-win .body{flex:1;min-height:0;overflow:auto}
 .wg-win button{font:inherit;background:#000;color:inherit;border:1px solid #8b7a4f;padding:2px 10px;cursor:pointer}
@@ -324,6 +328,8 @@ const WgMenus={
 :root[data-gm~="thin"] #wgTip{border-image:var(--gm-thin) 2 repeat;padding:4px}`;
     document.head.appendChild(st);
   },
+  /** What the windows stand in: the view, beside the app's own panel and under its bar (the page, with no view). */
+  view(){ return $('#vpwrap') || document.body; },
   /** The windows dressed: the shared look first (its rules stand under these). */
   prepare(){ if(typeof WgLook==='object') WgLook.prepare(); this.styles(); this.tipEl(); },
   say(text){ if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(text); else toast(text, 'warn', 3000); },
@@ -345,6 +351,7 @@ const WgMenus={
   },
   tip(el, lines){
     el.addEventListener('pointermove', e=>{
+      if(e._tipped) return; e._tipped=true;           // the innermost one's
       const t=this.tipEl(), l=lines();
       if(!l || !l.length){ t.hidden=true; return; }
       wgSet(t, l.map(x=>wgEl('div', null, x)));
@@ -414,13 +421,13 @@ const WgMenus={
   tile(el, it, attrs, A, more){
     const n=it.count<10000? String(it.count) : Math.floor(it.count/1000)+'K';
     const c=wgEl('div', Object.assign({class:'wg-cell'+(it.equipped? ' on' : '')+(it.r.ench? ' ench' : ''), 'data-el':el, 'data-id':it.id, role:'button', 'aria-label':it.name+(it.count>1? ' ('+it.count+')' : '')}, attrs||{}),
-      this.icon(it.r.icon, it.name), it.count>1? wgEl('span', {class:'n', 'data-el':el.replace('Thing', 'count')}, n) : null);
+      this.icon(it.r.icon), it.count>1? wgEl('span', {class:'n', 'data-el':el.replace('Thing', 'count')}, n) : null);
     return this.tip(c, ()=>this.itemTip(it.id, it.count, A).concat(more? more() : []));
   },
   /** The weight carried of the weight that can be, as the game's 100 x 24 bar. */
   weightBar(el, A){
     const cap=this.capacity(A), b=this.burden(A), t=Math.floor(b)+'/'+Math.floor(cap);
-    return WgLook.bar(b, cap, 'magic', t, {class:'wg-wbar w', 'data-el':el, title:this.word('sEncumbrance', 'Encumbrance')+' '+t});
+    return WgLook.bar(b, cap, 'magic', t, {class:'wg-wbar w', 'data-el':el, 'aria-label':this.word('sEncumbrance', 'Encumbrance')+' '+t});
   },
   /** The inventory's caption is the readied weapon's name, as the game's. */
   /** The weapon in hand: its id, or '' for bare hands (the HUD's slot reads it too). */
@@ -615,7 +622,7 @@ const WgMenus={
     const win=this.win(name, title, style||'min-width:320px;max-width:min(92vw,760px);max-height:86vh', {fixed:true});
     wgSet(win.body, nodes);
     const back=wgEl('div', {class:'wg-dlg-back', 'data-dlg':name}, wins||win.el);
-    document.body.appendChild(back);
+    this.view().appendChild(back);
     this._dlg.push({name, el:back});
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     return {el:back, body:win.body};
@@ -670,10 +677,14 @@ const WgMenus={
     return r && !(r.t==='LIGH' && !r.carry)? 'item' : null;
   },
   tipFor(o){
-    const k=this.kindAt(o); if(!k || k==='actor') return null;
-    const locked=typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)? ['Locked'] : [];
-    if(k==='item') return this.itemTip(String(o.id).toLowerCase(), 1, this.player()).slice(0, 1).concat(locked);
-    return [o.name||o.id].concat(locked);
+    const k=this.kindAt(o); if(k==='actor') return null;
+    if(k==='item') return this.itemTip(String(o.id).toLowerCase(), 1, this.player()).slice(0, 1);
+    const name=o && o.id? this.nameOf(o.id, o.name) : '';
+    if(!k) return name && this.D && this.D.names && this.D.names[String(o.id).toLowerCase()]? [name] : null;   // an activator: its name, none without one
+    const P=typeof WgPlay==='object' && WgPlay.lockOf? WgPlay : null, st=k==='container' && P? P.lockOf(o) : null, out=name? [name] : [];
+    if(st && st.locked) out.push(P.word('sLockLevel')+': '+st.level);
+    if(st && P.isTrapped(o)) out.push(P.word('sTrapped'));
+    return out.length? out : null;
   },
   /** Whether the object's script asks OnActivate: then the script decides what activating does. */
   scripted(inst){
@@ -759,7 +770,7 @@ const WgMenus={
     // The prison's chest holds what was confiscated (95_wg_play_fight.js `confiscate`).
     const P=this.player();
     if(id==='stolen_goods' && P && P._confiscated){ for(const [k, n] of P._confiscated) C.items.set(k, Math.abs(C.items.get(k)|0)+n); P._confiscated=null; }
-    this._cont={C, name:o.name||o.id, body, owner, o, worth:0};
+    this._cont={C, name:this.nameOf(o.id, o.name), body, owner, o, worth:0};
     this.drawContainer();
     return true;
   },
@@ -908,12 +919,12 @@ const WgMenus={
   /* ---- Menu Mode --------------------------------------------------------------------------- */
 
   /** Whether a window of Play's is up, so that the world holds still and the body stands. */
-  holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu); },
-  /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the screen
+  holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu && !(typeof WgPlay==='object' && WgPlay._left)); },
+  /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the view
    *  [left, top, width, height]: the Preview's own arrangement, unless Morrowind.ini's [MenuStates] has the player's
    *  (r58_menus.md 2). Moved by the title and sized by any edge, as the game's; a double click on the title puts it back.
    *  The places are kept in the browser: the INI is only read. */
-  WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.02, 0.31, 0.97]]],
+  WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.01, 0.31, 0.98]]],
   MIN:[0.16, 0.18],     // no window smaller than this (width, height)
   STATES:{stats:'menustat', map:'menumap', inventory:'menuinventory', magic:'menumagic', talk:'menudialog'},
   /** [MenuStates] of a Morrowind.ini: {menu (lower case): {home, moved, hidden}}, each place [left, top, width, height] in
@@ -938,16 +949,28 @@ const WgMenus={
     try{ const b=await VFS.read('Morrowind.ini'); if(b) this._states=this.parseStates(new TextDecoder('latin1').decode(b)); }catch(_){}
     return this._states;
   },
-  /** Where a window first stands: the game's own saved place, else ours. */
-  firstAt(key, first){ const s=this._states && this._states[this.STATES[key]]; return s && s.place? this.fitRect(s.place) : first; },
+  /** Whether the INI's places leave each of the four windows in sight: no two of them share over a quarter of the smaller.
+   *  Morrowind's own first places lie on top of each other, and a player who never moved them has those. */
+  statesApart(){
+    const at=this.WINDOWS.map(([k])=>(this._states||{})[this.STATES[k]]).map(s=>s && s.place? this.fitRect(s.place) : null).filter(Boolean);
+    const over=(a, b, i)=>Math.max(0, Math.min(a[i]+a[i+2], b[i]+b[i+2])-Math.max(a[i], b[i]));
+    return at.every((a, i)=>at.slice(i+1).every(b=>over(a, b, 0)*over(a, b, 1)<=0.25*Math.min(a[2]*a[3], b[2]*b[3])));
+  },
+  /** Where a window first stands: the game's own saved place, else ours (Menu Mode's four: ours too when the saved ones hide
+   *  each other). */
+  firstAt(key, first){
+    const s=this._states && this._states[this.STATES[key]]; if(!s || !s.place) return first;
+    return this.WINDOWS.some(([k])=>k===key) && !this.statesApart()? first : this.fitRect(s.place);
+  },
   rects(){
     if(!this._rects){
       this._rects={};
-      try{ const saved=JSON.parse(localStorage.getItem('wgPlayWindows')||'{}'); for(const [k, r] of Object.entries(saved||{})) if(Array.isArray(r) && r.length===4 && r.every(Number.isFinite)) this._rects[k]=this.fitRect(r); }catch(_){}
+      try{ const saved=JSON.parse(localStorage.getItem('wgPlayWindows2')||'{}'); for(const [k, r] of Object.entries(saved||{})) if(Array.isArray(r) && r.length===4 && r.every(Number.isFinite)) this._rects[k]=this.fitRect(r); }catch(_){}
     }
     return this._rects;
   },
-  keepRects(){ try{ localStorage.setItem('wgPlayWindows', JSON.stringify(this.rects())); }catch(_){} },
+  // `wgPlayWindows2`: shares of the view (the first `wgPlayWindows` held shares of the whole window).
+  keepRects(){ try{ localStorage.setItem('wgPlayWindows2', JSON.stringify(this.rects())); }catch(_){} },
   /** A rectangle kept on the screen and no smaller than the least. */
   fitRect(r){
     const w=Math.max(this.MIN[0], Math.min(1, r[2])), h=Math.max(this.MIN[1], Math.min(1, r[3]));
@@ -1022,7 +1045,7 @@ const WgMenus={
   draw(){
     if(!this.open) return;
     let root=this._el;
-    if(!root){ root=this._el=wgEl('div', {id:'wgMenus'}); document.body.appendChild(root); }
+    if(!root){ root=this._el=wgEl('div', {id:'wgMenus'}); this.view().appendChild(root); }
     root.hidden=false;
     // Each pane's scroll kept over a redraw.
     const panes=()=>[...root.querySelectorAll('.wg-win')].flatMap(w=>[...w.querySelectorAll('.body, [data-keep]')].map((p, i)=>[w.dataset.el+' '+i, p]));
@@ -1069,7 +1092,8 @@ const WgMenus={
     this._md=this._cm=this._key=null;
     this.close();
     if(typeof WgPlayRest==='object') WgPlayRest.end();
-    this._msg=null; this._cont=null; this.undialog();
+    if(this._cont) this.closeContainer();   // what was taken is still filed
+    this._msg=null; this.undialog();
     while(this._notes.length) this._notes.shift().remove();
   },
   /** Another install or load order: the records are read again. */

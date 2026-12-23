@@ -743,6 +743,29 @@ function sceneKeyOf(c){
   return c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : (c.kind||'ext')+':'+(c.x!=null? c.x : c.gx)+','+(c.y!=null? c.y : c.gy);
 }
 
+/** Wraithguard: whether the player stands in the scene in Play mode. */
+function inPlayMode(){ return typeof WgPlay==='object' && !!WgPlay.on; }
+/** Wraithguard: whether a load of `target` in Play is the world coming in around the player - the next cell walked into
+ *  (`GameStream`), or the same cell built again (what a load left for after, something a script moved) - and not a load
+ *  screen (the start, a door, travel). The game goes on under it: the picture is not held, nothing covers it, the
+ *  scene that stands is swapped for the new one in one step, and the building is spread over frames. */
+function streamsInPlay(target){
+  const sc=App._scene;
+  if(!inPlayMode() || !target || !sc || !sc.centre) return false;
+  if(App._streamStep && App._streamStep.key===target.x+','+target.y) return true;
+  return sceneKeyOf(sc.centre)===sceneKeyOf(target);
+}
+/** Wraithguard: in Play, the cell stands and can be walked: the load screen may go. What is left - the grass, the objects
+ *  far off - comes in around the player. */
+function cellStands(){
+  App._cellBusy=false;
+  const R=App.R;
+  if(R && R.frozen){ R.frozen=false; R._setHold(false); R.dirty=true; }
+}
+/** Wraithguard: how far from where the player arrives an object is waited for in Play (world units; an exterior load),
+ *  and an actor; the rest is asked for once the cell stands. */
+const PLAY_NEAR=8192, PLAY_NEAR_ACTOR=3072;
+
 function rebuildCellPreview(raw){
   /* The simplified viewport's "choose a rule" notice belongs to the simplified viewport.
      Said here as well as in `_rebuildPreview`, because this is the function that owns the
@@ -760,7 +783,9 @@ function rebuildCellPreview(raw){
      still loading ahead of this one in the queue (nine cells a load, since one ring is the
      default), the frame stood unfrozen until the earlier load was done. */
   { const R=App.R, want=App.mode==='cell'? App.cellSel : null;
-    if(R && want && (!App._scene || !App._scene.centre || sceneKeyOf(App._scene.centre)!==sceneKeyOf(want))) R.frozen=true; }
+    const streams=streamsInPlay(want);
+    if(!streams) App._cellBusy=true;
+    if(R && want && !streams && (!App._scene || !App._scene.centre || sceneKeyOf(App._scene.centre)!==sceneKeyOf(want))) R.frozen=true; }
   /* Round 18bd (F1): the busy card always comes down, and a failure is said somewhere a
      person can see it.
      There are seven `Busy.show` calls in the rebuild and one `Busy.hide`, with five early
@@ -785,6 +810,7 @@ function rebuildCellPreview(raw){
     })
     .finally(()=>{
       if(my!==App.previewAsk) return;
+      App._cellBusy=false;
       Busy.hide();
       /* The newest ask is done, whole or failed: the frame is let go either way, and the
          hold with it, now rather than at the loop's next tick, so a frame drawn straight
@@ -813,6 +839,7 @@ async function _rebuildCellPreview(){
   const world=GameData.sig;
   const stale=()=>GameData.sig!==world;
   const target=App.cellSel;
+  const play=inPlayMode(), streams=streamsInPlay(target);   // Wraithguard: before the step's mark is taken below
   if(!target){
     R.disposeStatics(); R.setStatics([]);
     R.disposeBatches(); R.setBatches([]);
@@ -998,12 +1025,15 @@ async function _rebuildCellPreview(){
    * scene changed (`panKey`), the origin moves to the new centre and the scene is built
    * afresh. Coordinates a dozen cells from the origin are still a few hundred thousand
    * units, well inside what a 32-bit float places to a fraction of a unit. */
-  const PAN_REACH=12;
+  // Wraithguard: twice that in Play, where moving the origin holds the picture for the whole load (2^18 units: 1/64 of one).
+  const PAN_REACH=play? 24 : 12;
   const prev=App._scene;
   const pan = (App.mode==='cell' && target.kind==='ext' && prev && !reuse && prev.panKey===panKey
                && prev.origin && prev.anchor && prev.centre && prev.centre.kind==='ext'
                && Math.abs(target.x-prev.anchor.x)<=PAN_REACH && Math.abs(target.y-prev.anchor.y)<=PAN_REACH
                && onScreen) ? prev : null;
+  // Wraithguard: a step whose scene cannot keep its origin moves the camera now and the objects at the end: held between.
+  if(streams && !pan && !reuse && R) R.frozen=true;
   const origin = pan? pan.origin : centre.origin;
   const anchor = pan? pan.anchor : {x:centre.gx, y:centre.gy};
   // The sky follows the cell: its region picks the Weather Adjuster preset (round 13).
@@ -1338,7 +1368,9 @@ async function _rebuildCellPreview(){
      here rather than a share at a time inside the loop, because the divisor is not known
      until the loop has been round. */
   if(landCells>1) for(const [id,sum] of texAgg) texAgg.set(id,sum/landCells);
-  R.setCellTerrain(chunks);
+  // Wraithguard: streaming in Play, the ground goes in with the objects on it (below), not under the ones that stand.
+  const swapsAtOnce=!!(streams && pan);
+  if(!swapsAtOnce) R.setCellTerrain(chunks);
   /* The brush reads the drawn surface through this, and the paint overlay needs the
      masks for whatever is now on screen. Both are set after the terrain rather than
      before: until `setCellTerrain` has run there is nothing for either to be about. */
@@ -1366,6 +1398,7 @@ async function _rebuildCellPreview(){
   // Round 17m: {p, r, c, neg} per LIGH reference in the nine cells being drawn.
   const cellLights=[];
   let tris=0, drawn=0, systemsPlaced=0;   // systemsPlaced: round 17w, the particle systems
+  let restAsks=null;                       // Wraithguard: the meshes left for after the cell stands (Play)
   const pendingSystems=[];                 // and the systems themselves, placed after the disposal
   /* Round 17y: in a room that is not a quasi-exterior, every lamp burns and every flame
      runs whatever the clock says - there is no sky to go dark under. A room flagged to
@@ -1535,6 +1568,25 @@ async function _rebuildCellPreview(){
        The batches are still built in map order afterwards, so what is drawn does not
        depend on which mesh happened to answer first. */
     const meshList=[...byMesh.entries()];
+    /* Wraithguard, Play: the nearest to the player first, and at a load screen out of doors only what stands near the
+       arrival is waited for (Static, 2026-12-22: 50 s of black before Seyda Neen). The others are asked for once the cell
+       stands, and the cell is built again with them, everything else kept, under the running game. */
+    let askOrder=null;
+    const later=new Set();
+    if(play){
+      const at=streams? GameStream.player(R, origin) : (doorAim && doorAim.pos) || App._playAt || null;
+      if(at){
+        const ax=at[0]-origin[0], ay=at[1]-origin[1];
+        const near=meshList.map(([,list])=>{ let d=Infinity; for(const e of list) d=Math.min(d, Math.hypot(e.local[0]-ax, e.local[1]-ay)); return d; });
+        askOrder=meshList.map((_,i)=>i).sort((a,b)=>near[a]-near[b] || a-b);
+        if(!streams && centre.kind!=='int') meshList.forEach(([,list],i)=>{ if(near[i]>(CellData.actors.has(String(list[0].id||'').toLowerCase())? PLAY_NEAR_ACTOR : PLAY_NEAR)) later.add(i); });
+      }
+    }
+    const askFor=i=>{
+      const e=meshList[i][1][0];
+      if(e.model===CORPSE_SLAB || e.model.startsWith(NPC_MESH_PREFIX) || e.model.startsWith('__wg/')) return e.model;
+      return {path:'Meshes\\'+e.model, still:e.still};
+    };
     await loadGitdConfig();   // round 17x: the window mod's variance setting, if it has one
     /* Round 16b: bundled - a few round trips carrying every mesh and every texture
        the page does not have, instead of one per file (`loadMeshes`, 10_preview.js).
@@ -1542,21 +1594,22 @@ async function _rebuildCellPreview(){
     /* Gardenfell 18ez: the list is keyed by face (`model` or `model|still`); the path and
        the stance come from the entry. Wraithguard's own models - the corpse slab, an NPC
        assembled by the engine, a marker the viewer carries - are asked for by name. */
-    const loaded=await loadMeshes(meshList.map(([face,list])=>{
-        const model=list[0].model, still=list[0].still;
-        if(model===CORPSE_SLAB || model.startsWith(NPC_MESH_PREFIX) || model.startsWith('__wg/')) return model;
-        return {path:'Meshes\\'+model, still};
-      }),
+    const now=(askOrder || meshList.map((_,i)=>i)).filter(i=>!later.has(i));
+    const loaded=new Array(meshList.length).fill(null);
+    (await loadMeshes(now.map(askFor),
       (done,total)=>{
         Busy.show(T('busy.placing_objects'), T('busy.n_of_meshes',{done, total})+'\n'+LoadProf.live(), 0.5+0.35*done/Math.max(1,total));
         // And to the console every 10 bundles, so the numbers survive a hang or a crash.
         if(LoadProf.bundles%10===0) console.info('loading', done+'/'+total, LoadProf.live(), LoadProf.slow? LoadProf.slow.meshes.join(' | ') : '');
-      });
+      })).forEach((info,k)=>{ loaded[now[k]]=info; });
+    if(stale()) return;
+    if(later.size){ timing.later=later.size; restAsks=(askOrder||[]).filter(i=>later.has(i)).map(askFor); }
     timing.tBuild=performance.now();   // round 18cr: the scene from what arrived
     /* Wraithguard: what the loaded cells ask for and the setup does not have - meshes that
        did not load, and textures that did not - for the review tools' Missing files. */
     { const miss=[];
       meshList.forEach(([face,list],mi)=>{
+        if(later.has(mi)) return;    // not asked for yet
         const model=list[0].model;   // 18ez: the key is the face, the path is the entry's
         const info=loaded[mi];
         if(!info || info.err){ if(!model.startsWith(NPC_MESH_PREFIX) && model!==CORPSE_SLAB) miss.push({kind:'mesh', name:model, count:list.length, err:(info&&info.err)||''}); return; }
@@ -1567,7 +1620,10 @@ async function _rebuildCellPreview(){
         }
       });
       App._sceneMissing=miss; }
+    let slice=performance.now();
     for(let mi=0; mi<meshList.length; mi++){
+      // Wraithguard: streaming in Play, a frame's worth at a time, the game drawn between.
+      if(swapsAtOnce && performance.now()-slice>6){ await Busy.tick(); if(stale()) return; slice=performance.now(); }
       // Round 18ez: the key is the face (`model` or `model|still`); the model is the list's.
       const list=meshList[mi][1];
       const model=list[0].model;
@@ -1835,6 +1891,7 @@ async function _rebuildCellPreview(){
       }
     }catch(e){ console.error(e); }
   } else { App.mothLamps=0; App.mothAt=[]; App.mothVary=[]; }
+  if(swapsAtOnce) R.setCellTerrain(chunks);
   R.disposeStatics();
   { const tg=performance.now(); R.setStatics(staticBatches);
     if(typeof LoadProf==='object') LoadProf.groupsMs=performance.now()-tg; }
@@ -1844,7 +1901,8 @@ async function _rebuildCellPreview(){
      awaited. Started with the terrain, the land's first read (every land texture's colour)
      took the engine's workers while the cell's meshes were still coming, and the cell
      waited on it (Static, 2026-10-13: stuck at 84 of 92 meshes). */
-  if(typeof WgDistant==='object'){
+  // In Play with objects still to come: with them, when the cell is built again (it would take the engine from them).
+  if(typeof WgDistant==='object' && !restAsks){
     mark('land');
     WgDistant.refresh(R, centre, origin, rings)
       .catch(e=>{ WgDistant.err=String(e&&e.message||e); })
@@ -2017,10 +2075,39 @@ async function _rebuildCellPreview(){
 
   timing.chunksKept=chunksKept; timing.pan=!!pan;
   mark('grass');
-  return scatterIntoScene(R,cells,origin,centre,texAgg,texMissing,
+  timing.streamed=streams;
+  const grass=scatterIntoScene(R,cells,origin,centre,texAgg,texMissing,
                           {tris,drawn},sceneKey,ring,world,failed,
                           {fresh:true, pan, scene:{panKey, anchor, chunks, aim, cz}})
     .finally(()=>mark('grassDone'));
+  /* Wraithguard: in Play the cell is open from here (`App._scene` is this one since the call above): its grass was waited
+     for before - 36 s of black at Seyda Neen after every object stood. */
+  if(play){
+    mark('open');
+    cellStands();
+    if(restAsks) finishScene(App._scene, restAsks, grass, timing);
+  }
+  return grass;
+}
+
+/** Wraithguard: a scene Play opened with only what stood near, finished: the meshes left (`asks`) loaded beside its grass,
+ *  then the cell built again with them, streamed (`streamsInPlay`). Nothing when another scene has taken its place - a
+ *  step to the next cell loads all it draws. */
+function finishScene(rec, asks, grass, timing){
+  const t0=performance.now();
+  const go=()=>{
+    if(App._scene!==rec) return;
+    if(!inPlayMode()){ rec.key=null; return; }
+    // Not under a video (the intro): building the cell would stop its picture.
+    if(typeof WgVideo==='object' && WgVideo.covers()){ setTimeout(go, 250); return; }
+    rec.key=null;           // built again, not only scattered again
+    rebuildCellPreview();
+  };
+  Promise.all([loadMeshes(asks).catch(()=>null), Promise.resolve(grass).catch(()=>null)]).then(()=>{
+    if(timing && timing.marks) timing.marks.rest=Math.round(performance.now()-timing.t0);
+    if(typeof WgLog==='object' && WgLog.add) WgLog.add('Play: '+asks.length+' meshes away from the player came in '+((performance.now()-t0)/1000).toFixed(1)+' s after the cell opened', 'dim');
+    go();
+  });
 }
 
 /** The cheap half: scatter grass into a scene that is already built and drawn.

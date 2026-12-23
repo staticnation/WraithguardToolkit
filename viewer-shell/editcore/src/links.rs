@@ -365,6 +365,10 @@ impl Links {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_dialogue_index()));
         } else if DIALOGUE_LINKS.contains(&name) {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_dialogue()));
+            if name == "editDialoguePlay" {
+                // The speaker and what the answer reads beside the topics, each record alone (`find_last`).
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_ids(&["NPC_", "CREA", "GMST", "FACT", "SCPT"])));
+            }
         } else if name == "editVerify" {
             // Verify checks the ids its records name against every type's ids over the load
             // order (and each land, and each response's topic): one type after another, and
@@ -413,7 +417,11 @@ impl Links {
                 }
             }));
         } else if name == "editPlayServices" {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm(crate::play_services::WARM)));
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.session.warm_ids(crate::play_services::WARM);
+                // The skills have no id in their framing, and there are 27: read whole.
+                self.session.warm(&["SKIL"]);
+            }));
         } else if name == "editLandPending" {
             // Only when the patch has landscape changes, which are looked up in every plugin's LAND.
             let pending = {

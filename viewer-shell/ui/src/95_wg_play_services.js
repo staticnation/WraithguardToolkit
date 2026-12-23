@@ -604,7 +604,9 @@ const WgPlaySvc={
   placeName(d){
     if(d.cell) return d.cell;
     const x=Math.floor(d.pos[0]/8192), y=Math.floor(d.pos[1]/8192);
-    const c=typeof GameData==='object' && GameData.cellList? (GameData.cellList(false)||[]).find(c=>c.kind==='ext' && c.x===x && c.y===y) : null;
+    // By its square: the picker's list sorts every cell of the world by name, once a destination.
+    const c=typeof GameData!=='object'? null : GameData.grid && GameData.grid.get? GameData.grid.get(x+','+y)
+      : GameData.cellList? (GameData.cellList(false)||[]).find(c=>c.kind==='ext' && c.x===x && c.y===y) : null;
     return (c && (c.name || c.region)) || x+', '+y;
   },
   /** (The order, and one follower costing the same as none, are `onClickDestination` 0x6195f0's own.)
@@ -791,11 +793,19 @@ const WgPlaySvc={
     const mine=P.items? [...P.items.keys()] : [];
     return E.ask('editPlayServices', {speaker:who? who.id : '', items:[...new Set(mine.concat(items||[]))], spells:spells||[], class:P.cls||''});
   },
+  /** The plugins' ids of what the windows read asked for once ahead, a few seconds into a session
+   *  (95_wg_play.js `begin`): the first window of a session then opens at once too. */
+  ahead(){
+    if(this._ahead || typeof WgEditor!=='object' || !WgEditor.ask) return;
+    this._ahead=true;
+    Promise.resolve().then(()=>this.load(null)).catch(()=>{ this._ahead=false; });
+  },
   /** A service button: the game's "Service Refusal" for this speaker first (not for persuasion), then the window. */
   async show(id){
     const T=WgTalk, who=T.who;
     if(!this.has(id) || !who || this.open || this._busy || (T.choices && T.choices.length)) return false;
     this._busy=true;
+    const t0=Date.now();
     try{
       if(id!=='Persuasion' && await this.refused(who)) return false;
       this.who=who;
@@ -809,6 +819,7 @@ const WgPlaySvc={
       this.kind=this.KINDS[id]; this.title=id; this.open=true;
       if(typeof this['prepare'+id]==='function') this['prepare'+id]();
       this.draw();
+      if(typeof WgLog==='object' && WgLog.add && Date.now()-t0>500) WgLog.add('Play: the '+id+' window opened in '+((Date.now()-t0)/1000).toFixed(1)+' s', 'dim');
       return true;
     }catch(e){ T.log.push({error:String(e && e.message || e)}); T.draw(); return false; }
     finally{ this._busy=false; }
@@ -864,9 +875,9 @@ const WgPlaySvc={
     let el=this._el;
     if(!el){ el=document.createElement('div'); el.id='wgSvc'; this._el=el; }
     // Over the menus when a tool opened it, else over the talk.
-    const tooled=this.title==='Repair' && !!this.toolId, host=tooled? document.body : WgTalk.host();
+    const tooled=this.title==='Repair' && !!this.toolId, host=WgTalk.host();
     if(el.parentNode!==host) host.appendChild(el);
-    el.style.position=tooled? 'fixed' : ''; el.style.zIndex=tooled? '325' : '';
+    el.style.zIndex=tooled? '325' : '';
     el.hidden=!this.open;
     if(!this.open) return;
     WgTalk.dress(el); this.aside(this.title!=='Persuasion' && !tooled);

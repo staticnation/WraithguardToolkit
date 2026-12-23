@@ -57,7 +57,8 @@ const WgPlayFight={
    *  SetStrength or a level gained shows), its Strength and inventory for the burden. */
   sheet(S, A){
     if(!A.attr) return false;
-    if(!A.pcSkills) this.spawned(A, null);
+    // Skills made elsewhere first (the talk window's) do not skip the rest of the setup.
+    if(!A.pcSkills || !A._defs){ const had=A.pcSkills; this.spawned(A, null); if(had) A.pcSkills=had; }
     const f=A.fight||(A.fight={});
     if(!f.sheet || f.sheet.attrs!==A.attr) f.sheet={attrs:A.attr, creature:false, combat:0, attacks:[]};
     f.skills=A.pcSkills;
@@ -194,8 +195,24 @@ const WgPlayFight={
 
   /* ---- ready, use -------------------------------------------------------------------------- */
 
-  /** Whether the player can act (not dead, knocked down or out; no menu up). */
-  free(A){ return !(typeof WgChargen==='object' && WgChargen.blocked('fighting')) && !!A && !A.dead && !A.out && !(A.down>0) && !(typeof WgTalk==='object' && WgTalk.open) && !(typeof WgMenus==='object' && WgMenus.holds && WgMenus.holds()) && !(typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers()); },
+  /** Why the player cannot act now, or '' when it can: what a script turned off (`what`: 'fighting' for a weapon, 'magic' for
+   *  a spell, each on its own, `playerGameInputHandler` 0x568910; DisablePlayerControls stops both), a menu, death or a fall. */
+  refusal(A, what){
+    if(!A) return 'there is no player yet';
+    const C=typeof WgChargen==='object'? WgChargen : null, S=this.S();
+    if(S && S.controlsOff) return 'a script has turned the controls off (DisablePlayerControls)';
+    if(C && C.blocked(what||'fighting')) return what==='magic'? 'a script has turned magic off (DisablePlayerMagic)' : 'a script has turned fighting off (DisablePlayerFighting)';
+    if(A.dead) return 'the player is dead';
+    if(A.out || A.down>0) return 'the player is knocked down';
+    if(typeof WgTalk==='object' && WgTalk.open) return 'the dialogue window is open';
+    if(typeof WgMenus==='object' && WgMenus.holds && WgMenus.holds()) return 'a menu is open';
+    if(typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers()) return 'a video plays';
+    return '';
+  },
+  /** Whether the player can act (`refusal`). */
+  free(A, what){ return !this.refusal(A, what); },
+  /** A Ready key that did nothing: the game says nothing on the screen, so the reason goes to the Log. False. */
+  refused(key, why){ if(typeof WgLog==='object') WgLog.add('Play: '+key+' did nothing: '+why, 'info'); return false; },
   /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
   /** The first-person animation: its text keys time the player's draws, swings and casts, and its `Sound:` keys are
    *  heard as they pass. */
@@ -209,10 +226,12 @@ const WgPlayFight={
     if(to>from) o.heard=to;
   },
   toggle(){
-    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const S=this.S(), A=this.player(), no=S? this.refusal(A, 'fighting') : 'the Scripts are not there';
+    if(no) return this.refused('Ready Weapon', no);
+    if(!this.sheet(S, A)) return this.refused('Ready Weapon', 'the player has no attributes yet');
     this.gear(S, A);
     const st=this.state(A);
-    if(st.swing || st.draw || st.cast || st.away>0) return false;
+    if(st.swing || st.draw || st.cast || st.away>0) return this.refused('Ready Weapon', st.swing? 'a swing is under way' : st.cast? 'a spell is being cast' : st.draw? 'the weapon is being drawn' : 'the weapon is being put away');
     if(st.drawn){
       st.drawn=false; st.away=0.5;
       // Put away: the thing's Down sound at the key press.
@@ -232,12 +251,16 @@ const WgPlayFight={
   },
   /** Ready Magic: the chosen spell to hand, or put away; a drawn weapon is put away first. */
   toggleMagic(){
-    const S=this.S(), A=this.player(); if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const S=this.S(), A=this.player(), no=S? this.refusal(A, 'magic') : 'the Scripts are not there';
+    if(no) return this.refused('Ready Magic', no);
+    if(!this.sheet(S, A)) return this.refused('Ready Magic', 'the player has no attributes yet');
     const st=this.state(A);
-    if(st.swing || st.cast) return false;
+    if(st.swing || st.cast) return this.refused('Ready Magic', st.swing? 'a swing is under way' : 'a spell is being cast');
     if(st.magic){ st.magic=false; return true; }
     const list=this.castables(S, A);
-    if(!list.length){ this.say('No spells'); return false; }
+    // As the game: a werewolf is told, no magic to hand is not (0x568910).
+    if(typeof WgAI==='object' && WgAI.playerWerewolf){ this.say(this.gmst('sWerewolfRefusal', 'A werewolf cannot do that.')); return false; }
+    if(!list.length) return this.refused('Ready Magic', 'the player has no spell, power or enchanted item to cast');
     // The one chosen in the magic window, else the last one to hand, else the first.
     const m=A.readyMagic, want=m? (m.kind==='item'? 'item:' : '')+m.id : A.readySpell||'', cur=this.inHand(st);
     this.ready(S, A, list.includes(want)? want : list.includes(cur)? cur : list[0]);
@@ -263,7 +286,7 @@ const WgPlayFight={
   },
   /** The nth spell of the list (the quick keys, or a click on it). */
   pick(n){
-    const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast || !this.free(A)) return false;
+    const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast || !this.free(A, 'magic')) return false;
     const k=this.castables(S, A)[n]; if(!k) return false;
     return this.ready(S, A, k);
   },
@@ -296,13 +319,18 @@ const WgPlayFight={
   /** A cast's release: whom a Touch effect reaches, where a Target one flies (as the view looks: aimed at a point far
    *  along it, at the height `launchBolt` adds back), then `go`, and the door or container under the view. */
   landCast(S, A, k, go){
-    const C=WgCombat, range=C.spellRange(k), near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096) : null;
+    const C=WgCombat, range=C.spellRange(k);
+    let near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096, range===1) : null;
+    // Touch has a second limit: the two positions no farther apart than iMaxActivateDist or the caster's width
+    // (0x5147d5; cs-ghidra/r58_open.md 24).
+    if(range===1 && near){ const a=S.posOf(A.t), b=S.posOf(near.t), most=Math.max((typeof WgPlay==='object' && WgPlay.reach) || 192, 2*C.BODY);
+      if(Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2])>most) near=null; }
     const R=App.R, l=R.cameraLook(), p=S.posOf(A.t), H=(S.BOLT_BODY && S.BOLT_BODY.h)||128;
     const at=[p[0]+l[0]*4096, p[1]+l[1]*4096, p[2]+0.7*H+l[2]*4096-H/2];
     this.everyone(S);
     this._near=near? near : null; this._far={key:'wg:aim', id:'the view', base:{pos:at, rot:[0, 0, 0]}};
     if(!go()) return false;
-    this.openAt(S, A, k);
+    if(!(range===1 && near)) this.openAt(S, A, k);   // Touch that found an actor does not go to what is under the crosshair
     return true;
   },
   /** The game's hour count (`getSimulationTimestamp` 0x411000). */
@@ -313,7 +341,7 @@ const WgPlayFight={
   /** Use with a spell readied: the cast begins, its magicka and fatigue paid (`castStart`). A power costs no magicka and
    *  comes back 24 game hours after it was cast. */
   cast(){
-    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A, 'magic') || !this.sheet(S, A)) return false;
     const st=this.state(A), k=st.spell, sp=S.spellDefs.get(k);
     if(!st.magic || st.cast || !sp) return false;
     if(st.item) return this.useItem(S, A, st);
@@ -352,7 +380,7 @@ const WgPlayFight={
   },
   /** Use pressed: the swing or the bow begins to wind. False when there is nothing to swing (not readied). */
   press(){
-    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A) || !this.sheet(S, A)) return false;
+    const S=this.S(), A=this.player(), C=WgCombat; if(!S || !this.free(A, A && A._cb && A._cb.magic? 'magic' : 'fighting') || !this.sheet(S, A)) return false;
     this.gear(S, A);
     const st=this.state(A);
     if(st.magic) return this.cast();
@@ -387,7 +415,7 @@ const WgPlayFight={
     // What lies between where it was let go and where it comes down from is skipped, its sounds too.
     if(sw.T.keyed) sw.heard=Math.max(sw.heard||0, sw.from-1e-6);
     if(sw.shot) return true;
-    const C=WgCombat, D=this.aimed(S, A, C.reach(A));
+    const C=WgCombat, D=this.aimed(S, A, C.reach(A), true);
     sw.target=D; sw.inReach=!!D; sw.blocked=false;
     sw.lands=!!D && C.r100()<C.hitChance(A, D);
     if(sw.lands){ C.strikeCast(S, A, D); C.shieldBurn(S, A, D); }
@@ -444,11 +472,12 @@ const WgPlayFight={
     }
   },
   /** The nearest actor the view's blow reaches. */
-  aimed(S, A, reach){
+  aimed(S, A, reach, half){
     this.everyone(S);
     const C=WgCombat, R=App.R, l=R.cameraLook(), p=S.posOf(A.t), eye=p[2]+116;
     const yaw=Math.atan2(l[0], l[1]), pitch=Math.asin(Math.max(-1, Math.min(1, l[2])));
-    const ax=C.g('fCombatAngleXY')*Math.PI/180, az=C.g('fCombatAngleZ')*Math.PI/180;
+    // Blows and Touch take the whole front half (the game compares the angle setting with a sine; r58_open.md 24).
+    const ax=half? Math.PI/2+1e-6 : C.g('fCombatAngleXY')*Math.PI/180, az=C.g('fCombatAngleZ')*Math.PI/180;
     let best=null, bd=Infinity;
     for(const B of S.actors.values()){
       if(B===A || B.dead || !B.t || (S.disabled && S.disabled.has(B.key))) continue;
@@ -581,6 +610,7 @@ const WgPlayFight={
 
   /** A skill used: the record's use value for `action`, into `WgPlay.skillUse`. */
   used(skill, action, times){
+    if(typeof WgPlay==='object' && WgPlay._left) return;   // no practice once Play is left
     if(typeof WgPlay!=='object' || typeof WgPlay.skillUse!=='function') return;
     const r=this.skillRec(skill), u=r && r.use, v=u? +u[action]||0 : typeof WgPlaySvc==='object' && WgPlaySvc.useValue? WgPlaySvc.useValue(skill, action) : 1;
     WgPlay.skillUse(skill, v*(times==null? 1 : times));
@@ -755,7 +785,7 @@ const WgPlayFight={
     const kind=M? M.kindAt(o) : null, inst=S.inst && S.inst.get(key), scripted=!!(M && M.scripted && M.scripted(inst));
     const door=!!(o.door || o.doorDef);   // a load door or a swinging one
     if(kind==='actor' || kind==='body' || kind==='item' || (!door && kind!=='container' && !scripted)) return false;
-    if(!this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
+    if(key && typeof Engine==='object' && !this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
     this.goodsChest(S, A, o);
     // An activator with OnActivate in its script (a bed): the activation is only noted, no crime (`Reference::activate`
     // 0x4e9743); another's bed is `ShowRestMenu`'s business (95_wg_play_rest.js, cs-ghidra/r58_open.md 11).
@@ -863,8 +893,21 @@ const WgPlayFight={
 
   /* ---- each frame (73_wg_scripts.js `actorsFrame`) ------------------------------------------ */
 
+  /** One part of the player's frame: an error in it goes to the Log once and stops neither the player's tick, draw and
+   *  swing nor the other actors after it. */
+  _failed:new Set(),
+  safely(what, fn){
+    try{ fn(); }catch(e){
+      const m='Play: '+what+': '+String((e && e.message)||e);
+      if(!this._failed.has(m)){ this._failed.add(m); if(typeof WgLog==='object') WgLog.add(m, 'error'); }
+    }
+  },
   frame(S, A, dt){
     if(!(typeof WgPlay==='object' && WgPlay.on) || !this.sheet(S, A)) return;
+    this.safely('the player\'s gear', ()=>this.prepare(S, A));
+    this.safely('the player\'s fight', ()=>this.step(S, A, dt));
+  },
+  prepare(S, A){
     // The first-person animation, asked once: its keys' times (`WgCombat.times`) and its sounds.
     if(typeof WgAnimPool==='object' && WgAnimPool.load && !WgAnimPool.libs.has(this.ANIM)) WgAnimPool.load(this.ANIM);
     if(S.groupsKnown) S.groupsKnown(this.ANIM);
@@ -873,6 +916,8 @@ const WgPlayFight={
     this.gear(S, A);
     const sig=(S._sceneKey||'')+'/'+(S.actorDefs? S.actorDefs.size : 0);
     if(sig!==this._everyone){ this._everyone=sig; this.everyone(S); }
+  },
+  step(S, A, dt){
     if(this._hp!=null && A.hp<this._hp) this.hurtFlash();
     this._hp=A.hp;
     if(A.dead){ if(A._cb) A._cb.swing=null; this.died(A); this.draw(A); return; }
@@ -897,7 +942,7 @@ const WgPlayFight={
     let b=this._box;
     if(!b || b.parentNode!==h){
       b=this._box=document.createElement('div'); b.className='wpn';
-      b.style.cssText='position:absolute;left:80px;bottom:8px;padding:2px 6px;background:rgba(0,0,0,.55);border:1px solid rgba(223,201,159,.55);font-size:11px';
+      b.style.cssText='position:absolute;left:160px;bottom:14px;padding:2px 6px;background:rgba(0,0,0,.55);border:1px solid rgba(223,201,159,.55);font-size:11px';
       b.innerHTML='<div></div><div style="width:65px;height:4px;margin-top:2px"><i style="display:block;height:4px;width:0;background:currentColor"></i></div>';
       h.appendChild(b);
     }
@@ -984,7 +1029,7 @@ const WgPlayFight={
     const S=this.S();
     if(S){
       if(!S.on && S.setOn){ S.setOn(true); if(S._el) S._el.hidden=true; }
-      else if(this._paused) S.paused=false;
+      S.paused=false;
       this._paused=false;
     }
     this.end();

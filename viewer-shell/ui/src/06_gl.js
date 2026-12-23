@@ -6891,23 +6891,27 @@ class Renderer{
    *  Broad phase: which objects the ray could possibly reach, nearest first. The box is a
    *  filter, never an answer — see below.
    */
-  pickRay(eye,d){
+  pickRay(eye,d,max){
     const list=this.pickables;
     if(!list||!list.length) return null;
+    /* Wraithguard: nothing made per object here (a town is fourteen thousand of them, and Play asks what is under the
+       crosshair ten times a second); `max`, when the caller only asks how things stand within a distance, leaves out
+       every box that starts past it. */
+    const far=max>0? max : Infinity;
+    const ex=eye[0], ey=eye[1], ez=eye[2];
+    const px=Math.abs(d[0])<1e-9, py=Math.abs(d[1])<1e-9, pz=Math.abs(d[2])<1e-9;
+    const ix=1/d[0], iy=1/d[1], iz=1/d[2];
     const near=[];
-    for(const o of list){
-      const a=o.aabb;
-      let t0=0, t1=Infinity, miss=false;
-      for(let k=0;k<3;k++){
-        const lo=[a.x0,a.y0,a.z0][k], hi=[a.x1,a.y1,a.z1][k];
-        if(Math.abs(d[k])<1e-9){ if(eye[k]<lo||eye[k]>hi){ miss=true; break; } continue; }
-        let n=(lo-eye[k])/d[k], f=(hi-eye[k])/d[k];
-        if(n>f){ const s2=n; n=f; f=s2; }
-        if(n>t0) t0=n;
-        if(f<t1) t1=f;
-        if(t0>t1){ miss=true; break; }
-      }
-      if(!miss) near.push({o,t0});
+    for(let q=0;q<list.length;q++){
+      const o=list[q], a=o.aabb;
+      let t0=0, t1=far, n, f;
+      if(px){ if(ex<a.x0||ex>a.x1) continue; }
+      else{ n=(a.x0-ex)*ix; f=(a.x1-ex)*ix; if(n>f){ const s2=n; n=f; f=s2; } if(n>t0) t0=n; if(f<t1) t1=f; if(t0>t1) continue; }
+      if(py){ if(ey<a.y0||ey>a.y1) continue; }
+      else{ n=(a.y0-ey)*iy; f=(a.y1-ey)*iy; if(n>f){ const s2=n; n=f; f=s2; } if(n>t0) t0=n; if(f<t1) t1=f; if(t0>t1) continue; }
+      if(pz){ if(ez<a.z0||ez>a.z1) continue; }
+      else{ n=(a.z0-ez)*iz; f=(a.z1-ez)*iz; if(n>f){ const s2=n; n=f; f=s2; } if(n>t0) t0=n; if(f<t1) t1=f; if(t0>t1) continue; }
+      near.push({o,t0});
     }
     near.sort((a,b)=>a.t0-b.t0);
 
@@ -6926,7 +6930,7 @@ class Renderer{
      * first and the walk stops once no remaining box can start closer than the best
      * confirmed hit, so a click normally tests one object.
      */
-    let best=null, bestT=Infinity;
+    let best=null, bestT=far;
     for(const cand of near){
       if(cand.t0>=bestT) break;             // nothing left can be nearer
       const t=this._hitParts(cand.o,eye,d,bestT);
@@ -7612,6 +7616,7 @@ class Renderer{
     cv.addEventListener('keydown',e=>{
       if(e.key!=='Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
+      if(this.playKeys) return;   // Play's: the key is its camera's, and the body keeps walking
       this.setNav(this.nextNav());
     });
     cv.addEventListener('pointerdown',e=>{
@@ -8280,7 +8285,7 @@ class Renderer{
   _walkRay(o, d, max){
     const B=this.walkBody;
     if(B && B.ray){ const h=B.ray(o, d, max); if(h!==undefined) return h; }
-    return this.pickRay(o, d);
+    return this.pickRay(o, d, max);
   }
   /** Whether something stands in the way of a step from the eye along (dx, dy): a ray at
    *  knee (above the step) and at chest height, the body's half-width beyond the step. */
@@ -10484,7 +10489,7 @@ class Renderer{
          the fader moves at about 4 a second. The land is not in the test (the pick has none). */
       if(Sky.glareOcclusion){
         const t=this.clock(), dt=this._glareLast==null? 0 : Math.min(0.5, Math.max(0, t-this._glareLast)); this._glareLast=t;
-        const k=Sky.glareOcclusion(eye, now.sunDir, dt, false, (from, dir, len)=>{ const h=this.pickRay? this.pickRay(from, dir) : null; return !!(h && h.t>0 && h.t<len); });
+        const k=Sky.glareOcclusion(eye, now.sunDir, dt, false, (from, dir, len)=>{ const h=this.pickRay? this.pickRay(from, dir, len) : null; return !!(h && h.t>0 && h.t<len); });
         if(k<1 && k>0) this.dirty=true;
         al*=k;
       }
