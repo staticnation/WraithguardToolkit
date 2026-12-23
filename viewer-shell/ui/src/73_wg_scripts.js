@@ -113,7 +113,8 @@ const WgScripts={
     getcommondisease:0, getblightdisease:0, getwerewolfkills:0, ispcwerewolf:0, getpcfacrep:1, getfight:0, getflee:0,
     gethello:0, getalarm:0, getweapondrawn:0, getspellreadied:0, getforcesneak:0, getforcerun:0, hitonme:1,
     getresistmagicka:0, getattacked:0, getcollidingpc:0, getcollidingactor:0, getpcsleep:0, getpctraveling:0,
-    getmagicka:0, getfatigue:0, getstrength:0, getspeed:0, getpcjumping:0, saydone:0, getlineofsight:1, getpccrimelevel:0},
+    getmagicka:0, getfatigue:0, getstrength:0, getspeed:0, getpcjumping:0, saydone:0, getlineofsight:1, getpccrimelevel:0,
+    getpcrank:1, pcexpelled:1, samefaction:0},
   // As statements, the arguments each takes (the rest of the line is its own).
   STMT:{enable:0, disable:0, streammusic:1, playsound:1, playsound3d:1, playsoundvp:3, playsound3dvp:3, playloopsound3d:1,
     playloopsound3dvp:3, stopsound:1, say:2, setpos:2, setangle:2, move:2, rotate:2, moveworld:2, rotateworld:2, position:4,
@@ -125,14 +126,14 @@ const WgScripts={
     enableplayerjumping:0, disableplayerjumping:0, enableplayerviewswitch:0, disableplayerviewswitch:0, enablevanitymode:0, disablevanitymode:0, enablerest:0,
     togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
     aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, showrestmenu:0, playbink:-1,
-    modpcfacrep:2, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
+    modpcfacrep:2, setpcfacrep:2, pcjoinfaction:1, pcraiserank:1, pclowerrank:1, pcexpell:1, pcclearexpelled:1, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
     payfine:0, gotojail:0, resurrect:0, sethealth:1, modhealth:1, setmagicka:1, setfatigue:1, modcurrenthealth:1,
     skipanim:0, drop:2, equip:1, startcombat:1, stopcombat:0, modmagicka:1, modfatigue:1, modcurrentmagicka:1, modcurrentfatigue:1, choice:-1,
     goodbye:0, payfinethief:0, moddisposition:1, setdisposition:1},
 
   // The functions whose argument is a name (an id, an axis), not a value.
   WORDS:{getdistance:1, getpccell:1, getjournalindex:1, getitemcount:1, scriptrunning:1, getsoundplaying:1, getdeadcount:1,
-    geteffect:1, getspell:1, getspelleffects:1, getrace:1, getlos:1, getlineofsight:1, getdetected:1, gettarget:1, getpcfacrep:1, hitonme:1,
+    geteffect:1, getspell:1, getspelleffects:1, getrace:1, getlos:1, getlineofsight:1, getdetected:1, gettarget:1, getpcfacrep:1, getpcrank:1, pcexpelled:1, hitonme:1,
     getpos:1, getangle:1, getstartingpos:1, getstartingangle:1},
   // The statements whose first argument is an axis (X, Y or Z), a word even where a local has that name (the compiler's).
   AXIS:{setpos:1, setangle:1, move:1, moveworld:1, rotate:1, rotateworld:1},
@@ -874,6 +875,11 @@ const WgScripts={
       case 'getplayercontrolsdisabled': return this.controlsOff? 1 : 0;
       // The player's bounty (SetPCCrimeLevel, ModPCCrimeLevel, PayFine, the Scripts panel): what the guards' confront reads.
       case 'getpccrimelevel': return this.bounty();
+      // The player's factions (`faction` below). Expelled or not, GetPCRank is the rank; -1 when never joined.
+      case 'getpcrank': { const f=this.factionOf(a[0], t), P=this.playerFactions(); return f && P.factions.has(f)? P.factions.get(f)|0 : -1; }
+      case 'pcexpelled': { const f=this.factionOf(a[0], t); return f && this.playerFactions().facOut.has(f)? 1 : 0; }
+      case 'getpcfacrep': { const f=this.factionOf(a[0], t); return f? this.playerFactions().facRep.get(f)|0 : 0; }
+      case 'samefaction': { const f=this.factionOf(null, t); return f && this.playerFactions().factions.has(f)? 1 : 0; }
       case 'getattacked': { const A=this.actorOf(t); return A && A.attacked? 1 : 0; }
       case 'gettarget': { const A=this.actorOf(t), o=this.target(String(a[0]).toLowerCase(), ctx); return A && A.combat && o && (A.combat.player? o.player : A.combat.key===o.key)? 1 : 0; }
       case 'getcurrentaipackage': { const A=this.actorOf(t); return A && A.ai && !A.ai.done? this.AI[A.ai.kind] : -1; }
@@ -1214,6 +1220,8 @@ const WgScripts={
       }
       // The level is the base record's (r43_script.md 3), so every reference of that NPC; the player's too.
       case 'setlevel': { const A=this.actorOnly(t); if(!A || A.tag!=='NPC_') return; if(A.key==='player') this.state.pcLevel=this.num(a[0])|0; else this._levelSet.set(A.id, this.num(a[0])|0); did(s.raw); return; }
+      case 'pcjoinfaction': case 'pcraiserank': case 'pclowerrank': case 'pcexpell': case 'pcclearexpelled': did(this.faction(fn, this.factionOf(a[0], t))); return;
+      case 'setpcfacrep': case 'modpcfacrep': did(this.faction(fn, this.factionOf(a[1], t), this.num(a[0])|0)); return;
       // The player's bounty (r42_fight.md 1.2: the guards' confront reads it). PayFine takes the stolen goods.
       case 'setpccrimelevel': case 'modpccrimelevel': {
         const v=this.num(a[0])|0;
@@ -1550,6 +1558,45 @@ const WgScripts={
   },
   /** The player's bounty (the game's crime level; GetPCCrimeLevel): SetPCCrimeLevel, ModPCCrimeLevel, PayFine and the
    *  Scripts panel set it; Scripts → From a save reads the save's (`dialogue_state_from_save`'s `bounty`). */
+  /** The player's one faction record, which the menus, ownership, dialogue and Lua read too: `factions` (id to rank from 0),
+   *  `facOut` (expelled), `facRep` (reputation). */
+  playerFactions(){
+    const A=this.actorOf({player:true}, true)||this.state.pcFac||(this.state.pcFac={});
+    if(!(A.factions instanceof Map)) A.factions=new Map(Object.entries(A.factions||{}));
+    if(!A.facOut) A.facOut=new Set();
+    if(!A.facRep) A.facRep=new Map();
+    return A;
+  },
+  /** The faction a command is about: the one named, else that of the speaker or of the actor the script is on ('' unknown). */
+  factionOf(name, t){
+    const n=String(name==null? '' : name).trim().toLowerCase(); if(n) return n;
+    const w=typeof WgTalk==='object' && WgTalk.open? WgTalk.who : null, sp=w && w.speaker;
+    if(sp && sp.faction && (!t || t.player || String(t.id||'').toLowerCase()===String(w.id||'').toLowerCase())) return String(sp.faction).toLowerCase();
+    const A=t && !t.player && this.actorOf(t); return A && A.faction? String(A.faction).toLowerCase() : '';
+  },
+  /** One faction command, by the game's own rules (PCJoinFaction 0x50fb20, PCRaiseRank 0x4ad360, PCLowerRank 0x4ad400,
+   *  PCExpell 0x4ad2e0); the answer is its Log line. */
+  faction(fn, f, n){
+    if(!f) return fn+': no faction is named and none is known here, so nothing changed';
+    const P=this.playerFactions(), F=P.factions, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, rec=M && M.rec('factions', f);
+    switch(fn){
+      case 'pcjoinfaction': if(!F.has(f)) F.set(f, 0); break;     // the rank and an expulsion stay
+      case 'pcraiserank': {                                        // an outsider only joins
+        if(!F.has(f)){ F.set(f, 0); break; }
+        const r=F.get(f)|0; if(r<9 && (!rec || !rec.ranks || rec.ranks[r+1])) F.set(f, r+1); break; }
+      case 'pclowerrank': if(F.has(f)) F.set(f, Math.max(0, (F.get(f)|0)-1)); break;
+      case 'pcexpell': {
+        P.facOut.add(f);
+        if(typeof WgPlay==='object' && WgPlay.on && WgPlay.say){
+          const g=M && M.D.gmst, m=g && g.sexpelledmessage; WgPlay.say((m? String(m).trimEnd() : 'Expelled:')+' '+((rec && rec.n)||f));
+        }
+        break; }
+      case 'pcclearexpelled': P.facOut.delete(f); break;
+      case 'setpcfacrep': P.facRep.set(f, n); break;
+      case 'modpcfacrep': P.facRep.set(f, (P.facRep.get(f)|0)+n); break;
+    }
+    return fn+' '+f+' ('+(F.has(f)? 'rank '+F.get(f) : 'not a member')+(P.facOut.has(f)? ', expelled' : '')+', reputation '+(P.facRep.get(f)|0)+')';
+  },
   bounty(){ return Math.max(0, +this.state.pcBounty||0); },
   /** A group's alert state (r39_settle.md 7: the actor's +0x224, `startCombatReason` in MWSE's IDA names: 0 it was
    *  attacked, 1 it struck first, 2 the crime/arrest state, 3 a marked victim; null none): written for every living

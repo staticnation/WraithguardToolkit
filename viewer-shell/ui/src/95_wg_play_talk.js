@@ -137,7 +137,8 @@ const WgTalk={
     // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
     const sc=(typeof App==='object' && App._scene)||{}, sky=typeof $==='function'? $('#p_weather') : null;
     if(!(sc.centre && sc.centre.kind==='int')) values.weather=sky? Math.max(0, sky.selectedIndex) : 0;
-    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:'', pcRank:null, factions:Object.fromEntries((P && P.factions) || []), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
+    // A `pcFaction` of '-' says that the player is known to be in no faction.
+    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:P && P.factions && P.factions.size? '' : '-', pcRank:null, factions:Object.fromEntries((P && P.factions) || []), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
       globals, journal:st? Object.fromEntries(st.journal) : {}, items, locals, game};
   },
   /** The cell the player is in, by name (the conditions' Cell and NotCell). */

@@ -141,4 +141,12 @@ module.exports = async (t) => {
 
   // A save's bounty (`dialogue_state_from_save`'s `bounty` table): read when there, null from an engine that sends none.
   t.ok(S.readSave({ save: [['N', 'Male', 'r', 'c', 3]], bounty: [[1250]] }).bounty === 1250 && S.readSave({ save: [] }).bounty === null, 'readSave: the bounty, or null with no table');
+
+  // The player's factions: raising an outsider only joins; the rank stops at 0; an expulsion leaves the rank.
+  learn('fac', ['short a', 'short b', 'short c', 'short d', 'short e', 'short f', 'short g', 'set a to ( GetPCRank "Mages Guild" )', 'PCRaiseRank "Mages Guild"',
+    'set b to ( GetPCRank "Mages Guild" )', 'PCRaiseRank "Mages Guild"', 'set c to ( GetPCRank "Mages Guild" )', 'PCExpell "Mages Guild"', 'ModPCFacRep 5 "Mages Guild"',
+    'ModPCFacRep -7 "Mages Guild"', 'set d to ( PCExpelled "Mages Guild" )', 'set e to ( GetPCRank "Mages Guild" )', 'set f to ( GetPCFacRep "Mages Guild" )',
+    'PCLowerRank "Mages Guild"', 'PCLowerRank "Mages Guild"', 'PCLowerRank "Mages Guild"', 'PCClearExpelled "Mages Guild"', 'set g to ( GetPCRank "Mages Guild" + PCExpelled "Mages Guild" )'].join('\n'));
+  const gf = run('fac'), got = 'abcdefg'.split('').map(n => L(gf, n)).join();
+  t.ok(got === '-1,0,1,1,1,-2,0', 'the faction commands: ' + got);
 };

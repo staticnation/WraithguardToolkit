@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Play mode: guild commands work** (`73_wg_scripts.js` `faction`, `factionOf`). `PCJoinFaction`, `PCRaiseRank`, `PCLowerRank`,
+  `PCExpell`, `PCClearExpelled`, `SetPCFacRep`, `ModPCFacRep`, `GetPCRank`, `PCExpelled`, `GetPCFacRep` and `SameFaction` run from
+  dialogue and scripts, by the game's own rules, on the one record that the stats window, ownership, dialogue and Lua mods
+  read. Without a faction's ID the speaker's is meant. Dialogue now knows a player who is in no guild. Tests: `scripts_r43`.
 - **Play mode: your character stands in the inventory** (`95_wg_play_menus.js` `figure`, `figureFrame`). The box beside the
   items shows the player's own body with its head, hair and what is worn, and changes when something is put on or taken
   off. Clicking the figure to take things off, and dragging items onto it, are not in yet.
