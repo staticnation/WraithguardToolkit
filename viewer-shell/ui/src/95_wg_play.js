@@ -962,6 +962,7 @@ const WgPlay={
   /** The game's field of view while Play holds the camera: 75 degrees across, the height's from the window's shape. */
   fov(on){
     const R=App.R; if(!R) return;
+    if(on && typeof WgPlayBody==='object') WgPlayBody.start();
     if(on && !this._fovFn){
       this._fovFn=()=>{ const cv=R.cv, w=(cv && (cv.width||cv.clientWidth))||0, h=(cv && (cv.height||cv.clientHeight))||0;
         const half=Math.tan(this.CAM.fov*Math.PI/360);

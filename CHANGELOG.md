@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Play mode: rough first-person arms** (`95_wg_play_body.js` `armPart`, `matrix`; `cs-ghidra/r62_first_person.md`). The body's own
+  arms and the weapon in hand at the camera, following three quarters of the look up or down. They can cut into walls.
 - **Play mode: your own body in the third person, a first version** (`95_wg_play_body.js`). The character stands where you stand
   with what it wears, turns with the look, walks, runs and sneaks, holds the drawn weapon and swings it. Not yet: first-person
   arms, casts, blocks, hits, jumps, death, and women's and beasts' own animations. An error turns it off and leaves Play be.

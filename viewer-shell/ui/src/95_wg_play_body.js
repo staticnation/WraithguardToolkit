@@ -1,7 +1,7 @@
-/* The player's own body in the world (a first version: third person only, plan in PLAY_PLAN.md). The engine puts it together
+/* The player's own body in the world (a first version: third person, and rough first-person arms). The engine puts it together
    from race, looks and what is worn (`WgMenus.figurePath`); it stands where the player stands, turns with the look, and plays
    its groups from the shared animation pool as an NPC does. It is no scene reference: nothing picks it or walks into it.
-   Not here yet: first-person arms, casts, blocks, hits, falls, death, the draw itself, a jump's group, the female and beast animations. */
+   Not here yet: the first-person body's own meshes, animations and draw pass, casts, blocks, hits, falls, death, the draw itself, a jump's group, the female and beast animations. */
 'use strict';
 const WgPlayBody={
   on:true,
@@ -11,15 +11,16 @@ const WgPlayBody={
   /** Whether the body is to be seen now. */
   wanted(){
     const R=typeof App==='object' && App.R;
-    return !!(this.on && typeof WgPlay==='object' && WgPlay.on && R && R.swapLive && R.moveInstance && R.thirdDist>0 && App._scene);
+    return !!(this.on && typeof WgPlay==='object' && WgPlay.on && R && R.swapLive && R.moveInstance && App._scene);
   },
   /** Starts following the player; it ends by itself outside Play and in the first person. */
   start(){
     if(this._raf || typeof requestAnimationFrame!=='function') return;
     const go=()=>{
       this._raf=0;
-      if(!this.wanted()){ this.drop(); return; }
-      try{ this.frame(); }
+      const play=typeof WgPlay==='object' && WgPlay.on; this._idle=play? 0 : (this._idle|0)+1;
+      if(!this.on || this._idle>600){ this._idle=0; this.drop(); return; }      // Play was left
+      try{ if(this.wanted()) this.frame(); else if(this._b) this.drop(); }
       catch(e){ this.on=false; this.drop(); this.log(e); return; }
       this._raf=requestAnimationFrame(go);
     };
@@ -41,33 +42,58 @@ const WgPlayBody={
     if(sneaking) return 'SneakForward';
     return (running? 'Run' : 'Walk')+(Math.abs(f)>=Math.abs(r)? (f>=0? 'Forward' : 'Back') : r>0? 'Right' : 'Left');
   },
-  async load(path){
-    if(this._ask===path || this._bad===path) return;
-    this._ask=path;
+  /** Whether a part belongs to the arms or to what they hold: the first person shows only those (rough: the third person's
+   *  own arms; the game has a first-person body of its own, cs-ghidra/r62_first_person.md). Pure. */
+  armPart(p){
+    const arm=n=>/forearm|hand|finger|upperarm|weapon bone|shield bone/i.test(String(n||''));
+    if(p.skin && p.skin.bones && p.skin.bones.length){
+      const own=p.skin.bones.map(b=>b.name || ((b.chain||[]).slice(-1)[0]||{}).name || '');
+      return own.filter(n=>arm(n) || /clavicle/i.test(n)).length>=own.length*0.75 && own.some(arm);
+    }
+    return !!(p.anim && p.anim.nodes && p.anim.nodes.some(x=>arm(x.name)));
+  },
+  first(){ return !(App.R && App.R.thirdDist>0); },
+  async load(path, first){
+    const ask=path+(first? '#1' : '');
+    if(this._ask===ask || this._bad===ask) return;
+    this._ask=ask;
     const R=App.R, scene=App._scene;
     let info=null, lib=null;
     try{ [[info], lib]=await Promise.all([loadMeshes([path]), WgAnimPool.load(path)]); }catch(_){}
-    if(this._ask!==path) return;
+    if(this._ask!==ask) return;
     this._ask='';
-    if(!info || info.err || !info.parts || !info.parts.length){ this._bad=path; return; }
+    if(!info || info.err || !info.parts || !info.parts.length){ this._bad=ask; return; }
     if(!this.wanted() || App.R!==R || App._scene!==scene) return;
-    const b={R, scene, path, base:path, model:path, arr:new Float32Array(12), i:0, runs:null, batches:[], pool:lib? {lib} : null, spec:null, legs:'', at:null};
+    const parts=first? info.parts.filter(p=>this.armPart(p)) : info.parts; if(!parts.length){ this._bad=ask; return; }
+    const b={R, scene, path, first, base:path, model:path, arr:new Float32Array(12), i:0, runs:null, batches:[], pool:lib? {lib} : null, spec:null, legs:'', at:null};
     b.arr.set(this.matrix());
-    const add=liveBatches(b, info.parts.map(p=>WgAnimPool.ownPart(p, true))), was=this._b;
+    const add=liveBatches(b, parts.map(p=>WgAnimPool.ownPart(p, true))), was=this._b;
     R.swapLive(was && was.R===R && was.scene===scene? was.batches : [], add);
     b.batches=add; this._b=b;
   },
   matrix(){
     const S=WgScripts, p=S.posOf({player:true}), o=(App._scene && App._scene.origin)||[0, 0];
     // `posOf` is the walk body's foot under an eye of 116; the third person's pivot has this race's height.
-    return refMatrix([p[0]-o[0], p[1]-o[1], p[2]], S.rotOf({player:true}), 1);
+    const rot=S.rotOf({player:true}), m=refMatrix([p[0]-o[0], p[1]-o[1], p[2]], rot, 1);
+    if(!this.first() || !App.R.cameraLook) return m;
+    // Round the eye with the look: three quarters of its pitch, all of it in a swing (r62 1).
+    const A=this.player(), st=(A && A._cb)||{}, l=App.R.cameraLook(), t=Math.asin(Math.max(-1, Math.min(1, l[2])))*(st.swing? 1 : 0.75);
+    const x=Math.cos(rot[2]), y=-Math.sin(rot[2]), c=Math.cos(t), s=Math.sin(t), k=1-c;
+    const q=[[c+x*x*k, x*y*k, y*s], [x*y*k, c+y*y*k, -x*s], [-y*s, x*s, c]], e=[p[0]-o[0], p[1]-o[1], p[2]+116], out=new Array(12);
+    for(let i=0; i<3; i++) for(let j=0; j<4; j++){
+      let v=0; for(let n=0; n<3; n++) v+=q[i][n]*(m[n*4+j]-(j===3? e[n] : 0));
+      out[i*4+j]=v+(j===3? e[i] : 0);
+    }
+    return out;
   },
   frame(){
     const A=this.player(), M=typeof WgMenus==='object'? WgMenus : null; if(!A || !M || !M.D) return;
     const st=A._cb||{}, path=M.figurePath(A, !!st.drawn); if(!path) return;
     let b=this._b;
     if(b && (b.R!==App.R || b.scene!==App._scene)){ this._b=b=null; }     // a scene built again has let its batches go
-    if(!b || b.path!==path) this.load(path);
+    const first=this.first();
+    if(!b || b.path!==path || b.first!==first) this.load(path, first);
+    if(b && b.first!==first){ this._b=null; b.R.swapLive(b.batches, []); return; }
     if(!b) return;
     const m=new Float32Array(this.matrix()), R=b.R, now=performance.now();
     let moved=false; for(let i=0; i<12; i++) if(Math.abs(m[i]-b.arr[i])>1e-4){ moved=true; break; }
