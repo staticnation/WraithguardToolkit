@@ -45,7 +45,7 @@ const WgCombat={
       fCombatCriticalStrikeMult:4},
   HEIGHT:128,           // an actor's height (the Preview has none per actor: the launch point and the aim take it)
   BODY:30,              // half an actor's width, as the reach test takes it off each body (the Preview has no size per actor)
-  POTION_GAP:6,         // the Code Patch's fix 24: the gap between two potions (unit not read; seconds here)
+  POTION_GAP:6,         // the Code Patch's fix 24: the gap between two potions, in seconds simulated
   KNOCKED:1.5,          // seconds down for an actor whose KnockDown group is not in the pool (the game's is that clip's length)
   rng:Math.random,
   g(k){ const a=typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai; const v=a && a[k]; return v!=null && isFinite(+v)? +v : this.GS[k]; },
@@ -429,8 +429,14 @@ const WgCombat={
   },
   /** Used items gain fMagicItemRechargePerSecond a second up to their best (0x4107f0). */
   recharge(S, A, secs){
-    const m=A && A._charge; if(!m || !m.size || !(secs>0)) return;
+    const m=(A && A._charge)||new Map(), spare=A && A._spare; if(!(m.size || (spare && spare.size)) || !(secs>0)) return;
     const per=this.g('fMagicItemRechargePerSecond')*secs;
+    // The copies not in use too (95_wg_play_menus.js `WgCopies`).
+    for(const [id, l] of spare||[]) for(let i=l.length-1; i>=0; i--){
+      const x=l[i].q!=null && this.enchOf(S, id); if(!x) continue;
+      l[i].q+=per; if(l[i].q<x.sp.charge) continue;
+      delete l[i].q; if(l[i].c==null && l[i].u==null) l.splice(i, 1);
+    }
     for(const [id, v] of m){
       const x=this.enchOf(S, id); if(!x) continue;
       if(v+per>=x.sp.charge) m.delete(id); else m.set(id, v+per);
@@ -773,10 +779,11 @@ const WgCombat={
   potionPick(S, A, fa, mode){
     const list=this.potions(S, A); if(!list.length) return null;
     // The Code Patch's fix 24 (cs-ghidra/r40_mcp_b.md, caves 0x736d60, 0x736d88, 0x736da0): a gap of 6 between two
-    // potions (its clock's unit is not read: the Preview takes seconds), and Fortify or Restore Magicka (81, 76) under
+    // potions, and Fortify or Restore Magicka (81, 76) under
     // half magicka after the health kinds.
     const mcp24=typeof WgCodePatch==='object' && WgCodePatch.on(24);
-    if(mcp24 && A._drankAt!=null && this.clock()-A._drankAt<this.POTION_GAP) return null;
+    // Both times rounded to the second, so a gap is more than 5 and up to 6 (0x736d60; cs-ghidra/r58_open.md 1).
+    if(mcp24 && A._drankAt!=null && Math.round(this.clock())-Math.round(A._drankAt)<this.POTION_GAP) return null;
     const best={k:null, v:0}, find=(effects, mag)=>this.potionWith(S, A, list, effects, mag, best);
     for(const e of this.BOUND) find([e]);
     if(this.ratio(A, 0)<0.5) for(const e of [86, 80, 75]) find([e]);

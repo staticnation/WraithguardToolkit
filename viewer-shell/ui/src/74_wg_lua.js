@@ -440,7 +440,7 @@ const WgLua={
     inv(e){
       const A=WgScripts.actorOf(this.thing(e.key)); if(!A) return;
       const k=String(e.id).toLowerCase(), now=Math.max(0, (A.items.get(k)||0)+e.n);
-      if(now) A.items.set(k, now); else A.items.delete(k);
+      if(now) A.items.set(k, now); else{ A.items.delete(k); if(typeof WgCopies==='object') WgCopies.clear(A, k); }
       this.say('', 'do', (e.n>0? 'gave ' : 'took ')+Math.abs(e.n)+' '+k+(e.n>0? ' to ' : ' from ')+A.id); WgScripts.drawState();
     },
     ai(e){

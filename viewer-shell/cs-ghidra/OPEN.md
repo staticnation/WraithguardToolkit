@@ -26,7 +26,7 @@ the text tables, Soultrap and Sun Damage. Rows below keep their questions; this 
 | r10 4; TODO "Scripts in the scene" | Critical strike on an unaware target, difficulty scaling, paralyzed target's fist damage | H | r39_settle 7, r52_misc 1 (H, R53; app TODO) | 92_wg_combat.js header, blow damage | M |
 | r40 0 (TODO Arena) | Bound armor's rating: what a bound piece adds | H | r52_misc 2 (H, R53) | 92_wg_combat.js `boundPick`, armor rating | M |
 | TODO Code Patch switches; r39_spells 5 | How often a voice line is picked (0x528f80; fix 119) | H | r52_dialogue 4 (H); Hello gates: r58_open 9 (H) | 77_wg_ai.js Hello voice | M |
-| TODO Code Patch switches | Fix 24: the unit of the potion gap clock | H | r58_open 1 (H: seconds simulated, rounded; app TODO) | 92_wg_combat.js `POTION_GAP` | M |
+| TODO Code Patch switches | Fix 24: the unit of the potion gap clock | H | r58_open 1 (H: seconds simulated, rounded; app matches) | 92_wg_combat.js `POTION_GAP` | M |
 | r42_fight 1.4 rule 4; 1.1 | The player float in rule 4; the +0xac scan offset | H | r58_open 17 (H) | 77_wg_ai.js look | L |
 | r47_review "Still needing research" | Arrest start sets actor flag bit 20?; group alert values 0..3 mapped to start-combat reasons | H | r58_open 17 (H) | 77_wg_ai.js arrest | L |
 | r47_review; r48_crimes | Actor flag bit 27 (unaware) and +0xC0 persisted AI state writers | H | r39_down 3 (bit 27 writers, M-H); r58_open 15, 17 (H) | 77_wg_ai.js | L |

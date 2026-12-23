@@ -264,7 +264,7 @@ const WgPlaySvc={
           for(let i=0; i<count; i++){ if(i===0 || x.each) got=this.leveled(id, level); if(got) stock.set(got, (stock.get(got)||0)+1); }
         }else stock.set(id, (stock.get(id)||0)+count);
       }
-      m={id:w.id, gold:+n.gold||0, base:+n.gold||0, stamp:0, stock};
+      m={id:w.id, gold:+n.gold||0, base:+n.gold||0, stamp:0, stock, items:stock};   // `items`: the holder of its copies (95_wg_play_menus.js `WgCopies`)
       this.merchants.set(key, m);
     }
     A.items=m.stock;
@@ -309,17 +309,40 @@ const WgPlaySvc={
     for(const s of this.sources||[]){ if(s.C) for(const [id, n] of s.C.items) add(id, n); else add(s.id, s.n); }
     return out;
   },
+  /** The rows of `id` on the merchant's pane that are not as new: {H, n, d}, its own first, then its containers'. */
+  usedOn(id){
+    const out=[]; if(typeof WgCopies!=='object') return out;
+    for(const H of [this.merchant(), ...(this.sources||[]).filter(s=>s.C).map(s=>s.C)]) if(H.items.has(id)) for(const x of WgCopies.list(H, id, true)) if(x.d) out.push({H, n:x.n, d:x.d});
+    return out;
+  },
+  /** The player's or the merchant's rows of `id`, {key, n, d, worn}: on the merchant's side the number is `usedOn`'s. */
+  rowsOf(side, id, n){
+    if(typeof WgCopies!=='object') return [{key:id, n, d:null, worn:side==='sell' && !!((WgTalk.player()||{}).equipped||new Set()).has(id)}];
+    if(side==='sell') return WgCopies.list(WgTalk.player(), id);
+    const used=this.usedOn(id), fresh=n-used.reduce((a, x)=>a+x.n, 0);
+    return used.map((x, i)=>({key:WgCopies.key(id, i), n:x.n, d:x.d, worn:false})).concat(fresh>0? [{key:id, n:fresh, d:null, worn:false}] : []);
+  },
+  part(key){ return typeof WgCopies==='object'? WgCopies.split(key) : [key, '']; },
+  dataOf(side, key){
+    if(typeof WgCopies!=='object') return null;
+    const [id, at]=this.part(key);
+    if(side==='sell') return WgCopies.dataAt(WgTalk.player()||{}, id, at);
+    const x=typeof at==='number' && this.usedOn(id)[at]; return x? x.d : null;
+  },
   /** Takes `n` of `id` off the pane: the merchant's own first, then its containers', then what lies about. A container's
    *  restocking entry (a negative count) stays. */
   unstock(id, n){
     const stock=this.merchant().stock, S=typeof WgScripts==='object'? WgScripts : null;
-    const cut=(map, have)=>{ const t=Math.min(n, have); n-=t; if(have>t) map.set(id, have-t); else map.delete(id); };
-    if(stock.get(id)>0) cut(stock, stock.get(id));
+    // As new ones: what is worn is bought by its own row (`makeOffer`).
+    const K=typeof WgCopies==='object'? WgCopies : null, m=this.merchant();
+    const cut=(H, have)=>{ if(K){ n-=K.take(H, id, n, H.items.get(id)>0 && K.state(H, id, true).act || (H._spare && H._spare.has(id))? 'f' : '', true).n; return; }
+      const t=Math.min(n, have); n-=t; if(have>t) H.items.set(id, have-t); else H.items.delete(id); };
+    if(stock.get(id)>0) cut(m, stock.get(id));
     for(const s of this.sources||[]){
       if(!(n>0)) break;
       if(s.C){
         const have=s.C.items.get(id)||0;
-        if(have>0) cut(s.C.items, have); else n-=Math.min(n, -have);
+        if(have>0) cut(s.C, have); else n-=Math.min(n, -have);
       }else if(s.id===id && s.n>0){
         const t=Math.min(n, s.n); n-=t; s.n-=t;
         if(!s.n && S){ S.disabled.add(s.key); if(S.deleted) S.deleted.add(s.key); S._dirtyScene=true; }
@@ -328,24 +351,21 @@ const WgPlaySvc={
   },
   /** Picks, probes and repair tools: worn by their uses. */
   isTool(x){ return !!x && (x.tag==='LOCK' || x.tag==='PROB' || x.tag==='REPA'); },
-  /** One item's worth on a tile (0x5a46e0): the player's worn weapon or armor by its condition over its best, a worn tool
-   *  by the uses left. Play keeps no light time left and fills no soul gem, so lights and gems are at their value. */
-  worth(side, id){
-    const x=this.info(id)||{}, value=x.value||0;
-    if(side!=='sell') return value;
-    if(this.isTool(x)){
-      const uses=(WgTalk.player()||{})._tools, max=+x.uses||+x.health||1;
-      return uses && uses.has(id)? Math.trunc(Math.min(max, uses.get(id))/max*value) : value;
-    }
-    if(!(x.health>0) || (x.tag!=='WEAP' && x.tag!=='ARMO') || typeof WgMenus!=='object') return value;
-    return Math.trunc(value*Math.min(x.health, WgMenus.condition(WgTalk.player(), id, x.health))/x.health);
+  /** One item's worth on a tile (0x5a46e0): a weapon or armor by that copy's condition over its best, a tool by
+   *  its uses left, on either side. Play keeps no light time left and fills no soul gem, so lights and gems are at their value. */
+  worth(side, key){ return this.worthWith(this.part(key)[0], this.dataOf(side, key)); },
+  worthWith(id, d){
+    const x=this.info(id)||{}, value=x.value||0, share=(v, max)=>Math.trunc(value*Math.min(max, v)/max);
+    if(!d) return value;
+    if(this.isTool(x)) return d.u!=null? share(d.u, +x.uses||+x.health||1) : value;
+    return d.c!=null && x.health>0 && (x.tag==='WEAP' || x.tag==='ARMO')? share(d.c, x.health) : value;
   },
-  /** A stack of `n`. Only one tool of a stack is worn: it goes last, with the whole stack. */
-  stackWorth(side, id, n){
-    const x=this.info(id);
-    if(side!=='sell' || !this.isTool(x)) return n*this.worth(side, id);
-    const value=x.value||0, have=(WgTalk.player().items.get(id))||0;
-    return n>=have? (n-1)*value+this.worth(side, id) : n*value;
+  /** `n` of a row; of an id alone, those as new go first and the one in use last. */
+  stackWorth(side, key, n){
+    const [id, at]=this.part(key);
+    if(side!=='sell' || at!=='' || typeof WgCopies!=='object') return n*this.worth(side, key);
+    const s=WgCopies.state(WgTalk.player(), id), used=s.sp.slice().reverse().concat(s.act? [s.d] : []), k=Math.min(n, s.fresh);
+    return k*this.worthWith(id, null)+used.slice(0, n-k).reduce((a, d)=>a+this.worthWith(id, d), 0);
   },
   /** The net gold the price formula gives for what is on the table (positive: the player is paid). A stack is priced as one. */
   total(){
@@ -355,13 +375,14 @@ const WgPlaySvc={
     return net;
   },
   /** Moves `n` of an item onto (or, negative, off) the table: side 'buy' (the merchant's) or 'sell' (the player's). */
-  pick(side, id, n){
-    const have=side==='buy'? this.shelf() : (WgTalk.player()||{}).items;
+  pick(side, key, n){
+    const [id, at]=this.part(key), all=((side==='buy'? this.shelf() : (WgTalk.player()||{}).items)||new Map()).get(id)||0;
+    const have=at==='' && side==='sell'? all : (this.rowsOf(side, id, all).find(x=>x.key===key)||{n:0}).n;
     if(side==='sell' && n>0 && !this.canTrade(id, this.info(id), this.data.speaker.serviceFlags||[])){
       this.note=this.word('sBarterDialog4', 'I don\'t trade in that sort of thing.'); this.draw(); return false;
     }
-    const d=this.deal[side], now=Math.max(0, Math.min((have && have.get(id))||0, (d.get(id)||0)+n));
-    if(now) d.set(id, now); else d.delete(id);
+    const d=this.deal[side], now=Math.max(0, Math.min(have, (d.get(key)||0)+n));
+    if(now) d.set(key, now); else d.delete(key);
     this.offer=null; this.note='';
     this.draw();
     return true;
@@ -379,11 +400,10 @@ const WgPlaySvc={
   offeredStolen(P){
     const F=typeof WgPlayFight==='object'? WgPlayFight : null, T=WgTalk, w=T.who; if(!F || !F.stolenFrom || !w || this.isCreature()) return false;
     const marks=['n:'+String(w.id||'').toLowerCase()]; const fac=(w.speaker && w.speaker.faction)||(this.data && this.data.speaker && this.data.speaker.faction); if(fac) marks.push('f:'+String(fac).toLowerCase());
-    for(const [id, n] of this.deal.sell){
-      const mark=F.stolenFrom(P, id, marks); if(!mark) continue;
-      const m=this.merchant(), left=(P.items.get(id)||0)-n, r=F.itemRec(id), S=WgScripts;
-      if(left>0) P.items.set(id, left); else{ P.items.delete(id); if(P.equipped) P.equipped.delete(id); P._gearSig=null; }
-      m.stock.set(id, (m.stock.get(id)||0)+n);
+    for(const [key, n] of this.deal.sell){
+      const [id, at]=this.part(key), mark=F.stolenFrom(P, id, marks); if(!mark) continue;
+      const m=this.merchant(), r=F.itemRec(id), S=WgScripts, got=WgCopies.take(P, id, n, at);
+      WgCopies.give(m, id, got.n, got.ds); P._gearSig=null;
       P._offered={mark, id:w.id, key:w.key};
       this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
       if(F.everyone) F.everyone(S);
@@ -413,15 +433,13 @@ const WgPlaySvc={
       this.shiftDisposition(Math.max(0, Math.min(100, d+by))-d, 0);
     }
     if(!ok){ this.note=this.word('sBarterFailure', 'The offer is refused.'); this.draw(); if(T.open) T.draw(); return false; }
-    const mine=P.items||(P.items=new Map());
-    const move=(from, to, id, n)=>{ const left=(from.get(id)||0)-n; if(left>0) from.set(id, left); else from.delete(id); to.set(id, (to.get(id)||0)+n); };
-    for(const [id, n] of this.deal.buy){ this.unstock(id, n); mine.set(id, (mine.get(id)||0)+n); }
-    for(const [id, n] of this.deal.sell){
-      move(mine, m.stock, id, n);
-      if(mine.has(id)) continue;
-      if(P.equipped) P.equipped.delete(id);
-      if(P._tools) P._tools.delete(id);
-    }
+    if(!P.items) P.items=new Map();
+    // Each row by what it is, first: the numbers of the rows move as copies go. What is sold leaves before what is bought comes in.
+    const rows=(side, D)=>[...D].map(([key, n])=>{ const [id, at]=this.part(key); return {id, n, at, d:typeof at==='number'? this.dataOf(side, key) : null, H:side==='buy' && typeof at==='number'? this.usedOn(id)[at].H : null}; });
+    const buy=rows('buy', this.deal.buy), sell=rows('sell', this.deal.sell), had=[];
+    for(const x of buy){ if(x.H) had.push([x.id, x.n, WgCopies.take(x.H, x.id, x.n, x.d, true).ds]); else{ this.unstock(x.id, x.n); had.push([x.id, x.n, null]); } }
+    for(const x of sell){ const got=WgCopies.take(P, x.id, x.n, x.d||x.at); WgCopies.give(m, x.id, got.n, got.ds); }
+    for(const [id, n, ds] of had) WgCopies.give(P, id, n, ds);
     this.addGold(offer);
     m.gold-=offer; m.stamp=this.hours();
     this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
@@ -435,14 +453,14 @@ const WgPlaySvc={
     ['magic','MenuBarter_MagicFilter','sMagicTab','Magic'], ['misc','MenuBarter_MiscFilter','sMiscTab','Misc']],
   filter:'all',
   /** A tile of the trade: `table` one that has changed sides, marked as the game marks it; a click sends one back. */
-  barterTile(side, id, n, table, open){
-    const x=this.info(id)||{}, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, P=WgTalk.player()||{};
-    const attrs=Object.assign({'data-bs':side}, table? {'data-bb':id} : {'data-bi':id});
-    const it={id, count:n, name:x.name||id, r:M? M.item(id) : {}, equipped:!table && side==='sell' && !!(P.equipped && P.equipped.has(id))};
-    const el=M? M.tile('MenuBarter_Thing', it, attrs, P, ()=>['Price: '+this.price(this.stackWorth(side, id, n), side==='buy'), 'Click moves one, Shift+click all'])
+  barterTile(side, key, n, table, open, row){
+    const id=this.part(key)[0], x=this.info(id)||{}, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, P=WgTalk.player()||{};
+    const attrs=Object.assign({'data-bs':side}, table? {'data-bb':key} : {'data-bi':key});
+    const it={id, count:n, name:x.name||id, r:M? M.item(id) : {}, key, d:row? row.d : this.dataOf(side, key), equipped:!table && !!(row && row.worn)};
+    const el=M? M.tile('MenuBarter_Thing', it, attrs, P, ()=>['Price: '+this.price(this.stackWorth(side, key, n), side==='buy'), 'Click moves one, Shift+click all'])
       : wgEl('div', Object.assign({class:'wg-cell'}, attrs), it.name+(n>1? ' ('+n+')' : ''));
     if(table) el.classList.add('deal'); else if(!open) el.classList.add('off');
-    el.onclick=e=>{ if(M) M.hideTip(); this.pick(side, id, (table? -1 : 1)*(e && e.shiftKey? 1e9 : 1)); };
+    el.onclick=e=>{ if(M) M.hideTip(); this.pick(side, key, (table? -1 : 1)*(e && e.shiftKey? 1e9 : 1)); };
     return el;
   },
   /** The two windows: the player's goods at the left, the merchant's at the right with what the trade comes to. What is
@@ -452,7 +470,7 @@ const WgPlaySvc={
     const M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, name=id=>(this.info(id)||{}).name||id;
     const cells=(side, stock, other, shows)=>{
       const out=[];
-      for(const [id, n] of stock){ const left=n-(this.deal[side].get(id)||0); if(left>0 && shows(id)) out.push([id, this.barterTile(side, id, left, false, this.canTrade(id, this.info(id), flags))]); }
+      for(const [id, n] of stock) if(shows(id)) for(const x of this.rowsOf(side, id, Math.abs(n))){ const left=x.n-(this.deal[side].get(x.key)||0); if(left>0) out.push([id, this.barterTile(side, x.key, left, false, this.canTrade(id, this.info(id), flags), x)]); }
       out.sort((a, b)=>name(a[0]).localeCompare(name(b[0])));
       return [...this.deal[other]].map(([id, n])=>this.barterTile(other, id, n, true)).concat(out.map(x=>x[1]));
     };
@@ -667,14 +685,16 @@ const WgPlaySvc={
   /* ---- repair (r52_services.md 8) -------------------------------------------------------------- */
 
   /** An item's condition now and at best. */
-  condOf(id){
-    const x=this.info(id)||{}, max=+x.health||0;
+  condOf(key){
+    const [id, at]=this.part(key), x=this.info(id)||{}, max=+x.health||0;
+    if(max && at!==''){ const d=this.dataOf('sell', key); return {now:d && d.c!=null? Math.min(max, d.c) : max, max}; }
     if(!max || typeof WgMenus!=='object') return {now:max, max};
     return {now:Math.min(max, WgMenus.condition(WgTalk.player(), id, max)), max};
   },
   /** Sets it where Play keeps it: put away, and on the piece or weapon the fight has in use. */
-  setCondition(id, v){
-    const P=WgTalk.player(), f=P.fight||{};
+  setCondition(key, v){
+    const P=WgTalk.player(), f=P.fight||{}, [id, at]=this.part(key);
+    if(typeof at==='number'){ WgCopies.setAt(P, id, at, Object.assign({}, WgCopies.dataAt(P, id, at), {c:v})); return; }
     (P._cond||(P._cond=new Map())).set(id, v);
     for(const p of f.armor||[]) if(p.id===id) p.cond=v;
     if(f.gear && f.gear.weapon===id) f.gear.cond=v;
@@ -682,7 +702,8 @@ const WgPlaySvc={
   },
   /** Sets the item script's `OnPCRepair`, as both repairs do (the NPC's 0x6155c0; a tool's 0x60e260, after every attempt,
    *  failed ones too). Play runs no scripts of carried items, so one that has this local starts running here. */
-  async markRepaired(id){
+  async markRepaired(of){
+    const id=this.part(of)[0];
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !S.inst) return;
     const key='inv:'+id;
     let it=S.inst.get(key);
@@ -705,14 +726,19 @@ const WgPlaySvc={
     }
     const v=it.locals && it.locals.get('onpcrepair'); if(v) v.v=1;
   },
-  /** The player's worn-down weapons and armor. */
+  /** The player's worn-down weapons and armor, a key for each different copy (`WgCopies`): the one in use by its id alone. */
   damaged(){
-    const mine=(WgTalk.player()||{}).items||new Map();
-    return [...mine.keys()].filter(id=>{ const x=this.info(id); if(!x || (x.tag!=='WEAP' && x.tag!=='ARMO')) return false; const c=this.condOf(id); return c.now<c.max; });
+    const P=WgTalk.player()||{}, out=[];
+    for(const id of (P.items||new Map()).keys()){
+      const x=this.info(id); if(!x || (x.tag!=='WEAP' && x.tag!=='ARMO')) continue;
+      const keys=typeof WgCopies==='object'? WgCopies.list(P, id).filter(r=>r.at!=='f').map(r=>r.at==='w'? id : r.key) : [id];
+      for(const k of keys){ const c=this.condOf(k); if(c.now<c.max) out.push(k); }
+    }
+    return out;
   },
   /** The NPC's price for a full repair (`ui_onRepairService` 0x6155c0): whole steps of condition times fRepairMult. */
   repairPrice(id){
-    const x=this.info(id)||{}, c=this.condOf(id), step=Math.max(1, Math.trunc(c.max/(+x.value||1)));
+    const x=this.info(this.part(id)[0])||{}, c=this.condOf(id), step=Math.max(1, Math.trunc(c.max/(+x.value||1)));
     return this.price(Math.trunc(this.gm('fRepairMult')*Math.trunc((c.max-c.now)/step)), true);
   },
   repairBy(id){
@@ -731,6 +757,7 @@ const WgPlaySvc={
     if(this.open || this._busy) return false;
     this._busy=true;
     try{
+      { const [id, at]=this.part(tool); if(at!=='') WgCopies.wear(WgTalk.player(), id, at); tool=id; }   // the copy used is the active one
       this.who=null; this.data=await this.load(null);
       if(!this.info(tool)) return false;
       this.kind=this.KINDS.Repair; this.title='Repair'; this.toolId=tool; this.note=''; this.open=true;
@@ -768,7 +795,7 @@ const WgPlaySvc={
   prepareRepair(){ this.toolId=null; this.note=''; },
   drawRepair(body){
     const tool=this.toolId, gold=this.gold(), P=WgTalk.player()||{}, M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null;
-    const icon=id=>M? M.icon(M.item(id).icon, (this.info(id)||{}).name||id) : null;
+    const icon=key=>{ const id=this.part(key)[0]; return M? M.icon(M.item(id).icon, (this.info(id)||{}).name||id) : null; };
     if(tool){
       // The tool's picture, uses and quality in a row; under them each piece's picture with its condition's bar.
       const x=this.info(tool)||{}, left=P._tools && P._tools.has(tool)? P._tools.get(tool) : (+x.uses||+x.health||1);
@@ -776,7 +803,7 @@ const WgPlaySvc={
         wgEl('span', {'data-el':'MenuRepair_quality'}, this.word('sQuality', 'Quality')+' '+(+x.quality||0).toFixed(2))));
     }
     body.appendChild(wgEl('div', {class:'list gm-pane'}, this.damaged().map(id=>{
-      const c=this.condOf(id), name=this.info(id).name||id, at=Math.floor(c.now)+'/'+c.max;
+      const c=this.condOf(id), name=this.info(this.part(id)[0]).name||this.part(id)[0], at=Math.floor(c.now)+'/'+c.max;
       if(tool) return wgEl('a', {class:'row fix', 'data-fix':id, title:name}, icon(id)||name, WgLook.bar(c.now, c.max, 'health', at, {class:'wg-wbar', style:'width:200px'}));
       const price=this.repairPrice(id);
       return wgEl('a', {class:'row'+(price>gold? ' off' : ''), 'data-fix':id}, name+'  '+at+' - '+price+' '+this.word('sgp', 'gp'));

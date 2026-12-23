@@ -36,12 +36,10 @@ own made spells and enchantments; the "always use best attack" option.
 (`95_wg_play_fight.js` `draw`). It takes an NPC figure (`viewcore` `npc.rs`) built from the player's race, sex, head, hair and
 worn items, with the first-person arms and `xbase_anim.1st`; the inventory's picture can use the same figure.
 
-**One condition per copy (inventory):** Play keeps wear by object id (`A.items` id to count, `A._cond`, `A._tools`), so
-all copies of an item share it, and it does not travel to a merchant, a container or the ground. The game keeps item data
-on the copy. It would take: stacks that hold a list of per-copy data (condition, uses, light time, soul) beside the count,
-on every holder (player, actors, containers, placed references); one helper to move copies between holders, used by
-barter, containers, drop and pick up, scripts' `AddItem`/`RemoveItem`, and equip (which copy is worn); one inventory tile
-per distinct data, as the game; and save/reset of it. It touches `73_wg_scripts.js`, the fight, menus and services.
+**Condition per copy:** in (`95_wg_play_menus.js` `WgCopies`: condition, uses, charge). Left: which copy the game's
+RemoveItem and a sale of part of a stack take (not read in the exe; ours takes those as new first, the one in use last); a
+light's time left and a filled soul gem's soul; the magic window lists an enchanted item once, with the charge of the copy in
+use; a save's own conditions; the Lua mods see the copy in use only.
 
 **Menus (P4):** Menu Mode with the inventory, stats and magic windows is in (`95_wg_play_menus.js`). The readied spell is kept on the player (`A.readyMagic`, which casting takes). The look and layout are the game's (`95_wg_play_look.js`, `cs-ghidra/r58_menus.md`; tried on made-up records with the install's font and a few of its pictures, not yet in the app). Left: the map as the game draws it (a rendered local map, only explored cells, notes and markers; ours shows the cell tiles and, indoors, the placed things), level progress; pinning a window (the game's dock button); in the inventory: the character's picture, quantity prompt on drop, item condition after wear, using a potion or ingredient.
 **Rest and wait (P5):** in (`95_wg_play_rest.js`). Left: a run on the real install.

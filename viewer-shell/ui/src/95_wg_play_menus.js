@@ -13,6 +13,125 @@
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
+/** An item's copies. The game keeps condition, uses left and charge on the copy, not on the kind. A holder (the player, an
+ *  actor, a container, a merchant) has `items` (id to count); beside the count, `_cond`, `_tools` and `_charge` are those of
+ *  its active copy (the one worn or in use), which the fight, the magic and the Lua read, and `_spare` holds the others that
+ *  are not as new: id -> [{c: condition, u: uses, q: charge}]. The rest of the count is as new. Who a thing was stolen from
+ *  stays with the kind, as in the game (`A._stolen`, cs-ghidra/r61_stolen_goods.md 1).
+ *  A copy is named by a key: the id alone (its only row, or no copy in particular), or the id and which: `w` the active
+ *  one, `f` one as new, a number for `_spare`. */
+const WgCopies={
+  MAPS:[['_cond', 'c'], ['_tools', 'u'], ['_charge', 'q']],
+  key(id, at){ return at===''? id : id+'\u0001'+at; },
+  split(key){ const s=String(key), i=s.indexOf('\u0001'); if(i<0) return [s.toLowerCase(), '']; const at=s.slice(i+1); return [s.slice(0, i), /^\d+$/.test(at)? +at : at]; },
+  /** The data without what is as new; null when all is. */
+  norm(id, d){
+    if(!d) return null;
+    const r=WgMenus.item(id), en=r.ench && WgMenus.rec('ench', r.ench), out={};
+    if(d.c!=null && !(+r.health>0 && d.c>=+r.health)) out.c=Math.max(0, d.c);
+    if(d.u!=null && !(+r.health>0 && d.u>=+r.health)) out.u=d.u;
+    if(d.q!=null && !(en && +en.charge>0 && d.q>=+en.charge)) out.q=d.q;
+    return Object.keys(out).length? out : null;
+  },
+  same(a, b){ return !!a && !!b && a.c===b.c && a.u===b.u && a.q===b.q; },
+  /** The active copy's data: the fight's own reading first, where it has the piece in use. */
+  active(A, id){
+    const d={}, f=A.fight||{};
+    for(const [m, k] of this.MAPS) if(A[m] && A[m].has(id)) d[k]=A[m].get(id);
+    const p=(f.armor||[]).find(x=>x.id===id);
+    if(p && p.cond!=null) d.c=p.cond; else if(f.gear && f.gear.weapon===id && f.gear.cond!=null) d.c=f.gear.cond;
+    return this.norm(id, d);
+  },
+  setActive(A, id, d){
+    for(const [m, k] of this.MAPS){ const v=d? d[k] : null; if(v!=null) (A[m]||(A[m]=new Map())).set(id, v); else if(A[m]) A[m].delete(id); }
+    const f=A.fight||{}, c=d && d.c!=null? d.c : null;
+    for(const p of f.armor||[]) if(p.id===id) p.cond=c!=null? c : p.health!=null? p.health : null;
+    if(f.gear && f.gear.weapon===id) f.gear.cond=c;
+    A._gearSig=null;
+  },
+  /** Ammunition and thrown weapons are worn as the whole stack. */
+  whole(id){ const r=WgMenus.item(id); return r.t==='WEAP' && ((r.st|0)>=11); },
+  /** Where the copies of `id` stand: {n, worn, act: its own row, d, sp, fresh}. A script may have changed the count: as new
+   *  ones go first, then the others, the active last. `bare`: what is worn is no matter (a container, a body). */
+  state(A, id, bare){
+    const n=Math.abs(A.items.get(id)|0), worn=!bare && !!(A.equipped && A.equipped.has(id)), S=A._spare;
+    if(!n){ this.clear(A, id); return {n:0, worn:false, act:false, d:null, sp:[], fresh:0}; }
+    const sp=(S && S.get(id))||[];
+    if(this.whole(id)) return {n, worn, act:false, whole:true, d:null, sp:[], fresh:n};
+    let d=this.active(A, id);
+    // Nothing active and none as new: the first of the others is.
+    if(!d && !worn && sp.length && sp.length>=n){ d=sp.shift(); this.setActive(A, id, d); }
+    const act=worn || !!d, most=n-(act? 1 : 0);
+    if(sp.length>most) sp.length=most;
+    if(S && !sp.length) S.delete(id);
+    return {n, worn, act, d, sp, fresh:most-sp.length};
+  },
+  /** The rows a window shows: one for what is worn, one for each different state, one for those as new: {key, at, n, d, worn}. */
+  list(A, id, bare){
+    const s=this.state(A, id, bare), out=[];
+    if(!s.n) return out;
+    if(s.act) out.push({at:'w', n:1, d:s.d, worn:s.worn});
+    s.sp.forEach((d, i)=>{ const o=out.find(x=>x.at!=='w' && this.same(x.d, d)); if(o) o.n++; else out.push({at:i, n:1, d, worn:false}); });
+    if(s.fresh>0) out.push({at:'f', n:s.fresh, d:null, worn:!!s.whole && s.worn});
+    if(out.length===1) out[0].at='';
+    for(const x of out) x.key=this.key(id, x.at);
+    return out;
+  },
+  dataAt(A, id, at){ return typeof at==='number'? ((A._spare && A._spare.get(id))||[])[at]||null : at==='f'? null : this.active(A, id); },
+  /** That copy's data changed (a repair). */
+  setAt(A, id, at, d){
+    d=this.norm(id, d);
+    if(typeof at!=='number'){ this.setActive(A, id, d); return; }
+    const sp=(A._spare && A._spare.get(id))||[]; if(at>=sp.length) return;
+    if(d) sp[at]=d; else sp.splice(at, 1);
+  },
+  /** Takes up to `n` copies out: of the row `at`, or of those with the data `at`, or ('') as new ones first and the active
+   *  last. {n: how many, ds: the data of those not as new}, to `give` to another holder. */
+  take(A, id, n, at, bare){
+    const s=this.state(A, id, bare), ds=[], d0=typeof at==='number'? s.sp[at] : at && typeof at==='object'? at : null;
+    let want=Math.max(0, Math.min(s.n, n|0)), got=0, gone=false;
+    const fresh=()=>{ const k=Math.min(want, s.fresh); want-=k; got+=k; };
+    const spare=ok=>{ for(let i=s.sp.length-1; i>=0 && want>0; i--) if(ok(s.sp[i])){ ds.push(s.sp.splice(i, 1)[0]); want--; got++; } };
+    const active=()=>{ if(want>0 && s.act){ if(s.d) ds.push(s.d); gone=true; want--; got++; } };
+    if(at==='f') fresh();
+    else if(at==='w') active();
+    else if(d0){ spare(x=>this.same(x, d0)); if(want>0 && !s.worn && this.same(s.d, d0)) active(); }
+    else if(at==='' || at==null){ fresh(); spare(()=>true); active(); }
+    if(!got) return {n:0, ds};
+    const left=s.n-got;
+    if(left) A.items.set(id, left); else A.items.delete(id);
+    if(gone || !left){ if(!bare && A.equipped) A.equipped.delete(id); this.setActive(A, id, null); }
+    if(!left) this.clear(A, id); else this.state(A, id, bare);
+    return {n:got, ds};
+  },
+  give(A, id, n, ds){
+    if(!(n>0)) return;
+    A.items.set(id, Math.abs(A.items.get(id)|0)+n);
+    const list=(ds||[]).map(d=>this.norm(id, d)).filter(Boolean); if(!list.length) return;
+    const S=A._spare||(A._spare=new Map());
+    S.set(id, (S.get(id)||[]).concat(list));
+    A._gearSig=null;
+  },
+  /** That copy becomes the active one, the one before it kept. */
+  wear(A, id, at){
+    if(at!=='f' && typeof at!=='number') return;
+    const s=this.state(A, id), S=A._spare||(A._spare=new Map()), sp=s.sp;
+    let d=null;
+    if(at==='f'){ if(!(s.fresh>0)) return; } else{ d=sp[at]; if(!d) return; sp.splice(at, 1); }
+    if(s.d) sp.push(s.d);
+    if(sp.length) S.set(id, sp); else S.delete(id);
+    this.setActive(A, id, d);
+  },
+  /** None left: nothing remembered for the next one. */
+  clear(A, id){ if(A._spare) A._spare.delete(id); this.setActive(A, id, null); },
+  /** The holder as a tooltip reads it, with this copy as the active one. */
+  view(A, id, d){
+    const V=Object.create(A||null);
+    for(const [m, k] of this.MAPS) V[m]=new Map(d && d[k]!=null? [[id, d[k]]] : []);
+    V.fight=Object.assign({}, (A && A.fight)||{}, {armor:[], gear:null});
+    return V;
+  },
+};
 const WgMenus={
   D:null,               // play_data's tables, once read
   open:false,           // Menu Mode's windows are up
@@ -85,8 +204,9 @@ const WgMenus={
       const count=Math.abs(n|0); if(!count) continue;
       const r=this.item(id);
       if(!this.passes(r, filter||this.filter)) continue;
-      out.push({id:String(id).toLowerCase(), r, count, name:r.n||String(id), weight:+r.w||0, value:+r.v||0, equipped:!!(A.equipped && A.equipped.has(String(id).toLowerCase())),
-        slot:this.slotOf(r)});
+      // One row for each different copy (`WgCopies`); `A.of`: the container or body these are in.
+      const k=String(id).toLowerCase(), rows=k===id? WgCopies.list(A.of||A, k, !!A.of) : [{key:k, n:count, d:null, worn:!!(A.equipped && A.equipped.has(k))}];
+      for(const x of rows) out.push({id:k, key:x.key, d:x.d, r, count:x.n, name:r.n||String(id), weight:+r.w||0, value:+r.v||0, equipped:x.worn, slot:this.slotOf(r)});
     }
     const s=sort||this.sort, by=s.by||'name';
     const name=(a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'}) || (a.id<b.id? -1 : a.id>b.id? 1 : 0);
@@ -134,11 +254,12 @@ const WgMenus={
     return out;
   },
   equip(id){
-    const A=this.player(), k=String(id).toLowerCase(); if(!A || !(A.items.get(k)>0 || A.items.has(k))) return false;
+    const A=this.player(), [k, at]=WgCopies.split(id); if(!A || !(A.items.get(k)>0 || A.items.has(k))) return false;
     const r=this.item(k);
     if(!this.slotOf(r)) return false;
-    const why=this.cannotWear(A, r);
+    const why=this.cannotWear(at===''? A : WgCopies.view(A, k, WgCopies.dataAt(A, k, at)), r);
     if(why){ this.say(why); return false; }
+    WgCopies.wear(A, k, at);
     for(const x of this.displaced(A.equipped, k)) A.equipped.delete(x);
     A.equipped.add(k);
     this.applyGear(A);
@@ -213,16 +334,13 @@ const WgMenus={
   },
   /** Drops `n` of an item at the player's feet (unequipped first when none would be left). */
   drop(id, n){
-    const A=this.player(), k=String(id).toLowerCase(); if(!A) return false;
-    const have=Math.abs(A.items.get(k)|0); if(!have) return false;
-    const count=Math.max(1, Math.min(have, n|0||1));
-    if(count>=have){ A.items.delete(k); A.equipped.delete(k); }
-    else A.items.set(k, have-count);
+    const A=this.player(), [k, at]=WgCopies.split(id); if(!A) return false;
+    const got=WgCopies.take(A, k, Math.max(1, n|0||1), at), count=got.n; if(!count) return false;
     this.applyGear(A);
     const S=WgScripts, p=S.posOf? S.posOf({player:true}) : null;
     if(S.placed && p){
       for(let i=0;i<Math.min(count, 20);i++) S.placed.push({id:this.item(k).id||k, pos:[p[0]+40+i*4, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++S._placeN),
-        cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+        data:got.ds[i]||null, cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
       S._dirtyScene=true;
     }
     return true;
@@ -422,7 +540,8 @@ const WgMenus={
     const n=it.count<10000? String(it.count) : Math.floor(it.count/1000)+'K';
     const c=wgEl('div', Object.assign({class:'wg-cell'+(it.equipped? ' on' : '')+(it.r.ench? ' ench' : ''), 'data-el':el, 'data-id':it.id, role:'button', 'aria-label':it.name+(it.count>1? ' ('+it.count+')' : '')}, attrs||{}),
       this.icon(it.r.icon), it.count>1? wgEl('span', {class:'n', 'data-el':el.replace('Thing', 'count')}, n) : null);
-    return this.tip(c, ()=>this.itemTip(it.id, it.count, A).concat(more? more() : []));
+    const of=it.key!=null? WgCopies.view(A||this.player(), it.id, it.d) : A;
+    return this.tip(c, ()=>this.itemTip(it.id, it.count, of).concat(more? more() : []));
   },
   /** The weight carried of the weight that can be, as the game's 100 x 24 bar. */
   weightBar(el, A){
@@ -452,10 +571,10 @@ const WgMenus={
       const c=this.tile('MenuInventory_Thing', it, null, A, ()=>['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : '')]);
       c.onclick=e=>{
         this.hideTip();
-        if(e.ctrlKey){ this.drop(it.id, e.shiftKey? it.count : 1); }
+        if(e.ctrlKey){ this.drop(it.key, e.shiftKey? it.count : 1); }
         else if(it.equipped) this.unequip(it.id);
-        else if(it.slot) this.equip(it.id);
-        else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.id);
+        else if(it.slot) this.equip(it.key);
+        else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.key);
         else if(it.r.t==='BOOK' && typeof WgPlayBooks==='object') WgPlayBooks.use(it.id);
         this.draw();
       };
@@ -728,7 +847,8 @@ const WgMenus={
     const owner=await this.ownerOf(o);
     if(S.disabled.has(key)) return false;
     S.disabled.add(key); if(S.deleted) S.deleted.add(key); S._dirtyScene=true;
-    A.items.set(id, (A.items.get(id)||0)+n);
+    const lay=(S.placed||[]).find(p=>p.key===key);
+    WgCopies.give(A, id, n, lay && lay.data? [lay.data] : null);
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
     if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
     this.encumber(A);
@@ -769,7 +889,7 @@ const WgMenus={
     this.rollLists(C);
     // The prison's chest holds what was confiscated (95_wg_play_fight.js `confiscate`).
     const P=this.player();
-    if(id==='stolen_goods' && P && P._confiscated){ for(const [k, n] of P._confiscated) C.items.set(k, Math.abs(C.items.get(k)|0)+n); P._confiscated=null; }
+    if(id==='stolen_goods' && P && P._confiscated){ for(const [k, n] of P._confiscated) WgCopies.give(C, k, n, P._confData && P._confData.get(k)); P._confiscated=null; P._confData=null; }
     this._cont={C, name:this.nameOf(o.id, o.name), body, owner, o, worth:0};
     this.drawContainer();
     return true;
@@ -803,13 +923,11 @@ const WgMenus={
     }
   },
   /** Moves `n` of `id` out of the container (`take`) or into it. A container has no capacity check yet but its own. */
-  move(id, n, take){
+  move(key, n, take){
     const c=this._cont, A=this.player(); if(!c) return false;
-    const from=take? c.C.items : A.items, to=take? A.items : c.C.items;
-    const have=Math.abs(from.get(id)|0), count=Math.max(0, Math.min(have, n|0)); if(!count) return false;
-    if(count>=have){ from.delete(id); if(!take) A.equipped.delete(id); } else from.set(id, have-count);
+    const [id, at]=WgCopies.split(key), got=take? WgCopies.take(c.C, id, n, at, true) : WgCopies.take(A, id, n, at), count=got.n; if(!count) return false;
     const [to_id, each]=take? this.stack(id) : [id, 1];
-    to.set(to_id, Math.abs(to.get(to_id)|0)+count*each);
+    WgCopies.give(take? A : c.C, to_id, count*each, got.ds);
     // Theft from a container is one crime of the whole worth, seen or not as the menu closes (`game_checkForTheftWitnesses`
     // 0x5b7c50); each thing is marked at once.
     if(take && c.owner){ this.stole(to_id, c.o||{}, c.owner); c.worth=(c.worth||0)+(+this.item(id).v||0)*count; }
@@ -820,9 +938,9 @@ const WgMenus={
     const c=this._cont; if(!c) return;
     const A=this.player(), W=(k, d)=>this.word(k, d);
     const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
-      this.rows({items, equipped:take? new Set() : A.equipped}, 'all', {by:'name'}).filter(it=>!it.r.unknown).map(it=>{   // an id the load order's records lack is left out
+      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown).map(it=>{   // an id the load order's records lack is left out
         const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
-        cell.onclick=e=>{ this.hideTip(); this.move(it.id, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
+        cell.onclick=e=>{ this.hideTip(); this.move(it.key, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
         return cell;
       }));
     const all=wgEl('button', {'data-el':'MenuContents_takeallbutton'}, W('sTakeAll', 'Take All'));

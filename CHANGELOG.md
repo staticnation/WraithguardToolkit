@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Play mode: condition, uses and charge belong to each copy of an item** (`95_wg_play_menus.js` `WgCopies`). They were
+  kept by kind, so one worn sword wore out all of them. Every window shows a tile for each different copy with its own
+  tooltip and price; the one you click is the one worn, dropped, sold, stored, repaired or used. What was worn down stays so on the
+  ground, in a container, with a merchant (who asks the price of that copy) and in the prison's chest, and comes back as it was.
+  Who a thing was stolen from stays with the kind, as in the game (`cs-ghidra/r61_stolen_goods.md` 1).
 - **Play mode: the keys for weapon and magic are on the screen** (`95_wg_play.js` `keyHint`; `11_events.js`). The start form and
   the view's bottom hint list Ready Weapon, Ready Magic, Use, Activate, Menu, Jump, Sneak, Journal and Rest as they are bound
   now, your own rebound keys included. Tab no longer drops the walk for the Preview's orbit view: it is Play's camera key.
@@ -362,6 +367,11 @@
 
 ### Fixed
 
+- **Preview and Play: the potion gap under Code Patch fix 24** (`92_wg_combat.js`; `cs-ghidra/r58_open.md` 1). The two
+  times are rounded to the second before they are compared, as the patch does.
+- **Preview and Play: meshes in REPLACE mode and UV sets past the end** (Gardenfell patch 0045;
+  `cs-ghidra/r58_open.md` 28). A shape whose base map replaces was lit like any other; it now shows its texture alone. A
+  map naming a UV set the shape lacks took the first set; it takes the last, as the game does.
 - **Play mode: two tooltips at once in the inventory** (`95_wg_play_menus.js` `tile`, `icon`, `tip`). Beside the game's tooltip
   the browser showed its own with the item's name, over the tiles. Icons carry the game's tooltip alone, and the innermost
   one shows. Dragging in a window no longer marks its text or drags a picture of an icon.

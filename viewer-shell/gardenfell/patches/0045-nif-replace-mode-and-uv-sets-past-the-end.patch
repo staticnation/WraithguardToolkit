@@ -1,0 +1,110 @@
+diff --git a/crates/gardenfell-nif/src/nif.rs b/crates/gardenfell-nif/src/nif.rs
+index b4927f2..f0bcb9c 100755
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -347,6 +347,8 @@ struct ShapeData {
+ struct Materials {
+     /// NiTexturingProperty -> the base texture's NiSourceTexture record.
+     tex_source: Vec<Option<i32>>,
++    /// NiTexturingProperty -> its apply mode is REPLACE (patch 0045).
++    replace: Vec<bool>,
+     /// NiTexturingProperty -> its *detail* map's NiSourceTexture and UV set (round 17h).
+     /// The game's second texture stage multiplies the base by this and doubles it;
+     /// meshes like `pc_flora_scumalpha_03.nif` keep all of their colour in it.
+@@ -1556,6 +1558,7 @@ fn texturing(m: &mut Materials, at: usize, p: &ni::NiTexturingProperty) {
+         match i {
+             0 => {
+                 m.tex_source[at] = Some(src);
++                m.replace[at] = p.apply_mode == 0;
+                 m.base_clamp[at] = Some(clamp);
+                 m.base_uv_set[at] = Some(uv_set);
+             }
+@@ -1614,6 +1617,7 @@ fn records_from_stream_opts(s: &Stream, kf: Option<&KfSequence>, keep_skin: bool
+     let mut types: Vec<String> = Vec::with_capacity(n);
+     let mut mats = Materials {
+         tex_source: vec![None; n],
++        replace: vec![false; n],
+         detail_source: vec![None; n],
+         glow_source: vec![None; n],
+         gloss_source: vec![None; n],
+@@ -3054,6 +3058,7 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+             let mut detail_uv_set = 0u32;
+             let mut dark_uv_set = 0u32;
+             let mut decal_uv_set = 0u32;
++            let mut replaced = false;
+             let mut vcol_seen = false;
+             /* Round 18be (G4, G5): "have I been told yet", the way `vcol_seen` already
+             did it. Every one of these used to ask the *value* whether it had been
+@@ -3078,6 +3083,7 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+                     if let Some(Some(src)) = rec.mats.tex_source.get(pi) {
+                         if let Some(Some(f)) = rec.mats.tex_file.get(*src as usize) {
+                             part.tex = f.clone();
++                            replaced = rec.mats.replace.get(pi) == Some(&true);
+                             /* Round 18ey: and the flipbook on it, from the same property
+                             the base map came from - so a shape that inherits its
+                             texture from an ancestor inherits that ancestor's flip with
+@@ -3202,6 +3208,14 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+                     }
+                 }
+             }
++            /* Patch 0045: apply mode REPLACE with a base map turns the lighting off and shows the texture alone, with
++            no light and no vertex colour (Morrowind.exe 0x6bb200, 0x6b56b0): unlit, the colours unused, a white
++            emissive. */
++            if replaced {
++                part.unlit = true;
++                part.vcol_mode = 0;
++                part.emissive = [1.0; 3];
++            }
+             if part.tex.is_empty() {
+                 part.tex = fallback_tex.clone();
+             }
+@@ -3223,13 +3237,12 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+                 part.uv.push(uv[0]);
+                 part.uv.push(uv[1]);
+             }
+-            /* The detail map's own UVs. A detail map that names UV set 1 on a shape that
+-            only has one set reads the set it has. The game's own handling is unknown: no
+-            code turning a map's UV set into a texture stage, or clamping it to the shape's
+-            set count, was found in Morrowind.exe (patch 0033, Wraithguard cs-ghidra r26). */
++            /* The detail map's own UVs. A dark, detail, glow or decal map takes the set it
++            names or, past the end, the shape's last set (patch 0045: Morrowind.exe
++            0x6b439c-0x6b43a4). */
+             let uv_set_of = |set: u32| -> &Vec<[f32; 2]> {
+                 if set >= 1 {
+-                    if let Some(s) = d.uv_more.get(set as usize - 1) {
++                    if let Some(s) = d.uv_more.get(set as usize - 1).or_else(|| d.uv_more.last()) {
+                         if s.len() == nv {
+                             return s;
+                         }
+@@ -3272,7 +3285,7 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
+             and the page draws the glow with the base UVs as before. */
+             let gset = part.glow_uv_set;
+             if !part.glow_tex.is_empty() && gset >= 1 {
+-                if let Some(sv) = d.uv_more.get(gset as usize - 1).filter(|s| s.len() == nv) {
++                if let Some(sv) = d.uv_more.get(gset as usize - 1).or_else(|| d.uv_more.last()).filter(|s| s.len() == nv) {
+                     part.uv_glow.reserve(nv * 2);
+                     for v in 0..nv {
+                         let uv = sv.get(v).copied().unwrap_or([0.0, 0.0]);
+diff --git a/crates/gardenfell-nif/tests/detail.rs b/crates/gardenfell-nif/tests/detail.rs
+index 4003640..563e31c 100755
+--- a/crates/gardenfell-nif/tests/detail.rs
++++ b/crates/gardenfell-nif/tests/detail.rs
+@@ -56,3 +56,18 @@ fn a_mesh_without_either_says_so() {
+     assert!(p.detail_tex.is_empty() && p.uv2.is_empty(), "no detail map, no second set");
+     assert!((p.mat_alpha - 1.0).abs() < 1e-6);
+ }
++
++/// Patch 0045: apply mode REPLACE draws the texture alone, unlit.
++#[test]
++fn apply_mode_replace_is_the_texture_alone() {
++    let mut b = fixture("detail.nif");
++    let name = b"NiTexturingProperty";
++    let at = b.windows(name.len()).position(|w| w == name).expect("the block") + name.len();
++    let n = u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize;
++    // Its name, extra data, controller, flags, then the apply mode.
++    let mode = at + 4 + n + 4 + 4 + 2;
++    assert_eq!(b[mode..mode + 4], 2u32.to_le_bytes(), "modulate in the fixture");
++    b[mode..mode + 4].copy_from_slice(&0u32.to_le_bytes());
++    let p = &parse_draw(&b).expect("parses")[0];
++    assert!(p.unlit && p.vcol_mode == 0 && p.emissive == [1.0; 3]);
++}

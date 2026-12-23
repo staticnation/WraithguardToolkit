@@ -1079,7 +1079,7 @@ const WgScripts={
         let add=Math.abs(n);
         if(fn==='additem' && n===0){ add=1; this.say(ctx.run.script, 'warn', 'Count of 0 not allowed on items'); }
         const was=A.items.get(id)||0, now=fn==='additem'? was+add : Math.max(0, was-Math.max(0, n));
-        if(now) A.items.set(id, now); else A.items.delete(id);
+        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); }
         did((fn==='additem'? 'AddItem ' : fn==='drop'? 'Drop ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
         if(fn==='drop' && was>0){ const p=this.posOf(t); this.placed.push({id:String(a[0]), pos:[p[0]+40, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++this._placeN), cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0}); this._dirtyScene=true; }
         this.drawState(); return;

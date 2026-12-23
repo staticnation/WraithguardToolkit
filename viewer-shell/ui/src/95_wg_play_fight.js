@@ -48,7 +48,7 @@ const WgPlayFight={
       if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
     }
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
-    A._cb=null; A._gearSig=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
+    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
     this._hp=null; this.closePanel();
     // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
     if(A.attr && this.S()) this.sheet(this.S(), A);
@@ -583,6 +583,7 @@ const WgPlayFight={
     const C=A._confiscated||(A._confiscated=new Map()); let kinds=0;
     for(const [id, n] of [...A.items]){
       if(!this.stolenFrom(A, id)) continue;
+      if(typeof WgCopies==='object'){ const D=A._confData||(A._confData=new Map()); D.set(id, (D.get(id)||[]).concat(WgCopies.take(A, id, Math.abs(n|0), '').ds)); }
       A.items.delete(id); C.set(id, (C.get(id)||0)+Math.abs(n|0)); kinds++;
       if(A.equipped) A.equipped.delete(id);
       if(A._tools) A._tools.delete(id);
@@ -1089,7 +1090,7 @@ const WgPlayFight={
   FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. A stolen thing marks every one like it, as the game does; who it is from knows it when it is offered, and paying a fine or jail takes it to the prison\'s stolen goods chest (any one: which prison is not kept).',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
-    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, an enchanted item is used or strikes with its own charge, one for all copies, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, an enchanted item is used or strikes with its own charge, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
 };
 if(typeof WgPlay==='object'){
   WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);

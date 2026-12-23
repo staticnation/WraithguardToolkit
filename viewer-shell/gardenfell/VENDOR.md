@@ -359,6 +359,11 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   the page can scroll and fade the cloud layers as Morrowind.exe does (`updateClouds` 0x43ec20, `updateCloudLayer`
   0x43ed00; Wraithguard `cs-ghidra/r52_sky.md` 7). Test: `tests/wraithguard_weather.rs`
   `clouds_maximum_percent_and_timescale_clouds_are_read`. Static approved Gardenfell changes made as patches (2026-12-22).
+- `patches/0045-nif-replace-mode-and-uv-sets-past-the-end.patch`: a NiTexturingProperty's apply mode REPLACE makes the
+  shape unlit and its texture alone (vertex colours unused, white emissive), and a dark, detail, glow or decal map naming
+  a UV set past the end takes the shape's last set, not the first. Evidence: 0x6bb200, 0x6b56b0, 0x6b439c (Wraithguard
+  `cs-ghidra/r58_open.md` 28). Test: `tests/detail.rs` `apply_mode_replace_is_the_texture_alone`. Static approved
+  Gardenfell changes made as patches (2026-12-22).
 
 ## File hashes (SHA-256)
 
@@ -551,11 +556,11 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-d8980efc7ad0c1b359386a111d90c0b36fcec12fcbd75de40946eb194d3adbcd  ./crates/gardenfell-nif/src/nif.rs
+70e877b33eb2b64a5944be9a5f3f39e0b4760428c04982830f5e96c3c034ffb2  ./crates/gardenfell-nif/src/nif.rs
 52fab0add97474d1d426a25c931c7f6c50024e89c03bb1e01a3783057b39be88  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs
-d8a59cde33051f5d7d47fb4dcebe2be9bdfd1ef794d0afb614ebef7dcb0d2121  ./crates/gardenfell-nif/tests/detail.rs
+2b9e92ebefe4b1a3852a11979647dc0fc5caf97b45643684c767cda90df11bbf  ./crates/gardenfell-nif/tests/detail.rs
 5f32b05bc56bf7cf0e1ccc813619b4b3288e864456e641471603124188c8b4a1  ./crates/gardenfell-nif/tests/fixtures/oaab_ripples.nif
 033bc93dfa233d9d8710239a13a471fdc5bfa70a4c4201a18a4ac6a5cc1dc06f  ./crates/gardenfell-nif/tests/fixtures/tr_water_sqstat512.nif
 074978c3b61c26c0578df39fdf59b0390f076ed927828d9f645f09fbebecc672  ./crates/gardenfell-nif/tests/fixtures/xtr_cr_bonelord_grt_01.kf

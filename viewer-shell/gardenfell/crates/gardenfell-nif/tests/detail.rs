@@ -56,3 +56,18 @@ fn a_mesh_without_either_says_so() {
     assert!(p.detail_tex.is_empty() && p.uv2.is_empty(), "no detail map, no second set");
     assert!((p.mat_alpha - 1.0).abs() < 1e-6);
 }
+
+/// Patch 0045: apply mode REPLACE draws the texture alone, unlit.
+#[test]
+fn apply_mode_replace_is_the_texture_alone() {
+    let mut b = fixture("detail.nif");
+    let name = b"NiTexturingProperty";
+    let at = b.windows(name.len()).position(|w| w == name).expect("the block") + name.len();
+    let n = u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize;
+    // Its name, extra data, controller, flags, then the apply mode.
+    let mode = at + 4 + n + 4 + 4 + 2;
+    assert_eq!(b[mode..mode + 4], 2u32.to_le_bytes(), "modulate in the fixture");
+    b[mode..mode + 4].copy_from_slice(&0u32.to_le_bytes());
+    let p = &parse_draw(&b).expect("parses")[0];
+    assert!(p.unlit && p.vcol_mode == 0 && p.emissive == [1.0; 3]);
+}
