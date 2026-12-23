@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Play mode: your own body in the third person, a first version** (`95_wg_play_body.js`). The character stands where you stand
+  with what it wears, turns with the look, walks, runs and sneaks, holds the drawn weapon and swings it. Not yet: first-person
+  arms, casts, blocks, hits, jumps, death, and women's and beasts' own animations. An error turns it off and leaves Play be.
 - **Play mode: guild commands work** (`73_wg_scripts.js` `faction`, `factionOf`). `PCJoinFaction`, `PCRaiseRank`, `PCLowerRank`,
   `PCExpell`, `PCClearExpelled`, `SetPCFacRep`, `ModPCFacRep`, `GetPCRank`, `PCExpelled`, `GetPCFacRep` and `SameFaction` run from
   dialogue and scripts, by the game's own rules, on the one record that the stats window, ownership, dialogue and Lua mods
