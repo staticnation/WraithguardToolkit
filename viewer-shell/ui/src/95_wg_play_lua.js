@@ -256,6 +256,7 @@ const WgPlayLua={
     this.containers();
     const st=this.state(), p={}; if(!st) return;
     for(const [k, v] of Object.entries(st)){ const s=JSON.stringify(v); if(this._sent.get(k)!==s){ this._sent.set(k, s); if(v!=null) p[k]=v; } }
+    if(p.modes) this._setAt=null;
     if(p.modes && this._target) p.target=this._target;
     if(this._events.length){ p.events=this._events; this._events=[]; }
     if(this._press.length){ p.actions=this._press; this._press=[]; }
@@ -371,10 +372,14 @@ const WgPlayLua={
   },
   /** The menus' keys (`WINDOWS` of 95_wg_play_menus.js) a mod's window stands in for. */
   covers(k){ return this.live && Object.keys(this.WINDOW).some(w=>this.WINDOW[w]===k && this.hidden.has(w)); },
+  /** `want` was worked out by the scripts from the modes they were last told: a window opened since is no part of it, and stays. */
   setModes(want, target){
+    let told=[]; try{ told=JSON.parse(this._sent.get('modes')||'[]'); }catch(_){}
+    if(this._setAt) told=told.concat(this._setAt);
+    this._setAt=want.slice();
     this._target=target||null;
     this._sent.delete('modes');          // the scripts hear what came of it, whatever was told last
-    for(const m of this.own()) if(!want.includes(m)) this.shut(m);
+    for(const m of this.own()) if(!want.includes(m) && told.includes(m)) this.shut(m);
     this._opening.clear();
     this.virtual=this.virtual.filter(m=>want.includes(m));
     const have=this.own();

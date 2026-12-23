@@ -104,6 +104,9 @@ module.exports = async (t) => {
   t.ok(!L.modes().length && !M.holds(), 'Esc shuts it');
   M.show(); await wait(5); await tell();
   t.ok(J(frames[frames.length - 1].play.modes) === '["Interface"]', 'a menu the player opens is told');
+  L._sent.set('modes', '[]'); L.setModes([]);
+  t.ok(M.open, 'a mode list worked out before it opened leaves it');
+  await tell();
   M.close();
 
   // ---- keys and buttons by what they mean in Play.

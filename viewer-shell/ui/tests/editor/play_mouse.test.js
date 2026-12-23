@@ -55,7 +55,9 @@ module.exports = async (t) => {
   ev('pointerdown', { button: 2, buttons: 2 });
   await new Promise(r => setTimeout(r, 20));
   t.ok(M.open && !R.fly.active, 'the right button opens the menus and gives the pointer back');
-  ev('pointerdown', { button: 2, buttons: 2 });
+  M._seenAt = Infinity; ev('pointerdown', { button: 2, buttons: 2 });
+  t.ok(M.open, 'a second press made before the windows could be seen does not shut them');
+  M._seenAt = -1000; ev('pointerdown', { button: 2, buttons: 2 });
   t.ok(!M.open && R.fly.active, 'and shuts them: the mouse looks again');
   // The right button while the left is held comes as a move that names it.
   move(500, 400, { button: 2, buttons: 3 }); await new Promise(r => setTimeout(r, 20));

@@ -54,6 +54,18 @@ pub struct NpcOpts {
     /// What the game's auto-equip pass leaves on the NPC (item ids), set by the program before it assembles the NPC
     /// (not part of the path): [`choose_kit`] draws exactly these. `None`: its own pick.
     pub worn: Option<Vec<String>>,
+    /// Who it is, in place of the record's: Play's character (`look`).
+    pub look: Option<Look>,
+}
+
+/// A character that no record describes, asked for as `look&race=<id>&f&head=<id>&hair=<id>&worn=<id>|<id>`: its race, its sex
+/// (`f`: a woman), its head and hair, and what it wears (`NpcOpts::worn`). An id holding `&` or `|` cannot be named.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub race: String,
+    pub female: bool,
+    pub head: String,
+    pub hair: String,
 }
 
 /// The NPC id and the options in a mesh path the page asked for.
@@ -69,7 +81,21 @@ pub fn npc_request(path: &str) -> Option<(&str, NpcOpts)> {
             "night" => o.night = true,
             "drawn" => o.drawn = true,
             g if g.starts_with("group=") && g.len() > 6 => o.group = Some(g[6..].to_string()),
-            _ => {}
+            "look" => {
+                o.look.get_or_insert_default();
+            }
+            f => {
+                // The rest only after `look`.
+                let Some(l) = o.look.as_mut() else { continue };
+                match f.split_once('=').unwrap_or((f, "")) {
+                    ("f", _) => l.female = true,
+                    ("race", v) => l.race = v.to_string(),
+                    ("head", v) => l.head = v.to_string(),
+                    ("hair", v) => l.hair = v.to_string(),
+                    ("worn", v) => o.worn = Some(v.split('|').filter(|i| !i.is_empty()).map(str::to_string).collect()),
+                    _ => {}
+                }
+            }
         }
     }
     Some((id, o))
@@ -1044,7 +1070,16 @@ fn sheath_of(model: &str) -> String {
 /// The NPC `id` as draw parts, in its own space (feet at the origin, facing +Y), or
 /// `None` when the load order does not define it or nothing of it could be read.
 pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Assembled> {
-    let npc = t.npcs.get(&id.to_ascii_lowercase())?;
+    let record = t.npcs.get(&id.to_ascii_lowercase());
+    let made = opts.look.as_ref().map(|l| NpcDef {
+        race: l.race.clone(),
+        female: l.female,
+        head: l.head.clone(),
+        hair: l.hair.clone(),
+        items: opts.worn.iter().flatten().map(|i| (1, i.clone())).collect(),
+        ..record.cloned().unwrap_or_default()
+    });
+    let npc = made.as_ref().or(record)?;
     let race = t.races.get(&npc.race.to_ascii_lowercase());
     let beast = is_beast(t, npc);
     let skel_read = skeleton(t, vfs, npc, beast, opts.group.as_deref())?;
@@ -1426,13 +1461,19 @@ mod tests {
 
     #[test]
     fn options_follow_the_id() {
-        assert_eq!(npc_request("__npc/caius cosades?night&drawn"), Some(("caius cosades", NpcOpts { night: true, drawn: true, group: None, worn: None })));
+        assert_eq!(npc_request("__npc/caius cosades?night&drawn"), Some(("caius cosades", NpcOpts { night: true, drawn: true, ..Default::default() })));
         assert_eq!(
             npc_request("__npc/fargoth?group=Idle3"),
             Some(("fargoth", NpcOpts { group: Some("Idle3".into()), ..Default::default() }))
         );
         assert_eq!(npc_request("__npc/fargoth"), Some(("fargoth", NpcOpts::default())));
         assert_eq!(npc_id_of("__npc/fargoth?night"), Some("fargoth"));
+        // A character of no record: its look, and what it wears.
+        let (id, o) = npc_request("__npc/player?look&race=dark elf&f&head=h1&hair=r1&worn=a|b&drawn").unwrap();
+        assert_eq!(id, "player");
+        assert_eq!(o.look, Some(Look { race: "dark elf".into(), female: true, head: "h1".into(), hair: "r1".into() }));
+        assert_eq!((o.worn, o.drawn), (Some(vec!["a".to_string(), "b".to_string()]), true));
+        assert_eq!(npc_request("__npc/player?race=nord").unwrap().1, NpcOpts::default());
     }
 
     #[test]

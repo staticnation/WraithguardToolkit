@@ -290,7 +290,9 @@ module.exports = async (t) => {
   t.ok(V.repairBy('blade') === true && V.condOf('blade').now === 400 && P.items.get('gold_001') === 500 - fix && !V.damaged().length, 'repaired in full');
   T.close(true);
   P._cond.set('blade', 100); P.pcSkills[1] = 50; P.attr[0] = 40; P.attr[7] = 40; P.skillUses = {};
-  t.ok(await V.openRepair('hammer') === true && d.body.querySelector(':scope > #wgSvc [data-fix="blade"]'), 'the tool\'s window stands over the menus');
+  t.ok(await V.openRepair('hammer') === true && d.querySelector('#wgSvc [data-fix="blade"]'), 'the tool\'s window opens');
+  // Over the menus: beside `#wgMenus` in the view, and above its z-index (310).
+  t.ok(d.getElementById('wgSvc').parentNode === (d.getElementById('vpwrap') || d.body) && +d.getElementById('wgSvc').style.zIndex > 310, 'and stands over the menus');
   const chance = (50 + 4 + 4) / V.pc().fp;
   V.rand = () => (Math.ceil(chance) + 0.5) / 100;
   t.ok(V.useTool('blade') === false && V.condOf('blade').now === 100 && P._tools.get('hammer') === 1, 'a failed attempt still takes a use');

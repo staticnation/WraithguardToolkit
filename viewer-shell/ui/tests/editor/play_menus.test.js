@@ -178,6 +178,10 @@ module.exports = async (t) => {
   w.App._scene = { cells: [{ kind: 'int', name: 'Room', refs: [{ key: 'c1', id: 'chest', pos: [0, 0, 0] }, { key: 'i1', id: 'sword', pos: [1, 0, 0] }] }] };
   A.items.clear(); A.equipped.clear();
   t.ok(M.kindAt({ id: 'chest', refKey: 'c1' }) === 'container' && M.kindAt({ id: 'sword', refKey: 'i1' }) === 'item', 'what is under the crosshair');
+  // The player's body as the engine is asked for it.
+  M.D.races = Object.assign({}, M.D.races, { elf: { id: 'Elf', n: 'Elf' } });
+  t.ok(M.figurePath({ race: 'elf', sex: 'f', head: 'h1', hair: 'r1', equipped: new Set(['sword', 'shield', 'a|b']) }) === '__npc/player?look&race=Elf&f&head=h1&hair=r1&worn=shield|sword&drawn'
+    && !M.figurePath({ race: 'elf', equipped: new Set(['sword']) }, false).includes('drawn') && M.figurePath({ race: 'none' }) === '', 'the player\'s mesh name');
   // The crosshair's tooltip: names, never ids once the records are read.
   M.D.names = { chest: 'Barrel', lever: 'Lever', rock: '' };
   t.ok(JSON.stringify([M.tipFor({ id: 'chest', refKey: 'c1' }), M.tipFor({ id: 'Lever', refKey: 'l' }), M.tipFor({ id: 'rock', refKey: 'r' }), M.tipFor({ id: 'wall', refKey: 'w' })]) === '[["Barrel"],["Lever"],null,null]', 'the tooltip says names');

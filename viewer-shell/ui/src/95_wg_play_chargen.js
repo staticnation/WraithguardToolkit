@@ -191,7 +191,12 @@ const WgChargen={
   async open(name, fromReview){
     const M=this.M();
     this.menu=name;            // held from now, so the calling script sees MenuMode at once
-    if(!M.D && !await M.load()){ this.menu=null; toast('This menu needs the load order\'s records, and none could be read', 'warn', 5000); return false; }
+    if(!M.D){
+      // The name needs no record. The others say that they are coming: the scripts and the player wait for them.
+      if(name==='name'){ this._review=!!fromReview; if(!this.c) this.c=this.fromActor(M.player()); M.close(); this.show(name); M.load(); return true; }
+      M.dialog('chargen', '', wgEl('div', {style:'padding:4px 20px'}, 'Loading...'), 'min-width:120px');
+    }
+    if(!M.D && !await M.load()){ this.menu=null; M.undialog('chargen'); toast('This menu needs the load order\'s records, and none could be read', 'warn', 5000); return false; }
     if(this.menu!==name) return false;
     if(!this.c) this.c=this.fromActor(M.player());
     this._review=!!fromReview;
@@ -219,7 +224,7 @@ const WgChargen={
   },
   close(){ this.menu=null; this._headAsk=null; this.dropHead(); this._review=false; this._quiz=null; if(typeof WgMenus==='object') WgMenus.undialog('chargen'); },
   /** Play entered again with a menu still to answer. */
-  resume(){ if(this.menu) this.show(this.menu); },
+  resume(){ if(!this.menu) return; if(this.M().D) this.show(this.menu); else this.open(this.menu, this._review); },
   /** After a menu's OK: back to the stat review it came from, else gone. */
   done(){ if(this._review){ this._review=false; this.show('review'); } else this.close(); },
 

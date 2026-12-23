@@ -2194,7 +2194,8 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
         let w = w.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
         // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an NPC with no skills (auto-calculated,
         // without its race or class): the mesh's own pick.
-        if let Some(npc) = w.npc.npcs.get(&id.to_ascii_lowercase()) {
+        // Play's character (`look`) says what it wears itself.
+        if let Some(npc) = w.npc.npcs.get(&id.to_ascii_lowercase()).filter(|_| opts.look.is_none()) {
             let items: Vec<(String, i32)> = npc.items.iter().map(|(n, i)| (i.clone(), *n)).collect();
             if npc.skills.is_some() {
                 opts.worn = Some(worn_items(w, &EquipRules::new(w), npc, &items).into_iter().map(str::to_string).collect());

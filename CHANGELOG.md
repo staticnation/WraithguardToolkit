@@ -367,6 +367,14 @@
 
 ### Fixed
 
+- **Play mode: menus that opened and shut at once, or not at all** (`95_wg_play_menus.js` `tooSoon`, `95_wg_play_chargen.js`
+  `open`, `resume`, `95_wg_play_lua.js` `setModes`, `95_wg_play.js` `enter`). A second right click made before the windows
+  were on the screen shut them as they appeared; it is not counted now. A Lua mod's list of modes, worked out before a
+  window opened, no longer shuts that window. A character creation menu asked for while the records were still being read
+  held the world with nothing on the screen (over 8 seconds in Static's recording): the records are read when Play
+  opens, the name menu waits for none, and the others say "Loading...". The Preview's own "hold right button to look"
+  line is gone from Play, where the right button opens the menus.
+
 - **Preview and Play: the potion gap under Code Patch fix 24** (`92_wg_combat.js`; `cs-ghidra/r58_open.md` 1). The two
   times are rounded to the second before they are compared, as the patch does.
 - **Preview and Play: meshes in REPLACE mode and UV sets past the end** (Gardenfell patch 0045;

@@ -612,7 +612,7 @@ const WgPlay={
     const b=$('#btnPlay'); if(b) b.classList.add('on');
     this._art.clear(); this._sneakAt=0; this._place=''; this._slotKey=null;
     this.styles(); this.readIni(); this.readReach(); this.readKeys();
-    if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
+    if(typeof WgMenus==='object') { WgMenus.forget(); WgMenus.load(); }   // the load order may have changed; read ahead, so that no menu waits for it
     if(typeof WgPlaySplash==='object') WgPlaySplash.forget();
     this.restoreSession();
     if(this.session && this.session.started && this.session.plan){ this.resume(); }
@@ -1117,6 +1117,7 @@ const WgPlay={
 #wgPlayCard{position:fixed;left:50%;top:calc(var(--top-h,40px) + 24px);transform:translateX(-50%);z-index:300;width:min(560px,94vw);max-height:calc(100vh - 90px);overflow:auto;
   background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:var(--r-box);padding:12px 14px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 #wgPlayCard[hidden]{display:none}
+.wgPlayMode #vphintWalk{display:none}
 #wgPlayCard h2{margin:0 0 8px;font-size:15px}
 #wgPlayCard .pr{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;align-items:center;margin:4px 0}
 #wgPlayCard .pr input[type=text],#wgPlayCard .pr input[type=number],#wgPlayCard .pr select{width:100%;box-sizing:border-box}

@@ -552,6 +552,16 @@ const WgMenus={
   /** The weapon in hand: its id, or '' for bare hands (the HUD's slot reads it too). */
   weaponInHand(A){ return [...((A && A.equipped)||[])].find(k=>this.slotOf(this.item(k))==='weapon')||''; },
   readied(A){ const id=this.weaponInHand(A); return id? this.itemName(id) : this.word('sSkillHandtohand', 'Hand to Hand'); },
+  /** The player's body as one mesh name, for the inventory's figure and for the body in the world: the engine puts it together
+   *  (`__npc/`, viewcore npc.rs `Look`) from the race, sex, head, hair and exactly what is worn. `drawn`: the weapon in hand;
+   *  left out, whenever one is worn. '' while the race is not known. */
+  figurePath(A, drawn){
+    const race=A && this.rec('races', A.race); if(!race) return '';
+    const safe=v=>/[&|?]/.test(v||'')? '' : String(v||''), worn=[...(A.equipped||[])].filter(safe).sort();
+    if(drawn==null) drawn=worn.some(id=>this.slotOf(this.item(id))==='weapon');
+    return '__npc/player?look&race='+safe(race.id)+(A.sex==='f'? '&f' : '')+'&head='+safe(A.head)+'&hair='+safe(A.hair)+'&worn='+worn.join('|')
+      +(drawn? '&drawn' : '')+(worn.some(id=>this.item(id).t==='LIGH')? '&night' : '');
+  },
   inventory(style){
     const A=this.player(), W=(k, d)=>this.word(k, d);
     const win=this.win('MenuInventory', this.readied(A), style, {fill:true});
@@ -1148,9 +1158,13 @@ const WgMenus={
     if(!this.WINDOWS.some(([k])=>this.allowed[k])) return false;
     this.prepare();
     await this.readStates();
-    this.open=true;
+    if(this.open) return true;       // asked for twice while the records were read
+    this.open=true; this._seenAt=Infinity;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     this.draw();
+    // The moment the windows are on the screen: one frame begun after this one was drawn.
+    const seen=()=>{ this._seenAt=performance.now(); };
+    if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>requestAnimationFrame(seen)); else seen();
     return true;
   },
   close(){
@@ -1159,6 +1173,10 @@ const WgMenus={
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgPlaySvc==='object' && WgPlaySvc.toolId) WgPlaySvc.hide();
   },
+  _seenAt:0,
+  /** Whether a press (its event) came before the windows it would shut could be seen, with a moment to see them: a second click
+   *  made because nothing had happened yet. It opened them already, and shuts nothing. */
+  tooSoon(e){ return this.open && !!e && e.timeStamp<this._seenAt+250; },
   toggle(){ if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
   draw(){
     if(!this.open) return;
@@ -1190,14 +1208,14 @@ const WgMenus={
       const inUi=e.target && e.target.closest && e.target.closest('#wgPlayCard, #wgTalk, .wg-dlg-back, header, #toolbar');
       if(inUi) return;
       e.preventDefault(); e.stopPropagation();
-      this.toggle();
+      if(!this.tooSoon(e)) this.toggle();
     };
     this._cm=e=>{ if(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started) e.preventDefault(); };
     this._key=e=>{
       const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA')) return;
       if(e.code==='Escape' && this.open){ e.preventDefault(); e.stopPropagation(); this.close(); return; }
       const code=(typeof WgPlay==='object' && WgPlay.codeOf)? WgPlay.codeOf('menu') : null;
-      if(code && e.code===code && !e.repeat){ e.preventDefault(); this.toggle(); }
+      if(code && e.code===code && !e.repeat){ e.preventDefault(); if(!this.tooSoon(e)) this.toggle(); }
     };
     window.addEventListener('pointerdown', this._md, true); window.addEventListener('pointermove', this._md, true);
     window.addEventListener('contextmenu', this._cm, true);

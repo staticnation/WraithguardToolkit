@@ -93,6 +93,14 @@ module.exports = async (t) => {
   q1('MenuName_NameSpace').value = 'Ada'; click('MenuName_OkNextbutton');
   const A = M.player();
   t.ok(A.name === 'Ada' && !M.holds(), 'named, and gone');
+  // The records still being read: the name is asked at once, another menu says that it comes.
+  {
+    const D = M.D, load = M.load; let there; M.D = null; M.load = () => new Promise(r => { there = () => { M.D = D; r(D); }; });
+    C.script('enablenamemenu'); t.ok(q1('MenuName'), 'the name menu waits for nothing');
+    C.close(); const race = C.script('enableracemenu');
+    t.ok(M.holds() && !q1('MenuRaceSex') && /Loading/.test(d.querySelector('[data-dlg="chargen"]').textContent), 'the race menu says that it loads');
+    there(); await race; t.ok(q1('MenuRaceSex'), 'and comes'); C.close(); M.load = load;
+  }
 
   await C.script('enableracemenu');
   for (const el of ['MenuRaceSex', 'MenuRaceSex_RaceList', 'MenuRaceSex_ChangeSexbuttonForward', 'MenuRaceSex_ChangeFacebuttonBack', 'MenuRaceSex_ChangeHairbuttonForward', 'MenuRaceSex_Skills', 'MenuRaceSex_Specials', 'MenuRaceSex_Okbutton']) t.ok(q1(el), el);
