@@ -55,9 +55,21 @@ Weapon type to animation group through one table; hand to hand with nothing in h
 With the weapon drawn, all three body sections are set to that group at the time of its action 2. (H; the action is read
 as "Equip Stop", M)
 
+## 6. Switching between first and third person (`updateCameraMode` 0x542570)
+
+- Both bodies always exist. A switch turns the cull flag (vtable +0x50) of the two scene nodes: to third person, the
+  normal body is shown and the first-person one culled; back to first person, the reverse. Nothing is rebuilt. (H)
+- To third person the camera's offset becomes y = -180; to first person it is zero. (H)
+- Each switch sets the world camera and the shadow camera to 75 degrees and rebuilds their frustums (a werewolf's own
+  value in first person). **The arm camera is not touched**, so it keeps its start value. (H)
+- The switch waits while any of three animation state bytes is above 0x7f. (H; which states those are, M)
+- Dead or dying forces third person. (H)
+- `buildFrustum` 0x404960: the field of view is across the width; the height follows the viewport's shape; the near
+  plane is never under 0.1. (H)
+
 ## Not read
 
-- The arm camera's field of view and near plane, and its lights. `setFOV` 0x50f8c0 is called only from script opcodes, so
-  the start value is set elsewhere (`buildFrustum` 0x404960 reads it).
-- What hides it in the third person. Its set-up is `initPlayerReference` (0x5660db).
+- The arm camera's start field of view (set in `initialize` 0x417880, beside "ArmCameraRoot"; the import's field names
+  are shifted there) and its near plane. 75 like the world's is a fair start, not a finding.
+- The arm camera's lights. Lead: `attachLightEffectToThirdPersonSceneNode` 0x56bb30.
 - What sets `postAttackHandRecoilTimer`, and `i1stPersonSneakDelta` (string 0x79e52c) in the camera height.
