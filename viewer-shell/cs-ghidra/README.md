@@ -158,6 +158,7 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   constant effects do not train the player's Enchant, and the elemental shields' burn.
 - `r61_stolen_goods.md` (R61): the owners a stolen kind of item is marked with, a container's one theft, offering a thing
   to whom it was stolen from, confiscation, and the locks of scripted things.
+- `r62_first_person.md` (R62): where the first-person body stands, how much of the pitch it follows, and its own camera pass.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
