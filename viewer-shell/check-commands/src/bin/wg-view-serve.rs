@@ -655,6 +655,7 @@ mod registry {
         include_str!("../../../src/cellviewer/commands/help.rs"),
         include_str!("../../../src/cellviewer/commands/land.rs"),
         include_str!("../../../src/cellviewer/commands/loadorder.rs"),
+        include_str!("../../../src/cellviewer/commands/reports.rs"),
         include_str!("../../../src/cellviewer/commands/sound.rs"),
         include_str!("../../../src/cellviewer/commands/tools.rs"),
         include_str!("../../../src/cellviewer/commands/video.rs"),

@@ -11,7 +11,7 @@ module.exports = async (t) => {
   const a = text.indexOf('function npcNightHour'), b = text.indexOf('}   // forward slash');
   t.ok(a > 0 && b > a, 'the functions are where the test looks');
   let ambient = [0.5, 0.5, 0.5], scheduled = 0;
-  const ctx = { App: { hour: 12, npcDrawn: false, showActors: true }, isFinite, schedulePreview() { scheduled++; },
+  const ctx = { App: { hour: 12, npcDrawn: false, showActors: true }, isFinite, inPlayMode: () => false, schedulePreview() { scheduled++; },
     Sky: { has: () => true, at: () => ({ ambient }) } };
   vm.createContext(ctx);
   vm.runInContext(text.slice(a, b + 1), ctx);
