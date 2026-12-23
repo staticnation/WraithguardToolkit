@@ -22,6 +22,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | `getEncumbrance`, `getCapacity`, `getWalkSpeed`, `getRunSpeed`, `getCurrentSpeed`, `isSwimming`, `isOnGround`, `canMove`, `getKnockedDown` | fixed | `WgMenus.burden`, `capacity`, the walking body | in |
 | `getBirthSign`, `getCrimeLevel`, `isCharGenFinished` | kept in the Lua, or true | `A.sign`, the bounty, `CharGenState` | in |
 | Factions (`getFactions`, rank, reputation, expelled) | the record's, kept in the Lua | `A.factions` | part: Play's dialogue does not read the player's factions yet |
+| `getBarterGold`, `setBarterGold` | 0 | what the merchant has left to trade with, else its record's | in |
 | `NPC.getDisposition` | the record's | the disposition Play works out | in |
 
 ## 2. What the player carries and wears
@@ -53,6 +54,8 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Rest, LevelUp, and the services inside a conversation | part: Journal, Book, Scroll, Alchemy, QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
 | `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Dialogue, Trade and the services |
 | `setPauseOnMode`, `world.pause`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world | part: the player's own step keeps its pace |
+| `setGameTimeScale` | the Lua's clock only | the game's `timescale` | in |
+| `Debug.toggleGodMode`, `Debug.reloadLua` | kept; started as new | no blow takes the player's health; started again with what was saved | in |
 | `showMessage`, `showInteractiveMessage`, `#{sGMST}` | a toast | Play's message boxes | in |
 | `core.l10n` | the key | the mod's `l10n` files | part: English, and plain ICU (plural, select, number) |
 
@@ -61,7 +64,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
 | `I.SkillProgression` | never called | each skill use; with OpenMW's own scripts on, they count it | part: trainers, jail and the services' skill uses stay Play's |
-| `I.Combat.addOnHitHandler`, the `Hit` event | never called | melee blows and arrows on an actor a mod watches | part: armor and difficulty are already in the numbers, and spell damage does not go through it |
+| `I.Combat.addOnHitHandler`, the `Hit` event | never called | melee blows and arrows on an actor a mod watches | part: armor and difficulty are already in the numbers; spells do not send it |
 | `I.Crimes.commitCrime` | missing | the witnesses, the bounty | part: `wasCrimeSeen` is an estimate, as the answer comes a frame later |
 | `activeEffects`, `activeSpells`, `spells` (add, remove, modify) | empty | the effects in force, the spells known | part: Play works out the effects its magic does |
 
@@ -78,7 +81,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 1. A window of its own for Alchemy in Play; the mode is ready for it (Book, Scroll and Journal have theirs).
 2. The player's factions in Play's dialogue.
-3. Spell damage and trainers through `I.Combat` and `I.SkillProgression`.
+3. Trainers and jail through `I.SkillProgression`.
 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
 5. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
 6. Two stacks of one item, each with its own condition.

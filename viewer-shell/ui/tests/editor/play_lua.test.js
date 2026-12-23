@@ -117,6 +117,8 @@ module.exports = async (t) => {
   await done([{ k: 'plOver', move: true, combat: true, ui: true }, { k: 'plControls', c: { m: -1, s: 0, run: true, move: true } }]);
   t.ok(w.App.R.fly.keys.S === true && !w.App.R.fly.keys.W && w.WgPlay.walking() === false && w.WgPlay.keyHook({ code: 'KeyW', type: 'keydown' }) === null, 'a script walks the player backward, running');
   t.ok(F.toggle() === false && (await M.toggle()) === false && !M.open, 'its overrides hold the fight\'s and the menus\' keys');
+  await done([{ k: 'plControls', c: { m: 0, s: 0, use: false, move: false } }]);
+  t.ok(!w.App.R.fly.keys.S && L.ctl, 'the keys it held are let go when only its other controls stay');
   await done([{ k: 'plOver' }, { k: 'plControls', c: false }]);
   t.ok(!w.App.R.fly.keys.S && w.WgPlay.keyHook({ code: 'KeyW', type: 'keydown' }) === 'W', 'and let go');
 
@@ -139,6 +141,14 @@ module.exports = async (t) => {
   await done([{ k: 'activate', key: 'c1', by: 'player' }]);
   t.ok(opened === 1, 'and done when they let it');
 
+  // ---- god mode, and a merchant's gold set before it has traded.
+  await done([{ k: 'debug', what: 'god', on: true }, { k: 'plGold', key: 'r1', v: 77 }]);
+  { const hp = A.hp; S.hurt(A, 9, R, null); t.ok(A.hp === hp, 'nothing hurts the player in god mode'); }
+  await tell(); t.ok(frames.some(f => f.actors && f.actors.r1 && f.actors.r1.gold === 77), 'the gold reads back');
+  w.WgPlaySvc.who = { A: R, id: 'rat' }; w.WgPlaySvc.data = { speaker: { gold: 5 } };
+  t.ok(w.WgPlaySvc.merchant().gold === 77, 'and is what it trades with');
+  await done([{ k: 'debug', what: 'god', on: false }]);
+
   // ---- the player moved, the save, leaving.
   await done([{ k: 'plTeleport', cell: '', pos: [500, 600, 10], rz: 0 }]); await tell();
   t.ok(w.App.R.cam.tx === 500 && frames.some(f => f.play && (f.play.events || []).some(e => e.e === 'teleported')), 'moved at once in a square that is drawn');
@@ -148,9 +158,13 @@ module.exports = async (t) => {
   t.ok(JSON.parse(w.localStorage.getItem('wgPlayLua')).data.scripts['player|a'].v === 3, 'and it is kept');
   L.saved = null; calls.length = 0; await L.begin();
   { const s = calls.find(c => c[0] === 'start'); t.ok(s && s[1].extra.state.saved && s[1].extra.state.play.newGame === false, 'and given back'); }
-  A.name = 'Another'; L.saved = null; calls.length = 0; await L.begin();
+  A.name = 'Another'; calls.length = 0; await L.begin();
   t.ok(!calls.find(c => c[0] === 'start')[1].extra.state.saved, 'not to another character');
   t.ok(L.FIDELITY === undefined && w.WgPlay.FIDELITY.some(x => /OpenMW Lua mods run in Play/.test(x)) && !w.WgPlay.FIDELITY.some(x => /stubs/.test(x)), 'the Fidelity card says so');
+  await done([{ k: 'plCam', fov: 0.5 }]); L.reset();
+  t.ok(!w.App.R.fovY || w.App.R.fovY() !== 0.5, 'a restart gives the field of view back');
+  S.locks.set('c1', 40); Lu.FX.lock.call(Lu, { key: 'c1', level: 0 });
+  t.ok(!S.lockState({ key: 'c1' }).locked && S.lockState({ key: 'c1' }).level === 40, 'an unlock keeps the level');
   L.reset(); L.live = false; L.unlisten(); await Lu.stop();
 };
 module.exports.make = make;

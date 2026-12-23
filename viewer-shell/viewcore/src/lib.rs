@@ -54,6 +54,7 @@ pub mod vfs;
 pub mod vfsindex;
 pub mod weather;
 pub mod wgtb;
+pub mod winkeys;
 pub mod world;
 pub mod worldmap;
 

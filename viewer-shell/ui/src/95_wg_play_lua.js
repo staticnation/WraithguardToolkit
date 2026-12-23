@@ -42,6 +42,7 @@ const WgPlayLua={
   /** Play holds the screen: the Lua (again) with its player, and with what its scripts saved. */
   async begin(){
     const S=this.S(); if(!S) return false;
+    if(!this.live) this._preview=WgLua.running;   // the Preview's own run, started again on leave
     this.reset(); this.live=true; this.listen();
     const n=this._run=(this._run|0)+1;
     for(let i=0; i<200 && n===this._run && !(S._globalsRead && this.player()); i++) await new Promise(r=>setTimeout(r, 50));
@@ -53,9 +54,10 @@ const WgPlayLua={
     return WgLua.running;
   },
   reset(){
+    this.release();     // the keys and the field of view a script held
     this._sent.clear(); this._events=[]; this._press=[]; this._mouse=[]; this._wheel=null; this._mm=[0, 0]; this._hold.clear(); this._btn.clear();
     this.virtual=[]; this.hidden.clear(); this.over={move:false, combat:false, ui:false}; this.ctl=null; this._opening.clear(); this._acting=null; this._contSig=null; this._target=null;
-    this.standing=false; this._fov=null; this._savedAt=Date.now();
+    this.standing=false; this.god=false; this._savedAt=Date.now();
     for(const b of this._blows.values()) this.strike(b);
     this._blows.clear();
   },
@@ -65,7 +67,11 @@ const WgPlayLua={
     this._sent.clear();
     const S=this.S(), P=WgPlay.session||{}, fresh=!!(P.plan && P.plan.newGame && !P.luaBegun), out={};
     WgLua._sentA.clear(); WgLua._sentJ.clear(); WgLua._sentP='';
-    const f=WgLua.delta(0);
+    // What was pressed or happened while it started waits for the first frame.
+    const mine={_events:[], _press:[], _mouse:[], _wheel:null, _mm:[0, 0], _wantSave:false}, its={_keys:[], _acts:[], _console:[]};
+    const swap=(o, q)=>{ for(const k of Object.keys(q)){ const v=o[k]; o[k]=q[k]; q[k]=v; } };
+    swap(this, mine); swap(WgLua, its);
+    let f; try{ f=WgLua.delta(0); }finally{ swap(this, mine); swap(WgLua, its); }
     for(const k of ['player', 'hour', 'day', 'month', 'year', 'weather', 'globals', 'actors', 'journal', 'play']) if(f[k]!==undefined) out[k]=f[k];
     out.play=Object.assign(out.play||{}, {newGame:fresh});
     if(!fresh){ const d=this.read(); if(d) out.saved=d; }
@@ -75,9 +81,8 @@ const WgPlayLua={
     return Object.assign({}, extra||{}, {state:out});
   },
   read(){
-    if(this.saved) return this.saved.data;
-    let d=null; try{ if(localStorage.getItem('wgPlaySession')) d=JSON.parse(localStorage.getItem(this.SAVE)||'null'); }catch(_){}
     const A=this.player();
+    let d=this.saved; if(!d) try{ if(localStorage.getItem('wgPlaySession')) d=JSON.parse(localStorage.getItem(this.SAVE)||'null'); }catch(_){}
     return d && d.data && A && d.name===(A.name||'')? d.data : null;
   },
   /** Asks the scripts for what they save (`onSave`), and keeps it. Resolves when it is kept, or after 3 s. */
@@ -117,6 +122,8 @@ const WgPlayLua={
     if(n!==this._run) return;           // entered again meanwhile
     this.reset(); this.live=false;
     await WgLua.stop();
+    const S=this.S(), again=this._preview; this._preview=false;
+    if(again && S && S.on && n===this._run) await S.startLua();
   },
 
   /* ---- the frame: whether the world stands, and at what pace --------------------------------- */
@@ -198,6 +205,7 @@ const WgPlayLua={
     const g=F.gear||{}; if(g.weapon) a.eq.push([16, g.weapon]); if(g.ammo) a.eq.push([18, g.ammo]);
     const cb=A._cb; a.stance=cb && (cb.cast || cb.mode==='spell')? 2 : cb && cb.drawn? 1 : 0;
     const W=typeof WgAI==='object'? WgAI : null, d=W && W.dispOf && A.tag==='NPC_'? W.dispOf(A) : null; if(d!=null) a.dispNow=Math.max(0, Math.min(100, Math.round(d)));
+    const m=typeof WgPlaySvc==='object' && WgPlaySvc.merchants && WgPlaySvc.merchants.get(k); if(m) a.gold=Math.trunc(+m.gold||0); else if(A._luaGold!=null) a.gold=A._luaGold;
     if(F.spells && F.spells.length) a.spells=[...F.spells];
   },
   classRec(A){ const c=typeof WgMenus==='object' && WgMenus.classOf(A); return c? {id:String(c.id||c.n||'custom').toLowerCase(), name:c.n||c.id, major:c.major||[], minor:c.minor||[], attrs:c.attrs||c.attr||[], spec:c.spec|0} : null; },
@@ -315,9 +323,14 @@ const WgPlayLua={
     k.W=c.m>0.5; k.S=c.m<-0.5; k.D=c.s>0.5; k.A=c.s<-0.5; k.C=!!c.sneak;
     const h=WgPlay._held||(WgPlay._held={}); h.run=!!c.run!==!!h.alwaysRun;
   },
-  release(){
+  /** The movement keys and the pace `drive` held are let go (a Run key still down repeats, and so holds again). */
+  undrive(){
     const k=App.R && App.R.fly && App.R.fly.keys;
-    if(this.ctl && k) for(const n of ['W', 'S', 'A', 'D', 'C', 'J']) k[n]=false;
+    if(k) for(const n of ['W', 'S', 'A', 'D', 'C', 'J']) k[n]=false;
+    if(WgPlay._held) WgPlay._held.run=false;
+  },
+  release(){
+    if(this.ctl) this.undrive();
     if(this.ctl && this.ctl.use) WgPlayFight.release();
     this.ctl=null;
     if(this._fov && App.R && App.R.fovY===this._fov){ if(WgPlay._fovFn) App.R.fovY=WgPlay._fovFn; else delete App.R.fovY; App.R.dirty=true; }
@@ -505,6 +518,7 @@ const WgPlayLua={
       (A.facRep||(A.facRep=new Map())).set(e.id, +e.rep||0);
       const O=A.facOut||(A.facOut=new Set()); if(e.out) O.add(e.id); else O.delete(e.id); },
     plDisp(e){ const A=this.A(e.key); if(A) A.disp=+e.v||0; },
+    plGold(e){ const A=this.A(e.key), m=WgPlaySvc.merchants.get(e.key); if(m) m.gold=+e.v||0; else if(A) A._luaGold=+e.v||0; },
     plDown(e){ const A=this.player(); if(A) A.down=e.on? WgCombat.downFor(A) : 0; },
     plCond(e){ WgPlaySvc.setCondition(e.id, +e.v||0); },
     plCharge(e){ const A=this.player(); if(A) (A._charge||(A._charge=new Map())).set(e.id, +e.v||0); },
@@ -530,6 +544,7 @@ const WgPlayLua={
       const c=e.c||null, was=this.ctl;
       if(!c){ this.release(); return; }
       if(c.move && !(was && was.move)){ const k=App.R && App.R.fly && App.R.fly.keys; if(k) for(const n of Object.keys(k)) k[n]=false; }
+      else if(!c.move && was && was.move) this.undrive();
       this.ctl=c;
       if(c.move){ this.drive(c); if(c.jump){ const k=App.R.fly.keys; k.J=true; setTimeout(()=>{ k.J=false; }, 120); } }
       const use=!!c.use, had=!!(was && was.use);
@@ -632,6 +647,12 @@ const WgPlayLua={
       if(A && A.key==='player'){ if(!A.items.get(String(e.id).toLowerCase())) A.equipped.delete(String(e.id).toLowerCase()); WgMenus.applyGear(A); }
       if(WgMenus.open) WgMenus.draw(); if(WgMenus._cont) WgMenus.drawContainer(); };
     const msg=WgLua.FX.msg; WgLua.FX.msg=function(e){ if(!T.live) return msg.call(this, e); this.say('', 'do', 'message: '+e.text); WgPlay.say(String(e.text)); };
+    // Debug.toggleGodMode: nothing takes the player's health; Debug.reloadLua: from Play's own start.
+    const dbg=WgLua.FX.debug; WgLua.FX.debug=function(e){
+      if(!T.live) return dbg.call(this, e);
+      if(e.what==='god'){ T.god=e.on!==false; this.say(String(e.by||''), 'do', 'god mode '+(T.god? 'on' : 'off')+' (Debug.toggleGodMode)'); }
+      else if(e.what==='reload'){ this.say(String(e.by||''), 'do', 'Lua scripts started again (Debug.reloadLua)'); setTimeout(()=>{ if(T.live) WgLua.start(); }, 0); }
+      else dbg.call(this, e); };
     const act=WgLua.FX.activate; WgLua.FX.activate=function(e){
       if(!T.live || (e.by && e.by!=='player')) return act.call(this, e);
       const a=T._acting; T._acting=null;
@@ -639,7 +660,7 @@ const WgPlayLua={
       if(o) WgPlay.activate(o); else act.call(this, e); };
     this.hook(WgLua, 'apply', (go, a)=>{ T._heard=performance.now(); return go(); });
     this.hook(WgLua, 'start', async go=>{ if(T.live && WgLua.running) await T.save(); return go(); });
-    this.hook(WgPlay, 'enter', async go=>{ const r=go(); T.button(); return r; });
+    this.hook(WgPlay, 'enter', async go=>{ const r=go(); T.button(); await r; T.button(); return r; });   // from the Land view Play is on only later
     this.hook(WgPlay, 'begin', go=>{ const r=go(); T.begin(); return r; });
     this.hook(WgPlay, 'leave', go=>{ const r=go(); T.button(); T.leave(); return r; });
     this.hook(WgPlay, 'activate', (go, obj)=>obj? go() : T.activate(go));
@@ -655,6 +676,7 @@ const WgPlayLua={
       this.hook(WgMenus, 'toggle', go=>{ if(T.running()){ if(T.over.ui) return Promise.resolve(false); if(T.virtual.length){ T.virtual=[]; if(WgPlay.syncLook) WgPlay.syncLook(); return Promise.resolve(false); } } return go(); });
       this.hook(WgMenus, 'container', (go, o)=>{ const key=o && (o.refKey||o.key); T._target=key||null; if(!T.running() || !T.hidden.has('Container')) return go(); T.fill(key); T.virtual=['Container']; if(WgPlay.syncLook) WgPlay.syncLook(); return Promise.resolve(true); });
     }
+    if(typeof WgPlaySvc==='object') this.hook(WgPlaySvc, 'merchant', go=>{ const m=go(), A=WgPlaySvc.who && WgPlaySvc.who.A; if(m && A && A._luaGold!=null){ m.gold=A._luaGold; A._luaGold=null; } return m; });
     if(typeof WgTalk==='object') this.hook(WgTalk, 'talkTo', (go, t)=>{ T._target=(t && (t.refKey||t.key))||null; return go(); });
     if(typeof WgCombat==='object'){
       const about=(A, sw, source)=>{ const w=WgCombat.weapon(A), g=(A.fight||{}).gear||{}; return {weapon:sw && sw.fist? undefined : w? g.weapon : undefined, ammo:source==='ranged'? g.ammo||undefined : undefined,
@@ -664,7 +686,7 @@ const WgPlayLua={
       this.hook(WgCombat, 'drink', (go, S, A, k)=>{ const r=go(); if(A && T.live) T.event({e:'consume', key:A.key, id:k}); return r; });
     }
     if(typeof WgScripts==='object'){
-      this.hook(WgScripts, 'hurt', (go, D, n, by)=>{ if(T._blow && T.held(D, n, by)) return; const was=D && D.dead, r=go(); if(D && D.dead && !was && T.live) T.event({e:'died', key:D.key}); return r; });
+      this.hook(WgScripts, 'hurt', (go, D, n, by)=>{ if(T.god && T.live && D && D.key==='player' && n>0) return; if(T._blow && T.held(D, n, by)) return; const was=D && D.dead, r=go(); if(D && D.dead && !was && T.live) T.event({e:'died', key:D.key}); return r; });
     }
     if(typeof WgChargen==='object') this.hook(WgChargen, 'newGame', go=>{ T.forget(); return go(); });
   },

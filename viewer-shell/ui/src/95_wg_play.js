@@ -82,10 +82,21 @@ const WgPlay={
     const f=v=>v>=0? v+1 : 0;
     return (((f(s1.dev)<<24)|(f(s1.code)<<16)|(f(s2.dev)<<8)|f(s2.code))>>>0);
   },
-  /** The key map in force: the defaults, with the player's changes (`wgPlayKeys`, a JSON object action -> [device, code]) laid over. */
+  /** The player's keys as the game saved them in the registry (`game_keys`), action name -> packed DWORD, or null. */
+  _regKeys:null,
+  async readKeys(){
+    try{ let r=await Engine.call('game_keys'); if(typeof r==='string') r=JSON.parse(r); this._regKeys=r||null; }catch(_){ this._regKeys=null; }
+  },
+  /** The key map in force: the defaults, then the game's own rebound keys (slot 1, keyboard or mouse; an unset one is
+   *  unbound), then the player's changes (`wgPlayKeys`, a JSON object action -> [device, code]) laid over. */
   keymap(over){
     const m={};
-    for(const [, id] of this.ACTIONS) m[id]=(this.DEFAULTS[id]||[0,-1]).slice();
+    for(const [name, id] of this.ACTIONS){
+      m[id]=(this.DEFAULTS[id]||[0,-1]).slice();
+      const dw=this._regKeys && this._regKeys[name]; if(dw==null) continue;
+      const s=this.unpack(dw).slot1;
+      m[id]=s.dev===0 || s.dev===1? [s.dev, s.code] : [0, -1];
+    }
     if(over===undefined){ try{ over=JSON.parse(localStorage.getItem('wgPlayKeys')||'{}'); }catch(_){ over={}; } }
     for(const [id, v] of Object.entries(over||{})) if(m[id] && Array.isArray(v) && v.length===2) m[id]=[v[0]|0, v[1]|0];
     return m;
@@ -574,7 +585,7 @@ const WgPlay={
     document.title='Wraithguard - Play';
     const b=$('#btnPlay'); if(b) b.classList.add('on');
     this._art.clear(); this._sneakAt=0; this._place=''; this._slotKey=null;
-    this.styles(); this.readIni(); this.readReach();
+    this.styles(); this.readIni(); this.readReach(); this.readKeys();
     if(typeof WgMenus==='object') WgMenus.forget();   // the load order may have changed
     if(typeof WgPlaySplash==='object') WgPlaySplash.forget();
     this.restoreSession();
@@ -1147,7 +1158,7 @@ const WgPlay={
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, and an interior\'s north marker does not turn the arrow. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
-    'Keys: the game keeps them in the Windows registry, not Morrowind.ini; Play uses the game\'s defaults.',
+    'Keys: on Windows, the keys you rebound in the game are read from the registry; elsewhere the game\'s defaults. Joystick bindings and the mouse sensitivity are not read.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){

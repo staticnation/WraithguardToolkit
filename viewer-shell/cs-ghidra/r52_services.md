@@ -144,3 +144,6 @@ calls it for a record with the auto-calculate flag. `L` is the level less 1.
 - Reputation: 0 without a faction, else `iAutoRepFacMod*(rank+1) + iAutoRepLevMod*L` in a byte [M on the two GMST names,
   by their place in the table]. It replaces the record's.
 - Services: the class's.
+
+In the program: `ordercore::autocalc`, used by the services windows and by the viewer's scene (the fight, AI, auto-equip).
+The spells are not picked.

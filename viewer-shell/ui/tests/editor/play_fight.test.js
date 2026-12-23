@@ -59,6 +59,10 @@ module.exports = async (t) => {
   F.sheet(S, P); F.gear(S, P);
   t.ok(P.fight.gear.weapon === 'iron longsword' && C.skill(P) === 60 && C.attr(P, 0) === 60 && C.strengthNow(P) === 60, 'the player\'s sheet, skills and weapon');
 
+  // ---- the menus' armor number is the fight's (REVIEW.md 13): worn condition counted.
+  { const a = F.armorNow(S, P, []); t.ok(a && a.ar === C.armorRating(P), 'one rating: ' + (a && a.ar)); }
+  t.ok(F.pieceRating(10, -1, 90, 30) === 10 && F.pieceRating(10, 21, 60, 30) === 20, 'a weightless piece is not scaled');
+
   // ---- a broken weapon is taken off and stays at 0 (REVIEW.md 4).
   P.fight.gear.cond = 1; C.wear(S, P, 5); P._gearSig = null; F.gear(S, P);
   t.ok(P._cond.get('iron longsword') === 0 && !P.equipped.has('iron longsword') && P.fight.gear.weapon === '', 'broken: off, and not back whole at the next rebuild');

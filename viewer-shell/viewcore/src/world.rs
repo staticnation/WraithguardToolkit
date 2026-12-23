@@ -291,6 +291,7 @@ impl World {
                 self.land_edits.entry(g).or_default().push((pi, at, len));
             }
         }
+        self.work_out_auto_npcs();
         for (tag, id, v) in self.records.iter() {
             self.record_where.entry(id.to_string()).or_default().extend(v.plugins.iter().map(|&p| (p, *tag)));
         }
@@ -298,6 +299,49 @@ impl World {
             let wins = self.records.placed_type(id);
             // The placed type last; otherwise load order, then the tag, for a stable order.
             defs.sort_by_key(|(p, t)| (wins == Some(*t), *p, ordercore::records::placed_rank(t)));
+        }
+    }
+}
+
+impl World {
+    /// The auto-calculated NPCs' numbers (the short NPDT stores none), worked out from race,
+    /// sex, class and level once every record is in (`ordercore::autocalc`, the Editor's too),
+    /// and put where a full NPDT's go: `npc.skills` (the auto-equip pass), `actor_stats` and
+    /// `actor_fight` (the fight, the AI, the scripts). One without its race or class record
+    /// keeps none.
+    fn work_out_auto_npcs(&mut self) {
+        use ordercore::autocalc;
+        let mut skills = autocalc::default_skills();
+        for (i, s) in &self.npc.skill_defs {
+            if let Some(out) = skills.get_mut(*i) {
+                *out = *s;
+            }
+        }
+        let magicka = self.gmst.get("fnpcbasemagickamult").copied().unwrap_or(2.0) as f64;
+        let auto: Vec<(String, autocalc::Sheet, i32)> = self
+            .npc
+            .npcs
+            .iter()
+            .filter(|(_, n)| n.skills.is_none())
+            .filter_map(|(k, n)| {
+                let race = self.npc.races.get(&n.race.to_ascii_lowercase())?;
+                let class = self.npc.classes.get(&n.class.to_ascii_lowercase())?;
+                let race = autocalc::Race {
+                    attributes: std::array::from_fn(|i| race.attributes[i][usize::from(n.female)] as f64),
+                    bonuses: race.bonuses.iter().map(|&(s, b)| (s as usize, b as f64)).collect(),
+                };
+                Some((k.clone(), autocalc::sheet(&race, class, n.level as i64, &skills, magicka), n.level))
+            })
+            .collect();
+        for (k, s, level) in auto {
+            if let Some(n) = self.npc.npcs.get_mut(&k) {
+                n.skills = Some(s.skills);
+            }
+            let attrs = s.attributes.map(i32::from);
+            // As `actor_stats` takes a full NPDT: the best of the weapon skills and hand-to-hand.
+            let attack = [5usize, 4, 6, 7, 22, 23, 26].iter().map(|&i| i32::from(s.skills[i])).max().unwrap_or(0);
+            self.actor_stats.insert(k.clone(), [s.health, s.magicka, s.fatigue, level, attrs[0], attrs[3], attack, 0, attrs[4], i32::from(s.skills[8])]);
+            self.actor_fight.insert(k, FightDef { attrs, skills: Some(s.skills), kind: -1, ..Default::default() });
         }
     }
 }
@@ -1116,6 +1160,28 @@ mod wraithguard_world_tests {
         out.extend_from_slice(&[0; 8]);
         out.extend(body);
         out
+    }
+
+    /* An auto-calculated NPC (skills `None`) with made-up race and class records gets numbers where a
+       full NPDT's go; one without its class gets none. */
+    #[test]
+    fn auto_calculated_npcs_get_their_numbers() {
+        let mut w = super::World::default();
+        w.npc.races.insert("wg_race".into(), crate::npc::RaceDef { attributes: [[40, 30]; 8], ..Default::default() });
+        let class = ordercore::autocalc::Class { favored: vec![5], specialization: 0, major: vec![5], minor: vec![] };
+        w.npc.classes.insert("wg_class".into(), class);
+        let npc = |class: &str| crate::npc::NpcDef { race: "WG_Race".into(), class: class.into(), level: 1, female: true, ..Default::default() };
+        w.npc.npcs.insert("wg_a".into(), npc("WG_Class"));
+        w.npc.npcs.insert("wg_b".into(), npc("missing"));
+        w.work_out_auto_npcs();
+        // Level 1: the race's female 30s, Endurance favored 40; Long Blade major in a combat class 35.
+        let f = &w.actor_fight["wg_a"];
+        assert_eq!((f.attrs[0], f.attrs[5], f.skills.unwrap()[5]), (30, 40, 35));
+        let st = w.actor_stats["wg_a"];
+        // Health (30 + 40) / 2, magicka 30 x 2, fatigue 30 + 30 + 30 + 40.
+        assert_eq!((st[0], st[1], st[2], st[4], st[8]), (35, 60, 130, 30, 30));
+        assert!(w.npc.npcs["wg_a"].skills.is_some());
+        assert!(w.npc.npcs["wg_b"].skills.is_none() && !w.actor_stats.contains_key("wg_b"));
     }
 
     #[test]

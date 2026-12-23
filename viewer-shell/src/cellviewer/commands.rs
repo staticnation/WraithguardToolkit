@@ -2192,8 +2192,8 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
        (`viewcore::npc`). The page asks for it by `__npc/<id>`. */
     if let Some((id, mut opts)) = viewcore::npc::npc_request(path) {
         let w = w.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
-        // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an auto-calculated NPC (no skills):
-        // the mesh's own pick.
+        // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an NPC with no skills (auto-calculated,
+        // without its race or class): the mesh's own pick.
         if let Some(npc) = w.npc.npcs.get(&id.to_ascii_lowercase()) {
             let items: Vec<(String, i32)> = npc.items.iter().map(|(n, i)| (i.clone(), *n)).collect();
             if npc.skills.is_some() {
@@ -3656,6 +3656,14 @@ fn play_journal_json(quest: &str, defs: &[viewcore::playdata::JournalInfo]) -> s
     serde_json::json!({ "quest": quest, "name": name, "entries": entries })
 }
 
+/// Wraithguard: the player's rebound keys as Morrowind saved them in the Windows registry, `{action name: DWORD}`, or
+/// null where there is none (`viewcore::winkeys`; read only).
+#[tauri::command(async)]
+fn game_keys() -> Result<String, String> {
+    let map = viewcore::winkeys::read().map(|v| v.into_iter().map(|(n, d)| (n.to_string(), serde_json::json!(d))).collect::<serde_json::Map<_, _>>());
+    Ok(serde_json::json!(map).to_string())
+}
+
 /// Wraithguard: the game settings the overlays use, from the load order's GMSTs (the
 /// game's defaults where no plugin sets one).
 #[tauri::command(async)]
@@ -3947,14 +3955,14 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_fight` `uuui` + 8 `i` + 6 `i` + `i`: row, a creature (1), uses weapons and a shield (a creature's FLAG 0x4), its
 ///   combat skill (a creature's), the eight attributes, a creature's three attacks (least, most), and its type (2 Undead;
 ///   -1 for an NPC);
-/// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (none for an auto-calculated NPC);
+/// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (an auto-calculated NPC's worked out by `World`);
 /// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
 /// - `weapons` `suuuuuuudddiu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
 ///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: r40_combat.md 1.5);
-/// - `actor_armor` `uudii`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
+/// - `actor_armor` `uudiis`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
 ///   condition, its condition at its best (wear, r39.md 4), and the skill its weight class is rated by (21 Light,
-///   2 Medium, 3 Heavy, -1 for none: the sound it makes when struck, r55);
+///   2 Medium, 3 Heavy, -1 for none: the sound it makes when struck, r55), and its id (Lua's `getEquipment`);
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
 /// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
 ///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
@@ -4018,7 +4026,7 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
         tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64).u(u64::from(!d.enchant.is_empty()));
     }
     // Each worn armor piece: its rating at full condition and its best condition (wear and its rating by condition).
-    let mut pieces: Vec<(usize, usize, f32, i32, i32)> = Vec::new();
+    let mut pieces: Vec<(usize, usize, f32, i32, i32, String)> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         if a.1 != "NPC_" {
             continue;
@@ -4033,13 +4041,13 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
                 let id = id.to_ascii_lowercase();
                 let weight = w.item_weights.get(&id).copied().unwrap_or(0.0);
                 let (health, skill) = w.npc.wear.get(&id).map_or((0, -1), |d| (d.health, rules.skill(d.kind, weight)));
-                pieces.push((row, slot, *rating, health, skill));
+                pieces.push((row, slot, *rating, health, skill, id));
             }
         }
     }
-    tb.table("actor_armor", "uudii", pieces.len());
-    for (row, slot, rating, health, skill) in &pieces {
-        tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64).i(*skill as i64);
+    tb.table("actor_armor", "uudiis", pieces.len());
+    for (row, slot, rating, health, skill, id) in &pieces {
+        tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64).i(*skill as i64).s(id);
     }
     // What each can cast (r39.md 3): an NPC's own spells, a creature's; spells (0) and powers (5).
     let mut cast: Vec<(usize, String)> = Vec::new();
@@ -4412,8 +4420,8 @@ fn weapon_skill(kind: u32) -> Option<usize> {
 ///   the inventory); none of that skill, the next skill. A weapon in both hands, a bow or a crossbow takes the shield
 ///   off. Lights are not this pass's.
 ///
-/// `None` for an NPC with no skills in its record (auto-calculated: the game works them out from
-/// its class and level, which is not done here).
+/// `None` for an NPC with no skills: an auto-calculated one without its race or class record (the others' are worked
+/// out by `World`).
 fn auto_equip<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcDef, items: &'a [(String, i32)]) -> Option<Worn<'a>> {
     let skills = npc.skills.as_ref()?;
     let beast = w.npc.races.get(&npc.race.to_ascii_lowercase()).map(|r| r.beast).unwrap_or(false);
@@ -4719,7 +4727,7 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// and for what it sounds and fights like: `actor_boots` and `actor_flies` (see there). A race
 /// or item the load order has no weight for is left out, so the page divides by nothing and
 /// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
-/// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (auto-calculated) takes the
+/// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (see `auto_equip`) takes the
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
 /// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
 /// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
@@ -6531,8 +6539,8 @@ mod actor_body_tests {
 
     /* The boots an NPC wears sound its steps (r16.md): the class by the Boots slot's limits
        (iBootsWeight 20: Light to 12, Medium to 18), nothing for other armor or an NPC with none;
-       a creature's Flies flag rides along by row. These NPCs have no record with skills
-       (auto-calculated), so the stand-in is the first Boots armor they carry. */
+       a creature's Flies flag rides along by row. An NPC with no skills (see
+       `auto_equip`) has no pass, so the stand-in is the first Boots armor they carry. */
     #[test]
     fn an_npc_s_boots_class_and_a_creature_s_flies_flag_are_sent() {
         let mut w = World::default();
@@ -7327,6 +7335,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             where_used,
             asset_providers,
             game_settings,
+            game_keys,
             play_data,
             play_book_text,
             play_journal,

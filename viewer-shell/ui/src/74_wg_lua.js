@@ -213,6 +213,8 @@ const WgLua={
       scale:m && m.scale!=null? m.scale : (r.scale||1), enabled:!S.disabled.has(key),
       // A teleport door's destination (types.Door.destPosition...), and a lock MWScript set (types.Lockable).
       door:r.door? {pos:r.door.pos, rot:r.door.rot, cell:r.door.cell||''} : undefined, lock:S.locks.has(key) || r.lock? (st=>st.locked? st.level||1 : 0)(S.lockState({key, _ref:r})) : undefined,
+      // The level it had before it was unlocked: `lock` with none given locks it at that again.
+      lockWas:S.locks.has(key) || r.lock? (st=>st.locked? undefined : st.level||undefined)(S.lockState({key, _ref:r})) : undefined,
       cell:ext? {name:(cell && cell.name)||'', ext:true, gx:Math.floor(p[0]/8192), gy:Math.floor(p[1]/8192), region:(cell && cell.region)||''} : {name:cell.name||'', ext:false}};
   },
   t(key, r){ return WgScripts.inst.get(key) || {key, id:String(r.id).toLowerCase(), _ref:r, base:{pos:(r.pos||[0,0,0]).slice(), rot:(r.rot||[0,0,0]).slice()}}; },
@@ -476,7 +478,7 @@ const WgLua={
       else this.say(by, 'do', String(e.what).replace(/^render:/, 'render mode ')+' '+(on? 'on' : 'off')+' (kept for the scripts, not drawn in the Preview)');
     },
     // types.Lockable's lock and unlock: the same lock MWScript's GetLocked, Lock and Unlock use.
-    lock(e){ WgScripts.locks.set(e.key, Math.max(0, e.level|0)); this.say('', 'do', (e.level>0? 'locked '+this.name(e.key)+' at '+(e.level|0) : 'unlocked '+this.name(e.key))); },
+    lock(e){ if(e.level>0) WgScripts.locks.set(e.key, e.level|0); else WgScripts.unlockRef({key:e.key}); this.say('', 'do', (e.level>0? 'locked '+this.name(e.key)+' at '+(e.level|0) : 'unlocked '+this.name(e.key))); },
     // types.Door.activateDoor: said; the Preview does not turn a door.
     door(e){ this.say('', 'do', (e.open? 'opened ' : 'closed ')+this.name(e.key)+' (types.Door.activateDoor)'); },
     // core.quit: OpenMW quits to the OS; here the Lua run's scripts stop.

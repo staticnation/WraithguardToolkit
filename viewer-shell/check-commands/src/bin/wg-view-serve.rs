@@ -181,6 +181,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "game_settings" => Reply::Json(t::game_settings(st())?),
         "play_book_text" => Reply::Json(t::play_book_text(s(a, "id"), st())?),
         "play_journal" => Reply::Json(t::play_journal(s(a, "quest"), st())?),
+        "game_keys" => Reply::Json(t::game_keys()?),
         "walk_player_from_save" => Reply::Json(t::walk_player_from_save(s(a, "path"))?),
         "scene_scripts" => Reply::Bytes(t::scene_scripts(strs(a, "ids"), st())?.0),
         "script_texts" => Reply::Bytes(t::script_texts(strs(a, "names"), st())?.0),

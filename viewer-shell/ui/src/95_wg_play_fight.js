@@ -130,10 +130,10 @@ const WgPlayFight={
     const quiver=hand && kind(hand)===11? hand : eq.find(k=>W.has(k) && ammo(k))||'';
     const rules=A._rules||{base:30, bare:0.0065}, old=A.fight.gear, pieces=[];
     if(old && old.weapon && old.cond!=null) A._cond.set(old.weapon, old.cond);
-    for(const p of A.fight.armor||[]) if(p.id) A._cond.set(p.id, p.cond);
+    for(const p of A.fight.armor||[]) if(p.id && p.cond!=null) A._cond.set(p.id, p.cond);
     for(const id of eq){
       const d=A._defs.get(id); if(!d || d.slot<0 || pieces.some(p=>p.slot===d.slot)) continue;
-      const rating=d.skill<0? d.rating : d.rating*(+sk[d.skill]||0)/rules.base;
+      const rating=this.pieceRating(d.rating, d.skill, sk[d.skill], rules.base);
       pieces.push({id, slot:d.slot, rating, health:d.health, cond:A._cond.has(id)? A._cond.get(id) : d.health});
     }
     let ar=0;
@@ -145,6 +145,18 @@ const WgPlayFight={
     A.fight.gear={weapon:hand, ar, shield:A.fight.armor.some(p=>p.slot===8), ammo:quiver, ammoCount:quiver? (A.items.get(quiver)|0) : 0,
       cond:hand && A._cond.has(hand)? A._cond.get(hand) : null};
     return A.fight.gear;
+  },
+  /** A piece's rating for this wearer (`calcItemARWithNPCBase` 0x4a0fd0): its own x the skill of its weight class /
+   *  iBaseArmorSkill; a weightless one's (class -1) its own, unscaled. */
+  pieceRating(rating, skill, value, base){ return skill<0? rating : rating*(+value||0)/base; },
+  /** The armor rating for the menus, the one a blow meets (92_wg_combat.js `armorRating`: condition and the Shield effect
+   *  counted), or null before the player's sheet is made. `defs`: [id, `item_defs` row] from the menus' records, for
+   *  pieces the program has not been asked about yet. */
+  armorNow(S, A, defs){
+    if(!S || !A || !A.pcSkills || !A._defs || !A._cond || !A.fight || typeof WgCombat!=='object') return null;
+    for(const [id, d] of defs) if(!A._defs.has(id)) A._defs.set(id, d);
+    this.gear(S, A);
+    return {pieces:A.fight.armor||[], ar:WgCombat.armorRating(A)};
   },
   /** The player's constant effects, from the records the menus read: the effect slots, elemental shields, Reflect and
    *  Spell Absorption of its abilities, afflictions and curses (their attribute and skill effects are in its numbers

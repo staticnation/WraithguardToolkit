@@ -155,13 +155,26 @@ const WgMenus={
     const c=w<=base*this.gm('fLightMaxMod', 0.6)+0.0005? 0 : w<=base*this.gm('fMedMaxMod', 0.9)+0.0005? 1 : 2;
     return {cls:c, skill:[21, 2, 3][c]};
   },
-  /** A piece's rating against the player's skill: its armor x skill / iBaseArmorSkill. */
-  rating(A, r){ return (+r.ar||0)*this.skill(A, this.armorClass(r).skill)/Math.max(1, this.gm('iBaseArmorSkill', 30)); },
+  /** A piece's rating against the player's skill, by the fight's rule (95_wg_play_fight.js `pieceRating`). */
+  rating(A, r){
+    const skill=+r.w>0? this.armorClass(r).skill : -1, base=Math.max(1, this.gm('iBaseArmorSkill', 30)), ar=+r.ar||0;
+    if(typeof WgPlayFight==='object') return WgPlayFight.pieceRating(ar, skill, skill<0? 0 : this.skill(A, skill), base);
+    return skill<0? ar : ar*this.skill(A, skill)/base;
+  },
   /** The combat's slot index (92_wg_combat.js `armorRating`): 0 helmet .. 7 right hand, 8 shield. */
   AR_SLOT:{helmet:0, cuirass:1, lpauldron:2, rpauldron:3, greaves:4, boots:5, lhand:6, rhand:7, shield:8},
   AR_SHARE:[0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1],
-  /** The armor worn: {pieces:[{slot, rating, health, cond}], ar} - `ar` the whole rating, the bare slots by Unarmored. */
+  /** The armor worn: {pieces:[{slot, rating, health, cond}], ar} - `ar` the whole rating, the bare slots by Unarmored.
+   *  In Play it is the fight's (`armorNow`); the sum here stands only where there is no fight. */
   armor(A){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, S=typeof WgScripts==='object'? WgScripts : null;
+    if(F && F.armorNow && A){
+      const defs=[...(A.equipped||[])].flatMap(id=>{
+        const r=this.item(id), slot=r.t==='ARMO'? this.AR_SLOT[this.slotOf(r)] : null;
+        return slot==null? [] : [[id, {weight:+r.w||0, slot, skill:+r.w>0? this.armorClass(r).skill : -1, rating:+r.ar||0, health:r.health|0}]];
+      });
+      const now=F.armorNow(S, A, defs); if(now) return now;
+    }
     const pieces=[];
     for(const id of (A && A.equipped)||[]){
       const r=this.item(id); if(r.t!=='ARMO') continue;

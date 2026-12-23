@@ -102,6 +102,10 @@ pub struct RaceDef {
     pub weight: [f32; 2],
     /// RACE NPCS: its abilities and powers (spell ids), for the constant effects.
     pub spells: Vec<String>,
+    /// RADT: the eight attributes (male, female) and the skill bonuses (skill, bonus), which
+    /// an auto-calculated NPC's numbers start from (`ordercore::autocalc`).
+    pub attributes: [[i32; 2]; 8],
+    pub bonuses: Vec<(i32, i32)>,
 }
 
 /// An NPC_ record: what the figure is built from, and (for the object inspector) who it is.
@@ -125,8 +129,8 @@ pub struct NpcDef {
     /// NPCS: its spells and abilities (a vampire's among them).
     pub spells: Vec<String>,
     /// NPDT's 27 skills in the record's order (0 Block, 2 Medium Armor, 3 Heavy Armor, 17
-    /// Unarmored, 21 Light Armor...). `None` for an auto-calculated NPC (the short NPDT): the
-    /// game works its skills out from the class and level, which is not done here.
+    /// Unarmored, 21 Light Armor...). An auto-calculated NPC (the short NPDT) stores none:
+    /// `World` works them out once every record is in (`None` without its race or class).
     pub skills: Option<[u8; 27]>,
 }
 
@@ -199,6 +203,9 @@ pub struct Assembled {
 pub struct NpcTables {
     pub bodies: HashMap<String, BodyPartDef>,
     pub races: HashMap<String, RaceDef>,
+    /// CLAS and SKIL, for the auto-calculated NPCs: a class by lowercased id, a skill by its number.
+    pub classes: HashMap<String, ordercore::autocalc::Class>,
+    pub skill_defs: HashMap<usize, ordercore::autocalc::Skill>,
     pub npcs: HashMap<String, NpcDef>,
     pub wear: HashMap<String, WearDef>,
     /// LEVI: a leveled item list's entries, (level, item id).
@@ -306,6 +313,9 @@ impl NpcTables {
                 b"RACE" => {
                     self.races.remove(&k);
                 }
+                b"CLAS" => {
+                    self.classes.remove(&k);
+                }
                 b"NPC_" => {
                     self.npcs.remove(&k);
                 }
@@ -340,6 +350,8 @@ impl NpcTables {
             }
         }
         self.bodies.extend(raw.tables.bodies);
+        self.classes.extend(raw.tables.classes);
+        self.skill_defs.extend(raw.tables.skill_defs);
         self.races.extend(raw.tables.races);
         self.npcs.extend(raw.tables.npcs);
         self.wear.extend(raw.tables.wear);
@@ -373,7 +385,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH" | b"BOOK")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH" | b"BOOK" | b"CLAS" | b"SKIL")
 }
 
 /// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
@@ -408,6 +420,43 @@ fn collect_mgef(raw: &mut NpcRaw, body: &[u8]) {
     }
 }
 
+/// CLAS: CLDT's two favored attributes, specialization, then minor and major skills in turn.
+/// SKIL: INDX (the skill's number) and SKDT's governing attribute and specialization.
+fn collect_class_or_skill(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
+    let (mut id, mut deleted, mut index, mut skill, mut class) = (String::new(), false, None, None, None);
+    for s in Subs::new(body) {
+        let d = s.data;
+        let n = |i: usize| i32le(d, 4 * i).max(0) as usize;
+        match &s.tag {
+            b"NAME" => id = cstring(d),
+            b"DELE" => deleted = true,
+            b"CLDT" if d.len() >= 52 => {
+                class = Some(ordercore::autocalc::Class {
+                    favored: vec![n(0), n(1)],
+                    specialization: i32le(d, 8) as i64,
+                    minor: (0..5).map(|k| n(3 + 2 * k)).collect(),
+                    major: (0..5).map(|k| n(4 + 2 * k)).collect(),
+                });
+            }
+            b"INDX" if d.len() >= 4 => index = Some(n(0)),
+            b"SKDT" if d.len() >= 8 => skill = Some(ordercore::autocalc::Skill { attribute: n(0), specialization: i32le(d, 4) as i64 }),
+            _ => {}
+        }
+    }
+    if &tag == b"SKIL" {
+        if let (Some(i), Some(s)) = (index, skill) {
+            raw.tables.skill_defs.insert(i, s);
+        }
+        return;
+    }
+    let k = id.to_ascii_lowercase();
+    if deleted && !k.is_empty() {
+        raw.deleted.push((tag, k));
+    } else if let (false, Some(c)) = (k.is_empty(), class) {
+        raw.tables.classes.insert(k, c);
+    }
+}
+
 /// Reads one record of the kinds above into `raw`.
 pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     if !wants(tag) {
@@ -415,6 +464,10 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     }
     if &tag == b"MGEF" {
         collect_mgef(raw, body);
+        return;
+    }
+    if &tag == b"CLAS" || &tag == b"SKIL" {
+        collect_class_or_skill(raw, tag, body);
         return;
     }
     let mut id = String::new();
@@ -462,6 +515,8 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             }
             // RACE: skill bonuses (56 bytes), attributes (64), then height, weight, flags.
             b"RADT" if s.data.len() >= 140 => {
+                r.bonuses = (0..7).map(|k| (i32le(s.data, 8 * k), i32le(s.data, 8 * k + 4))).filter(|b| b.0 >= 0).collect();
+                r.attributes = std::array::from_fn(|i| [i32le(s.data, 56 + 8 * i), i32le(s.data, 60 + 8 * i)]);
                 r.height = [f32le(s.data, 120), f32le(s.data, 124)];
                 r.weight = [f32le(s.data, 128), f32le(s.data, 132)];
                 r.beast = i32le(s.data, 136) & 2 != 0;

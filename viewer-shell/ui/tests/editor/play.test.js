@@ -240,6 +240,12 @@ module.exports = async (t) => {
   P.useDoor(swing); t.ok(heard[1] === 'Door Close' && stopped.pop() === 'door open', 'used while opening: it turns back');
   P.useDoor(swing); P.swingStep(2); t.ok(heard[2] === 'Door Open' && Math.abs(rz - 0.5 - Math.PI / 2) < 1e-9 && !P.swingStep(0.1), 'used while closing: open, and stops there');
   P.useDoor(swing); P.swingStep(2); t.ok(heard[3] === 'Door Close' && Math.abs(rz - 0.5) < 1e-9, 'an open door closes to where it was placed');
+  // ---- the game's own rebound keys (r50_ui.md 5): slot 1 over the defaults.
+  P._regKeys = { Forward: P.pack({ dev: 0, code: 0xc8 }, { dev: -1, code: -1 }), Use: P.pack({ dev: 1, code: 2 }, { dev: -1, code: -1 }), Jump: 0 };
+  const km = P.keymap({});
+  t.ok(P.codeOf('forward', km) === 'ArrowUp' && P.mouseOf('use', km) === 2 && P.codeOf('jump', km) === null && P.codeOf('back', km) === 'KeyS', 'rebound, unbound and default: ' + J([km.forward, km.use, km.jump]));
+  P._regKeys = null;
+  t.ok(P.codeOf('forward', P.keymap({})) === 'KeyW', 'no registry: the defaults');
   // ---- message boxes: length x fMessageTimePerChar, three at once.
   t.ok(P.msgMs('1234567890') === 1000, 'ten characters, one second');
   for (const x of ['a1', 'b2', 'c3', 'd4']) P.say(x, 5);

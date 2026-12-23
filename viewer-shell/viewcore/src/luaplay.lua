@@ -210,6 +210,25 @@ over({ types.NPC }, 'getDisposition', function(old, o) local a = S.actors[keyOf(
 over({ types.NPC }, 'setBaseDisposition', function(old, o, p, v) old(o, p, v) emit({ k = 'plDisp', key = keyOf(o), v = actor(o).disp }) end)
 over({ types.NPC }, 'modifyBaseDisposition', function(_, o, p, d) types.NPC.setBaseDisposition(o, p, types.NPC.getBaseDisposition(o) + (tonumber(d) or 0)) end)
 
+-- What a merchant has to pay with: its record's until it has traded.
+do
+  local T = { types.Actor, types.NPC, types.Creature }
+  over(T, 'getBarterGold', function(_, o)
+    if isPlayer(o) then return 0 end
+    local a = S.actors[keyOf(o)]
+    if a and a.gold then return a.gold end
+    local d = data(o)
+    local r = d and d.id and hostRecord('', d.id)
+    return r and tonumber(r.baseGold) or 0
+  end)
+  over(T, 'setBarterGold', function(_, o, v)
+    needGlobal('setBarterGold')
+    if isPlayer(o) then return end
+    actor(o).gold = math.max(0, floor(tonumber(v) or 0))
+    emit({ k = 'plGold', key = keyOf(o), v = actor(o).gold })
+  end)
+end
+
 ---------------------------------------------------------------- what an actor carries, as objects
 local function carried(owner, id) local a = S.actors[owner] return a and a.items and math.abs(tonumber(a.items[id]) or 0) or 0 end
 local ItemData = {}
@@ -791,6 +810,9 @@ do
   local was = packages['openmw.world']
   packages['openmw.world'] = function(inst)
     local w = was(inst)
+    -- The game's own `timescale` is what Play's hours go by.
+    local scale = w.setGameTimeScale
+    rawset(w, 'setGameTimeScale', function(r) scale(r) if S.play then emit({ k = 'global', name = 'timescale', v = S.gameScale }) end end)
     -- I.ItemUsage: worn, held, drunk or eaten, as Play does it.
     rawset(w, '_runStandardUseAction', function(o, by, force)
       if not S.play then once('use', 'skip', 'UseItem is done in Play only') return end

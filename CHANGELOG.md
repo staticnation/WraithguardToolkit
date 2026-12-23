@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Play mode and the Preview: auto-calculated NPCs have their numbers** (`ordercore::autocalc`, `viewcore`'s `World`;
+  `cs-ghidra/r52_services.md` 11). Attributes, skills, health, magicka and fatigue are worked out from race, sex, class
+  and level as the game does, so these NPCs fight, move, carry, resist and equip by them instead of by stand-ins. The
+  services windows use the same sums. The spells the game picks for them are not given.
+
 - **Editor: the Construction Set's text tables, import** (File > Import Data). The file is read and what it would change is
   listed first, value by value; Import puts it into the pending changes as one undo step, and no plugin is written. Only
   records that exist are changed, and only the fields that differ. What cannot be used is named with its row: an unknown ID, a
@@ -43,8 +48,10 @@
   in the new Lua mods panel (off at first; what a mod needs is turned on with it). Scripts get Play's player: stats,
   skills, level, inventory and equipment, factions, spells and effects, keys and mouse, the menus as OpenMW's UI modes,
   the camera. They can change them, put a window of their own in place of the game's, stop an activation, change a
-  skill's gain or a hit, pause or slow the world, and save and load. MWSE mods still have only the few calls the
-  Preview answers. With no mod on, Play and the Preview are as they were.
+  skill's gain or a hit, pause or slow the world, set a merchant's gold or god mode, and save and load. What they save
+  stays with its character, and the field of view and keys they held are given back on a restart. An NPC's worn armor
+  shows in `getEquipment`, and an unlock keeps the lock's level. MWSE mods still have only the few calls the Preview
+  answers. With no mod on, Play and the Preview are as they were.
 - **The Lua mods check knows Play** (`luacheck.rs`): mods are checked with a player as Play gives them, so what works
   there is no longer counted as a gap.
 - **Lua windows: children by name** (`luarun.lua`): `pairs` over a window's content gives its children only, and a child
@@ -175,6 +182,9 @@
   4 seconds when it changes. Swinging doors are not in yet.
 - **Play mode: the third-person camera's pivot** is the player's race height x 124 above the feet, as the game's is
   (`cs-ghidra/r58_open.md` 8), sneaking or not; it was the Preview's eye height.
+- **Play mode: your rebound keys** (`viewcore/src/winkeys.rs`, `95_wg_play.js`). On Windows, Play reads the keys as
+  Morrowind saved them in the registry (`cs-ghidra/r50_ui.md` 5), including the per-user VirtualStore copy Windows keeps
+  for the game; nothing is written. Elsewhere, and with no saved keys, the game's defaults.
 - **Play mode: swinging doors** (`95_wg_play.js`). Activate turns a door a quarter turn in a second and plays its open
   or close sound, turning back when used while it moves, as the game does (`updateDoorMovement`, `Reference::activate`;
   `cs-ghidra/r52_misc.md` 14). Locks, keys and traps count for them too. It does not stop for whoever stands in its way.
@@ -335,6 +345,9 @@
 
 ### Fixed
 
+- **Play mode: one armor rating** (`95_wg_play_fight.js` `armorNow`, `pieceRating`; `95_wg_play_menus.js` `armor`,
+  `rating`). The inventory and containers showed a different number from the one blows met for worn pieces, weightless
+  (Bound) armor and the Shield effect. The menus now ask the fight. Tests: `play_fight`.
 - **Play mode: the player's constant effects** (`95_wg_play_fight.js` `constants`; `92_wg_combat.js` `wards`). Only the
   resistances and elemental shields counted. Worn Chameleon, Sanctuary and Fortify Attack now reach the fight, and the
   player's abilities and worn things give Reflect and Spell Absorption. Tests: `play_fight`.

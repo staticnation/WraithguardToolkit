@@ -725,8 +725,8 @@ const WgScripts={
   },
   /** An actor's attributes and skills as the scripts see them (base values; `famGet` adds what modifies them). Made the
    *  first time a script asks: from its record (NPDT); the fight and the walk read the same arrays from then on
-   *  (92_wg_combat.js `attr`, `skill`; 77_wg_ai.js `speeds`). An auto-calculated NPC and the player have no attributes
-   *  here: the Preview's stand-ins (its fights' 50s); no skills: 0, which the scripts are told. A creature has its
+   *  (92_wg_combat.js `attr`, `skill`; 77_wg_ai.js `speeds`). An auto-calculated NPC's are worked out by the program
+   *  (`ordercore::autocalc`) and sent as a record's. The player outside a save, and an NPC without its race or class, have none: the Preview's stand-ins (its fights' 50s); no skills: 0, which the scripts are told. A creature has its
    *  combat skill only: its 27 skills are 0 here. */
   statsOf(A){
     if(A.stat) return A.stat;
@@ -751,10 +751,10 @@ const WgScripts={
     if(f.kind==='slot') return Math.trunc(this.effectSlot(A, f.i));
     const st=this.statsOf(A), who=A.key==='player'? 'the player' : A.id;
     if(f.kind==='attr'){
-      if(st.guessAttr) this.once(ctx.run.script, 'gattr|'+A.key, 'warn', who+' has no attributes in its record (auto-calculated): Get'+this.ATTRS[f.i]+' answers the Preview\'s stand-in');
+      if(st.guessAttr) this.once(ctx.run.script, 'gattr|'+A.key, 'warn', who+' has no attributes to read: Get'+this.ATTRS[f.i]+' answers the Preview\'s stand-in');
       return st.attr[f.i]+(f.i===0? (A.move && +A.move.strengthMod)||0 : 0);
     }
-    if(st.guessSkill) this.once(ctx.run.script, 'gskill|'+A.key, 'warn', who+' has no skills in its record ('+(A.tag==='CREA'? 'a creature: combat, magic and stealth only' : 'auto-calculated')+'): Get'+this.SKILLS[f.i]+' answers 0 until a script sets it');
+    if(st.guessSkill) this.once(ctx.run.script, 'gskill|'+A.key, 'warn', who+' has no skills in its record ('+(A.tag==='CREA'? 'a creature: combat, magic and stealth only' : 'no numbers to read')+'): Get'+this.SKILLS[f.i]+' answers 0 until a script sets it');
     return st.skill[f.i];
   },
   /** Set<X> and Mod<X> (r43_script.md 3). An attribute or skill: Set gives base and current the value (0x401290), Mod
@@ -1298,9 +1298,9 @@ const WgScripts={
       level:def? (def.level!=null? def.level|0 : def.stats? def.stats[3]|0 : 0) : 0, cspells:new Set((def && def.cspells)||[]),
       hp:st[0], mp:st[1], fp:st[2], max:st.slice(0, 3), ai:null, combat:null, dead:false, attacked:false, _hitT:0,
       // How it fights (its NPDT's level, strength, agility, attack skill and, for a creature,
-      // its strongest attack); an auto-calculated NPC and the player: middling numbers.
+      // its strongest attack); the player, and an NPC without its race or class: middling numbers.
       fight:{level:st[3]||1, str:st[4]||50, agi:st[5]||50, attack:st[6]||(t.player? 50 : 35), most:st[7]||0,
-        // Its fight sheet, skills and gear (92_wg_combat.js; `readScene`): null for an auto-calculated NPC and the player.
+        // Its fight sheet, skills and gear (92_wg_combat.js; `readScene`): null for the player and such an NPC.
         sheet:(def && def.fighter)||null, skills:(def && def.skills)||null, gear:(def && def.gear)? Object.assign({}, def.gear) : null,
         // Its own copies of what wears (r39.md 4): each armor piece's condition, its weapon's, its ammunition left; its spells.
         armor:((def && def.armor)||[]).map(p=>Object.assign({cond:p.health}, p)), spells:(def && def.spells)||[],
@@ -1308,13 +1308,13 @@ const WgScripts={
         // fight: r52_followups.md 1), r40_combat.md 1.
         resist:(def && def.resist)||null, resistEn:(def && def.resistEn)||null, enchFx:(def && def.enchFx)||null, shields:(def && def.shields)||null},
       // How it moves (its Speed and Athletics; a creature has no Athletics) and its AI
-      // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. An auto-calculated NPC moves
+      // ratings, [hello, fight, flee, alarm], for 77_wg_ai.js. Such an NPC moves
       // at a middling Speed.
       move:{speed:st[8]!=null? st[8] : 50, athletics:st[9]!=null? st[9] : (def && def.tag==='CREA'? -1 : 30), creature:!!(def && def.tag==='CREA'),
         // Its race's weight for its sex (the walk divisor; none when the race is unknown), its
         // Strength (capacity = 5 x it) and what it carries by what each weighs, for the
         // over-encumbered stop (77_wg_ai.js `speeds`, cs-ghidra/r16.md 2 and 4). `items` is the
-        // live inventory, so a burden follows what a script gives or takes. An auto-calculated
+        // live inventory, so a burden follows what a script gives or takes. Such an
         // NPC has no Strength here: its burden is not known and it is never stopped.
         weight:(def && +def.weight>0)? +def.weight : 0, strength:(def && def.stats && +def.stats[4]>0)? +def.stats[4] : 0,
         // Its abilities' constant effects (r27.md 5): Burden less Feather added to the burden (below 0 is 0), and Fortify
@@ -3187,7 +3187,7 @@ const WgScripts={
     const weapons={};
     for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]};
     // Each worn armor piece {slot, rating at full condition, health, skill its weight class is rated by}; what each casts; the spells and their effects.
-    for(const [row, slot, rating, health, skill] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push(Object.assign({slot, rating:+rating||0, health:health|0}, skill==null? {} : {skill:skill|0}));
+    for(const [row, slot, rating, health, skill, id] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push(Object.assign({slot, rating:+rating||0, health:health|0}, skill==null? {} : {skill:skill|0}, id? {id} : {}));
     for(const [row, k] of tb.actor_spells||[]) if(rows[row]) (rows[row].spells=rows[row].spells||[]).push(k);
     const spellDefs={}, mgefInfo={};
     for(const [k, kind, cost, flags] of tb.spells||[]) spellDefs[k]={kind, cost, flags, effects:[]};

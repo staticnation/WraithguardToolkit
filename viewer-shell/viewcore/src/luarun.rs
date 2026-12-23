@@ -1214,9 +1214,10 @@ mod tests {
             local coins = inv:find('gold_001'):split(10) print('split', coins.count, inv:countOf('gold_001'))\n\
             local chest = world.getObjectByFormId('k1') coins:moveInto(T.Container.content(chest)) print('chest', T.Container.content(chest):countOf('gold_001'))\n\
             inv:find('wg_dagger'):teleport(p.cell, util.vector3(1, 2, 3)) print('left', inv:countOf('wg_dagger'), inv:find('wg_dagger'))\n\
-            inv:find('gold_001'):remove(5) print('gold', inv:countOf('gold_001')) end } }";
+            inv:find('gold_001'):remove(5) print('gold', inv:countOf('gold_001'))\n\
+            local npc = world.getObjectByFormId('k2') T.NPC.setBarterGold(npc, 60) print('barter', T.NPC.getBarterGold(npc)) end } }";
         let (_, a) = playing(&[("scripts/t/g.lua", "GLOBAL", text)], serde_json::json!({}));
-        assert_eq!(texts(&a), ["split 10 20", "chest 10", "left 0 nil", "gold 15"], "{a}");
+        assert_eq!(texts(&a), ["split 10 20", "chest 10", "left 0 nil", "gold 15", "barter 60"], "{a}");
         let n: Vec<(String, i64)> = of_kind(&a, "inv").iter().map(|e| (e["key"].as_str().unwrap().to_string() + "/" + e["id"].as_str().unwrap(), e["n"].as_i64().unwrap())).collect();
         assert_eq!(n, [("player/gold_001".to_string(), -10), ("k1/gold_001".into(), 10), ("player/wg_dagger".into(), -2), ("player/gold_001".into(), -5)]);
         assert_eq!(of_kind(&a, "create")[0]["id"], "wg_dagger");

@@ -37,6 +37,7 @@
 pub mod appdir;
 pub mod apply;
 pub mod authoring;
+pub mod autocalc;
 pub mod cells;
 pub mod cfg;
 pub mod derive;

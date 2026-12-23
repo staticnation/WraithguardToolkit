@@ -15,7 +15,7 @@ teleport doors with the fade, loading bar and tooltip are in; the crosshair, com
 compass frame holds no local map yet and ignores an interior's north marker); the weapon and magic slots are in (bare hands show an
 empty slot: the hand-to-hand icon's path is not read; the enchantment mark on a magic item is not drawn);
 plugin locks, keys, traps and a load door's open sound are in
-(a swinging door turns with its sounds; left: stopping for whoever stands in its way, and NPCs opening doors); left in P1: reading rebound keys from the registry.
+(a swinging door turns with its sounds; left: stopping for whoever stands in its way, and NPCs opening doors). Rebound keys are read from the Windows registry (not tried on a real Windows machine; joystick slots and mouse sensitivity are not read).
 The Bink 1 decoder (`viewer-shell/bink`, crate `wg-bink`) is under way for the game's videos: the container, the header tool
 and the video decoding are in (frames match another decoder's output byte for byte); the audio decoding is in too (checked against another decoder's output); the program's side of playing it is in (the `video_*` commands, `cellviewer/commands/video.rs`), and so is the page's player (`96_wg_video.js`: the logos, the intro and `PlayBink`). The load screens are in (`95_wg_play_splash.js`). Left: the credits video and the menu logo's place behind the main menu (no main menu yet), and whether the game's volume setting reaches Bink's sound (unread, r50 1).
 What the game does around its videos and load screens (`PlayBink`, Esc skip, the world stops, music, the Splash pick and what triggers it): `viewer-shell/cs-ghidra/r50_play_research.md` (sections 1 and 2). Character creation, the class quiz's scoring, the starting numbers and what a new game sets: sections 3 and 4.
@@ -156,9 +156,9 @@ are done and marked so.)
   scene only (the Preview shows one cell); an exterior's grid square picking the cell is not modeled; SkipAnim (one frame
   a call, as the game) holds only an actor drawn from its animation pool (the game holds any animated reference for
   that frame, `r52_anim.md` 6).
-- Attributes and skills of auto-calculated NPCs, of the player outside a save, and creatures' 27 skills: the Preview
-  has no values for them (stand-ins and 0, logged). The game's formula is read (`cs-ghidra/r52_services.md` 11); only the
-  services use it.
+- Attributes and skills of the player outside a save, and creatures' 27 skills: the Preview has no values for them
+  (stand-ins and 0, logged). Auto-calculated NPCs have theirs; the spells the game picks for them (0x4d78f0) are not
+  given.
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
