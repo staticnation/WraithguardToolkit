@@ -5,7 +5,10 @@ Read from OpenMW 0.52's own API pages (`resources/lua_api`, and the published re
 from the calls its built-in scripts make; facts only, no code taken. The Preview without Play answers as before.
 
 The parts: `viewcore/src/luarun.lua` (the API), `viewcore/src/luaplay.lua` (what Play adds to it), `ui/src/74_wg_lua.js`
-(the scene, a frame at a time), `ui/src/74_wg_luaplay.js` (Play's player, menus and input, both ways).
+(the scene, a frame at a time), `ui/src/75_wg_luaui.js` (a mod's own windows), `ui/src/95_wg_play_lua.js` (Play's
+player, menus and input, both ways, and the Lua mods panel). The windows the modes open are Play's own
+(`95_wg_play_menus.js`, `95_wg_play_books.js` for Book, Scroll and Journal, `95_wg_play_rest.js`, `95_wg_play_talk.js`
+and `95_wg_play_services.js`).
 
 The order is by how many kinds of mod stop without it. That is a judgment, not a count: no mod was counted for it.
 
@@ -15,26 +18,28 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `stats.attributes`, `stats.skills` (base, modifier, damage, modified, progress), of NPCs too | 50 and 30, writes lost | `A.attr`, `A.pcSkills`, `A.skillXp`; worn enchantments, absorbs and a script's own part are the modifier | in |
+| `stats.attributes`, `stats.skills` (base, modifier, damage, modified, progress), of NPCs too | 50 and 30, writes lost | the player's sheet and skills (`A.stat`, the fight's own), `A.skillXp`; worn enchantments, absorbs and a script's own part are the modifier | in |
+| `stats.dynamic` (health, magicka, fatigue) | kept in the Lua | the player's bars; a mod's change lands as the difference since the last frame, so Play's own changes in that frame stay | in |
 | `stats.level` (current, progress, skillIncreasesForAttribute, ...ForSpecialization), `stats.reputation` | 1 and 0 | `A.level`, `levelProgress`, `attrCount`, `specCount` | in |
 | `types.Player.record`, `NPC.record` of the player | an id only | `A.name`, `race`, `cls`, `sex`, `head`, `hair` | in |
 | `NPC.classes` of a custom class; `core.stats.Skill` `skillGain` | missing; every use worth 1 | the character's class; the load order's SKIL | in |
 | `getEncumbrance`, `getCapacity`, `getWalkSpeed`, `getRunSpeed`, `getCurrentSpeed`, `isSwimming`, `isOnGround`, `canMove`, `getKnockedDown` | fixed | `WgMenus.burden`, `capacity`, the walking body | in |
-| `getBirthSign`, `getCrimeLevel`, `isCharGenFinished` | kept in the Lua, or true | `A.sign`, the bounty, `CharGenState` | in |
-| Factions (`getFactions`, rank, reputation, expelled) | the record's, kept in the Lua | `A.factions` | part: Play's dialogue does not read the player's factions yet |
+| `getBirthSign`, `getCrimeLevel`, `isCharGenFinished`, and `setBirthSign`, `setCrimeLevel`, `setKnockedDown` | kept in the Lua, or true | `A.sign`, the bounty, `CharGenState` | in |
+| `isWerewolf`, `types.Player.addTopic`, `quests` (stage, `finished`) | kept in the Lua | the werewolf state, the topics the player knows, the journal; `finished` is kept with the session | in |
+| Factions (`getFactions`, rank, reputation, expelled; join, leave, set and modify rank and reputation, expel, clear) | the record's, kept in the Lua | `A.factions`, which the stats window, ownership and dialogue read | part: dialogue reads the factions and ranks, not reputation or expelled |
 | `getBarterGold`, `setBarterGold` | 0 | what the merchant has left to trade with, else its record's | in |
-| `NPC.getDisposition` | the record's | the disposition Play works out | in |
+| `NPC.getDisposition`, `setBaseDisposition`, `modifyBaseDisposition` | the record's | the disposition Play works out | in |
 
 ## 2. What the player carries and wears
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `inventory(o)` as objects (`type`, `recordId`, `count`, `parentContainer`), containers and NPCs too | an id and a count | `items` | part: one object a kind of item, not one a stack |
+| `inventory(o)` as objects (`type`, `recordId`, `count`, `parentContainer`), containers and NPCs too; `isResolved`, `resolve` | an id and a count | `items`; `resolve` rolls the leveled lists | part: one object a kind of item, not one a copy |
 | `item:remove`, `split`, `moveInto`, `teleport` | not on an item | `items`, a dropped reference | in |
 | `getEquipment`, `setEquipment`, `hasEquipped` | empty, nothing | `A.equipped`; an NPC's weapon and armor read | part: only the player's is changed |
-| `itemData` (condition, charge) | kept in the Lua | Play's condition and charge | part: Play keeps one for all copies of an item |
-| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, a repair tool | part: no book, scroll or ingredient use |
-| `onActivated`, `onActivate`, `I.Activation`, `onTeleported`, `onQuestUpdate`, `onPlayerAdded`, `onNewGame`, `Died` | not sent | the Activate key, doors, the journal | in |
+| `itemData` (condition, charge) | kept in the Lua | the condition and charge of the copy in use | part: Play keeps each copy's own (`WgCopies`), but the Lua sees only the copy in use |
+| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, a repair tool | part: no book, scroll or ingredient use from the Lua (Play opens a book from the pack, but `UseItem` does not reach it yet) |
+| `onActivated`, `onActivate`, `I.Activation`, `onTeleported`, `onQuestUpdate`, `onPlayerAdded`, `onNewGame`, `Died` | not sent | the Activate key (through `WgLua.activate`), doors, the journal | in |
 
 ## 3. Keys, the mouse and the controls
 
@@ -43,17 +48,18 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | `onInputAction`, `isActionPressed`, triggers and actions | OpenMW's default keys | Play's key map, the mouse buttons included | in |
 | Mouse buttons, wheel and movement (`onMouse...`, `isMouseButtonPressed`, `getMouseMoveX/Y`) | never | the window's events | in |
 | `I.Controls` overrides, `self.controls` of the player | kept | the walking body, the fight's and the menus' keys | part: movement is all or nothing, as keys are |
-| Control switches | kept | the same ones scripts turn off | part: Looking, Magic and VanityMode are kept only |
+| Control switches | kept | the same ones scripts turn off; Magic stops casting | part: Looking and VanityMode are kept only |
+| `isTeleportingEnabled`, `setTeleportingEnabled`; `input.isIdle` | kept | Play's teleport spells honour the switch | in |
 | Stance, selected spell and enchanted item | fixed | the fight's state, `readyMagic` | in |
 
 ## 4. Menus and windows
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `I.UI` modes read, `UiModeChanged`, `isWindowVisible` | no modes | every window of Play | in |
-| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Rest, LevelUp, and the services inside a conversation | part: Journal, Book, Scroll, Alchemy, QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
-| `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Dialogue, Trade and the services |
-| `setPauseOnMode`, `world.pause`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world | part: the player's own step keeps its pace |
+| `I.UI` modes read, `UiModeChanged`, `isWindowVisible` | no modes | every window of Play | part: a window is named by Play's mode (`Rest`, `LevelUp`, `Chargen...`), not by OpenMW's window ids (`WaitDialog`, `LevelUpDialog`); Jail, Loading and LoadingWallpaper are never reported |
+| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, and the services inside a conversation | part: Alchemy, QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
+| `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Book, Scroll, Journal, Dialogue, Trade and the services |
+| `setPauseOnMode`, `world.pause`, `isWorldPaused`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world; paused while a menu holds the world | part: the player's own step keeps its pace |
 | `setGameTimeScale` | the Lua's clock only | the game's `timescale` | in |
 | `Debug.toggleGodMode`, `Debug.reloadLua` | kept; started as new | no blow takes the player's health; started again with what was saved | in |
 | `showMessage`, `showInteractiveMessage`, `#{sGMST}` | a toast | Play's message boxes | in |
@@ -63,16 +69,16 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `I.SkillProgression` | never called | each skill use; with OpenMW's own scripts on, they count it | part: trainers, jail and the services' skill uses stay Play's |
-| `I.Combat.addOnHitHandler`, the `Hit` event | never called | melee blows and arrows on an actor a mod watches | part: armor and difficulty are already in the numbers; spells do not send it |
+| `I.SkillProgression` | never called | each skill use in a fight, in casting and with locks; with OpenMW's own scripts on, they count it | part: trainers, jail, skill books, a repair tool's Armorer and the services' Speechcraft and Mercantile go straight to Play; nothing sends a raise with its source (`_onSkillLevelUp`) |
+| `I.Combat.addOnHitHandler`, the `Hit` event (weapon, ammo, sourceType, strength) | never called | melee blows and arrows on an actor a mod watches | part: armor and difficulty are already in the numbers; spells do not send it |
 | `I.Crimes.commitCrime` | missing | the witnesses, the bounty | part: `wasCrimeSeen` is an estimate, as the answer comes a frame later |
-| `activeEffects`, `activeSpells`, `spells` (add, remove, modify) | empty | the effects in force, the spells known | part: Play works out the effects its magic does |
+| `activeEffects`, `activeSpells`, `spells` (add, remove, modify), `canUsePower` | empty | the effects in force, the spells known | part: Play works out the effects its magic does; adding or removing an NPC's spells is not passed on, only the player's |
 
 ## 6. The camera, saves, what a mod stores
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| Mode, position, yaw, pitch, field of view, crosshair | kept, not applied | Play's camera | part: first and third person; no static, preview or vanity view, no roll or offsets |
+| Mode, position, yaw, pitch, field of view, crosshair | kept, not applied | Play's camera | part: first and third person; no static, preview or vanity view, no roll or offsets, `setPreferredThirdPersonDistance` not passed on |
 | `onSave`, `onLoad`, named timers | never called | kept in the browser with Play's session: on leaving, every two minutes and when a switch changes | part: Play has no save file of its own |
 | `storage` written by a mod | gone when the Lua stops | saved with the scripts; OpenMW's own files are never written | in |
 | `player:teleport` | said, not done | at once in a drawn square, else through the fade | in |
@@ -80,31 +86,35 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 ## What is left, by what it would unlock
 
 1. A window of its own for Alchemy in Play; the mode is ready for it (Book, Scroll and Journal have theirs).
-2. The player's factions in Play's dialogue.
-3. Trainers and jail through `I.SkillProgression`.
+2. Every skill use through `I.SkillProgression`: trainers, jail, skill books, repair tools and the services.
+3. OpenMW's window ids for Play's windows, and the Jail and Loading modes.
 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
 5. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
-6. Two stacks of one item, each with its own condition.
+6. Each copy of an item as its own object to the Lua (Play already keeps each copy's condition).
+7. Faction reputation and expelled in Play's dialogue.
 
 ## Tried with
 
 Four small scripts of our own (stats, a key, a UI mode, a save) and two real mods read from Static's folders, on OpenMW
 0.52's own built-in scripts, over a stand-in page: Heroic Vigor (health and magicka come back, and stop after a hit)
-and InventoryExtender (its inventory and container windows take the place of Play's). Not yet in the program on a real
-load order.
+and InventoryExtender (its inventory and container windows take the place of Play's). The tests:
+`ui/tests/editor/play_lua.test.js` and the `play_*` cases in `viewcore/src/luarun.rs`; `luacheck.rs` checks mods with
+Play's player too. Not yet in the program on a real load order.
 
 ## MWSE mods: what running them would take
 
-Not built. This is for Static to decide.
+Not built for Play. The Lua mods panel has an MWSE switch, but it runs MWSE mods only as the Preview does (events,
+timers, the simplest `tes3` calls), with nothing of Play's player behind them. This is for Static to decide.
 
 **The size.** MWSE's autocomplete definitions (`viewcore/src/lua_api/mwse.json`) document 410 types with 2702 fields
 and 1436 calls (223 of them in `tes3`, 54 in `tes3ui`, 40 in `mwscript`, 29 in `mge`), 191 events and 75
 enumerations. 101 of the types are NetImmerse's (`ni...`): the scene graph itself.
 
 **What is there.** The Preview runs `main.lua` files with events, timers, configs, JSON and TOML, records
-(`tes3.getObject`), references, inventories and a mobile's bars. It fires 12 of the 191 events: `initialized`,
-`modConfigReady`, `loaded`, `cellChanged`, `referenceActivated`, `activate`, `keyDown` / `keyUp` / `key`,
-`combatStarted`, `combatStopped`, `enterFrame`, `simulate` and one `uiActivated`.
+(`tes3.getObject`), references, inventories and a mobile's bars. It fires 14 of the 191 events: `initialized`,
+`modConfigReady`, `loaded`, `cellChanged`, `referenceActivated`, `activate`, `keyDown`, `keyUp`, `key`,
+`combatStarted`, `combatStopped`, `enterFrame`, `simulate` and `uiActivated` (for the HUD's MenuMulti only), and a mod's
+own `event.trigger`.
 
 **What Play already does and MWSE would only need told** (a small job each, the same hooks as OpenMW's above): the
 player's attributes, skills and level (`tes3mobilePlayer`), equipping, consuming, `skillRaised` and `exerciseSkill`,

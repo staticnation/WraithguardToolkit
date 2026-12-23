@@ -318,7 +318,7 @@ overObj('teleport', function(_, d, cell, pos, opt)
   give(d.owner, d.id, -n)
   handle(key):teleport(cell, pos, opt)
 end)
--- The condition of what is carried: Play keeps one for all copies of an item.
+-- The condition of what is carried: Play keeps each copy's own; the Lua sees the copy in use (one object a kind).
 do
   local was = types.Item.itemData
   local function itemData(o)

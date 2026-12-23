@@ -399,7 +399,7 @@ const WgMenus={
 :is(#wgMenus,.wg-dlg-back):is(body>*){position:fixed;top:var(--top-h,40px)}
 #wgMenus[hidden],.wg-dlg-back[hidden]{display:none}
 .wg-dlg-back{display:flex;align-items:center;justify-content:center;gap:8px;z-index:320}
-.wg-win{user-select:none;-webkit-user-select:none;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.92);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
+.wg-win{user-select:none;-webkit-user-select:none;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:var(--gm-background,#000);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
 .wg-win .mt[data-move]{cursor:move;touch-action:none}
 .wg-win :is(input,textarea){user-select:text;-webkit-user-select:text}
@@ -1133,11 +1133,15 @@ const WgMenus={
     if(this.open) return true;
     if(typeof WgTalk==='object' && WgTalk.open) return false;
     if(typeof WgChargen==='object' && WgChargen.menu) return false;
+    // Not over a load screen: the game keeps Menu Mode shut until the world is drawn.
+    const loading=()=>typeof WgPlay==='object' && WgPlay.loadingScreen && WgPlay.loadingScreen();
+    if(loading()) return false;
     if(!await this.load()){ this.say('The menus need the load order\'s records, and none could be read.'); return false; }
     if(!this.WINDOWS.some(([k])=>this.allowed[k])) return false;
     this.prepare();
     await this.readStates();
     if(this.open) return true;       // asked for twice while the records were read
+    if(loading()) return false;      // a load began while they were read
     this.open=true; this._seenAt=Infinity;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     this.draw();

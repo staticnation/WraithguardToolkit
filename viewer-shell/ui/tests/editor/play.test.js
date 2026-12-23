@@ -101,6 +101,24 @@ module.exports = async (t) => {
   t.ok(J([...P.carry({factions:[['Fighters Guild', 2]]}).factions]) === J([['fighters guild', 2]]), 'the save\'s factions on the player');
   delete w.WgScripts;
 
+  // ---- From a save… on the start card: the save's factions go with what it carries (the form's `carry`, which `carry()` reads at Start).
+  {
+    const keep = { readForm: P.readForm, card: P.card, session: P.session, pick: w.Engine.pick, walk: w.WgWalk };
+    w.Engine.pick = async () => 'Saves/quicksave.ess';
+    w.WgWalk = { fromSave: async () => null };
+    w.WgScripts = { fromSave: async () => ({ name: 'Oden', place: null, inventory: [['gold_001', 5]], spells: ['fireball'], factions: [['Fighters Guild', 3], ['Mages Guild', 0]] }) };
+    P.readForm = () => ({ spot: 'view' }); P.card = () => {}; P.session = null;
+    await P.fromSave(null);
+    const c = P.session && P.session.form && P.session.form.carry;
+    t.ok(c && J(c.factions) === J([['Fighters Guild', 3], ['Mages Guild', 0]]) && J(c.inventory) === J([['gold_001', 5]]), 'a picked save\'s factions are carried to the start: ' + J(c));
+    w.WgScripts.fromSave = async () => ({ name: 'Oden', place: null });
+    P.session = null; await P.fromSave(null);
+    t.ok(J(P.session.form.carry.factions) === '[]', 'a save without factions carries none');
+    Object.assign(P, { readForm: keep.readForm, card: keep.card, session: keep.session });
+    w.Engine.pick = keep.pick; w.WgWalk = keep.walk;
+    delete w.WgScripts;
+  }
+
   // ---- HUD.
   const cols = P.parseColors('[Fonts]\ncolor_health=1,1,1\n[FontColor]\r\ncolor_health=200,60,30\r\n;color_magic=9,9,9\r\ncolor_fatigue=0,150,60\r\n');
   t.ok(J(cols) === J({ health: [200, 60, 30], fatigue: [0, 150, 60] }), 'the INI\'s [FontColor] only: ' + J(cols));

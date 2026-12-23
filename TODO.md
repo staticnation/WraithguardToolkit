@@ -8,15 +8,16 @@ not kept here, unless it is the only way an item gets closed.
 
 ## Play mode
 
-The plan and phases: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 5. `cs-ghidra/r50_*`, `r52_*`
+Where each part stands and what is open: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 2. `cs-ghidra/r50_*`, `r52_*`
 and `r58_menus.md` hold what the game does.
 
 **Player body** (`95_wg_play_body.js`, `cs-ghidra/r62_first_person.md`)
 - Both bodies play the fight's clips but have not been seen on the real install yet.
 - The arrow on the bow, the camera's own sway with the first-person clip, a carried torch's light and flame, werewolf
   and vampire bodies, the shine of an enchantment.
-- Inventory figure, all read and nothing built (`cs-ghidra/r63_paper_doll.md`, how in its section 8): the game's pose, camera
-  and light, a skeleton's own background shapes, click to take off, drag on to wear; and its test.
+- Inventory figure: a first version stands in the inventory with what it wears; left (`cs-ghidra/r63_paper_doll.md`, how in
+  its section 8): the game's pose, camera and light, a skeleton's own background shapes, click to take off, drag on to
+  wear; and its test.
 - The player has no head before the race menu has run, in the world and in the picture.
 
 **Leveled spawns** (`cs-ghidra/r65_leveled_spawns.md`)
@@ -74,8 +75,6 @@ and `r58_menus.md` hold what the game does.
   order, not the file's (matters only past `iAutoPCSpellMax`).
 
 **World and speed**
-- Leveled creatures and loose leveled items are not rolled when a cell loads (`PLAY_PLAN.md` 2.12); spawn points
-  show placeholder meshes.
 - Scripts of cells the player has left still run every frame; Seyda Neen sends 283 MB of textures.
 - The first-person frame rate's graphics side was never profiled.
 
@@ -127,8 +126,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   HUD's MenuMulti (the Preview opens none of the game's menus), `tes3.iterateObjects` (it would need every record of
   the load order listed), and the rest of the events (`damage`, `spellCast`, `equip`...). Re-run
   `tools/mwse_api_surface.py` on a newer MWSE.
-- **OpenMW Lua mods in Play**, what is left, by what it unlocks: `viewer-shell/PLAY_LUA.md`. **MWSE in Play** is not
-  started: the same file says what it would take, for Static to decide.
+- **OpenMW Lua mods in Play**, what is left, by what it unlocks: `viewer-shell/PLAY_LUA.md`. **MWSE in Play**: only what the
+  Preview answers, behind the Lua mods panel's switch; the same file says what more would take, for Static to decide.
 - **Each new OpenMW release:** its engine handlers and built-in events (`luacore::api`). When 0.52 is released:
   its `API_REVISION` (166 is RC1's) and its pages. Check with
   `WG_OPENMW_RESOURCES=<resources> cargo test -p luacore an_install -- --nocapture`.

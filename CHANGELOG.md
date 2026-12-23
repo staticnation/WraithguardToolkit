@@ -414,6 +414,18 @@
 
 ### Fixed
 
+- **Play mode: a save's factions reach your character** (`95_wg_play.js` `fromSave`; `toolscore/src/save_ess.rs` `factions`).
+  "From a save…" left the factions out of what the start carries, so a member started in none. A Morrowind save now gives
+  the factions joined and their ranks from the player record (`PCDT` `FNAM`: rank, the joined bit; not yet checked on a real
+  save). Tests: `play` (the start card's path), `save_ess` `a_morrowind_save_gives_the_factions_joined_with_their_ranks`.
+- **Play's docs say what Play does now** (`PLAY_PLAN.md` rewritten as where each part stands; `PLAY_LUA.md`; the Fidelity
+  card). The plan's phases are all built; the Lua page had the wrong file name, stale rows and the MWSE event count.
+- **Play mode: no menus over a load screen, and solid window backs** (`95_wg_play.js` `loadingScreen`, `shutMenus`;
+  `95_wg_play_menus.js` `show`; `95_wg_play_books.js` `journalKey`; `95_wg_play_rest.js` `key`). The menu key during a door's,
+  travel's or a start's load opened the inventory, stats, magic and map over the black screen. Menu Mode, the journal and rest
+  now wait until the player stands in the world, as the game's do, and a load that begins closes them. The windows were 92%
+  opaque, so the lists behind them and the app's own panel showed through; their back is the game's `color_background`,
+  solid. Tests: `play_menus_loading.test.js`.
 - **Play mode: Mark, Recall, Divine and Almsivi Intervention** (`95_wg_play.js` `teleport`; `93_wg_magic.js`; the new command
   `nearest_marker`, viewcore's `usage.rs`; `cs-ghidra/r67_teleports.md`). They work from spells, scrolls and potions as in the
   game: the marker is searched for square by square round you, and from a room through its doors first, whichever plugin placed

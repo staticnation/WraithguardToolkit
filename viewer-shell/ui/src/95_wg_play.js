@@ -318,6 +318,7 @@ const WgPlay={
     const plan=this.doorPlan(door), to=this.leads(door);
     if(!plan || !to || this._going) return false;
     this._going=this.arriving=true;
+    this.shutMenus();
     this.sound(def && def.open);   // the door record's open sound, at the player
     const third=!!(App.R && App.R.thirdDist>0);
     try{
@@ -344,6 +345,11 @@ const WgPlay={
       await this.fade(0);
       this._going=false;
     }
+  },
+  /** A load begins: Menu Mode's windows and an open book or the journal go (a script's or a spell's move can come with one up). */
+  shutMenus(){
+    if(typeof WgMenus==='object' && WgMenus.open) WgMenus.close();
+    if(typeof WgPlayBooks==='object' && WgPlayBooks.cur) WgPlayBooks.close();
   },
   arriving:false,       // a cell change is under way and the player not yet put down: the body stands still (06_gl.js `_loop`)
   /** Waits for the collision round where the player will stand (71_wg_walk.js `near`; world units, null: where the camera is), 20
@@ -1069,6 +1075,13 @@ const WgPlay={
   /* ---- the mouse -------------------------------------------------------------------------- */
 
   _lookOff:false,       // the pointer was let go (Esc, another window): a click in the view takes it back
+  /** A load screen is up: a door's, travel's or a teleport's fade and bar until the player stands, or a new game's or a save's
+   *  Splash picture. The game opens no menu over one (Menu Mode, the journal and rest wait for the world). */
+  loadingScreen(){
+    const bar=this._hud && this._hud.querySelector('.load');
+    return !!(this._going || this.arriving || (bar && !bar.hidden) || (typeof WgPlaySplash==='object' && WgPlaySplash.shown)
+      || (typeof WgChargen==='object' && WgChargen._starting));
+  },
   /** Whether the mouse turns the head now: Play runs, and nothing is up that needs the pointer. */
   wantsLook(){
     if(!this.on || !this._lookDown || this._lookOff || !(this.session && this.session.started)) return false;
@@ -1084,7 +1097,7 @@ const WgPlay={
     const R=typeof App==='object' && App.R; if(!R || !R.freeLook) return false;
     const on=this.wantsLook(), is=R.freeLook(on);
     let n=this._lookNote;
-    const bar=this._hud && this._hud.querySelector('.load'), loading=this._going || !!(bar && !bar.hidden);   // not over a loading screen
+    const loading=this.loadingScreen();   // not over a loading screen
     const show=!!(!loading && this.on && this._lookOff && this.session && this.session.started && !(typeof WgMenus==='object' && WgMenus.holds()));
     if(show && !n && this._hud && this._hud.parentNode){ n=this._lookNote=wgEl('div', {id:'wgPlayLook'}, 'Click the view to look around'); this._hud.parentNode.appendChild(n); }
     if(n) n.hidden=!show;
@@ -1307,7 +1320,8 @@ const WgPlay={
     return f;
   },
   /** Start from a save, picked once: the stats (`WgWalk.fromSave`), the game state (`WgScripts.fromSave`: globals, journal,
-   *  bounty, what the player carries and has equipped) and, from a Morrowind save, where the player stands. */
+   *  bounty, what the player carries and has equipped, the factions joined and their ranks) and, from a Morrowind save, where the
+   *  player stands. */
   async fromSave(d){
     let p;
     try{ p=await Engine.pick('open',{filters:[{name:'Saves (OpenMW, Morrowind)', extensions:['omwsave','ess']}]}); }catch(_){ return; }
@@ -1322,7 +1336,7 @@ const WgPlay={
       if(g.name) form.name=g.name;
       const at=this.saveStart(g.place, n=>this.isInterior(n));
       if(at) Object.assign(form, at);
-      form.carry={inventory:g.inventory||[], equipped:g.equipped||[], spells:g.spells||[], charges:g.charges||[], stolen:g.stolen||[]};
+      form.carry={inventory:g.inventory||[], equipped:g.equipped||[], spells:g.spells||[], charges:g.charges||[], stolen:g.stolen||[], factions:g.factions||[]};
     }
     this.session=Object.assign(this.session||{started:false}, {form});
     this.card();
@@ -1333,12 +1347,12 @@ const WgPlay={
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds, and does not stop for whoever stands in its way.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
+    'Services: the windows have the game\'s parts and sizes (cs-ghidra/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry; elsewhere the game\'s defaults. Joystick bindings and the mouse sensitivity are not read.',
-    'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
+    'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));

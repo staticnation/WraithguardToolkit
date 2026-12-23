@@ -122,6 +122,25 @@ pub fn stolen(save: &SaveFile) -> Vec<(String, bool, String)> {
         .collect()
 }
 
+/// The factions the player has joined, (id, rank): the player record's (`PCDT`) `FNAM`s, 44 bytes
+/// each, one a faction: the rank at +0 (a byte), the reputation at +4, the player's flags for that
+/// faction at +8 (0x1 joined, 0x2 expelled) and the faction's id in the 32 bytes at +12. The layout is
+/// OpenMW's save importer's and the flag bits are MWSE's faction fields (facts only); not yet checked
+/// on a real save (M). A faction listed without the joined bit (a reputation only) is left out; an
+/// expelled member stays in, at its rank.
+pub fn factions(save: &SaveFile) -> Vec<(String, i32)> {
+    let Some(player) = save.player() else { return vec![] };
+    player
+        .subrecords
+        .iter()
+        .filter(|s| &s.tag == b"FNAM" && s.data.len() >= 44 && (s.data[8] & 0x1) != 0)
+        .filter_map(|s| {
+            let id = tes3::esp::save::RawSubrecord::new(*b"FNAM", s.data[12..44].to_vec()).string();
+            (!id.is_empty()).then(|| (id, i32::from(s.data[0])))
+        })
+        .collect()
+}
+
 /// The player's base record as the save changed it (the `NPC_` named `player`, the plugin's
 /// layout): level (`NPDT`, its first two bytes), race (`RNAM`), class (`CNAM`) and sex (`FLAG`
 /// bit 0x1, female). Each `None` when the save has no such record or it lacks the part.
@@ -163,8 +182,8 @@ pub fn player_stats(save: &SaveFile) -> Result<PlayerStats, String> {
 /// What the dialogue rehearsal and Play read: the player's name, every global, the bounty, the
 /// flag word, what the player carries and has equipped, and where the player stands. A Morrowind
 /// save's journal is the info ids heard, not quest indices (the index is a property of the
-/// quest's dialogue, which is in the plugins), so `journal` is empty; the player's race, class,
-/// level and factions are in records not modeled yet (`SAVES.md`).
+/// quest's dialogue, which is in the plugins), so `journal` is empty; the factions joined come
+/// from the player record (`factions`); race, class and level are `player_stats`'s.
 pub fn game_state(save: &SaveFile) -> GameState {
     let mut g = GameState { sex: "Male".into(), ..Default::default() };
     if let Some(game) = save.game_data() {
@@ -183,6 +202,7 @@ pub fn game_state(save: &SaveFile) -> GameState {
     g.spells = spells(save);
     g.charges = charges(save);
     g.stolen = stolen(save);
+    g.factions = factions(save);
     g
 }
 
@@ -421,6 +441,33 @@ mod tests {
         let g = crate::save::game_state(&bare).unwrap();
         assert!(g.place.is_none() && g.inventory.is_empty() && g.equipped.is_empty());
         assert!(crate::save::player_stats(&bare).is_err());
+    }
+
+    /// One `FNAM` of the player record: rank, reputation, the player's flags, the faction's id.
+    fn fnam(id: &str, rank: u8, reputation: i32, flags: u8) -> Vec<u8> {
+        let mut d = vec![0u8; 12];
+        d[0] = rank;
+        d[4..8].copy_from_slice(&reputation.to_le_bytes());
+        d[8] = flags;
+        sub(b"FNAM", &[d, fixed(id, 32)].concat())
+    }
+
+    #[test]
+    fn a_morrowind_save_gives_the_factions_joined_with_their_ranks() {
+        let data = ess(&["Morrowind.esm"], 0x4, 0, 1);
+        // The same save with three factions in its player record: joined, expelled but a member, a reputation only.
+        let at = data.windows(4).position(|w| w == b"PCDT").expect("the player record");
+        let body_len = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) as usize;
+        let more = [fnam("Fighters Guild", 3, 12, 0x1), fnam("Mages Guild", 0, 2, 0x3), fnam("Thieves Guild", 0, 5, 0x0)].concat();
+        let mut grown = data[..at + 16 + body_len].to_vec();
+        grown.extend_from_slice(&more);
+        grown[at + 4..at + 8].copy_from_slice(&((body_len + more.len()) as u32).to_le_bytes());
+        grown.extend_from_slice(&data[at + 16 + body_len..]);
+        let g = crate::save::game_state(&grown).unwrap();
+        assert_eq!(g.factions, [("Fighters Guild".to_string(), 3), ("Mages Guild".to_string(), 0)]);
+        assert_eq!(g.pc_flags, Some(0x4), "the rest of the player record still reads");
+        // None in the record: none.
+        assert!(crate::save::game_state(&data).unwrap().factions.is_empty());
     }
 
     #[test]

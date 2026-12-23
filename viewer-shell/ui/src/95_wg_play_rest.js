@@ -87,6 +87,7 @@ const WgPlayRest={
   /** The Rest key: both refusals can show; then Wait where sleeping is illegal or as a werewolf, else Rest. */
   key(){
     if(!this.free() || (typeof WgScripts==='object' && WgScripts.controlsOff)) return false;
+    if(typeof WgPlay==='object' && WgPlay.loadingScreen && WgPlay.loadingScreen()) return false;   // not over a load screen
     const no=[];
     if(this.airborne() || this.wet() || this.onLava()) no.push(this.word('sNotifyMessage1', 'You cannot rest while in the air or in water.'));
     if(this.enemiesNear()) no.push(this.word('sNotifyMessage2', 'You cannot rest with enemies nearby.'));

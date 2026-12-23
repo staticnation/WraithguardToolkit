@@ -375,6 +375,7 @@ const WgPlayBooks={
   journalKey(){
     if(this.cur && this.cur.journal){ this.close(); return true; }
     const M=this.M(); if(!M || !(WgPlay.session && WgPlay.session.started)) return false;
+    if(WgPlay.loadingScreen && WgPlay.loadingScreen()) return false;   // not over a load screen
     if(this.cur || M._dlg.length || (typeof WgTalk==='object' && WgTalk.open) || (typeof WgChargen==='object' && WgChargen.menu)) return false;
     this.journal();
     return true;
