@@ -158,7 +158,7 @@ const WgPlayBooks={
     await M.load();
     const k=String(id||'').toLowerCase(), r=M.item(k);
     const src=await this.text(k);
-    this.cur={id:k, r, scroll:!!r.scroll, o:o||null, page:0, pages:1, tree:this.parse(src||'')};
+    this.cur={id:k, r, scroll:!!r.scroll, o:o||null, page:0, pages:1, tree:this.parse(this.expand(src||'', true))};
     this.teach(k, r);
     this.draw();
     return true;
@@ -208,8 +208,9 @@ const WgPlayBooks={
   },
   /** The entry the game takes for an index: the first in the topic's order with it (r14 4). */
   pick(J, index){ return J && J.entries.find(e=>e.index===index) || null; },
-  /** The text with its macros filled for the one speaking (95_wg_play_talk.js `macro`); one Play cannot fill stays. */
-  expand(text){ const T=typeof WgTalk==='object' && WgTalk.macro? WgTalk : null; return T? String(text).replace(/%([a-z]+)/gi, (m, n)=>T.macro(n, m)) : String(text); },
+  /** The text with its macros filled (95_wg_play_talk.js `fill`): for the one speaking while a conversation is up, else for
+   *  the player, as a book's are. */
+  expand(text, book){ const T=typeof WgTalk==='object' && WgTalk.fill? WgTalk : null; return T? T.fill(text, !book && T.open && !T._msg? T.who : null) : String(text); },
   /** The days passed (the `DaysPassed` global), for the entry's date. */
   passed(S){ const g=S.state.globals && S.state.globals.get && S.state.globals.get('dayspassed'); return Math.trunc(+((g && typeof g==='object')? g.v : g)||0); },
   /** A script's `Journal <quest> <index>` (73_wg_scripts.js): the entry the game takes, logged once with today's date. Null

@@ -884,7 +884,7 @@ const WgMenus={
     // Its lock and trap stand before the default action all the same (0x4e9610: the script is asked first, then its
     // `Activate` runs the rest).
     if(typeof WgPlayFight==='object' && WgPlayFight.scriptedLock && WgPlayFight.scriptedLock(o)) return true;
-    if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goDoor(o.door, o.doorDef); return true; }
+    if(o.door && typeof WgPlay==='object' && WgPlay.leads && WgPlay.leads(o.door)){ WgPlay.goThrough(o.door, o.doorDef); return true; }
     if(o.doorDef && !o.door && typeof WgPlay==='object' && WgPlay.useDoor) return WgPlay.useDoor(o);   // a swinging door
     return this.open_(o) || (typeof WgTalk==='object' && !!WgTalk.activate(o));
   },
@@ -952,10 +952,15 @@ const WgMenus={
     const k=String(id).toLowerCase(), x=this.rec(table, k);
     if(!x) return k;
     if((depth||0)>8 || rand()*100<x.chanceNone) return null;
-    let open=(x.list||[]).filter(e=>e[1]<=level);
-    if(!open.length) return null;
-    if(!(x.flags&(table==='levi'? 2 : 1))){ const top=Math.max(...open.map(e=>e[1])); open=open.filter(e=>e[1]===top); }
-    return this.rollList(table, open[Math.floor(rand()*open.length)][0], level, rand, (depth||0)+1);
+    // `pickFrom` (0x4cf870, 0x4d0bd0; r65): down the list as it stands, up to the first entry over the level.
+    const all=!!(x.flags&(table==='levi'? 2 : 1)), list=x.list||[];
+    let at=-1, n=1, top=0;
+    for(let i=0; i<list.length; i++){
+      const lv=+list[i][1]||0; if(lv>level) break;
+      if(lv>top && (!top || !all)){ at=i; n=1; top=lv; } else n++;
+    }
+    const got=at<0? null : list[at+Math.floor(rand()*n)];
+    return got? this.rollList(table, got[0], level, rand, (depth||0)+1) : null;
   },
   /** A container's leveled lists made into items, at its first opening: one roll for the whole count, or one each
    *  (flag 1). What is rolled stays with the container. */
@@ -1068,7 +1073,7 @@ const WgMenus={
     }
     if(!world){
       for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]){
-        if(!r || !r.pos) continue;
+        if(!r || !r.pos || (WgScripts.disabled && WgScripts.disabled.has(r.key)) || (typeof WgPlaySpawn==='object' && WgPlaySpawn.isList(r))) continue;
         if(r.door){ const p=this.mapPoint(r.pos, center, scale, w, h); g.fillStyle='#e0c060'; g.fillRect(p[0]-3, p[1]-3, 6, 6); }
         else if(inside){ const p=this.mapPoint(r.pos, center, scale, w, h); g.fillStyle='rgba(202,165,96,.35)'; g.fillRect(p[0]-1.5, p[1]-1.5, 3, 3); }
       }

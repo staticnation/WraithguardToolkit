@@ -18,12 +18,17 @@ and `r58_menus.md` hold what the game does.
   person body, drawn after the water with the depth cleared.
 - Inventory figure: click it to take things off, drag items onto it to wear them; a `figureFrame` test.
 
+**Leveled spawns** (`cs-ghidra/r65_leveled_spawns.md`)
+- Not yet run on the real install.
+- NPCs are dressed from their leveled items by the engine's fixed pick, not by the roll; Dispose of Corpse; spawns are not
+  in a saved session or read from a save.
+- `17_cell.js` drops a reference's ZNAM on the way to the Preview, so "Hide ZNAM references" does nothing there.
+
 **Movement and doors**
-- Fatigue did not come back in Static's 2026-12-22 video; cause not found. Untested lead: a Lua mod that sets fatigue
-  sends an absolute value, which could undo the return.
-- Running costs no fatigue; the game's does. Check walk and run speeds with it.
+- To watch in Play: fatigue, which did not come back on 2026-12-22 (a Lua mod setting it every frame no longer undoes it);
+  whether enemies come at the game's distance; whether bodies stay down after a door is opened.
 - Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors.
-- Followers do not go through doors (travel takes them).
+- Mark, Recall and the Interventions do nothing when cast. `WgPlay.goDoor` without a party is their way there (r52_services.md 6).
 - Joystick bindings and mouse sensitivity are not read; the game's look speed is mouse counts x sensitivity
   (`r52_misc.md` 10).
 
@@ -50,8 +55,7 @@ and `r58_menus.md` hold what the game does.
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
 - The "always use best attack" option.
 - The prison marker outside the loaded cells; Stunted Magicka in jail's recovery.
-- A tool wearing one use is written twice (`REVIEW.md` 27), and the fatigue term's fallback differs in
-  `92_wg_combat.js` and `77_wg_ai.js` (28).
+- A tool wearing one use is written twice (`REVIEW.md` 27).
 
 **Dialogue, factions and services**
 - The Spellmaking, Enchanting and Companion Share windows.
@@ -72,7 +76,7 @@ and `r58_menus.md` hold what the game does.
 **World and speed**
 - Leveled creatures and loose leveled items are not rolled when a cell loads (`PLAY_PLAN.md` 2.12); spawn points
   show placeholder meshes.
-- Scripts and actors of cells the player has left still run every frame; Seyda Neen sends 283 MB of textures.
+- Scripts of cells the player has left still run every frame; Seyda Neen sends 283 MB of textures.
 - The first-person frame rate's graphics side was never profiled.
 
 ## The Editor beside the Construction Set

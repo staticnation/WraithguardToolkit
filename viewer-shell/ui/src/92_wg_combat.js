@@ -28,12 +28,13 @@
 'use strict';
 
 const WgCombat={
-  /** The unpatched exe's own values (editcore/data/gmst_names.txt); the load order's replace them (`g`). */
+  /** The unpatched exe's own values (editcore/data/gmst_names.txt); the load order's replace them (`g`, sent by
+   *  commands.rs `AI_GMSTS`: a setting that list lacks never gets the load order's value). */
   GS:{fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fElementalShieldMult:0.1, fMagicItemRechargePerSecond:0.00277777,
       fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25,
       iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1,
       fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1,
-      fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1,
+      fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fFatigueRunBase:1.5, fFatigueRunMult:1.5,
       // r39.md 2-4: wear, bows and thrown weapons, spells.
       fWeaponDamageMult:0.1, fProjectileMinSpeed:400, fProjectileMaxSpeed:1000, fThrownWeaponMinSpeed:100,
       fThrownWeaponMaxSpeed:500, fProjectileThrownStoreChance:75, fAIMagicSpellMult:3, fAIRangeMagicSpellMult:5,
@@ -246,6 +247,14 @@ const WgCombat={
     A._ev=(A._ev|0)|0x20;   // OnKnockout (cs-ghidra/r39_settle.md 7: set as fatigue under 0 puts it in state 0xf)
     S.say(A.id, 'do', A.id+' is knocked out');
     this.react(S, A, 'KnockOut', true);
+  },
+  /** Running's cost, `dt` seconds of it (`fatigueUseRun` 0x527800; r39_down.md 2): fFatigueRunBase + fFatigueRunMult x
+   *  burden / capacity a second, never under 0, so running knocks no one out. The same while swimming with Run: the game
+   *  has costs of its own for a swim, but its test for them never passes in the unpatched exe (0x5278b1). */
+  runCost(A, dt){
+    if(!A || A.dead || !(dt>0) || !(A.max && +A.max[2]>0) || !(+A.fp>0)) return;
+    const cap=this.capacity(A);
+    A.fp=Math.max(0, A.fp-dt*(this.g('fFatigueRunBase')+this.g('fFatigueRunMult')*(cap>0? this.burden(A)/cap : 0)));
   },
   /** How long a knockdown lies: its KnockDown group's length (r39.md 1), or `KNOCKED`. */
   downFor(A){
@@ -554,10 +563,39 @@ const WgCombat={
    *  pool cannot play it (the caller lays the body down as before). */
   die(S, D){
     const g=D._deathGroup || this.deathGroup(D);
-    D._deathGroup=null;
-    const ok=this.react(S, D, g, true);
-    if(ok){ const L=App._liveRefs.get(D.key); if(L) L.hold=true; S.say(D.id, 'do', D.id+' falls ('+g+')'); }
+    D._deathGroup=null; D._lie=g; D._laid=false;
+    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(D.key), ok=this.react(S, D, g, true);
+    if(ok){ D._fell=g; if(L){ L.hold=true; if(typeof previewLieBox==='function') previewLieBox(D.key, D._reactUntil); } S.say(D.id, 'do', D.id+' falls ('+g+')'); }
+    // Drawn, but its animations not in yet: `keep` lays it down once they are.
+    else if(L && !L.pool && typeof WgAnimPool==='object' && WgAnimPool.on && !WgAnimPool.ready.has(L.base)){ L._kept=false; return true; }
     return ok;
+  },
+  /** What a scene built again forgets of an actor (each build makes its drawn actors anew: 18_cellpreview.js `_liveRefs`),
+   *  put back once for each new one: a dead one lies at the end of its death group, one knocked down or out stays down,
+   *  a fighter has its drawn weapon in its hand. */
+  keep(S, A){
+    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key);
+    if(!L || L._kept || typeof WgAnimPool!=='object') return;
+    L._kept=true;
+    if(L.hold || A._laid) return;
+    const armed=!!(A._cb && A._cb.drawn && this.weapon(A)) && typeof previewDrawWeapon==='function';
+    if(!A.dead && !A.down && !A.out && !(A.combat && armed)) return;
+    const mine=()=>App._liveRefs.get(A.key)===L;
+    Promise.resolve(armed? previewDrawWeapon(A.key, true) : null).then(()=>mine() && WgAnimPool.adopt(A.key)).then(()=>{
+      if(!mine() || L.hold) return;
+      const g=A.dead? (A._lie || (A._lie=this.deathGroup(A))) : A.out? 'KnockOut' : A.down>0? 'KnockDown' : null;
+      if(!g) return;
+      const lib=L.pool && WgAnimPool.ready.get(L.base), k=lib && lib[g.toLowerCase()];
+      if(!k){
+        // No such group: laid on its back, as `hurt` does.
+        if(A.dead && !A._laid){ A._laid=true; const r=S.rotOf(A.t); r[0]=-Math.PI/2; S.place(A.t, {rot:r}); }
+        return;
+      }
+      const now=(App.R && App.R._uvSecs)||0, len=+k[0]||0, s={group:g, at:now-len, speed:1, from:0, to:len, hold:true};
+      if(!WgAnimPool.set(L, [s, s, s, s], true, 'react:'+g)) return;
+      if(A.dead){ L.hold=true; if(typeof previewLieBox==='function') previewLieBox(A.key, now); }
+      else A._reactUntil=Infinity;
+    }).catch(()=>{});
   },
 
   /* ---- a fighter's step (r38.md, r39.md 2-4) ---- */

@@ -243,13 +243,15 @@ const WgPlayRest={
     }
     return 0;
   },
-  /** A month turned (`advanceDay` 0x40ff50): after iMonthsToRespawn of them the containers that respawn are filled again
+  /** A month turned (`advanceDay` 0x40ff50): after the months left of them the containers that respawn are filled again
    *  (`respawnContainers` 0x4c3b00; cs-ghidra/r58_open.md 13). */
   monthTurned(st){
-    const every=Math.max(1, +this.gm('iMonthsToRespawn', 4)||4);
-    st.toRespawn=(st.toRespawn>0? st.toRespawn : every)-1;
-    if(st.toRespawn>0) return false;
-    st.toRespawn=every;
+    // The count is the global MonthsToRespawn, which the game makes as 1 when no plugin has it (r18): then the first turn
+    // of a month fills them, and iMonthsToRespawn holds from there.
+    const g=st.globals && st.globals.get('monthstorespawn'), was=st.toRespawn!=null? +st.toRespawn : g? +g.v||0 : 1, left=Math.trunc(was)-1;
+    const set=v=>{ st.toRespawn=v; if(g) g.v=v; };
+    if(left!==0){ set(left); return false; }
+    set(+this.gm('iMonthsToRespawn', 4)||4);
     this.respawn();
     return true;
   },

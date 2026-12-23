@@ -8,6 +8,16 @@
   character in Play too. A woman's file goes over the man's, an Argonian's swimming over the beasts' file, as in the game.
 - **Preview: flat light** (`06_gl.js` `opts.flatLight`, `p_flat`). A switch under Fog that lights everything the same from all sides
   with no sun, like the Construction Set's bright lights, for working in dark places. Off at every start; Play ignores it.
+- **Play mode: leveled creatures instead of their markers** (`95_wg_play_spawn.js`, `cs-ghidra/r65_leveled_spawns.md`). The
+  black figures were the Construction Set's placeholder. Each list is rolled as its cell comes in, by the game's pick and your
+  level, and gives a real creature or NPC that is kept over visits. A cleared body, or a list that gave nothing, is rolled
+  again on a later visit.
+- **Play mode: the dead are cleared or live again** after the load order's `fCorpseClearDelay` or `fCorpseRespawnDelay`, seen as
+  their cell comes in. Actors dead from the start lie as bodies, not as a slab. Containers fill at the first turn of a month,
+  then every `iMonthsToRespawn`, by the global `MonthsToRespawn`.
+- **Play mode: Enable, Disable, taking, dropping and summoning show at once.** They waited for the scene to be built again.
+  What a script can turn off is held back until that script has run once, so it no longer flashes. The Preview's switches for
+  actors, corpses, drawn weapons and ZNAM no longer decide what Play shows. The Preview and the Editor are as they were.
 - **Play mode: rough first-person arms** (`95_wg_play_body.js` `armPart`, `matrix`; `cs-ghidra/r62_first_person.md`). The body's own
   arms and the weapon in hand at the camera, following three quarters of the look up or down. They can cut into walls.
 - **Play mode: your own body in the third person, a first version** (`95_wg_play_body.js`). The character stands where you stand
@@ -383,6 +393,38 @@
 
 ### Fixed
 
+- **Play mode: the view inside your own head after a door** (`95_wg_play.js` `camStep`; `95_wg_play_body.js` `inHead`). The third
+  person's camera takes its distance at once when you arrive, against the new cell; with a wall right behind you the game
+  pulls it to 15 units, and then your body is not drawn (ours: the game's own rule there is not read). Test: `play_arrival`.
+- **Play mode: the dock guard on the sea floor** (`73_wg_scripts.js` `settleActor`, `floorAt`; `18_cellpreview.js`). While objects
+  are still coming in, someone whose only floor is the land far below waits at the placed height instead of dropping to it
+  (with the arrival's own fix, which stops them stepping by the old cell's collision). Test: `play_settle`.
+- **Play mode: followers come through doors** (`95_wg_play.js` `goThrough`; `95_wg_play_services.js` `moveFollowers`, `besidePlayer`).
+  Whoever follows you within 512 units plus 128 for each of the party comes along, as travel had it, with its health, things,
+  package and script's variables; it is gone from the old cell and stands beside you. A script's `stayoutside` keeps it out of
+  a room. A spell, jail or a script's Position takes you alone, as in the game (`cs-ghidra/r52_services.md` 6). A follower on
+  your own spot no longer holds you, and nobody walks or fights on in a cell you have left. Tests: `play_services`, `play_arrival`.
+- **Play mode: stuck outside a cave, under water beside the prison ship** (`71_wg_walk.js` `near`, `worldOf`; `95_wg_play.js`
+  `standing`). The body was put down while the collision of the cell just left still stood, so it found no floor but the land:
+  inside the rocks at Addamasartus (the land is 156 units under the door's marker), on the sea bed below the ship (1,083 units).
+  There it could only turn and jump. Now the collision round the arrival is waited for before the screen clears, the old cell's no longer counts,
+  the body stands still meanwhile, and people keep their height until the floor under them is in. Tests: `play_arrival`.
+- **Play mode: enemies attack on sight** (`77_wg_ai.js` `fightNear`). The Preview's "Fight on sight" switch, off by default,
+  held in Play too, so bandits stood idle until they were struck. In Play the game's Fight score always counts.
+- **Play mode: the dead stay down** (`92_wg_combat.js` `keep`, `18_cellpreview.js` `previewLieBox`, `06_gl.js` `_hitParts`). When
+  the scene was built again, by a door for one, a body stood up in its idle pose; it lies where it fell now, one knocked
+  out stays down and a fighter keeps its weapon in hand. The crosshair finds an actor where its body is, lying or moving.
+- **Play mode: eighteen fight settings came from the program's fallbacks, not the load order** (`commands.rs` `AI_GMSTS`): what
+  a cast costs in fatigue, how fast an enchanted item recharges, how fast arrows and bolts fly, how weapons wear and how
+  an enemy chooses its attack.
+- **Play mode: running costs fatigue** (`92_wg_combat.js` `runCost`), by the load, for the player and for anyone else who
+  runs. Swimming has no cost of its own: the unpatched game's test for it never passes (`cs-ghidra/r39_down.md`).
+- **Play mode: moving back and to the side at three quarters**, and a diagonal as the sum of the two, as in the game
+  (`06_gl.js` `_walkStep`). Always Run starts as `Morrowind.ini` has it and is kept when Play is left and entered again.
+- **Play mode: a new weapon's or spell's name shows for four seconds** (`95_wg_play_fight.js` `nameNow`), not all the time.
+- **Lua mods: a change to health, magicka or fatigue is a change** (`74_wg_lua.js` `dyn`, `luarun.lua`). A script that set one
+  every frame put an older value back, which undid the fatigue coming back and could undo a blow.
+- **The fatigue term's fallback is the game's own, 1 and 1, everywhere.**
 - **Play mode: menus that opened and shut at once, or not at all** (`95_wg_play_menus.js` `tooSoon`, `95_wg_play_chargen.js`
   `open`, `resume`, `95_wg_play_lua.js` `setModes`, `95_wg_play.js` `enter`). A second right click made before the windows
   were on the screen shut them as they appeared; it is not counted now. A Lua mod's list of modes, worked out before a
@@ -432,6 +474,13 @@
   refused until the topic list had been made again, seconds on a big load order. The choices now answer at once and go away when
   clicked, a topic clicked while an answer is out is asked after it, and two choices with one number (Goodbye is always 1) are
   told apart. The window opens with the speaker's name, not the ID. A failing result script's line is quoted in the Log.
+- **Play mode: talking to someone answers sooner** (`editcore` `play_find`, `Quick`; `links.rs` `play_warm`). Every greeting, topic and
+  choice looked up some 70 settings and records again, each a question about every plugin. They are kept while the load order
+  and the patch stay the same, and a response for another speaker is passed over at once. The responses picked are the same.
+  An answer of half a second or more says in the Log where its time went.
+- **Play mode: names and other words in books, papers, dialogue and message boxes** (`95_wg_play_talk.js` `fill`, `macro`). The
+  release papers said %PCName: a book's text was never filled in. All 33 words the game knows are, by its own rules: ranks, the
+  key of an action, a global variable's value, and ^ in place of %. In a book and a message box they speak of the player.
 - **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/r58_open.md` 25). It did nothing, so a
   script's own `PlaySound` played on. It now stops that sound. Tests: `scripts_r22`.
 - **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/r58_open.md` 30). A warning when

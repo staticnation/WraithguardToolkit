@@ -4551,6 +4551,23 @@ class Renderer{
     this.dirty=true;
     return true;
   }
+  /** Wraithguard: instance `k` of any placed batch given the matrix `m` (all zeros: not drawn): in the batch's own buffer,
+   *  and in the instance texture when it is drawn through the material groups. The caller has written `mats`. */
+  setInstance(b, k, m){
+    const gl=this.gl; if(!b) return false;
+    if(b.mb){ gl.bindBuffer(gl.ARRAY_BUFFER, b.mb); gl.bufferSubData(gl.ARRAY_BUFFER, k*48, m); }
+    const G=this._groups, base=G && G.slots && G.slots.get(b.mats);
+    if(base!=null){
+      const t=(base+k)*4;
+      G.itex.set(m, t*4);
+      gl.activeTexture(gl.TEXTURE0+INST_UNIT); gl.bindTexture(gl.TEXTURE_2D, G.instTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, t%INST_W, Math.floor(t/INST_W), 3, 1, gl.RGBA, gl.FLOAT, m);
+      gl.activeTexture(gl.TEXTURE0);
+      G.sorted=null; G.cullVP=null;
+    }
+    this.dirty=true;
+    return true;
+  }
   /** The key two batches must share to be drawn in one call: everything `_meshTex` and
    *  `_meshMode` would set differently between them. An animated batch keys on itself
    *  (round 18cs): its transform and material alpha are its own clock's. */
@@ -4836,7 +4853,7 @@ class Renderer{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0);
     const multi=(!this.noMultiDraw && this._mdraw)? this._mdraw : null;
-    this._groups={src:list, vao, bufs, instTex, all, solid:all.filter(g=>!seeThrough(g)), clear:all.filter(g=>seeThrough(g) && !g.blend.subsort), sub:all.filter(g=>g.blend && g.blend.subsort),
+    this._groups={src:list, slots, vao, bufs, instTex, all, solid:all.filter(g=>!seeThrough(g)), clear:all.filter(g=>seeThrough(g) && !g.blend.subsort), sub:all.filter(g=>g.blend && g.blend.subsort),
                   runBox, runBase, runN, runPart, partCount, partOff, partMid, partSize, partOwn, sortMode, sortGrp, sortOrd, sortLead, sorts:gids.size>0, runs:R, parts:P, inst:ninst,
                   /* Round 18dg: what the far-to-near sort of the see-through instances
                      reads - the instance matrices as uploaded - and what it writes each
@@ -6949,7 +6966,10 @@ class Renderer{
    *  transformed copy of every mesh per instance.
    */
   _hitParts(o,eye,d,limit){
-    const m=o.m, parts=o.parts;
+    // Wraithguard: an actor drawn from its animation pool (18_cellpreview.js `WgAnimPool`) is met where its body is now,
+    // lying or swinging, not in the pose its mesh was built in.
+    const live=o.live && o.live.pool? o.live : null;
+    const m=o.m, parts=live? live.batches.map(b=>b.part).filter(Boolean) : o.parts;
     if(!m||!parts||!parts.length) return null;
     /* Whatever the viewport is culling, the pointer culls too — see the note in the loop.
        Round 17w: which is every shape's back faces, indoors and out, unless its own
@@ -6988,7 +7008,11 @@ class Renderer{
          pointing at a banner, a swinging sign or a strider's leg highlighted nothing, and
          pointing at empty air beside it picked it. 18al fixed exactly this for the gold
          highlight and gave every pickable its bin's `phase`; the pick ignored it. */
-      if(part.anim && part.anim.nodes && part.anim.nodes.length){
+      if(live){
+        const secs=this._uvSecs||0;
+        if(part._pickAt!==secs || !part._pickPos){ part._pickAt=secs; part._pickPos=posedVerts(part, secs, part._turn); }
+        V=part._pickPos;
+      }else if(part.anim && part.anim.nodes && part.anim.nodes.length){
         const ph=o.phase;
         const at=(this._uvSecs||0)*((ph && ph.speed) || 1)+((ph && ph.shift) || 0);
         const A=animMatrixAt(part.anim, at), S=part.pos;
@@ -7038,7 +7062,7 @@ class Renderer{
          `triaccel.rs`. A 17,000-triangle floor piece in the Corpse Fields went from 17,000
          tests a pick to a few dozen. An animated part is posed per pick and keeps the flat
          loop, as does a small one. */
-      const G=(V===part.pos)? this._pickGrid(part) : null;
+      const G=(V===part.pos && !live)? this._pickGrid(part) : null;
       if(!G){
         for(let k=0;k<I.length;k+=3) tri(k);
         continue;
@@ -8296,7 +8320,7 @@ class Renderer{
       const h=this._walkRay([eye[0], eye[1], z], d, l+WALK.radius);
       if(h && h.t < l+WALK.radius) return true;
     }
-    if(this.walkBody && this.walkBody.actorAt && this.walkBody.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius)) return true;
+    if(this.walkBody && this.walkBody.actorAt && this.walkBody.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius, eye)) return true;
     const gz=this.groundZ? this.groundZ(eye[0]+dx, eye[1]+dy) : null;
     if(gz!=null && isFinite(gz) && gz>feet+WALK.step) return true;   // a cliff of land
     // The game's slope limit (cs-ghidra/r50_ui.md 6): a rise onto a floor steeper than 46 degrees is not stood on.
@@ -8313,10 +8337,11 @@ class Renderer{
     }
     return false;
   }
-  /** Onto the floor under the eye, on the way into walking. */
-  _walkLand(){
+  /** Onto the floor under the eye, on the way into walking; `feet`: under the feet at that height (Play's arrivals). */
+  _walkLand(feet){
     const e=this._eye();
-    const f=this._floorAt(e[0], e[1], e[2]-WALK.step);
+    let f=feet!=null? this._floorAt(e[0], e[1], feet) : null;
+    if(f==null) f=this._floorAt(e[0], e[1], e[2]-WALK.step);
     if(f!=null){ this._moveEye([0, 0, f+WALK.eye-e[2]]); this.walkSt.ground=true; }
     else this.walkSt.ground=false;
     const c=this.cam; c.el=Math.max(-1.2, Math.min(1.2, c.el));
@@ -8366,17 +8391,15 @@ class Renderer{
       w.vz=0; w.ground=false; w.z0=null; w.mom=null;   // swimming or flying: no fall is counted (r45_magic.md 5.3)
     }else{
       const fwd=[-ca, -sa], right=[-sa, ca];
-      let wx=0, wy=0;
-      if(k.W){ wx+=fwd[0]; wy+=fwd[1]; }
-      if(k.S){ wx-=fwd[0]; wy-=fwd[1]; }
-      if(k.D){ wx+=right[0]; wy+=right[1]; }
-      if(k.A){ wx-=right[0]; wy-=right[1]; }
-      if(p){ wx+=fwd[0]*p[0]+right[0]*p[1]; wy+=fwd[1]*p[0]+right[1]*p[1]; }
-      const wl=Math.hypot(wx, wy), keyed=k.W||k.A||k.S||k.D;
+      // Forward and sideways each at its own speed and summed, as the game does: back and to the side 0.75, and a
+      // diagonal is not brought back to one step's length (`IntegrateActorMovement` 0x53e270, cs-ghidra/r39_backlog.md S1).
+      const one=v=>Math.max(-1, Math.min(1, v));
+      let go=one((k.W?1:0)-(k.S?1:0)+(p? p[0] : 0)), side=one((k.D?1:0)-(k.A?1:0)+(p? p[1] : 0));
+      if(go<0) go*=sp.back||0.75;
+      side*=sp.strafe||0.75;
       let top=sneak? sp.sneak : (f.boost || walking)? sp.walk : sp.run;
-      if(keyed && !k.W && !k.S) top*=sp.strafe||1;   // OpenMW: a sideways step is slower
       if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (r45_magic.md 5.1)
-      if(wl>0){ const s=top/(keyed? wl : Math.max(1, wl)); wx*=s; wy*=s; }
+      const wx=(fwd[0]*go+right[0]*side)*top, wy=(fwd[1]*go+right[1]*side)*top;
       // On the ground the legs answer at once. In the air the game adds the keys' move (scaled above) to the momentum
       // the body left the ground with, which the keys cannot brake or turn (`movementPhysics`, `jumpActor`,
       // cs-ghidra/r53_review.md): a jump's forward part, or nothing after walking off an edge.
@@ -8880,7 +8903,8 @@ class Renderer{
       const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]));
       const moving=this.fly.vel[0]||this.fly.vel[1]||this.fly.vel[2];
       if(this.walk){
-        if(held||moving||!this.walkSt.ground){ if(this._walkStep(performance.now())) this.dirty=true; }
+        if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; }   // Play: no floor under the body yet
+        else if(held||moving||!this.walkSt.ground){ if(this._walkStep(performance.now())) this.dirty=true; }
         else this.fly.last=0;
       }
       else if(held||moving){ if(this._flyStep(performance.now())) this.dirty=true; }

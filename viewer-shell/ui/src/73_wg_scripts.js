@@ -329,6 +329,7 @@ const WgScripts={
       else if(!this._animSince) this._animSince=t;
       else if(t-this._animSince>=300){ this._animSince=0; this._dirtyScene=true; }
     }
+    if(this._dirtyScene && typeof WgPlaySpawn==='object') WgPlaySpawn.sync();   // Play: at once, in place
     if(this._dirtyScene) this.flushScene();
     this.keepLive();
   },
@@ -1059,7 +1060,9 @@ const WgScripts={
         const raw=String(a[0]==null? '' : a[0]); let k=1;
         // The game passes every number as a double, so %d prints garbage there (r43_script.md 2).
         if(/%d/i.test(raw)){ const w='mb%d|'+ctx.run.script; if(!this._logged.has(w)){ this._logged.add(w); this.say(ctx.run.script, 'warn', 'MessageBox %d: the game passes numbers as doubles, so %d prints garbage there; use %g or %.0f'); } }
-        const text=raw.replace(/%(\.\d+)?[sgfd]/gi, m=>{ const v=a[k++]; return typeof v==='number' && /f/i.test(m)? v.toFixed(+((m.match(/\.(\d+)/)||[])[1]||2)) : String(v==null? '' : v); });
+        let text=raw.replace(/%(\.\d+)?[sgfd]/gi, m=>{ const v=a[k++]; return typeof v==='number' && /f/i.test(m)? v.toFixed(+((m.match(/\.(\d+)/)||[])[1]||2)) : String(v==null? '' : v); });
+        // Then ^PCName and the rest, the player's (95_wg_play_talk.js `fill`; the game calls it from here, 0x505cd6).
+        if(typeof WgTalk==='object' && WgTalk.fill && typeof WgPlay==='object' && WgPlay.on) text=WgTalk.fill(text, null);
         const buttons=a.slice(k).map(String);
         did('MessageBox '+text+(buttons.length? ' ['+buttons.join(' | ')+']' : ''));
         if(buttons.length){ this.msg={run:ctx.run, text, buttons}; this.drawMsg(); }
@@ -1176,7 +1179,7 @@ const WgScripts={
         if(which===0) this.hurt(A, 0, null, ctx);
         this.drawState(); return;
       }
-      case 'resurrect': { const A=this.actorOf(t); if(A && A.dead){ A.dead=false; A.hp=A.max[0]; A.ondeathSeen=false; A._ev=0; const r=this.rotOf(t); r[0]=0; this.place(t, {rot:r}); did('Resurrect'); } return; }
+      case 'resurrect': { const A=this.actorOf(t); if(A && A.dead){ A.dead=false; A.hp=A.max[0]; A.ondeathSeen=false; A._ev=0; A._lie=null; A._laid=false; A._reactUntil=0; { const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); if(L) L.hold=false; } const r=this.rotOf(t); r[0]=0; this.place(t, {rot:r}); did('Resurrect'); } return; }
       case 'aiwander': case 'aitravel': case 'aifollow': case 'aiescort': case 'aiactivate': this.ai(t, fn.slice(2), a, ctx); did(s.raw); return;
       // StartCombat adds the foe to the actor's enemies (the first one is its target); the foe is not told: it fights
       // back once struck, or when its own fight score says so (cs-ghidra/r38.md 1).
@@ -1416,6 +1419,7 @@ const WgScripts={
       if(W && W.flying && W.flying(A)) pace={walk:pace.fly||pace.walk, run:pace.fly||pace.walk};
       else if(W && W.swimming(A)) pace={walk:pace.swimWalk, run:pace.swimRun};
       // One actor's failure is said once and does not stop the others' frame.
+      if(!this.here(A)) continue;
       if(!A.dead && !this.disabled.has(A.key)){
         try{
           // A Lua script that took the AI off drives it itself (`self.controls`); else the AI does.
@@ -1426,15 +1430,25 @@ const WgScripts={
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
       }
       if(!A.dead && !A._moved) this.settleActor(A, W);
+      if(A._moved && A._running && typeof WgCombat==='object' && WgCombat.runCost) WgCombat.runCost(A, dt);
       // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
       if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
       // The walk while it moves, at the game's rate (a follower's eased toward its leader's: `WgAI.leadOf`); its idle
       // once it stops (a script's own group wins, `WgAI.loop`).
       // Only near the camera: farther off a walk is not seen, and each change is a new mesh.
+      if(A.key && typeof WgCombat==='object' && WgCombat.keep) WgCombat.keep(this, A);
       // A fighter the fight animates (92_wg_combat.js `anim`) and a body lying where it fell are left alone.
-      const fights=typeof WgCombat==='object' && (A.combat || A.dead) && WgCombat.animates(A);
+      const fights=A.dead || (typeof WgCombat==='object' && (A.combat || A.down>0 || A.out) && WgCombat.animates(A));
       if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk, W.leadOf(A)); else W.still(A.key, A); }
     }
+  },
+  /** Whether an actor's cell is loaded: in Play, as in the game, no one walks, fights or follows in a cell the player has left. */
+  here(A){
+    const sc=App._scene;
+    if(typeof WgPlay!=='object' || !WgPlay.on || !sc || !sc.centre || !A.key || !A.t) return true;
+    if(this.sceneIx().byKey.has(A.key)) return true;
+    const p=this.placed.find(q=>q.key===A.key); if(!p) return false;
+    return sc.centre.kind==='int'? p.cell===String(sc.centre.name||'').toLowerCase() : !p.cell;
   },
   /** In Play, an actor standing still drops onto what is under it, as the game's gravity has it: a placed height
    *  above the ground, a step or a floor. Once for each collision world (71_wg_walk.js `_ai`), and only when that
@@ -1446,11 +1460,13 @@ const WgScripts={
     const R=App.R, picks=R && R.pickables, c=R && R.cam, S=WgWalk._ai;
     if(!picks || !picks.length) return;
     if(c) WgWalk.watch([c.tx, c.ty], S);
-    if(!S._world || S._building || S._picksRef!==picks || A._settledIn===S._world) return;
+    if(!S._world || S._world.partial || S._building || S._picksRef!==picks || A._settledIn===S._world) return;
     const o=(App._scene && App._scene.origin)||[0,0], p=this.posOf(A.t);
     if(!S._builtAt || Math.hypot(p[0]-o[0]-S._builtAt[0], p[1]-o[1]-S._builtAt[1])>WgWalk.NEAR-512) return;
-    A._settledIn=S._world;
     const z=this.floorAt(p, null, 0);
+    // The land far under it while objects are still coming in: what it stands on may be one of them.
+    if(p[2]-z>64 && App._scene.rest && Math.abs(z-this.landAt(p))<1) return;
+    A._settledIn=S._world;
     if(p[2]-z>1) this.place(A.t, {pos:[p[0], p[1], z]});
   },
   /** An actor moved by its Lua script's controls, as OpenMW's character controller takes them:
@@ -2201,6 +2217,8 @@ const WgScripts={
     this.place(t, {pos:p, rot:r});
     return false;
   },
+  /** The land's height at `p` (world units), NaN for none. */
+  landAt(p){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0], z=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null; return z==null? NaN : z; },
   /** The height an actor stepping to `p` (world units, its feet's height still the old one)
    *  stands at: on the land and on the objects' collision surfaces, a step up at most
    *  (71_wg_walk.js `aiFloor`); with neither under it, the land, else toward the goal's
@@ -2210,6 +2228,8 @@ const WgScripts={
     const gz=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null;
     if(typeof WgWalk==='object' && WgWalk.aiFloor){
       const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz);
+      // In Play no one steps down onto the sea bed under a dock that has not come in.
+      if(typeof WgPlay==='object' && WgPlay.on && WgWalk.floorUnknown && WgWalk.floorUnknown(p[0]-o[0], p[1]-o[1])) return p[2];
       if(f!=null) return f;
     }
     if(gz!=null) return gz;
@@ -2255,7 +2275,7 @@ const WgScripts={
       this.say(A.id, 'do', A.id+' dies');
       // Its death group, held (92_wg_combat.js `die`); an actor the pool cannot play it on is laid down as before.
       const fell=A.key!=='player' && typeof WgCombat==='object' && WgCombat.die(this, A);
-      if(A.key!=='player' && !fell){ const r=this.rotOf(A.t); r[0]=-Math.PI/2; this.place(A.t, {rot:r}); }
+      if(A.key!=='player' && !fell){ A._laid=true; const r=this.rotOf(A.t); r[0]=-Math.PI/2; this.place(A.t, {rot:r}); }
     }
     this.drawState();
   },
@@ -2556,11 +2576,13 @@ const WgScripts={
   /** A cell's references with ZNAM (a save's disabled flag) start disabled, once each: GetDisabled says 1 and Enable
    *  shows them, as in Morrowind.exe. Not when Preview > Scene > "Hide ZNAM references" is off. */
   seedDisabled(rec){
-    if(!rec || !rec.refs || (typeof hideStartsDisabled==='function' && !hideStartsDisabled())) return;
-    for(const r of rec.refs) if(r.startsDisabled && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }
+    const play=typeof inPlayMode==='function' && inPlayMode();   // Play goes by the reference, not by the Preview's switch
+    if(!rec || !rec.refs || (!play && typeof hideStartsDisabled==='function' && !hideStartsDisabled())) return;
+    for(const r of rec.refs) if((r.startsDisabled || (play && r.znam)) && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }
   },
   /** The switch turned off: what only started disabled is shown again (a script's Disable stays). */
   unseedDisabled(){
+    if(typeof inPlayMode==='function' && inPlayMode()) return;
     for(const k of this._seeded) this.disabled.delete(k);
     this._seeded.clear();
   },
@@ -2570,25 +2592,27 @@ const WgScripts={
     if(!this.on || !rec || !rec.refs) return rec;
     const touch=this.disabled.size || this.moved.size || this.placed.length || this.anims.size;
     if(!touch) return rec;
+    // Play keeps the disabled in the cell, undrawn: their scripts run and `Enable` finds them (95_wg_play_spawn.js).
+    const keep=typeof inPlayMode==='function' && inPlayMode();
     const refs=[];
     // A group a script plays: on the reference for the renderer (18_cellpreview.js `animModel`).
     const withAnim=(r)=>{ const sp=this.anims.size? this.animSpec(r.key) : null; return sp? Object.assign({}, r, {anim:sp}) : r; };
     for(const r0 of rec.refs){
-      if(this.disabled.has(r0.key)) continue;
+      if(keep? this.deleted.has(r0.key) : this.disabled.has(r0.key)) continue;
       const r=withAnim(r0);
       const m=this.moved.get(r.key);
       if(!m){ refs.push(r); continue; }
-      const n=Object.assign({}, r);
+      const n=Object.assign({}, r, {home:r0});   // where the load order has it
       if(m.pos) n.pos=m.pos.slice(); if(m.rot) n.rot=m.rot.slice(); if(m.scale!=null) n.scale=m.scale;
       refs.push(n);
     }
     const isInt=rec.kind==='int';
     for(const p of this.placed){
-      if(this.disabled.has(p.key)) continue;
+      if(keep? this.deleted.has(p.key) : this.disabled.has(p.key)) continue;
       // An exterior's placed objects go in the cell they stand in.
-      if(!isInt){ const gx=Math.floor(p.pos[0]/8192), gy=Math.floor(p.pos[1]/8192); if(p.cell || gx!==rec.gx || gy!==rec.gy) continue; }
+      const m=this.moved.get(p.key), at=(m && m.pos) || p.pos;
+      if(!isInt){ const gx=Math.floor(at[0]/8192), gy=Math.floor(at[1]/8192); if(p.cell || gx!==rec.gx || gy!==rec.gy) continue; }
       else if(p.cell!==String(rec.name||'').toLowerCase()) continue;
-      const m=this.moved.get(p.key);
       refs.push(withAnim(m? Object.assign({}, p, m.pos? {pos:m.pos.slice()} : {}, m.rot? {rot:m.rot.slice()} : {}, m.scale!=null? {scale:m.scale} : {}) : p));
     }
     return Object.assign({}, rec, {refs});
@@ -2776,7 +2800,7 @@ const WgScripts={
   },
   learn(k, s){
     if(!s){ this.parsed.set(k, {error:'not in the load order', locals:[], body:[]}); this.say(k, 'warn', 'the script '+k+' is not in the load order'); return; }
-    try{ const p=this.parse(s.text); p.id=s.id; this.parsed.set(k, p); }
+    try{ const p=this.parse(s.text); p.id=s.id; p.hides=/\b(disable|setdelete)\b/i.test(s.text); this.parsed.set(k, p); }
     catch(e){ this.parsed.set(k, {error:String(e && e.message || e), locals:[], body:[]}); this.say(k, 'error', 'did not parse: '+String(e && e.message || e)); }
   },
   /** The load order's globals at their start values, when none are known yet (the
@@ -3314,10 +3338,11 @@ const WgScripts={
             start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo, spellFx, potionDefs, itemEnch, armorDefs, armorRules:rules? {base:+rules[0]||30, bare:+rules[1]||0} : null};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
-  async gather(){
-    const sc=App._scene; if(!sc) return;
-    this._sceneSeen=sc;
-    this._sceneKey=(sc.cells||[]).map(c=>c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.gx+','+c.gy).join(';');
+  async gather(ahead){
+    // `ahead`: the cells of a scene still being built (Play), their records only.
+    const sc=ahead? {cells:ahead} : App._scene; if(!sc) return;
+    if(!ahead) this._sceneSeen=sc;
+    if(!ahead) this._sceneKey=(sc.cells||[]).map(c=>c.kind==='int'? (CellKey.doorKey({kind:'int', name:c.name||''})||'i:') : c.gx+','+c.gy).join(';');
     const refs=[];
     for(const c of sc.cells||[]) for(const r of c.refs||[]) if(r && r.id && !r.gc) refs.push([c, r]);
     // Only the ids not asked about yet (the scene is built again often while scripts move things).
@@ -3325,9 +3350,9 @@ const WgScripts={
     const ids=[...new Set(refs.map(([,r])=>String(r.id).toLowerCase()))].filter(id=>!this._asked.has(id));
     for(const id of ids) this._asked.add(id);
     let got={objects:{}, scripts:{}, start:[], globals:[]};
-    if(ids.length || !this._globalsRead) try{ got=this.readScene(unpackTables(await Engine.bytes('scene_scripts',{ids}))); }
+    if(ids.length || (!this._globalsRead && !ahead)) try{ got=this.readScene(unpackTables(await Engine.bytes('scene_scripts',{ids}))); }
     catch(e){ for(const id of ids) this._asked.delete(id); this.say('', 'error', 'the scene\'s scripts did not load: '+String(e && e.message || e)); return; }
-    if(!this.on) return;
+    if(!this.on && !ahead) return;
     /* What came back is kept even when the scene was built again meanwhile (the scripts,
        objects and actors are by id, not by scene): those ids are marked asked, so a gathering
        of the newer scene does not ask again, and dropping this answer left a big load order's
@@ -3348,6 +3373,7 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.potionDefs||{})) this.potionDefs.set(id, x);
     if(got.magic && typeof WgMagic==='object') WgMagic.learn(got.magic);
     for(const [id, x] of Object.entries(got.spellFx||{})) this.spellFx.set(id, x);
+    if(ahead) return;
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -3585,6 +3611,7 @@ const WgScripts={
       }
     }
     if(rebuild) App._scene=null;
+    if(typeof WgPlaySpawn==='object') WgPlaySpawn.forget();
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];

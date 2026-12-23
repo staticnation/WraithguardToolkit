@@ -25,7 +25,7 @@ use crate::dialogue::{orphans, responses_by_topic, topic_order, Response};
 use crate::edit::{err, set_at, EditError, Editor};
 use crate::pyval::{float_repr, str_of};
 use crate::queue::Choice;
-use crate::session::{truthy, PATCH};
+use crate::session::{truthy, Found, PATCH};
 
 /// The topic kinds the game lists, hyperlinks and asks.
 pub const TOPIC: &str = "Topic";
@@ -541,9 +541,27 @@ pub struct Line {
     /// Its predecessor is not in the topic (the engine puts it last).
     pub orphan: bool,
     effects: OnceLock<Effects>,
+    quick: OnceLock<Quick>,
 }
 
+/// What rules most responses out for a speaker, read once: whether it is deleted, and the speaker's id, race, class and
+/// faction it asks for (lower case, empty: any). A topic list asks every response of a load order (Static, 2026-12-23: a
+/// greeting took seconds with 1253 data folders).
+struct Quick {
+    deleted: bool,
+    asks: [String; 4],
+}
+
+/// The fields of `Quick::asks` in a response, and the speaker's own.
+const SPEAKER_FIELDS: [(&str, &str); 4] = [("speaker_id", "id"), ("speaker_race", "race"), ("speaker_class", "class"), ("speaker_faction", "faction")];
+
 impl Line {
+    fn quick(&self) -> &Quick {
+        self.quick.get_or_init(|| Quick {
+            deleted: text(self.rec.get("flags")).to_uppercase().contains("DELETED"),
+            asks: SPEAKER_FIELDS.map(|(k, _)| low(self.rec.get(k))),
+        })
+    }
     pub fn text(&self) -> String {
         text(self.rec.get("text"))
     }
@@ -595,6 +613,8 @@ pub struct DialogueIndex {
     /// Topic (lower) -> its responses in engine order.
     pub lines: IndexMap<String, Vec<Line>>,
     phrases: OnceLock<LinkTable>,
+    /// The topics of kind Topic, by name: as spelled, and in lower case.
+    topics: OnceLock<Vec<(String, String)>>,
     out_cache: Mutex<HashMap<String, Arc<Out>>>,
     incoming: OnceLock<HashMap<String, Vec<(String, String, String)>>>,
     flag_index: OnceLock<IndexMap<(String, String), Value>>,
@@ -680,6 +700,7 @@ impl DialogueIndex {
                         rec,
                         plugins: placed.plugins,
                         effects: OnceLock::new(),
+                        quick: OnceLock::new(),
                     }
                 })
                 .collect();
@@ -688,7 +709,7 @@ impl DialogueIndex {
         for low in spelled.keys() {
             lines.entry(low.clone()).or_default();
         }
-        DialogueIndex { kinds, spelled, lines, phrases: OnceLock::new(), out_cache: Mutex::default(), incoming: OnceLock::new(), flag_index: OnceLock::new() }
+        DialogueIndex { kinds, spelled, lines, phrases: OnceLock::new(), topics: OnceLock::new(), out_cache: Mutex::default(), incoming: OnceLock::new(), flag_index: OnceLock::new() }
     }
 
     /// A topic's kind (`Topic`, `Greeting`, `Journal`, ...).
@@ -1271,6 +1292,7 @@ impl DialogueIndex {
             (true, _) => Disposition::Normal,
         };
         let lines = self.lines.get(topic)?;
+        let mine = SPEAKER_FIELDS.map(|(_, k)| low(npc.get(k)));
         let mut order: Vec<(usize, &Line)> = lines.iter().enumerate().collect();
         if choice != 0 && st.game.is_none() {
             // A choice just made: the responses answering it first.
@@ -1279,7 +1301,9 @@ impl DialogueIndex {
             order = a;
         }
         for (i, line) in order {
-            if text(line.rec.get("flags")).to_uppercase().contains("DELETED") {
+            // `speaker_ok`'s first tests, on what was read of the response once.
+            let quick = line.quick();
+            if quick.deleted || quick.asks.iter().zip(&mine).any(|(want, have)| !want.is_empty() && want != have) {
                 continue;
             }
             let (ok, unchecked) = DialogueIndex::speaker_ok(&line.rec, npc, st, choice, test);
@@ -1302,12 +1326,11 @@ impl DialogueIndex {
             });
             return json!({"topics": [], "line": line});
         }
-        for name in self.topic_names(TOPIC) {
-            let low = name.to_lowercase();
+        for (name, low) in self.topics.get_or_init(|| self.topic_names(TOPIC).into_iter().map(|n| (n.clone(), n.to_lowercase())).collect()) {
             // The game's topic list ignores the NPC's disposition (a click tests it).
-            if self.pick(&low, npc, st, 0, false).is_some() {
-                answers.push(name);
-                allowed.insert(low);
+            if self.pick(low, npc, st, 0, false).is_some() {
+                answers.push(name.clone());
+                allowed.insert(low.clone());
             }
         }
         let asked = topic.trim().to_lowercase();
@@ -1417,6 +1440,26 @@ impl Editor {
         index
     }
 
+    /// `find_last`, kept while the load order's files and the patch stay as they are. A conversation asks about the same
+    /// speaker, faction, script and settings at each step, and each question to the key index checks every plugin again:
+    /// some 70 of them a click, seconds on a big load order.
+    fn play_find(&self, tag: &'static str, id: &str) -> Option<Arc<Found>> {
+        let at = (self.session.generation(), self.queue.revision);
+        let key = (tag, id.trim().to_lowercase());
+        {
+            let mut kept = self.play_found.lock().unwrap_or_else(|p| p.into_inner());
+            if kept.0 != at {
+                *kept = (at, HashMap::new());
+            }
+            if let Some(hit) = kept.1.get(&key) {
+                return hit.clone();
+            }
+        }
+        let got = self.find_last(tag, id).map(Arc::new);
+        self.play_found.lock().unwrap_or_else(|p| p.into_inner()).1.insert(key, got.clone());
+        got
+    }
+
     /// `editDialoguePlay`: the rehearsal for the NPC (or creature) `speaker`, with
     /// `speaker` (the NPC as read) in the answer.
     pub fn dialogue_play(&self, speaker: &str, topic: &str, choice: i64, st: &PlayState) -> Result<Value, EditError> {
@@ -1424,7 +1467,8 @@ impl Editor {
         if who.is_empty() {
             return err("Choose who to talk to (an NPC's id)");
         }
-        let Some(found) = self.find_last("NPC_", who).or_else(|| self.find_last("CREA", who)) else {
+        let started = std::time::Instant::now();
+        let Some(found) = self.play_find("NPC_", who).or_else(|| self.play_find("CREA", who)) else {
             return err(format!("{speaker} is not an NPC or creature of this load order"));
         };
         let npc = npc_of(found.record());
@@ -1432,10 +1476,10 @@ impl Editor {
         // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
         let mut facts = None;
         if let Some(g) = st.game.as_deref() {
-            let gmst = |id: &str| self.find_last("GMST", id).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
+            let gmst = |id: &str| self.play_find("GMST", id).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
             let num = |id: &str, d: f64| gmst(id).and_then(|v| v.as_f64()).unwrap_or(d);
             let faction = text(found.record().get("faction"));
-            let fact = (!faction.is_empty()).then(|| self.find_last("FACT", &faction)).flatten();
+            let fact = (!faction.is_empty()).then(|| self.play_find("FACT", &faction)).flatten();
             let base = g.base_disposition.unwrap_or_else(|| found.record().get("data").and_then(|d| d.get("disposition")).and_then(Value::as_i64).unwrap_or(50));
             let disposition = crate::dialogue_game::disposition(base, &npc, fact.as_ref().map(|f| f.record()), &st, num);
             let globals = crate::dialogue_game::fine_globals(g.bounty, g.gold, num);
@@ -1465,7 +1509,7 @@ impl Editor {
         let mut locals = serde_json::Map::new();
         if st.given
             && !script.trim().is_empty()
-            && let Some(sc) = self.find_last("SCPT", script.trim())
+            && let Some(sc) = self.play_find("SCPT", script.trim())
         {
             for name in declared_locals(&text(sc.record().get("text"))) {
                 let v = st.locals.get(&name).copied().unwrap_or(0.0);
@@ -1475,7 +1519,15 @@ impl Editor {
         if st.given {
             checked["locals"] = Value::Object(locals);
         }
-        let mut out = self.dialogue_index().play(&checked, topic, choice, st);
+        let found_ms = started.elapsed().as_millis() as u64;
+        let index = self.dialogue_index();
+        let index_ms = started.elapsed().as_millis() as u64 - found_ms;
+        let mut out = index.play(&checked, topic, choice, st);
+        let ms = started.elapsed().as_millis() as u64;
+        // Where a slow answer's time went, for the Log.
+        if st.game.is_some() && ms >= 500 {
+            out["took"] = json!({"ms": ms, "records": found_ms, "dialogue": index_ms, "pick": ms - found_ms - index_ms});
+        }
         out["speaker"] = npc;
         if st.game.is_some() {
             out["services"] = json!(crate::dialogue_game::services(found.record()));
@@ -1686,6 +1738,58 @@ mod tests {
             }
         }
         DialogueIndex::new(&[("A.esp".to_string(), Arc::new(records))], &[], &IndexMap::new())
+    }
+
+    /// The quick look at who may say a response changes no pick: against the plain walk, each response asked in full, for
+    /// several speakers, every topic, with and without the disposition, and with a choice.
+    #[test]
+    fn the_quick_pick_is_the_plain_one() {
+        let who = [("", "", "", ""), ("fargoth", "", "", ""), ("", "Wood Elf", "", ""), ("", "", "Commoner", ""), ("", "", "", "Temple"), ("Arrille", "High Elf", "", ""), ("", "Wood Elf", "Commoner", "")];
+        let mut records = Vec::new();
+        for t in 0..60 {
+            records.push(json!({"type": "Dialogue", "id": format!("topic {t}"), "dialogue_type": "Topic"}));
+            let mut prev = String::new();
+            for n in 0..25 {
+                let k = t * 7 + n * 13;
+                let (id, race, class, faction) = who[k % who.len()];
+                let filters = match k % 5 {
+                    0 => json!([{"filter_type": "Function", "function": "Choice", "comparison": "Equal", "value": {"type": "Integer", "data": 1 + k % 3}}]),
+                    1 => json!([{"filter_type": "NotRace", "id": "Wood Elf", "comparison": "Equal", "value": {"type": "Integer", "data": 0}}]),
+                    2 => json!([{"filter_type": "Item", "id": "key", "comparison": "Greater", "value": {"type": "Integer", "data": 0}}]),
+                    _ => json!([]),
+                };
+                let key = format!("{t}-{n}");
+                records.push(json!({"type": "DialogueInfo", "id": key, "prev_id": prev, "flags": if k % 11 == 0 { "DELETED" } else { "" }, "text": "x", "filters": filters,
+                    "speaker_id": id, "speaker_race": race, "speaker_class": class, "speaker_faction": faction,
+                    "data": {"disposition": k % 90, "speaker_rank": -1, "speaker_sex": "Any", "player_rank": -1}}));
+                prev = key;
+            }
+        }
+        let idx = DialogueIndex::new(&[("A.esp".to_string(), Arc::new(records))], &[], &IndexMap::new());
+        let plain = |topic: &str, npc: &Value, st: &PlayState, choice: i64, disposition: bool| {
+            let test = if disposition { Disposition::Normal } else { Disposition::Ignored };
+            idx.lines[topic].iter().filter(|l| !text(l.rec.get("flags")).to_uppercase().contains("DELETED")).find(|l| DialogueIndex::speaker_ok(&l.rec, npc, st, choice, test).0).map(|l| l.key.clone())
+        };
+        let mut picked = HashSet::new();
+        for game in [json!({"pcRace": "Breton", "game": {}, "newGame": true}), json!({"pcRace": "Breton", "game": {}, "newGame": true, "items": {"key": 1}})] {
+            let st = PlayState::from_request("Balmora", 40, false, Some(&game));
+            for npc in [
+                json!({"id": "FARGOTH", "race": "wood elf", "class": "Commoner", "faction": "", "sex": "Male", "locals": {}}),
+                json!({"id": "arrille", "race": "High Elf", "class": "Trader", "faction": "", "sex": "Male", "locals": {}}),
+                json!({"id": "priest", "race": "Dark Elf", "class": "Priest", "faction": "temple", "rank": 2, "sex": "Female", "locals": {}}),
+                json!({"id": "fargoth", "creature": true, "locals": {}}),
+            ] {
+                for t in 0..60 {
+                    let topic = format!("topic {t}");
+                    for (choice, disposition) in [(0, false), (0, true), (2, true)] {
+                        let got = idx.pick(&topic, &npc, &st, choice, disposition).map(|(l, _, _)| l.key.clone());
+                        assert_eq!(got, plain(&topic, &npc, &st, choice, disposition), "{topic} {choice} {npc}");
+                        picked.extend(got);
+                    }
+                }
+            }
+        }
+        assert!(picked.len() > 60, "the speakers differ: {}", picked.len());
     }
 
     fn linked(idx: &DialogueIndex, text: &str) -> Vec<(String, String)> {

@@ -247,7 +247,7 @@ const WgPlay={
     if(o && !this.leads(o.door) && typeof WgTalk==='object') return WgTalk.activate(o);   // someone to talk to
     if(!o || !this.leads(o.door)) return false;
     if(this.isLocked(o)){ this.sound('LockedDoor'); return false; }
-    this.goDoor(o.door, o.doorDef);
+    this.goThrough(o.door, o.doorDef);
     return true;
   },
   /* ---- swinging doors (cs-ghidra/r52_misc.md 9, 14) ------------------------------------------- */
@@ -307,31 +307,56 @@ const WgPlay={
     };
     this._swingRaf=requestAnimationFrame(frame);
   },
-  /** Through a teleport door: fade out, the loading bar, the cell on the far side, the player at its marker, fade in. */
-  async goDoor(door, def){
+  /** Through a load door as the player: the followers near enough come along (95_wg_play_services.js `followerList`). */
+  goThrough(door, def){
+    const V=typeof WgPlaySvc==='object'? WgPlaySvc : null;
+    return this.goDoor(door, def, V && V.followerList && V.moveFollowers? V.followerList() : null);
+  },
+  /** Through a teleport door: fade out, the loading bar, the cell on the far side, the player at its marker, fade in.
+   *  `party`: who is taken along; no one by a spell, jail or a script. */
+  async goDoor(door, def, party){
     const plan=this.doorPlan(door), to=this.leads(door);
     if(!plan || !to || this._going) return false;
-    this._going=true;
+    this._going=this.arriving=true;
     this.sound(def && def.open);   // the door record's open sound, at the player
     const third=!!(App.R && App.R.thirdDist>0);
     try{
       await this.fade(1);
       this.loading(0.1);
-      const before=App._scene;
+      const before=App._scene, along=party && party.length && typeof WgPlaySvc==='object'? party : null;
+      if(along) WgPlaySvc.moveFollowers(along, plan.kind==='int'? plan.name : '', plan.pos, +plan.rot||0);
       App.mode='cell'; App.cellSel=to; App._streamStep=null;
       // As `goThroughDoor` does: the build centers on the marker the player lands on.
       if(typeof CellKey==='object') App._doorAim={pos:plan.pos.slice(), rot:+plan.rot[2]||0, key:CellKey.doorKey(to)};
       if(typeof syncCellButton==='function') syncCellButton();
       schedulePreview();
       const ok=await this.sceneChanged(before);
+      if(ok && this.on) await this.standing(plan.pos);
       this.loading(1);
-      if(ok && this.on) this.place({pos:plan.pos, rot:plan.rot, third});
+      if(ok && this.on){
+        this.place({pos:plan.pos, rot:plan.rot, third});
+        if(along) WgPlaySvc.besidePlayer(along, WgScripts.posOf({player:true}), +plan.rot||0);
+      }
       return ok;
     }finally{
+      this.arriving=false;
       this.loading(null);
       await this.fade(0);
       this._going=false;
     }
+  },
+  arriving:false,       // a cell change is under way and the player not yet put down: the body stands still (06_gl.js `_loop`)
+  /** Waits for the collision round where the player will stand (71_wg_walk.js `near`; world units, null: where the camera is), 20
+   *  seconds at most. Without it the floor found is the land under it: the sea bed below a ship, the ground inside a rock. */
+  async standing(pos){
+    const R=App.R, W=typeof WgWalk==='object'? WgWalk : null; if(!R || !W || !W.near) return false;
+    const o=(App._scene && App._scene.origin)||[0,0], e=pos? null : R._eye(), was=this.arriving, t0=Date.now();
+    let t=0; this.arriving=true;
+    try{
+      const ok=await Promise.race([W.near(e || [pos[0]-o[0], pos[1]-o[1]]).catch(()=>false), new Promise(r=>{ t=setTimeout(()=>r(false), 20000); })]);
+      if(typeof WgLog==='object' && WgLog.add) WgLog.add('Play: '+(ok? 'the floor at the arrival came in ' : 'no collision at the arrival after ')+((Date.now()-t0)/1000).toFixed(1)+' s', ok? 'dim' : 'warn');
+      return ok;
+    }finally{ clearTimeout(t); this.arriving=was; }
   },
   /** Waits for another scene than `before` to be up and drawn (false after `max` ms). */
   async sceneChanged(before, max){
@@ -371,7 +396,13 @@ const WgPlay={
     const rot=(+deg||0)*Math.PI/180, third=!!(App.R && App.R.thirdDist>0);
     const at=App._scene && App._scene.centre, inside=!!(at && at.kind==='int');
     const want=String(cell||'').trim(), here=inside && (cell==null || String(at.name||'').toLowerCase()===want.toLowerCase());
-    if(here) return this.place({pos, rot, third});
+    if(here){
+      const o=App._scene.origin||[0,0], plan={pos, rot, third}, W=typeof WgWalk==='object'? WgWalk : null;
+      const ok=this.place(plan);
+      // Far off in the same room: put down again once the floor there is in.
+      if(ok && W && W.worldAt && !W.worldAt(W, [pos[0]-o[0], pos[1]-o[1]])){ const sc=App._scene; this.standing(pos).then(()=>{ if(this.on && !this._going && App._scene===sc) this.place(plan); }); }
+      return ok;
+    }
     const name=want && this.isInterior(want)? want : '';
     this.goDoor({cell:name, pos, rot:[0, 0, rot]});
     return true;
@@ -455,6 +486,14 @@ const WgPlay={
       if(m) out[m[1].toLowerCase()]=[+m[2], +m[3], +m[4]].map(v=>Math.max(0, Math.min(255, v)));
     }
     return out;
+  },
+  iniAlwaysRun(text){
+    let sec='';
+    for(const raw of String(text||'').split(/\r?\n/)){
+      const l=raw.trim(), h=/^\[(.+)\]$/.exec(l); if(h){ sec=h[1].trim().toLowerCase(); continue; }
+      const m=sec==='general' && /^always run\s*=\s*(-?\d+)/i.exec(l); if(m) return +m[1]!==0;
+    }
+    return false;
   },
   /** Colors in force: the defaults under the install's. */
   colors(ini){ return Object.assign({}, this.COLORS, ini||this._ini||{}); },
@@ -671,6 +710,7 @@ const WgPlay={
     if(typeof WgVideo==='object') WgVideo.stopAll();
     if(typeof WgPlaySplash==='object') WgPlaySplash.hide();
     this.stop();
+    if(typeof WgPlaySpawn==='object') WgPlaySpawn.end();
     this.restore();
     if(this._card) this._card.hidden=true;
     if(this._hud) this._hud.hidden=true;
@@ -705,6 +745,8 @@ const WgPlay={
       const buf=await VFS.read('Morrowind.ini');
       const text=buf? new TextDecoder('latin1').decode(buf) : '';
       if(text){ this._ini=this.parseColors(text); if(this._hud) this.drawHud(); }
+      // Morrowind.ini's `[General] Always Run` (the player's constructor 0x565eab; 0 when it is not there: Run is held).
+      if(this._alwaysRun==null){ this._alwaysRun=this.iniAlwaysRun(text); if(this._held) this._held.alwaysRun=this._alwaysRun; }
     }catch(_){ /* the stock colors stand */ }
   },
 
@@ -783,6 +825,8 @@ const WgPlay={
     // A new game: the intro after the first cell has loaded (r50 1.6), before the player stands in it. Starting from a save
     // is the game's load, which plays none.
     if(!(form && form.carry)) await this.intro();
+    if(left()) return null;
+    await this.standing(plan.pos);
     if(left()) return null;
     this.place(plan);
     this.carry(plan.carry);
@@ -883,7 +927,7 @@ const WgPlay={
       if(plan.rot!=null) c.az=this.azFor(plan.rot);
     }
     if(R.setNav) R.setNav('walk');
-    if(R._walkLand) R._walkLand();
+    if(R._walkLand) R._walkLand(plan.pos? plan.pos[2] : null);   // onto what is under the marker, not over it
     R.playKeys=e=>this.keyHook(e);
     R.playRules=this;
     this.fov(true);
@@ -909,7 +953,7 @@ const WgPlay={
     d=d||this.CAM.dist;
     const was=R.thirdDist>0;
     if(on && typeof WgMenus==='object' && WgMenus.load) WgMenus.load();   // the race's height, for the pivot
-    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camLoop(); if(typeof WgPlayBody==='object') WgPlayBody.start(); }
+    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camStep(); this.camLoop(); if(typeof WgPlayBody==='object') WgPlayBody.start(); }
     // Back to the head: the pivot, not where the camera stood behind it.
     else if(!on && was){ const c=R.cam, e=[c.tx, c.ty, c.tz], ce=Math.cos(c.el); R.thirdDist=0; c.dist=1;
       c.tx=e[0]-ce*Math.cos(c.az); c.ty=e[1]-ce*Math.sin(c.az); c.tz=e[2]-Math.sin(c.el); }
@@ -943,18 +987,21 @@ const WgPlay={
       a=s;
     }
   },
-  /** Every frame in the third person: the camera's distance after what is in the way (`cameraDist`). */
+  /** The third person's camera distance now, after what is in the way (`cameraDist`). */
+  camStep(){
+    const R=App.R, c=R.cam, ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)], up=this.lift();
+    if(R.thirdLift!==up){ R.thirdLift=up; R.dirty=true; }
+    const d=this.cameraDist([c.tx, c.ty, c.tz+up], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
+    if(Math.abs(c.dist-d)>1e-3){ c.dist=d; R.dirty=true; }
+  },
+  /** Every frame in the third person (`camStep`); not while a cell loads: what stands there is another cell's. */
   camLoop(){
     if(this._camRaf || typeof requestAnimationFrame!=='function') return;
     const frame=()=>{
       this._camRaf=0;
       const R=App.R;
       if(!this.on || !R || !R.cam || !(R.thirdDist>0)) return;
-      const c=R.cam, ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)];
-      const up=this.lift();
-      if(R.thirdLift!==up){ R.thirdLift=up; R.dirty=true; }
-      const d=this.cameraDist([c.tx, c.ty, c.tz+up], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
-      if(Math.abs(c.dist-d)>1e-3){ c.dist=d; R.dirty=true; }
+      if(!this.arriving) this.camStep();
       this._camRaf=requestAnimationFrame(frame);
     };
     this._camRaf=requestAnimationFrame(frame);
@@ -1019,7 +1066,7 @@ const WgPlay={
   letGo(){ this._lookOff=true; this.syncLook(); },
   begin(){
     this.unlisten();
-    this._held={};
+    this._held={alwaysRun:!!this._alwaysRun};
     this._lookOff=false;
     this._lookDown=e=>{
       if(!this._lookOff || e.button!==0 || !(App.R && e.target===App.R.cv)) return;
@@ -1036,7 +1083,7 @@ const WgPlay={
     window.addEventListener('blur', this._lookBlur); document.addEventListener('pointerlockchange', this._lookLock);
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
-      if(acts.includes('alwaysRun') && !e.repeat){ this._held.alwaysRun=!this._held.alwaysRun; }
+      if(acts.includes('alwaysRun') && !e.repeat){ this._alwaysRun=this._held.alwaysRun=!this._held.alwaysRun; }
       if(acts.includes('pov') && !e.repeat && !(typeof WgChargen==='object' && WgChargen.off.has('viewswitch'))){ e.preventDefault(); this.third(!(App.R && App.R.thirdDist>0)); }
       if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); } };
     this._ku=e=>{ if(this.actionsFor(e.code).includes('run')) this._held.run=false; };
@@ -1091,6 +1138,7 @@ const WgPlay={
   },
   tick(){
     this.syncLook();
+    if(typeof WgPlaySpawn==='object') WgPlaySpawn.tick();
     // Controls off or a menu up: what was held when it began stops too.
     const fly=App.R && App.R.fly;
     if(this.on && fly && fly.keys && ((typeof WgScripts==='object' && WgScripts.controlsOff) || (typeof WgMenus==='object' && WgMenus.holds()))) for(const k of Object.keys(fly.keys)) delete fly.keys[k];

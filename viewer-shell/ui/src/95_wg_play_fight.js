@@ -620,6 +620,9 @@ const WgPlayFight={
    *  and again while swimming (cs-ghidra/r54_play_skills.md 1). None while levitating. */
   moved(dt, o){
     if(!(dt>0) || !o || !o.moving || o.mode==='fly') return;
+    // Its fatigue too (92_wg_combat.js `runCost`); the player's sneaking costs none (`simulate` 0x567cb0; an NPC's does).
+    const S=this.S(), A=this.player();
+    if(o.run && A && S && this.sheet(S, A)) WgCombat.runCost(A, dt);
     if(o.run) this.used(8, 0, dt);
     if(o.mode==='swim') this.used(8, 1, dt);
   },
@@ -937,30 +940,30 @@ const WgPlayFight={
   /* ---- the screen: the weapon's box, the red flash, death ---------------------------------- */
 
   say(text){ if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(text); },
-  /** The readied weapon at the bars' side, and how far the swing is wound. */
+  NAME_FOR:4,           // seconds a new weapon's or spell's name shows (`ui_MenuMulti_updateWeaponIcon` 0x5f48a0: 4.0)
+  _names:null, _nameAt:0, _name:'',
+  /** The name to show now, or '': the weapon's when another is worn, the spell's or item's when another is chosen, for
+   *  `NAME_FOR` seconds. What the character starts with is not announced. */
+  nameNow(A, now){
+    const gr=A.fight && A.fight.gear, t=this.tool(A), hand=t? t.id : (gr && gr.weapon)||'', m=A.readyMagic;
+    const magic=m? (m.kind==='item'? 'item:' : '')+m.id : A.readySpell||'', was=this._names;
+    if(!was || was.A!==A){ this._names={A, hand, magic}; this._name=''; return ''; }
+    if(was.magic!==magic){ was.magic=magic; if(magic){ this._name=this.label(magic); this._nameAt=now; } }
+    if(was.hand!==hand){ was.hand=hand; const r=hand && this.itemRec(hand); this._name=hand? (r && r.n)||hand : this.gmst('sSkillHandtohand', 'Hand-to-hand'); this._nameAt=now; }
+    return this._name && now-this._nameAt<this.NAME_FOR? this._name : '';
+  },
+  /** The name of a newly readied weapon or spell at the bars' side. */
   draw(A){
     const h=typeof WgPlay==='object' && WgPlay._hud; if(!h) return;
     let b=this._box;
     if(!b || b.parentNode!==h){
       b=this._box=document.createElement('div'); b.className='wpn';
       b.style.cssText='position:absolute;left:160px;bottom:14px;padding:2px 6px;background:rgba(0,0,0,.55);border:1px solid rgba(223,201,159,.55);font-size:11px';
-      b.innerHTML='<div></div><div style="width:65px;height:4px;margin-top:2px"><i style="display:block;height:4px;width:0;background:currentColor"></i></div>';
       h.appendChild(b);
     }
-    const st=A._cb, sw=st && st.swing, gr=A.fight && A.fight.gear;
-    b.hidden=!(st && (st.drawn || st.draw || st.magic));
-    if(b.hidden) return;
-    if(st.magic){
-      const S=this.S(), sp=S && S.spellDefs.get(st.spell);
-      if(st.item) b.firstChild.textContent=this.label('item:'+st.item)+(sp && sp.type? ' ('+Math.trunc(WgCombat.enchCost(A, sp))+' of '+Math.trunc(WgCombat.chargeOf(A, st.item, sp))+' charge)' : '');
-      else b.firstChild.textContent=st.spell+(sp? ' ('+Math.round(sp.kind===5? 0 : sp.cost)+' magicka, '+Math.round(Math.max(0, Math.min(100, WgCombat.castChance(A, st.spell))))+'%)' : '');
-      b.querySelector('i').style.width=(st.cast? Math.round(100*Math.min(1, st.cast.t/Math.max(0.01, st.cast.T.release-st.cast.T.start))) : 0)+'%';
-      return;
-    }
-    const t=this.tool(A), name=(t && (t.r.n||t.id)) || (gr && gr.weapon) || 'hand to hand';
-    b.firstChild.textContent=name+(gr && gr.ammo && gr.ammo!==gr.weapon? ' / '+gr.ammo : '')+(gr && gr.ammo? ' ('+gr.ammoCount+')' : '');
-    const span=sw? sw.T.max-sw.T.start : 0;
-    b.querySelector('i').style.width=Math.round(100*(sw && sw.phase==='wind' && span>0? Math.min(1, sw.t*sw.rate/span) : 0))+'%';
+    const text=this.nameNow(A, performance.now()/1000);
+    if(b.hidden===!text && b.textContent===text) return;
+    b.hidden=!text; b.textContent=text;
   },
   /** The spell list while magic is readied: the quick keys or a click choose. */
   drawSpells(S, A){
@@ -972,8 +975,10 @@ const WgPlayFight={
       box.style.cssText='position:absolute;left:8px;bottom:104px;max-height:40%;overflow:auto;pointer-events:auto;background:rgba(0,0,0,.65);border:1px solid rgba(223,201,159,.55);font-size:11px';
       h.appendChild(box); this._listSig='';
     }
-    box.hidden=!list.length;
-    const on=st? this.inHand(st) : '', sig=list.join('|')+'/'+on;
+    // Up for as long as a name is, from Ready Magic or another choice; the magic window has the whole of it.
+    const on=st? this.inHand(st) : '', sig=list.join('|')+'/'+on, now=performance.now()/1000;
+    if(sig!==this._listSig) this._listAt=now;
+    box.hidden=!list.length || now-(this._listAt||0)>=this.NAME_FOR;
     if(sig===this._listSig) return;
     this._listSig=sig;
     wgSet(box, list.map((k, i)=>{
@@ -982,7 +987,7 @@ const WgPlayFight={
       return row;
     }));
   },
-  label(k){ if(!k.startsWith('item:')) return k; const r=this.itemRec(k.slice(5)); return (r && r.n)||k.slice(5); },
+  label(k){ if(!k.startsWith('item:')){ const s=typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('spells', k) : null; return (s && s.n)||k; } const r=this.itemRec(k.slice(5)); return (r && r.n)||k.slice(5); },
   hurtFlash(){
     const h=typeof WgPlay==='object' && WgPlay._hud; if(!h || !h.animate) return;
     const d=document.createElement('div');

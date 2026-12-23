@@ -156,6 +156,8 @@ const WgTalk={
     if(voice) body.voice=true;
     const r=await E.ask('editDialoguePlay', body);
     if(r && r.gmst) Object.assign(this.gm, r.gmst);
+    // A slow answer says where its time went.
+    if(r && r.took) this.note('do', who, 'the answer took '+Object.entries(r.took).map(([k, v])=>k+' '+v).join(', ')+' (milliseconds)');
     return r;
   },
   /** The fine's globals a greeting sets (`crimeCalcFineGlobals` 0x52d7a0, r52 7.1), into the running game, so the guard's
@@ -229,8 +231,9 @@ const WgTalk={
     try{
       // Its record's disposition first, so the greeting's conditions and a result's ModDisposition start from it.
       const W=typeof WgAI==='object'? WgAI : null;
-      if(W && W.askDisp && W.dispOf(who.A)==null) await W.askDisp(who.A);
-      const r=await this.ask(who, '', 0);
+      // Beside the greeting: the engine reads the byte from the record itself when it is not sent.
+      const byte=W && W.askDisp && W.dispOf(who.A)==null? W.askDisp(who.A) : null;
+      const [r]=await Promise.all([this.ask(who, '', 0), byte]);
       if(q!==this._seq) return false;
       this.take(r);
       this.setGlobals(r && r.globals);
@@ -274,10 +277,10 @@ const WgTalk={
   /** A response said: its text (links teach their topics) under `head`, then its result script. */
   say(line, head){
     const text=String(line.text||'');
-    const segs=(line.segments||[]).map(s=>s.macro? {t:this.macro(s.macro, s.t)} : s);
+    const segs=(line.segments||[]).map(s=>s.topic? s : {t:this.fill(s.t, this.who||{})});
     if(text.trim() || segs.length) this.log.push({head, segs});
     // A topic's answer goes to the journal's topic pages, with who said it (95_wg_play_books.js `heard`).
-    if(head && typeof WgPlayBooks==='object' && WgPlayBooks.heard) WgPlayBooks.heard(head, this.who && this.who.name, segs.length? segs.map(s=>s.t).join('') : text);
+    if(head && typeof WgPlayBooks==='object' && WgPlayBooks.heard) WgPlayBooks.heard(head, this.who && this.who.name, segs.length? segs.map(s=>s.t).join('') : this.fill(text, this.who||{}));
     for(const s of segs) if(s.topic) this.learn(s.topic);
     this.draw();
     const before=new Map((typeof WgScripts==='object' && WgScripts.state)? WgScripts.state.journal : []);
@@ -288,11 +291,58 @@ const WgTalk={
     if(J && [...J].some(([q, i])=>i>(before.get(q)||0))) this.log.push({notice:this.word('sJournalEntry', 'Your journal has been updated.')});
     this.draw();
   },
-  /** A text macro (%PCName, %Name, ...) filled in as the game would, from what Play knows; one it cannot fill stays as written. */
-  macro(name, raw){
-    const k=String(name||'').toLowerCase(), P=this.player(), sp=(this.who && this.who.speaker)||{};
-    const v={pcname:P && P.name, pcrace:P && P.race, pcclass:P && P.cls, name:sp.name, race:sp.race, class:sp.class, faction:sp.faction, cell:this.cellName()}[k];
-    return v? String(v) : raw;
+  /** The words after % (or ^) the game fills in, in its own order: the first that the text begins with counts, any case
+   *  (`substituteTextMacros` 0x40be50, its table at 0x775b3c; cs-ghidra/r63_books.md 1). */
+  MACROS:['name', 'race', 'class', 'faction', 'rank', 'cell', 'pcname', 'pcrace', 'pcclass', 'pcrank', 'nextpcrank', 'pccrimelevel', 'actionforward',
+    'actionback', 'actionslideleft', 'actionslideright', 'actionuse', 'actionactivate', 'actionreadyitem', 'actionreadymagic', 'actioncrouch', 'actionrun',
+    'actiontogglerun', 'actionautorun', 'actionjump', 'actionnextweapon', 'actionprevweapon', 'actionnextspell', 'actionprevspell', 'actiontogglepov',
+    'actionmenumode', 'actionjournal', 'actionrestmenu'],
+  /** The Action words by Play's names for them (95_wg_play.js `ACTIONS`). */
+  ACTION_IDS:{slideleft:'left', slideright:'right', readyitem:'readyItem', readymagic:'readyMagic', crouch:'sneak', togglerun:'alwaysRun', autorun:'autoRun',
+    nextweapon:'nextWeapon', prevweapon:'prevWeapon', nextspell:'nextSpell', prevspell:'prevSpell', menumode:'menu', restmenu:'rest'},
+  /** A text with its macros filled as the game fills them, for `who` (the speaker; without one the player, as in books and
+   *  message boxes). A word it has nothing for leaves its % alone; a word that is no macro is a global variable's value (a
+   *  float with one decimal), else stays as written. */
+  fill(text, who){
+    const s=String(text==null? '' : text); if(!/[%^]/.test(s)) return s;
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    let out='', i=0;
+    while(i<s.length){
+      if(s[i]!=='%' && s[i]!=='^'){ out+=s[i++]; continue; }
+      const rest=s.slice(i+1), k=this.MACROS.find(m=>rest.slice(0, m.length).toLowerCase()===m);
+      if(k){ out+=this.macro(k, who)||'%'; i+=1+k.length; continue; }
+      const word=(/^[a-z0-9_-]+/i.exec(rest)||[''])[0], g=word && S && S.state && S.state.globals? S.state.globals.get(word.toLowerCase()) : null;
+      if(g){ out+=(+g.v||0).toFixed(g.kind==='f'? 1 : 0); i+=1+word.length; }
+      else{ out+='%'; i++; }
+    }
+    return out;
+  },
+  /** One macro's word (lower case), '' where the game has none to say. */
+  macro(k, who){
+    const P=this.player()||{}, M=typeof WgMenus==='object' && WgMenus.rec? WgMenus : null, pc=!who;
+    const sp=who? (who.speaker||{name:who.name}) : {name:P.name, race:P.race, class:P.cls, faction:'', rank:-1};
+    const named=(table, id)=>{ const r=M && id? M.rec(table, id) : null; return (r && r.n)||String(id||''); };
+    const fac=sp.faction? String(sp.faction).toLowerCase() : '', F=fac && M? M.rec('factions', fac) : null;
+    const rank=n=>String((F && F.ranks && F.ranks[Math.max(0, n)])||''), mine=fac && P.factions && P.factions.has && P.factions.has(fac)? +P.factions.get(fac)||0 : -1;
+    switch(k){
+      case 'name': return String(sp.name||'');
+      case 'race': return named('races', sp.race);
+      case 'class': return pc? this.macro('pcclass') : named('classes', sp.class);
+      case 'faction': return fac? named('factions', sp.faction) : '';
+      case 'rank': return rank(sp.rank==null? 0 : +sp.rank);
+      case 'cell': return this.cellName();
+      case 'pcname': return String(P.name||'');
+      case 'pcrace': return named('races', P.race);
+      case 'pcclass': return String((P.classDef && P.classDef.n)||named('classes', P.cls));
+      case 'pcrank': return rank(mine);
+      case 'nextpcrank': return rank(mine<0? 0 : Math.min(9, mine+1));
+      case 'pccrimelevel': return String(typeof WgScripts==='object' && WgScripts.bounty? Math.trunc(WgScripts.bounty()) : 0);
+      case 'actiontogglepov': return '';   // the game has no case for it
+    }
+    if(k.startsWith('action') && typeof WgPlay==='object' && WgPlay.keymap && WgPlay.label){
+      const id=k.slice(6), b=WgPlay.keymap()[this.ACTION_IDS[id]||id]; return b? WgPlay.label(b) : '';
+    }
+    return '';
   },
   /** A topic clicked (`game_clickDialogueTopic` 0x5c0960): ignored while choices are on screen; the pick, else Info Refusal; a
    *  response with text is said under the topic's name, then the topic list is made again. */

@@ -249,6 +249,9 @@ pub struct Editor {
     pub(crate) batching: bool,
     /// The dialogue's views, read once for the patch as it is (`crate::dialogue_graph`).
     pub(crate) dial_index: std::sync::Mutex<Option<(String, std::sync::Arc<crate::dialogue_graph::DialogueIndex>)>>,
+    /// The records Play's conversations asked for (`play_find`), as of the session's and the queue's state beside them.
+    #[allow(clippy::type_complexity)]
+    pub(crate) play_found: std::sync::Mutex<((u64, u64), std::collections::HashMap<(&'static str, String), Option<std::sync::Arc<Found>>>)>,
     /// The script compiler, read once for the patch's own records as they are.
     pub(crate) compiler: std::sync::Mutex<Option<(String, std::sync::Arc<crate::mwscript::ScriptCompiler>)>>,
     /// The patch last written (`crate::build`), where the Build patch panel suggests.
@@ -259,7 +262,7 @@ impl Editor {
     pub fn new(session: impl Into<std::sync::Arc<Session>>, queue: PatchQueue, journal: Option<PathBuf>) -> Editor {
         let session = session.into();
         let history = History::new(&queue);
-        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None }
+        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), play_found: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None }
     }
 
     /// A record, from every plugin that defines it, or the patch's own.

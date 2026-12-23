@@ -11,7 +11,7 @@ const src = f => fs.readFileSync(path.join(UI, 'src', f), 'utf8')
   .replace(/^class (\w+)/mg, 'var $1=class $1').replace(/^const (\w+)=/mg, 'var $1=');
 
 // The movement settings these checks were written with (the fallbacks before r32), standing in for a load order's.
-const MW_ESM = { fMinWalkSpeed: 100, fMaxWalkSpeed: 200, fBaseRunMultiplier: 1.75, fAthleticsRunBonus: 1, fEncumberedMoveEffect: 0.3, fSneakSpeedMultiplier: 0.75, fMaxFlySpeed: 50 };
+const MW_ESM = { fMinWalkSpeed: 100, fMaxWalkSpeed: 200, fBaseRunMultiplier: 1.75, fAthleticsRunBonus: 1, fEncumberedMoveEffect: 0.3, fSneakSpeedMultiplier: 0.75, fMaxFlySpeed: 50, fFatigueBase: 1.25, fFatigueMult: 0.5 };
 
 module.exports = async (t) => {
   const played = [];
@@ -71,6 +71,16 @@ module.exports = async (t) => {
   W.st.encumbrance = 110;
   t.ok(W.speeds().run === 0, 'over-encumbered, the body cannot move');
   W.st.encumbrance = 0;
+
+  // An actor drawn from its animation pool is picked where its body is, not in its mesh's own pose.
+  {
+    const tri = (x) => Float32Array.from([x, -10, 0, x, 10, 0, x, 0, 20]), part = { pos: tri(0), idx: [0, 1, 2], drawMode: 3 };
+    ctx.posedVerts = () => tri(50);
+    const o = { m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], parts: [part], live: { pool: {}, batches: [{ part }] } }, r = Object.create(R.prototype);
+    const at = () => r._hitParts(o, [-100, 0, 5], [1, 0, 0], Infinity);
+    const posed = at(); o.live.pool = null;
+    t.ok(near(posed, 150) && near(at(), 100), 'the pose picked: ' + [posed, at()]);
+  }
 
   // The collision world: the floor's shape stops a ray, the grass (no collision) does not.
   const id = (x, y, z) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
@@ -139,7 +149,7 @@ module.exports = async (t) => {
   run(1, {});
   t.ok(near(body.fly.vel[0], mom), 'keys up: the momentum alone, not braked: ' + body.fly.vel[0]);
   run(1, { S: true });
-  t.ok(near(body.fly.vel[0], mom - air.run * air.air), 'S takes its own move off, and no more: ' + body.fly.vel[0]);
+  t.ok(near(body.fly.vel[0], mom - air.run * 0.75 * air.air), 'S takes its own move off (back: 0.75), and no more: ' + body.fly.vel[0]);
   run(400, {});
   t.ok(body.walkSt.ground && body.walkSt.mom === null, 'landing drops the momentum');
   body.walkSt.ground = false;

@@ -71,6 +71,11 @@ const AI_GMSTS={
   fMaxHeadTrackDistance:400, fInteriorHeadTrackMult:0.5, fSwimHeightScale:0.9,
   // A fight (92_wg_combat.js `g`; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults.
   fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25, iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1, fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1, fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fEndFatigueMult:0.01,
+  // The rest a fight reads (92_wg_combat.js `GS`, the exe's defaults): wear, shots, casts, the choice of an attack, recharging.
+  fWeaponDamageMult:0.1, fProjectileMinSpeed:400, fProjectileMaxSpeed:1000, fThrownWeaponMinSpeed:100, fThrownWeaponMaxSpeed:500,
+  fProjectileThrownStoreChance:75, fAIMagicSpellMult:3, fAIRangeMagicSpellMult:5, fAIMeleeArmorMult:1, fAIMeleeWeaponMult:2, fAIRangeMeleeWeaponMult:5,
+  fEffectCostMult:0.5, fFatigueSpellBase:1, fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000, fCombatInvisoMult:0.2, fElementalShieldMult:0.1,
+  fMagicItemRechargePerSecond:0.00277777, fFatigueRunBase:1.5, fFatigueRunMult:1.5,
 };
 /** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/r48_crimes.md 6, read from the exe's GMST
  *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
@@ -669,7 +674,9 @@ const WgAI={
    *  asked (Scripts panel, "Game state"), because a mod that sets Fight high makes a town
    *  hostile the moment the camera walks in. Kept in `wg.aiFightNear`. */
   _fightNear:null,
+  /** In Play it is the game's rule, always: the switch is the Preview's. */
   get fightNear(){
+    if(typeof WgPlay==='object' && WgPlay && WgPlay.on) return true;
     if(this._fightNear==null){ let v=''; try{ v=localStorage.getItem('wg.aiFightNear')||''; }catch(_){ } this._fightNear=v==='1'; }
     return this._fightNear;
   },

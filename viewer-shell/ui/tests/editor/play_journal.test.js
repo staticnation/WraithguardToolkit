@@ -32,7 +32,7 @@ module.exports = async (t) => {
   const S = w.WgScripts, B = w.WgPlayBooks, M = w.WgMenus;
   S.drawState = () => {}; S.drawLog = () => {};
   w.WgPlay = { on: true, session: { started: true }, say() {}, syncLook() {}, actionsFor: code => (code === 'KeyJ' ? ['journal'] : []) };
-  w.WgTalk = { open: false, CMDS: {}, macro: (n, raw) => ({ pcname: 'Ilen' }[n.toLowerCase()] || raw) };
+  w.WgTalk = { open: false, CMDS: {}, fill: x => String(x).replace(/%PCName/gi, 'Ilen') };
   await M.load();
   const tick = () => new Promise(r => setTimeout(r, 30));
   const run = (line) => S.call(S.parse('begin x\n' + line + '\nend').body[0], { run: { script: 'x', locals: new Map() }, self: null });

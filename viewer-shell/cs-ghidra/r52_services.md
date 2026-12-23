@@ -81,6 +81,10 @@ Each service button first filters the "service refusal" persuasion dialogue (ind
 - Followers are taken by `game_cellChangeWithCompanion` 0x45c9b0 (read 2026-12-22) [H]: the same test as the fare's
   (active, not disabled, not escorting, within `512 + 128*n`), placed at the arrival spot; into an interior that does not
   behave as an exterior, not one whose script has a short `stayoutside` at 1.
+- Read again 2026-12-23 [H]: it is called from two places only, a load door's activation and the travel service. Who comes is
+  taken from the player's friendly list as it stands, before the player moves; being in a fight makes no difference. The other
+  cell changes use `game_cellChange` 0x45cef0, which moves the player alone: Recall, both Interventions, jail, a script's
+  Position and PositionCell, a load.
 
 ## 7. Spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690)
 

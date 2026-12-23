@@ -237,6 +237,7 @@ module.exports = async (t) => {
   S.posOf = tg => tg.player ? [16000, 8192, 0] : [16100, 8192, 0];
   f = V.fare(1);
   t.ok(f.hours === 8 && f.charge === V.price(64, true) && f.listed === f.charge, 'outdoors by distance: ' + J(f));
+  const here = S.here; S.here = () => true;   // their cells are not built here
   S.actors.set('pal', { key: 'pal', t: { key: 'pal' }, ai: { kind: 'follow', who: { player: true } } });
   t.ok(V.followers() === 1 && V.fare(1).charge === f.charge, 'one follower costs what none does');
   S.actors.set('pal2', { key: 'pal2', t: { key: 'pal2' }, ai: { kind: 'follow', who: { player: true } } });
@@ -258,6 +259,23 @@ module.exports = async (t) => {
   t.ok(S.actors.get(gone.key) === pals[0] && gone.cell === 'vivec, guild of mages' && J(gone.pos) === J([1, 2, 3]) && pals[0].t.key === gone.key, 'its state is the placed one\'s');
   V.moveFollowers(pals, '', [80000, 8192, 0], 0);
   t.ok(S.placed.length === placed0 + 2 && pals[0].t.key === gone.key && gone.cell === '' && gone.pos[0] === 80000, 'outdoors both go, a placed one is moved: ' + S.placed.length);
+  // Through a door: a fight with someone left behind is over, the package goes on, and the count of placed ones stands.
+  { const B = pals[0]; let ended = 0; const was = S.combatEnd; S.combatEnd = A => { ended++; A.combat = null; A._back = true; };
+    B.hp = 7; B.combat = { key: 'bandit' }; B.enemies = [{ key: 'bandit' }];
+    V.moveFollowers([B], 'Addamasartus', [5, 6, 7], 2); S.combatEnd = was;
+    t.ok(ended === 1 && B.enemies.length === 0 && B.hp === 7 && B.ai.kind === 'follow' && !B.ai.done && !B._back, 'its fight is over, its health and package are its own');
+    t.ok(gone.cell === 'addamasartus' && J(gone.pos) === J([5, 6, 7]) && S.placed.length === placed0 + 2, 'it is in the cave again, once'); }
+  // Whoever is in another cell neither walks nor counts as near.
+  { const on = w.WgPlay.on, sc = w.App._scene; w.WgPlay.on = true; S.here = here;
+    w.App._scene = { cells: [{ kind: 'int', name: 'Addamasartus', refs: [] }], centre: { kind: 'int', name: 'Addamasartus' } };
+    t.ok(S.here(pals[0]) && !S.here({ key: 'far', t: { key: 'far' } }) && !S.here(pals[1]), 'who is here');
+    // Set down on the player's spot, each stands beside it where it is free.
+    const at = new w.Map(), pl = S.place, fl = S.floorAt, wk = w.WgWalk; S.place = (x, c) => at.set(x.key, c.pos); S.floorAt = p => p[2];
+    w.WgWalk = { aiBlocked: (o, dx) => dx > 0 };
+    V.besidePlayer([pals[0]], [0, 0, 0], 0);
+    t.ok(at.size === 1 && Math.abs(at.get(pals[0].key)[0] + 72) < 1e-6, 'beside, on the free side: ' + J([...at.values()]));
+    S.place = pl; S.floorAt = fl; w.WgWalk = wk;
+    w.App._scene = sc; w.WgPlay.on = on; }
   S.actors.delete(pals[0].key); S.actors.delete(pals[1].key); S.inst.delete(pals[1].key); S.placed.length = placed0; S.disabled.delete('pal'); S.disabled.delete('pal2');
   P.items.set('gold_001', 1000); P.hp = 10; P.mp = 0; hourBox.value = '1';
   t.ok(await V.travel(1) === true && P.items.get('gold_001') === 1000 - f.charge && !T.open, 'paid, and the talk ends');

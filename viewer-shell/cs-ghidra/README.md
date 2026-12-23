@@ -159,6 +159,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r61_stolen_goods.md` (R61): the owners a stolen kind of item is marked with, a container's one theft, offering a thing
   to whom it was stolen from, confiscation, and the locks of scripted things.
 - `r62_first_person.md` (R62): where the first-person body stands, how much of the pitch it follows, and its own camera pass.
+- `r65_leveled_spawns.md` (R65): how a placed leveled list becomes a creature without its marker, the pick, when it is rolled
+  again, corpse and container respawn times, and which markers the game leaves out.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

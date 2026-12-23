@@ -228,6 +228,11 @@ impl Session {
         }
     }
 
+    /// Counts the plugins forgotten (`forget_file`): what was read of the load order stands while it stays.
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
     /// Forgets what was read of the plugin at `path` (a patch the Editor just wrote over one
     /// of the load order's files): its records are read again from the file as it is now.
     /// Without it, the Editor kept answering from the file as it was when first read - land

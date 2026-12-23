@@ -430,6 +430,40 @@ module.exports = async (t) => {
     F.sound = snd; S.locks.delete('sc1'); if (M0) ctx.WgMenus = M0; else delete ctx.WgMenus;
   }
 
+  // ---- running's fatigue: base + mult x load a second, down to 0 and no further; sneaking and flying cost the player none.
+  {
+    const ai = ctx.WgAI.gs.ai, keep = [ai.fFatigueRunBase, ai.fFatigueRunMult, P.fp, F.used, C.burden, C.capacity]; F.used = () => {};
+    ai.fFatigueRunBase = 5; ai.fFatigueRunMult = 2; C.burden = () => 50; C.capacity = () => 100;
+    P.fp = 100; F.moved(1, { moving: true, run: true, mode: 'walk' }); t.ok(P.fp === 94, 'a second of running: ' + P.fp);
+    F.moved(1, { moving: true, run: true, mode: 'swim' }); t.ok(P.fp === 88, 'and of swimming with Run held: ' + P.fp);
+    F.moved(1, { moving: true, run: false, mode: 'walk' }); F.moved(1, { moving: true, run: true, mode: 'fly' }); t.ok(P.fp === 88, 'none at a walk or in the air');
+    P.fp = 3; F.moved(1, { moving: true, run: true, mode: 'walk' }); t.ok(P.fp === 0 && !P.out, 'not under 0, and no knock out');
+    [ai.fFatigueRunBase, ai.fFatigueRunMult, P.fp, F.used, C.burden, C.capacity] = keep;
+  }
+
+  // ---- the name of a newly readied weapon or spell: four seconds.
+  {
+    const g = P.fight.gear, keep = [g.weapon, P.readyMagic, F.gmst, F._names]; F.gmst = (k, d) => d; F._names = null;
+    t.ok(F.nameNow(P, 0) === '', 'nothing for what it starts with');
+    g.weapon = 'dagger'; t.ok(F.nameNow(P, 10) === 'dagger' && F.nameNow(P, 13.9) === 'dagger' && F.nameNow(P, 14) === '', 'another weapon');
+    P.readyMagic = { kind: 'item', id: 'ring' }; t.ok(F.nameNow(P, 20) === 'ring', 'an item to cast'); g.weapon = ''; t.ok(F.nameNow(P, 21) === 'Hand-to-hand', 'and the hands');
+    [g.weapon, P.readyMagic, F.gmst, F._names] = keep;
+  }
+
+  // ---- a scene built again: the dead lie at the end of their death group, held, whatever drew them anew.
+  {
+    const set = [], live = { base: 'm', pool: null, batches: [], spec: null }, keep = [B.dead, B._lie, B._laid];
+    ctx.App._liveRefs = new Map([[B.key, live]]);
+    ctx.WgAnimPool = { on: true, ready: new Map([['m', { death3: [2, {}] }]]), keys: () => null, adopt: async () => { live.pool = {}; return true; }, set: (L, sl, quiet, label) => { set.push([sl[0], label]); return true; } };
+    B.dead = true; B._lie = 'Death3'; B._laid = false; C.keep(S, B); await new Promise(r => setImmediate(r));
+    t.ok(live.hold && set.length === 1 && set[0][0].at === 3 && set[0][0].to === 2 && set[0][0].hold, 'laid at its last frame: ' + J(set));
+    C.keep(S, B); await new Promise(r => setImmediate(r)); t.ok(set.length === 1, 'once for each drawing');
+    [B.dead, B._lie, B._laid] = keep; delete ctx.WgAnimPool; ctx.App._liveRefs = null;
+  }
+
+  // ---- in Play the Fight score is always on.
+  t.ok(ctx.WgAI.fightNear === true, 'fight on sight');
+
   // ---- death.
   P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);
   t.ok(P.dead && died === 1 && F.stuck(), 'dead: the panel, and the body stands still');

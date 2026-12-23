@@ -3700,7 +3700,7 @@ const PLAY_WORDS: [&str; 5] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sK
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 87] = [
+const AI_GMSTS: [&str; 107] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3796,6 +3796,27 @@ const AI_GMSTS: [&str; 87] = [
     "fDifficultyMult",
     "fCombatAngleXY",
     "fCombatAngleZ",
+    // The rest of 92_wg_combat.js `GS`: wear, shots, casts, the choice of an attack, an enchanted item's recharge.
+    "fWeaponDamageMult",
+    "fProjectileMinSpeed",
+    "fProjectileMaxSpeed",
+    "fThrownWeaponMinSpeed",
+    "fThrownWeaponMaxSpeed",
+    "fProjectileThrownStoreChance",
+    "fAIMagicSpellMult",
+    "fAIRangeMagicSpellMult",
+    "fAIMeleeArmorMult",
+    "fAIMeleeWeaponMult",
+    "fAIRangeMeleeWeaponMult",
+    "fEffectCostMult",
+    "fFatigueSpellBase",
+    "fFatigueSpellMult",
+    "fTargetSpellMaxSpeed",
+    "fCombatInvisoMult",
+    "fElementalShieldMult",
+    "fMagicItemRechargePerSecond",
+    "fFatigueRunBase",
+    "fFatigueRunMult",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
@@ -3821,8 +3842,8 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
     ("fJumpRunMultiplier", 1.2), // the exe's own default (cs-ghidra/r16.md 5a); OpenMW's is 1
     ("fJumpEncumbranceBase", 0.5),
     ("fJumpEncumbranceMultiplier", 1.0),
-    ("fFatigueBase", 1.25),
-    ("fFatigueMult", 0.5),
+    ("fFatigueBase", 1.0),
+    ("fFatigueMult", 1.0),
     // The air, the fall and the jump's fatigue (cs-ghidra/r45_magic.md 5.1-5.3), the exe's own defaults.
     ("fJumpMoveBase", 0.5),
     ("fJumpMoveMult", 0.5),

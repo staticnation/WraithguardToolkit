@@ -170,6 +170,8 @@ const WgChargen={
       this.c={name:'', race:'', female:false, head:'', hair:'', cls:null, sign:''};
       for(const k of Object.keys(M.allowed)) M.allowed[k]=false;
       this.off.add('rest');   // no rest until a script's EnableRest
+      if(P.standing) await P.standing(plan.pos);
+      if(!P.on) return false;
       P.place(plan);
       if(P._card) P._card.hidden=true;
       P.hud(); P.begin();

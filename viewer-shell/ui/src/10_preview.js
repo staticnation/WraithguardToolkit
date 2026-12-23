@@ -653,6 +653,24 @@ function skinVerts(skin, mats, outP, outN){
   }
 }
 
+/** Wraithguard: a part's vertices where they stand at `secs`: its skin under its bones, or a rigid part under its moving
+ *  node. The part's own array when nothing moves it. `turn`: a head's turn (`setBoneTurn`). */
+function posedVerts(part, secs, turn){
+  const t=secs*(part._animSpeed||1)+(part._animShift||0);
+  if(part.skin){
+    const out=new Float32Array(part.skin.pos.length);
+    skinVerts(part.skin, skinBoneMats(part.skin, t, null, undefined, turn), out, null);
+    return out;
+  }
+  if(!(part.anim && part.anim.nodes && part.anim.nodes.length)) return part.pos;
+  const A=animMatrixAt(part.anim, t), S=part.pos, V=new Float32Array(S.length);
+  for(let q=0;q<S.length;q+=3){
+    const x=S[q], y=S[q+1], z=S[q+2];
+    V[q]=A[0]*x+A[4]*y+A[8]*z+A[12]; V[q+1]=A[1]*x+A[5]*y+A[9]*z+A[13]; V[q+2]=A[2]*x+A[6]*y+A[10]*z+A[14];
+  }
+  return V;
+}
+
 /* ---- Morph-animated shapes (round 18au) ---------------------------------------------
    Robin: "The moths from Nocturnal Moths also animate in the game by flapping their
    wings. That motion is not in for the moths in the tool." A moth's wingbeat is a

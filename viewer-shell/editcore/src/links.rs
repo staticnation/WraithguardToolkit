@@ -185,6 +185,9 @@ pub struct Links {
     /// Where Verify's last warm-up went, in ms: waiting for another's, the ids, the game
     /// settings, the dialogue (told in its answer, `took.parts`).
     verify_parts: Mutex<[u64; 4]>,
+    /// The session's generation a conversation's reads were made for (`editDialoguePlay`): once is enough, every question
+    /// after it asked the key index about every plugin again.
+    play_warm: Mutex<Option<u64>>,
 }
 
 impl Links {
@@ -231,6 +234,7 @@ impl Links {
             use_index: None,
             indexing: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             verify_warm: Mutex::new(()),
+            play_warm: Mutex::new(None),
             verify_parts: Mutex::new([0; 4]),
         }
     }
@@ -363,11 +367,15 @@ impl Links {
         if name == "editTopic" {
             // One topic: where each plugin's records of it lie, not every plugin's dialogue read whole.
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_dialogue_index()));
+        } else if name == "editDialoguePlay" && *self.play_warm.lock().unwrap_or_else(|p| p.into_inner()) == Some(self.session.generation()) {
+            // Read already: the answer keeps what it asks for (`Editor::play_find`).
         } else if DIALOGUE_LINKS.contains(&name) {
+            let generation = self.session.generation();
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_dialogue()));
             if name == "editDialoguePlay" {
                 // The speaker and what the answer reads beside the topics, each record alone (`find_last`).
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.session.warm_ids(&["NPC_", "CREA", "GMST", "FACT", "SCPT"])));
+                *self.play_warm.lock().unwrap_or_else(|p| p.into_inner()) = Some(generation);
             }
         } else if name == "editVerify" {
             // Verify checks the ids its records name against every type's ids over the load

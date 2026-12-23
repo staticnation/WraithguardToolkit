@@ -21,4 +21,13 @@ module.exports = async (t) => {
   t.ok(placed.length === 1, 'never raised');
   S.floorAt = () => 100; S.settleActor({ key: 'c', t: {} }, { flying: () => true });
   t.ok(placed.length === 1, 'a flier stays');
+  // While objects are still to come, the land far below is not taken for the floor; a floor is.
+  w.App._scene.rest = true; w.App.R.groundZ = () => 100; S.floorAt = () => 100;
+  const D = { key: 'd', t: {} };
+  S.settleActor(D, null);
+  t.ok(placed.length === 1 && !D._settledIn, 'it waits at its placed height');
+  S.floorAt = () => 180; S.settleActor(D, null);
+  t.ok(placed.length === 2 && placed[1] === 180, 'its floor came in: ' + placed);
+  w.App._scene.rest = false; S.floorAt = () => 100; S.settleActor({ key: 'e', t: {} }, null);
+  t.ok(placed.length === 3, 'nothing left to come: the land it is');
 };

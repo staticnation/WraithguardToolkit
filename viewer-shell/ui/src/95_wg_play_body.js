@@ -52,6 +52,9 @@ const WgPlayBody={
     }
     return !!(p.anim && p.anim.nodes && p.anim.nodes.some(x=>arm(x.name)));
   },
+  HEAD:40,   // units: the third person's camera nearer than this to its pivot stands in the head, and the body is not drawn
+  /** Whether the camera stands inside the body (a wall right behind it, as at a door). */
+  inHead(){ const R=App.R; return !!(R && R.thirdDist>0 && R.cam && R.cam.dist<this.HEAD); },
   first(){ return !(App.R && App.R.thirdDist>0); },
   async load(path, first){
     const ask=path+(first? '#1' : '');
@@ -75,6 +78,7 @@ const WgPlayBody={
     const S=WgScripts, p=S.posOf({player:true}), o=(App._scene && App._scene.origin)||[0, 0];
     // `posOf` is the walk body's foot under an eye of 116; the third person's pivot has this race's height.
     const rot=S.rotOf({player:true}), m=refMatrix([p[0]-o[0], p[1]-o[1], p[2]], rot, 1);
+    if(this.inHead()) for(const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[i]=0;   // drawn at no size, where it stands
     if(!this.first() || !App.R.cameraLook) return m;
     // Round the eye with the look: three quarters of its pitch, all of it in a swing (r62 1).
     const A=this.player(), st=(A && A._cb)||{}, l=App.R.cameraLook(), t=Math.asin(Math.max(-1, Math.min(1, l[2])))*(st.swing? 1 : 0.75);

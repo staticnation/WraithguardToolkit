@@ -131,6 +131,20 @@ module.exports = async (t) => {
   S.call(S.parse('begin x\nPayFine\nend').body[0], { run: { script: 'x', locals: new Map() }, self: null });
   t.ok(S.bounty() === 90 && !G._arrest && !G.enemies.length, 'PayFine keeps the bounty and ends the arrest and the fight');
 
+  // ---- text macros, as the game's table has them: the speaker's, the player's, a key, a global, and what is none.
+  {
+    const keep = T.who, menus = w.WgMenus, was = P.factions;
+    w.WgMenus = { rec: (t, id) => ({ classes: { trader: { n: 'Trader' } }, factions: { guild: { n: 'The Guild', ranks: ['Novice', 'Adept', 'Master'] } } }[t] || {})[String(id).toLowerCase()] || null };
+    w.WgPlay.keymap = () => ({ activate: [0, 57] }); w.WgPlay.label = () => 'Space';
+    P.factions = new w.Map([['guild', 1]]);
+    S.state.globals.set('mycount', { name: 'myCount', kind: 's', v: 4 }); S.state.globals.set('myrate', { name: 'myRate', kind: 'f', v: 2.5 });
+    const who = { name: 'Ra', speaker: { name: 'Ra', race: 'Khajiit', class: 'trader', faction: 'guild', rank: 0 } };
+    t.ok(T.fill('%Name the %class of %Faction, %Rank; you: %PCNames, %PCRank, %NextPCRank', who) === 'Ra the Trader of The Guild, Novice; you: Ilens, Adept, Master', 'the speaker and the player: ' + T.fill('%Name the %class of %Faction, %Rank; you: %PCNames, %PCRank, %NextPCRank', who));
+    t.ok(T.fill('^PCName presses %ActionActivate, %mycount at %myrate; 50% of %nothing') === 'Ilen presses Space, 4 at 2.5; 50% of %nothing', 'a message box, a key, globals: ' + T.fill('^PCName presses %ActionActivate, %mycount at %myrate; 50% of %nothing'));
+    t.ok(T.fill('%Name %Rank', null) === 'Ilen %', 'in a book the player is the one named, with no rank: ' + T.fill('%Name %Rank', null));
+    T.who = keep; w.WgMenus = menus; P.factions = was;
+  }
+
   // ---- voice lines: one pick with `voice`, the result run, refused when it cannot speak.
   answers.push(ans({ topic: 'Hello', id: 'h1', text: 'Hm.', script: 'set talked to 1', sound: 'Vo\\w\\m\\Hlo_WM001.mp3' }));
   const r = await T.voiceLine(F, 'hello');

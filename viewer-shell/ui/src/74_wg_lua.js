@@ -433,7 +433,9 @@ const WgLua={
       const A=WgScripts.actorOf(this.thing(e.key)); if(!A) return;
       const f=['hp','mp','fp'][e.which];
       if(e.base!=null) A.max[e.which]=e.base;
-      if(e.cur!=null) A[f]=e.cur;
+      /* The script worked from what it was last sent, some frames ago: its change is put on what the actor has now. As an
+         absolute value, a script that sets fatigue every frame undid the fatigue come back since, and a blow's damage. */
+      if(e.cur!=null){ const mx=+((A.max||[])[e.which])||0; A[f]=e.was!=null && e.cur>0 && !(mx>0 && e.cur>=mx)? (+A[f]||0)+(e.cur-e.was) : e.cur; }
       if(e.which===0) WgScripts.hurt(A, 0, null, null);
       WgScripts.drawState();
     },

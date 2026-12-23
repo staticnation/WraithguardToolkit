@@ -63,7 +63,7 @@ const WgWalk={
   GM:{fMinWalkSpeed:150, fMaxWalkSpeed:300, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5, fEncumberedMoveEffect:0.75,
       fSneakSpeedMultiplier:0.5, fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1, fSwimHeightScale:0.9, fMinFlySpeed:5,
       fMaxFlySpeed:300, fJumpAcrobaticsBase:128, fJumpAcroMultiplier:4, fJumpRunMultiplier:1.2, fJumpEncumbranceBase:0.5,
-      fJumpEncumbranceMultiplier:1, fFatigueBase:1.25, fFatigueMult:0.5,
+      fJumpEncumbranceMultiplier:1, fFatigueBase:1, fFatigueMult:1,
       // The air and the fall (cs-ghidra/r45_magic.md 5.1, 5.3), the exe's own defaults.
       fJumpMoveBase:0.5, fJumpMoveMult:0.5, fFallDamageDistanceMin:300, fFallDistanceBase:0, fFallDistanceMult:0.1,
       fFallAcroBase:0.25, fFallAcroMult:0.01,
@@ -152,7 +152,7 @@ const WgWalk={
     const gravity=this.GRAVITY;
     // In the air the move is scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100) (r45_magic.md 5.1).
     const air=Math.min(1, g('fJumpMoveBase')+g('fJumpMoveMult')*acro/100);
-    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
+    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75, back:0.75};
     let walk=g('fMinWalkSpeed')+0.01*speed*(g('fMaxWalkSpeed')-g('fMinWalkSpeed'));
     walk=Math.max(0, walk*(1-g('fEncumberedMoveEffect')*enc));
     const run=walk*(0.01*ath*g('fAthleticsRunBonus')+g('fBaseRunMultiplier'));
@@ -170,7 +170,7 @@ const WgWalk={
     const jumpWalk=(x+this.GRAVITY)/3;
     x=(x*g('fJumpRunMultiplier')+this.GRAVITY)/3;   // running (the game's default stance)
     return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity, air, terminal:this.TERMINAL_FALL,
-      swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75};
+      swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75, back:0.75};
   },
 
   /** One frame in the air (06_gl.js `_walkStep`): the vertical speed `w.vz` (units a second, up) after `dt` seconds.
@@ -210,13 +210,38 @@ const WgWalk={
 
   /* ---- collision --------------------------------------------------------------------- */
 
+  /** The place renderer coordinates are of: which room (or the world outside) and where its origin is. */
+  space(){
+    const s=(typeof App==='object' && App._scene)||null;
+    if(this._spOf===s && this._sp!=null) return this._sp;
+    const c=s && s.centre, o=(s && s.origin)||[0,0];
+    this._spOf=s;
+    return this._sp=(c && c.kind==='int'? 'i:'+String(c.name||'').toLowerCase() : 'ext')+'|'+o[0]+','+o[1];
+  },
+  /** `S`'s collision world, or null when there is none of the place on screen: the one of the cell just left stands until
+   *  the new one is built, and its walls and floors are nowhere here. */
+  worldOf(S){ const W=S._world; return W && (W.space==null || W.space===this.space())? W : null; },
+  /** The same, reaching `o` (one built for an arrival, `near`, holds only what is round it). */
+  worldAt(S, o){ const W=this.worldOf(S); return W && !(W.reach>0 && Math.hypot(o[0]-W.at[0], o[1]-W.at[1])>W.reach-256)? W : null; },
+  /** Whether what an actor at (x, y) stands on is not known yet: it keeps its height till then. */
+  floorUnknown(x, y){ return !!this.st.collide && !this.worldAt(this._ai, [x, y]); },
+  ARRIVE:2048,
+  /** The collision round `at` (renderer units), waited for: what an arrival stands on. The whole is built after it (`watch`). */
+  async near(at){
+    const R=App.R, picks=R && R.pickables, on=[this, this._ai];
+    if(!this.st.collide || !picks || on.every(S=>this.worldAt(S, at))) return true;
+    const sp=this.space(), W=await this.make(picks, [at[0], at[1]], this.ARRIVE, false);
+    if(sp!==this.space()) return false;
+    for(const S of on) if(!this.worldAt(S, at)){ S._world=W; S._builtAt=[at[0], at[1]]; S._picksRef=null; }
+    return true;
+  },
   /** A ray against the collision world: the nearest hit within `max`, null for none, or
    *  undefined while the world is not built (06_gl.js then asks the drawn meshes). */
   ray(o, d, max){
     if(!this.st.collide) return undefined;
     const R=App.R; if(!R) return undefined;
     this.watch(o);
-    const W=this._world; if(!W) return undefined;
+    const W=this.worldAt(this, o); if(!W) return undefined;
     return this.rayIn(W, o, d, max);
   },
   /** A ray against a built world: the nearest hit within `max`, or null. */
@@ -269,7 +294,7 @@ const WgWalk={
   },
   /** The up-normal of the collision floor straight below `o`, or null (none, or the world not built). */
   floorNz(o){
-    const W=this._world; if(!W || !this.st.collide) return null;
+    const W=this.worldOf(this); if(!W || !this.st.collide) return null;
     const h=this.rayIn(W, o, [0, 0, -1], 4096);
     return h && h.nz!=null? h.nz : null;
   },
@@ -287,9 +312,11 @@ const WgWalk={
     const t=(e2x*qx+e2y*qy+e2z*qz)*inv;
     return t>=0? t : -1;
   },
-  /** An actor where the body would stand: an upright cylinder from its bounds. */
-  actorAt(x, y, feet, r){
-    const W=this._world; if(!W || !this.st.collide) return false;
+  /** An actor where the body would stand: an upright cylinder from its bounds. One it already stands in (`from`, a follower
+   *  set down at the same door) does not hold it: it may step away. */
+  actorAt(x, y, feet, r, from){
+    const in_=(ax, ay, rr)=>{ const d=Math.hypot(x-ax, y-ay); return d<rr && !(from && Math.hypot(from[0]-ax, from[1]-ay)<rr && d>=Math.hypot(from[0]-ax, from[1]-ay)); };
+    const W=this.worldOf(this); if(!W || !this.st.collide) return false;
     // While the Scripts run their actors walk: where each stands now, not where it stood
     // when the world was built (73_wg_scripts.js).
     if(typeof WgScripts==='object' && WgScripts.on){
@@ -298,14 +325,14 @@ const WgWalk={
         if(A.key==='player' || A.dead || WgScripts.disabled.has(A.key)) continue;
         const q=WgScripts.posOf(A.t), qx=q[0]-o[0], qy=q[1]-o[1];
         if(feet+WALK.eye<q[2] || feet>q[2]+128) continue;
-        if(Math.hypot(x-qx, y-qy)<30+r) return true;
+        if(in_(qx, qy, 30+r)) return true;
       }
     }
     const moving=typeof WgScripts==='object' && WgScripts.on? WgScripts.actors : null;
     for(const a of W.actors){
       if(moving && a.key && moving.has(a.key)) continue;   // where it stands now, above
       if(feet+WALK.eye<a.z0 || feet>a.z1) continue;
-      if(Math.hypot(x-a.x, y-a.y)<a.r+r) return true;
+      if(in_(a.x, a.y, a.r+r)) return true;
     }
     return false;
   },
@@ -319,7 +346,8 @@ const WgWalk={
     S=S||this;
     const R=App.R, picks=(R && R.pickables)||null;
     const far=S._builtAt && Math.hypot(o[0]-S._builtAt[0], o[1]-S._builtAt[1])>this.NEAR/3;
-    if((picks!==S._picksRef || far) && !S._building){
+    // One under way for the place left behind is not waited for.
+    if((picks!==S._picksRef || far) && (!S._building || (S._buildingIn!=null && S._buildingIn!==this.space()))){
       /* The body and the actors about it stand in one place: the other's world, when it is of this scene and as near, is
          taken as it is - two were built, the same triangles, at every step to a new cell. */
       const T=S===this? this._ai : this;
@@ -341,7 +369,7 @@ const WgWalk={
     // Built around the camera: the actors that walk are the ones near it (77_wg_ai.js NEAR).
     const c=R.cam, at=c? [c.tx, c.ty] : [o[0], o[1]];
     this.watch(at, this._ai);
-    const W=this._ai._world; if(!W) return false;
+    const W=this.worldOf(this._ai); if(!W) return false;
     const d=[dx/l, dy/l, 0];
     /* The knee ray reaches half the body ahead, the chest ray all of it (Static 2026-11-24:
        NPCs stopped on stairs after a step). A stair of 45 degrees rises as far as it runs, so
@@ -368,69 +396,81 @@ const WgWalk={
     if(this.st.collide){
       const R=App.R, c=R && R.cam;
       if(c) this.watch([c.tx, c.ty], this._ai);
-      const W=this._ai._world;
+      const W=this.worldOf(this._ai);
       if(W){ const h=this.rayIn(W, [x, y, top], [0, 0, -1], 4096); if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best) best=z; } }
     }
     return best;
   },
   async build(picks, at, S){
     S=S||this;
-    S._building=true; S._buildingFor=picks;
-    // A few milliseconds at a time (the world before stands meanwhile): a town's is a tenth of a second and more.
+    const run=S._run=(S._run|0)+1;
+    S._building=true; S._buildingFor=picks; S._buildingIn=this.space();
+    try{
+      const W=await this.make(picks, at, 0, !!this.worldOf(S));   // the first one at once: until it stands the drawn meshes are asked
+      if(S._run===run){ S._world=W; S._picksRef=picks; S._builtAt=at; }
+    }finally{ if(S._run===run){ S._building=false; S._buildingFor=null; } }
+  },
+  _fails:0,
+  /** The collision of what stands round `at`: all of it (`NEAR`), or what comes within `reach`. `gently`: a few milliseconds at a time. */
+  async make(picks, at, reach, gently){
+    const space=this.space();
+    let partial=false;
+    // The world before stands meanwhile: a town's is a tenth of a second and more.
     let slice=performance.now();
     const breath=async()=>{ if(performance.now()-slice>4){ await new Promise(r=>setTimeout(r, 0)); slice=performance.now(); } };
-    try{
-      const near=(picks||[]).filter(p=>p && p.m && Math.hypot(p.m[3]-at[0], p.m[7]-at[1])<this.NEAR);
-      const actors=[], solid=[];
-      for(const p of near){
-        if(this.isActor(p)){
-          const a=p.aabb;
-          if(a) actors.push({key:p.refKey, x:(a.x0+a.x1)/2, y:(a.y0+a.y1)/2, z0:a.z0, z1:a.z1, r:Math.min(40, Math.max(18, Math.min(a.x1-a.x0, a.y1-a.y0)/2))});
-          else actors.push({key:p.refKey, x:p.m[3], y:p.m[7], z0:p.m[11], z1:p.m[11]+128, r:30});
-        }else if(p.model && p.model!==(typeof CORPSE_SLAB==='string'? CORPSE_SLAB : '')) solid.push(p);
+    const off=(v, a, b)=>v<a? a-v : v>b? v-b : 0;
+    const by=reach>0? p=>p.aabb && isFinite(p.aabb.x0)? Math.hypot(off(at[0], p.aabb.x0, p.aabb.x1), off(at[1], p.aabb.y0, p.aabb.y1))<reach
+      : Math.hypot(p.m[3]-at[0], p.m[7]-at[1])<reach*2 : p=>Math.hypot(p.m[3]-at[0], p.m[7]-at[1])<this.NEAR;
+    const near=(picks||[]).filter(p=>p && p.m && by(p));
+    const actors=[], solid=[];
+    for(const p of near){
+      if(this.isActor(p)){
+        const a=p.aabb;
+        if(a) actors.push({key:p.refKey, x:(a.x0+a.x1)/2, y:(a.y0+a.y1)/2, z0:a.z0, z1:a.z1, r:Math.min(40, Math.max(18, Math.min(a.x1-a.x0, a.y1-a.y0)/2))});
+        else actors.push({key:p.refKey, x:p.m[3], y:p.m[7], z0:p.m[11], z1:p.m[11]+128, r:30});
+      }else if(p.model && p.model!==(typeof CORPSE_SLAB==='string'? CORPSE_SLAB : '')) solid.push(p);
+    }
+    const want=[...new Set(solid.map(p=>p.model))].filter(m=>!this._shapes.has(m));
+    for(let i=0;i<want.length;i+=150){
+      const part=want.slice(i, i+150);
+      let buf;
+      try{ buf=await Engine.bytes('collision_bundle',{meshes:part.map(m=>/^meshes[\\/]/i.test(m)? m : 'meshes\\'+m)}); }
+      // A failed ask is asked again at the next build, a few times: no floor for good is a fall through it.
+      catch(_){ partial=true; if(++this._fails>5) for(const m of part) this._shapes.set(m, null); continue; }
+      slice=performance.now();
+      const dv=new DataView(buf); let o=8; const n=dv.getUint32(4,true);
+      for(let j=0;j<n;j++){
+        const pl=dv.getUint16(o,true); o+=2+pl;
+        const bl=dv.getUint32(o,true); o+=4; const s=o; o+=bl;
+        if(bl<9){ this._shapes.set(part[j], null); continue; }
+        const shape=dv.getUint8(s+4), nt=dv.getUint32(s+5,true);
+        this._shapes.set(part[j], shape===2? {shape, f:new Float32Array(0)} : {shape, f:new Float32Array(buf.slice(s+9, s+9+nt*36))});
       }
-      const want=[...new Set(solid.map(p=>p.model))].filter(m=>!this._shapes.has(m));
-      for(let i=0;i<want.length;i+=150){
-        const part=want.slice(i, i+150);
-        let buf;
-        try{ buf=await Engine.bytes('collision_bundle',{meshes:part.map(m=>/^meshes[\\/]/i.test(m)? m : 'meshes\\'+m)}); }
-        catch(_){ for(const m of part) this._shapes.set(m, null); continue; }
-        slice=performance.now();
-        const dv=new DataView(buf); let o=8; const n=dv.getUint32(4,true);
-        for(let j=0;j<n;j++){
-          const pl=dv.getUint16(o,true); o+=2+pl;
-          const bl=dv.getUint32(o,true); o+=4; const s=o; o+=bl;
-          if(bl<9){ this._shapes.set(part[j], null); continue; }
-          const shape=dv.getUint8(s+4), nt=dv.getUint32(s+5,true);
-          this._shapes.set(part[j], shape===2? {shape, f:new Float32Array(0)} : {shape, f:new Float32Array(buf.slice(s+9, s+9+nt*36))});
+    }
+    let count=0;
+    for(const p of solid){ const sh=this._shapes.get(p.model); if(sh) count+=sh.f.length/9; }
+    const tris=new Float32Array(count*9), grid=new Map(), C=this.CELL;
+    let t=0;
+    for(const p of solid){
+      const sh=this._shapes.get(p.model); if(!sh || !sh.f.length) continue;
+      if(gently) await breath();
+      const m=p.m, f=sh.f;
+      for(let i=0;i+8<f.length;i+=9){
+        let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+        for(let v=0;v<3;v++){
+          const x=f[i+v*3], y=f[i+v*3+1], z=f[i+v*3+2];
+          const wx=m[0]*x+m[1]*y+m[2]*z+m[3], wy=m[4]*x+m[5]*y+m[6]*z+m[7], wz=m[8]*x+m[9]*y+m[10]*z+m[11];
+          tris[t*9+v*3]=wx; tris[t*9+v*3+1]=wy; tris[t*9+v*3+2]=wz;
+          if(wx<x0) x0=wx; if(wx>x1) x1=wx; if(wy<y0) y0=wy; if(wy>y1) y1=wy;
         }
-      }
-      let count=0;
-      for(const p of solid){ const sh=this._shapes.get(p.model); if(sh) count+=sh.f.length/9; }
-      const tris=new Float32Array(count*9), grid=new Map(), C=this.CELL;
-      let t=0;
-      for(const p of solid){
-        const sh=this._shapes.get(p.model); if(!sh || !sh.f.length) continue;
-        if(S._world) await breath();   // the first one at once: until it stands the drawn meshes are asked
-        const m=p.m, f=sh.f;
-        for(let i=0;i+8<f.length;i+=9){
-          let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
-          for(let v=0;v<3;v++){
-            const x=f[i+v*3], y=f[i+v*3+1], z=f[i+v*3+2];
-            const wx=m[0]*x+m[1]*y+m[2]*z+m[3], wy=m[4]*x+m[5]*y+m[6]*z+m[7], wz=m[8]*x+m[9]*y+m[10]*z+m[11];
-            tris[t*9+v*3]=wx; tris[t*9+v*3+1]=wy; tris[t*9+v*3+2]=wz;
-            if(wx<x0) x0=wx; if(wx>x1) x1=wx; if(wy<y0) y0=wy; if(wy>y1) y1=wy;
+        for(let gx=Math.floor(x0/C); gx<=Math.floor(x1/C); gx++)
+          for(let gy=Math.floor(y0/C); gy<=Math.floor(y1/C); gy++){
+            const k=gx+','+gy; let l=grid.get(k); if(!l){ l=[]; grid.set(k, l); } l.push(t);
           }
-          for(let gx=Math.floor(x0/C); gx<=Math.floor(x1/C); gx++)
-            for(let gy=Math.floor(y0/C); gy<=Math.floor(y1/C); gy++){
-              const k=gx+','+gy; let l=grid.get(k); if(!l){ l=[]; grid.set(k, l); } l.push(t);
-            }
-          t++;
-        }
+        t++;
       }
-      S._world={tris, grid, actors, count:t};
-      S._picksRef=picks; S._builtAt=at;
-    }finally{ S._building=false; S._buildingFor=null; }
+    }
+    return {tris, grid, actors, count:t, space, at, reach, partial};
   },
 
   /* ---- sound ------------------------------------------------------------------------- */

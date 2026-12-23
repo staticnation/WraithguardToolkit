@@ -1046,7 +1046,7 @@ local function dyn(which)
         local a, k = actor(o)
         if current and current.ctx ~= 'global' and current.key ~= k then error('another object\'s stats can only be changed from a global script', 2) end
         local field = ({ 'hp', 'mp', 'fp' })[which + 1]
-        if f == 'current' then a[field] = v emit({ k = 'dyn', key = k, which = which, cur = v })
+        if f == 'current' then local was = a[field] a[field] = v emit({ k = 'dyn', key = k, which = which, cur = v, was = was })
         elseif f == 'base' then a.max = a.max or {} a.max[which + 1] = v emit({ k = 'dyn', key = k, which = which, base = v }) end
       end,
     })
@@ -3228,7 +3228,7 @@ do
       v = tonumber(v) or 0
       if i then
         local field = ({ 'hp', 'mp', 'fp' })[i]
-        if f == 'current' then a[field] = v emit({ k = 'dyn', key = key, which = i - 1, cur = v })
+        if f == 'current' then local was = a[field] a[field] = v emit({ k = 'dyn', key = key, which = i - 1, cur = v, was = was })
         elseif f == 'base' then a.max = a.max or {} a.max[i] = v emit({ k = 'dyn', key = key, which = i - 1, base = v }) end
         return
       end

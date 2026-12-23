@@ -48,7 +48,7 @@ function npcTorchOut(roomSum){ return roomSum==null? npcNightHour() : npcDarkSum
  *  different NPC to the engine, so the scene is drawn again. */
 function npcNightRefresh(){
   const night=npcNightHour();
-  if(App._npcNight!=null && night!==App._npcNight && App.showActors!==false && typeof schedulePreview==='function') schedulePreview();
+  if(App._npcNight!=null && night!==App._npcNight && (App.showActors!==false || inPlayMode()) && typeof schedulePreview==='function') schedulePreview();
   App._npcNight=night;
 }
 /** How the engine is asked to dress an NPC (viewcore npc.rs `npc_request`): a torch when it is dark (`npcTorchOut`; the
@@ -56,7 +56,7 @@ function npcNightRefresh(){
 function npcFlags(roomSum){
   const f=[];
   if(npcTorchOut(roomSum)) f.push('night');
-  if(App.npcDrawn) f.push('drawn');
+  if(App.npcDrawn && !inPlayMode()) f.push('drawn');
   return f.length? '?'+f.join('&') : '';
 }   // forward slash: VFS.norm turns every backslash into one
 
@@ -874,6 +874,7 @@ async function _rebuildCellPreview(){
        of this key, every simplified setting reached the engine, rebuilt the landscape,
        and then found a scene that matched on grid position and was kept. */
     App.mode==='cell'? '' : (App.patchSig||''),
+    play? 'play' : '',   // Wraithguard: Play draws spawns, bodies and the disabled its own way (95_wg_play_spawn.js)
     // Wraithguard: the editor's pending reference changes, drawn in place.
     typeof WgEditor==='object'? WgEditor.liveSig : '',
     /* Wraithguard: whether the Scripts run is not part of the key (Static 2026-11-23: opening
@@ -900,7 +901,7 @@ async function _rebuildCellPreview(){
   const panKey=JSON.stringify([
     target.kind, App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightHour(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
-    GameData.sig||'', App.mode==='cell'? '' : (App.patchSig||''),
+    GameData.sig||'', App.mode==='cell'? '' : (App.patchSig||''), play? 'play' : '',
     typeof WgEditor==='object'? WgEditor.liveSig : '',
   ]);
 
@@ -929,7 +930,7 @@ async function _rebuildCellPreview(){
     R.opts.paintFree = !!(sc.centre && sc.centre.kind==='int');
     return scatterIntoScene(R,sc.cells,sc.origin,sc.centre,sc.texAgg,
                             sc.texMissing,sc.statics,sceneKey,sc.ring,sc.world,sc.failed,
-                            {fresh:false, scene:{panKey:sc.panKey, anchor:sc.anchor, chunks:sc.chunks, aim:sc.aim, cz:sc.cz}});
+                            {fresh:false, scene:{play:sc.play, panKey:sc.panKey, anchor:sc.anchor, chunks:sc.chunks, aim:sc.aim, cz:sc.cz}});
   }
 
   Busy.show(T('busy.loading_cell'),target.label||target.name||'',0);
@@ -1400,6 +1401,9 @@ async function _rebuildCellPreview(){
   let tris=0, drawn=0, systemsPlaced=0;   // systemsPlaced: round 17w, the particle systems
   let restAsks=null;                       // Wraithguard: the meshes left for after the cell stands (Play)
   const pendingSystems=[];                 // and the systems themselves, placed after the disposal
+  // Wraithguard: Play's own view of the cell (95_wg_play_spawn.js): what each instance is, and the scripts read ahead of the meshes.
+  const spawns=play && typeof WgPlaySpawn==='object'? WgPlaySpawn : null, refRuns=[], builtRefs=new Map(), refSystems=new Map();
+  const scriptsAhead=spawns && typeof WgScripts==='object' && WgScripts.gather? WgScripts.gather(cells).catch(()=>{}) : null;
   /* Round 17y: in a room that is not a quasi-exterior, every lamp burns and every flame
      runs whatever the clock says - there is no sky to go dark under. A room flagged to
      behave like an exterior keeps the exterior's hours. */
@@ -1426,6 +1430,7 @@ async function _rebuildCellPreview(){
     Busy.show(T('busy.placing_objects'),'',0.5);
     await Busy.tick();
     const byMesh=new Map();
+    if(spawns) spawns.begun();
     App._sceneMarkers=[];   // Wraithguard: the editor markers, not drawn, for the overlay (48_wg_tools.js)
     const bareLights=[];   // 18hl: light records with no mesh, placed below with the rest
     for(const c of cells){
@@ -1436,6 +1441,7 @@ async function _rebuildCellPreview(){
         const key=(ref.id||'').toLowerCase();
         const actor=CellData.actors.get(key);
         let model;
+        if(spawns && spawns.leaves(ref)) continue;
         if(actor){
           /* Round 18af. A living actor is not drawn: it walks away from wherever the
              plugin put it, and a strider-shaped hole under a starting spot would be a
@@ -1464,8 +1470,9 @@ async function _rebuildCellPreview(){
              right for keeping grass out and is wrong for drawing: most named NPCs -
              Caius Cosades among them - are exactly that, and alive. */
           const dead=actor.health===0;
-          const living=App.showActors!==false && !dead;
-          if(living){
+          const living=(play || App.showActors!==false) && !dead;
+          if(spawns){ model=spawns.actorModel(ref, actor, cells); if(!model) continue; }
+          else if(living){
             if(actor.kind==='npc') model=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells));
             else if(actor.kind==='lev'){
               model=actor.model||'';
@@ -1484,7 +1491,7 @@ async function _rebuildCellPreview(){
           /* Round 18ag: the living strider is drawn from its `x` twin when the load order
              has one - the file the game draws it with, the one that carries the lanterns
              and the `.kf` beside it - and a corpse from the plain file, still. */
-          if(!living) model=strider? (actor.twin||actor.model)
+          if(!living && !spawns) model=strider? (actor.twin||actor.model)
               : (actor.kind==='npc'||!actor.model)? CORPSE_SLAB : actor.model;
         }else{
           model=CellData.models.get(key);
@@ -1498,7 +1505,7 @@ async function _rebuildCellPreview(){
                no matter if interior or exterior. They are used for different lights
                than lamps etc. (like bioluminescence and such)". */
             const li=CellData.lights.get(key);
-            if(li) bareLights.push({p:[ref.pos[0]-c.origin[0]+off[0], ref.pos[1]-c.origin[1]+off[1], ref.pos[2]], li});
+            if(li) bareLights.push({refKey:ref.key, p:[ref.pos[0]-c.origin[0]+off[0], ref.pos[1]-c.origin[1]+off[1], ref.pos[2]], li});
             continue;
           }
           // Editor markers are not drawn, for the same reason the engine does not avoid
@@ -1550,12 +1557,13 @@ async function _rebuildCellPreview(){
         const li=CellData.lights.get(key);
         if(li) entry.light=li;
         a.push(entry);
+        if(spawns && ref.key) builtRefs.set(ref.key, ref);
       }
     }
     /* Round 18hl: the mesh-less lights, into the same list the lamps go to. (-2,-2) is
        "keeps no hours" to the shader and the point light alike (`lampLitAt`). */
-    for(const {p,li} of bareLights){
-      cellLights.push({
+    for(const {p,li,refKey} of bareLights){
+      cellLights.push({refKey,
         p, on:-2, off:-2, always:true, bare:true,
         r:Math.max(16, li.radius||0),
         c:[(li.colour[0]||0)/255, (li.colour[1]||0)/255, (li.colour[2]||0)/255],
@@ -1604,6 +1612,7 @@ async function _rebuildCellPreview(){
       })).forEach((info,k)=>{ loaded[now[k]]=info; });
     if(stale()) return;
     if(later.size){ timing.later=later.size; restAsks=(askOrder||[]).filter(i=>later.has(i)).map(askFor); }
+    if(scriptsAhead){ await Promise.race([scriptsAhead, new Promise(r=>setTimeout(r, 3000))]); if(stale()) return; }
     timing.tBuild=performance.now();   // round 18cr: the scene from what arrived
     /* Wraithguard: what the loaded cells ask for and the setup does not have - meshes that
        did not load, and textures that did not - for the review tools' Missing files. */
@@ -1694,7 +1703,7 @@ async function _rebuildCellPreview(){
         lamp[k*2]=on; lamp[k*2+1]=off;
         r.lampHours=[on,off];
         const lightEntry={
-          p, on, off, always,
+          p, on, off, always, refKey:r.ref.key,
           r:Math.max(16, r.light.radius||0),
           c:[(r.light.colour[0]||0)/255, (r.light.colour[1]||0)/255, (r.light.colour[2]||0)/255],
           neg:!!r.light.negative};
@@ -1773,6 +1782,7 @@ async function _rebuildCellPreview(){
           staticBatches.push(bt);
           tris+=sub.n*(part.idx.length/3);
         }
+        if(spawns) refRuns.push({list, idx:bin.all? list.map((_,k)=>k) : bin.idx, arr:sub.m, batches:binBatches});
         if(liveMesh) (bin.all? list.map((_,k)=>k) : bin.idx).forEach((k,i)=>{
           const r=list[k]; if(!r.live || !r.ref.key) return;
           liveRefs.set(r.ref.key, {arr:sub.m, i, batches:binBatches, runs:sub.groups||[], vis:info.visAabb, full:m, k, pick:null,
@@ -1786,7 +1796,7 @@ async function _rebuildCellPreview(){
         // Held until the old objects are disposed of below: disposing them clears the
         // runs, and these must outlive that.
         for(let k=0;k<list.length;k++)
-          pendingSystems.push([info.particles, m.slice(k*12,k*12+12), list[k].lampHours||null, model, list[k].live? list[k].ref.key : null]);
+          pendingSystems.push([info.particles, m.slice(k*12,k*12+12), list[k].lampHours||null, model, list[k].live || spawns? list[k].ref.key : null]);
         systemsPlaced+=info.particles.length*list.length;
       }
       if(!hasParts) continue;
@@ -1921,6 +1931,7 @@ async function _rebuildCellPreview(){
     // A live reference's flames follow it (`previewMoveRef`); a rebuild places them again, here.
     const L=liveKey && liveRefs.get(liveKey);
     if(L && made) L.systems=(L.systems||[]).concat(made);
+    else if(made && liveKey) refSystems.set(liveKey, (refSystems.get(liveKey)||[]).concat(made));
   }
   R.setPickables(pickables);
   App._liveRefs=liveRefs;
@@ -1968,6 +1979,8 @@ async function _rebuildCellPreview(){
   });
   // Round 17m: and the lamps, which the renderer turns on between 18:00 and 07:00.
   R.lights=cellLights;
+  App._refRuns=spawns? refRuns : null; App._refSystems=spawns? refSystems : null;
+  if(spawns) spawns.built(new Set(builtRefs.keys()), builtRefs.values());
   App.particleSystems=systemsPlaced;   // round 17w, for the report
   timing.objects=performance.now()-timing.t0-timing.cells-timing.terrain;
   if(typeof LoadProf==='object') timing.prof=LoadProf.take();   // round 18cr
@@ -2078,13 +2091,14 @@ async function _rebuildCellPreview(){
   timing.streamed=streams;
   const grass=scatterIntoScene(R,cells,origin,centre,texAgg,texMissing,
                           {tris,drawn},sceneKey,ring,world,failed,
-                          {fresh:true, pan, scene:{panKey, anchor, chunks, aim, cz}})
+                          {fresh:true, pan, scene:{panKey, anchor, chunks, aim, cz, play}})
     .finally(()=>mark('grassDone'));
   /* Wraithguard: in Play the cell is open from here (`App._scene` is this one since the call above): its grass was waited
      for before - 36 s of black at Seyda Neen after every object stood. */
   if(play){
     mark('open');
     cellStands();
+    if(App._scene) App._scene.rest=!!restAsks;   // objects are still to come (73_wg_scripts.js `settleActor`)
     if(restAsks) finishScene(App._scene, restAsks, grass, timing);
   }
   return grass;
@@ -3253,7 +3267,8 @@ const WgAnimPool={
       }
       liveReplace(L, add);
       L.model=L.base; L.pool={lib}; L.spec=null;
-      if(L.pick){ L.pick.model=L.base; L.pick.parts=info.parts; L.pick.phase=null; }
+      // Picked in the pose it is drawn in (06_gl.js `_hitParts`).
+      if(L.pick){ L.pick.model=L.base; L.pick.parts=info.parts; L.pick.phase=null; L.pick.live=L; }
       if(spec) this.play(L, spec, true);
       return true;
     })();
@@ -3335,6 +3350,7 @@ function previewMoveRefNow(key, pos, rot, scale){
   const L=App._liveRefs && App._liveRefs.get(key), R=App.R, o=(App._scene && App._scene.origin)||[0,0];
   if(!L || !R || !R.moveInstance || !L.batches.length) return false;
   const m=new Float32Array(refMatrix([pos[0]-o[0], pos[1]-o[1], pos[2]], rot, scale));
+  if(L.off){ L.offTo=m; return true; }   // out of Play's picture (95_wg_play_spawn.js): kept for when it is back
   L.arr.set(m, L.i*12);
   if(L.full!==L.arr) L.full.set(m, L.k*12);
   // A move the renderer refuses is drawn by the next rebuild instead, never thrown into the frame.
@@ -3356,6 +3372,31 @@ function previewMoveRefNow(key, pos, rot, scale){
     }
     if(L.pick){ L.pick.m=Array.from(m); L.pick.aabb=box; L.pick.wpos=pos.slice(); L.pick.rot=rot.slice(); }
   }
+  return true;
+}
+
+/** Wraithguard: a live actor's box widened to where its parts are at `secs` (the end of its fall, 92_wg_combat.js): a body
+ *  on the ground reaches past the box it stood in, which the crosshair and the cull go by. */
+function previewLieBox(key, secs){
+  const L=App._liveRefs && App._liveRefs.get(key);
+  if(!L || !L.vis || !L.pool || !isFinite(secs)) return false;
+  const v=L.vis, b={x0:v.x0, y0:v.y0, z0:v.z0, x1:v.x1, y1:v.y1, z1:v.z1};
+  for(const bt of L.batches){
+    const P=bt.part && posedVerts(bt.part, secs); if(!P) continue;
+    for(let q=0;q<P.length;q+=3){
+      if(P[q]<b.x0) b.x0=P[q]; if(P[q]>b.x1) b.x1=P[q];
+      if(P[q+1]<b.y0) b.y0=P[q+1]; if(P[q+1]>b.y1) b.y1=P[q+1];
+      if(P[q+2]<b.z0) b.z0=P[q+2]; if(P[q+2]>b.z1) b.z1=P[q+2];
+    }
+  }
+  L.vis=b;
+  const box=worldAabb(b, L.arr.subarray(L.i*12, L.i*12+12));
+  for(const g of L.runs) if(L.i>=g.at && L.i<g.at+g.n){
+    const r=g.b;
+    if(box.x0<r[0])r[0]=box.x0; if(box.y0<r[1])r[1]=box.y0; if(box.z0<r[2])r[2]=box.z0;
+    if(box.x1>r[3])r[3]=box.x1; if(box.y1>r[4])r[4]=box.y1; if(box.z1>r[5])r[5]=box.z1;
+  }
+  if(L.pick) L.pick.aabb=box;
   return true;
 }
 

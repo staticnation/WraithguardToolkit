@@ -110,3 +110,12 @@ Groups: 0x22 KnockDown, 0x23 KnockOut, 0x29 SwimKnockOut, 0x2a SwimKnockDown (0x
 2. Knockout: KO when fatigue <= 0 after a hand-to-hand fatigue hit, or < 0 on any tick; stand when fatigue > 0 (play KnockOut's get-up after that); knockdown stands when the KnockDown clip ends (no fatigue test).
 3. Death: <= 1.0 after a hit, < 1.0 on ticks.
 4. Down/out victims: x fCombatKODamageMult for both states; unaware x fCombatCriticalStrikeMult stacking; the sneak roll above if the Preview models sneaking.
+
+## Addendum 2026-12-23: running, swimming, sneaking (read in 0x567cb0, 0x524070, 0x527800, 0x527870, 0x565b80)  [H]
+
+- Run (movement bit 9), each tick after the return: dt x (fFatigueRunBase + fFatigueRunMult x burden / capacity), clamped at 0.
+  The player (0x567cb0) and everyone else (0x524070) alike.
+- Swim: both callers test the swim bit (11) first, and the routine (0x527870) returns at once when that bit is set (0x5278b1). So the
+  four fFatigueSwim* settings do nothing in the unpatched game. Swimming with Run costs the run's fatigue.
+- Sneak (bit 10): charged in 0x524070 only. The player's tick has no such step: sneaking costs the player nothing.
+- Always Run starts from `Morrowind.ini` `[General] Always Run`, 0 when missing (0x565eab).

@@ -23,7 +23,7 @@ const WgPlaySvc={
   KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells', Repair:'repair'},
   has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
   /** The vanilla settings, for a load order whose answer lacks one. */
-  DEFAULTS:{fFatigueBase:1.25, fFatigueMult:0.5, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
+  DEFAULTS:{fFatigueBase:1, fFatigueMult:1, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
     fPerDieRollMult:0.3, fPerTempMult:1, fBribe10Mod:35, fBribe100Mod:75, fBribe1000Mod:150, fDispositionMod:1, fBargainOfferBase:50,
     fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24, iTrainingMod:10,
     iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.04, fFatigueReturnBase:2.5,
@@ -573,12 +573,13 @@ const WgPlaySvc={
   followerList(){
     const S=typeof WgScripts==='object'? WgScripts : null, P=WgTalk.player(); if(!S || !S.actors) return [];
     const party=[...S.actors.values()].filter(B=>B!==P && !B.dead && B.ai && !B.ai.done && (B.ai.kind==='follow' || B.ai.kind==='escort') &&
-      B.ai.who && B.ai.who.player && !(S.disabled && S.disabled.has(B.key)));
+      B.ai.who && B.ai.who.player && !(S.disabled && S.disabled.has(B.key)) && !(S.here && !S.here(B)));
     const me=S.posOf({player:true}), reach=512+128*(party.length+1);
     return party.filter(B=>{ if(B.ai.kind!=='follow') return false; const at=S.posOf(B.t); return Math.hypot(at[0]-me[0], at[1]-me[1], at[2]-me[2])<reach; });
   },
   followers(){ return this.followerList().length; },
-  /** The followers taken along (`game_cellChangeWithCompanion` 0x45c9b0): each stands at the destination, its state and
+  /** The followers taken along through a load door and by travel (`game_cellChangeWithCompanion` 0x45c9b0; the teleport spells,
+   *  jail and a script's Position take the player alone, `game_cellChange` 0x45cef0): each stands at the destination, its state and
    *  script locals with it. Its place in the old cell is left empty; in the new one it is a placed reference. One whose
    *  script has `stayoutside` at 1 does not go into an interior. */
   moveFollowers(list, cell, pos, rz){
@@ -602,8 +603,29 @@ const WgPlaySvc={
       S.moved.delete(p.key);
       B.t={key:p.key, id:B.id, ref:p};
       if(it){ it.cell=inside || Math.floor(pos[0]/8192)+','+Math.floor(pos[1]/8192); it._ref=p; it.base={pos:p.pos.slice(), rot:p.rot.slice()}; }
-      B._route=null; if(B.ai) B.ai.goal=null;
+      B._route=null; if(B.ai && B.ai.kind!=='follow') B.ai.goal=null;
+      B._moved=B._moving=false; B._pace=0;
+      // A fight with someone who stays behind is over.
+      if(B.enemies && B.enemies.length) B.enemies=B.enemies.filter(e=>e.player || list.some(C=>C.key===e.key));
+      if(B.combat && !B.combat.player && !list.some(C=>C.key===B.combat.key)){ if(S.combatEnd) S.combatEnd(B); else B.combat=null; }
+      B._post=null; B._back=false;   // nor does it walk back to where that fight found it
       S._instV++;
+    }
+  },
+  /** Followers set down on the player's own spot, stood beside it where there is room (the game's bodies push apart; ours stand). */
+  besidePlayer(list, pos, rz){
+    const S=typeof WgScripts==='object'? WgScripts : null, W=typeof WgWalk==='object'? WgWalk : null; if(!S || !W || !W.aiBlocked) return;
+    const o=(App._scene && App._scene.origin)||[0,0], taken=[pos];
+    for(const B of list){
+      if(!S.here(B)) continue;
+      let to=null;
+      for(let i=0; i<16 && !to; i++){
+        const a=rz+[Math.PI/2, -Math.PI/2, 3*Math.PI/4, -3*Math.PI/4, Math.PI/4, -Math.PI/4, 0, Math.PI][i%8], d=i<8? 72 : 120, dx=Math.sin(a)*d, dy=Math.cos(a)*d, p=[pos[0]+dx, pos[1]+dy, pos[2]];
+        if(taken.some(q=>Math.hypot(q[0]-p[0], q[1]-p[1])<60) || W.aiBlocked([pos[0]-o[0], pos[1]-o[1], pos[2]], dx, dy)) continue;
+        const z=S.floorAt(p, null, 0); if(!(Math.abs(z-pos[2])<=64)) continue;
+        p[2]=z; to=p;
+      }
+      if(to){ taken.push(to); S.place(B.t, {pos:to}); }
     }
   },
   /** Where destination `i` is, what the list asks for it, what is charged, and the hours. From an interior (or the exterior
@@ -639,8 +661,7 @@ const WgPlaySvc={
     this.hide(); T.close(true);
     const play=typeof WgPlay==='object'? WgPlay : null; if(!play || !play.goDoor) return true;
     const name=d.cell && (!play.isInterior || play.isInterior(d.cell))? d.cell : '';
-    this.moveFollowers(party, name, d.pos, (d.rot && +d.rot[2])||0);
-    await play.goDoor({cell:name, pos:d.pos.slice(), rot:[0, 0, (d.rot && +d.rot[2])||0]});
+    await play.goDoor({cell:name, pos:d.pos.slice(), rot:[0, 0, (d.rot && +d.rot[2])||0]}, null, party);
     return true;
   },
   drawTravel(body){
