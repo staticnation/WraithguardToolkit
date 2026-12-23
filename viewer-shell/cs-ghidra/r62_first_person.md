@@ -29,8 +29,35 @@ Flags 6 leave the color and clear the rest (depth and stencil), so nothing in th
 See `r44_anim.md` 3b: `base_anim.1st.nif`, `base_anim_female.1st.nif`, `Wolf_Skin.1st.nif` for a werewolf, each with its X
 twin. The file must have two roots, the second being the camera.
 
+## 4. Which body parts it gets (`setBodyPartForItem` 0x473cb0, `updateBodyParts` 0x4d9e10, `resetBaseLayer` 0x473080)
+
+The first-person body is dressed by the same code as any NPC: the race's base parts, head, hair, then what is worn. A
+flag set when the reference's ID is `Player1stPerson` filters each part by its slot: (H)
+
+| Slot | In first person |
+|---|---|
+| Chest, right hand, left hand | Another BODY record: the part's own ID with the first-person suffix (`.1st`) |
+| Wrists, forearms, upper arms, shield | The normal part |
+| Everything else (head, hair, neck, groin, skirt, legs, feet, knees, ankles, pauldrons, tail) | Not shown |
+
+When the first-person record is missing: (H)
+
+- the race's own chest is left out without a word;
+- clothing on the chest is left out without a word, unless it is a robe, which logs an error;
+- everything else (hands, armor) logs an error. In every case nothing is put on in that slot.
+
+The suffix's text is M: the format string at 0x78996c was not read out; the stock IDs end in `.1st`.
+A pauldron is its own slot, so armor pauldrons do not show. The weapon is attached apart from this (`attachWeapon`).
+
+## 5. Weapon group (`updateBipedParts` 0x4e8b50)
+
+Weapon type to animation group through one table; hand to hand with nothing in hand, `PickProbe` for a lockpick or probe.
+With the weapon drawn, all three body sections are set to that group at the time of its action 2. (H; the action is read
+as "Equip Stop", M)
+
 ## Not read
 
-- The arm camera's field of view and near plane (`setFOV` 0x50f8c0 is a lead), and its lights.
-- Which body parts the first-person body gets, and what hides it in the third person (`getFirstPersonReference` 0x50f9e0).
+- The arm camera's field of view and near plane, and its lights. `setFOV` 0x50f8c0 is called only from script opcodes, so
+  the start value is set elsewhere (`buildFrustum` 0x404960 reads it).
+- What hides it in the third person. Its set-up is `initPlayerReference` (0x5660db).
 - What sets `postAttackHandRecoilTimer`, and `i1stPersonSneakDelta` (string 0x79e52c) in the camera height.
